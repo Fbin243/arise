@@ -19,7 +19,9 @@ export function resolveQuestId(engine: Engine, prefix: string): string {
 export function showQuest(engine: Engine, id: string): string {
   const detail = engine.detail(id);
   if (detail === null) return `unknown quest ${id}`;
-  const lines = detail.events.slice(-12).map((e) => `${e.kind}: ${e.detail.slice(0, 160)}`);
+  const lines = detail.events
+    .slice(-12)
+    .map((e) => `${e.kind}: ${e.detail.replace(/[*`#]/g, "").replace(/\s+/g, " ").trim().slice(0, 160)}`);
   const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}${detail.pr === null ? "" : ` | PR#${String(detail.pr.number)}`}`;
   return [head, ...lines].join("\n");
 }

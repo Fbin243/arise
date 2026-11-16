@@ -26,6 +26,28 @@ export function pageLines(state: LiveState): string[] {
   return state.lines.slice(Math.max(0, end - PAGE_SIZE), end);
 }
 
+const BAD = /fail|error|penalty|reject|conflict|interrupt/;
+const GOOD = /pass|approv|merged|cleared|done|ready|green/;
+
+function eventIcon(kind: string): string {
+  if (BAD.test(kind)) return "🔴";
+  if (GOOD.test(kind)) return "🟢";
+  if (kind.startsWith("agent:")) return "🤖";
+  return "🔹";
+}
+
+export function renderHead(head: string): string {
+  const [title = "", status = "", ...events] = head.slice(0, HEAD_MAX).split("\n");
+  const rows = events.map((line) => {
+    const at = line.indexOf(": ");
+    if (at < 0) return escapeHtml(line);
+    const kind = line.slice(0, at);
+    return `${eventIcon(kind)} <code>${escapeHtml(kind)}</code> ${escapeHtml(line.slice(at + 2))}`;
+  });
+  const top = [`<b>${escapeHtml(title)}</b>`, status === "" ? "" : `<i>${escapeHtml(status)}</i>`].filter((l) => l !== "");
+  return [...top, ...(rows.length === 0 ? [] : ["", ...rows])].join("\n");
+}
+
 export function renderProgress(id8: string, state: LiveState): { text: string; keyboard: InlineKeyboard } {
   const pages = pageCount(state.lines.length);
   const page = clampPage(state);
@@ -38,5 +60,5 @@ export function renderProgress(id8: string, state: LiveState): { text: string; k
   if (page < pages - 1) keyboard.text("◀", `pg:${id8}:older`);
   if (page > 0) keyboard.text("▶", `pg:${id8}:newer`);
   if (state.lines.length > 0) keyboard.text("📄 logs", `lg:${id8}`);
-  return { text: `${escapeHtml(state.head.slice(0, HEAD_MAX))}${live}`, keyboard };
+  return { text: `${renderHead(state.head)}${live}`, keyboard };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answeredText, nextQuestion, questionKeyboard, shorthand, startGrill } from "./grill.js";
 import { markdownToHtml } from "./markdown.js";
-import { pageLines, renderProgress } from "./live.js";
+import { pageLines, renderHead, renderProgress } from "./live.js";
 
 const BODY = "1. Which db?\nA) sqlite\nB) postgres\nRecommended: A\n2. Which ui?\nA) web\nB) cli\nRecommended: B";
 
@@ -32,7 +32,7 @@ describe("live paging", () => {
 
   it("escapes html and wraps live in an expandable quote", () => {
     const view = renderProgress("abcd1234", { head: "<b>x</b>", lines: ["a < b"], page: 0 });
-    expect(view.text).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(view.text).toContain("<b>&lt;b&gt;x&lt;/b&gt;</b>");
     expect(view.text).toContain("<blockquote expandable>a &lt; b</blockquote>");
   });
 });
@@ -75,5 +75,16 @@ describe("markdownToHtml", () => {
 
   it("renders fenced blocks verbatim", () => {
     expect(markdownToHtml("```ts\nconst a = **1**;\n```")).toBe('<pre><code class="language-ts">const a = **1**;</code></pre>');
+  });
+});
+
+describe("renderHead", () => {
+  it("formats title, status and icon-tagged events", () => {
+    const html = renderHead("[abcd1234] Title\nworking | working | $0.10\nstage: implementing\nverify_fail: lint <x>\nverify_pass: ok");
+    expect(html).toContain("<b>[abcd1234] Title</b>");
+    expect(html).toContain("<i>working | working | $0.10</i>");
+    expect(html).toContain("🔹 <code>stage</code> implementing");
+    expect(html).toContain("🔴 <code>verify_fail</code> lint &lt;x&gt;");
+    expect(html).toContain("🟢 <code>verify_pass</code> ok");
   });
 });
