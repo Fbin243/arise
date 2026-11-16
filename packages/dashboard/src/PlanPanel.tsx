@@ -2,25 +2,9 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type PlanQuestion, type QuestDetail } from "./api";
 
-const CUSTOM = "custom";
-
-interface Pick {
-  choice: string;
-  custom: string;
-}
-
-function initialPicks(questions: PlanQuestion[]): Record<number, Pick> {
-  return Object.fromEntries(questions.map((q) => [q.number, { choice: q.recommended ?? q.options[0]?.key ?? CUSTOM, custom: "" }]));
-}
-
-function composeAnswers(questions: PlanQuestion[], picks: Record<number, Pick>): string {
-  return questions
-    .map((q) => {
-      const pick = picks[q.number];
-      if (pick === undefined) return "";
-      return pick.choice === CUSTOM ? `${q.number}:${pick.custom.trim()}` : `${q.number}${pick.choice}`;
-    })
-    .join("; ");
+interface Answer {
+  part: string;
+  label: string;
 }
 
 function QuestionForm({
@@ -32,54 +16,62 @@ function QuestionForm({
   onSubmit: (answers: string) => void;
   pending: boolean;
 }) {
-  const [picks, setPicks] = useState(() => initialPicks(questions));
-  const complete = questions.every((q) => {
-    const pick = picks[q.number];
-    return pick !== undefined && (pick.choice !== CUSTOM || pick.custom.trim() !== "");
-  });
-  const update = (n: number, patch: Partial<Pick>) =>
-    setPicks((prev) => ({ ...prev, [n]: { choice: CUSTOM, custom: "", ...prev[n], ...patch } }));
+  const [answers, setAnswers] = useState<Record<number, Answer>>({});
+  const [custom, setCustom] = useState("");
+  const [typing, setTyping] = useState(false);
+  const current = questions.find((q) => answers[q.number] === undefined);
+  const record = (q: PlanQuestion, answer: Answer) => {
+    const next = { ...answers, [q.number]: answer };
+    setAnswers(next);
+    setCustom("");
+    setTyping(false);
+    if (questions.every((item) => next[item.number] !== undefined)) {
+      onSubmit(questions.map((item) => next[item.number]?.part ?? "").join("; "));
+    }
+  };
   return (
     <div className="questions">
-      {questions.map((q) => (
-        <fieldset key={q.number}>
-          <legend>
-            {q.number}. {q.text}
-          </legend>
-          {q.options.map((o) => (
-            <label key={o.key}>
-              <input
-                type="radio"
-                name={`q${q.number}`}
-                checked={picks[q.number]?.choice === o.key}
-                onChange={() => update(q.number, { choice: o.key })}
-              />
-              {o.key}) {o.label}
-              {q.recommended === o.key ? " (recommended)" : ""}
-            </label>
-          ))}
-          <label>
-            <input
-              type="radio"
-              name={`q${q.number}`}
-              checked={picks[q.number]?.choice === CUSTOM}
-              onChange={() => update(q.number, { choice: CUSTOM })}
-            />
-            Type your own answer
-          </label>
-          {picks[q.number]?.choice === CUSTOM && (
-            <input
-              className="custom"
-              value={picks[q.number]?.custom ?? ""}
-              onChange={(e) => update(q.number, { choice: CUSTOM, custom: e.target.value })}
-              placeholder="Your answer"
-            />
-          )}
-        </fieldset>
-      ))}
-      <button className="primary" disabled={!complete || pending} onClick={() => onSubmit(composeAnswers(questions, picks))}>
-        Send answers
-      </button>
+      {questions.map((q) => {
+        const answer = answers[q.number];
+        if (answer === undefined && q !== current) return null;
+        return (
+          <fieldset key={q.number} className={answer === undefined ? "current" : "done"}>
+            <legend>
+              {answer === undefined ? "" : "✅ "}Q{q.number}/{questions.length} {q.text}
+            </legend>
+            {answer !== undefined && <div className="answer">→ {answer.label}</div>}
+            {answer === undefined &&
+              q.options.map((o) => (
+                <button
+                  key={o.key}
+                  className="option"
+                  disabled={pending}
+                  onClick={() => record(q, { part: `${q.number}${o.key}`, label: `${o.key}) ${o.label}` })}
+                >
+                  {o.key}) {o.label}
+                  {q.recommended === o.key ? " ⭐ recommended" : ""}
+                </button>
+              ))}
+            {answer === undefined && !typing && (
+              <button className="option" disabled={pending} onClick={() => setTyping(true)}>
+                ✍️ Type your own answer
+              </button>
+            )}
+            {answer === undefined && typing && (
+              <div className="custom-row">
+                <input className="custom" autoFocus value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Your answer" />
+                <button
+                  className="primary"
+                  disabled={custom.trim() === "" || pending}
+                  onClick={() => record(q, { part: `${q.number}: ${custom.trim()}`, label: custom.trim() })}
+                >
+                  OK
+                </button>
+              </div>
+            )}
+          </fieldset>
+        );
+      })}
     </div>
   );
 }

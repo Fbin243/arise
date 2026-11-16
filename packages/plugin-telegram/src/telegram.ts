@@ -10,6 +10,7 @@ import {
   type GrillLabels,
   type GrillState,
 } from "./grill.js";
+import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
 import { formatMessage, type ControlAction, type HostControl, type NotifierPort, type PlanModeFlag, type SayKind } from "@arise/core";
 
@@ -213,10 +214,20 @@ async function onPage(session: Session, id8: string, direction: string): Promise
   await repaint(session, id8);
 }
 
-async function sendHtml(session: Session, text: string, extra: Record<string, unknown> = {}): Promise<{ message_id: number }> {
+async function sendChunk(session: Session, text: string, extra: Record<string, unknown>): Promise<{ message_id: number }> {
   return session.bot.api
-    .sendMessage(session.chatId, markdownToHtml(text.slice(0, MAX_TEXT)), { parse_mode: "HTML", ...extra })
-    .catch(() => session.bot.api.sendMessage(session.chatId, text.slice(0, MAX_TEXT), extra));
+    .sendMessage(session.chatId, markdownToHtml(text), { parse_mode: "HTML", ...extra })
+    .catch(() => session.bot.api.sendMessage(session.chatId, text, extra));
+}
+
+async function sendHtml(session: Session, text: string, extra: Record<string, unknown> = {}): Promise<{ message_id: number }> {
+  const chunks = chunkText(text, MAX_TEXT);
+  const last = chunks.length - 1;
+  let sent: { message_id: number } = { message_id: 0 };
+  for (const [index, chunk] of chunks.entries()) {
+    sent = await sendChunk(session, chunk, index === last ? extra : {});
+  }
+  return sent;
 }
 
 async function askNext(session: Session, id8: string, grill: GrillState): Promise<string> {

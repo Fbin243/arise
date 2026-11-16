@@ -680,3 +680,29 @@ h3.section {
 .live-empty {
   color: #7d8596;
 }
+
+.questions .option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+}
+
+.questions fieldset.done {
+  opacity: 0.75;
+}
+
+.questions .answer {
+  color: var(--ok, #4ade80);
+  padding: 4px 0;
+}
+
+.questions .custom-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.questions .custom-row .custom {
+  flex: 1;
+}
