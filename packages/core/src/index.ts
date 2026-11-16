@@ -9,3 +9,4 @@ export * from "./lifecycle.js";
 export * from "./pipeline.js";
 export * from "./dispatcher.js";
 export * from "./fakes.js";
+export * from "./plan-protocol.js";

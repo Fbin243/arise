@@ -34,6 +34,10 @@ Code components: `dispatcher` (System), `verify` (Iron; Haiku summarizes logs), 
 Projects may rename via `role` and add custom agents bound to a pipeline step.
 Vocabulary: task=quest, needs-human=penalty zone, merged=quest cleared, retry=re-arise.
 
+## Planning gate
+
+Bellion reads the code, then replies with `QUESTIONS:` (numbered, each with a `Recommended:` line), `RESEARCH:` lines for jima, or `PLAN:`. Questions park the quest as awaiting answers; a plan parks it as awaiting plan approval; igris starts only after approval (except `plan.mode: direct`). One bellion session spans all rounds. Waiting time is excluded from the time limit; restarts resume the wait. The approved plan goes into the PR description.
+
 ## Safety
 
 - Auto-merge only if CI green + tusk approve + verify pass + diff ≤ 400 lines + no protected paths; else penalty zone.

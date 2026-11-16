@@ -58,6 +58,17 @@ describe("api", () => {
     expect(r.status).toBe(200);
     const { id } = (await r.json()) as { id: string };
     await rt.dispatcher.idle();
+    const waiting = (await (await app.request(`/api/quests/${id}`)).json()) as { status: string; planText: string };
+    expect(waiting.status).toBe("awaiting_plan");
+    expect(waiting.planText).toContain("bellion done");
+    const bad = await app.request(`/api/quests/${id}/answer`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "x" }),
+    });
+    expect(bad.status).toBeGreaterThanOrEqual(400);
+    expect((await app.request(`/api/quests/${id}/approve`, { method: "POST" })).status).toBe(200);
+    await rt.dispatcher.idle();
     const detail = (await (await app.request(`/api/quests/${id}`)).json()) as { stage: string; events: unknown[]; lane: string };
     expect(detail.stage).toBe("ci_wait");
     expect(detail.events.length).toBeGreaterThan(3);

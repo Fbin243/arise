@@ -4,8 +4,11 @@ import { Lifecycle, displayOf } from "./lifecycle.js";
 import { Pipeline } from "./pipeline.js";
 import { parseConfig } from "./config.js";
 import { Store } from "./store.js";
+import { Dispatcher } from "./dispatcher.js";
 
-function setup(opts: FakeOptions = {}, yaml = "") {
+const DIRECT = "plan:\n  mode: direct\n";
+
+function setup(opts: FakeOptions = {}, yaml = DIRECT) {
   const store = new Store();
   const life = new Lifecycle(store);
   const fake = makeFakePorts(opts);
@@ -73,7 +76,7 @@ describe("pipeline", () => {
     const store = new Store();
     const life = new Lifecycle(store);
     const fake = makeFakePorts();
-    const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => true });
+    const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(DIRECT), stopFileExists: () => true });
     const q = life.createQuest(store.addRepo("/r", "r"), "x");
     await pipeline.run(q);
     expect(store.mustQuest(q).needs_human).toBe(1);
@@ -89,15 +92,13 @@ describe("pipeline", () => {
   });
 });
 
-import { Dispatcher } from "./dispatcher.js";
-
 describe("dispatcher", () => {
   it("limits concurrency and recovers parked quests", async () => {
     const store = new Store();
     const life = new Lifecycle(store);
     const fake = makeFakePorts();
-    const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false });
-    const d = new Dispatcher(store, life, pipeline, fake.ports, 2);
+    const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(DIRECT), stopFileExists: () => false });
+    const d = new Dispatcher(store, life, pipeline, fake.ports, { maxConcurrent: 2, maxRevisions: 3 });
     const repo = store.addRepo("/r", "r");
     const ids = [d.quest(repo, "a"), d.quest(repo, "b"), d.quest(repo, "c")];
     await d.idle();
@@ -106,5 +107,69 @@ describe("dispatcher", () => {
     store.db.prepare("DELETE FROM prs WHERE quest_id=?").run(ids[0]);
     await d.recover();
     expect(store.mustQuest(ids[0]!).needs_human).toBe(1);
+  });
+});
+
+describe("grill planning", () => {
+  function grill(opts: FakeOptions, yaml: string) {
+    const store = new Store();
+    const life = new Lifecycle(store);
+    const fake = makeFakePorts(opts);
+    const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(yaml), stopFileExists: () => false });
+    const d = new Dispatcher(store, life, pipeline, fake.ports, { maxConcurrent: 2, maxRevisions: 1 });
+    const id = d.quest(store.addRepo("/r", "r"), "build it");
+    return { store, life, fake, d, id };
+  }
+
+  it("asks questions, takes answers, then waits for plan approval before implementing", async () => {
+    const { store, fake, d, id } = grill(
+      { bellionReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
+      "plan:\n  mode: grill\n",
+    );
+    await d.idle();
+    expect(displayOf(store, id)).toBe("awaiting_answers");
+    expect(fake.notes.at(-1)?.kind).toBe("plan_questions");
+    expect(fake.calls).not.toContain("agent:igris");
+    d.answer(id, "yes all");
+    await d.idle();
+    expect(displayOf(store, id)).toBe("awaiting_plan");
+    expect(store.mustQuest(id).plan_text).toContain("use sqlite");
+    expect(fake.calls).not.toContain("agent:igris");
+    d.approvePlan(id);
+    await d.idle();
+    expect(store.mustQuest(id).stage).toBe("ci_wait");
+    expect(fake.calls).toContain("agent:igris");
+  });
+
+  it("plan feedback revises the plan and is capped by maxRevisionRounds", async () => {
+    const { store, d, id } = grill({ bellionReplies: ["PLAN: v1", "PLAN: v2"] }, "plan:\n  mode: auto\n");
+    await d.idle();
+    expect(store.mustQuest(id).plan_text).toBe("v1");
+    d.feedback(id, "smaller");
+    await d.idle();
+    expect(store.mustQuest(id).plan_text).toBe("v2");
+    expect(() => d.feedback(id, "again")).toThrow("revision limit");
+  });
+
+  it("waiting for the user does not consume the time budget", async () => {
+    const { store, d, id } = grill({ bellionReplies: ["PLAN: v1"] }, "plan:\n  mode: auto\n");
+    await d.idle();
+    const before = store.mustQuest(id);
+    store.db
+      .prepare("UPDATE quests SET wait_since = ?, started_at = ? WHERE id = ?")
+      .run(Date.now() - 3_600_000, Date.now() - 3_600_000, id);
+    d.approvePlan(id);
+    await d.idle();
+    const after = store.mustQuest(id);
+    expect(before.stage).toBe("planning");
+    expect(Date.now() - (after.started_at ?? 0)).toBeLessThan(60_000);
+  });
+
+  it("recover keeps quests that are waiting for the user parked", async () => {
+    const { store, d, id } = grill({ bellionReplies: ["QUESTIONS:\n1. q?\nRecommended: a"] }, "plan:\n  mode: grill\n");
+    await d.idle();
+    await d.recover();
+    expect(store.mustQuest(id).needs_human).toBe(0);
+    expect(displayOf(store, id)).toBe("awaiting_answers");
   });
 });

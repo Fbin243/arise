@@ -58,7 +58,10 @@ export class Engine {
       config,
       stopFileExists: () => existsSync(this.o.stopFile),
     });
-    const dispatcher = new Dispatcher(this.store, this.life, pipeline, this.o.ports, config.limits.maxConcurrent);
+    const dispatcher = new Dispatcher(this.store, this.life, pipeline, this.o.ports, {
+      maxConcurrent: config.limits.maxConcurrent,
+      maxRevisions: config.plan.maxRevisionRounds,
+    });
     const rt: RepoRuntime = { id, path, name: basename(path), config, pipeline, dispatcher };
     this.repos.set(id, rt);
     return rt;
@@ -88,9 +91,10 @@ export class Engine {
     return [...this.repos.values()].find((r) => r.path === path);
   }
 
-  async quest(repoRef: string, prompt: string): Promise<string> {
+  async quest(repoRef: string, prompt: string, planMode?: "grill" | "direct" | "auto"): Promise<string> {
     const rt = this.repoByRef(repoRef);
     const id = this.life.createQuest(rt.id, prompt);
+    if (planMode !== undefined) this.life.setPlanMode(id, planMode);
     if (this.o.namer) {
       const slug = await this.o.namer(prompt).catch(() => null);
       if (slug) this.life.rename(id, slug);
@@ -100,7 +104,29 @@ export class Engine {
   }
 
   async approve(questId: string): Promise<void> {
-    await this.runtimeOf(questId).pipeline.approveMerge(questId);
+    const rt = this.runtimeOf(questId);
+    if (this.store.mustQuest(questId).plan_state === "approval") rt.dispatcher.approvePlan(questId);
+    else await rt.pipeline.approveMerge(questId);
+  }
+
+  answer(questId: string, text: string): void {
+    this.runtimeOf(questId).dispatcher.answer(questId, text);
+  }
+
+  feedback(questId: string, text: string): void {
+    this.runtimeOf(questId).dispatcher.feedback(questId, text);
+  }
+
+  reply(questPrefix: string, text: string): Promise<void> {
+    const q = this.store.quests().find((x) => x.id.startsWith(questPrefix));
+    if (!q) return Promise.reject(new Error(`unknown quest ${questPrefix}`));
+    if (q.plan_state === "asking") this.answer(q.id, text);
+    else this.feedback(q.id, text);
+    return Promise.resolve();
+  }
+
+  accept(questId: string): void {
+    this.answer(questId, "yes all");
   }
 
   async reject(questId: string): Promise<void> {
@@ -158,6 +184,11 @@ export class Engine {
       status: displayOf(this.store, q.id),
       lane: laneFor(this.store, q.id),
       needsHumanReason: q.needs_human_reason,
+      planState: q.plan_state,
+      planText: q.plan_text,
+      pendingQuestions: q.plan_state === "asking" ? q.pending_questions : null,
+      questionRounds: q.question_rounds,
+      revisionRounds: q.revision_rounds,
       fixLoops: q.fix_loops,
       costUsd: this.store.costOfQuest(q.id),
       pr: this.store.pr(q.id) ?? null,

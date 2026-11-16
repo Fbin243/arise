@@ -24,6 +24,13 @@ export const ConfigSchema = z.object({
       summarizer: z.object({ model: z.string().default("anthropic/claude-haiku-5-5") }).default({}),
     })
     .default({}),
+  plan: z
+    .object({
+      mode: z.enum(["grill", "direct", "auto"]).default("auto"),
+      maxQuestionRounds: z.number().int().positive().default(5),
+      maxRevisionRounds: z.number().int().positive().default(3),
+    })
+    .default({}),
   merge: z
     .object({
       auto: z.boolean().default(true),

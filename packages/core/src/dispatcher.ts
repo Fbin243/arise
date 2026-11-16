@@ -13,11 +13,12 @@ export class Dispatcher {
     private readonly life: Lifecycle,
     private readonly pipeline: Pipeline,
     private readonly ports: Ports,
-    private readonly maxConcurrent: number,
+    private readonly limits: { maxConcurrent: number; maxRevisions: number },
   ) {}
 
-  quest(repoId: string, prompt: string): string {
+  quest(repoId: string, prompt: string, planMode?: "grill" | "direct" | "auto"): string {
     const id = this.life.createQuest(repoId, prompt);
+    if (planMode !== undefined) this.life.setPlanMode(id, planMode);
     this.enqueue(id);
     return id;
   }
@@ -28,13 +29,40 @@ export class Dispatcher {
     this.pump();
   }
 
+  answer(questId: string, text: string): void {
+    const q = this.store.mustQuest(questId);
+    if (q.plan_state !== "asking") throw new Error("quest is not waiting for answers");
+    this.life.resumePlan(questId, "answered", `Answers from the user:\n${text}\n\nContinue with Form 1 or Form 2.`, text);
+    this.enqueue(questId);
+  }
+
+  feedback(questId: string, text: string): void {
+    const q = this.store.mustQuest(questId);
+    if (q.plan_state !== "approval") throw new Error("quest is not waiting for plan approval");
+    if (q.revision_rounds >= this.limits.maxRevisions) throw new Error("revision limit reached; approve or reject the plan");
+    this.life.resumePlan(
+      questId,
+      "revising",
+      `The user asks for changes to the plan:\n${text}\n\nReply with a revised plan in Form 2 or ask Form 1 questions.`,
+      text,
+    );
+    this.enqueue(questId);
+  }
+
+  approvePlan(questId: string): void {
+    const q = this.store.mustQuest(questId);
+    if (q.plan_state !== "approval") throw new Error("quest is not waiting for plan approval");
+    this.life.resumePlan(questId, "approved", null, "plan approved");
+    this.enqueue(questId);
+  }
+
   reArise(questId: string): void {
     this.life.resolveHuman(questId);
     this.enqueue(questId);
   }
 
   private pump(): void {
-    while (this.running.size < this.maxConcurrent) {
+    while (this.running.size < this.limits.maxConcurrent) {
       const id = this.queue.shift();
       if (id === undefined) return;
       this.running.add(id);
@@ -57,6 +85,13 @@ export class Dispatcher {
   async recover(): Promise<void> {
     for (const q of this.store.quests()) {
       if (q.merged || q.terminated || q.needs_human) continue;
+      if (q.plan_state === "asking" || q.plan_state === "approval") continue;
+      if (q.plan_state === "answered" || q.plan_state === "revising" || q.plan_state === "approved") {
+        if (!this.store.pr(q.id)) {
+          this.enqueue(q.id);
+          continue;
+        }
+      }
       if (q.stage === "queued") this.enqueue(q.id);
       else if (this.store.pr(q.id)) await this.reconcileOne(q.id);
       else this.life.needsHuman(q.id, "interrupted by daemon restart");

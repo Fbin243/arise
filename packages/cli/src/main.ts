@@ -14,15 +14,24 @@ async function resolveId(prefix: string): Promise<string> {
   return hit.id;
 }
 
+function pickPlanMode(grill: boolean | undefined, direct: boolean | undefined): string | undefined {
+  if (grill === true) return "grill";
+  if (direct === true) return "direct";
+  return undefined;
+}
+
 const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
     prompt: { type: "positional", required: true, description: "what to build" },
     repo: { type: "string", alias: "r", description: "repo name or path (default: current directory)" },
+    grill: { type: "boolean", description: "always ask planning questions first" },
+    direct: { type: "boolean", description: "skip planning questions and plan approval" },
   },
   async run({ args }) {
     const repo = (args.repo as string | undefined) ?? resolve(process.cwd());
-    const { id } = await client.start(repo, args.prompt);
+    const planMode = pickPlanMode(args.grill, args.direct);
+    const { id } = await client.start(repo, args.prompt, planMode);
     console.log(`quest ${id.slice(0, 8)} accepted`);
   },
 });
@@ -45,6 +54,8 @@ const show = defineCommand({
   async run({ args }) {
     const q = await client.quest(await resolveId(args.id));
     console.log(formatQuestLine(q));
+    if (q.pendingQuestions !== null) console.log(`\nQuestions:\n${q.pendingQuestions}`);
+    if (q.planState === "approval" && q.planText !== null) console.log(`\nPlan:\n${q.planText}`);
     q.events.forEach((e) => console.log(`${new Date(e.ts).toISOString()}  ${e.kind.padEnd(14)} ${e.detail}`));
   },
 });
@@ -68,6 +79,17 @@ const steer = defineCommand({
     console.log("ok");
   },
 });
+
+function textAction(name: string, description: string, fn: (id: string, text: string) => Promise<unknown>) {
+  return defineCommand({
+    meta: { name, description },
+    args: { ...idArg, text: { type: "positional", required: true, description: "text" } },
+    async run({ args }) {
+      await fn(await resolveId(args.id), args.text);
+      console.log("ok");
+    },
+  });
+}
 
 const stop = defineCommand({
   meta: { name: "stop", description: "Stop one quest, or everything with --all" },
@@ -115,9 +137,13 @@ const main = defineCommand({
     status,
     show,
     steer,
+    answer: textAction("answer", 'Answer planning questions ("yes all" accepts every recommendation)', (id, text) =>
+      client.answer(id, text),
+    ),
+    feedback: textAction("feedback", "Ask for changes to the proposed plan", (id, text) => client.feedback(id, text)),
     stop,
     repo,
-    approve: action("approve", "Approve a quest waiting in the penalty zone", (id) => client.approve(id)),
+    approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),
     reject: action("reject", "Reject a quest", (id) => client.reject(id)),
     retry: action("retry", "Re-arise a quest", (id) => client.retry(id)),
     resume: defineCommand({

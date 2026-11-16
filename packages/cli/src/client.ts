@@ -39,8 +39,14 @@ export class AriseClient {
   quest(id: string) {
     return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[] }>("GET", `/quests/${id}`);
   }
-  start(repo: string, prompt: string) {
-    return this.call<{ id: string }>("POST", "/quests", { repo, prompt });
+  start(repo: string, prompt: string, planMode?: string) {
+    return this.call<{ id: string }>("POST", "/quests", { repo, prompt, ...(planMode === undefined ? {} : { planMode }) });
+  }
+  answer(id: string, text: string) {
+    return this.call("POST", `/quests/${id}/answer`, { text });
+  }
+  feedback(id: string, text: string) {
+    return this.call("POST", `/quests/${id}/feedback`, { text });
   }
   approve(id: string) {
     return this.call("POST", `/quests/${id}/approve`);
@@ -74,6 +80,9 @@ export interface QuestView {
   lane: string;
   costUsd: number;
   needsHumanReason: string | null;
+  planState: string;
+  planText: string | null;
+  pendingQuestions: string | null;
   pr: { number: number; url: string } | null;
 }
 

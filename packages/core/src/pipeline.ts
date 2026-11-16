@@ -2,9 +2,10 @@ import { required } from "./required.js";
 import type { AriseConfig } from "./config.js";
 import { checkBudget } from "./budget.js";
 import { decideMerge } from "./merge-policy.js";
+import { finalizePrompt, parsePlanReply, planningPrompt, type PlanReply } from "./plan-protocol.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Ports } from "./ports.js";
-import type { Store } from "./store.js";
+import type { QuestRow, Store } from "./store.js";
 
 export interface PipelineDeps {
   store: Store;
@@ -38,21 +39,29 @@ export class Pipeline {
     return v.ok ? null : v.reason;
   }
 
+  private sessionFor(name: string, access: string, q: QuestRow): string | undefined {
+    if (access === "worktree-write") return q.session_id ?? undefined;
+    if (name === "bellion") return q.plan_session_id ?? undefined;
+    return undefined;
+  }
+
   private async agent(questId: string, name: string, prompt: string): Promise<string> {
     const { store, life, ports, config } = this.d;
     const q = store.mustQuest(questId);
     const a = config.agents[name];
     if (!a) throw new Error(`unknown agent ${name}`);
     life.setActivity(questId, "active");
+    const sessionId = this.sessionFor(name, a.access, q);
     const res = await ports.runtime.runAgent({
       questId,
       directory: required(q.worktree, "worktree"),
       agent: name,
       model: a.model,
       prompt,
-      sessionId: a.access === "worktree-write" ? (q.session_id ?? undefined) : undefined,
+      sessionId,
     });
     if (a.access === "worktree-write") life.setSession(questId, res.sessionId);
+    if (name === "bellion") life.setPlanSession(questId, res.sessionId);
     life.recordCost(questId, name, res.costUsd, res.tokens);
     life.event(questId, `agent:${name}`, res.text.slice(0, 500));
     life.setActivity(questId, res.needsInput ? "waiting_input" : "idle");
@@ -65,21 +74,13 @@ export class Pipeline {
     try {
       const q = store.mustQuest(questId);
       const repo = store.mustRepo(q.repo_id);
-      life.setStage(questId, "planning");
-      const dir = await ports.workspace.create(repo.path, required(q.branch, "branch"), config.merge.baseBranch);
-      life.setWorkspace(questId, dir);
+      const approved = q.plan_state === "approved";
+      if (!approved) life.setStage(questId, "planning");
+      const dir = q.worktree ?? (await ports.workspace.create(repo.path, required(q.branch, "branch"), config.merge.baseBranch));
+      if (q.worktree === null) life.setWorkspace(questId, dir);
 
-      let plan = await this.agent(
-        questId,
-        "bellion",
-        `Plan this task. Request research with lines starting "RESEARCH:" if needed.\n\n${q.prompt}`,
-      );
-      for (let round = 0; round < 2; round++) {
-        const asks = plan.split("\n").filter((l) => l.startsWith("RESEARCH:"));
-        if (!asks.length || !config.agents.jima) break;
-        const findings = await this.agent(questId, "jima", asks.join("\n"));
-        plan = await this.agent(questId, "bellion", `Research findings:\n${findings}\n\nFinalize the plan for:\n${q.prompt}`);
-      }
+      const plan = approved ? required(q.plan_text, "plan") : await this.planPhase(questId);
+      if (plan === null) return;
       if (this.bail(questId)) return;
 
       life.setStage(questId, "implementing");
@@ -123,7 +124,7 @@ export class Pipeline {
         branch: required(fresh.branch, "branch"),
         base: config.merge.baseBranch,
         title: fresh.title,
-        body: `Quest ${questId}\n\n${plan.slice(0, 2000)}`,
+        body: `Quest ${questId}\n\n${plan.slice(0, 6000)}`,
       });
       const sha = await ports.workspace.headSha(dir);
       await ports.vcs.setCheck(repo.path, sha, "arise/review", "success", "tusk approved");
@@ -146,6 +147,48 @@ export class Pipeline {
     } catch (e) {
       life.needsHuman(questId, `error: ${(e as Error).message}`);
     }
+  }
+
+  private mode(questId: string): "grill" | "direct" | "auto" {
+    const q = this.d.store.mustQuest(questId);
+    const m = q.plan_mode ?? this.d.config.plan.mode;
+    return m === "grill" || m === "direct" ? m : "auto";
+  }
+
+  private async bellionTurn(questId: string, prompt: string): Promise<Exclude<PlanReply, { kind: "research" }>> {
+    const { config } = this.d;
+    let reply: PlanReply = parsePlanReply(await this.agent(questId, "bellion", prompt));
+    for (let round = 0; round < 2 && reply.kind === "research" && config.agents.jima !== undefined; round++) {
+      const findings = await this.agent(questId, "jima", reply.asks.join("\n"));
+      reply = parsePlanReply(await this.agent(questId, "bellion", `Research findings:\n${findings}\n\nContinue with Form 1 or Form 2.`));
+    }
+    return reply.kind === "research" ? { kind: "plan", body: reply.asks.join("\n") } : reply;
+  }
+
+  private async planPhase(questId: string): Promise<string | null> {
+    const { store, life, ports, config } = this.d;
+    const q = store.mustQuest(questId);
+    const mode = this.mode(questId);
+    const prompt =
+      q.plan_state === "answered" || q.plan_state === "revising" ? required(q.plan_input, "plan input") : planningPrompt(mode, q.prompt);
+    let reply = await this.bellionTurn(questId, prompt);
+    if (this.bail(questId)) return null;
+    if (reply.kind === "questions" && (mode === "direct" || q.question_rounds >= config.plan.maxQuestionRounds)) {
+      reply = await this.bellionTurn(questId, finalizePrompt());
+      if (this.bail(questId)) return null;
+    }
+    if (reply.kind === "questions") {
+      life.awaitPlan(questId, "asking", reply.body);
+      await ports.notifier.notify({ questId, kind: "plan_questions", text: reply.body, actions: ["accept", "stop"] });
+      return null;
+    }
+    if (mode === "direct") {
+      life.event(questId, "plan_ready", reply.body);
+      return reply.body;
+    }
+    life.awaitPlan(questId, "approval", reply.body);
+    await ports.notifier.notify({ questId, kind: "plan_ready", text: reply.body, actions: ["approve", "reject", "stop"] });
+    return null;
   }
 
   private bail(questId: string): boolean {

@@ -18,6 +18,11 @@ export interface Quest {
   status: string;
   lane: Lane;
   needsHumanReason: string | null;
+  planState: string;
+  planText: string | null;
+  pendingQuestions: string | null;
+  questionRounds: number;
+  revisionRounds: number;
   fixLoops: number;
   costUsd: number;
   pr: PrView | null;
@@ -59,7 +64,9 @@ export const api = {
   quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
   repos: () => call<Repo[]>("GET", "/repos"),
   health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
-  start: (repo: string, prompt: string) => call<{ id: string }>("POST", "/quests", { repo, prompt }),
+  start: (repo: string, prompt: string, planMode: string) => call<{ id: string }>("POST", "/quests", { repo, prompt, planMode }),
+  answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
+  feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
   steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
   stopAll: () => call("POST", "/stop"),

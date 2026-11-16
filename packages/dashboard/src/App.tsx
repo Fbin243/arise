@@ -74,8 +74,12 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       </p>
       {data.needsHumanReason && <p className="reason">{data.needsHumanReason}</p>}
       <div className="actions">
-        {data.lane === "needs_you" && <button onClick={() => act.mutate("approve")}>Approve</button>}
-        {data.lane === "needs_you" && <button onClick={() => act.mutate("retry")}>Re-arise</button>}
+        {data.lane === "needs_you" && data.planState !== "asking" && (
+          <button onClick={() => act.mutate("approve")}>{data.planState === "approval" ? "Approve plan" : "Approve"}</button>
+        )}
+        {data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval" && (
+          <button onClick={() => act.mutate("retry")}>Re-arise</button>
+        )}
         <button onClick={() => act.mutate("reject")}>Reject</button>
         <button onClick={() => act.mutate("stop")}>Stop</button>
         {data.pr && (
@@ -85,6 +89,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {data.worktree && <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>}
       </div>
+      <PlanPanel data={data} />
       <Costs data={data} />
       <h3>Timeline</h3>
       <ol className="timeline">
@@ -112,6 +117,51 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       </form>
     </aside>
   );
+}
+
+function PlanPanel({ data }: { data: QuestDetail }) {
+  const qc = useQueryClient();
+  const [text, setText] = useState("");
+  const send = useMutation({
+    mutationFn: (kind: "answer" | "feedback") => (kind === "answer" ? api.answer(data.id, text) : api.feedback(data.id, text)),
+    onSuccess: () => {
+      setText("");
+      void qc.invalidateQueries();
+    },
+  });
+  const accept = useMutation({ mutationFn: () => api.answer(data.id, "yes all"), onSuccess: () => qc.invalidateQueries() });
+  if (data.planState === "asking") {
+    return (
+      <section className="plan">
+        <h3>Bellion asks (round {data.questionRounds})</h3>
+        <pre>{data.pendingQuestions}</pre>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Your answers, e.g. 1: yes, 2: use sqlite" />
+        <div className="actions">
+          <button onClick={() => accept.mutate()}>Accept recommendations</button>
+          <button disabled={text.trim() === ""} onClick={() => send.mutate("answer")}>
+            Send answers
+          </button>
+        </div>
+        {send.error && <span className="reason">{send.error.message}</span>}
+      </section>
+    );
+  }
+  if (data.planState === "approval") {
+    return (
+      <section className="plan">
+        <h3>Proposed plan (revision {data.revisionRounds})</h3>
+        <pre>{data.planText}</pre>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Request changes to the plan…" />
+        <div className="actions">
+          <button disabled={text.trim() === ""} onClick={() => send.mutate("feedback")}>
+            Request changes
+          </button>
+        </div>
+        {send.error && <span className="reason">{send.error.message}</span>}
+      </section>
+    );
+  }
+  return null;
 }
 
 function Costs({ data }: { data: QuestDetail }) {
@@ -144,9 +194,10 @@ function NewQuest() {
   const qc = useQueryClient();
   const [prompt, setPrompt] = useState("");
   const [repo, setRepo] = useState("");
+  const [planMode, setPlanMode] = useState("auto");
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
   const start = useMutation({
-    mutationFn: () => api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt),
+    mutationFn: () => api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, planMode),
     onSuccess: () => {
       setPrompt("");
       void qc.invalidateQueries();
@@ -166,6 +217,11 @@ function NewQuest() {
             {r.name}
           </option>
         ))}
+      </select>
+      <select value={planMode} onChange={(e) => setPlanMode(e.target.value)}>
+        <option value="auto">auto plan</option>
+        <option value="grill">grill me</option>
+        <option value="direct">direct</option>
       </select>
       <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe a quest…" />
       <button type="submit" disabled={start.isPending}>

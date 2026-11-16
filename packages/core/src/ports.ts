@@ -72,9 +72,9 @@ export interface VerifyPort {
 
 export interface NotifyEvent {
   questId: string;
-  kind: "needs_human" | "pr_opened" | "cleared" | "failed" | "post_merge_failed" | "info";
+  kind: "needs_human" | "pr_opened" | "cleared" | "failed" | "post_merge_failed" | "info" | "plan_questions" | "plan_ready";
   text: string;
-  actions?: ("approve" | "reject" | "stop")[];
+  actions?: ("approve" | "reject" | "stop" | "accept")[];
 }
 
 export interface NotifierPort {

@@ -65,9 +65,13 @@ function buildNotifiers(
     token,
     chatId: Number(chatId),
     locale,
+    onText: async (prefix, text) => {
+      await required(ref.engine, "engine").reply(prefix, text);
+    },
     onAction: async (questId, action) => {
       const engine = required(ref.engine, "engine");
-      if (action === "approve") await engine.approve(questId);
+      if (action === "accept") engine.accept(questId);
+      else if (action === "approve") await engine.approve(questId);
       else if (action === "reject") await engine.reject(questId);
       else await engine.stop(questId);
     },

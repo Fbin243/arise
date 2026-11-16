@@ -28,6 +28,16 @@ arise status
 
 Dashboard: http://127.0.0.1:7777 (loopback only).
 
+## Planning with questions
+
+Before igris writes code, bellion plans with you. `plan.mode` in `.arise/config.yaml`:
+
+- `auto` (default): bellion asks only when the task is ambiguous, then proposes a plan.
+- `grill`: bellion always asks at least one round of numbered questions, each with a recommended answer.
+- `direct`: no questions and no plan approval.
+
+Override per quest with `arise quest --grill "..."` or `--direct "..."`. While a quest waits, answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation), the dashboard form, or a Telegram reply. Review the plan with `arise show <id>`, then `arise approve <id>`, or request changes with `arise feedback <id> "..."`. Limits: `plan.maxQuestionRounds` (5) and `plan.maxRevisionRounds` (3). Time spent waiting does not count toward `limits.maxMinutes`. Quests waiting for you survive daemon restarts.
+
 ## Project config
 
 Add `.arise/config.yaml` to each project; see `examples/config.yaml`. Every key has a default.

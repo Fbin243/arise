@@ -5,11 +5,13 @@ export interface FakeOptions {
   verifyResults?: boolean[];
   files?: ChangedFile[];
   rebaseConflict?: boolean;
+  bellionReplies?: string[];
 }
 
 export function makeFakePorts(opts: FakeOptions = {}) {
   const calls: string[] = [];
   const notes: NotifyEvent[] = [];
+  const bellionQueue = [...(opts.bellionReplies ?? [])];
   const verifyQueue = [...(opts.verifyResults ?? [true])];
   const pr: PrSnapshot = {
     number: 1,
@@ -24,11 +26,16 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     merged: false,
     files: opts.files ?? [{ path: "src/a.ts", additions: 5, deletions: 1 }],
   };
+  function scripted(agent: string): string {
+    if (agent === "tusk") return opts.reviewVerdict ?? "VERDICT: APPROVE";
+    if (agent === "bellion") return bellionQueue.shift() ?? "PLAN: bellion done";
+    return `${agent} done`;
+  }
   const ports: Ports = {
     runtime: {
       async runAgent(a) {
         calls.push(`agent:${a.agent}`);
-        const text = a.agent === "tusk" ? (opts.reviewVerdict ?? "VERDICT: APPROVE") : `${a.agent} done`;
+        const text = scripted(a.agent);
         return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100 };
       },
       async abort() {},

@@ -243,3 +243,25 @@ main {
     flex-direction: column;
   }
 }
+
+.plan {
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.plan pre {
+  white-space: pre-wrap;
+  max-height: 320px;
+  overflow: auto;
+}
+.plan textarea {
+  width: 100%;
+  min-height: 72px;
+  box-sizing: border-box;
+}
+.pill.awaiting_answers,
+.pill.awaiting_plan {
+  background: #4b3a00;
+  color: #ffd466;
+}

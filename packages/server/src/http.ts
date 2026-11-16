@@ -73,7 +73,9 @@ export function createApp(d: HttpDeps): Hono {
     const repo = field(body, "repo");
     const prompt = field(body, "prompt");
     if (prompt === "") return c.json({ error: "prompt required" }, 400);
-    const id = await d.engine.quest(repo, prompt);
+    const mode = field(body, "planMode");
+    const planMode = mode === "grill" || mode === "direct" || mode === "auto" ? mode : undefined;
+    const id = await d.engine.quest(repo, prompt, planMode);
     return c.json({ id });
   });
   api.get("/quests/:id", (c) => {
@@ -86,6 +88,18 @@ export function createApp(d: HttpDeps): Hono {
   });
   api.post("/quests/:id/reject", async (c) => {
     await d.engine.reject(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/answer", async (c) => {
+    const text = field(await readBody(c), "text");
+    if (text === "") return c.json({ error: "text required" }, 400);
+    d.engine.answer(c.req.param("id"), text);
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/feedback", async (c) => {
+    const text = field(await readBody(c), "text");
+    if (text === "") return c.json({ error: "text required" }, 400);
+    d.engine.feedback(c.req.param("id"), text);
     return c.json({ ok: true });
   });
   api.post("/quests/:id/stop", async (c) => {

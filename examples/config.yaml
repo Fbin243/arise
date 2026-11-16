@@ -7,6 +7,10 @@ agents:
     role: implementer
     model: anthropic/claude-sonnet-5-5
     access: worktree-write
+plan:
+  mode: auto
+  maxQuestionRounds: 5
+  maxRevisionRounds: 3
 verify:
   commands:
     - name: lint

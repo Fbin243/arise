@@ -1,6 +1,6 @@
 import { type Activity, type DisplayStatus, type QuestFacts, deriveStatus, laneOf } from "./derive.js";
 import type { PrSnapshot } from "./ports.js";
-import type { PrRow, QuestRow, Store } from "./store.js";
+import type { PlanState, PrRow, QuestRow, Store } from "./store.js";
 
 export type Stage =
   "queued" | "planning" | "implementing" | "verifying" | "reviewing" | "pr_open" | "ci_wait" | "merging" | "done" | "failed";
@@ -10,6 +10,10 @@ export interface NudgeEvent {
   target: string;
   body: string;
 }
+
+const PLAN_WAIT: Partial<Record<PlanState, "answers" | "approval">> = { asking: "answers", approval: "approval" };
+
+const RESUME_EVENT: Partial<Record<PlanState, string>> = { answered: "plan_answers", revising: "plan_feedback", approved: "plan_approved" };
 
 export class Lifecycle {
   private readonly nudgeListeners: ((n: NudgeEvent) => void)[] = [];
@@ -44,7 +48,7 @@ export class Lifecycle {
 
   setStage(questId: string, stage: Stage): void {
     const sets: Record<string, string | number | null> = { stage };
-    if (stage === "planning") sets.started_at = Date.now();
+    if (stage === "planning" && this.store.mustQuest(questId).plan_state === "none") sets.started_at = Date.now();
     this.touch(questId, sets);
     this.event(questId, "stage", stage);
   }
@@ -55,6 +59,46 @@ export class Lifecycle {
 
   setWorkspace(questId: string, worktree: string, sessionId?: string): void {
     this.touch(questId, { worktree, ...(sessionId ? { session_id: sessionId } : {}) });
+  }
+
+  setPlanSession(questId: string, sessionId: string): void {
+    this.touch(questId, { plan_session_id: sessionId });
+  }
+
+  setPlanMode(questId: string, mode: string | null): void {
+    this.touch(questId, { plan_mode: mode });
+  }
+
+  awaitPlan(questId: string, state: "asking" | "approval", text: string): void {
+    const q = this.store.mustQuest(questId);
+    const sets: Record<string, string | number | null> = {
+      plan_state: state,
+      wait_since: Date.now(),
+      activity: "waiting_input",
+    };
+    if (state === "asking") {
+      sets.pending_questions = text;
+      sets.question_rounds = q.question_rounds + 1;
+    } else {
+      sets.plan_text = text;
+    }
+    this.touch(questId, sets);
+    this.event(questId, state === "asking" ? "plan_questions" : "plan_ready", text);
+  }
+
+  resumePlan(questId: string, state: PlanState, input: string | null, detail: string): void {
+    const q = this.store.mustQuest(questId);
+    const waited = q.wait_since === null ? 0 : Date.now() - q.wait_since;
+    const sets: Record<string, string | number | null> = {
+      plan_state: state,
+      plan_input: input,
+      wait_since: null,
+      activity: "idle",
+    };
+    if (q.started_at !== null) sets.started_at = q.started_at + waited;
+    if (state === "revising") sets.revision_rounds = q.revision_rounds + 1;
+    this.touch(questId, sets);
+    this.event(questId, RESUME_EVENT[state] ?? "plan_approved", detail);
   }
 
   setSession(questId: string, sessionId: string): void {
@@ -173,6 +217,7 @@ export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
     terminated: Boolean(q.terminated),
     merged: Boolean(q.merged),
     needsHuman: Boolean(q.needs_human),
+    planWait: PLAN_WAIT[q.plan_state],
     activity: q.activity as Activity,
     pr: pr
       ? {

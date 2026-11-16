@@ -40,6 +40,17 @@ CREATE TABLE messages (
 CREATE TABLE deliveries (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 CREATE TABLE change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, entity_id TEXT NOT NULL, op TEXT NOT NULL, ts INTEGER NOT NULL);
 `,
+  `
+ALTER TABLE quests ADD COLUMN plan_mode TEXT;
+ALTER TABLE quests ADD COLUMN plan_state TEXT NOT NULL DEFAULT 'none';
+ALTER TABLE quests ADD COLUMN plan_text TEXT;
+ALTER TABLE quests ADD COLUMN plan_input TEXT;
+ALTER TABLE quests ADD COLUMN pending_questions TEXT;
+ALTER TABLE quests ADD COLUMN plan_session_id TEXT;
+ALTER TABLE quests ADD COLUMN question_rounds INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE quests ADD COLUMN revision_rounds INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE quests ADD COLUMN wait_since INTEGER;
+`,
   ...["quests", "prs", "verify_runs", "costs", "quest_events", "messages"].map((t) => {
     const idCol = t === "prs" ? "quest_id" : "id";
     return ["INSERT", "UPDATE"]
@@ -50,6 +61,8 @@ CREATE TABLE change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT 
       .join("\n");
   }),
 ];
+
+export type PlanState = "none" | "asking" | "answered" | "approval" | "revising" | "approved";
 
 export interface QuestRow {
   id: string;
@@ -71,6 +84,15 @@ export interface QuestRow {
   created_at: number;
   started_at: number | null;
   updated_at: number;
+  plan_mode: string | null;
+  plan_state: PlanState;
+  plan_text: string | null;
+  plan_input: string | null;
+  pending_questions: string | null;
+  plan_session_id: string | null;
+  question_rounds: number;
+  revision_rounds: number;
+  wait_since: number | null;
 }
 
 export interface PrRow {
