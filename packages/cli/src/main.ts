@@ -3,6 +3,7 @@ import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
 import { AriseClient, formatPlugin, formatQuestLine } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
+import { cliVersion } from "./version.js";
 
 const client = new AriseClient();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -154,10 +155,18 @@ const daemon = defineCommand({
   },
 });
 
+const version = defineCommand({
+  meta: { name: "version", description: "Print the arise CLI version" },
+  run() {
+    console.log(cliVersion());
+  },
+});
+
 const main = defineCommand({
-  meta: { name: "arise", description: "Autonomous quest orchestrator" },
+  meta: { name: "arise", version: cliVersion(), description: "Autonomous quest orchestrator" },
   subCommands: {
     daemon,
+    version,
     quest,
     status,
     show,
