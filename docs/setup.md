@@ -88,3 +88,7 @@ Integrations such as Telegram are plugins that talk to the daemon only through t
 ## Live agent activity
 
 The daemon subscribes to the OpenCode service event stream and keeps the last 200 tool calls and agent messages per quest in memory. The dashboard quest panel shows them under "Live" (`GET /api/quests/:id/activity` plus `activity` events on `/api/events`). Plugins receive them through `host.activity()` and `host.onActivity()`; the Telegram plugin appends the latest lines to each quest's progress message.
+
+## Telegram buttons
+
+Grill questions arrive with one row of option buttons per question (`1A 1B 1C 1✍️`, recommended marked with a star). Tapping selects, `✍️` asks you to reply with a custom answer, and "Send answers" submits the shorthand (unselected questions take the recommendation). The per-quest progress message shows the live log in an expandable quote with `◀ ▶` paging and a `logs` button; `/logs <id>` sends the full log as a file.

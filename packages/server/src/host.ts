@@ -24,7 +24,7 @@ export function showQuest(engine: Engine, id: string): string {
   return [head, ...lines].join("\n");
 }
 
-export function createControl(engine: Engine, stopFile: string): HostControl {
+export function createControl(engine: Engine, stopFile: string, activity: ActivityHub): HostControl {
   const act = async (action: ControlAction, prefix: string): Promise<string> => {
     const id = resolveQuestId(engine, prefix);
     switch (action) {
@@ -82,6 +82,13 @@ export function createControl(engine: Engine, stopFile: string): HostControl {
     show(prefix) {
       return Promise.resolve(showQuest(engine, resolveQuestId(engine, prefix)));
     },
+    logs(prefix) {
+      const id = resolveQuestId(engine, prefix);
+      const lines = activity
+        .recent(id, 200)
+        .map((l) => `${new Date(l.ts).toISOString()} ${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text}`);
+      return Promise.resolve(lines.length === 0 ? "no activity recorded" : lines.join("\n"));
+    },
     repos() {
       const rows = [...engine.repos.values()].map((r) => `${r.name} ${r.path}`);
       return Promise.resolve(rows.length === 0 ? "no repos" : rows.join("\n"));
@@ -121,7 +128,7 @@ export function createHost(opts: {
   log: PluginLogger;
 }): AriseHost {
   return {
-    ...createControl(opts.engine, opts.stopFile),
+    ...createControl(opts.engine, opts.stopFile, opts.activity),
     locale: opts.locale,
     log: opts.log,
     env: (name) => process.env[name],

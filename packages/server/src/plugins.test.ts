@@ -11,6 +11,7 @@ function fakeHost(env: Record<string, string>): AriseHost {
     quest: unused,
     status: unused,
     show: unused,
+    logs: unused,
     repos: unused,
     act: unused,
     say: unused,

@@ -2,7 +2,6 @@ import type { AriseHost, Plugin, PluginHandle } from "@arise/core";
 import { createTelegramNotifier } from "./telegram.js";
 
 const DEBOUNCE_MS = 2500;
-const LIVE_LINES = 8;
 
 function required(host: AriseHost, name: string): string {
   const value = host.env(name);
@@ -21,15 +20,11 @@ export const telegramPlugin: Plugin = {
       control: host,
     });
     const timers = new Map<string, NodeJS.Timeout>();
-    const render = (id: string): string => {
-      const live = host
-        .activity(id, LIVE_LINES)
-        .map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text.replace(/\s+/g, " ").slice(0, 100)}`);
-      return live.length === 0 ? host.timeline(id) : `${host.timeline(id)}\n\nlive:\n${live.join("\n")}`;
-    };
+    const liveLines = (id: string): string[] =>
+      host.activity(id, 200).map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text.replace(/\s+/g, " ").slice(0, 110)}`);
     const flush = (id: string): void => {
       timers.delete(id);
-      void telegram.progress(id, render(id)).catch(() => undefined);
+      void telegram.progress(id, host.timeline(id), liveLines(id)).catch(() => undefined);
     };
     const schedule = (id: string): void => {
       if (!timers.has(id))

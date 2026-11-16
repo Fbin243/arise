@@ -8,6 +8,7 @@ export interface HostControl {
   quest(prompt: string, opts: { repo?: string; planMode?: PlanModeFlag }): Promise<string>;
   status(): Promise<string>;
   show(prefix: string): Promise<string>;
+  logs(prefix: string): Promise<string>;
   repos(): Promise<string>;
   act(action: ControlAction, prefix: string): Promise<string>;
   say(kind: SayKind, prefix: string, text: string): Promise<string>;
