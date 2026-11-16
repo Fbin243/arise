@@ -1,0 +1,40 @@
+import type { NotifierPort } from "./ports.js";
+
+export type PlanModeFlag = "grill" | "direct";
+export type ControlAction = "approve" | "reject" | "stop" | "accept" | "retry";
+export type SayKind = "answer" | "feedback" | "steer" | "reply";
+
+export interface HostControl {
+  quest(prompt: string, opts: { repo?: string; planMode?: PlanModeFlag }): Promise<string>;
+  status(): Promise<string>;
+  show(prefix: string): Promise<string>;
+  repos(): Promise<string>;
+  act(action: ControlAction, prefix: string): Promise<string>;
+  say(kind: SayKind, prefix: string, text: string): Promise<string>;
+  stopAll(): Promise<string>;
+  resume(): Promise<string>;
+}
+
+export interface PluginLogger {
+  info(message: string): void;
+  warn(message: string): void;
+}
+
+export interface AriseHost extends HostControl {
+  locale: string;
+  env(name: string): string | undefined;
+  log: PluginLogger;
+  timeline(questId: string): string;
+  onQuestChange(listener: (questIds: string[]) => void): () => void;
+}
+
+export interface PluginHandle {
+  notifier?: NotifierPort;
+  stop(): Promise<void>;
+}
+
+export interface Plugin {
+  name: string;
+  requiredEnv: readonly string[];
+  start(host: AriseHost): Promise<PluginHandle>;
+}

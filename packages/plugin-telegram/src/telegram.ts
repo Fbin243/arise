@@ -1,22 +1,7 @@
 import { Bot, InlineKeyboard } from "grammy";
-import type { NotifierPort } from "@arise/core";
-import { formatMessage } from "./notifier.js";
+import { formatMessage, type ControlAction, type HostControl, type NotifierPort, type PlanModeFlag, type SayKind } from "@arise/core";
 
 export type TelegramAction = "approve" | "reject" | "stop" | "accept";
-export type ControlAction = TelegramAction | "retry";
-export type SayKind = "answer" | "feedback" | "steer" | "reply";
-export type PlanModeFlag = "grill" | "direct";
-
-export interface TelegramControl {
-  quest(prompt: string, opts: { repo?: string; planMode?: PlanModeFlag }): Promise<string>;
-  status(): Promise<string>;
-  show(prefix: string): Promise<string>;
-  repos(): Promise<string>;
-  act(action: ControlAction, prefix: string): Promise<string>;
-  say(kind: SayKind, prefix: string, text: string): Promise<string>;
-  stopAll(): Promise<string>;
-  resume(): Promise<string>;
-}
 
 export type TelegramCommand =
   | { kind: "help" }
@@ -141,7 +126,7 @@ const HELP_EN = [
   "Replying to a [id] message also works.",
 ].join("\n");
 
-async function run(command: TelegramCommand, control: TelegramControl, locale: string): Promise<string> {
+async function run(command: TelegramCommand, control: HostControl, locale: string): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
@@ -173,12 +158,7 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function createTelegramNotifier(opts: {
-  token: string;
-  chatId: number;
-  locale: string;
-  control: TelegramControl;
-}): TelegramNotifier {
+export function createTelegramNotifier(opts: { token: string; chatId: number; locale: string; control: HostControl }): TelegramNotifier {
   const bot = new Bot(opts.token);
   const progressIds = new Map<string, number>();
   const label: Record<TelegramAction, string> =

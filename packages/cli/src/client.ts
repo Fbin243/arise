@@ -1,3 +1,11 @@
+export interface PluginView {
+  name: string;
+  enabled: boolean;
+  running: boolean;
+  missingEnv: string[];
+  error?: string;
+}
+
 export interface ClientOptions {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
@@ -24,6 +32,12 @@ export class AriseClient {
     return data as T;
   }
 
+  plugins() {
+    return this.call<PluginView[]>("GET", "/plugins");
+  }
+  setPlugin(name: string, enabled: boolean) {
+    return this.call<PluginView>("POST", `/plugins/${name}/${enabled ? "enable" : "disable"}`);
+  }
   health() {
     return this.call<{ ok: boolean; stop: boolean }>("GET", "/health");
   }
@@ -99,4 +113,10 @@ export function formatQuestLine(q: QuestView): string {
   const pr = q.pr ? ` PR#${q.pr.number}` : "";
   const why = q.needsHumanReason ? ` (${q.needsHumanReason})` : "";
   return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${why}`;
+}
+
+export function formatPlugin(p: PluginView): string {
+  const idle = p.enabled ? "enabled (not running)" : "disabled";
+  const state = p.running ? "running" : idle;
+  return `${p.name}  ${state}${p.error === undefined ? "" : `  ${p.error}`}`;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
-import { AriseClient, formatQuestLine } from "./client.js";
+import { AriseClient, formatPlugin, formatQuestLine } from "./client.js";
 
 const client = new AriseClient();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -122,6 +122,30 @@ const repo = defineCommand({
   },
 });
 
+function pluginToggle(name: string, enabled: boolean) {
+  return defineCommand({
+    meta: { name, description: `${enabled ? "Attach" : "Detach"} a plugin` },
+    args: { name: { type: "positional", required: true, description: "plugin name" } },
+    async run({ args }) {
+      console.log(formatPlugin(await client.setPlugin(args.name, enabled)));
+    },
+  });
+}
+
+const plugin = defineCommand({
+  meta: { name: "plugin", description: "Manage plugins" },
+  subCommands: {
+    list: defineCommand({
+      meta: { name: "list", description: "List plugins" },
+      async run() {
+        (await client.plugins()).forEach((p) => console.log(formatPlugin(p)));
+      },
+    }),
+    enable: pluginToggle("enable", true),
+    disable: pluginToggle("disable", false),
+  },
+});
+
 const daemon = defineCommand({
   meta: { name: "daemon", description: "Run the arise daemon" },
   async run() {
@@ -143,6 +167,7 @@ const main = defineCommand({
     feedback: textAction("feedback", "Ask for changes to the proposed plan", (id, text) => client.feedback(id, text)),
     stop,
     repo,
+    plugin,
     approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),
     reject: action("reject", "Reject a quest", (id) => client.reject(id)),
     retry: action("retry", "Re-arise a quest", (id) => client.retry(id)),

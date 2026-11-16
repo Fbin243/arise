@@ -56,9 +56,6 @@ importers:
       execa:
         specifier: ^9.5.0
         version: 9.6.1
-      grammy:
-        specifier: ^1.30.0
-        version: 1.46.0
 
   packages/cli:
     dependencies:
@@ -113,6 +110,15 @@ importers:
         specifier: ^5.4.10
         version: 5.4.21(@types/node@22.20.5)
 
+  packages/plugin-telegram:
+    dependencies:
+      '@arise/core':
+        specifier: workspace:*
+        version: link:../core
+      grammy:
+        specifier: ^1.30.0
+        version: 1.46.0
+
   packages/server:
     dependencies:
       '@arise/adapters':
@@ -121,6 +127,9 @@ importers:
       '@arise/core':
         specifier: workspace:*
         version: link:../core
+      '@arise/plugin-telegram':
+        specifier: workspace:*
+        version: link:../plugin-telegram
       '@hono/node-server':
         specifier: ^1.13.0
         version: 1.19.19(hono@4.13.18)
@@ -139,6 +148,9 @@ importers:
       pino:
         specifier: ^9.5.0
         version: 9.14.0
+      yaml:
+        specifier: ^2.6.0
+        version: 2.9.1
 
 packages:
 

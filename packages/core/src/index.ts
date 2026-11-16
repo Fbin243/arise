@@ -10,3 +10,5 @@ export * from "./pipeline.js";
 export * from "./dispatcher.js";
 export * from "./fakes.js";
 export * from "./plan-protocol.js";
+export * from "./notify-format.js";
+export * from "./plugin.js";

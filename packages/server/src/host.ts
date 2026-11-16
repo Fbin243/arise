@@ -1,5 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
-import type { ControlAction, SayKind, TelegramControl } from "@arise/adapters";
+import type { AriseHost, ControlAction, HostControl, PluginLogger, SayKind } from "@arise/core";
+import type { ChangeBroadcaster } from "./cdc.js";
 import type { Engine } from "./engine.js";
 
 function money(usd: number): string {
@@ -22,7 +23,7 @@ export function showQuest(engine: Engine, id: string): string {
   return [head, ...lines].join("\n");
 }
 
-export function createTelegramControl(engine: Engine, stopFile: string): TelegramControl {
+export function createControl(engine: Engine, stopFile: string): HostControl {
   const act = async (action: ControlAction, prefix: string): Promise<string> => {
     const id = resolveQuestId(engine, prefix);
     switch (action) {
@@ -94,5 +95,39 @@ export function createTelegramControl(engine: Engine, stopFile: string): Telegra
       rmSync(stopFile, { force: true });
       return Promise.resolve("global stop cleared");
     },
+  };
+}
+
+function questIdsOf(engine: Engine, changes: { entity: string; entity_id: string }[]): string[] {
+  const ids = new Set<string>();
+  for (const c of changes) {
+    if (c.entity === "quests") ids.add(c.entity_id);
+    else if (c.entity === "quest_events") {
+      const row = engine.store.db.prepare("SELECT quest_id FROM quest_events WHERE id = ?").get(c.entity_id) as
+        { quest_id: string } | undefined;
+      if (row !== undefined) ids.add(row.quest_id);
+    }
+  }
+  return [...ids];
+}
+
+export function createHost(opts: {
+  engine: Engine;
+  cdc: ChangeBroadcaster;
+  stopFile: string;
+  locale: string;
+  log: PluginLogger;
+}): AriseHost {
+  return {
+    ...createControl(opts.engine, opts.stopFile),
+    locale: opts.locale,
+    log: opts.log,
+    env: (name) => process.env[name],
+    timeline: (id) => showQuest(opts.engine, id),
+    onQuestChange: (listener) =>
+      opts.cdc.subscribe((changes) => {
+        const ids = questIdsOf(opts.engine, changes);
+        if (ids.length > 0) listener(ids);
+      }),
   };
 }

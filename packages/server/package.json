@@ -20,6 +20,8 @@
     "croner": "^9.0.0",
     "pino": "^9.5.0",
     "@octokit/webhooks-methods": "^5.1.0",
-    "@octokit/rest": "^21.0.0"
+    "@octokit/rest": "^21.0.0",
+    "@arise/plugin-telegram": "workspace:*",
+    "yaml": "^2.6.0"
   }
 }

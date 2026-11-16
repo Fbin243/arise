@@ -9,3 +9,5 @@ export * from "./github-hooks.js";
 export * from "./static.js";
 export * from "./namer.js";
 export * from "./daemon.js";
+export * from "./plugins.js";
+export * from "./host.js";

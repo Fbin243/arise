@@ -80,3 +80,7 @@ With `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` set in `~/.arise/.env`,
 - Replying to any `[id]` message answers questions or requests plan changes.
 
 Each quest gets one progress message that is edited in place as stage changes, agent output, verification, CI and merge events arrive.
+
+## Plugins
+
+Integrations such as Telegram are plugins that talk to the daemon only through the `AriseHost` contract in `@arise/core`. Manage them with `arise plugin list`, `arise plugin enable <name>` and `arise plugin disable <name>`; changes apply live and persist in `~/.arise/config.yaml` under `plugins`. A plugin without a stored setting starts automatically when its required environment variables are present. A failing plugin is logged and skipped without stopping the daemon.

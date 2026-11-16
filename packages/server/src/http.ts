@@ -4,6 +4,7 @@ import { existsSync, writeFileSync, rmSync } from "node:fs";
 import type { Engine } from "./engine.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
+import type { PluginManager } from "./plugins.js";
 import { handleWebhook, type WebhookDeps } from "./webhooks.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
@@ -16,11 +17,17 @@ function field(body: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function requirePlugins(d: HttpDeps): PluginManager {
+  if (d.plugins === undefined) throw new Error("plugins unavailable");
+  return d.plugins;
+}
+
 export interface HttpDeps {
   engine: Engine;
   cdc: ChangeBroadcaster;
   allowedOrigins: string[];
   stopFile: string;
+  plugins?: PluginManager;
   webhook?: WebhookDeps;
   staticHandler?: (path: string) => Promise<Response | null>;
   onRepoAdded?: (path: string) => Promise<void>;
@@ -116,6 +123,9 @@ export function createApp(d: HttpDeps): Hono {
     await d.engine.steer(c.req.param("id"), text);
     return c.json({ ok: true });
   });
+  api.get("/plugins", (c) => c.json(d.plugins?.list() ?? []));
+  api.post("/plugins/:name/enable", async (c) => c.json(await requirePlugins(d).enable(c.req.param("name"))));
+  api.post("/plugins/:name/disable", async (c) => c.json(await requirePlugins(d).disable(c.req.param("name"))));
   api.post("/stop", (c) => {
     writeFileSync(d.stopFile, String(Date.now()));
     return c.json({ ok: true });

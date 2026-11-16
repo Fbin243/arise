@@ -3,4 +3,3 @@ export * from "./workspace-git.js";
 export * from "./verify-shell.js";
 export * from "./vcs-github.js";
 export * from "./notifier.js";
-export * from "./telegram.js";
