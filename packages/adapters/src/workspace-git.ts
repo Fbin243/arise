@@ -64,6 +64,11 @@ export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<
     async headSha(dir) {
       return (await git(dir, ["rev-parse", "HEAD"])).stdout.trim();
     },
+    async commitsAhead(dir, base) {
+      const ref = await baseRef(dir, base);
+      const r = await git(dir, ["rev-list", "--count", `${ref}..HEAD`]);
+      return Number(r.stdout.trim());
+    },
     async remove(dir) {
       const status = await git(dir, ["status", "--porcelain"], false);
       if (status.stdout.trim()) return { removed: false, reason: "worktree has uncommitted changes" };

@@ -7,6 +7,7 @@ import type { Store } from "./store.js";
 export class Dispatcher {
   private readonly queue: string[] = [];
   private readonly running = new Set<string>();
+  private readonly guidance = new Map<string, string>();
   private readonly idleWaiters: (() => void)[] = [];
 
   constructor(
@@ -60,7 +61,24 @@ export class Dispatcher {
 
   reArise(questId: string): void {
     this.life.resolveHuman(questId);
+    this.guidance.delete(questId);
     this.enqueue(questId);
+  }
+
+  resume(questId: string, text: string): void {
+    const q = this.store.mustQuest(questId);
+    if (q.terminated || q.merged) throw new Error("quest is already finished");
+    if (!q.needs_human && !this.guidance.has(questId)) throw new Error("quest is not blocked");
+    const earlier = this.guidance.get(questId);
+    this.guidance.set(questId, earlier === undefined ? text : `${earlier}\n${text}`);
+    this.enqueue(questId);
+  }
+
+  private start(id: string): Promise<void> {
+    const text = this.guidance.get(id);
+    if (text === undefined) return this.pipeline.run(id);
+    this.guidance.delete(id);
+    return this.pipeline.resume(id, text);
   }
 
   private pump(): void {
@@ -68,11 +86,11 @@ export class Dispatcher {
       const id = this.queue.shift();
       if (id === undefined) return;
       this.running.add(id);
-      void this.pipeline
-        .run(id)
+      void this.start(id)
         .catch(() => undefined)
         .finally(() => {
           this.running.delete(id);
+          if (this.guidance.has(id) && !this.queue.includes(id)) this.queue.push(id);
           this.pump();
           if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
         });

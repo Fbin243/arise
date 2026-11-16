@@ -103,6 +103,7 @@ export const api = {
   answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
   feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
+  resumeQuest: (id: string, text: string) => call("POST", `/quests/${id}/resume`, { text }),
   steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
   stopAll: () => call("POST", "/stop"),
   resume: () => call("POST", "/resume"),

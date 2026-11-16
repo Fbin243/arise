@@ -18,10 +18,10 @@ import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
 import type { AccountsHost, HostControl, NotifierPort } from "@arise/core";
 
-export type TelegramAction = "approve" | "reject" | "stop" | "accept";
+export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 
 const MAX_TEXT = 3500;
-const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept"];
+const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept", "retry"];
 
 export { parseTelegramCommand, type TelegramCommand } from "./commands.js";
 
@@ -250,8 +250,8 @@ export function createTelegramNotifier(opts: {
   const bot = new Bot(opts.token);
   const vi = opts.locale === "vi";
   const label: Record<TelegramAction, string> = vi
-    ? { approve: "Duyệt", reject: "Từ chối", stop: "Dừng", accept: "Chấp nhận gợi ý" }
-    : { approve: "Approve", reject: "Reject", stop: "Stop", accept: "Accept recommendations" };
+    ? { approve: "Duyệt", reject: "Từ chối", stop: "Dừng", accept: "Chấp nhận gợi ý", retry: "Thử lại" }
+    : { approve: "Approve", reject: "Reject", stop: "Stop", accept: "Accept recommendations", retry: "Retry" };
   const session: Session = {
     bot,
     chatId: opts.chatId,

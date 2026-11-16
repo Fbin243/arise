@@ -107,7 +107,13 @@ export class Engine {
   async approve(questId: string): Promise<void> {
     const rt = this.runtimeOf(questId);
     if (this.store.mustQuest(questId).plan_state === "approval") rt.dispatcher.approvePlan(questId);
-    else await rt.pipeline.approveMerge(questId);
+    else if (this.store.pr(questId) === undefined) {
+      throw new Error("nothing to approve: the plan is not awaiting approval and there is no PR; reply with guidance or retry");
+    } else await rt.pipeline.approveMerge(questId);
+  }
+
+  resume(questId: string, text: string): void {
+    this.runtimeOf(questId).dispatcher.resume(questId, text);
   }
 
   answer(questId: string, text: string): void {
@@ -118,12 +124,13 @@ export class Engine {
     this.runtimeOf(questId).dispatcher.feedback(questId, text);
   }
 
-  reply(questPrefix: string, text: string): Promise<void> {
+  async reply(questPrefix: string, text: string): Promise<void> {
     const q = this.store.quests().find((x) => x.id.startsWith(questPrefix));
-    if (!q) return Promise.reject(new Error(`unknown quest ${questPrefix}`));
+    if (!q) throw new Error(`unknown quest ${questPrefix}`);
     if (q.plan_state === "asking") this.answer(q.id, text);
-    else this.feedback(q.id, text);
-    return Promise.resolve();
+    else if (q.plan_state === "approval") this.feedback(q.id, text);
+    else if (q.needs_human) this.resume(q.id, text);
+    else await this.steer(q.id, text);
   }
 
   accept(questId: string): void {
@@ -147,6 +154,10 @@ export class Engine {
 
   async steer(questId: string, text: string): Promise<void> {
     const rt = this.runtimeOf(questId);
+    if (this.store.mustQuest(questId).needs_human) {
+      this.resume(questId, text);
+      return;
+    }
     this.life.nudge(questId, "igris", text, `steer:${Date.now()}`);
     if (this.store.pr(questId)) await rt.pipeline.advance(questId);
   }

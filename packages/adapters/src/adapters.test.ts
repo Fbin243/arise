@@ -40,6 +40,16 @@ describe("git workspace", () => {
     expect((await ws.headSha(dir)).length).toBe(40);
   });
 
+  it("counts commits ahead of base", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const dir = await ws.create(repo, "arise/ahead", "main");
+    expect(await ws.commitsAhead(dir, "main")).toBe(0);
+    writeFileSync(join(dir, "c.txt"), "three\n");
+    await ws.commitAll(dir, "add c");
+    expect(await ws.commitsAhead(dir, "main")).toBe(1);
+  });
+
   it("refuses to remove dirty worktrees", async () => {
     const { root, repo } = await initRepo();
     const ws = createGitWorkspace(join(root, "wt"));

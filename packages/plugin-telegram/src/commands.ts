@@ -38,17 +38,23 @@ export const COMMAND_MENU: readonly { command: string; description: string }[] =
   { command: "login", description: "Log in to a provider" },
 ];
 
+const FLAG = /^(?:--|\u2014|\u2013)([a-z]+)$/;
+
+function flagOf(token: string | undefined): string | undefined {
+  return token === undefined ? undefined : FLAG.exec(token)?.[1];
+}
+
 function parseQuestArgs(rest: string): TelegramCommand {
   const tokens = rest.split(/\s+/).filter((t) => t !== "");
   let planMode: PlanModeFlag | undefined;
   let repo: string | undefined;
   let index = 0;
   while (index < tokens.length) {
-    const token = tokens[index];
-    if (token === "--grill" || token === "--direct") {
-      planMode = token === "--grill" ? "grill" : "direct";
+    const flag = flagOf(tokens[index]);
+    if (flag === "grill" || flag === "direct") {
+      planMode = flag;
       index += 1;
-    } else if (token === "--repo" && tokens[index + 1] !== undefined) {
+    } else if (flag === "repo" && tokens[index + 1] !== undefined) {
       repo = tokens[index + 1];
       index += 2;
     } else {
