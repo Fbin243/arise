@@ -1,0 +1,98 @@
+import { rmSync, writeFileSync } from "node:fs";
+import type { ControlAction, SayKind, TelegramControl } from "@arise/adapters";
+import type { Engine } from "./engine.js";
+
+function money(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}
+
+export function resolveQuestId(engine: Engine, prefix: string): string {
+  const hits = engine.store.quests().filter((q) => q.id.startsWith(prefix));
+  const [only] = hits;
+  if (only === undefined) throw new Error(`unknown quest ${prefix}`);
+  if (hits.length > 1) throw new Error(`ambiguous quest id ${prefix}`);
+  return only.id;
+}
+
+export function showQuest(engine: Engine, id: string): string {
+  const detail = engine.detail(id);
+  if (detail === null) return `unknown quest ${id}`;
+  const lines = detail.events.slice(-12).map((e) => `${e.kind}: ${e.detail.slice(0, 160)}`);
+  const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}${detail.pr === null ? "" : ` | PR#${String(detail.pr.number)}`}`;
+  return [head, ...lines].join("\n");
+}
+
+export function createTelegramControl(engine: Engine, stopFile: string): TelegramControl {
+  const act = async (action: ControlAction, prefix: string): Promise<string> => {
+    const id = resolveQuestId(engine, prefix);
+    switch (action) {
+      case "approve":
+        await engine.approve(id);
+        return `approved ${id.slice(0, 8)}`;
+      case "reject":
+        await engine.reject(id);
+        return `rejected ${id.slice(0, 8)}`;
+      case "stop":
+        await engine.stop(id);
+        return `stopped ${id.slice(0, 8)}`;
+      case "retry":
+        engine.reArise(id);
+        return `re-arise ${id.slice(0, 8)}`;
+      case "accept":
+        engine.accept(id);
+        return `accepted recommendations ${id.slice(0, 8)}`;
+    }
+  };
+
+  const say = async (kind: SayKind, prefix: string, text: string): Promise<string> => {
+    const id = resolveQuestId(engine, prefix);
+    switch (kind) {
+      case "answer":
+        engine.answer(id, text);
+        break;
+      case "feedback":
+        engine.feedback(id, text);
+        break;
+      case "steer":
+        await engine.steer(id, text);
+        break;
+      case "reply":
+        await engine.reply(id, text);
+        break;
+    }
+    return `sent to ${id.slice(0, 8)}`;
+  };
+
+  return {
+    async quest(prompt, opts) {
+      const [first] = [...engine.repos.values()];
+      const repo = opts.repo ?? first?.name;
+      if (repo === undefined) throw new Error("no repo registered");
+      const id = await engine.quest(repo, prompt, opts.planMode);
+      return `quest ${id.slice(0, 8)} accepted`;
+    },
+    status() {
+      const rows = engine.list();
+      if (rows.length === 0) return Promise.resolve("no quests");
+      const lines = rows.slice(0, 20).map((r) => `[${r.id.slice(0, 8)}] ${r.status} ${money(r.costUsd)} ${r.title.slice(0, 60)}`);
+      return Promise.resolve(lines.join("\n"));
+    },
+    show(prefix) {
+      return Promise.resolve(showQuest(engine, resolveQuestId(engine, prefix)));
+    },
+    repos() {
+      const rows = [...engine.repos.values()].map((r) => `${r.name} ${r.path}`);
+      return Promise.resolve(rows.length === 0 ? "no repos" : rows.join("\n"));
+    },
+    act,
+    say,
+    stopAll() {
+      writeFileSync(stopFile, String(Date.now()));
+      return Promise.resolve("global stop engaged");
+    },
+    resume() {
+      rmSync(stopFile, { force: true });
+      return Promise.resolve("global stop cleared");
+    },
+  };
+}

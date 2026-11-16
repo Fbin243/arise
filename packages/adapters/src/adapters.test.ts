@@ -7,6 +7,7 @@ import { createGitWorkspace } from "./workspace-git.js";
 import { createShellVerifier } from "./verify-shell.js";
 import { parseRemote } from "./vcs-github.js";
 import { composeNotifiers, formatMessage } from "./notifier.js";
+import { parseTelegramCommand } from "./telegram.js";
 
 async function initRepo() {
   const root = mkdtempSync(join(tmpdir(), "arise-ad-"));
@@ -101,5 +102,26 @@ describe("misc", () => {
     expect(formatMessage({ questId: "12345678abcd", kind: "cleared", text: "t" }, "vi")).toContain("[12345678]");
     expect(formatMessage({ questId: "12345678abcd", kind: "needs_human", text: "t" }, "vi")).toContain("Cần bạn");
     expect(formatMessage({ questId: "12345678abcd", kind: "needs_human", text: "t" }, "en")).toContain("Needs you");
+  });
+});
+
+describe("parseTelegramCommand", () => {
+  it("parses quest flags", () => {
+    expect(parseTelegramCommand("/quest --grill --repo foo add a thing")).toEqual({
+      kind: "quest",
+      prompt: "add a thing",
+      repo: "foo",
+      planMode: "grill",
+    });
+  });
+  it("ignores plain text and strips bot suffix", () => {
+    expect(parseTelegramCommand("hello")).toBeUndefined();
+    expect(parseTelegramCommand("/status@arise_tele_bot")).toEqual({ kind: "status" });
+  });
+  it("parses id commands and stop all", () => {
+    expect(parseTelegramCommand("/approve abc123")).toEqual({ kind: "act", action: "approve", id: "abc123" });
+    expect(parseTelegramCommand("/stop")).toEqual({ kind: "stopAll" });
+    expect(parseTelegramCommand("/answer abc 1B; 2A")).toEqual({ kind: "say", verb: "answer", id: "abc", text: "1B; 2A" });
+    expect(parseTelegramCommand("/answer abc")).toEqual({ kind: "invalid", usage: "/answer <id> <text>" });
   });
 });

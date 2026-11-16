@@ -14,6 +14,7 @@ import {
   createShellVerifier,
   createTelegramNotifier,
   resolveGithubToken,
+  type TelegramControl,
   type TelegramNotifier,
 } from "@arise/adapters";
 import { parseConfig, required, type NotifierPort, type Ports } from "@arise/core";
@@ -25,6 +26,8 @@ import { completionNamer } from "./namer.js";
 import { defaultOrigins } from "./origin.js";
 import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
 import { createStaticHandler } from "./static.js";
+import { createTelegramControl } from "./telegram-control.js";
+import { startTelegramProgress } from "./telegram-progress.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
 
 export interface DaemonHandle {
@@ -52,30 +55,35 @@ function errMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function lazyControl(ref: EngineRef, stopFile: string): TelegramControl {
+  let cached: TelegramControl | undefined;
+  const control = (): TelegramControl => {
+    cached ??= createTelegramControl(required(ref.engine, "engine"), stopFile);
+    return cached;
+  };
+  return {
+    quest: (prompt, opts) => control().quest(prompt, opts),
+    status: () => control().status(),
+    show: (prefix) => control().show(prefix),
+    repos: () => control().repos(),
+    act: (action, prefix) => control().act(action, prefix),
+    say: (kind, prefix, text) => control().say(kind, prefix, text),
+    stopAll: () => control().stopAll(),
+    resume: () => control().resume(),
+  };
+}
+
 function buildNotifiers(
   ref: EngineRef,
   log: Logger,
   locale: string,
+  stopFile: string,
 ): { notifiers: NotifierPort[]; telegram: TelegramNotifier | undefined } {
   const notifiers: NotifierPort[] = [createLogNotifier((l) => log.info(l), locale)];
   const token = process.env.ARISE_TELEGRAM_TOKEN;
   const chatId = process.env.ARISE_TELEGRAM_CHAT_ID;
   if (!token || !chatId) return { notifiers, telegram: undefined };
-  const telegram = createTelegramNotifier({
-    token,
-    chatId: Number(chatId),
-    locale,
-    onText: async (prefix, text) => {
-      await required(ref.engine, "engine").reply(prefix, text);
-    },
-    onAction: async (questId, action) => {
-      const engine = required(ref.engine, "engine");
-      if (action === "accept") engine.accept(questId);
-      else if (action === "approve") await engine.approve(questId);
-      else if (action === "reject") await engine.reject(questId);
-      else await engine.stop(questId);
-    },
-  });
+  const telegram = createTelegramNotifier({ token, chatId: Number(chatId), locale, control: lazyControl(ref, stopFile) });
   notifiers.push(telegram);
   return { notifiers, telegram };
 }
@@ -138,7 +146,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const worktreeRoot = process.env.ARISE_WORKTREE_ROOT ?? join(home, "worktrees");
   mkdirSync(worktreeRoot, { recursive: true });
 
-  const { notifiers, telegram } = buildNotifiers(ref, log, locale);
+  const { notifiers, telegram } = buildNotifiers(ref, log, locale, stopFile);
   const ports: Ports = {
     runtime,
     workspace: createGitWorkspace(worktreeRoot),
@@ -158,6 +166,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const cdc = new ChangeBroadcaster(engine.store);
   cdc.start();
+  const stopProgress = telegram ? startTelegramProgress(engine, cdc, telegram) : undefined;
 
   const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(new URL("../../dashboard/dist", import.meta.url).pathname);
   const hooks = createHookRegistry(engine, vcs, secret, log);
@@ -203,6 +212,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     tunnelUrl: tunnelRef.current?.url,
     async stop() {
       cron.stop();
+      stopProgress?.();
       cdc.stop();
       tunnelRef.current?.stop();
       await telegram?.stop();

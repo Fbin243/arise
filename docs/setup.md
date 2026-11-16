@@ -69,3 +69,14 @@ Mount repositories under `./workspaces` and register them with `arise repo add /
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.
+
+## Telegram control
+
+With `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` set in `~/.arise/.env`, the bot accepts commands only from that chat:
+
+- `/quest [--grill|--direct] [--repo name] <prompt>`, `/status`, `/show <id>`, `/repos`
+- `/approve <id>`, `/reject <id>`, `/retry <id>`, `/stop [id|all]`, `/resume`
+- `/answer <id> <text>`, `/feedback <id> <text>`, `/steer <id> <text>`
+- Replying to any `[id]` message answers questions or requests plan changes.
+
+Each quest gets one progress message that is edited in place as stage changes, agent output, verification, CI and merge events arrive.
