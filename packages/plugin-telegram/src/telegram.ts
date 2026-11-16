@@ -10,140 +10,26 @@ import {
   type GrillLabels,
   type GrillState,
 } from "./grill.js";
+import { HELP_EN, HELP_VI } from "./help.js";
+import { createAccountsUi, type AccountsUi } from "./accounts-ui.js";
+import { COMMAND_MENU, parseTelegramCommand, type TelegramCommand } from "./commands.js";
 import { eventCard } from "./card.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
-import type { ControlAction, HostControl, NotifierPort, PlanModeFlag, SayKind } from "@arise/core";
+import type { AccountsHost, HostControl, NotifierPort } from "@arise/core";
 
 export type TelegramAction = "approve" | "reject" | "stop" | "accept";
 
-export type TelegramCommand =
-  | { kind: "help" }
-  | { kind: "status" }
-  | { kind: "repos" }
-  | { kind: "resume" }
-  | { kind: "stopAll" }
-  | { kind: "quest"; prompt: string; repo?: string; planMode?: PlanModeFlag }
-  | { kind: "show"; id: string }
-  | { kind: "logs"; id: string }
-  | { kind: "act"; action: ControlAction; id: string }
-  | { kind: "say"; verb: Exclude<SayKind, "reply">; id: string; text: string }
-  | { kind: "invalid"; usage: string };
-
 const MAX_TEXT = 3500;
 const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept"];
-const ID_COMMANDS: readonly string[] = ["approve", "reject", "retry"];
-const SAY_COMMANDS: readonly string[] = ["answer", "feedback", "steer"];
 
-const COMMAND_MENU: readonly { command: string; description: string }[] = [
-  { command: "help", description: "Show commands" },
-  { command: "quest", description: "Start a quest: /quest [--grill|--direct] [--repo name] prompt" },
-  { command: "status", description: "List quests" },
-  { command: "show", description: "Show a quest timeline: /show id" },
-  { command: "logs", description: "Send the full live log: /logs id" },
-  { command: "approve", description: "Approve plan or merge: /approve id" },
-  { command: "reject", description: "Reject a quest: /reject id" },
-  { command: "retry", description: "Re-arise a quest: /retry id" },
-  { command: "answer", description: "Answer questions: /answer id text" },
-  { command: "feedback", description: "Request plan changes: /feedback id text" },
-  { command: "steer", description: "Steer a running agent: /steer id text" },
-  { command: "stop", description: "Stop a quest or all: /stop id|all" },
-  { command: "resume", description: "Clear the global stop" },
-  { command: "repos", description: "List registered repos" },
-];
-
-function parseQuestArgs(rest: string): TelegramCommand {
-  const tokens = rest.split(/\s+/).filter((t) => t !== "");
-  let planMode: PlanModeFlag | undefined;
-  let repo: string | undefined;
-  let index = 0;
-  while (index < tokens.length) {
-    const token = tokens[index];
-    if (token === "--grill" || token === "--direct") {
-      planMode = token === "--grill" ? "grill" : "direct";
-      index += 1;
-    } else if (token === "--repo" && tokens[index + 1] !== undefined) {
-      repo = tokens[index + 1];
-      index += 2;
-    } else {
-      break;
-    }
-  }
-  const prompt = tokens.slice(index).join(" ");
-  if (prompt === "") return { kind: "invalid", usage: "/quest [--grill|--direct] [--repo name] <prompt>" };
-  return { kind: "quest", prompt, ...(repo === undefined ? {} : { repo }), ...(planMode === undefined ? {} : { planMode }) };
-}
-
-function parseIdCommand(name: string, rest: string): TelegramCommand {
-  const [id = "", ...more] = rest.split(/\s+/).filter((t) => t !== "");
-  if (id === "") return { kind: "invalid", usage: `/${name} <id>` };
-  if (name === "show") return { kind: "show", id };
-  if (name === "logs") return { kind: "logs", id };
-  if (ID_COMMANDS.includes(name)) return { kind: "act", action: name as ControlAction, id };
-  const text = more.join(" ");
-  if (text === "") return { kind: "invalid", usage: `/${name} <id> <text>` };
-  return { kind: "say", verb: name as Exclude<SayKind, "reply">, id, text };
-}
-
-export function parseTelegramCommand(input: string): TelegramCommand | undefined {
-  const match = /^\/([a-z]+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(input.trim());
-  if (match === null) return undefined;
-  const name = match[1] ?? "";
-  const rest = (match[2] ?? "").trim();
-  if (name === "start" || name === "help") return { kind: "help" };
-  if (name === "status") return { kind: "status" };
-  if (name === "repos") return { kind: "repos" };
-  if (name === "resume") return { kind: "resume" };
-  if (name === "quest") return parseQuestArgs(rest);
-  if (name === "stop") {
-    if (rest === "" || rest === "all") return { kind: "stopAll" };
-    return { kind: "act", action: "stop", id: rest };
-  }
-  if (name === "show" || name === "logs" || ID_COMMANDS.includes(name) || SAY_COMMANDS.includes(name)) return parseIdCommand(name, rest);
-  return { kind: "invalid", usage: "/help" };
-}
+export { parseTelegramCommand, type TelegramCommand } from "./commands.js";
 
 export interface TelegramNotifier extends NotifierPort {
   progress(questId: string, head: string, lines: string[]): Promise<void>;
   start(): void;
   stop(): Promise<void>;
 }
-
-const HELP_VI = [
-  "Lệnh arise:",
-  "/quest [--grill|--direct] [--repo tên] <mô tả> - tạo quest",
-  "/status - danh sách quest",
-  "/show <id> - timeline quest",
-  "/logs <id> - gửi toàn bộ log live dạng file",
-  "/approve <id> - duyệt plan hoặc merge",
-  "/reject <id> - từ chối",
-  "/retry <id> - chạy lại",
-  "/answer <id> <nội dung> - trả lời câu hỏi (vd: 1B; 2A; 3: tự viết, hoặc yes all)",
-  "/feedback <id> <nội dung> - yêu cầu sửa plan",
-  "/steer <id> <nội dung> - điều hướng agent",
-  "/stop [id|all] - dừng",
-  "/resume - bỏ dừng toàn cục",
-  "/repos - danh sách repo",
-  "Trả lời trực tiếp tin nhắn [id] cũng được.",
-].join("\n");
-
-const HELP_EN = [
-  "arise commands:",
-  "/quest [--grill|--direct] [--repo name] <prompt> - start a quest",
-  "/status - list quests",
-  "/show <id> - quest timeline",
-  "/logs <id> - send the full live log as a file",
-  "/approve <id> - approve plan or merge",
-  "/reject <id> - reject",
-  "/retry <id> - re-arise",
-  "/answer <id> <text> - answer questions (e.g. 1B; 2A; 3: custom, or yes all)",
-  "/feedback <id> <text> - request plan changes",
-  "/steer <id> <text> - steer an agent",
-  "/stop [id|all] - stop",
-  "/resume - clear the global stop",
-  "/repos - list repos",
-  "Replying to a [id] message also works.",
-].join("\n");
 
 async function run(command: TelegramCommand, control: HostControl, locale: string): Promise<string> {
   switch (command.kind) {
@@ -172,6 +58,11 @@ async function run(command: TelegramCommand, control: HostControl, locale: strin
       });
     case "invalid":
       return `Usage: ${command.usage}`;
+    case "models":
+    case "model":
+    case "modelReset":
+    case "login":
+      return "";
   }
 }
 
@@ -185,6 +76,7 @@ interface Session {
   bot: Bot;
   chatId: number;
   control: HostControl;
+  accounts: AccountsUi;
   labels: GrillLabels;
   grills: Map<string, GrillState>;
   live: Map<string, { messageId: number; state: LiveState; questId: string }>;
@@ -306,7 +198,55 @@ async function onCustomAnswer(session: Session, id8: string, number: number, tex
   return `Q${String(number)} saved`;
 }
 
-export function createTelegramNotifier(opts: { token: string; chatId: number; locale: string; control: HostControl }): TelegramNotifier {
+interface Incoming {
+  text: string;
+  messageId: number;
+  isPrivate: boolean;
+  repliedText: string;
+  reply: (text: string) => Promise<void>;
+}
+
+async function onCommand(session: Session, locale: string, incoming: Incoming, command: TelegramCommand): Promise<void> {
+  const origin = { isPrivate: incoming.isPrivate, messageId: incoming.messageId };
+  const fail = (err: unknown): Promise<void> => incoming.reply(errorText(err));
+  if (command.kind === "models" || command.kind === "model" || command.kind === "modelReset" || command.kind === "login") {
+    await session.accounts.command(command, origin).catch(fail);
+  } else if (command.kind === "logs") {
+    await sendLog(session, command.id).catch(fail);
+  } else {
+    await sendHtml(session, await run(command, session.control, locale).catch(errorText));
+  }
+}
+
+async function onMessage(session: Session, locale: string, incoming: Incoming): Promise<void> {
+  const command = parseTelegramCommand(incoming.text);
+  if (command !== undefined) {
+    await onCommand(session, locale, incoming, command);
+    return;
+  }
+  const origin = { isPrivate: incoming.isPrivate, messageId: incoming.messageId };
+  const handled = await session.accounts.text(incoming.text, origin).catch(async (err: unknown) => {
+    await incoming.reply(errorText(err));
+    return true;
+  });
+  if (handled) return;
+  const custom = CUSTOM_PROMPT.exec(incoming.repliedText);
+  if (custom?.[1] !== undefined) {
+    await incoming.reply(await onCustomAnswer(session, custom[1], Number(custom[2]), incoming.text));
+    return;
+  }
+  const prefix = /^\[([0-9a-f]{8})\]/.exec(incoming.repliedText)?.[1];
+  if (prefix === undefined) return;
+  await sendHtml(session, await session.control.say("reply", prefix, incoming.text).catch(errorText));
+}
+
+export function createTelegramNotifier(opts: {
+  token: string;
+  chatId: number;
+  locale: string;
+  control: HostControl;
+  accounts: AccountsHost;
+}): TelegramNotifier {
   const bot = new Bot(opts.token);
   const vi = opts.locale === "vi";
   const label: Record<TelegramAction, string> = vi
@@ -316,6 +256,16 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
     bot,
     chatId: opts.chatId,
     control: opts.control,
+    accounts: createAccountsUi({
+      accounts: opts.accounts,
+      locale: opts.locale,
+      send: async (text, markup) => {
+        await sendHtml(session, text, markup === undefined ? {} : { reply_markup: markup });
+      },
+      remove: async (messageId) => {
+        await bot.api.deleteMessage(opts.chatId, messageId);
+      },
+    }),
     labels: {
       accept: label.accept,
       stop: label.stop,
@@ -330,33 +280,26 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
 
   bot.on("callback_query:data", async (ctx) => {
     if (ctx.from.id !== opts.chatId) return;
-    const reply = await onCallback(session, ctx.callbackQuery.data).catch(errorText);
+    const isPrivate = ctx.chat?.type === "private";
+    const reply = await session.accounts
+      .callback(ctx.callbackQuery.data.split(":"), isPrivate)
+      .then((r) => r ?? onCallback(session, ctx.callbackQuery.data))
+      .catch(errorText);
     if (reply === undefined) return;
     await ctx.answerCallbackQuery(reply === "" ? {} : { text: reply.slice(0, 190) });
   });
 
   bot.on("message:text", async (ctx) => {
     if (ctx.from.id !== opts.chatId) return;
-    const command = parseTelegramCommand(ctx.msg.text);
-    if (command?.kind === "logs") {
-      await sendLog(session, command.id).catch((err: unknown) => ctx.reply(errorText(err)));
-      return;
-    }
-    if (command !== undefined) {
-      const reply = await run(command, opts.control, opts.locale).catch(errorText);
-      await sendHtml(session, reply);
-      return;
-    }
-    const replied = ctx.msg.reply_to_message?.text ?? "";
-    const custom = CUSTOM_PROMPT.exec(replied);
-    if (custom?.[1] !== undefined) {
-      await ctx.reply(await onCustomAnswer(session, custom[1], Number(custom[2]), ctx.msg.text));
-      return;
-    }
-    const prefix = /^\[([0-9a-f]{8})\]/.exec(replied)?.[1];
-    if (prefix === undefined) return;
-    const reply = await opts.control.say("reply", prefix, ctx.msg.text).catch(errorText);
-    await sendHtml(session, reply);
+    await onMessage(session, opts.locale, {
+      text: ctx.msg.text,
+      messageId: ctx.msg.message_id,
+      isPrivate: ctx.chat.type === "private",
+      repliedText: ctx.msg.reply_to_message?.text ?? "",
+      reply: async (text) => {
+        await ctx.reply(text);
+      },
+    });
   });
 
   async function progress(questId: string, head: string, lines: string[]): Promise<void> {

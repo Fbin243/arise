@@ -2,6 +2,7 @@
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
 import { AriseClient, formatPlugin, formatQuestLine } from "./client.js";
+import { loginCommand, modelCommand } from "./account-commands.js";
 
 const client = new AriseClient();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -168,6 +169,8 @@ const main = defineCommand({
     stop,
     repo,
     plugin,
+    model: modelCommand(client),
+    login: loginCommand(client),
     approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),
     reject: action("reject", "Reject a quest", (id) => client.reject(id)),
     retry: action("retry", "Re-arise a quest", (id) => client.retry(id)),

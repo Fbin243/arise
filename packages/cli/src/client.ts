@@ -38,6 +38,30 @@ export class AriseClient {
   setPlugin(name: string, enabled: boolean) {
     return this.call<PluginView>("POST", `/plugins/${name}/${enabled ? "enable" : "disable"}`);
   }
+  models() {
+    return this.call<ModelsView>("GET", "/models");
+  }
+  setModel(agent: string, model: string) {
+    return this.call<{ message: string }>("POST", "/models", { agent, model });
+  }
+  resetModels() {
+    return this.call<{ message: string }>("POST", "/models/reset");
+  }
+  providers() {
+    return this.call<ProviderView[]>("GET", "/providers");
+  }
+  connectKey(provider: string, key: string) {
+    return this.call("POST", `/providers/${provider}/key`, { key });
+  }
+  startOauth(provider: string, methodId: string) {
+    return this.call<OauthView>("POST", `/providers/${provider}/oauth`, { methodId });
+  }
+  oauthStatus(provider: string, attempt: string) {
+    return this.call<{ status: string; message?: string }>("GET", `/providers/${provider}/oauth/${attempt}`);
+  }
+  completeOauth(provider: string, attempt: string, code?: string) {
+    return this.call("POST", `/providers/${provider}/oauth/${attempt}/complete`, code === undefined ? {} : { code });
+  }
   health() {
     return this.call<{ ok: boolean; stop: boolean }>("GET", "/health");
   }
@@ -119,4 +143,23 @@ export function formatPlugin(p: PluginView): string {
   const idle = p.enabled ? "enabled (not running)" : "disabled";
   const state = p.running ? "running" : idle;
   return `${p.name}  ${state}${p.error === undefined ? "" : `  ${p.error}`}`;
+}
+
+export interface ModelsView {
+  settings: { agent: string; role: string; model: string; overridden: boolean }[];
+  available: { ref: string; provider: string; name: string }[];
+}
+
+export interface ProviderView {
+  id: string;
+  name: string;
+  connected: boolean;
+  methods: { id: string; kind: string; label: string }[];
+}
+
+export interface OauthView {
+  attemptId: string;
+  url: string;
+  instructions: string;
+  needsCode: boolean;
 }

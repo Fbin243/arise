@@ -12,3 +12,4 @@ export * from "./fakes.js";
 export * from "./plan-protocol.js";
 export * from "./notify-format.js";
 export * from "./plugin.js";
+export * from "./accounts.js";

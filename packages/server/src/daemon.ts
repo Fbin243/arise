@@ -26,6 +26,8 @@ import { defaultOrigins } from "./origin.js";
 import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
 import { createStaticHandler } from "./static.js";
 import { createHost } from "./host.js";
+import { setupAccounts } from "./accounts.js";
+import type { AgentInfo } from "./model-overrides.js";
 import { PluginManager } from "./plugins.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
 
@@ -106,13 +108,23 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const vcs = createGithubVcs(await resolveGithubToken());
   const activity = new ActivityHub();
-  const runtime = await createOpenCodeRuntime({
+  const baseRuntime = await createOpenCodeRuntime({
     onActivity: (line) => {
       activity.push(line);
     },
     systemFor: (n) => agentOf(n)?.system ?? "",
     readOnly: (n) => agentOf(n)?.access === "read-only",
   });
+
+  const { accounts, runtime } = await setupAccounts(
+    home,
+    () => {
+      const merged: Record<string, AgentInfo> = { ...defaults.agents };
+      for (const rt of ref.engine?.repos.values() ?? []) Object.assign(merged, rt.config.agents);
+      return merged;
+    },
+    baseRuntime,
+  );
 
   const worktreeRoot = process.env.ARISE_WORKTREE_ROOT ?? join(home, "worktrees");
   mkdirSync(worktreeRoot, { recursive: true });
@@ -140,7 +152,15 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const cdc = new ChangeBroadcaster(engine.store);
   cdc.start();
-  const host = createHost({ engine, cdc, activity, stopFile, locale, log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
+  const host = createHost({
+    engine,
+    accounts,
+    cdc,
+    activity,
+    stopFile,
+    locale,
+    log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
+  });
   const plugins = new PluginManager([telegramPlugin], host, join(home, "config.yaml"));
   ref.plugins = plugins;
 
@@ -151,6 +171,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const tunnelRef: { current: Tunnel | undefined } = { current: undefined };
   const app = createApp({
     engine,
+    accounts,
     cdc,
     activity,
     allowedOrigins: defaultOrigins(port),

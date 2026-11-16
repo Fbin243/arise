@@ -1,3 +1,4 @@
+import type { AccountsHost } from "./accounts.js";
 import type { ActivityLine, NotifierPort } from "./ports.js";
 
 export type PlanModeFlag = "grill" | "direct";
@@ -23,6 +24,7 @@ export interface PluginLogger {
 
 export interface AriseHost extends HostControl {
   locale: string;
+  accounts: AccountsHost;
   env(name: string): string | undefined;
   log: PluginLogger;
   timeline(questId: string): string;

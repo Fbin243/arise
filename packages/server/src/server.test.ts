@@ -3,7 +3,7 @@ import { sign } from "@octokit/webhooks-methods";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFakePorts } from "@arise/core";
+import { makeFakePorts, type AccountsPort } from "@arise/core";
 import { Engine } from "./engine.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { ActivityHub } from "./activity.js";
@@ -11,6 +11,16 @@ import { createApp } from "./http.js";
 import { handleWebhook } from "./webhooks.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
 import { parseEnv } from "./paths.js";
+import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
+
+const fakeAccounts: AccountsPort = {
+  models: () => Promise.resolve([{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }]),
+  providers: () => Promise.resolve([{ id: "anthropic", name: "Anthropic", connected: true, methods: [] }]),
+  connectKey: () => Promise.resolve(),
+  startOauth: () => Promise.resolve({ attemptId: "a1", url: "https://x.test", instructions: "", needsCode: false }),
+  oauthStatus: () => Promise.resolve({ status: "pending" }),
+  completeOauth: () => Promise.resolve(),
+};
 
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
@@ -29,6 +39,9 @@ function setup() {
   };
   const app = createApp({
     engine,
+    accounts: createAccountsHost(fakeAccounts, new ModelOverrides(join(dir, "models.json")), () => ({
+      bellion: { role: "planner", model: "anthropic/claude-opus-5-5" },
+    })),
     cdc,
     activity: new ActivityHub(),
     allowedOrigins: defaultOrigins(7777),
@@ -50,6 +63,20 @@ describe("origin", () => {
 });
 
 describe("api", () => {
+  it("lists and overrides models", async () => {
+    const { app } = setup();
+    const post = (body: unknown) =>
+      app.request("/api/models", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    expect((await post({ agent: "bellion", model: "openai/none" })).status).toBe(500);
+    expect((await post({ agent: "nobody", model: "anthropic/claude-haiku-5-5" })).status).toBe(500);
+    expect((await post({ agent: "all", model: "anthropic/claude-haiku-5-5" })).status).toBe(200);
+    const view = (await (await app.request("/api/models")).json()) as { settings: { model: string; overridden: boolean }[] };
+    expect(view.settings[0]).toMatchObject({ model: "anthropic/claude-haiku-5-5", overridden: true });
+    await app.request("/api/models/reset", { method: "POST" });
+    const after = (await (await app.request("/api/models")).json()) as { settings: { model: string; overridden: boolean }[] };
+    expect(after.settings[0]).toMatchObject({ model: "anthropic/claude-opus-5-5", overridden: false });
+  });
+
   it("rejects foreign origins", async () => {
     const { app } = setup();
     const r = await app.request("/api/quests", { headers: { origin: "https://evil.test" } });

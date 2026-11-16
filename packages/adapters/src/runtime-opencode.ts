@@ -1,7 +1,6 @@
-import { OpenCode as RemoteClient } from "@opencode/client";
-import { Service } from "@opencode/client/service";
 import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
 import { execa } from "execa";
+import { connectService, type Host } from "./opencode-client.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,20 +32,6 @@ function splitModel(model: string): { providerID: string; id: string } {
 async function porcelain(dir: string): Promise<string> {
   const r = await execa("git", ["status", "--porcelain"], { cwd: dir, reject: false });
   return r.stdout;
-}
-
-type Client = ReturnType<typeof RemoteClient.make>;
-type Host = Client & { sessions: Client["session"]; close: () => Promise<void> };
-
-async function connectService(): Promise<Host> {
-  const endpoint = await Service.ensure();
-  const client = RemoteClient.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) });
-  const host = {
-    ...client,
-    sessions: client.session,
-    close: () => Promise.resolve(),
-  };
-  return host;
 }
 
 function inputSummary(input: Record<string, unknown>): string {

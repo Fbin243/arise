@@ -6,6 +6,8 @@ import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
 import type { PluginManager } from "./plugins.js";
+import type { AccountsHost } from "@arise/core";
+import { mountAccounts } from "./accounts-routes.js";
 import { handleWebhook, type WebhookDeps } from "./webhooks.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
@@ -25,6 +27,7 @@ function requirePlugins(d: HttpDeps): PluginManager {
 
 export interface HttpDeps {
   engine: Engine;
+  accounts: AccountsHost;
   cdc: ChangeBroadcaster;
   activity: ActivityHub;
   allowedOrigins: string[];
@@ -155,6 +158,7 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ ok: true });
   });
   mountPlugins(api, d);
+  mountAccounts(api, d.accounts);
   api.post("/stop", (c) => {
     writeFileSync(d.stopFile, String(Date.now()));
     return c.json({ ok: true });

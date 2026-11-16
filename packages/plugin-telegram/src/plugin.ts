@@ -18,6 +18,7 @@ export const telegramPlugin: Plugin = {
       chatId: Number(required(host, "ARISE_TELEGRAM_CHAT_ID")),
       locale: host.locale,
       control: host,
+      accounts: host.accounts,
     });
     const timers = new Map<string, NodeJS.Timeout>();
     const liveLines = (id: string): string[] =>
