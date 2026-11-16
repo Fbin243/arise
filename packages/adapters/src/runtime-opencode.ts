@@ -61,6 +61,19 @@ function watchActivity(host: Host, owners: Map<string, Owner>, emit: (line: Acti
   })().catch(() => undefined);
 }
 
+const WAIT_RETRIES = 20;
+
+async function waitPatiently(host: Host, sessionID: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await host.sessions.wait({ sessionID });
+      return;
+    } catch (e) {
+      if (attempt >= WAIT_RETRIES) throw e;
+    }
+  }
+}
+
 export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promise<OpenCodeRuntime> {
   const host = await connectService();
   const lastCost = new Map<string, number>();
@@ -85,7 +98,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     const guarded = opts.readOnly(a.agent);
     const before = guarded ? await porcelain(a.directory) : "";
     await host.sessions.prompt({ sessionID, text: `${opts.systemFor(a.agent)}\n\n${a.prompt}` });
-    await host.sessions.wait({ sessionID });
+    await waitPatiently(host, sessionID);
     if (guarded) {
       const after = await porcelain(a.directory);
       if (after !== before) {

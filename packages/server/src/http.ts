@@ -60,6 +60,24 @@ function mountEvents(api: Hono, d: HttpDeps): void {
   );
 }
 
+function mountWorktrees(api: Hono, d: HttpDeps): void {
+  api.get("/quests/:id/worktrees", async (c) => c.json(await d.engine.worktrees(c.req.param("id"))));
+  api.post("/quests/:id/worktree", async (c) => {
+    const body = await readBody(c);
+    const target = field(body, "target");
+    if (target === "") return c.json({ error: "target required" }, 400);
+    const plan = await d.engine.switchWorktree(c.req.param("id"), target, body.confirm === true);
+    switch (plan.kind) {
+      case "confirm":
+        return c.json({ needsConfirm: true, reasons: plan.reasons }, 409);
+      case "refuse":
+        return c.json({ error: plan.reason }, 422);
+      case "switch":
+        return c.json({ ok: true, worktree: plan.dir, branch: plan.branch });
+    }
+  });
+}
+
 function mountPlugins(api: Hono, d: HttpDeps): void {
   api.get("/plugins", (c) => c.json(d.plugins?.list() ?? []));
   api.post("/plugins/:name/enable", async (c) => c.json(await requirePlugins(d).enable(c.req.param("name"))));
@@ -163,6 +181,7 @@ export function createApp(d: HttpDeps): Hono {
     await d.engine.steer(c.req.param("id"), text);
     return c.json({ ok: true });
   });
+  mountWorktrees(api, d);
   mountPlugins(api, d);
   mountAccounts(api, d.accounts);
   api.post("/stop", (c) => {

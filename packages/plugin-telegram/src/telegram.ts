@@ -12,6 +12,7 @@ import {
 } from "./grill.js";
 import { HELP_EN, HELP_VI } from "./help.js";
 import { createAccountsUi, type AccountsUi } from "./accounts-ui.js";
+import { createWorktreeUi, type WorktreeUi } from "./worktrees.js";
 import { COMMAND_MENU, parseTelegramCommand, type TelegramCommand } from "./commands.js";
 import { eventCard } from "./card.js";
 import { chunkText } from "./chunk.js";
@@ -31,7 +32,9 @@ export interface TelegramNotifier extends NotifierPort {
   stop(): Promise<void>;
 }
 
-async function run(command: TelegramCommand, control: HostControl, locale: string): Promise<string> {
+type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "model" | "modelReset" | "login" | "worktrees" | "worktree" }>;
+
+async function run(command: ControlCommand, control: HostControl, locale: string): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
@@ -58,11 +61,6 @@ async function run(command: TelegramCommand, control: HostControl, locale: strin
       });
     case "invalid":
       return `Usage: ${command.usage}`;
-    case "models":
-    case "model":
-    case "modelReset":
-    case "login":
-      return "";
   }
 }
 
@@ -77,6 +75,7 @@ interface Session {
   chatId: number;
   control: HostControl;
   accounts: AccountsUi;
+  worktrees: WorktreeUi;
   labels: GrillLabels;
   grills: Map<string, GrillState>;
   live: Map<string, { messageId: number; state: LiveState; questId: string }>;
@@ -171,6 +170,8 @@ async function onGrillTap(session: Session, id8: string, number: number, key: st
 }
 
 async function onCallback(session: Session, data: string): Promise<string | undefined> {
+  const worktree = await session.worktrees.callback(data.split(":"));
+  if (worktree !== undefined) return worktree;
   const [kind, a, b, c] = data.split(":");
   if (kind === "act" && a !== undefined && b !== undefined && ACTIONS.includes(a)) {
     if (a === "accept" || a === "stop") await closeGrills(session, b);
@@ -213,6 +214,10 @@ async function onCommand(session: Session, locale: string, incoming: Incoming, c
     await session.accounts.command(command, origin).catch(fail);
   } else if (command.kind === "logs") {
     await sendLog(session, command.id).catch(fail);
+  } else if (command.kind === "worktrees") {
+    await session.worktrees.list(command.id.slice(0, 8)).catch(fail);
+  } else if (command.kind === "worktree") {
+    await session.worktrees.switchTo(command.id.slice(0, 8), command.target).catch(fail);
   } else {
     await sendHtml(session, await run(command, session.control, locale).catch(errorText));
   }
@@ -264,6 +269,13 @@ export function createTelegramNotifier(opts: {
       },
       remove: async (messageId) => {
         await bot.api.deleteMessage(opts.chatId, messageId);
+      },
+    }),
+    worktrees: createWorktreeUi({
+      control: opts.control,
+      confirmLabel: vi ? "Xác nhận" : "Confirm",
+      send: async (text, markup) => {
+        await sendHtml(session, text, markup === undefined ? {} : { reply_markup: markup });
       },
     }),
     labels: {

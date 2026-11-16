@@ -9,9 +9,12 @@ import {
   laneFor,
   parseConfig,
   parseQuestions,
+  planWorktreeSwitch,
   type AriseConfig,
   type Ports,
   type QuestRow,
+  type WorktreeListItem,
+  type WorktreeSwitchPlan,
 } from "@arise/core";
 
 export interface RepoRuntime {
@@ -148,6 +151,44 @@ export class Engine {
     this.life.terminate(questId, reason);
   }
 
+  private worktreesInUse(q: QuestRow): Map<string, string> {
+    const used = new Map<string, string>();
+    for (const other of this.store.quests()) {
+      const inProgress = other.terminated === 0 && other.merged === 0;
+      if (other.id !== q.id && other.repo_id === q.repo_id && inProgress && other.worktree !== null) used.set(other.worktree, other.id);
+    }
+    return used;
+  }
+
+  async worktrees(questId: string): Promise<WorktreeListItem[]> {
+    const q = this.store.mustQuest(questId);
+    const used = this.worktreesInUse(q);
+    const list = await this.o.ports.workspace.list(this.runtimeOf(questId).path);
+    return list.map((w) => ({ ...w, current: w.dir === q.worktree, usedBy: used.get(w.dir) ?? null }));
+  }
+
+  async switchWorktree(questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
+    const q = this.store.mustQuest(questId);
+    const rt = this.runtimeOf(questId);
+    const worktrees = await this.o.ports.workspace.list(rt.path);
+    const dirty = q.worktree === null ? false : await this.o.ports.workspace.isDirty(q.worktree).catch(() => false);
+    const plan = planWorktreeSwitch({
+      quest: q,
+      hasPr: this.store.pr(questId) !== undefined,
+      worktrees,
+      target,
+      baseBranch: rt.config.merge.baseBranch,
+      usedByOthers: new Set(this.worktreesInUse(q).keys()),
+      dirty,
+      confirm,
+    });
+    if (plan.kind !== "switch") return plan;
+    if (plan.abort && q.session_id) await this.o.ports.runtime.abort(q.session_id).catch(() => undefined);
+    this.life.switchWorktree(questId, plan.dir, plan.branch);
+    if (plan.abort) this.life.needsHuman(questId, "worktree switched");
+    return plan;
+  }
+
   reArise(questId: string): void {
     this.runtimeOf(questId).dispatcher.reArise(questId);
   }
@@ -190,6 +231,7 @@ export class Engine {
       repoId: q.repo_id,
       title: q.title,
       branch: q.branch,
+      worktree: q.worktree,
       slug: q.slug,
       stage: q.stage,
       activity: q.activity,
@@ -227,7 +269,6 @@ export class Engine {
     return {
       ...this.view(q),
       prompt: q.prompt,
-      worktree: q.worktree,
       sessionId: q.session_id,
       events: this.store.events(questId),
       costs,
