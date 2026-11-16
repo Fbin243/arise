@@ -1,19 +1,13 @@
 import { execa } from "execa";
-import { generateText } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
 import type { VerifyPort } from "@arise/core";
 
 export type Summarizer = (text: string) => Promise<string>;
 
-export function anthropicSummarizer(model: string): Summarizer {
-  const id = model.replace(/^anthropic\//, "");
-  return async (text) => {
-    const r = await generateText({
-      model: anthropic(id),
-      prompt: `Summarize these failing verification logs in at most 12 lines. Keep file paths, line numbers and error messages.\n\n${text}`,
-    });
-    return r.text;
-  };
+export function completionSummarizer(complete: (model: string, prompt: string) => Promise<string>, model: string): Summarizer {
+  return (text) =>
+    complete(model, `Summarize these failing verification logs in at most 12 lines. Keep file paths, line numbers and error messages.
+
+${text}`);
 }
 
 class Mutex {

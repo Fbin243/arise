@@ -11,7 +11,7 @@ cd packages/cli && npm link
 Everything lives in `~/.arise/` (mode 700): `arise.db`, `opencode.db`, `worktrees/`, `STOP`, and `.env` (mode 600).
 
 ## Secrets (`~/.arise/.env`)
-See `.env.example`. `GITHUB_TOKEN` falls back to `gh auth token`. `ANTHROPIC_API_KEY` enables branch naming and verify-log summaries.
+See `.env.example`. `GITHUB_TOKEN` falls back to `gh auth token`. Models run through the Anthropic login stored in OpenCode (`opencode auth login`); no API key is needed.
 `ARISE_WEBHOOK_SECRET` is generated on first start if missing.
 
 ## Run

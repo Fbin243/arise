@@ -1,6 +1,9 @@
 import { OpenCode } from "@opencode/sdk";
 import type { AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
 import { execa } from "execa";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export interface OpenCodeRuntimeOptions {
   systemFor: (agent: string) => string;
@@ -8,7 +11,10 @@ export interface OpenCodeRuntimeOptions {
   databasePath?: string;
 }
 
+export type Completer = (model: string, prompt: string) => Promise<string>;
+
 export interface OpenCodeRuntime extends RuntimePort {
+  complete: Completer;
   close(): Promise<void>;
   host: Awaited<ReturnType<typeof OpenCode.create>>;
 }
@@ -78,8 +84,20 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     return { sessionId: sessionID, text, costUsd: Math.max(costDelta, 0), tokens: Math.max(tokenDelta, 0), needsInput: /^NEEDS_INPUT:/m.test(text) };
   }
 
+  async function complete(modelRef: string, prompt: string): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
+    const sessionID: string = (await host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })).id;
+    await host.sessions.prompt({ sessionID, text: prompt });
+    await host.sessions.wait({ sessionID });
+    const messages = (await host.sessions.context({ sessionID })) as unknown as ContextMessage[];
+    const last = messages.filter((m) => m.type === "assistant").pop();
+    await rm(dir, { recursive: true, force: true });
+    return (last?.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+  }
+
   return {
     host,
+    complete,
     runAgent,
     async abort(sessionId) {
       await host.sessions.interrupt({ sessionID: sessionId });

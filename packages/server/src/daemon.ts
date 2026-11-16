@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import pino from "pino";
 import {
-  anthropicSummarizer,
+  completionSummarizer,
   composeNotifiers,
   createGitWorkspace,
   createGithubVcs,
@@ -21,7 +21,7 @@ import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
 import { ensureWebhook } from "./github-hooks.js";
 import { createApp } from "./http.js";
-import { anthropicNamer } from "./namer.js";
+import { completionNamer } from "./namer.js";
 import { defaultOrigins } from "./origin.js";
 import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
 import { createStaticHandler } from "./static.js";
@@ -68,7 +68,6 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const worktreeRoot = process.env.ARISE_WORKTREE_ROOT ?? join(home, "worktrees");
   mkdirSync(worktreeRoot, { recursive: true });
-  const hasAnthropicKey = !!process.env.ANTHROPIC_API_KEY;
 
   const notifiers: NotifierPort[] = [createLogNotifier((l) => log.info(l), locale)];
   let telegram: TelegramNotifier | undefined;
@@ -91,7 +90,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     workspace: createGitWorkspace(worktreeRoot),
     vcs,
     verify: createShellVerifier({
-      summarize: hasAnthropicKey ? anthropicSummarizer(defaults.verify.summarizer.model) : undefined,
+      summarize: completionSummarizer(runtime.complete, defaults.verify.summarizer.model),
     }),
     notifier: composeNotifiers(...notifiers),
   };
@@ -100,7 +99,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     dbPath: join(home, "arise.db"),
     ports,
     stopFile,
-    namer: hasAnthropicKey ? anthropicNamer(defaults.verify.summarizer.model) : undefined,
+    namer: completionNamer(runtime.complete, defaults.verify.summarizer.model),
   });
   engine.loadRepos();
 
