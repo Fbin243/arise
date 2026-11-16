@@ -10,6 +10,23 @@ describe("parseTelegramCommand", () => {
       planMode: "grill",
     });
   });
+  it.each([
+    ["ascii", "--"],
+    ["em dash", "\u2014"],
+    ["en dash", "\u2013"],
+  ])("accepts %s flags and removes them from the prompt", (_name, dash) => {
+    expect(parseTelegramCommand(`/quest ${dash}grill ${dash}repo foo add a thing`)).toEqual({
+      kind: "quest",
+      prompt: "add a thing",
+      repo: "foo",
+      planMode: "grill",
+    });
+    expect(parseTelegramCommand(`/quest ${dash}direct add a thing`)).toEqual({
+      kind: "quest",
+      prompt: "add a thing",
+      planMode: "direct",
+    });
+  });
   it("ignores plain text and strips bot suffix", () => {
     expect(parseTelegramCommand("hello")).toBeUndefined();
     expect(parseTelegramCommand("/status@arise_tele_bot")).toEqual({ kind: "status" });

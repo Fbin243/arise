@@ -143,6 +143,12 @@ export function createApp(d: HttpDeps): Hono {
     d.engine.feedback(c.req.param("id"), text);
     return c.json({ ok: true });
   });
+  api.post("/quests/:id/resume", async (c) => {
+    const text = field(await readBody(c), "text");
+    if (text === "") return c.json({ error: "text required" }, 400);
+    d.engine.resume(c.req.param("id"), text);
+    return c.json({ ok: true });
+  });
   api.post("/quests/:id/stop", async (c) => {
     await d.engine.stop(c.req.param("id"));
     return c.json({ ok: true });

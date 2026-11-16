@@ -582,6 +582,16 @@ h3.section {
 .steer input {
   flex: 1;
 }
+.guidance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+.guidance textarea {
+  width: 100%;
+  resize: vertical;
+}
 .plan {
   border: 1px solid rgba(255, 200, 87, 0.35);
   background: rgba(255, 200, 87, 0.05);

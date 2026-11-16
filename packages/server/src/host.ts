@@ -67,10 +67,15 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
 
   return {
     async quest(prompt, opts) {
-      const [first] = [...engine.repos.values()];
-      const repo = opts.repo ?? first?.name;
-      if (repo === undefined) throw new Error("no repo registered");
-      const id = await engine.quest(repo, prompt, opts.planMode);
+      const repos = [...engine.repos.values()];
+      const [first] = repos;
+      const target = opts.repo === undefined ? first : repos.find((r) => r.name === opts.repo);
+      if (target === undefined) {
+        if (opts.repo === undefined) throw new Error("no repo registered");
+        const known = repos.length === 0 ? "none" : repos.map((r) => r.name).join(", ");
+        throw new Error(`unknown repo: ${opts.repo}. Known: ${known}`);
+      }
+      const id = await engine.quest(target.id, prompt, opts.planMode);
       return `quest ${id.slice(0, 8)} accepted`;
     },
     status() {

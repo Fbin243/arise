@@ -6,11 +6,17 @@ export interface FakeOptions {
   files?: ChangedFile[];
   rebaseConflict?: boolean;
   bellionReplies?: string[];
+  commitCounts?: number[];
+  needsInputAgents?: string[];
+  throwOnAgent?: string;
 }
 
 export function makeFakePorts(opts: FakeOptions = {}) {
   const calls: string[] = [];
+  const prompts: { agent: string; prompt: string }[] = [];
   const notes: NotifyEvent[] = [];
+  const commitQueue = [...(opts.commitCounts ?? [])];
+  const needsInput = new Set(opts.needsInputAgents ?? []);
   const bellionQueue = [...(opts.bellionReplies ?? [])];
   const verifyQueue = [...(opts.verifyResults ?? [true])];
   const pr: PrSnapshot = {
@@ -35,8 +41,10 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     runtime: {
       async runAgent(a) {
         calls.push(`agent:${a.agent}`);
+        prompts.push({ agent: a.agent, prompt: a.prompt });
+        if (opts.throwOnAgent === a.agent) throw new Error(`${a.agent} crashed`);
         const text = scripted(a.agent);
-        return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100 };
+        return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
       },
       async abort() {},
     },
@@ -64,6 +72,9 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
       async headSha() {
         return pr.headSha;
+      },
+      async commitsAhead() {
+        return commitQueue.shift() ?? 1;
       },
       async remove() {
         return { removed: true };
@@ -103,5 +114,5 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     },
   };
-  return { ports, calls, notes, pr };
+  return { ports, calls, prompts, notes, pr, needsInput };
 }
