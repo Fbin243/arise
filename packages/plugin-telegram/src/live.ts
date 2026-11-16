@@ -44,8 +44,8 @@ export function renderHead(head: string): string {
     const kind = line.slice(0, at);
     return `${eventIcon(kind)} <code>${escapeHtml(kind)}</code> ${escapeHtml(line.slice(at + 2))}`;
   });
-  const top = [`<b>${escapeHtml(title)}</b>`, status === "" ? "" : `<i>${escapeHtml(status)}</i>`].filter((l) => l !== "");
-  return [...top, ...(rows.length === 0 ? [] : ["", ...rows])].join("\n");
+  const top = [`<b>${escapeHtml(title)}</b>`, status === "" ? "" : `📊 <i>${escapeHtml(status)}</i>`].filter((l) => l !== "");
+  return [...top, ...(rows.length === 0 ? [] : ["━━━━━━━━━━━━━━", ...rows])].join("\n");
 }
 
 export function renderProgress(id8: string, state: LiveState): { text: string; keyboard: InlineKeyboard } {

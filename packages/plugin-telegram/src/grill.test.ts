@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answeredText, nextQuestion, questionKeyboard, shorthand, startGrill } from "./grill.js";
+import { eventCard } from "./card.js";
 import { markdownToHtml } from "./markdown.js";
 import { pageLines, renderHead, renderProgress } from "./live.js";
 
@@ -67,7 +68,7 @@ describe("one question at a time", () => {
 describe("markdownToHtml", () => {
   it("renders bold, code, headings, bullets and links", () => {
     expect(markdownToHtml("**a** and `b < c`")).toBe("<b>a</b> and <code>b &lt; c</code>");
-    expect(markdownToHtml("# Title\n- item")).toBe("<b>Title</b>\n• item");
+    expect(markdownToHtml("# Title\n- item")).toBe("🔷 <b>Title</b>\n• item");
     expect(markdownToHtml("~~old~~ *soft* ||secret||")).toBe("<s>old</s> <i>soft</i> <tg-spoiler>secret</tg-spoiler>");
     expect(markdownToHtml("> quoted\n> more")).toBe("<blockquote>quoted\nmore</blockquote>");
     expect(markdownToHtml("[x](https://e.com)")).toBe('<a href="https://e.com">x</a>');
@@ -82,9 +83,16 @@ describe("renderHead", () => {
   it("formats title, status and icon-tagged events", () => {
     const html = renderHead("[abcd1234] Title\nworking | working | $0.10\nstage: implementing\nverify_fail: lint <x>\nverify_pass: ok");
     expect(html).toContain("<b>[abcd1234] Title</b>");
-    expect(html).toContain("<i>working | working | $0.10</i>");
+    expect(html).toContain("📊 <i>working | working | $0.10</i>");
     expect(html).toContain("🔹 <code>stage</code> implementing");
     expect(html).toContain("🔴 <code>verify_fail</code> lint &lt;x&gt;");
     expect(html).toContain("🟢 <code>verify_pass</code> ok");
+  });
+});
+
+describe("eventCard", () => {
+  it("starts with the quest prefix, adds an icon, a rule and the body", () => {
+    const card = eventCard({ questId: "abcd1234ffff", kind: "cleared", text: "done" }, "en");
+    expect(card).toBe("[abcd1234] 🟢 **Quest cleared**\n━━━━━━━━━━━━━━\ndone");
   });
 });

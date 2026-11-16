@@ -2,7 +2,7 @@ import { escapeHtml } from "./live.js";
 
 const FENCE = /```([\w+-]*)[^\n]*\n?([\s\S]*?)```/g;
 const CODE_SPAN = /(`[^`\n]+`)/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*)$/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const QUOTE = /^>\s?(.*)$/;
 const BULLET = /^(\s*)[-*+]\s+/;
 
@@ -19,12 +19,12 @@ function formatPlain(text: string): string {
 
 function formatLine(line: string): string {
   const heading = HEADING.exec(line);
-  const source = heading === null ? line.replace(BULLET, "$1• ") : (heading[1] ?? "");
+  const source = heading === null ? line.replace(BULLET, "$1• ") : (heading[2] ?? "");
   const html = source
     .split(CODE_SPAN)
     .map((part, index) => (index % 2 === 1 ? `<code>${escapeHtml(part.slice(1, -1))}</code>` : formatPlain(part)))
     .join("");
-  return heading === null ? html : `<b>${html}</b>`;
+  return heading === null ? html : `${(heading[1] ?? "").length <= 2 ? "🔷" : "▪️"} <b>${html}</b>`;
 }
 
 function formatInline(text: string): string {

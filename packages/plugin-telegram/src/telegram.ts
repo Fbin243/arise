@@ -10,9 +10,10 @@ import {
   type GrillLabels,
   type GrillState,
 } from "./grill.js";
+import { eventCard } from "./card.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
-import { formatMessage, type ControlAction, type HostControl, type NotifierPort, type PlanModeFlag, type SayKind } from "@arise/core";
+import type { ControlAction, HostControl, NotifierPort, PlanModeFlag, SayKind } from "@arise/core";
 
 export type TelegramAction = "approve" | "reject" | "stop" | "accept";
 
@@ -382,13 +383,13 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
       if (grill !== undefined) {
         await closeGrills(session, e.questId);
         session.grills.set(id8, grill);
-        await sendHtml(session, formatMessage({ ...e, text: "" }, opts.locale).trim());
+        await sendHtml(session, eventCard({ ...e, text: "" }, opts.locale));
         await askNext(session, id8, grill);
         return;
       }
       const kb = new InlineKeyboard();
       for (const a of e.actions ?? []) kb.text(label[a], `act:${a}:${e.questId}`);
-      await sendHtml(session, formatMessage(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
+      await sendHtml(session, eventCard(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
     },
     progress,
     start() {

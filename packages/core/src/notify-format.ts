@@ -22,6 +22,10 @@ const EN: Record<NotifyEvent["kind"], string> = {
   plan_ready: "Plan ready for approval (reply to this message to request changes)",
 };
 
+export function notifyLabel(kind: NotifyEvent["kind"], locale: string): string {
+  return (locale === "vi" ? VI : EN)[kind];
+}
+
 export function formatMessage(e: NotifyEvent, locale: string): string {
   const table = locale === "vi" ? VI : EN;
   return `[${e.questId.slice(0, 8)}] ${table[e.kind]}\n${e.text}`;
