@@ -1,0 +1,90 @@
+export interface ChangedFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface AgentRunArgs {
+  questId: string;
+  directory: string;
+  agent: string;
+  model: string;
+  prompt: string;
+  sessionId?: string;
+}
+
+export interface AgentRunResult {
+  sessionId: string;
+  text: string;
+  costUsd: number;
+  tokens: number;
+  needsInput?: boolean;
+}
+
+export interface RuntimePort {
+  runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
+  abort(sessionId: string): Promise<void>;
+}
+
+export interface WorkspacePort {
+  create(repoPath: string, branch: string, base: string): Promise<string>;
+  commitAll(dir: string, message: string): Promise<boolean>;
+  diffStat(dir: string, base: string): Promise<ChangedFile[]>;
+  diffText(dir: string, base: string): Promise<string>;
+  rebase(dir: string, base: string): Promise<{ ok: boolean; conflict: boolean }>;
+  push(dir: string, branch: string): Promise<void>;
+  headSha(dir: string): Promise<string>;
+  remove(dir: string): Promise<{ removed: boolean; reason?: string }>;
+}
+
+export interface PrSnapshot {
+  number: number;
+  url: string;
+  draft: boolean;
+  ciState: "pending" | "success" | "failure" | "none";
+  changesRequested: boolean;
+  conflict: boolean;
+  approved: boolean;
+  reviewPending: boolean;
+  headSha: string;
+  merged: boolean;
+  files: ChangedFile[];
+}
+
+export interface VcsPort {
+  openPr(a: { repoPath: string; branch: string; base: string; title: string; body: string }): Promise<{ number: number; url: string }>;
+  getPr(repoPath: string, number: number): Promise<PrSnapshot>;
+  merge(repoPath: string, number: number): Promise<void>;
+  comment(repoPath: string, number: number, body: string): Promise<void>;
+  setCheck(repoPath: string, sha: string, name: string, state: "success" | "failure" | "pending", summary: string): Promise<void>;
+  openRevertPr(repoPath: string, number: number, reason: string): Promise<{ number: number; url: string }>;
+}
+
+export interface VerifyResult {
+  ok: boolean;
+  summary: string;
+  results: { name: string; ok: boolean }[];
+}
+
+export interface VerifyPort {
+  run(dir: string, commands: { name: string; run: string; serial: boolean }[]): Promise<VerifyResult>;
+}
+
+export interface NotifyEvent {
+  questId: string;
+  kind: "needs_human" | "pr_opened" | "cleared" | "failed" | "post_merge_failed" | "info";
+  text: string;
+  actions?: ("approve" | "reject" | "stop")[];
+}
+
+export interface NotifierPort {
+  notify(e: NotifyEvent): Promise<void>;
+}
+
+export interface Ports {
+  runtime: RuntimePort;
+  workspace: WorkspacePort;
+  vcs: VcsPort;
+  verify: VerifyPort;
+  notifier: NotifierPort;
+}

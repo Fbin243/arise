@@ -1,0 +1,55 @@
+import type { ChangedFile, NotifyEvent, Ports, PrSnapshot } from "./ports.js";
+
+export interface FakeOptions {
+  reviewVerdict?: string;
+  verifyResults?: boolean[];
+  files?: ChangedFile[];
+  rebaseConflict?: boolean;
+}
+
+export function makeFakePorts(opts: FakeOptions = {}) {
+  const calls: string[] = [];
+  const notes: NotifyEvent[] = [];
+  const verifyQueue = [...(opts.verifyResults ?? [true])];
+  const pr: PrSnapshot = {
+    number: 1, url: "https://example.test/pr/1", draft: false, ciState: "pending", changesRequested: false,
+    conflict: false, approved: true, reviewPending: false, headSha: "sha1", merged: false, files: opts.files ?? [{ path: "src/a.ts", additions: 5, deletions: 1 }],
+  };
+  const ports: Ports = {
+    runtime: {
+      async runAgent(a) {
+        calls.push(`agent:${a.agent}`);
+        const text = a.agent === "tusk" ? (opts.reviewVerdict ?? "VERDICT: APPROVE") : `${a.agent} done`;
+        return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100 };
+      },
+      async abort() {},
+    },
+    workspace: {
+      async create() { calls.push("ws:create"); return "/tmp/fake-worktree"; },
+      async commitAll() { calls.push("ws:commit"); return true; },
+      async diffStat() { return pr.files; },
+      async diffText() { return "diff"; },
+      async rebase() { calls.push("ws:rebase"); return opts.rebaseConflict ? { ok: false, conflict: true } : { ok: true, conflict: false }; },
+      async push() { calls.push("ws:push"); },
+      async headSha() { return pr.headSha; },
+      async remove() { return { removed: true }; },
+    },
+    vcs: {
+      async openPr() { calls.push("vcs:openPr"); return { number: pr.number, url: pr.url }; },
+      async getPr() { return { ...pr }; },
+      async merge() { calls.push("vcs:merge"); pr.merged = true; },
+      async comment() {},
+      async setCheck() { calls.push("vcs:check"); },
+      async openRevertPr() { calls.push("vcs:revert"); return { number: 2, url: "https://example.test/pr/2" }; },
+    },
+    verify: {
+      async run() {
+        const ok = verifyQueue.length ? verifyQueue.shift()! : true;
+        calls.push(`verify:${ok}`);
+        return { ok, summary: ok ? "all green" : "tests failed", results: [] };
+      },
+    },
+    notifier: { async notify(e) { notes.push(e); } },
+  };
+  return { ports, calls, notes, pr };
+}

@@ -1,0 +1,190 @@
+import type { Activity, DisplayStatus, QuestFacts } from "./derive.js";
+import { deriveStatus, laneOf } from "./derive.js";
+import type { PrSnapshot } from "./ports.js";
+import type { PrRow, QuestRow, Store } from "./store.js";
+
+export type Stage =
+  | "queued"
+  | "planning"
+  | "implementing"
+  | "verifying"
+  | "reviewing"
+  | "pr_open"
+  | "ci_wait"
+  | "merging"
+  | "done"
+  | "failed";
+
+export interface NudgeEvent {
+  questId: string;
+  target: string;
+  body: string;
+}
+
+export class Lifecycle {
+  private nudgeListeners: ((n: NudgeEvent) => void)[] = [];
+  constructor(private store: Store) {}
+
+  onNudge(fn: (n: NudgeEvent) => void): void {
+    this.nudgeListeners.push(fn);
+  }
+
+  createQuest(repoId: string, prompt: string): string {
+    const id = this.store.id();
+    const now = Date.now();
+    const title = prompt.split("\n")[0]!.slice(0, 80);
+    this.store.db
+      .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
+      .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, now, now);
+    this.event(id, "queued", title);
+    return id;
+  }
+
+  event(questId: string, kind: string, detail: string): void {
+    this.store.db
+      .prepare("INSERT INTO quest_events(id, quest_id, kind, detail, ts) VALUES (?,?,?,?,?)")
+      .run(this.store.id(), questId, kind, detail, Date.now());
+  }
+
+  private touch(questId: string, sets: Record<string, string | number | null>): void {
+    const keys = Object.keys(sets);
+    const sql = `UPDATE quests SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
+    this.store.db.prepare(sql).run(...keys.map((k) => sets[k]!), Date.now(), questId);
+  }
+
+  setStage(questId: string, stage: Stage): void {
+    const sets: Record<string, string | number | null> = { stage };
+    if (stage === "planning") sets.started_at = Date.now();
+    this.touch(questId, sets);
+    this.event(questId, "stage", stage);
+  }
+
+  setActivity(questId: string, activity: Activity): void {
+    this.touch(questId, { activity });
+  }
+
+  setWorkspace(questId: string, worktree: string, sessionId?: string): void {
+    this.touch(questId, { worktree, ...(sessionId ? { session_id: sessionId } : {}) });
+  }
+
+  setSession(questId: string, sessionId: string): void {
+    this.touch(questId, { session_id: sessionId });
+  }
+
+  rename(questId: string, slug: string): boolean {
+    const q = this.store.quest(questId);
+    if (!q || q.pushed) return false;
+    const clean = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24);
+    if (!clean) return false;
+    this.touch(questId, { slug: clean, branch: `arise/${clean}` });
+    return true;
+  }
+
+  markPushed(questId: string): void {
+    this.touch(questId, { pushed: 1 });
+  }
+
+  bumpFixLoop(questId: string): number {
+    const q = this.store.quest(questId)!;
+    this.touch(questId, { fix_loops: q.fix_loops + 1 });
+    return q.fix_loops + 1;
+  }
+
+  needsHuman(questId: string, reason: string): void {
+    this.touch(questId, { needs_human: 1, needs_human_reason: reason, activity: "blocked" });
+    this.event(questId, "penalty_zone", reason);
+  }
+
+  resolveHuman(questId: string): void {
+    this.touch(questId, { needs_human: 0, needs_human_reason: null, activity: "idle" });
+    this.event(questId, "re_arise", "human resolved");
+  }
+
+  terminate(questId: string, reason: string): void {
+    this.touch(questId, { terminated: 1, stage: "failed", activity: "exited" });
+    this.event(questId, "terminated", reason);
+  }
+
+  markMerged(questId: string): void {
+    this.touch(questId, { merged: 1, stage: "done", activity: "exited" });
+    this.event(questId, "cleared", "quest cleared");
+  }
+
+  recordCost(questId: string, agent: string, usd: number, tokens: number): void {
+    this.store.db
+      .prepare("INSERT INTO costs(id, quest_id, agent, usd, tokens, created_at) VALUES (?,?,?,?,?,?)")
+      .run(this.store.id(), questId, agent, usd, tokens, Date.now());
+  }
+
+  recordVerify(questId: string, ok: boolean, summary: string): void {
+    this.store.db
+      .prepare("INSERT INTO verify_runs(id, quest_id, ok, summary, created_at) VALUES (?,?,?,?,?)")
+      .run(this.store.id(), questId, ok ? 1 : 0, summary, Date.now());
+    this.event(questId, ok ? "verify_pass" : "verify_fail", summary.slice(0, 500));
+  }
+
+  recordPr(questId: string, s: PrSnapshot): void {
+    const prev = this.store.pr(questId);
+    this.store.db
+      .prepare(
+        `INSERT INTO prs(quest_id, number, url, draft, ci_state, changes_requested, conflict, approved, review_pending, head_sha, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(quest_id) DO UPDATE SET number=excluded.number, url=excluded.url, draft=excluded.draft, ci_state=excluded.ci_state,
+           changes_requested=excluded.changes_requested, conflict=excluded.conflict, approved=excluded.approved,
+           review_pending=excluded.review_pending, head_sha=excluded.head_sha, updated_at=excluded.updated_at`,
+      )
+      .run(questId, s.number, s.url, +s.draft, s.ciState, +s.changesRequested, +s.conflict, +s.approved, +s.reviewPending, s.headSha, Date.now());
+    if (!prev || prev.ci_state !== s.ciState) this.event(questId, "ci", s.ciState);
+    if (s.ciState === "failure") this.nudge(questId, "beru", `CI failed on ${s.headSha}. Fix it and push.`, `ci:${s.headSha}`);
+    if (s.changesRequested) this.nudge(questId, "igris", `Changes requested on PR #${s.number}. Address review comments.`, `review:${s.headSha}`);
+    if (s.conflict) this.nudge(questId, "igris", `PR #${s.number} has merge conflicts with base. Resolve.`, `conflict:${s.headSha}`);
+    if (s.merged) this.markMerged(questId);
+  }
+
+  nudge(questId: string, target: string, body: string, key: string): boolean {
+    const r = this.store.db
+      .prepare("INSERT OR IGNORE INTO messages(id, quest_id, target, body, idem_key, created_at) VALUES (?,?,?,?,?,?)")
+      .run(this.store.id(), questId, target, body, `${questId}:${key}`, Date.now());
+    if (r.changes === 1) {
+      this.nudgeListeners.forEach((fn) => fn({ questId, target, body }));
+      return true;
+    }
+    return false;
+  }
+
+  drainMessages(questId: string, target: string): string | null {
+    const msgs = this.store.pendingMessages(questId, target);
+    if (!msgs.length) return null;
+    const mark = this.store.db.prepare("UPDATE messages SET status = 'delivered' WHERE id = ?");
+    msgs.forEach((m) => mark.run(m.id));
+    return msgs.map((m) => `- ${m.body}`).join("\n");
+  }
+}
+
+export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
+  return {
+    terminated: !!q.terminated,
+    merged: !!q.merged,
+    needsHuman: !!q.needs_human,
+    activity: q.activity as Activity,
+    pr: pr
+      ? {
+          draft: !!pr.draft,
+          ciState: pr.ci_state,
+          changesRequested: !!pr.changes_requested,
+          conflict: !!pr.conflict,
+          approved: !!pr.approved,
+          reviewPending: !!pr.review_pending,
+        }
+      : undefined,
+  };
+}
+
+export function displayOf(store: Store, questId: string): DisplayStatus {
+  const q = store.quest(questId)!;
+  return deriveStatus(factsOf(q, store.pr(questId)));
+}
+
+export function laneFor(store: Store, questId: string) {
+  return laneOf(displayOf(store, questId));
+}
