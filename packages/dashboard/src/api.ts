@@ -21,6 +21,7 @@ export interface Quest {
   planState: string;
   planText: string | null;
   pendingQuestions: string | null;
+  questions: PlanQuestion[];
   questionRounds: number;
   revisionRounds: number;
   fixLoops: number;
@@ -32,6 +33,13 @@ export interface Quest {
 }
 
 export type Lane = "needs_you" | "working" | "in_review" | "ready_to_merge" | "cleared";
+
+export interface PlanQuestion {
+  number: number;
+  text: string;
+  options: { key: string; label: string }[];
+  recommended: string | null;
+}
 
 export interface QuestDetail extends Quest {
   prompt: string;

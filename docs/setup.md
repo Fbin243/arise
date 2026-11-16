@@ -36,7 +36,7 @@ Before igris writes code, bellion plans with you. `plan.mode` in `.arise/config.
 - `grill`: bellion always asks at least one round of numbered questions, each with a recommended answer.
 - `direct`: no questions and no plan approval.
 
-Override per quest with `arise quest --grill "..."` or `--direct "..."`. While a quest waits, answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation), the dashboard form, or a Telegram reply. Review the plan with `arise show <id>`, then `arise approve <id>`, or request changes with `arise feedback <id> "..."`. Limits: `plan.maxQuestionRounds` (5) and `plan.maxRevisionRounds` (3). Time spent waiting does not count toward `limits.maxMinutes`. Quests waiting for you survive daemon restarts.
+Override per quest with `arise quest --grill "..."` or `--direct "..."`. While a quest waits, answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation), the dashboard form, or a Telegram reply. Every question comes with lettered options and a recommended one; the dashboard shows them as radio buttons plus a "Type your own answer" field. From the CLI or a Telegram reply use shorthand such as `"1B; 2A; 3: my own text"` (unanswered questions take the recommendation). Review the plan with `arise show <id>`, then `arise approve <id>`, or request changes with `arise feedback <id> "..."`. Limits: `plan.maxQuestionRounds` (5) and `plan.maxRevisionRounds` (3). Time spent waiting does not count toward `limits.maxMinutes`. Quests waiting for you survive daemon restarts.
 
 ## Project config
 

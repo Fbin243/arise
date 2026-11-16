@@ -33,6 +33,7 @@ describe("client", () => {
       planState: "none",
       planText: null,
       pendingQuestions: null,
+      questions: [],
       lane: "needs_you",
       costUsd: 1.5,
       needsHumanReason: "why",

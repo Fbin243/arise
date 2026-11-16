@@ -245,7 +245,7 @@ main {
 }
 
 .plan {
-  border: 1px solid var(--border, #333);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px;
   margin: 12px 0;
@@ -264,4 +264,21 @@ main {
 .pill.awaiting_plan {
   background: #4b3a00;
   color: #ffd466;
+}
+
+.questions fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+}
+
+.questions label {
+  display: block;
+  padding: 2px 0;
+}
+
+.questions .custom {
+  margin-top: 4px;
+  width: 100%;
 }

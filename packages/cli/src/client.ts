@@ -83,6 +83,7 @@ export interface QuestView {
   planState: string;
   planText: string | null;
   pendingQuestions: string | null;
+  questions: { number: number; text: string; options: { key: string; label: string }[]; recommended: string | null }[];
   pr: { number: number; url: string } | null;
 }
 

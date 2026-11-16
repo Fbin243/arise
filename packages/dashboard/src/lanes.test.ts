@@ -16,6 +16,7 @@ const q = (over: Partial<Quest>): Quest => ({
   planState: "none",
   planText: null,
   pendingQuestions: null,
+  questions: [],
   questionRounds: 0,
   revisionRounds: 0,
   fixLoops: 0,

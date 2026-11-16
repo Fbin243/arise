@@ -1,3 +1,4 @@
+import { expandAnswers, parseQuestions } from "./plan-protocol.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Pipeline } from "./pipeline.js";
 import type { Ports } from "./ports.js";
@@ -32,7 +33,8 @@ export class Dispatcher {
   answer(questId: string, text: string): void {
     const q = this.store.mustQuest(questId);
     if (q.plan_state !== "asking") throw new Error("quest is not waiting for answers");
-    this.life.resumePlan(questId, "answered", `Answers from the user:\n${text}\n\nContinue with Form 1 or Form 2.`, text);
+    const expanded = expandAnswers(parseQuestions(q.pending_questions ?? ""), text);
+    this.life.resumePlan(questId, "answered", `Answers from the user:\n${expanded}\n\nContinue with Form 1 or Form 2.`, expanded);
     this.enqueue(questId);
   }
 

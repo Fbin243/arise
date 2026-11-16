@@ -40,6 +40,15 @@ CREATE TABLE messages (
 CREATE TABLE deliveries (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 CREATE TABLE change_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, entity_id TEXT NOT NULL, op TEXT NOT NULL, ts INTEGER NOT NULL);
 `,
+  ...["quests", "prs", "verify_runs", "costs", "quest_events", "messages"].map((t) => {
+    const idCol = t === "prs" ? "quest_id" : "id";
+    return ["INSERT", "UPDATE"]
+      .map(
+        (op) =>
+          `CREATE TRIGGER cdc_${t}_${op.toLowerCase()} AFTER ${op} ON ${t} BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('${t}', NEW.${idCol}, '${op.toLowerCase()}', CAST(strftime('%s','now') AS INTEGER) * 1000); END;`,
+      )
+      .join("\n");
+  }),
   `
 ALTER TABLE quests ADD COLUMN plan_mode TEXT;
 ALTER TABLE quests ADD COLUMN plan_state TEXT NOT NULL DEFAULT 'none';
@@ -51,15 +60,6 @@ ALTER TABLE quests ADD COLUMN question_rounds INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE quests ADD COLUMN revision_rounds INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE quests ADD COLUMN wait_since INTEGER;
 `,
-  ...["quests", "prs", "verify_runs", "costs", "quest_events", "messages"].map((t) => {
-    const idCol = t === "prs" ? "quest_id" : "id";
-    return ["INSERT", "UPDATE"]
-      .map(
-        (op) =>
-          `CREATE TRIGGER cdc_${t}_${op.toLowerCase()} AFTER ${op} ON ${t} BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('${t}', NEW.${idCol}, '${op.toLowerCase()}', CAST(strftime('%s','now') AS INTEGER) * 1000); END;`,
-      )
-      .join("\n");
-  }),
 ];
 
 export type PlanState = "none" | "asking" | "answered" | "approval" | "revising" | "approved";

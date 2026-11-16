@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBudget, decideMerge, deriveStatus, laneOf, parseConfig } from "./index.js";
+import { checkBudget, decideMerge, deriveStatus, expandAnswers, laneOf, parseConfig, parseQuestions } from "./index.js";
 
 const base = { terminated: false, merged: false, needsHuman: false, activity: "active" as const };
 
@@ -44,4 +44,45 @@ describe("checkBudget", () => {
   it("ok", () => expect(checkBudget(s, l).ok).toBe(true));
   it("stop file", () => expect(checkBudget({ ...s, stopFilePresent: true }, l).ok).toBe(false));
   it("daily cap", () => expect(checkBudget({ ...s, dayCostUsd: 20 }, l).ok).toBe(false));
+});
+
+const QUESTIONS = [
+  "1. Which storage?",
+  "A) sqlite",
+  "B) postgres",
+  "Recommended: A",
+  "2. Add a cache layer",
+  "A) yes",
+  "B) no",
+  "Recommended: B",
+].join("\n");
+
+describe("grill questions", () => {
+  it("parses numbered questions with lettered options and a recommendation", () => {
+    const qs = parseQuestions(QUESTIONS);
+    expect(qs).toHaveLength(2);
+    expect(qs[0]).toEqual({
+      number: 1,
+      text: "Which storage?",
+      options: [
+        { key: "A", label: "sqlite" },
+        { key: "B", label: "postgres" },
+      ],
+      recommended: "A",
+    });
+    expect(qs[1]?.recommended).toBe("B");
+  });
+
+  it("expands shorthand selections and custom answers", () => {
+    const out = expandAnswers(parseQuestions(QUESTIONS), "1B; 2: only for reads");
+    expect(out).toBe("1. Which storage? -> postgres\n2. Add a cache layer -> only for reads");
+  });
+
+  it("falls back to the recommendation for unanswered questions", () => {
+    expect(expandAnswers(parseQuestions(QUESTIONS), "1A")).toBe("1. Which storage? -> sqlite\n2. Add a cache layer -> no");
+  });
+
+  it("leaves free text untouched", () => {
+    expect(expandAnswers(parseQuestions(QUESTIONS), "yes all")).toBe("yes all");
+  });
 });
