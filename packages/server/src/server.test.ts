@@ -20,7 +20,12 @@ function setup() {
   const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP") });
   const rt = engine.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);
-  const webhook = { engine, secret: "s3cret", triggerLabel: "agent:ready", resolveLocalPath: (f: string) => (f === "o/proj" ? repo : undefined) };
+  const webhook = {
+    engine,
+    secret: "s3cret",
+    triggerLabel: "agent:ready",
+    resolveLocalPath: (f: string) => (f === "o/proj" ? repo : undefined),
+  };
   const app = createApp({ engine, cdc, allowedOrigins: defaultOrigins(7777), stopFile: join(dir, "STOP"), webhook });
   return { engine, rt, repo, app, webhook, fake, dir };
 }
@@ -58,7 +63,7 @@ describe("api", () => {
     expect(detail.events.length).toBeGreaterThan(3);
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
-    expect(engine.view(engine.store.quest(id)!).lane).toBe("in_review");
+    expect(engine.view(engine.store.mustQuest(id)).lane).toBe("in_review");
   });
 
   it("stop writes STOP file and resume removes it", async () => {

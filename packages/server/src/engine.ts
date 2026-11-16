@@ -39,7 +39,7 @@ export class Engine {
   readonly life: Lifecycle;
   readonly repos = new Map<string, RepoRuntime>();
 
-  constructor(private o: EngineOptions) {
+  constructor(private readonly o: EngineOptions) {
     this.store = new Store(o.dbPath);
     this.life = new Lifecycle(this.store);
   }
@@ -139,9 +139,9 @@ export class Engine {
 
   async postMergeFailure(repoPath: string, reason: string, sinceMs = 30 * 60_000): Promise<string[]> {
     const rt = this.repoByPath(repoPath);
-    if (!rt) return [];
+    if (rt === undefined) return [];
     const cutoff = Date.now() - sinceMs;
-    const hit = this.store.quests().filter((q) => q.repo_id === rt.id && q.merged && q.updated_at >= cutoff);
+    const hit = this.store.quests().filter((q) => q.repo_id === rt.id && q.merged > 0 && q.updated_at >= cutoff);
     for (const q of hit) await rt.pipeline.postMergeFailed(q.id, reason);
     return hit.map((q) => q.id);
   }

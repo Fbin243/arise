@@ -1,10 +1,20 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { existsSync, writeFileSync, rmSync } from "node:fs";
 import type { Engine } from "./engine.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
 import { handleWebhook, type WebhookDeps } from "./webhooks.js";
+
+async function readBody(c: Context): Promise<Record<string, unknown>> {
+  const body: unknown = await c.req.json().catch(() => ({}));
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+}
+
+function field(body: Record<string, unknown>, key: string): string {
+  const value = body[key];
+  return typeof value === "string" ? value.trim() : "";
+}
 
 export interface HttpDeps {
   engine: Engine;
@@ -45,21 +55,24 @@ export function createApp(d: HttpDeps): Hono {
       c.header("access-control-allow-methods", "GET,POST,OPTIONS");
     }
     if (c.req.method === "OPTIONS") return c.body(null, 204);
-    await next();
+    return next();
   });
 
   api.get("/health", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }));
   api.get("/repos", (c) => c.json(d.engine.store.repos()));
   api.post("/repos", async (c) => {
-    const { path } = (await c.req.json()) as { path: string };
+    const path = field(await readBody(c), "path");
+    if (path === "") return c.json({ error: "path required" }, 400);
     const rt = d.engine.registerRepo(path);
     await d.onRepoAdded?.(path);
     return c.json({ id: rt.id, name: rt.name });
   });
   api.get("/quests", (c) => c.json(d.engine.list()));
   api.post("/quests", async (c) => {
-    const { repo, prompt } = (await c.req.json()) as { repo: string; prompt: string };
-    if (!prompt?.trim()) return c.json({ error: "prompt required" }, 400);
+    const body = await readBody(c);
+    const repo = field(body, "repo");
+    const prompt = field(body, "prompt");
+    if (prompt === "") return c.json({ error: "prompt required" }, 400);
     const id = await d.engine.quest(repo, prompt);
     return c.json({ id });
   });
@@ -84,8 +97,8 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ ok: true });
   });
   api.post("/quests/:id/steer", async (c) => {
-    const { text } = (await c.req.json()) as { text: string };
-    if (!text?.trim()) return c.json({ error: "text required" }, 400);
+    const text = field(await readBody(c), "text");
+    if (text === "") return c.json({ error: "text required" }, 400);
     await d.engine.steer(c.req.param("id"), text);
     return c.json({ ok: true });
   });

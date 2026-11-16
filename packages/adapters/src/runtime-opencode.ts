@@ -1,4 +1,3 @@
-import { OpenCode } from "@opencode/sdk";
 import { OpenCode as RemoteClient } from "@opencode/client";
 import { Service } from "@opencode/client/service";
 import type { AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
@@ -10,8 +9,6 @@ import { join } from "node:path";
 export interface OpenCodeRuntimeOptions {
   systemFor: (agent: string) => string;
   readOnly: (agent: string) => boolean;
-  databasePath?: string;
-  embedded?: boolean;
 }
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
@@ -19,7 +16,6 @@ export type Completer = (model: string, prompt: string) => Promise<string>;
 export interface OpenCodeRuntime extends RuntimePort {
   complete: Completer;
   close(): Promise<void>;
-  host: Awaited<ReturnType<typeof OpenCode.create>>;
 }
 
 interface ContextMessage {
@@ -38,34 +34,37 @@ async function porcelain(dir: string): Promise<string> {
   return r.stdout;
 }
 
-async function connectService() {
+type Client = ReturnType<typeof RemoteClient.make>;
+type Host = Client & { sessions: Client["session"]; close: () => Promise<void> };
+
+async function connectService(): Promise<Host> {
   const endpoint = await Service.ensure();
   const client = RemoteClient.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) });
-  return Object.assign(Object.create(client), client, {
+  const host = {
+    ...client,
     sessions: client.session,
-    events: client.event,
-    close: async () => {},
-    [Symbol.asyncDispose]: async () => {},
-  });
+    close: () => Promise.resolve(),
+  };
+  return host;
 }
 
 export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promise<OpenCodeRuntime> {
-  const host = (opts.embedded ? await OpenCode.create(opts.databasePath ? { database: { path: opts.databasePath } } : {}) : await connectService()) as Awaited<ReturnType<typeof OpenCode.create>>;
+  const host = await connectService();
   const lastCost = new Map<string, number>();
   const lastTokens = new Map<string, number>();
 
   async function runAgent(a: AgentRunArgs): Promise<AgentRunResult> {
     const model = splitModel(a.model);
-    const sessionID: string = a.sessionId
-      ? a.sessionId
-      : (
-          await host.sessions.create({
-            title: `${a.agent}:${a.questId.slice(0, 8)}`,
-            model,
-            location: { directory: a.directory },
-            metadata: { questId: a.questId, agent: a.agent },
-          })
-        ).id;
+    const sessionID: string =
+      a.sessionId ??
+      (
+        await host.sessions.create({
+          title: `${a.agent}:${a.questId.slice(0, 8)}`,
+          model,
+          location: { directory: a.directory },
+          metadata: { questId: a.questId, agent: a.agent },
+        })
+      ).id;
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
     const guarded = opts.readOnly(a.agent);
     const before = guarded ? await porcelain(a.directory) : "";
@@ -98,22 +97,32 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
       const failure = [...(messages as unknown as { error?: { message?: string } }[])].reverse().find((m) => m.error)?.error?.message;
       throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
     }
-    return { sessionId: sessionID, text, costUsd: Math.max(costDelta, 0), tokens: Math.max(tokenDelta, 0), needsInput: /^NEEDS_INPUT:/m.test(text) };
+    return {
+      sessionId: sessionID,
+      text,
+      costUsd: Math.max(costDelta, 0),
+      tokens: Math.max(tokenDelta, 0),
+      needsInput: /^NEEDS_INPUT:/m.test(text),
+    };
   }
 
   async function complete(modelRef: string, prompt: string): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
-    const sessionID: string = (await host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })).id;
+    const sessionID: string = (
+      await host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })
+    ).id;
     await host.sessions.prompt({ sessionID, text: prompt });
     await host.sessions.wait({ sessionID });
     const messages = (await host.sessions.context({ sessionID })) as unknown as ContextMessage[];
     const last = messages.filter((m) => m.type === "assistant").pop();
     await rm(dir, { recursive: true, force: true });
-    return (last?.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+    return (last?.content ?? [])
+      .filter((c) => c.type === "text")
+      .map((c) => c.text ?? "")
+      .join("\n");
   }
 
   return {
-    host,
     complete,
     runAgent,
     async abort(sessionId) {

@@ -31,5 +31,5 @@ export function loadEnv(home: string): void {
   const file = join(home, ".env");
   if (!existsSync(file)) return;
   const vars = parseEnv(readFileSync(file, "utf8"));
-  for (const [k, v] of Object.entries(vars)) if (process.env[k] === undefined) process.env[k] = v;
+  for (const [k, v] of Object.entries(vars)) process.env[k] ??= v;
 }

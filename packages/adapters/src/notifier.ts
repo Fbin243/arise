@@ -24,10 +24,11 @@ export function formatMessage(e: NotifyEvent, locale: string): string {
   return `[${e.questId.slice(0, 8)}] ${table[e.kind]}\n${e.text}`;
 }
 
-export function createLogNotifier(log: (line: string) => void = console.log, locale = "en"): NotifierPort {
+export function createLogNotifier(log: (line: string) => void = (line) => process.stdout.write(`${line}\n`), locale = "en"): NotifierPort {
   return {
-    async notify(e) {
+    notify(e) {
       log(formatMessage(e, locale));
+      return Promise.resolve();
     },
   };
 }
@@ -70,7 +71,7 @@ export function createTelegramNotifier(opts: {
     async notify(e) {
       const kb = new InlineKeyboard();
       for (const a of e.actions ?? []) kb.text(label[a], `act:${a}:${e.questId}`);
-      await bot.api.sendMessage(opts.chatId, formatMessage(e, opts.locale), e.actions?.length ? { reply_markup: kb } : {});
+      await bot.api.sendMessage(opts.chatId, formatMessage(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
     },
     start() {
       void bot.start();

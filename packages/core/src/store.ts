@@ -128,6 +128,14 @@ export class Store {
     return this.db.prepare("SELECT id, path, name FROM repos WHERE id = ?").get(id) as never;
   }
 
+  mustRepo(id: string): { id: string; path: string; name: string } {
+    const row = this.repo(id);
+    if (!row) {
+      throw new Error(`repo not found: ${id}`);
+    }
+    return row;
+  }
+
   repos(): { id: string; path: string; name: string }[] {
     return this.db.prepare("SELECT id, path, name FROM repos ORDER BY name").all() as never;
   }
@@ -136,12 +144,28 @@ export class Store {
     return this.db.prepare("SELECT * FROM quests WHERE id = ?").get(id) as QuestRow | undefined;
   }
 
+  mustQuest(id: string): QuestRow {
+    const row = this.quest(id);
+    if (!row) {
+      throw new Error(`quest not found: ${id}`);
+    }
+    return row;
+  }
+
   quests(): QuestRow[] {
     return this.db.prepare("SELECT * FROM quests ORDER BY created_at DESC").all() as QuestRow[];
   }
 
   pr(questId: string): PrRow | undefined {
     return this.db.prepare("SELECT * FROM prs WHERE quest_id = ?").get(questId) as PrRow | undefined;
+  }
+
+  mustPr(questId: string): PrRow {
+    const row = this.pr(questId);
+    if (!row) {
+      throw new Error(`pr not found: ${questId}`);
+    }
+    return row;
   }
 
   events(questId: string): { id: string; kind: string; detail: string; ts: number }[] {

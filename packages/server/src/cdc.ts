@@ -9,11 +9,14 @@ export interface Change {
 }
 
 export class ChangeBroadcaster {
-  private listeners = new Set<(c: Change[]) => void>();
+  private readonly listeners = new Set<(c: Change[]) => void>();
   private watermark: number;
   private timer?: NodeJS.Timeout;
 
-  constructor(private store: Store, private intervalMs = 500) {
+  constructor(
+    private readonly store: Store,
+    private readonly intervalMs = 500,
+  ) {
     const last = store.db.prepare("SELECT COALESCE(MAX(seq),0) AS s FROM change_log").get() as { s: number };
     this.watermark = last.s;
   }
@@ -25,8 +28,9 @@ export class ChangeBroadcaster {
 
   tick(): void {
     const changes = this.store.changesSince(this.watermark);
-    if (!changes.length) return;
-    this.watermark = changes[changes.length - 1]!.seq;
+    const last = changes.at(-1);
+    if (last === undefined) return;
+    this.watermark = last.seq;
     this.listeners.forEach((fn) => fn(changes));
   }
 

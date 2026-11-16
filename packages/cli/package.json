@@ -2,7 +2,9 @@
   "name": "@arise/cli",
   "version": "0.0.0",
   "type": "module",
-  "bin": { "arise": "dist/main.js" },
+  "bin": {
+    "arise": "dist/main.js"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

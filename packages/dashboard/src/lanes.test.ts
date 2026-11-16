@@ -3,8 +3,23 @@ import { formatDuration, groupByLane, isNaming } from "./lanes";
 import type { Quest } from "./api";
 
 const q = (over: Partial<Quest>): Quest => ({
-  id: "i", repoId: "r", title: "t", branch: null, slug: null, stage: "queued", activity: "idle", status: "idle", lane: "working",
-  needsHumanReason: null, fixLoops: 0, costUsd: 0, pr: null, createdAt: 0, startedAt: null, updatedAt: 0, ...over,
+  id: "i",
+  repoId: "r",
+  title: "t",
+  branch: null,
+  slug: null,
+  stage: "queued",
+  activity: "idle",
+  status: "idle",
+  lane: "working",
+  needsHumanReason: null,
+  fixLoops: 0,
+  costUsd: 0,
+  pr: null,
+  createdAt: 0,
+  startedAt: null,
+  updatedAt: 0,
+  ...over,
 });
 
 describe("lanes", () => {

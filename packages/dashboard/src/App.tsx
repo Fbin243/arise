@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Quest, type QuestDetail } from "./api";
 import { LANES, formatDuration, groupByLane, isNaming } from "./lanes";
@@ -36,9 +36,19 @@ function Board({ quests, onOpen }: { quests: Quest[]; onOpen: (id: string) => vo
   );
 }
 
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
+  const now = useNow();
   const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
   const act = useMutation({
     mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a),
@@ -60,7 +70,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       </header>
       <p className="muted">
         {data.branch} · {data.stage} · {data.status.replace(/_/g, " ")} · ${data.costUsd.toFixed(2)}
-        {data.startedAt ? ` · ${formatDuration((data.stage === "done" ? data.updatedAt : Date.now()) - data.startedAt)}` : ""}
+        {data.startedAt !== null ? ` · ${formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}` : ""}
       </p>
       {data.needsHumanReason && <p className="reason">{data.needsHumanReason}</p>}
       <div className="actions">
@@ -73,15 +83,13 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             Open PR
           </a>
         )}
-        {data.worktree && (
-          <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>
-        )}
+        {data.worktree && <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>}
       </div>
       <Costs data={data} />
       <h3>Timeline</h3>
       <ol className="timeline">
         {data.events.map((e, i) => {
-          const prev = data.events[i - 1];
+          const prev = i > 0 ? data.events.at(i - 1) : undefined;
           return (
             <li key={e.id}>
               <time>{new Date(e.ts).toLocaleTimeString()}</time>
@@ -138,7 +146,7 @@ function NewQuest() {
   const [repo, setRepo] = useState("");
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
   const start = useMutation({
-    mutationFn: () => api.start(repo || repos.data?.[0]?.name || "", prompt),
+    mutationFn: () => api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt),
     onSuccess: () => {
       setPrompt("");
       void qc.invalidateQueries();
@@ -163,7 +171,7 @@ function NewQuest() {
       <button type="submit" disabled={start.isPending}>
         Start
       </button>
-      {start.error && <span className="reason">{(start.error as Error).message}</span>}
+      {start.error && <span className="reason">{start.error.message}</span>}
     </form>
   );
 }

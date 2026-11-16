@@ -67,7 +67,8 @@ export function laneOf(s: DisplayStatus): Lane {
     case "review_pending":
     case "pr_open":
       return "in_review";
-    default:
+    case "working":
+    case "idle":
       return "working";
   }
 }

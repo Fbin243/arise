@@ -13,14 +13,33 @@ export async function resolveGithubToken(): Promise<string> {
 }
 
 export function parseRemote(url: string): { owner: string; repo: string } {
-  const m = url.trim().match(/github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?$/);
-  if (!m) throw new Error(`not a GitHub remote: ${url}`);
-  return { owner: m[1]!, repo: m[2]! };
+  const m = /github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url.trim());
+  const owner = m?.[1];
+  const repo = m?.[2];
+  if (owner === undefined || repo === undefined) throw new Error(`not a GitHub remote: ${url}`);
+  return { owner, repo };
 }
 
 export const REVIEW_CONTEXT = "arise/review";
 
-export function createGithubVcs(token: string): VcsPort & { octokit: Octokit; slugOf(repoPath: string): Promise<{ owner: string; repo: string }> } {
+type Signal = "pending" | "success" | "failure";
+
+function statusSignal(state: string): Signal {
+  if (state === "success") return "success";
+  if (state === "pending") return "pending";
+  return "failure";
+}
+
+function summarizeSignals(signals: Signal[]): "none" | Signal {
+  if (signals.length === 0) return "none";
+  if (signals.includes("failure")) return "failure";
+  if (signals.includes("pending")) return "pending";
+  return "success";
+}
+
+export function createGithubVcs(
+  token: string,
+): VcsPort & { octokit: Octokit; slugOf(repoPath: string): Promise<{ owner: string; repo: string }> } {
   const octokit = new Octokit({ auth: token });
   const slugs = new Map<string, { owner: string; repo: string }>();
 
@@ -66,9 +85,9 @@ export function createGithubVcs(token: string): VcsPort & { octokit: Octokit; sl
           reviewOk = st.state === "success";
           continue;
         }
-        signals.push(st.state === "success" ? "success" : st.state === "pending" ? "pending" : "failure");
+        signals.push(statusSignal(st.state));
       }
-      const ciState = !signals.length ? "none" : signals.includes("failure") ? "failure" : signals.includes("pending") ? "pending" : "success";
+      const ciState = summarizeSignals(signals);
       const latest = new Map<string, string>();
       for (const r of reviews.data) if (r.user && r.state !== "COMMENTED") latest.set(r.user.login, r.state);
       const states = [...latest.values()];
@@ -78,14 +97,14 @@ export function createGithubVcs(token: string): VcsPort & { octokit: Octokit; sl
       return {
         number,
         url: pr.html_url,
-        draft: !!pr.draft,
+        draft: pr.draft ?? false,
         ciState,
         changesRequested,
         conflict: pr.mergeable === false || pr.mergeable_state === "dirty",
         approved,
         reviewPending: !approved && !changesRequested,
         headSha: sha,
-        merged: !!pr.merged,
+        merged: pr.merged,
         files: changed,
       };
     },
@@ -112,7 +131,9 @@ export function createGithubVcs(token: string): VcsPort & { octokit: Octokit; sl
       await run(["fetch", "origin", base]);
       await run(["worktree", "add", "-B", branch, dir, `origin/${base}`]);
       try {
-        await execa("git", ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", pr.merge_commit_sha], { cwd: dir });
+        await execa("git", ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", pr.merge_commit_sha], {
+          cwd: dir,
+        });
         await execa("git", ["push", "--force-with-lease", "-u", "origin", branch], { cwd: dir });
       } finally {
         await execa("git", ["worktree", "remove", "--force", dir], { cwd: repoPath, reject: false });

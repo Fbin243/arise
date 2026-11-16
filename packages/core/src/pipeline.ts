@@ -1,3 +1,4 @@
+import { required } from "./required.js";
 import type { AriseConfig } from "./config.js";
 import { checkBudget } from "./budget.js";
 import { decideMerge } from "./merge-policy.js";
@@ -20,15 +21,15 @@ function startOfDay(): number {
 }
 
 export class Pipeline {
-  constructor(private d: PipelineDeps) {}
+  constructor(private readonly d: PipelineDeps) {}
 
   private guard(questId: string): string | null {
-    const q = this.d.store.quest(questId)!;
+    const q = this.d.store.mustQuest(questId);
     const v = checkBudget(
       {
         questCostUsd: this.d.store.costOfQuest(questId),
         dayCostUsd: this.d.store.costSince(startOfDay()),
-        questMinutes: q.started_at ? (Date.now() - q.started_at) / 60000 : 0,
+        questMinutes: q.started_at !== null ? (Date.now() - q.started_at) / 60000 : 0,
         fixLoops: q.fix_loops,
         stopFilePresent: this.d.stopFileExists(),
       },
@@ -39,13 +40,13 @@ export class Pipeline {
 
   private async agent(questId: string, name: string, prompt: string): Promise<string> {
     const { store, life, ports, config } = this.d;
-    const q = store.quest(questId)!;
+    const q = store.mustQuest(questId);
     const a = config.agents[name];
     if (!a) throw new Error(`unknown agent ${name}`);
     life.setActivity(questId, "active");
     const res = await ports.runtime.runAgent({
       questId,
-      directory: q.worktree!,
+      directory: required(q.worktree, "worktree"),
       agent: name,
       model: a.model,
       prompt,
@@ -62,13 +63,17 @@ export class Pipeline {
   async run(questId: string): Promise<void> {
     const { store, life, ports, config } = this.d;
     try {
-      const q = store.quest(questId)!;
-      const repo = store.repo(q.repo_id)!;
+      const q = store.mustQuest(questId);
+      const repo = store.mustRepo(q.repo_id);
       life.setStage(questId, "planning");
-      const dir = await ports.workspace.create(repo.path, q.branch!, config.merge.baseBranch);
+      const dir = await ports.workspace.create(repo.path, required(q.branch, "branch"), config.merge.baseBranch);
       life.setWorkspace(questId, dir);
 
-      let plan = await this.agent(questId, "bellion", `Plan this task. Request research with lines starting "RESEARCH:" if needed.\n\n${q.prompt}`);
+      let plan = await this.agent(
+        questId,
+        "bellion",
+        `Plan this task. Request research with lines starting "RESEARCH:" if needed.\n\n${q.prompt}`,
+      );
       for (let round = 0; round < 2; round++) {
         const asks = plan.split("\n").filter((l) => l.startsWith("RESEARCH:"));
         if (!asks.length || !config.agents.jima) break;
@@ -88,10 +93,17 @@ export class Pipeline {
       life.setStage(questId, "reviewing");
       for (;;) {
         const diff = await ports.workspace.diffText(dir, config.merge.baseBranch);
-        const verdict = await this.agent(questId, "tusk", `Review this diff. Reply "VERDICT: APPROVE" or "VERDICT: CHANGES" with reasons.\n\n${diff}`);
+        const verdict = await this.agent(
+          questId,
+          "tusk",
+          `Review this diff. Reply "VERDICT: APPROVE" or "VERDICT: CHANGES" with reasons.\n\n${diff}`,
+        );
         if (/VERDICT:\s*APPROVE/i.test(verdict)) break;
         const loops = life.bumpFixLoop(questId);
-        if (loops > config.limits.maxFixLoops) return void life.needsHuman(questId, "review loop limit exceeded");
+        if (loops > config.limits.maxFixLoops) {
+          life.needsHuman(questId, "review loop limit exceeded");
+          return;
+        }
         await this.agent(questId, "igris", `Address review feedback:\n${verdict}`);
         await ports.workspace.commitAll(dir, `quest: address review`);
         if (this.bail(questId)) return;
@@ -99,14 +111,35 @@ export class Pipeline {
       life.event(questId, "review_approved", "tusk approved");
 
       const rb = await ports.workspace.rebase(dir, config.merge.baseBranch);
-      if (!rb.ok) return void life.needsHuman(questId, "rebase conflict");
-      await ports.workspace.push(dir, store.quest(questId)!.branch!);
+      if (!rb.ok) {
+        life.needsHuman(questId, "rebase conflict");
+        return;
+      }
+      await ports.workspace.push(dir, required(store.mustQuest(questId).branch, "branch"));
       life.markPushed(questId);
-      const fresh = store.quest(questId)!;
-      const pr = await ports.vcs.openPr({ repoPath: repo.path, branch: fresh.branch!, base: config.merge.baseBranch, title: fresh.title, body: `Quest ${questId}\n\n${plan.slice(0, 2000)}` });
+      const fresh = store.mustQuest(questId);
+      const pr = await ports.vcs.openPr({
+        repoPath: repo.path,
+        branch: required(fresh.branch, "branch"),
+        base: config.merge.baseBranch,
+        title: fresh.title,
+        body: `Quest ${questId}\n\n${plan.slice(0, 2000)}`,
+      });
       const sha = await ports.workspace.headSha(dir);
       await ports.vcs.setCheck(repo.path, sha, "arise/review", "success", "tusk approved");
-      life.recordPr(questId, { number: pr.number, url: pr.url, draft: false, ciState: "pending", changesRequested: false, conflict: false, approved: true, reviewPending: false, headSha: sha, merged: false, files: [] });
+      life.recordPr(questId, {
+        number: pr.number,
+        url: pr.url,
+        draft: false,
+        ciState: "pending",
+        changesRequested: false,
+        conflict: false,
+        approved: true,
+        reviewPending: false,
+        headSha: sha,
+        merged: false,
+        files: [],
+      });
       life.setStage(questId, "ci_wait");
       await ports.notifier.notify({ questId, kind: "pr_opened", text: pr.url });
       await this.advance(questId);
@@ -145,34 +178,47 @@ export class Pipeline {
     const q = store.quest(questId);
     const pr = store.pr(questId);
     if (!q || !pr || q.merged || q.terminated || q.needs_human) return;
-    const repo = store.repo(q.repo_id)!;
+    const repo = store.mustRepo(q.repo_id);
     try {
       for (const target of ["beru", "igris"]) {
         const body = life.drainMessages(questId, target);
         if (!body) continue;
         const loops = life.bumpFixLoop(questId);
-        if (loops > config.limits.maxFixLoops) return void life.needsHuman(questId, "fix loop limit exceeded");
+        if (loops > config.limits.maxFixLoops) {
+          life.needsHuman(questId, "fix loop limit exceeded");
+          return;
+        }
         if (this.bail(questId)) return;
         await this.agent(questId, target, body);
-        await ports.workspace.commitAll(q.worktree!, `quest: ${target} fix`);
-        const rb = await ports.workspace.rebase(q.worktree!, config.merge.baseBranch);
-        if (!rb.ok) return void life.needsHuman(questId, "rebase conflict");
-        await ports.workspace.push(q.worktree!, q.branch!);
+        await ports.workspace.commitAll(required(q.worktree, "worktree"), `quest: ${target} fix`);
+        const rb = await ports.workspace.rebase(required(q.worktree, "worktree"), config.merge.baseBranch);
+        if (!rb.ok) {
+          life.needsHuman(questId, "rebase conflict");
+          return;
+        }
+        await ports.workspace.push(required(q.worktree, "worktree"), required(q.branch, "branch"));
         return;
       }
       const snap = await ports.vcs.getPr(repo.path, pr.number);
       life.recordPr(questId, snap);
       if (snap.merged) return;
       if (snap.ciState !== "success" && !(snap.ciState === "none" && config.merge.ciOptional)) return;
-      const latest = store.pr(questId)!;
-      const lastVerify = store.db.prepare("SELECT ok FROM verify_runs WHERE quest_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1").get(questId) as { ok: number } | undefined;
+      const latest = store.mustPr(questId);
+      const lastVerify = store.db
+        .prepare("SELECT ok FROM verify_runs WHERE quest_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
+        .get(questId) as { ok: number } | undefined;
       const decision = decideMerge(
-        { ciGreen: true, reviewApproved: !!latest.approved, verifyPassed: !!lastVerify?.ok, changedFiles: snap.files },
+        { ciGreen: true, reviewApproved: Boolean(latest.approved), verifyPassed: Boolean(lastVerify?.ok), changedFiles: snap.files },
         config.merge,
       );
       if (!decision.allow) {
         life.needsHuman(questId, decision.reasons.join("; "));
-        await ports.notifier.notify({ questId, kind: "needs_human", text: decision.reasons.join("; "), actions: ["approve", "reject", "stop"] });
+        await ports.notifier.notify({
+          questId,
+          kind: "needs_human",
+          text: decision.reasons.join("; "),
+          actions: ["approve", "reject", "stop"],
+        });
         return;
       }
       life.setStage(questId, "merging");
@@ -186,20 +232,20 @@ export class Pipeline {
 
   async approveMerge(questId: string): Promise<void> {
     const { store, life, ports } = this.d;
-    const q = store.quest(questId)!;
+    const q = store.mustQuest(questId);
     const pr = store.pr(questId);
     if (!pr) throw new Error("no PR");
     life.resolveHuman(questId);
-    await ports.vcs.merge(store.repo(q.repo_id)!.path, pr.number);
+    await ports.vcs.merge(store.mustRepo(q.repo_id).path, pr.number);
     life.markMerged(questId);
   }
 
   async postMergeFailed(questId: string, reason: string): Promise<void> {
     const { store, life, ports, config } = this.d;
-    const q = store.quest(questId)!;
+    const q = store.mustQuest(questId);
     const pr = store.pr(questId);
     if (!pr || !config.postMerge.revertOnDeployFailure) return;
-    const r = await ports.vcs.openRevertPr(store.repo(q.repo_id)!.path, pr.number, reason);
+    const r = await ports.vcs.openRevertPr(store.mustRepo(q.repo_id).path, pr.number, reason);
     life.event(questId, "post_merge_failed", `${reason}; revert ${r.url}`);
     await ports.notifier.notify({ questId, kind: "post_merge_failed", text: `${reason}\n${r.url}`, actions: ["approve", "reject"] });
   }

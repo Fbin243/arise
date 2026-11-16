@@ -4,16 +4,16 @@ import type { Ports } from "./ports.js";
 import type { Store } from "./store.js";
 
 export class Dispatcher {
-  private queue: string[] = [];
-  private running = new Set<string>();
-  private idleWaiters: (() => void)[] = [];
+  private readonly queue: string[] = [];
+  private readonly running = new Set<string>();
+  private readonly idleWaiters: (() => void)[] = [];
 
   constructor(
-    private store: Store,
-    private life: Lifecycle,
-    private pipeline: Pipeline,
-    private ports: Ports,
-    private maxConcurrent: number,
+    private readonly store: Store,
+    private readonly life: Lifecycle,
+    private readonly pipeline: Pipeline,
+    private readonly ports: Ports,
+    private readonly maxConcurrent: number,
   ) {}
 
   quest(repoId: string, prompt: string): string {
@@ -34,8 +34,9 @@ export class Dispatcher {
   }
 
   private pump(): void {
-    while (this.running.size < this.maxConcurrent && this.queue.length) {
-      const id = this.queue.shift()!;
+    while (this.running.size < this.maxConcurrent) {
+      const id = this.queue.shift();
+      if (id === undefined) return;
       this.running.add(id);
       void this.pipeline
         .run(id)
@@ -67,10 +68,11 @@ export class Dispatcher {
     const q = this.store.quest(questId);
     if (!pr || !q || q.merged || q.terminated) return;
     try {
-      const snap = await this.ports.vcs.getPr(this.store.repo(q.repo_id)!.path, pr.number);
+      const snap = await this.ports.vcs.getPr(this.store.mustRepo(q.repo_id).path, pr.number);
       this.life.recordPr(questId, snap);
       await this.pipeline.advance(questId);
-    } catch {
+    } catch (e) {
+      this.life.event(questId, "reconcile_error", e instanceof Error ? e.message : "unknown error");
     }
   }
 
@@ -80,7 +82,9 @@ export class Dispatcher {
 
   async onPrEvent(repoPath: string, prNumber: number): Promise<void> {
     const row = this.store.db
-      .prepare("SELECT p.quest_id AS id FROM prs p JOIN quests q ON q.id = p.quest_id JOIN repos r ON r.id = q.repo_id WHERE r.path = ? AND p.number = ?")
+      .prepare(
+        "SELECT p.quest_id AS id FROM prs p JOIN quests q ON q.id = p.quest_id JOIN repos r ON r.id = q.repo_id WHERE r.path = ? AND p.number = ?",
+      )
       .get(repoPath, prNumber) as { id: string } | undefined;
     if (row) await this.reconcileOne(row.id);
   }

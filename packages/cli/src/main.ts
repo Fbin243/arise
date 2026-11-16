@@ -9,8 +9,9 @@ const idArg = { id: { type: "positional", required: true, description: "quest id
 async function resolveId(prefix: string): Promise<string> {
   const all = await client.quests();
   const hits = all.filter((q) => q.id.startsWith(prefix));
-  if (hits.length !== 1) throw new Error(hits.length ? `ambiguous id ${prefix}` : `no quest ${prefix}`);
-  return hits[0]!.id;
+  const [hit] = hits;
+  if (hits.length !== 1 || hit === undefined) throw new Error(hits.length > 0 ? `ambiguous id ${prefix}` : `no quest ${prefix}`);
+  return hit.id;
 }
 
 const quest = defineCommand({
@@ -20,7 +21,7 @@ const quest = defineCommand({
     repo: { type: "string", alias: "r", description: "repo name or path (default: current directory)" },
   },
   async run({ args }) {
-    const repo = args.repo ?? resolve(process.cwd());
+    const repo = (args.repo as string | undefined) ?? resolve(process.cwd());
     const { id } = await client.start(repo, args.prompt);
     console.log(`quest ${id.slice(0, 8)} accepted`);
   },
@@ -30,7 +31,10 @@ const status = defineCommand({
   meta: { name: "status", description: "List quests" },
   async run() {
     const list = await client.quests();
-    if (!list.length) return void console.log("no quests");
+    if (!list.length) {
+      console.log("no quests");
+      return;
+    }
     list.forEach((q) => console.log(formatQuestLine(q)));
   },
 });

@@ -4,8 +4,8 @@ export interface ClientOptions {
 }
 
 export class AriseClient {
-  private base: string;
-  private f: typeof fetch;
+  private readonly base: string;
+  private readonly f: typeof fetch;
 
   constructor(o: ClientOptions = {}) {
     this.base = o.baseUrl ?? `http://127.0.0.1:${process.env.ARISE_PORT ?? 7777}`;
@@ -19,7 +19,7 @@ export class AriseClient {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : {};
+    const data: unknown = text === "" ? {} : JSON.parse(text);
     if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
     return data as T;
   }

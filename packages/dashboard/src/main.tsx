@@ -6,7 +6,10 @@ import "./styles.css";
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, refetchOnWindowFocus: true } } });
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (root === null) throw new Error("missing #root");
+
+createRoot(root).render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
       <App />

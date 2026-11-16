@@ -6,12 +6,19 @@ const base = { terminated: false, merged: false, needsHuman: false, activity: "a
 describe("deriveStatus", () => {
   it("merged wins", () => expect(deriveStatus({ ...base, merged: true, needsHuman: true })).toBe("cleared"));
   it("needs human over pr state", () => {
-    const s = deriveStatus({ ...base, needsHuman: true, pr: { draft: false, ciState: "failure", changesRequested: false, conflict: false, approved: false, reviewPending: false } });
+    const s = deriveStatus({
+      ...base,
+      needsHuman: true,
+      pr: { draft: false, ciState: "failure", changesRequested: false, conflict: false, approved: false, reviewPending: false },
+    });
     expect(s).toBe("needs_input");
     expect(laneOf(s)).toBe("needs_you");
   });
   it("mergeable when green and approved", () => {
-    const s = deriveStatus({ ...base, pr: { draft: false, ciState: "success", changesRequested: false, conflict: false, approved: true, reviewPending: false } });
+    const s = deriveStatus({
+      ...base,
+      pr: { draft: false, ciState: "success", changesRequested: false, conflict: false, approved: true, reviewPending: false },
+    });
     expect(laneOf(s)).toBe("ready_to_merge");
   });
   it("working without pr", () => expect(deriveStatus(base)).toBe("working"));

@@ -20,7 +20,7 @@ describe("pipeline", () => {
   it("runs to pr_open then clears on green CI", async () => {
     const { store, fake, pipeline, questId } = setup();
     await pipeline.run(questId);
-    expect(store.quest(questId)!.stage).toBe("ci_wait");
+    expect(store.mustQuest(questId).stage).toBe("ci_wait");
     expect(fake.calls).toContain("vcs:openPr");
     fake.pr.ciState = "success";
     await pipeline.advance(questId);
@@ -33,7 +33,7 @@ describe("pipeline", () => {
     const { store, fake, pipeline, questId } = setup({ verifyResults: [false, true] });
     await pipeline.run(questId);
     expect(fake.calls.filter((c) => c === "agent:igris").length).toBe(2);
-    expect(store.quest(questId)!.fix_loops).toBe(1);
+    expect(store.mustQuest(questId).fix_loops).toBe(1);
   });
 
   it("exhausted fix loops sends quest to penalty zone", async () => {
@@ -47,7 +47,7 @@ describe("pipeline", () => {
     await pipeline.run(questId);
     fake.pr.ciState = "success";
     await pipeline.advance(questId);
-    expect(store.quest(questId)!.needs_human).toBe(1);
+    expect(store.mustQuest(questId).needs_human).toBe(1);
     expect(fake.calls).not.toContain("vcs:merge");
   });
 
@@ -66,7 +66,7 @@ describe("pipeline", () => {
   it("rebase conflict goes to penalty zone", async () => {
     const { store, pipeline, questId } = setup({ rebaseConflict: true });
     await pipeline.run(questId);
-    expect(store.quest(questId)!.needs_human).toBe(1);
+    expect(store.mustQuest(questId).needs_human).toBe(1);
   });
 
   it("stop file halts at next guard", async () => {
@@ -76,13 +76,13 @@ describe("pipeline", () => {
     const pipeline = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => true });
     const q = life.createQuest(store.addRepo("/r", "r"), "x");
     await pipeline.run(q);
-    expect(store.quest(q)!.needs_human).toBe(1);
+    expect(store.mustQuest(q).needs_human).toBe(1);
   });
 
   it("change_log is populated by triggers; renaming skipped after push", async () => {
     const { store, life, pipeline, questId } = setup();
     expect(life.rename(questId, "Add A Feature!")).toBe(true);
-    expect(store.quest(questId)!.branch).toBe("arise/add-a-feature");
+    expect(store.mustQuest(questId).branch).toBe("arise/add-a-feature");
     await pipeline.run(questId);
     expect(store.changesSince(0).length).toBeGreaterThan(0);
     expect(life.rename(questId, "other")).toBe(false);
@@ -101,10 +101,10 @@ describe("dispatcher", () => {
     const repo = store.addRepo("/r", "r");
     const ids = [d.quest(repo, "a"), d.quest(repo, "b"), d.quest(repo, "c")];
     await d.idle();
-    ids.forEach((id) => expect(store.quest(id)!.stage).toBe("ci_wait"));
+    ids.forEach((id) => expect(store.mustQuest(id).stage).toBe("ci_wait"));
     store.db.prepare("UPDATE quests SET stage='implementing' WHERE id=?").run(ids[0]);
     store.db.prepare("DELETE FROM prs WHERE quest_id=?").run(ids[0]);
     await d.recover();
-    expect(store.quest(ids[0]!)!.needs_human).toBe(1);
+    expect(store.mustQuest(ids[0]!).needs_human).toBe(1);
   });
 });

@@ -1,19 +1,9 @@
-import type { Activity, DisplayStatus, QuestFacts } from "./derive.js";
-import { deriveStatus, laneOf } from "./derive.js";
+import { type Activity, type DisplayStatus, type QuestFacts, deriveStatus, laneOf } from "./derive.js";
 import type { PrSnapshot } from "./ports.js";
 import type { PrRow, QuestRow, Store } from "./store.js";
 
 export type Stage =
-  | "queued"
-  | "planning"
-  | "implementing"
-  | "verifying"
-  | "reviewing"
-  | "pr_open"
-  | "ci_wait"
-  | "merging"
-  | "done"
-  | "failed";
+  "queued" | "planning" | "implementing" | "verifying" | "reviewing" | "pr_open" | "ci_wait" | "merging" | "done" | "failed";
 
 export interface NudgeEvent {
   questId: string;
@@ -22,8 +12,8 @@ export interface NudgeEvent {
 }
 
 export class Lifecycle {
-  private nudgeListeners: ((n: NudgeEvent) => void)[] = [];
-  constructor(private store: Store) {}
+  private readonly nudgeListeners: ((n: NudgeEvent) => void)[] = [];
+  constructor(private readonly store: Store) {}
 
   onNudge(fn: (n: NudgeEvent) => void): void {
     this.nudgeListeners.push(fn);
@@ -32,7 +22,7 @@ export class Lifecycle {
   createQuest(repoId: string, prompt: string): string {
     const id = this.store.id();
     const now = Date.now();
-    const title = prompt.split("\n")[0]!.slice(0, 80);
+    const title = (prompt.split("\n")[0] ?? "").slice(0, 80);
     this.store.db
       .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
       .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, now, now);
@@ -49,7 +39,7 @@ export class Lifecycle {
   private touch(questId: string, sets: Record<string, string | number | null>): void {
     const keys = Object.keys(sets);
     const sql = `UPDATE quests SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
-    this.store.db.prepare(sql).run(...keys.map((k) => sets[k]!), Date.now(), questId);
+    this.store.db.prepare(sql).run(...keys.map((k) => sets[k]), Date.now(), questId);
   }
 
   setStage(questId: string, stage: Stage): void {
@@ -74,7 +64,11 @@ export class Lifecycle {
   rename(questId: string, slug: string): boolean {
     const q = this.store.quest(questId);
     if (!q || q.pushed) return false;
-    const clean = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24);
+    const clean = slug
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 24);
     if (!clean) return false;
     this.touch(questId, { slug: clean, branch: `arise/${clean}` });
     return true;
@@ -85,7 +79,7 @@ export class Lifecycle {
   }
 
   bumpFixLoop(questId: string): number {
-    const q = this.store.quest(questId)!;
+    const q = this.store.mustQuest(questId);
     this.touch(questId, { fix_loops: q.fix_loops + 1 });
     return q.fix_loops + 1;
   }
@@ -133,10 +127,23 @@ export class Lifecycle {
            changes_requested=excluded.changes_requested, conflict=excluded.conflict, approved=excluded.approved,
            review_pending=excluded.review_pending, head_sha=excluded.head_sha, updated_at=excluded.updated_at`,
       )
-      .run(questId, s.number, s.url, +s.draft, s.ciState, +s.changesRequested, +s.conflict, +s.approved, +s.reviewPending, s.headSha, Date.now());
-    if (!prev || prev.ci_state !== s.ciState) this.event(questId, "ci", s.ciState);
+      .run(
+        questId,
+        s.number,
+        s.url,
+        Number(s.draft),
+        s.ciState,
+        Number(s.changesRequested),
+        Number(s.conflict),
+        Number(s.approved),
+        Number(s.reviewPending),
+        s.headSha,
+        Date.now(),
+      );
+    if (prev?.ci_state !== s.ciState) this.event(questId, "ci", s.ciState);
     if (s.ciState === "failure") this.nudge(questId, "beru", `CI failed on ${s.headSha}. Fix it and push.`, `ci:${s.headSha}`);
-    if (s.changesRequested) this.nudge(questId, "igris", `Changes requested on PR #${s.number}. Address review comments.`, `review:${s.headSha}`);
+    if (s.changesRequested)
+      this.nudge(questId, "igris", `Changes requested on PR #${s.number}. Address review comments.`, `review:${s.headSha}`);
     if (s.conflict) this.nudge(questId, "igris", `PR #${s.number} has merge conflicts with base. Resolve.`, `conflict:${s.headSha}`);
     if (s.merged) this.markMerged(questId);
   }
@@ -163,25 +170,25 @@ export class Lifecycle {
 
 export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
   return {
-    terminated: !!q.terminated,
-    merged: !!q.merged,
-    needsHuman: !!q.needs_human,
+    terminated: Boolean(q.terminated),
+    merged: Boolean(q.merged),
+    needsHuman: Boolean(q.needs_human),
     activity: q.activity as Activity,
     pr: pr
       ? {
-          draft: !!pr.draft,
+          draft: Boolean(pr.draft),
           ciState: pr.ci_state,
-          changesRequested: !!pr.changes_requested,
-          conflict: !!pr.conflict,
-          approved: !!pr.approved,
-          reviewPending: !!pr.review_pending,
+          changesRequested: Boolean(pr.changes_requested),
+          conflict: Boolean(pr.conflict),
+          approved: Boolean(pr.approved),
+          reviewPending: Boolean(pr.review_pending),
         }
       : undefined,
   };
 }
 
 export function displayOf(store: Store, questId: string): DisplayStatus {
-  const q = store.quest(questId)!;
+  const q = store.mustQuest(questId);
   return deriveStatus(factsOf(q, store.pr(questId)));
 }
 
