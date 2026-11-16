@@ -51,7 +51,7 @@ async function connectService(): Promise<Host> {
 
 function inputSummary(input: Record<string, unknown>): string {
   const value = Object.values(input).find((v): v is string => typeof v === "string");
-  return (value ?? "").replace(/\s+/g, " ").slice(0, 120);
+  return (value ?? "").replace(/\s+/g, " ");
 }
 
 interface Owner {
@@ -71,7 +71,7 @@ function watchActivity(host: Host, owners: Map<string, Owner>, emit: (line: Acti
       if (event.type === "session.tool.input.started") toolNames.set(event.data.id, event.data.name);
       else if (event.type === "session.tool.called")
         push(event.data.sessionID, "tool", `${toolNames.get(event.data.id) ?? "tool"} ${inputSummary(event.data.input)}`, event.created);
-      else if (event.type === "session.text.ended") push(event.data.sessionID, "text", event.data.text.slice(0, 300), event.created);
+      else if (event.type === "session.text.ended") push(event.data.sessionID, "text", event.data.text, event.created);
     }
   })().catch(() => undefined);
 }

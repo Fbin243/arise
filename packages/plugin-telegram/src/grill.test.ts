@@ -60,8 +60,9 @@ describe("one question at a time", () => {
     const first = grill?.questions[0];
     if (grill === undefined || first === undefined) throw new Error("no grill");
     const rows = questionKeyboard("abcd1234", grill, first, LABELS).inline_keyboard;
-    expect(rows).toHaveLength(4);
-    expect(rows[2]?.[0]?.text).toContain("Type your own answer");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.map((b) => b.text)).toEqual(["A ⭐", "B"]);
+    expect(rows[1]?.[0]?.text).toContain("Type your own answer");
   });
 });
 

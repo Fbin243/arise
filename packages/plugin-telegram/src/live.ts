@@ -7,7 +7,7 @@ export interface LiveState {
 }
 
 export const PAGE_SIZE = 8;
-const HEAD_MAX = 1500;
+const FIT = 3900;
 
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -36,8 +36,9 @@ function eventIcon(kind: string): string {
   return "🔹";
 }
 
-export function renderHead(head: string): string {
-  const [title = "", status = "", ...events] = head.slice(0, HEAD_MAX).split("\n");
+export function renderHead(head: string, dropEvents = 0): string {
+  const [title = "", status = "", ...all] = head.split("\n");
+  const events = all.slice(Math.min(dropEvents, Math.max(0, all.length - 1)));
   const rows = events.map((line) => {
     const at = line.indexOf(": ");
     if (at < 0) return escapeHtml(line);
@@ -48,17 +49,26 @@ export function renderHead(head: string): string {
   return [...top, ...(rows.length === 0 ? [] : ["━━━━━━━━━━━━━━", ...rows])].join("\n");
 }
 
+function liveBlock(shown: string[], page: number, pages: number): string {
+  if (shown.length === 0) return "";
+  return `\n\n<b>live</b> ${String(page + 1)}/${String(pages)}\n<blockquote expandable>${escapeHtml(shown.join("\n"))}</blockquote>`;
+}
+
 export function renderProgress(id8: string, state: LiveState): { text: string; keyboard: InlineKeyboard } {
   const pages = pageCount(state.lines.length);
   const page = clampPage(state);
-  const shown = pageLines(state);
-  const live =
-    shown.length === 0
-      ? ""
-      : `\n\n<b>live</b> ${String(page + 1)}/${String(pages)}\n<blockquote expandable>${escapeHtml(shown.join("\n"))}</blockquote>`;
+  const all = pageLines(state);
+  let skipLive = 0;
+  let skipHead = 0;
+  let text = `${renderHead(state.head)}${liveBlock(all, page, pages)}`;
+  while (text.length > FIT && (skipLive < all.length - 1 || skipHead < state.head.split("\n").length - 3)) {
+    if (skipLive < all.length - 1) skipLive += 1;
+    else skipHead += 1;
+    text = `${renderHead(state.head, skipHead)}${liveBlock(all.slice(skipLive), page, pages)}`;
+  }
   const keyboard = new InlineKeyboard();
   if (page < pages - 1) keyboard.text("◀", `pg:${id8}:older`);
   if (page > 0) keyboard.text("▶", `pg:${id8}:newer`);
   if (state.lines.length > 0) keyboard.text("📄 logs", `lg:${id8}`);
-  return { text: `${renderHead(state.head)}${live}`, keyboard };
+  return { text, keyboard };
 }

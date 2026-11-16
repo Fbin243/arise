@@ -63,7 +63,7 @@ export class Pipeline {
     if (a.access === "worktree-write") life.setSession(questId, res.sessionId);
     if (name === "bellion") life.setPlanSession(questId, res.sessionId);
     life.recordCost(questId, name, res.costUsd, res.tokens);
-    life.event(questId, `agent:${name}`, res.text.slice(0, 500));
+    life.event(questId, `agent:${name}`, res.text);
     life.setActivity(questId, res.needsInput ? "waiting_input" : "idle");
     if (res.needsInput) life.needsHuman(questId, `${name} needs input`);
     return res.text;
@@ -124,7 +124,7 @@ export class Pipeline {
         branch: required(fresh.branch, "branch"),
         base: config.merge.baseBranch,
         title: fresh.title,
-        body: `Quest ${questId}\n\n${plan.slice(0, 6000)}`,
+        body: `Quest ${questId}\n\n${plan.slice(0, 60000)}`,
       });
       const sha = await ports.workspace.headSha(dir);
       await ports.vcs.setCheck(repo.path, sha, "arise/review", "success", "tusk approved");

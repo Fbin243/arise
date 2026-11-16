@@ -18,8 +18,6 @@ export interface GrillLabels {
   recommended: string;
 }
 
-const BUTTON_MAX = 56;
-
 export function startGrill(questId: string, body: string): GrillState | undefined {
   const questions = parseQuestions(body).filter((q) => q.options.length > 0);
   if (questions.length === 0) return undefined;
@@ -58,9 +56,9 @@ export function answeredText(state: GrillState, q: Question): string {
 export function questionKeyboard(id8: string, state: GrillState, q: Question, labels: GrillLabels): InlineKeyboard {
   const kb = new InlineKeyboard();
   for (const o of q.options) {
-    const star = q.recommended === o.key ? " ⭐" : "";
-    kb.text(`${o.key}) ${o.label}`.slice(0, BUTTON_MAX) + star, `qa:${id8}:${String(q.number)}:${o.key}`).row();
+    kb.text(`${o.key}${q.recommended === o.key ? " ⭐" : ""}`, `qa:${id8}:${String(q.number)}:${o.key}`);
   }
+  kb.row();
   kb.text(`✍️ ${labels.custom}`, `qa:${id8}:${String(q.number)}:*`).row();
   kb.text(labels.accept, `act:accept:${state.questId}`).text(labels.stop, `act:stop:${state.questId}`);
   return kb;

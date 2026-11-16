@@ -19,9 +19,7 @@ export function resolveQuestId(engine: Engine, prefix: string): string {
 export function showQuest(engine: Engine, id: string): string {
   const detail = engine.detail(id);
   if (detail === null) return `unknown quest ${id}`;
-  const lines = detail.events
-    .slice(-12)
-    .map((e) => `${e.kind}: ${e.detail.replace(/[*`#]/g, "").replace(/\s+/g, " ").trim().slice(0, 160)}`);
+  const lines = detail.events.slice(-12).map((e) => `${e.kind}: ${e.detail.replace(/[*`#]/g, "").replace(/\s+/g, " ").trim()}`);
   const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}${detail.pr === null ? "" : ` | PR#${String(detail.pr.number)}`}`;
   return [head, ...lines].join("\n");
 }
@@ -78,7 +76,7 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
     status() {
       const rows = engine.list();
       if (rows.length === 0) return Promise.resolve("no quests");
-      const lines = rows.slice(0, 20).map((r) => `[${r.id.slice(0, 8)}] ${r.status} ${money(r.costUsd)} ${r.title.slice(0, 60)}`);
+      const lines = rows.map((r) => `[${r.id.slice(0, 8)}] ${r.status} ${money(r.costUsd)} ${r.title}`);
       return Promise.resolve(lines.join("\n"));
     },
     show(prefix) {

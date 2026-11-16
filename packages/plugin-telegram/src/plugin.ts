@@ -21,7 +21,7 @@ export const telegramPlugin: Plugin = {
     });
     const timers = new Map<string, NodeJS.Timeout>();
     const liveLines = (id: string): string[] =>
-      host.activity(id, 200).map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text.replace(/\s+/g, " ").slice(0, 110)}`);
+      host.activity(id, 200).map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text.replace(/\s+/g, " ")}`);
     const flush = (id: string): void => {
       timers.delete(id);
       void telegram.progress(id, host.timeline(id), liveLines(id)).catch(() => undefined);

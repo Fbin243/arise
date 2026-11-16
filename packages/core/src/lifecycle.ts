@@ -26,7 +26,7 @@ export class Lifecycle {
   createQuest(repoId: string, prompt: string): string {
     const id = this.store.id();
     const now = Date.now();
-    const title = (prompt.split("\n")[0] ?? "").slice(0, 80);
+    const title = prompt.split("\n")[0] ?? "";
     this.store.db
       .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
       .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, now, now);
@@ -158,7 +158,7 @@ export class Lifecycle {
     this.store.db
       .prepare("INSERT INTO verify_runs(id, quest_id, ok, summary, created_at) VALUES (?,?,?,?,?)")
       .run(this.store.id(), questId, ok ? 1 : 0, summary, Date.now());
-    this.event(questId, ok ? "verify_pass" : "verify_fail", summary.slice(0, 500));
+    this.event(questId, ok ? "verify_pass" : "verify_fail", summary);
   }
 
   recordPr(questId: string, s: PrSnapshot): void {
