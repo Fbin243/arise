@@ -1,0 +1,21 @@
+{
+  "name": "@arise/adapters",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@arise/core": "workspace:*",
+    "@octokit/rest": "^21.0.0",
+    "@opencode/sdk": "^2.3.0",
+    "@ai-sdk/anthropic": "^1.0.0",
+    "ai": "^4.0.0",
+    "execa": "^9.5.0",
+    "grammy": "^1.30.0"
+  }
+}
