@@ -1,6 +1,16 @@
 import { Bot, InlineKeyboard, InputFile } from "grammy";
 import { clampPage, renderProgress, type LiveState } from "./live.js";
-import { grillKeyboard, shorthand, startGrill, type GrillLabels, type GrillState } from "./grill.js";
+import {
+  answeredText,
+  nextQuestion,
+  questionKeyboard,
+  questionText,
+  shorthand,
+  startGrill,
+  type GrillLabels,
+  type GrillState,
+} from "./grill.js";
+import { markdownToHtml } from "./markdown.js";
 import { formatMessage, type ControlAction, type HostControl, type NotifierPort, type PlanModeFlag, type SayKind } from "@arise/core";
 
 export type TelegramAction = "approve" | "reject" | "stop" | "accept";
@@ -203,11 +213,43 @@ async function onPage(session: Session, id8: string, direction: string): Promise
   await repaint(session, id8);
 }
 
-async function refreshGrill(session: Session, id8: string, grill: GrillState): Promise<void> {
-  if (grill.messageId === undefined) return;
-  await session.bot.api
-    .editMessageReplyMarkup(session.chatId, grill.messageId, { reply_markup: grillKeyboard(id8, grill, session.labels) })
-    .catch(() => undefined);
+async function sendHtml(session: Session, text: string, extra: Record<string, unknown> = {}): Promise<{ message_id: number }> {
+  return session.bot.api
+    .sendMessage(session.chatId, markdownToHtml(text.slice(0, MAX_TEXT)), { parse_mode: "HTML", ...extra })
+    .catch(() => session.bot.api.sendMessage(session.chatId, text.slice(0, MAX_TEXT), extra));
+}
+
+async function askNext(session: Session, id8: string, grill: GrillState): Promise<string> {
+  const q = nextQuestion(grill);
+  if (q === undefined) {
+    session.grills.delete(id8);
+    const reply = await session.control.say("answer", id8, shorthand(grill));
+    await sendHtml(session, `[${id8}] ${reply}`);
+    return reply;
+  }
+  const sent = await session.bot.api.sendMessage(session.chatId, questionText(grill, q, session.labels), {
+    parse_mode: "HTML",
+    reply_markup: questionKeyboard(id8, grill, q, session.labels),
+  });
+  grill.messages.set(q.number, sent.message_id);
+  return "";
+}
+
+async function markDone(session: Session, grill: GrillState, number: number): Promise<void> {
+  const q = grill.questions.find((item) => item.number === number);
+  const messageId = grill.messages.get(number);
+  if (q === undefined || messageId === undefined) return;
+  await session.bot.api.editMessageText(session.chatId, messageId, answeredText(grill, q), { parse_mode: "HTML" }).catch(() => undefined);
+}
+
+async function closeGrills(session: Session, questId: string): Promise<void> {
+  for (const [id8, grill] of session.grills) {
+    if (!questId.startsWith(id8)) continue;
+    session.grills.delete(id8);
+    for (const messageId of grill.messages.values()) {
+      await session.bot.api.editMessageReplyMarkup(session.chatId, messageId).catch(() => undefined);
+    }
+  }
 }
 
 async function onGrillTap(session: Session, id8: string, number: number, key: string): Promise<string> {
@@ -219,23 +261,18 @@ async function onGrillTap(session: Session, id8: string, number: number, key: st
   }
   grill.custom.delete(number);
   grill.picks.set(number, key);
-  await refreshGrill(session, id8, grill);
+  await markDone(session, grill, number);
+  await askNext(session, id8, grill);
   return `${String(number)}${key}`;
-}
-
-async function onGrillSend(session: Session, id8: string): Promise<string> {
-  const grill = session.grills.get(id8);
-  if (grill === undefined) return "expired";
-  const reply = await session.control.say("answer", id8, shorthand(grill));
-  session.grills.delete(id8);
-  return reply;
 }
 
 async function onCallback(session: Session, data: string): Promise<string | undefined> {
   const [kind, a, b, c] = data.split(":");
-  if (kind === "act" && a !== undefined && b !== undefined && ACTIONS.includes(a)) return session.control.act(a as TelegramAction, b);
+  if (kind === "act" && a !== undefined && b !== undefined && ACTIONS.includes(a)) {
+    if (a === "accept" || a === "stop") await closeGrills(session, b);
+    return session.control.act(a as TelegramAction, b);
+  }
   if (kind === "qa" && a !== undefined && b !== undefined && c !== undefined) return onGrillTap(session, a, Number(b), c);
-  if (kind === "qs" && a !== undefined) return onGrillSend(session, a);
   if (kind === "pg" && a !== undefined && b !== undefined) {
     await onPage(session, a, b);
     return "";
@@ -251,7 +288,9 @@ async function onCustomAnswer(session: Session, id8: string, number: number, tex
   const grill = session.grills.get(id8);
   if (grill === undefined) return "expired";
   grill.custom.set(number, text.trim());
-  await refreshGrill(session, id8, grill);
+  grill.picks.delete(number);
+  await markDone(session, grill, number);
+  await askNext(session, id8, grill);
   return `Q${String(number)} saved`;
 }
 
@@ -265,7 +304,12 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
     bot,
     chatId: opts.chatId,
     control: opts.control,
-    labels: { send: vi ? "Gửi trả lời" : "Send answers", accept: label.accept, stop: label.stop },
+    labels: {
+      accept: label.accept,
+      stop: label.stop,
+      custom: vi ? "Nhập câu trả lời khác" : "Type your own answer",
+      recommended: vi ? "gợi ý" : "recommended",
+    },
     grills: new Map(),
     live: new Map(),
   };
@@ -288,7 +332,7 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
     }
     if (command !== undefined) {
       const reply = await run(command, opts.control, opts.locale).catch(errorText);
-      await ctx.reply(reply.slice(0, MAX_TEXT));
+      await sendHtml(session, reply);
       return;
     }
     const replied = ctx.msg.reply_to_message?.text ?? "";
@@ -300,7 +344,7 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
     const prefix = /^\[([0-9a-f]{8})\]/.exec(replied)?.[1];
     if (prefix === undefined) return;
     const reply = await opts.control.say("reply", prefix, ctx.msg.text).catch(errorText);
-    await ctx.reply(reply.slice(0, MAX_TEXT));
+    await sendHtml(session, reply);
   });
 
   async function progress(questId: string, head: string, lines: string[]): Promise<void> {
@@ -324,16 +368,16 @@ export function createTelegramNotifier(opts: { token: string; chatId: number; lo
     async notify(e) {
       const id8 = e.questId.slice(0, 8);
       const grill = e.kind === "plan_questions" ? startGrill(e.questId, e.text) : undefined;
-      const text = formatMessage(e, opts.locale).slice(0, MAX_TEXT);
       if (grill !== undefined) {
-        const sent = await bot.api.sendMessage(opts.chatId, text, { reply_markup: grillKeyboard(id8, grill, session.labels) });
-        grill.messageId = sent.message_id;
+        await closeGrills(session, e.questId);
         session.grills.set(id8, grill);
+        await sendHtml(session, formatMessage({ ...e, text: "" }, opts.locale).trim());
+        await askNext(session, id8, grill);
         return;
       }
       const kb = new InlineKeyboard();
       for (const a of e.actions ?? []) kb.text(label[a], `act:${a}:${e.questId}`);
-      await bot.api.sendMessage(opts.chatId, text, (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
+      await sendHtml(session, formatMessage(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
     },
     progress,
     start() {

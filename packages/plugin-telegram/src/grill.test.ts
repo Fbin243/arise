@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { shorthand, startGrill } from "./grill.js";
+import { answeredText, nextQuestion, questionKeyboard, shorthand, startGrill } from "./grill.js";
+import { markdownToHtml } from "./markdown.js";
 import { pageLines, renderProgress } from "./live.js";
 
 const BODY = "1. Which db?\nA) sqlite\nB) postgres\nRecommended: A\n2. Which ui?\nA) web\nB) cli\nRecommended: B";
@@ -33,5 +34,44 @@ describe("live paging", () => {
     const view = renderProgress("abcd1234", { head: "<b>x</b>", lines: ["a < b"], page: 0 });
     expect(view.text).toContain("&lt;b&gt;x&lt;/b&gt;");
     expect(view.text).toContain("<blockquote expandable>a &lt; b</blockquote>");
+  });
+});
+
+const LABELS = { accept: "Accept", stop: "Stop", custom: "Type your own answer", recommended: "recommended" };
+
+describe("one question at a time", () => {
+  it("walks questions in order and marks answered ones", () => {
+    const grill = startGrill("quest-1", BODY);
+    if (grill === undefined) throw new Error("no grill");
+    expect(nextQuestion(grill)?.number).toBe(1);
+    grill.picks.set(1, "B");
+    expect(nextQuestion(grill)?.number).toBe(2);
+    grill.custom.set(2, "both");
+    expect(nextQuestion(grill)).toBeUndefined();
+    const first = grill.questions[0];
+    if (first === undefined) throw new Error("no question");
+    expect(answeredText(grill, first)).toContain("✅");
+    expect(answeredText(grill, first)).toContain("B) postgres");
+  });
+
+  it("offers one button per option plus a custom entry", () => {
+    const grill = startGrill("quest-1", BODY);
+    const first = grill?.questions[0];
+    if (grill === undefined || first === undefined) throw new Error("no grill");
+    const rows = questionKeyboard("abcd1234", grill, first, LABELS).inline_keyboard;
+    expect(rows).toHaveLength(4);
+    expect(rows[2]?.[0]?.text).toContain("Type your own answer");
+  });
+});
+
+describe("markdownToHtml", () => {
+  it("renders bold, code, headings, bullets and links", () => {
+    expect(markdownToHtml("**a** and `b < c`")).toBe("<b>a</b> and <code>b &lt; c</code>");
+    expect(markdownToHtml("# Title\n- item")).toBe("<b>Title</b>\n• item");
+    expect(markdownToHtml("[x](https://e.com)")).toBe('<a href="https://e.com">x</a>');
+  });
+
+  it("renders fenced blocks verbatim", () => {
+    expect(markdownToHtml("```ts\nconst a = **1**;\n```")).toBe("<pre>const a = **1**;</pre>");
   });
 });
