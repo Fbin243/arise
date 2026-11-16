@@ -1,5 +1,6 @@
 import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
 import { execa } from "execa";
+import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity } from "./activity-map.js";
 import { connectService, type Host } from "./opencode-client.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -34,29 +35,21 @@ async function porcelain(dir: string): Promise<string> {
   return r.stdout;
 }
 
-function inputSummary(input: Record<string, unknown>): string {
-  const value = Object.values(input).find((v): v is string => typeof v === "string");
-  return (value ?? "").replace(/\s+/g, " ");
-}
-
 interface Owner {
   questId: string;
   agent: string;
 }
 
 function watchActivity(host: Host, owners: Map<string, Owner>, emit: (line: ActivityLine) => void): void {
-  const toolNames = new Map<string, string>();
-  const push = (sessionID: string, kind: ActivityLine["kind"], text: string, ts: number): void => {
-    const owner = owners.get(sessionID);
-    if (owner !== undefined && text.trim() !== "") emit({ ...owner, kind, text, ts });
-  };
+  const state = createActivityState();
   void (async () => {
-    const stream = host.event.subscribe({ types: ["session.tool.input.started", "session.tool.called", "session.text.ended"] });
+    const stream = host.event.subscribe({ types: [...ACTIVITY_EVENT_TYPES] });
     for await (const event of stream) {
-      if (event.type === "session.tool.input.started") toolNames.set(event.data.id, event.data.name);
-      else if (event.type === "session.tool.called")
-        push(event.data.sessionID, "tool", `${toolNames.get(event.data.id) ?? "tool"} ${inputSummary(event.data.input)}`, event.created);
-      else if (event.type === "session.text.ended") push(event.data.sessionID, "text", event.data.text, event.created);
+      if (event.type === "server.connected") continue;
+      const mapped = toActivity(event, state);
+      if (mapped === null) continue;
+      const owner = owners.get(mapped.sessionID);
+      if (owner !== undefined && mapped.text.trim() !== "") emit({ ...owner, kind: mapped.kind, text: mapped.text, ts: mapped.ts });
     }
   })().catch(() => undefined);
 }

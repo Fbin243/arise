@@ -135,6 +135,12 @@ export function createHost(opts: {
     log: opts.log,
     env: (name) => process.env[name],
     timeline: (id) => showQuest(opts.engine, id),
+    working: (id) => opts.engine.store.quest(id)?.activity === "active",
+    workingQuests: () =>
+      opts.engine.store
+        .quests()
+        .filter((q) => q.activity === "active" && q.terminated === 0)
+        .map((q) => q.id),
     activity: (id, limit) => opts.activity.recent(id, limit),
     onActivity: (listener) => opts.activity.subscribe(listener),
     onQuestChange: (listener) =>

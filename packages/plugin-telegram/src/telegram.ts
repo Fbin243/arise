@@ -14,9 +14,15 @@ import { HELP_EN, HELP_VI } from "./help.js";
 import { createAccountsUi, type AccountsUi } from "./accounts-ui.js";
 import { COMMAND_MENU, parseTelegramCommand, type TelegramCommand } from "./commands.js";
 import { eventCard } from "./card.js";
+import { createTypingLoop } from "./typing.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
 import type { AccountsHost, HostControl, NotifierPort } from "@arise/core";
+
+export interface LiveStatus {
+  working: boolean;
+  agent: string;
+}
 
 export type TelegramAction = "approve" | "reject" | "stop" | "accept";
 
@@ -26,7 +32,8 @@ const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept"];
 export { parseTelegramCommand, type TelegramCommand } from "./commands.js";
 
 export interface TelegramNotifier extends NotifierPort {
-  progress(questId: string, head: string, lines: string[]): Promise<void>;
+  progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void>;
+  typing(questId: string, on: boolean): void;
   start(): void;
   stop(): Promise<void>;
 }
@@ -76,10 +83,15 @@ interface Session {
   bot: Bot;
   chatId: number;
   control: HostControl;
+  locale: string;
   accounts: AccountsUi;
   labels: GrillLabels;
   grills: Map<string, GrillState>;
   live: Map<string, { messageId: number; state: LiveState; questId: string }>;
+}
+
+async function showTyping(session: Session): Promise<void> {
+  await session.bot.api.sendChatAction(session.chatId, "typing").catch(() => undefined);
 }
 
 function findLive(session: Session, id8: string): { messageId: number; state: LiveState; questId: string } | undefined {
@@ -94,7 +106,7 @@ async function sendLog(session: Session, id8: string): Promise<void> {
 async function repaint(session: Session, id8: string): Promise<void> {
   const entry = findLive(session, id8);
   if (entry === undefined) return;
-  const view = renderProgress(id8, entry.state);
+  const view = renderProgress(id8, entry.state, session.locale);
   await session.bot.api
     .editMessageText(session.chatId, entry.messageId, view.text, { parse_mode: "HTML", reply_markup: view.keyboard })
     .catch(() => undefined);
@@ -214,6 +226,7 @@ async function onCommand(session: Session, locale: string, incoming: Incoming, c
   } else if (command.kind === "logs") {
     await sendLog(session, command.id).catch(fail);
   } else {
+    await showTyping(session);
     await sendHtml(session, await run(command, session.control, locale).catch(errorText));
   }
 }
@@ -237,6 +250,7 @@ async function onMessage(session: Session, locale: string, incoming: Incoming): 
   }
   const prefix = /^\[([0-9a-f]{8})\]/.exec(incoming.repliedText)?.[1];
   if (prefix === undefined) return;
+  await showTyping(session);
   await sendHtml(session, await session.control.say("reply", prefix, incoming.text).catch(errorText));
 }
 
@@ -256,6 +270,7 @@ export function createTelegramNotifier(opts: {
     bot,
     chatId: opts.chatId,
     control: opts.control,
+    locale: opts.locale,
     accounts: createAccountsUi({
       accounts: opts.accounts,
       locale: opts.locale,
@@ -302,10 +317,14 @@ export function createTelegramNotifier(opts: {
     });
   });
 
-  async function progress(questId: string, head: string, lines: string[]): Promise<void> {
+  const typingLoop = createTypingLoop(async () => {
+    await bot.api.sendChatAction(opts.chatId, "typing");
+  });
+
+  async function progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void> {
     const existing = session.live.get(questId);
-    const state: LiveState = { head, lines, page: existing?.state.page ?? 0 };
-    const view = renderProgress(questId.slice(0, 8), state);
+    const state: LiveState = { head, lines, page: existing?.state.page ?? 0, working: live.working, agent: live.agent };
+    const view = renderProgress(questId.slice(0, 8), state, opts.locale);
     const options = { parse_mode: "HTML" as const, reply_markup: view.keyboard };
     if (existing !== undefined) {
       existing.state = state;
@@ -335,11 +354,15 @@ export function createTelegramNotifier(opts: {
       await sendHtml(session, eventCard(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
     },
     progress,
+    typing(questId, on) {
+      typingLoop.set(questId, on);
+    },
     start() {
       void bot.api.setMyCommands([...COMMAND_MENU]).catch(() => undefined);
       void bot.start();
     },
     async stop() {
+      typingLoop.stop();
       await bot.stop();
     },
   };

@@ -680,6 +680,45 @@ h3.section {
 .live-empty {
   color: #7d8596;
 }
+.live-error .live-text {
+  color: var(--bad);
+}
+.live-result .live-text {
+  color: #5fa57f;
+  opacity: 0.8;
+}
+.live-reasoning .live-text {
+  color: var(--muted);
+  font-style: italic;
+}
+.live-step .live-text {
+  color: #5a6174;
+}
+.live-typing {
+  color: var(--muted);
+}
+.live-typing .live-text {
+  font-style: italic;
+}
+.live-dots span {
+  animation: live-dot-blink 1.2s infinite both;
+}
+.live-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.live-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes live-dot-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
 
 .questions .option {
   display: block;
