@@ -1,6 +1,8 @@
-import type { ChangedFile, NotifyEvent, Ports, PrSnapshot } from "./ports.js";
+import type { ChangedFile, NotifyEvent, Ports, PrSnapshot, WorktreeEntry } from "./ports.js";
 
 export interface FakeOptions {
+  worktrees?: WorktreeEntry[];
+  dirty?: string[];
   reviewVerdict?: string;
   verifyResults?: boolean[];
   files?: ChangedFile[];
@@ -17,6 +19,8 @@ export function makeFakePorts(opts: FakeOptions = {}) {
   const notes: NotifyEvent[] = [];
   const commitQueue = [...(opts.commitCounts ?? [])];
   const needsInput = new Set(opts.needsInputAgents ?? []);
+  const worktrees: WorktreeEntry[] = [...(opts.worktrees ?? [])];
+  const dirty = new Set<string>(opts.dirty ?? []);
   const bellionQueue = [...(opts.bellionReplies ?? [])];
   const verifyQueue = [...(opts.verifyResults ?? [true])];
   const pr: PrSnapshot = {
@@ -52,6 +56,12 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       async create() {
         calls.push("ws:create");
         return "/tmp/fake-worktree";
+      },
+      async list() {
+        return worktrees.map((w) => ({ ...w }));
+      },
+      async isDirty(dir) {
+        return dirty.has(dir);
       },
       async commitAll() {
         calls.push("ws:commit");
@@ -114,5 +124,5 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     },
   };
-  return { ports, calls, prompts, notes, pr, needsInput };
+  return { ports, calls, prompts, notes, pr, needsInput, worktrees, dirty };
 }

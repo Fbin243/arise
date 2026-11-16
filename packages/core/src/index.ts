@@ -6,6 +6,7 @@ export * from "./budget.js";
 export * from "./ports.js";
 export * from "./store.js";
 export * from "./lifecycle.js";
+export * from "./worktree-switch.js";
 export * from "./pipeline.js";
 export * from "./dispatcher.js";
 export * from "./fakes.js";

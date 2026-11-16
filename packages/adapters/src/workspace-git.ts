@@ -1,7 +1,7 @@
 import { execa } from "execa";
-import { mkdir } from "node:fs/promises";
-import { basename, join } from "node:path";
-import type { ChangedFile, WorkspacePort } from "@arise/core";
+import { mkdir, realpath } from "node:fs/promises";
+import { basename, join, sep } from "node:path";
+import type { ChangedFile, WorkspacePort, WorktreeEntry } from "@arise/core";
 
 async function git(cwd: string, args: string[], reject = true) {
   return execa("git", args, { cwd, reject });
@@ -12,10 +12,38 @@ async function baseRef(dir: string, base: string): Promise<string> {
   return r.exitCode === 0 ? `origin/${base}` : base;
 }
 
+async function dirty(dir: string): Promise<boolean> {
+  const status = await git(dir, ["status", "--porcelain"], false);
+  return status.stdout.trim() !== "";
+}
+
+function parseWorktrees(output: string): WorktreeEntry[] {
+  return output
+    .split("\n\n")
+    .map((block) => block.split("\n"))
+    .flatMap((lines) => {
+      const dir = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
+      if (dir === undefined) return [];
+      const head = lines.find((l) => l.startsWith("HEAD "))?.slice("HEAD ".length) ?? "";
+      const ref = lines.find((l) => l.startsWith("branch "))?.slice("branch ".length);
+      return [{ dir, branch: ref === undefined ? null : ref.replace(/^refs\/heads\//, ""), head }];
+    });
+}
+
 export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<string, string> } {
   const baseOf = new Map<string, string>();
   return {
     baseOf,
+    async list(repoPath) {
+      const own = join(root, basename(repoPath));
+      const real = await realpath(own).catch(() => own);
+      const out = await git(repoPath, ["worktree", "list", "--porcelain"]);
+      return parseWorktrees(out.stdout).flatMap((entry) => {
+        if (!entry.dir.startsWith(`${real}${sep}`)) return [];
+        return [{ ...entry, dir: join(own, entry.dir.slice(real.length + 1)) }];
+      });
+    },
+    isDirty: dirty,
     async create(repoPath, branch, base) {
       const dir = join(root, basename(repoPath), branch.replace(/[^a-zA-Z0-9._-]+/g, "_"));
       await mkdir(join(root, basename(repoPath)), { recursive: true });
@@ -70,8 +98,7 @@ export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<
       return Number(r.stdout.trim());
     },
     async remove(dir) {
-      const status = await git(dir, ["status", "--porcelain"], false);
-      if (status.stdout.trim()) return { removed: false, reason: "worktree has uncommitted changes" };
+      if (await dirty(dir)) return { removed: false, reason: "worktree has uncommitted changes" };
       const common = (await git(dir, ["rev-parse", "--git-common-dir"])).stdout.trim();
       const r = await execa("git", ["worktree", "remove", dir], { cwd: join(dir, common, ".."), reject: false });
       return r.exitCode === 0 ? { removed: true } : { removed: false, reason: r.stderr };

@@ -34,8 +34,16 @@ export interface RuntimePort {
   abort(sessionId: string): Promise<void>;
 }
 
+export interface WorktreeEntry {
+  dir: string;
+  branch: string | null;
+  head: string;
+}
+
 export interface WorkspacePort {
   create(repoPath: string, branch: string, base: string): Promise<string>;
+  list(repoPath: string): Promise<WorktreeEntry[]>;
+  isDirty(dir: string): Promise<boolean>;
   commitAll(dir: string, message: string): Promise<boolean>;
   diffStat(dir: string, base: string): Promise<ChangedFile[]>;
   diffText(dir: string, base: string): Promise<string>;

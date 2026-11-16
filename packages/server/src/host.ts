@@ -1,5 +1,13 @@
 import { rmSync, writeFileSync } from "node:fs";
-import type { AccountsHost, AriseHost, ControlAction, HostControl, PluginLogger, SayKind } from "@arise/core";
+import {
+  formatWorktreeList,
+  type AccountsHost,
+  type AriseHost,
+  type ControlAction,
+  type HostControl,
+  type PluginLogger,
+  type SayKind,
+} from "@arise/core";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import type { Engine } from "./engine.js";
@@ -100,6 +108,21 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
     },
     act,
     say,
+    async worktrees(prefix) {
+      return formatWorktreeList(await engine.worktrees(resolveQuestId(engine, prefix)));
+    },
+    async switchWorktree(prefix, target, confirm) {
+      const id = resolveQuestId(engine, prefix);
+      const plan = await engine.switchWorktree(id, target, confirm);
+      switch (plan.kind) {
+        case "switch":
+          return { text: `switched ${id.slice(0, 8)} to ${plan.dir} (${plan.branch})`, needsConfirm: false };
+        case "confirm":
+          return { text: `confirmation needed:\n${plan.reasons.map((r) => `- ${r}`).join("\n")}`, needsConfirm: true };
+        case "refuse":
+          return { text: `refused: ${plan.reason}`, needsConfirm: false };
+      }
+    },
     stopAll() {
       writeFileSync(stopFile, String(Date.now()));
       return Promise.resolve("global stop engaged");

@@ -13,6 +13,8 @@ export interface HostControl {
   repos(): Promise<string>;
   act(action: ControlAction, prefix: string): Promise<string>;
   say(kind: SayKind, prefix: string, text: string): Promise<string>;
+  worktrees(prefix: string): Promise<string>;
+  switchWorktree(prefix: string, target: string, confirm: boolean): Promise<{ text: string; needsConfirm: boolean }>;
   stopAll(): Promise<string>;
   resume(): Promise<string>;
 }

@@ -20,7 +20,7 @@ export class AriseClient {
     this.f = o.fetchImpl ?? fetch;
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async send(method: string, path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
     const res = await this.f(`${this.base}/api${path}`, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
@@ -28,8 +28,24 @@ export class AriseClient {
     });
     const text = await res.text();
     const data: unknown = text === "" ? {} : JSON.parse(text);
-    if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
+    return { status: res.status, data };
+  }
+
+  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const { status, data } = await this.send(method, path, body);
+    if (status < 200 || status > 299) throw new Error((data as { error?: string }).error ?? `HTTP ${status}`);
     return data as T;
+  }
+
+  worktrees(id: string) {
+    return this.call<WorktreeView[]>("GET", `/quests/${id}/worktrees`);
+  }
+  async switchWorktree(id: string, target: string, confirm: boolean): Promise<WorktreeSwitchResult> {
+    const { status, data } = await this.send("POST", `/quests/${id}/worktree`, { target, confirm });
+    if (status === 409) return { needsConfirm: true, reasons: (data as { reasons: string[] }).reasons };
+    if (status < 200 || status > 299) throw new Error((data as { error?: string }).error ?? `HTTP ${status}`);
+    const ok = data as { worktree: string; branch: string };
+    return { needsConfirm: false, worktree: ok.worktree, branch: ok.branch };
   }
 
   plugins() {
@@ -109,10 +125,27 @@ export class AriseClient {
   }
 }
 
+export interface WorktreeView {
+  dir: string;
+  branch: string | null;
+  head: string;
+  current: boolean;
+  usedBy: string | null;
+}
+
+export type WorktreeSwitchResult = { needsConfirm: true; reasons: string[] } | { needsConfirm: false; worktree: string; branch: string };
+
+export function formatWorktree(w: WorktreeView): string {
+  const mark = w.current ? "*" : " ";
+  const used = w.usedBy === null ? "" : `  (used by ${w.usedBy.slice(0, 8)})`;
+  return `${mark} ${w.branch ?? "detached"}  ${w.dir}${used}`;
+}
+
 export interface QuestView {
   id: string;
   title: string;
   branch: string | null;
+  worktree?: string | null;
   stage: string;
   status: string;
   lane: string;

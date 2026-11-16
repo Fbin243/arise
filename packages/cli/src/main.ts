@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
-import { AriseClient, formatPlugin, formatQuestLine } from "./client.js";
+import { AriseClient, formatPlugin, formatQuestLine, formatWorktree } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { cliVersion } from "./version.js";
 
@@ -148,6 +148,42 @@ const plugin = defineCommand({
   },
 });
 
+const worktree = defineCommand({
+  meta: { name: "worktree", description: "Inspect or switch a quest's worktree" },
+  subCommands: {
+    list: defineCommand({
+      meta: { name: "list", description: "List worktrees available to a quest" },
+      args: idArg,
+      async run({ args }) {
+        const list = await client.worktrees(await resolveId(args.id));
+        if (!list.length) {
+          console.log("no worktrees");
+          return;
+        }
+        list.forEach((w) => console.log(formatWorktree(w)));
+      },
+    }),
+    use: defineCommand({
+      meta: { name: "use", description: "Point a quest at another existing worktree" },
+      args: {
+        ...idArg,
+        target: { type: "positional", required: true, description: "worktree path, folder name or branch" },
+        yes: { type: "boolean", description: "confirm when the quest is running or the worktree is dirty" },
+      } as const,
+      async run({ args }) {
+        const r = await client.switchWorktree(await resolveId(args.id), args.target, args.yes);
+        if (!r.needsConfirm) {
+          console.log(`switched to ${r.worktree} (${r.branch})`);
+          return;
+        }
+        r.reasons.forEach((reason) => console.log(`- ${reason}`));
+        console.log("re-run with --yes to switch anyway");
+        process.exitCode = 1;
+      },
+    }),
+  },
+});
+
 const daemon = defineCommand({
   meta: { name: "daemon", description: "Run the arise daemon" },
   async run() {
@@ -177,6 +213,7 @@ const main = defineCommand({
     feedback: textAction("feedback", "Ask for changes to the proposed plan", (id, text) => client.feedback(id, text)),
     stop,
     repo,
+    worktree,
     plugin,
     model: modelCommand(client),
     login: loginCommand(client),
