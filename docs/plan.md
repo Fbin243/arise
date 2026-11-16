@@ -45,7 +45,7 @@ Vocabulary: task=quest, needs-human=penalty zone, merged=quest cleared, retry=re
 - Telegram (Vietnamese) with approve/reject/stop; everything else English.
 
 ## Stack
-Node 22+, pnpm workspace (core, cli, server, dashboard, adapters), Hono, Drizzle + better-sqlite3, croner, Octokit, grammY, simple-git, execa, p-queue, c12 + Zod, citty, pino, Vite + React + shadcn + TanStack, Vitest, `@opencode/sdk`, `@ai-sdk/anthropic`.
+Node 22+, pnpm workspace (core, cli, server, dashboard, adapters), Hono, Drizzle + better-sqlite3, croner, Octokit, grammY, simple-git, execa, p-queue, c12 + Zod, citty, pino, Vite + React + shadcn + TanStack, Vitest, `@opencode/sdk` (all models, including Haiku helpers, run through the OpenCode Anthropic login; no API key).
 
 ## Build order
 1. core (domain, config, SQLite, lifecycle, derive, budget, merge policy, dispatcher) — done
