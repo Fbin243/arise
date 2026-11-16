@@ -109,6 +109,7 @@ export class Pipeline {
       life.recordPr(questId, { number: pr.number, url: pr.url, draft: false, ciState: "pending", changesRequested: false, conflict: false, approved: true, reviewPending: false, headSha: sha, merged: false, files: [] });
       life.setStage(questId, "ci_wait");
       await ports.notifier.notify({ questId, kind: "pr_opened", text: pr.url });
+      await this.advance(questId);
     } catch (e) {
       life.needsHuman(questId, `error: ${(e as Error).message}`);
     }
@@ -162,7 +163,7 @@ export class Pipeline {
       const snap = await ports.vcs.getPr(repo.path, pr.number);
       life.recordPr(questId, snap);
       if (snap.merged) return;
-      if (snap.ciState !== "success") return;
+      if (snap.ciState !== "success" && !(snap.ciState === "none" && config.merge.ciOptional)) return;
       const latest = store.pr(questId)!;
       const lastVerify = store.db.prepare("SELECT ok FROM verify_runs WHERE quest_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1").get(questId) as { ok: number } | undefined;
       const decision = decideMerge(

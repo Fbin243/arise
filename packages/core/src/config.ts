@@ -30,6 +30,7 @@ export const ConfigSchema = z.object({
       maxDiffLines: z.number().int().positive().default(400),
       protectedPaths: z.array(z.string()).default([".env*", ".github/**", "**/migrations/**"]),
       requireReview: z.boolean().default(true),
+      ciOptional: z.boolean().default(false),
       baseBranch: z.string().default("main"),
     })
     .default({}),
