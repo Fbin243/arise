@@ -68,10 +68,12 @@ describe("markdownToHtml", () => {
   it("renders bold, code, headings, bullets and links", () => {
     expect(markdownToHtml("**a** and `b < c`")).toBe("<b>a</b> and <code>b &lt; c</code>");
     expect(markdownToHtml("# Title\n- item")).toBe("<b>Title</b>\n• item");
+    expect(markdownToHtml("~~old~~ *soft* ||secret||")).toBe("<s>old</s> <i>soft</i> <tg-spoiler>secret</tg-spoiler>");
+    expect(markdownToHtml("> quoted\n> more")).toBe("<blockquote>quoted\nmore</blockquote>");
     expect(markdownToHtml("[x](https://e.com)")).toBe('<a href="https://e.com">x</a>');
   });
 
   it("renders fenced blocks verbatim", () => {
-    expect(markdownToHtml("```ts\nconst a = **1**;\n```")).toBe("<pre>const a = **1**;</pre>");
+    expect(markdownToHtml("```ts\nconst a = **1**;\n```")).toBe('<pre><code class="language-ts">const a = **1**;</code></pre>');
   });
 });
