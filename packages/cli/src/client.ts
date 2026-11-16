@@ -96,6 +96,9 @@ export class AriseClient {
   start(repo: string, prompt: string, planMode?: string) {
     return this.call<{ id: string }>("POST", "/quests", { repo, prompt, ...(planMode === undefined ? {} : { planMode }) });
   }
+  activity(id: string) {
+    return this.call<{ agent: string; kind: string; text: string; ts: number }[]>("GET", `/quests/${id}/activity`);
+  }
   answer(id: string, text: string) {
     return this.call("POST", `/quests/${id}/answer`, { text });
   }

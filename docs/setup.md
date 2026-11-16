@@ -99,3 +99,16 @@ Grill questions arrive with one row of option buttons per question (`1A 1B 1C 1â
 - CLI: `arise model [--available]`, `arise model <agent|all> <provider/model>`, `arise model reset`, `arise login [provider] [--key KEY]`.
 - Dashboard: the Models button opens a panel to change each agent's model and connect providers.
 - Overrides are stored in `~/.arise/models.json`, apply to every repo from the next agent run, and never touch `.arise/config.yaml`.
+
+## MCP server (control arise from another agent)
+
+`packages/mcp` is a stdio MCP server, a thin client of the daemon API (`ARISE_PORT`, default 7777). Any MCP client, such as Hermes Agent, can attach it to start quests, answer planning questions, approve plans and merges, read logs, stop or resume.
+
+```yaml
+mcp_servers:
+  arise:
+    command: node
+    args: [/path/to/arise/packages/mcp/dist/main.js]
+```
+
+Tools: `arise_status`, `arise_repos`, `arise_show`, `arise_logs`, `arise_models`, `arise_worktrees`, `arise_start_quest`, `arise_answer`, `arise_feedback`, `arise_steer`, `arise_approve`, `arise_reject`, `arise_stop`, `arise_retry`, `arise_stop_all`, `arise_resume`, `arise_set_model`. Provider login and secrets are deliberately not exposed. Merge policy, budgets and protected paths stay enforced by the daemon regardless of the caller.

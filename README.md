@@ -5,6 +5,7 @@ Reusable autonomous coding-agent orchestrator over OpenCode: plan â†’ research â
 - `packages/core` state, lifecycle, pipeline, merge policy, budgets (ports only)
 - `packages/adapters` OpenCode runtime, git worktrees, shell verify, GitHub
 - `packages/plugin-telegram` Telegram plugin (attach/detach at runtime)
+- `packages/mcp` stdio MCP server so other agents can drive arise
 - `packages/server` daemon: REST, SSE, webhooks, tunnel, reconcile
 - `packages/cli` the `arise` command
 - `packages/dashboard` Kanban dashboard
