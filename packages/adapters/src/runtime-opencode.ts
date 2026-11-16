@@ -80,7 +80,10 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
       .filter((c) => c.type === "text")
       .map((c) => c.text ?? "")
       .join("\n");
-    if (info.outcome === "failed") throw new Error(`agent ${a.agent} failed`);
+    if (info.outcome === "failed") {
+      const failure = [...(messages as unknown as { error?: { message?: string } }[])].reverse().find((m) => m.error)?.error?.message;
+      throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
+    }
     return { sessionId: sessionID, text, costUsd: Math.max(costDelta, 0), tokens: Math.max(tokenDelta, 0), needsInput: /^NEEDS_INPUT:/m.test(text) };
   }
 
