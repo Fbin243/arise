@@ -26,6 +26,9 @@ importers:
       '@octokit/rest':
         specifier: ^21.0.0
         version: 21.1.1
+      '@opencode/client':
+        specifier: 2.3.0
+        version: 2.3.0(effect@4.1.0)
       '@opencode/sdk':
         specifier: ^2.3.0
         version: 2.3.0(@ai-sdk/provider-utils@5.0.81(zod@4.6.7))(@aws-sdk/credential-provider-node@3.972.97)(@opentelemetry/api@1.9.0)(@opentelemetry/semantic-conventions@1.45.0)(@opentui/core@0.8.4(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.5)(@types/better-sqlite3@7.6.13)(better-sqlite3@11.10.0)(graphql@16.15.0)(redis@6.3.1(@opentelemetry/api@1.9.0))(typescript@5.9.3)(vite@5.4.21(@types/node@22.20.5))(web-tree-sitter@0.25.10)(ws@8.23.0)

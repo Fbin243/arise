@@ -1,4 +1,6 @@
 import { OpenCode } from "@opencode/sdk";
+import { OpenCode as RemoteClient } from "@opencode/client";
+import { Service } from "@opencode/client/service";
 import type { AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
 import { execa } from "execa";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -9,6 +11,7 @@ export interface OpenCodeRuntimeOptions {
   systemFor: (agent: string) => string;
   readOnly: (agent: string) => boolean;
   databasePath?: string;
+  embedded?: boolean;
 }
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
@@ -35,8 +38,19 @@ async function porcelain(dir: string): Promise<string> {
   return r.stdout;
 }
 
+async function connectService() {
+  const endpoint = await Service.ensure();
+  const client = RemoteClient.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) });
+  return Object.assign(Object.create(client), client, {
+    sessions: client.session,
+    events: client.event,
+    close: async () => {},
+    [Symbol.asyncDispose]: async () => {},
+  });
+}
+
 export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promise<OpenCodeRuntime> {
-  const host = await OpenCode.create(opts.databasePath ? { database: { path: opts.databasePath } } : {});
+  const host = (opts.embedded ? await OpenCode.create(opts.databasePath ? { database: { path: opts.databasePath } } : {}) : await connectService()) as Awaited<ReturnType<typeof OpenCode.create>>;
   const lastCost = new Map<string, number>();
   const lastTokens = new Map<string, number>();
 
