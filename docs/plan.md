@@ -55,7 +55,7 @@ Node 22+, pnpm workspace (core, cli, server, dashboard, adapters), Hono, Drizzle
 5. Telegram — done (adapter wired in daemon)
 6. container — Dockerfile and compose written; image build not yet verified
 7. post-merge check — done (deployment_status webhook opens a revert PR)
-8. live E2E on arise-sandbox — pending
+8. live E2E on arise-sandbox — done (quest cleared, PR #1 merged, $0.13)
 
 ## Tests / acceptance
 Unit (lifecycle, merge policy, budget, reconcile, webhook signature); integration with fake runtime + fake GitHub; E2E on arise-sandbox. Acceptance: a real small quest on the first consumer reaches quest cleared with correct dashboard timeline and cost.
