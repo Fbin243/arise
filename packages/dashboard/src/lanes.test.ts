@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, groupByLane, isNaming } from "./lanes";
+import { formatDuration, groupByLane, isNaming, stageIndex, timeAgo, toneOf } from "./lanes";
 import type { Quest } from "./api";
 
 const q = (over: Partial<Quest>): Quest => ({
@@ -42,5 +42,19 @@ describe("lanes", () => {
   it("detects naming", () => {
     expect(isNaming(q({}))).toBe(true);
     expect(isNaming(q({ slug: "x" }))).toBe(false);
+  });
+});
+
+describe("presentation helpers", () => {
+  it("maps stages, tones and relative time", () => {
+    expect(stageIndex("verifying")).toBe(2);
+    expect(stageIndex("queued")).toBe(-1);
+    expect(toneOf("verify_fail")).toBe("bad");
+    expect(toneOf("quest_cleared")).toBe("ok");
+    expect(toneOf("agent:igris")).toBe("agent");
+    expect(toneOf("stage")).toBe("plain");
+    expect(timeAgo(0, 30_000)).toBe("just now");
+    expect(timeAgo(0, 5 * 60_000)).toBe("5m ago");
+    expect(timeAgo(0, 3 * 3_600_000)).toBe("3h ago");
   });
 });

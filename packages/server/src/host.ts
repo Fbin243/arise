@@ -1,5 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
 import type { AriseHost, ControlAction, HostControl, PluginLogger, SayKind } from "@arise/core";
+import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import type { Engine } from "./engine.js";
 
@@ -114,6 +115,7 @@ function questIdsOf(engine: Engine, changes: { entity: string; entity_id: string
 export function createHost(opts: {
   engine: Engine;
   cdc: ChangeBroadcaster;
+  activity: ActivityHub;
   stopFile: string;
   locale: string;
   log: PluginLogger;
@@ -124,6 +126,8 @@ export function createHost(opts: {
     log: opts.log,
     env: (name) => process.env[name],
     timeline: (id) => showQuest(opts.engine, id),
+    activity: (id, limit) => opts.activity.recent(id, limit),
+    onActivity: (listener) => opts.activity.subscribe(listener),
     onQuestChange: (listener) =>
       opts.cdc.subscribe((changes) => {
         const ids = questIdsOf(opts.engine, changes);

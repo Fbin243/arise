@@ -21,6 +21,8 @@ function fakeHost(env: Record<string, string>): AriseHost {
     log: { info: () => undefined, warn: () => undefined },
     timeline: () => "",
     onQuestChange: () => () => undefined,
+    activity: () => [],
+    onActivity: () => () => undefined,
   };
 }
 

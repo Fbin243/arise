@@ -21,6 +21,14 @@ export interface AgentRunResult {
   needsInput?: boolean;
 }
 
+export interface ActivityLine {
+  questId: string;
+  agent: string;
+  kind: "tool" | "text";
+  text: string;
+  ts: number;
+}
+
 export interface RuntimePort {
   runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
   abort(sessionId: string): Promise<void>;

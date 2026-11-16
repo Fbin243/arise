@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { makeFakePorts } from "@arise/core";
 import { Engine } from "./engine.js";
 import { ChangeBroadcaster } from "./cdc.js";
+import { ActivityHub } from "./activity.js";
 import { createApp } from "./http.js";
 import { handleWebhook } from "./webhooks.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
@@ -26,7 +27,14 @@ function setup() {
     triggerLabel: "agent:ready",
     resolveLocalPath: (f: string) => (f === "o/proj" ? repo : undefined),
   };
-  const app = createApp({ engine, cdc, allowedOrigins: defaultOrigins(7777), stopFile: join(dir, "STOP"), webhook });
+  const app = createApp({
+    engine,
+    cdc,
+    activity: new ActivityHub(),
+    allowedOrigins: defaultOrigins(7777),
+    stopFile: join(dir, "STOP"),
+    webhook,
+  });
   return { engine, rt, repo, app, webhook, fake, dir };
 }
 

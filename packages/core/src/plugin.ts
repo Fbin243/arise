@@ -1,4 +1,4 @@
-import type { NotifierPort } from "./ports.js";
+import type { ActivityLine, NotifierPort } from "./ports.js";
 
 export type PlanModeFlag = "grill" | "direct";
 export type ControlAction = "approve" | "reject" | "stop" | "accept" | "retry";
@@ -26,6 +26,8 @@ export interface AriseHost extends HostControl {
   log: PluginLogger;
   timeline(questId: string): string;
   onQuestChange(listener: (questIds: string[]) => void): () => void;
+  activity(questId: string, limit: number): ActivityLine[];
+  onActivity(listener: (line: ActivityLine) => void): () => void;
 }
 
 export interface PluginHandle {

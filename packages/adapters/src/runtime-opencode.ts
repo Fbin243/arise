@@ -1,6 +1,6 @@
 import { OpenCode as RemoteClient } from "@opencode/client";
 import { Service } from "@opencode/client/service";
-import type { AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
+import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
 import { execa } from "execa";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 export interface OpenCodeRuntimeOptions {
   systemFor: (agent: string) => string;
   readOnly: (agent: string) => boolean;
+  onActivity?: (line: ActivityLine) => void;
 }
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
@@ -48,10 +49,39 @@ async function connectService(): Promise<Host> {
   return host;
 }
 
+function inputSummary(input: Record<string, unknown>): string {
+  const value = Object.values(input).find((v): v is string => typeof v === "string");
+  return (value ?? "").replace(/\s+/g, " ").slice(0, 120);
+}
+
+interface Owner {
+  questId: string;
+  agent: string;
+}
+
+function watchActivity(host: Host, owners: Map<string, Owner>, emit: (line: ActivityLine) => void): void {
+  const toolNames = new Map<string, string>();
+  const push = (sessionID: string, kind: ActivityLine["kind"], text: string, ts: number): void => {
+    const owner = owners.get(sessionID);
+    if (owner !== undefined && text.trim() !== "") emit({ ...owner, kind, text, ts });
+  };
+  void (async () => {
+    const stream = host.event.subscribe({ types: ["session.tool.input.started", "session.tool.called", "session.text.ended"] });
+    for await (const event of stream) {
+      if (event.type === "session.tool.input.started") toolNames.set(event.data.id, event.data.name);
+      else if (event.type === "session.tool.called")
+        push(event.data.sessionID, "tool", `${toolNames.get(event.data.id) ?? "tool"} ${inputSummary(event.data.input)}`, event.created);
+      else if (event.type === "session.text.ended") push(event.data.sessionID, "text", event.data.text.slice(0, 300), event.created);
+    }
+  })().catch(() => undefined);
+}
+
 export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promise<OpenCodeRuntime> {
   const host = await connectService();
   const lastCost = new Map<string, number>();
   const lastTokens = new Map<string, number>();
+  const owners = new Map<string, Owner>();
+  if (opts.onActivity) watchActivity(host, owners, opts.onActivity);
 
   async function runAgent(a: AgentRunArgs): Promise<AgentRunResult> {
     const model = splitModel(a.model);
@@ -65,6 +95,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
           metadata: { questId: a.questId, agent: a.agent },
         })
       ).id;
+    owners.set(sessionID, { questId: a.questId, agent: a.agent });
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
     const guarded = opts.readOnly(a.agent);
     const before = guarded ? await porcelain(a.directory) : "";

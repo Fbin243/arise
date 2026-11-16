@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { existsSync, writeFileSync, rmSync } from "node:fs";
 import type { Engine } from "./engine.js";
+import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
 import type { PluginManager } from "./plugins.js";
@@ -25,12 +26,41 @@ function requirePlugins(d: HttpDeps): PluginManager {
 export interface HttpDeps {
   engine: Engine;
   cdc: ChangeBroadcaster;
+  activity: ActivityHub;
   allowedOrigins: string[];
   stopFile: string;
   plugins?: PluginManager;
   webhook?: WebhookDeps;
   staticHandler?: (path: string) => Promise<Response | null>;
   onRepoAdded?: (path: string) => Promise<void>;
+}
+
+function mountEvents(api: Hono, d: HttpDeps): void {
+  api.get("/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const off = d.cdc.subscribe((changes) => {
+        void stream.writeSSE({ event: "change", data: JSON.stringify(changes) });
+      });
+      const offActivity = d.activity.subscribe((line) => {
+        void stream.writeSSE({ event: "activity", data: JSON.stringify(line) });
+      });
+      stream.onAbort(() => {
+        off();
+        offActivity();
+      });
+      await stream.writeSSE({ event: "ready", data: "{}" });
+      while (!stream.aborted) {
+        await stream.sleep(15000);
+        await stream.writeSSE({ event: "ping", data: "{}" });
+      }
+    }),
+  );
+}
+
+function mountPlugins(api: Hono, d: HttpDeps): void {
+  api.get("/plugins", (c) => c.json(d.plugins?.list() ?? []));
+  api.post("/plugins/:name/enable", async (c) => c.json(await requirePlugins(d).enable(c.req.param("name"))));
+  api.post("/plugins/:name/disable", async (c) => c.json(await requirePlugins(d).disable(c.req.param("name"))));
 }
 
 export function createApp(d: HttpDeps): Hono {
@@ -89,6 +119,7 @@ export function createApp(d: HttpDeps): Hono {
     const detail = d.engine.detail(c.req.param("id"));
     return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
   });
+  api.get("/quests/:id/activity", (c) => c.json(d.activity.recent(c.req.param("id"), 100)));
   api.post("/quests/:id/approve", async (c) => {
     await d.engine.approve(c.req.param("id"));
     return c.json({ ok: true });
@@ -123,9 +154,7 @@ export function createApp(d: HttpDeps): Hono {
     await d.engine.steer(c.req.param("id"), text);
     return c.json({ ok: true });
   });
-  api.get("/plugins", (c) => c.json(d.plugins?.list() ?? []));
-  api.post("/plugins/:name/enable", async (c) => c.json(await requirePlugins(d).enable(c.req.param("name"))));
-  api.post("/plugins/:name/disable", async (c) => c.json(await requirePlugins(d).disable(c.req.param("name"))));
+  mountPlugins(api, d);
   api.post("/stop", (c) => {
     writeFileSync(d.stopFile, String(Date.now()));
     return c.json({ ok: true });
@@ -134,19 +163,7 @@ export function createApp(d: HttpDeps): Hono {
     rmSync(d.stopFile, { force: true });
     return c.json({ ok: true });
   });
-  api.get("/events", (c) =>
-    streamSSE(c, async (stream) => {
-      const off = d.cdc.subscribe((changes) => {
-        void stream.writeSSE({ event: "change", data: JSON.stringify(changes) });
-      });
-      stream.onAbort(off);
-      await stream.writeSSE({ event: "ready", data: "{}" });
-      while (!stream.aborted) {
-        await stream.sleep(15000);
-        await stream.writeSSE({ event: "ping", data: "{}" });
-      }
-    }),
-  );
+  mountEvents(api, d);
 
   app.route("/api", api);
 

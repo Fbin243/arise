@@ -1,35 +1,62 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type PlanQuestion, type Quest, type QuestDetail } from "./api";
-import { LANES, formatDuration, groupByLane, isNaming } from "./lanes";
+import { api, type Quest, type QuestDetail } from "./api";
+import { LANES, STAGES, formatDuration, groupByLane, isNaming, stageClass as stepClass, stageIndex, timeAgo, toneOf } from "./lanes";
+import { LivePanel } from "./LivePanel";
+import { PlanPanel } from "./PlanPanel";
 import { useLiveUpdates } from "./live";
 
-function Card({ q, onOpen }: { q: Quest; onOpen: () => void }) {
+function Stepper({ stage }: { stage: string }) {
+  const at = stageIndex(stage);
   return (
-    <button className="card" onClick={onOpen}>
+    <div className="stepper">
+      {STAGES.map((st, i) => (
+        <span key={st.id} className={stepClass(i, at)} title={st.label} />
+      ))}
+    </div>
+  );
+}
+
+function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () => void; active: boolean }) {
+  const running = q.activity === "active";
+  return (
+    <button className={active ? `card ${q.lane} selected` : `card ${q.lane}`} onClick={onOpen}>
+      <div className="card-head">
+        <span className={running ? "dot live" : "dot"} />
+        <span className="id">{q.id.slice(0, 8)}</span>
+        <span className="muted ago">{timeAgo(q.updatedAt, now)}</span>
+      </div>
       <div className={isNaming(q) ? "title shimmer" : "title"}>{q.title}</div>
+      {q.branch && <div className="branch">{q.branch}</div>}
+      <Stepper stage={q.stage} />
       <div className="meta">
         <span className={`pill ${q.status}`}>{q.status.replace(/_/g, " ")}</span>
-        <span>${q.costUsd.toFixed(2)}</span>
-        {q.pr && <span>PR #{q.pr.number}</span>}
+        {q.pr && <span className="chip">PR #{q.pr.number}</span>}
+        <span className="chip cost">${q.costUsd.toFixed(2)}</span>
       </div>
       {q.needsHumanReason && <div className="reason">{q.needsHumanReason}</div>}
     </button>
   );
 }
 
-function Board({ quests, onOpen }: { quests: Quest[]; onOpen: (id: string) => void }) {
+function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: string) => void; open: string | null }) {
   const groups = groupByLane(quests);
+  const now = useNow();
   return (
     <div className="board">
       {LANES.map((l) => (
         <section key={l.id} className={`lane ${l.id}`}>
           <h2>
-            {l.title} <span className="count">{groups[l.id].length}</span>
+            <span className="lane-dot" />
+            {l.title}
+            <span className="count">{groups[l.id].length}</span>
           </h2>
-          {groups[l.id].map((q) => (
-            <Card key={q.id} q={q} onOpen={() => onOpen(q.id)} />
-          ))}
+          <div className="lane-body">
+            {groups[l.id].map((q) => (
+              <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
+            ))}
+            {groups[l.id].length === 0 && <div className="empty">Nothing here</div>}
+          </div>
         </section>
       ))}
     </div>
@@ -65,23 +92,36 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <aside className="detail">
       <header>
-        <h2>{data.title}</h2>
-        <button onClick={onClose}>Close</button>
+        <div>
+          <span className={`pill ${data.status}`}>{data.status.replace(/_/g, " ")}</span>
+          <h2>{data.title}</h2>
+        </div>
+        <button className="ghost" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
       </header>
-      <p className="muted">
-        {data.branch} · {data.stage} · {data.status.replace(/_/g, " ")} · ${data.costUsd.toFixed(2)}
-        {data.startedAt !== null ? ` · ${formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}` : ""}
+      <Stepper stage={data.stage} />
+      <p className="muted facts">
+        <span>{data.branch}</span>
+        <span>${data.costUsd.toFixed(2)}</span>
+        {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
       </p>
       {data.needsHumanReason && <p className="reason">{data.needsHumanReason}</p>}
       <div className="actions">
         {data.lane === "needs_you" && data.planState !== "asking" && (
-          <button onClick={() => act.mutate("approve")}>{data.planState === "approval" ? "Approve plan" : "Approve"}</button>
+          <button className="primary" onClick={() => act.mutate("approve")}>
+            {data.planState === "approval" ? "Approve plan" : "Approve"}
+          </button>
         )}
         {data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval" && (
           <button onClick={() => act.mutate("retry")}>Re-arise</button>
         )}
-        <button onClick={() => act.mutate("reject")}>Reject</button>
-        <button onClick={() => act.mutate("stop")}>Stop</button>
+        <button className="danger" onClick={() => act.mutate("reject")}>
+          Reject
+        </button>
+        <button className="danger" onClick={() => act.mutate("stop")}>
+          Stop
+        </button>
         {data.pr && (
           <a href={data.pr.url} target="_blank" rel="noreferrer">
             Open PR
@@ -89,18 +129,21 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {data.worktree && <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>}
       </div>
+      <LivePanel key={data.id} questId={data.id} running={data.activity === "active"} />
       <PlanPanel data={data} />
       <Costs data={data} />
-      <h3>Timeline</h3>
+      <h3 className="section">Timeline</h3>
       <ol className="timeline">
         {data.events.map((e, i) => {
           const prev = i > 0 ? data.events.at(i - 1) : undefined;
           return (
-            <li key={e.id}>
-              <time>{new Date(e.ts).toLocaleTimeString()}</time>
-              <b>{e.kind}</b>
-              {prev && <span className="muted"> +{formatDuration(e.ts - prev.ts)}</span>}
-              <pre>{e.detail}</pre>
+            <li key={e.id} className={`tone-${toneOf(e.kind)}`}>
+              <div className="event-head">
+                <b>{e.kind}</b>
+                <time>{new Date(e.ts).toLocaleTimeString()}</time>
+                {prev && <span className="muted">+{formatDuration(e.ts - prev.ts)}</span>}
+              </div>
+              {e.detail !== "" && <pre>{e.detail}</pre>}
             </li>
           );
         })}
@@ -113,146 +156,12 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         }}
       >
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Steer the agent…" />
-        <button type="submit">Send</button>
+        <button type="submit" className="primary">
+          Send
+        </button>
       </form>
     </aside>
   );
-}
-
-const CUSTOM = "custom";
-
-interface Pick {
-  choice: string;
-  custom: string;
-}
-
-function initialPicks(questions: PlanQuestion[]): Record<number, Pick> {
-  return Object.fromEntries(questions.map((q) => [q.number, { choice: q.recommended ?? q.options[0]?.key ?? CUSTOM, custom: "" }]));
-}
-
-function composeAnswers(questions: PlanQuestion[], picks: Record<number, Pick>): string {
-  return questions
-    .map((q) => {
-      const pick = picks[q.number];
-      if (pick === undefined) return "";
-      return pick.choice === CUSTOM ? `${q.number}:${pick.custom.trim()}` : `${q.number}${pick.choice}`;
-    })
-    .join("; ");
-}
-
-function QuestionForm({
-  questions,
-  onSubmit,
-  pending,
-}: {
-  questions: PlanQuestion[];
-  onSubmit: (answers: string) => void;
-  pending: boolean;
-}) {
-  const [picks, setPicks] = useState(() => initialPicks(questions));
-  const complete = questions.every((q) => {
-    const pick = picks[q.number];
-    return pick !== undefined && (pick.choice !== CUSTOM || pick.custom.trim() !== "");
-  });
-  const update = (n: number, patch: Partial<Pick>) =>
-    setPicks((prev) => ({ ...prev, [n]: { choice: CUSTOM, custom: "", ...prev[n], ...patch } }));
-  return (
-    <div className="questions">
-      {questions.map((q) => (
-        <fieldset key={q.number}>
-          <legend>
-            {q.number}. {q.text}
-          </legend>
-          {q.options.map((o) => (
-            <label key={o.key}>
-              <input
-                type="radio"
-                name={`q${q.number}`}
-                checked={picks[q.number]?.choice === o.key}
-                onChange={() => update(q.number, { choice: o.key })}
-              />
-              {o.key}) {o.label}
-              {q.recommended === o.key ? " (recommended)" : ""}
-            </label>
-          ))}
-          <label>
-            <input
-              type="radio"
-              name={`q${q.number}`}
-              checked={picks[q.number]?.choice === CUSTOM}
-              onChange={() => update(q.number, { choice: CUSTOM })}
-            />
-            Type your own answer
-          </label>
-          {picks[q.number]?.choice === CUSTOM && (
-            <input
-              className="custom"
-              value={picks[q.number]?.custom ?? ""}
-              onChange={(e) => update(q.number, { choice: CUSTOM, custom: e.target.value })}
-              placeholder="Your answer"
-            />
-          )}
-        </fieldset>
-      ))}
-      <button disabled={!complete || pending} onClick={() => onSubmit(composeAnswers(questions, picks))}>
-        Send answers
-      </button>
-    </div>
-  );
-}
-
-function PlanPanel({ data }: { data: QuestDetail }) {
-  const qc = useQueryClient();
-  const [text, setText] = useState("");
-  const done = () => {
-    setText("");
-    void qc.invalidateQueries();
-  };
-  const answer = useMutation({ mutationFn: (answers: string) => api.answer(data.id, answers), onSuccess: done });
-  const feedback = useMutation({ mutationFn: () => api.feedback(data.id, text), onSuccess: done });
-  if (data.planState === "asking") {
-    return (
-      <section className="plan">
-        <h3>Bellion asks (round {data.questionRounds})</h3>
-        {data.questions.length > 0 ? (
-          <QuestionForm
-            key={data.questionRounds}
-            questions={data.questions}
-            onSubmit={(a) => answer.mutate(a)}
-            pending={answer.isPending}
-          />
-        ) : (
-          <>
-            <pre>{data.pendingQuestions}</pre>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Your answers" />
-            <button disabled={text.trim() === ""} onClick={() => answer.mutate(text)}>
-              Send answers
-            </button>
-          </>
-        )}
-        <div className="actions">
-          <button onClick={() => answer.mutate("yes all")}>Accept recommendations</button>
-        </div>
-        {answer.error && <span className="reason">{answer.error.message}</span>}
-      </section>
-    );
-  }
-  if (data.planState === "approval") {
-    return (
-      <section className="plan">
-        <h3>Proposed plan (revision {data.revisionRounds})</h3>
-        <pre>{data.planText}</pre>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Request changes to the plan…" />
-        <div className="actions">
-          <button disabled={text.trim() === ""} onClick={() => feedback.mutate()}>
-            Request changes
-          </button>
-        </div>
-        {feedback.error && <span className="reason">{feedback.error.message}</span>}
-      </section>
-    );
-  }
-  return null;
 }
 
 function Costs({ data }: { data: QuestDetail }) {
@@ -315,7 +224,7 @@ function NewQuest() {
         <option value="direct">direct</option>
       </select>
       <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe a quest…" />
-      <button type="submit" disabled={start.isPending}>
+      <button type="submit" className="primary" disabled={start.isPending}>
         Start
       </button>
       {start.error && <span className="reason">{start.error.message}</span>}
@@ -333,21 +242,44 @@ export function App() {
     mutationFn: () => (health.data?.stop ? api.resume() : api.stopAll()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
   });
-  const total = (quests.data ?? []).reduce((s, q) => s + q.costUsd, 0);
+  const list = quests.data ?? [];
+  const total = list.reduce((s, q) => s + q.costUsd, 0);
+  const needs = list.filter((q) => q.lane === "needs_you").length;
+  const hunting = list.filter((q) => q.lane === "working").length;
   return (
     <div className="app">
       <header className="top">
-        <h1>Arise</h1>
-        <NewQuest />
-        <span className="muted">${total.toFixed(2)} total</span>
-        <button className={health.data?.stop ? "danger" : ""} onClick={() => toggle.mutate()}>
+        <div className="brand">
+          <span className="logo">A</span>
+          <h1>Arise</h1>
+        </div>
+        <div className="stats">
+          <span className={needs > 0 ? "stat alert" : "stat"}>
+            <b>{needs}</b> need you
+          </span>
+          <span className="stat">
+            <b>{hunting}</b> hunting
+          </span>
+          <span className="stat">
+            <b>${total.toFixed(2)}</b> spent
+          </span>
+        </div>
+        <button className={health.data?.stop ? "danger" : "ghost"} onClick={() => toggle.mutate()}>
           {health.data?.stop ? "Resume" : "Stop all"}
         </button>
       </header>
-      <main className={open ? "with-detail" : ""}>
-        <Board quests={quests.data ?? []} onOpen={setOpen} />
-        {open && <Detail id={open} onClose={() => setOpen(null)} />}
+      <div className="composer">
+        <NewQuest />
+      </div>
+      <main>
+        <Board quests={list} onOpen={setOpen} open={open} />
       </main>
+      {open && (
+        <>
+          <div className="backdrop" onClick={() => setOpen(null)} />
+          <Detail id={open} onClose={() => setOpen(null)} />
+        </>
+      )}
     </div>
   );
 }

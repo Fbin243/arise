@@ -84,3 +84,7 @@ Each quest gets one progress message that is edited in place as stage changes, a
 ## Plugins
 
 Integrations such as Telegram are plugins that talk to the daemon only through the `AriseHost` contract in `@arise/core`. Manage them with `arise plugin list`, `arise plugin enable <name>` and `arise plugin disable <name>`; changes apply live and persist in `~/.arise/config.yaml` under `plugins`. A plugin without a stored setting starts automatically when its required environment variables are present. A failing plugin is logged and skipped without stopping the daemon.
+
+## Live agent activity
+
+The daemon subscribes to the OpenCode service event stream and keeps the last 200 tool calls and agent messages per quest in memory. The dashboard quest panel shows them under "Live" (`GET /api/quests/:id/activity` plus `activity` events on `/api/events`). Plugins receive them through `host.activity()` and `host.onActivity()`; the Telegram plugin appends the latest lines to each quest's progress message.

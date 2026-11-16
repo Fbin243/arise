@@ -16,6 +16,7 @@ import {
 } from "@arise/adapters";
 import { parseConfig, required, type NotifierPort, type Ports } from "@arise/core";
 import { telegramPlugin } from "@arise/plugin-telegram";
+import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
 import { ensureWebhook } from "./github-hooks.js";
@@ -104,7 +105,11 @@ export async function startDaemon(): Promise<DaemonHandle> {
   };
 
   const vcs = createGithubVcs(await resolveGithubToken());
+  const activity = new ActivityHub();
   const runtime = await createOpenCodeRuntime({
+    onActivity: (line) => {
+      activity.push(line);
+    },
     systemFor: (n) => agentOf(n)?.system ?? "",
     readOnly: (n) => agentOf(n)?.access === "read-only",
   });
@@ -135,7 +140,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const cdc = new ChangeBroadcaster(engine.store);
   cdc.start();
-  const host = createHost({ engine, cdc, stopFile, locale, log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
+  const host = createHost({ engine, cdc, activity, stopFile, locale, log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
   const plugins = new PluginManager([telegramPlugin], host, join(home, "config.yaml"));
   ref.plugins = plugins;
 
@@ -147,6 +152,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const app = createApp({
     engine,
     cdc,
+    activity,
     allowedOrigins: defaultOrigins(port),
     stopFile,
     plugins,
