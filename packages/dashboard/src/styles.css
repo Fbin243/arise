@@ -706,3 +706,58 @@ h3.section {
 .questions .custom-row .custom {
   flex: 1;
 }
+
+.detail h3 {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted, #8b93a7);
+}
+
+.model-row,
+.provider-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.provider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chip {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chip.ok {
+  background: rgba(60, 200, 120, 0.2);
+}
+
+.inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inline input {
+  flex: 1;
+}
+
+.error {
+  color: #ff7a7a;
+  font-size: 13px;
+}
+
+.muted {
+  opacity: 0.6;
+}

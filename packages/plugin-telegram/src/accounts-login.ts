@@ -64,8 +64,11 @@ export function createLoginFlow(opts: Options, t: Strings): LoginFlow {
   const showLogin = async (): Promise<void> => {
     const providers = await accounts.providers();
     const kb = new InlineKeyboard();
-    providers.forEach((p, index) => kb.text(`${p.connected ? "✅ " : ""}${p.name}`, `lp:${String(index)}`).row());
-    await send(t.pickLogin, kb);
+    providers.forEach((p, index) => {
+      if (p.connected || p.methods.some((m) => m.kind === "oauth"))
+        kb.text(`${p.connected ? "✅ " : ""}${p.name}`, `lp:${String(index)}`).row();
+    });
+    await send(`${t.pickLogin}\n${t.otherProviders}`, kb);
   };
 
   const loginWithArgs = async (provider: string, key: string | undefined, origin: Origin): Promise<void> => {

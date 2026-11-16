@@ -67,7 +67,34 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data;
 }
 
+export interface ModelsView {
+  settings: { agent: string; role: string; model: string; overridden: boolean }[];
+  available: { ref: string; provider: string; name: string }[];
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  connected: boolean;
+  methods: { id: string; kind: string; label: string }[];
+}
+
+export interface OauthAttempt {
+  attemptId: string;
+  url: string;
+  instructions: string;
+  needsCode: boolean;
+}
+
 export const api = {
+  models: () => call<ModelsView>("GET", "/models"),
+  setModel: (agent: string, model: string) => call<{ message: string }>("POST", "/models", { agent, model }),
+  resetModels: () => call<{ message: string }>("POST", "/models/reset"),
+  providers: () => call<Provider[]>("GET", "/providers"),
+  connectKey: (id: string, key: string) => call("POST", `/providers/${id}/key`, { key }),
+  startOauth: (id: string, methodId: string) => call<OauthAttempt>("POST", `/providers/${id}/oauth`, { methodId }),
+  oauthStatus: (id: string, attempt: string) => call<{ status: string; message?: string }>("GET", `/providers/${id}/oauth/${attempt}`),
+  completeOauth: (id: string, attempt: string, code: string) => call("POST", `/providers/${id}/oauth/${attempt}/complete`, { code }),
   quests: () => call<Quest[]>("GET", "/quests"),
   quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
   repos: () => call<Repo[]>("GET", "/repos"),

@@ -92,3 +92,10 @@ The daemon subscribes to the OpenCode service event stream and keeps the last 20
 ## Telegram buttons
 
 Grill questions arrive with one row of option buttons per question (`1A 1B 1C 1✍️`, recommended marked with a star). Tapping selects, `✍️` asks you to reply with a custom answer, and "Send answers" submits the shorthand (unselected questions take the recommendation). The per-quest progress message shows the live log in an expandable quote with `◀ ▶` paging and a `logs` button; `/logs <id>` sends the full log as a file.
+
+## Models and providers
+
+- Telegram: `/models` lists usable models, `/model` shows each agent's model with buttons (agent, provider, model), `/model <agent|all> <provider/model>` sets one directly, `/model reset` returns to config. `/login` lists providers; OAuth providers give a sign-in link (paste the code back if asked), API-key providers ask for the key as the next message and the bot deletes it. `/login <provider> <key>` works for any provider. Login only works in a private chat.
+- CLI: `arise model [--available]`, `arise model <agent|all> <provider/model>`, `arise model reset`, `arise login [provider] [--key KEY]`.
+- Dashboard: the Models button opens a panel to change each agent's model and connect providers.
+- Overrides are stored in `~/.arise/models.json`, apply to every repo from the next agent run, and never touch `.arise/config.yaml`.

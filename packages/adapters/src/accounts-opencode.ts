@@ -15,9 +15,12 @@ export async function createOpenCodeAccounts(existing?: Host): Promise<AccountsP
   return {
     async models() {
       const res = await host.model.list({ types: ["chat"] });
-      return res.data
-        .filter((m) => m.enabled && m.status !== "deprecated")
-        .map((m): ModelEntry => ({ ref: `${m.providerID}/${m.modelID}`, provider: m.providerID, name: m.name }));
+      const unique = new Map<string, ModelEntry>();
+      for (const m of res.data) {
+        const ref = `${m.providerID}/${m.modelID}`;
+        if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) unique.set(ref, { ref, provider: m.providerID, name: m.name });
+      }
+      return [...unique.values()];
     },
     async providers() {
       const res = await host.integration.list();

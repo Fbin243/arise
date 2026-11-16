@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Quest, type QuestDetail } from "./api";
 import { LANES, STAGES, formatDuration, groupByLane, isNaming, stageClass as stepClass, stageIndex, timeAgo, toneOf } from "./lanes";
 import { LivePanel } from "./LivePanel";
+import { AccountsPanel } from "./AccountsPanel";
 import { PlanPanel } from "./PlanPanel";
 import { useLiveUpdates } from "./live";
 
@@ -236,6 +237,7 @@ export function App() {
   useLiveUpdates();
   const qc = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
   const toggle = useMutation({
@@ -264,6 +266,9 @@ export function App() {
             <b>${total.toFixed(2)}</b> spent
           </span>
         </div>
+        <button className="ghost" onClick={() => setAccountsOpen(true)}>
+          Models
+        </button>
         <button className={health.data?.stop ? "danger" : "ghost"} onClick={() => toggle.mutate()}>
           {health.data?.stop ? "Resume" : "Stop all"}
         </button>
@@ -274,6 +279,12 @@ export function App() {
       <main>
         <Board quests={list} onOpen={setOpen} open={open} />
       </main>
+      {accountsOpen && (
+        <>
+          <div className="backdrop" onClick={() => setAccountsOpen(false)} />
+          <AccountsPanel onClose={() => setAccountsOpen(false)} />
+        </>
+      )}
       {open && (
         <>
           <div className="backdrop" onClick={() => setOpen(null)} />
