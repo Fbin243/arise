@@ -1,0 +1,67 @@
+export interface PrView {
+  number: number;
+  url: string;
+  ci_state: string;
+  approved: number;
+  changes_requested: number;
+  conflict: number;
+}
+
+export interface Quest {
+  id: string;
+  repoId: string;
+  title: string;
+  branch: string | null;
+  slug: string | null;
+  stage: string;
+  activity: string;
+  status: string;
+  lane: Lane;
+  needsHumanReason: string | null;
+  fixLoops: number;
+  costUsd: number;
+  pr: PrView | null;
+  createdAt: number;
+  startedAt: number | null;
+  updatedAt: number;
+}
+
+export type Lane = "needs_you" | "working" | "in_review" | "ready_to_merge" | "cleared";
+
+export interface QuestDetail extends Quest {
+  prompt: string;
+  worktree: string | null;
+  sessionId: string | null;
+  events: { id: string; kind: string; detail: string; ts: number }[];
+  costs: { agent: string; usd: number; tokens: number; runs: number }[];
+  verify: { ok: number; summary: string; created_at: number }[];
+}
+
+export interface Repo {
+  id: string;
+  path: string;
+  name: string;
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data as T;
+}
+
+export const api = {
+  quests: () => call<Quest[]>("GET", "/quests"),
+  quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
+  repos: () => call<Repo[]>("GET", "/repos"),
+  health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
+  start: (repo: string, prompt: string) => call<{ id: string }>("POST", "/quests", { repo, prompt }),
+  act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
+  steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
+  stopAll: () => call("POST", "/stop"),
+  resume: () => call("POST", "/resume"),
+};

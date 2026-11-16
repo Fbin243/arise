@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { formatDuration, groupByLane, isNaming } from "./lanes";
+import type { Quest } from "./api";
+
+const q = (over: Partial<Quest>): Quest => ({
+  id: "i", repoId: "r", title: "t", branch: null, slug: null, stage: "queued", activity: "idle", status: "idle", lane: "working",
+  needsHumanReason: null, fixLoops: 0, costUsd: 0, pr: null, createdAt: 0, startedAt: null, updatedAt: 0, ...over,
+});
+
+describe("lanes", () => {
+  it("groups and sorts newest first", () => {
+    const g = groupByLane([q({ id: "a", updatedAt: 1 }), q({ id: "b", updatedAt: 5 }), q({ id: "c", lane: "cleared" })]);
+    expect(g.working.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(g.cleared).toHaveLength(1);
+  });
+  it("formats durations", () => {
+    expect(formatDuration(5000)).toBe("5s");
+    expect(formatDuration(125000)).toBe("2m 5s");
+    expect(formatDuration(3_900_000)).toBe("1h 5m");
+  });
+  it("detects naming", () => {
+    expect(isNaming(q({}))).toBe(true);
+    expect(isNaming(q({ slug: "x" }))).toBe(false);
+  });
+});
