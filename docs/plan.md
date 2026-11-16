@@ -48,13 +48,14 @@ Vocabulary: task=quest, needs-human=penalty zone, merged=quest cleared, retry=re
 Node 22+, pnpm workspace (core, cli, server, dashboard, adapters), Hono, Drizzle + better-sqlite3, croner, Octokit, grammY, simple-git, execa, p-queue, c12 + Zod, citty, pino, Vite + React + shadcn + TanStack, Vitest, `@opencode/sdk`, `@ai-sdk/anthropic`.
 
 ## Build order
-1. core (domain, config, SQLite, lifecycle, derive, budget, merge policy, dispatcher)
-2. GitHub / CI adapters, release
-3. webhooks, cron, tunnel
-4. dashboard
-5. Telegram
-6. container
-7. post-merge check
+1. core (domain, config, SQLite, lifecycle, derive, budget, merge policy, dispatcher) — done
+2. GitHub / CI adapters, release — done
+3. webhooks, cron, tunnel — done
+4. dashboard — done (plain CSS, no shadcn)
+5. Telegram — done (adapter wired in daemon)
+6. container — Dockerfile and compose written; image build not yet verified
+7. post-merge check — done (deployment_status webhook opens a revert PR)
+8. live E2E on arise-sandbox — pending
 
 ## Tests / acceptance
 Unit (lifecycle, merge policy, budget, reconcile, webhook signature); integration with fake runtime + fake GitHub; E2E on arise-sandbox. Acceptance: a real small quest on the first consumer reaches quest cleared with correct dashboard timeline and cost.
