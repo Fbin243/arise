@@ -1,0 +1,92 @@
+export interface ClientOptions {
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+}
+
+export class AriseClient {
+  private base: string;
+  private f: typeof fetch;
+
+  constructor(o: ClientOptions = {}) {
+    this.base = o.baseUrl ?? `http://127.0.0.1:${process.env.ARISE_PORT ?? 7777}`;
+    this.f = o.fetchImpl ?? fetch;
+  }
+
+  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await this.f(`${this.base}/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : {};
+    if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
+    return data as T;
+  }
+
+  health() {
+    return this.call<{ ok: boolean; stop: boolean }>("GET", "/health");
+  }
+  repos() {
+    return this.call<{ id: string; path: string; name: string }[]>("GET", "/repos");
+  }
+  addRepo(path: string) {
+    return this.call<{ id: string; name: string }>("POST", "/repos", { path });
+  }
+  quests() {
+    return this.call<QuestView[]>("GET", "/quests");
+  }
+  quest(id: string) {
+    return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[] }>("GET", `/quests/${id}`);
+  }
+  start(repo: string, prompt: string) {
+    return this.call<{ id: string }>("POST", "/quests", { repo, prompt });
+  }
+  approve(id: string) {
+    return this.call("POST", `/quests/${id}/approve`);
+  }
+  reject(id: string) {
+    return this.call("POST", `/quests/${id}/reject`);
+  }
+  stopQuest(id: string) {
+    return this.call("POST", `/quests/${id}/stop`);
+  }
+  retry(id: string) {
+    return this.call("POST", `/quests/${id}/retry`);
+  }
+  steer(id: string, text: string) {
+    return this.call("POST", `/quests/${id}/steer`, { text });
+  }
+  stopAll() {
+    return this.call("POST", "/stop");
+  }
+  resume() {
+    return this.call("POST", "/resume");
+  }
+}
+
+export interface QuestView {
+  id: string;
+  title: string;
+  branch: string | null;
+  stage: string;
+  status: string;
+  lane: string;
+  costUsd: number;
+  needsHumanReason: string | null;
+  pr: { number: number; url: string } | null;
+}
+
+export const LANE_LABEL: Record<string, string> = {
+  needs_you: "Penalty zone",
+  working: "Hunting",
+  in_review: "In review",
+  ready_to_merge: "Ready to merge",
+  cleared: "Quest cleared",
+};
+
+export function formatQuestLine(q: QuestView): string {
+  const pr = q.pr ? ` PR#${q.pr.number}` : "";
+  const why = q.needsHumanReason ? ` (${q.needsHumanReason})` : "";
+  return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${why}`;
+}

@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+import { defineCommand, runMain } from "citty";
+import { resolve } from "node:path";
+import { AriseClient, formatQuestLine } from "./client.js";
+
+const client = new AriseClient();
+const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
+
+async function resolveId(prefix: string): Promise<string> {
+  const all = await client.quests();
+  const hits = all.filter((q) => q.id.startsWith(prefix));
+  if (hits.length !== 1) throw new Error(hits.length ? `ambiguous id ${prefix}` : `no quest ${prefix}`);
+  return hits[0]!.id;
+}
+
+const quest = defineCommand({
+  meta: { name: "quest", description: "Start a quest" },
+  args: {
+    prompt: { type: "positional", required: true, description: "what to build" },
+    repo: { type: "string", alias: "r", description: "repo name or path (default: current directory)" },
+  },
+  async run({ args }) {
+    const repo = args.repo ?? resolve(process.cwd());
+    const { id } = await client.start(repo, args.prompt);
+    console.log(`quest ${id.slice(0, 8)} accepted`);
+  },
+});
+
+const status = defineCommand({
+  meta: { name: "status", description: "List quests" },
+  async run() {
+    const list = await client.quests();
+    if (!list.length) return void console.log("no quests");
+    list.forEach((q) => console.log(formatQuestLine(q)));
+  },
+});
+
+const show = defineCommand({
+  meta: { name: "show", description: "Show a quest timeline" },
+  args: idArg,
+  async run({ args }) {
+    const q = await client.quest(await resolveId(args.id));
+    console.log(formatQuestLine(q));
+    q.events.forEach((e) => console.log(`${new Date(e.ts).toISOString()}  ${e.kind.padEnd(14)} ${e.detail}`));
+  },
+});
+
+function action(name: string, description: string, fn: (id: string) => Promise<unknown>) {
+  return defineCommand({
+    meta: { name, description },
+    args: idArg,
+    async run({ args }) {
+      await fn(await resolveId(args.id));
+      console.log("ok");
+    },
+  });
+}
+
+const steer = defineCommand({
+  meta: { name: "steer", description: "Send guidance to a quest's agent" },
+  args: { ...idArg, text: { type: "positional", required: true, description: "guidance" } },
+  async run({ args }) {
+    await client.steer(await resolveId(args.id), args.text);
+    console.log("ok");
+  },
+});
+
+const stop = defineCommand({
+  meta: { name: "stop", description: "Stop one quest, or everything with --all" },
+  args: { id: { type: "positional", required: false, description: "quest id" }, all: { type: "boolean", description: "global STOP" } },
+  async run({ args }) {
+    const id = typeof args.id === "string" ? args.id : "";
+    if (args.all || !id) await client.stopAll();
+    else await client.stopQuest(await resolveId(id));
+    console.log("ok");
+  },
+});
+
+const repo = defineCommand({
+  meta: { name: "repo", description: "Manage repositories" },
+  subCommands: {
+    add: defineCommand({
+      meta: { name: "add", description: "Register a repository" },
+      args: { path: { type: "positional", required: true, description: "path to the repository" } },
+      async run({ args }) {
+        const r = await client.addRepo(resolve(String(args.path)));
+        console.log(`registered ${r.name}`);
+      },
+    }),
+    list: defineCommand({
+      meta: { name: "list", description: "List repositories" },
+      async run() {
+        (await client.repos()).forEach((r) => console.log(`${r.name}  ${r.path}`));
+      },
+    }),
+  },
+});
+
+const daemon = defineCommand({
+  meta: { name: "daemon", description: "Run the arise daemon" },
+  async run() {
+    await import("@arise/server/dist/main.js");
+  },
+});
+
+const main = defineCommand({
+  meta: { name: "arise", description: "Autonomous quest orchestrator" },
+  subCommands: {
+    daemon,
+    quest,
+    status,
+    show,
+    steer,
+    stop,
+    repo,
+    approve: action("approve", "Approve a quest waiting in the penalty zone", (id) => client.approve(id)),
+    reject: action("reject", "Reject a quest", (id) => client.reject(id)),
+    retry: action("retry", "Re-arise a quest", (id) => client.retry(id)),
+    resume: defineCommand({
+      meta: { name: "resume", description: "Remove the global STOP" },
+      async run() {
+        await client.resume();
+        console.log("ok");
+      },
+    }),
+  },
+});
+
+void runMain(main);
