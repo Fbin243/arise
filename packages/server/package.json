@@ -1,0 +1,25 @@
+{
+  "name": "@arise/server",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": { "arise-daemon": "dist/main.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@arise/core": "workspace:*",
+    "@arise/adapters": "workspace:*",
+    "@hono/node-server": "^1.13.0",
+    "hono": "^4.6.0",
+    "croner": "^9.0.0",
+    "pino": "^9.5.0",
+    "ai": "^4.0.0",
+    "@ai-sdk/anthropic": "^1.0.0",
+    "@octokit/webhooks-methods": "^5.1.0",
+    "@octokit/rest": "^21.0.0"
+  }
+}

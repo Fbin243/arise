@@ -1,0 +1,125 @@
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
+import { existsSync, writeFileSync, rmSync } from "node:fs";
+import type { Engine } from "./engine.js";
+import type { ChangeBroadcaster } from "./cdc.js";
+import { isAllowedOrigin } from "./origin.js";
+import { handleWebhook, type WebhookDeps } from "./webhooks.js";
+
+export interface HttpDeps {
+  engine: Engine;
+  cdc: ChangeBroadcaster;
+  allowedOrigins: string[];
+  stopFile: string;
+  webhook?: WebhookDeps;
+  staticHandler?: (path: string) => Promise<Response | null>;
+  onRepoAdded?: (path: string) => Promise<void>;
+}
+
+export function createApp(d: HttpDeps): Hono {
+  const app = new Hono();
+
+  app.post("/webhooks/github", async (c) => {
+    if (!d.webhook) return c.text("webhooks disabled", 503);
+    const raw = await c.req.text();
+    const r = await handleWebhook(
+      d.webhook,
+      {
+        event: c.req.header("x-github-event"),
+        delivery: c.req.header("x-github-delivery"),
+        signature: c.req.header("x-hub-signature-256"),
+      },
+      raw,
+    );
+    return c.text(r.body, r.status as 200);
+  });
+
+  const api = new Hono();
+  api.use("*", async (c, next) => {
+    const origin = c.req.header("origin");
+    if (!isAllowedOrigin(origin, d.allowedOrigins)) return c.json({ error: "origin not allowed" }, 403);
+    if (origin) {
+      c.header("access-control-allow-origin", origin);
+      c.header("vary", "origin");
+      c.header("access-control-allow-headers", "content-type");
+      c.header("access-control-allow-methods", "GET,POST,OPTIONS");
+    }
+    if (c.req.method === "OPTIONS") return c.body(null, 204);
+    await next();
+  });
+
+  api.get("/health", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }));
+  api.get("/repos", (c) => c.json(d.engine.store.repos()));
+  api.post("/repos", async (c) => {
+    const { path } = (await c.req.json()) as { path: string };
+    const rt = d.engine.registerRepo(path);
+    await d.onRepoAdded?.(path);
+    return c.json({ id: rt.id, name: rt.name });
+  });
+  api.get("/quests", (c) => c.json(d.engine.list()));
+  api.post("/quests", async (c) => {
+    const { repo, prompt } = (await c.req.json()) as { repo: string; prompt: string };
+    if (!prompt?.trim()) return c.json({ error: "prompt required" }, 400);
+    const id = await d.engine.quest(repo, prompt);
+    return c.json({ id });
+  });
+  api.get("/quests/:id", (c) => {
+    const detail = d.engine.detail(c.req.param("id"));
+    return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
+  });
+  api.post("/quests/:id/approve", async (c) => {
+    await d.engine.approve(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/reject", async (c) => {
+    await d.engine.reject(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/stop", async (c) => {
+    await d.engine.stop(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/retry", (c) => {
+    d.engine.reArise(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/steer", async (c) => {
+    const { text } = (await c.req.json()) as { text: string };
+    if (!text?.trim()) return c.json({ error: "text required" }, 400);
+    await d.engine.steer(c.req.param("id"), text);
+    return c.json({ ok: true });
+  });
+  api.post("/stop", (c) => {
+    writeFileSync(d.stopFile, String(Date.now()));
+    return c.json({ ok: true });
+  });
+  api.post("/resume", (c) => {
+    rmSync(d.stopFile, { force: true });
+    return c.json({ ok: true });
+  });
+  api.get("/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const off = d.cdc.subscribe((changes) => {
+        void stream.writeSSE({ event: "change", data: JSON.stringify(changes) });
+      });
+      stream.onAbort(off);
+      await stream.writeSSE({ event: "ready", data: "{}" });
+      while (!stream.aborted) {
+        await stream.sleep(15000);
+        await stream.writeSSE({ event: "ping", data: "{}" });
+      }
+    }),
+  );
+
+  app.route("/api", api);
+
+  app.onError((e, c) => c.json({ error: e.message }, 500));
+
+  app.get("*", async (c) => {
+    if (!d.staticHandler) return c.text("arise daemon", 200);
+    const res = await d.staticHandler(new URL(c.req.url).pathname);
+    return res ?? c.text("not found", 404);
+  });
+
+  return app;
+}
