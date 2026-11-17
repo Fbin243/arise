@@ -1,11 +1,11 @@
 import type { AgentOverride } from "../config.js";
+import { CORE_EVENT_PREFIX, FREE_EVENT_PREFIX } from "../bus.js";
+import { parseDuration, parseSchedule } from "../cron/schedule.js";
+import type { KindSets } from "../extensions/set.js";
 import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
-import { type Bot, BotSchema, type PipelineDef, type Step, type Trigger } from "./schemas.js";
+import { type Bot, BotSchema, type CronJob, type EventRef, type PipelineDef, type Step, type Webhook } from "./schemas.js";
 
-export interface KindSets {
-  steps: ReadonlySet<string>;
-  watchers: ReadonlySet<string>;
-}
+export type { KindSets };
 
 export function aliasMap(bots: Registry<Bot>): Map<string, string> {
   const m = new Map<string, string>();
@@ -57,11 +57,58 @@ function checkRefs<T>(where: string, kind: string, refs: string[], reg: Registry
 }
 
 function checkBot(where: string, s: Step, r: Registries, aliases: Map<string, string>, problems: string[]): void {
-  if ((s.kind === "agent" || s.kind === "plan") && s.bot === undefined) problems.push(`${where}: kind ${s.kind} needs a bot`);
+  if (s.kind === "agent" && s.bot === undefined) problems.push(`${where}: kind ${s.kind} needs a bot`);
   if (s.bot === undefined) return;
-  const id = aliases.get(s.bot);
-  if (id === undefined) problems.push(`${where}: unknown bot "${s.bot}"`);
-  else if (!r.bots.get(id)?.enabled) problems.push(`${where}: bot "${s.bot}" is disabled`);
+  checkBotRef(where, s.bot, r, aliases, problems);
+}
+
+function checkBotRef(where: string, ref: string, r: Registries, aliases: Map<string, string>, problems: string[]): void {
+  const id = aliases.get(ref);
+  if (id === undefined) problems.push(`${where}: unknown bot "${ref}"`);
+  else if (!r.bots.get(id)?.enabled) problems.push(`${where}: bot "${ref}" is disabled`);
+}
+
+function eventKnown(name: string, kinds: KindSets): boolean {
+  return kinds.events.has(name) || name.startsWith(CORE_EVENT_PREFIX) || name.startsWith(FREE_EVENT_PREFIX);
+}
+
+function refs(v: EventRef | EventRef[] | undefined): EventRef[] {
+  if (v === undefined) return [];
+  return Array.isArray(v) ? v : [v];
+}
+
+function checkWait(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
+  const waits = s.kind === "wait";
+  const extras = [s.until, s.failOn, s.poll].some((v) => v !== undefined) || s.react.length > 0;
+  if (!waits) {
+    if (extras) problems.push(`${where}: until, failOn, poll and react are only valid on kind wait`);
+    return;
+  }
+  if (refs(s.until).length === 0) problems.push(`${where}: kind wait needs until: { event, match }`);
+  if (s.poll !== undefined && parseDuration(s.poll.every) === null)
+    problems.push(`${where}: poll.every "${s.poll.every}" is not a duration like 60s or 5m`);
+  if (kinds === undefined) return;
+  const all = [...refs(s.until), ...refs(s.failOn), ...s.react];
+  for (const ref of all) if (!eventKnown(ref.event, kinds)) problems.push(`${where}: ${kinds.explain("event", ref.event)}`);
+  if (s.poll !== undefined && !kinds.probes.has(s.poll.probe)) problems.push(`${where}: ${kinds.explain("probe", s.poll.probe)}`);
+  if (s.poll !== undefined && kinds.probes.has(s.poll.probe) && !templated(s.poll.with)) {
+    for (const p of kinds.probeOptions(s.poll.probe, s.poll.with)) problems.push(`${where}: poll.with ${p}`);
+  }
+}
+
+function templated(v: unknown): boolean {
+  return JSON.stringify(v).includes("{{");
+}
+
+function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
+  if (s.watchers !== undefined) problems.push(`${where}: watchers were replaced by wait.until / wait.poll; see docs/extensions.md`);
+  if (s.kind === "pipeline") {
+    problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
+    return;
+  }
+  if (kinds === undefined) return;
+  if (!kinds.steps.has(s.kind)) problems.push(`${where}: ${kinds.explain("step kind", s.kind)}`);
+  else if (!templated(s.with)) for (const p of kinds.stepOptions(s.kind, s.with)) problems.push(`${where}: with ${p}`);
 }
 
 export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets): string[] {
@@ -71,14 +118,14 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     if (ids.has(s.id)) problems.push(`${where}: duplicate step id`);
-    if (s.kind === "pipeline") problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
-    else if (kinds !== undefined && !kinds.steps.has(s.kind)) problems.push(`${where}: unknown step kind "${s.kind}"`);
+    checkKind(where, s, kinds, problems);
     ids.add(s.id);
     checkBot(where, s, r, aliases, problems);
     checkRefs(where, "skill", s.skills, r.skills, problems);
     checkRefs(where, "tool", s.tools, r.tools, problems);
     checkRefs(where, "mcp", s.mcps, r.mcps, problems);
-    checkRefs(where, "watcher", s.watchers, r.watchers, problems);
+    checkWait(where, s, kinds, problems);
+    for (const rule of s.react) checkBotRef(`${where} react`, rule.bot, r, aliases, problems);
   }
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
@@ -92,14 +139,48 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
   return problems;
 }
 
-export function validateTrigger(t: Trigger, r: Registries): string[] {
-  const where = `trigger ${t.id}`;
+function checkPipelineRef(where: string, id: string, r: Registries, problems: string[]): void {
+  const p = r.pipelines.get(id);
+  if (!p) problems.push(`${where}: unknown pipeline "${id}"`);
+  else if (!p.enabled) problems.push(`${where}: pipeline "${id}" is disabled`);
+}
+
+export function validateCron(c: CronJob, r: Registries, kinds?: KindSets): string[] {
+  const where = `cron ${c.id}`;
   const problems: string[] = [];
-  const p = r.pipelines.get(t.pipeline);
-  if (!p) problems.push(`${where}: unknown pipeline "${t.pipeline}"`);
-  else if (!p.enabled) problems.push(`${where}: pipeline "${t.pipeline}" is disabled`);
-  if (t.kind === "schedule" && (t.cron ?? "").trim() === "") problems.push(`${where}: kind schedule needs cron`);
-  if (t.kind === "webhook" && t.event === undefined) problems.push(`${where}: kind webhook needs event`);
+  if (c.schedule !== undefined) {
+    const parsed = parseSchedule(c.schedule, c.timezone);
+    if (!parsed.ok) problems.push(`${where}: ${parsed.error}`);
+  }
+  const a = c.action;
+  if (a.kind === "pipeline") checkPipelineRef(where, a.pipeline, r, problems);
+  if (a.kind === "agent") {
+    checkBotRef(where, a.bot, r, aliasMap(r.bots), problems);
+    checkRefs(where, "skill", a.skills, r.skills, problems);
+  }
+  if (a.kind === "probe" && kinds !== undefined) {
+    if (!kinds.probes.has(a.probe)) problems.push(`${where}: ${kinds.explain("probe", a.probe)}`);
+    else if (!templated(a.with)) for (const p of kinds.probeOptions(a.probe, a.with)) problems.push(`${where}: action.with ${p}`);
+  }
+  return problems;
+}
+
+export function validateWebhook(w: Webhook, r: Registries, kinds?: KindSets): string[] {
+  const where = `webhook ${w.id}`;
+  const problems: string[] = [];
+  if (w.verify !== undefined && "kind" in w.verify && (w.secret ?? "") === "")
+    problems.push(`${where}: verify needs secret (an env var name)`);
+  if (kinds !== undefined) {
+    if (w.parser !== undefined && !kinds.providers.has(w.parser)) problems.push(`${where}: ${kinds.explain("webhook provider", w.parser)}`);
+    if (w.verify !== undefined && "provider" in w.verify && !kinds.providers.has(w.verify.provider)) {
+      problems.push(`${where}: ${kinds.explain("webhook provider", w.verify.provider)}`);
+    }
+  }
+  for (const a of w.actions) {
+    if ("emit" in a && kinds !== undefined && !eventKnown(a.emit, kinds)) problems.push(`${where}: ${kinds.explain("event", a.emit)}`);
+    if ("pipeline" in a) checkPipelineRef(where, a.pipeline, r, problems);
+    if ("cron" in a && !r.cron.has(a.cron)) problems.push(`${where}: unknown cron job "${a.cron}"`);
+  }
   return problems;
 }
 
@@ -118,12 +199,8 @@ export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
     checkRefs(where, "mcp", e.value.mcps, r.mcps, problems);
   }
   for (const e of r.pipelines.values()) if (e.enabled) problems.push(...validatePipeline(e.value, r, kinds));
-  for (const e of r.triggers.values()) if (e.enabled) problems.push(...validateTrigger(e.value, r));
-  if (kinds !== undefined) {
-    for (const e of r.watchers.values()) {
-      if (!kinds.watchers.has(e.value.kind)) problems.push(`watcher ${e.id}: unknown watcher kind "${e.value.kind}"`);
-    }
-  }
+  for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
+  for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
   return problems;
 }
 

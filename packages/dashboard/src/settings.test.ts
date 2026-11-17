@@ -34,7 +34,7 @@ describe("settings load and save", () => {
       theme: "ember" as const,
       fontSize: 17,
       accent: "#ff8800",
-      shortcuts: { "go.bots": "g x", help: null },
+      shortcuts: { "go.bots": "g z", help: null },
     };
     expect(saveSettings(store, next)).toBe(true);
     expect(loadSettings(store)).toEqual(next);
@@ -86,9 +86,9 @@ describe("settings validation", () => {
 
   it("drops unknown, invalid and conflicting shortcut overrides", () => {
     const result = parseSettings({
-      shortcuts: { nope: "x", "go.bots": "g x", "go.keys": "ctrl+shift", "go.logs": "g x", "go.config": "g", help: null, focusPrompt: "n" },
+      shortcuts: { nope: "x", "go.bots": "g z", "go.keys": "ctrl+shift", "go.logs": "g z", "go.config": "g", help: null, focusPrompt: "n" },
     });
-    expect(result.settings.shortcuts).toEqual({ "go.bots": "g x", help: null });
+    expect(result.settings.shortcuts).toEqual({ "go.bots": "g z", help: null });
     expect(result.problems).toContain("shortcuts.nope: unknown action");
     expect(result.problems).toContain("shortcuts.go.keys: invalid binding");
     expect(result.problems.some((p) => p.startsWith("shortcuts.go.logs: conflicts with"))).toBe(true);

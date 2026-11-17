@@ -1,0 +1,100 @@
+import { type StepContext, type StepSignal, defineStep, outcome, z } from "@arise/sdk";
+import type { GithubConfig } from "./config.js";
+import { hintOf } from "./events.js";
+import { decideMerge } from "./policy.js";
+import type { ClientFactory, PrSnapshot } from "./types.js";
+
+type Ctx<O> = StepContext<O, GithubConfig>;
+
+const OpenPrSchema = z.object({ check: z.string().default("arise/review") });
+const MergeSchema = z.object({});
+
+function num(v: unknown): number | undefined {
+  return typeof v === "number" ? v : undefined;
+}
+
+function str(v: unknown): string | undefined {
+  return typeof v === "string" ? v : undefined;
+}
+
+export function openPrStep(clientOf: ClientFactory) {
+  return defineStep<z.infer<typeof OpenPrSchema>, GithubConfig>({
+    schema: OpenPrSchema,
+    async run(ctx: Ctx<z.infer<typeof OpenPrSchema>>) {
+      const client = clientOf(ctx.env);
+      if (!(await ctx.rebaseAndPush())) return outcome("halt");
+      const q = ctx.quest();
+      const branch = q.branch ?? "";
+      const ahead = await ctx.ports.workspace.commitsAhead(ctx.dir(), ctx.baseBranch);
+      if (ahead === 0) {
+        await ctx.block(`no changes produced on ${branch}; reply with guidance or /retry`);
+        return outcome("halt");
+      }
+      const existing = str(ctx.facts.get("pr.url"));
+      if (existing !== undefined && num(ctx.facts.get("pr.number")) !== undefined) return outcome("success", existing);
+      const slug = await client.slugOf(ctx.repoPath());
+      const plan = str(ctx.facts.get("plan.text")) ?? q.prompt;
+      const pr = await client.openPr({
+        repoPath: ctx.repoPath(),
+        branch,
+        base: ctx.baseBranch,
+        title: q.title,
+        body: `Quest ${q.id}\n\n${plan.slice(0, 60000)}`,
+      });
+      const sha = await ctx.ports.workspace.headSha(ctx.dir());
+      await client.setCheck(ctx.repoPath(), sha, ctx.options.check, "success", "review approved");
+      ctx.facts.set("pr.number", pr.number);
+      ctx.facts.set("pr.url", pr.url);
+      ctx.facts.set("pr.repo", `${slug.owner}/${slug.repo}`);
+      ctx.facts.set("pr.headSha", sha);
+      ctx.hint({ status: "pr_open", lane: "waiting" });
+      await ctx.notify({ kind: "info", title: "PR opened", text: pr.url });
+      return outcome("success", pr.url);
+    },
+  });
+}
+
+async function merged(ctx: Ctx<unknown>, snap: PrSnapshot | undefined, detail: string) {
+  ctx.facts.set("pr.merged", true);
+  ctx.hint(null);
+  await ctx.notify({ kind: "cleared", text: "quest cleared" });
+  return outcome("success", snap?.merged === true ? "already merged" : detail);
+}
+
+export function mergeStep(clientOf: ClientFactory) {
+  async function signal(ctx: Ctx<unknown>, s: StepSignal) {
+    const number = num(ctx.facts.get("pr.number"));
+    if (s.kind !== "approve" || number === undefined) return { handled: false };
+    await clientOf(ctx.env).merge(ctx.repoPath(), number);
+    ctx.facts.set("pr.merged", true);
+    ctx.hint(null);
+    ctx.event("approved", "merge approved by human");
+    return { handled: true, status: "success" as const, detail: "approved by human" };
+  }
+  return defineStep<z.infer<typeof MergeSchema>, GithubConfig>({
+    schema: MergeSchema,
+    async run(ctx) {
+      const number = num(ctx.facts.get("pr.number"));
+      if (number === undefined) {
+        await ctx.block("no pull request to merge");
+        return outcome("halt");
+      }
+      const client = clientOf(ctx.env);
+      const snap = await client.getPr(ctx.repoPath(), number);
+      if (snap.merged) return merged(ctx, snap, "merged");
+      const decision = decideMerge(
+        { ciGreen: true, reviewApproved: snap.approved, verifyPassed: ctx.facts.get("verify.ok") === true, changedFiles: snap.files },
+        ctx.config.merge,
+      );
+      ctx.hint(hintOf(snap));
+      if (!decision.allow) {
+        const text = decision.reasons.join("; ");
+        await ctx.needsHuman(text, ["approve", "reject", "stop"]);
+        return outcome("halt", text);
+      }
+      await client.merge(ctx.repoPath(), number);
+      return merged(ctx, undefined, "merged");
+    },
+    signal,
+  });
+}

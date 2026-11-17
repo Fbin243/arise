@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
+import type { BusEvent } from "@arise/sdk";
 
 const MIGRATIONS: string[] = [
   `
@@ -80,6 +81,75 @@ ALTER TABLE costs ADD COLUMN step TEXT;
 ALTER TABLE costs ADD COLUMN session_id TEXT;
 CREATE INDEX costs_created_at ON costs(created_at);
 `,
+  `
+CREATE TABLE quest_facts (
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (quest_id, key)
+);
+CREATE TABLE events (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  key TEXT,
+  payload TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX events_name_key ON events(name, key) WHERE key IS NOT NULL;
+CREATE INDEX events_name_created ON events(name, created_at);
+CREATE TABLE cron_state (
+  job_key TEXT PRIMARY KEY,
+  schedule TEXT,
+  next_run_at INTEGER,
+  last_run_at INTEGER,
+  done INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE cron_runs (
+  id TEXT PRIMARY KEY,
+  job_key TEXT NOT NULL,
+  job_id TEXT NOT NULL,
+  trigger TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  events INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX cron_runs_job ON cron_runs(job_key, started_at);
+CREATE TABLE webhook_deliveries (
+  id TEXT PRIMARY KEY,
+  webhook_id TEXT NOT NULL,
+  received_at INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  events INTEGER NOT NULL DEFAULT 0,
+  actions INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX webhook_deliveries_hook ON webhook_deliveries(webhook_id, received_at);
+CREATE TRIGGER cdc_quest_facts_insert AFTER INSERT ON quest_facts BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_facts', NEW.quest_id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_quest_facts_update AFTER UPDATE ON quest_facts BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_facts', NEW.quest_id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_events_insert AFTER INSERT ON events BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('events', NEW.id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_cron_runs_insert AFTER INSERT ON cron_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('cron_runs', NEW.id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_cron_runs_update AFTER UPDATE ON cron_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('cron_runs', NEW.id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_webhook_deliveries_insert AFTER INSERT ON webhook_deliveries BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('webhook_deliveries', NEW.id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+ALTER TABLE quests RENAME COLUMN merged TO completed;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.state', json_quote(plan_state), updated_at FROM quests WHERE plan_state != 'none';
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.text', json_quote(plan_text), updated_at FROM quests WHERE plan_text IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.input', json_quote(plan_input), updated_at FROM quests WHERE plan_input IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.questions', json_quote(pending_questions), updated_at FROM quests WHERE pending_questions IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.mode', json_quote(plan_mode), updated_at FROM quests WHERE plan_mode IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.questionRounds', CAST(question_rounds AS TEXT), updated_at FROM quests WHERE question_rounds > 0;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'plan.revisionRounds', CAST(revision_rounds AS TEXT), updated_at FROM quests WHERE revision_rounds > 0;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'session.plan', json_quote(plan_session_id), updated_at FROM quests WHERE plan_session_id IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'hint', json_object('status', 'awaiting_answers', 'lane', 'needs_you'), updated_at FROM quests WHERE plan_state = 'asking' AND completed = 0 AND terminated = 0;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT id, 'hint', json_object('status', 'awaiting_plan', 'lane', 'needs_you'), updated_at FROM quests WHERE plan_state = 'approval' AND completed = 0 AND terminated = 0;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'pr.number', CAST(number AS TEXT), updated_at FROM prs;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'pr.url', json_quote(url), updated_at FROM prs;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'pr.headSha', json_quote(head_sha), updated_at FROM prs WHERE head_sha IS NOT NULL;
+INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'verify.ok', CASE ok WHEN 1 THEN 'true' ELSE 'false' END, created_at FROM verify_runs v WHERE rowid = (SELECT MAX(rowid) FROM verify_runs WHERE quest_id = v.quest_id);
+`,
 ];
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";
@@ -93,8 +163,6 @@ export interface QuestStepRow {
   updated_at: number;
 }
 
-export type PlanState = "none" | "asking" | "answered" | "approval" | "revising" | "approved";
-
 export interface QuestRow {
   id: string;
   repo_id: string;
@@ -106,7 +174,7 @@ export interface QuestRow {
   stage: string;
   activity: string;
   terminated: number;
-  merged: number;
+  completed: number;
   needs_human: number;
   needs_human_reason: string | null;
   session_id: string | null;
@@ -115,30 +183,31 @@ export interface QuestRow {
   created_at: number;
   started_at: number | null;
   updated_at: number;
-  plan_mode: string | null;
-  plan_state: PlanState;
-  plan_text: string | null;
-  plan_input: string | null;
-  pending_questions: string | null;
-  plan_session_id: string | null;
-  question_rounds: number;
-  revision_rounds: number;
   wait_since: number | null;
   pipeline: string;
 }
 
-export interface PrRow {
-  quest_id: string;
-  number: number;
-  url: string;
-  draft: number;
-  ci_state: "pending" | "success" | "failure" | "none";
-  changes_requested: number;
-  conflict: number;
-  approved: number;
-  review_pending: number;
-  head_sha: string | null;
-  updated_at: number;
+interface EventRow {
+  id: string;
+  name: string;
+  key: string | null;
+  payload: string;
+  source: string;
+  created_at: number;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function toBusEvent(r: EventRow): BusEvent {
+  const payload = parseJson(r.payload);
+  const record = typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
+  return { id: r.id, name: r.name, key: r.key, payload: record, source: r.source, createdAt: r.created_at };
 }
 
 type SqlParam = string | number | bigint | boolean | null | undefined | Uint8Array;
@@ -245,18 +314,6 @@ export class Store {
     return this.db.prepare("SELECT * FROM quests ORDER BY created_at DESC").all() as QuestRow[];
   }
 
-  pr(questId: string): PrRow | undefined {
-    return this.db.prepare("SELECT * FROM prs WHERE quest_id = ?").get(questId) as PrRow | undefined;
-  }
-
-  mustPr(questId: string): PrRow {
-    const row = this.pr(questId);
-    if (!row) {
-      throw new Error(`pr not found: ${questId}`);
-    }
-    return row;
-  }
-
   events(questId: string): { id: string; kind: string; detail: string; ts: number }[] {
     return this.db.prepare("SELECT id, kind, detail, ts FROM quest_events WHERE quest_id = ? ORDER BY ts, rowid").all(questId) as never;
   }
@@ -269,15 +326,13 @@ export class Store {
     return (this.db.prepare("SELECT COALESCE(SUM(usd),0) AS s FROM costs WHERE created_at >= ?").get(ts) as { s: number }).s;
   }
 
-  pendingMessages(questId: string, target?: string): { id: string; target: string; body: string }[] {
-    const sql = target
-      ? "SELECT id, target, body FROM messages WHERE quest_id = ? AND status = 'pending' AND target = ? ORDER BY created_at, rowid"
-      : "SELECT id, target, body FROM messages WHERE quest_id = ? AND status = 'pending' ORDER BY created_at, rowid";
-    return (target ? this.db.prepare(sql).all(questId, target) : this.db.prepare(sql).all(questId)) as never;
-  }
-
   steps(questId: string): QuestStepRow[] {
     return this.db.prepare("SELECT * FROM quest_steps WHERE quest_id = ? ORDER BY rowid").all(questId) as QuestStepRow[];
+  }
+
+  waitingQuestIds(): string[] {
+    const rows = this.db.prepare("SELECT DISTINCT quest_id FROM quest_steps WHERE status = 'wait'").all() as { quest_id: string }[];
+    return rows.map((r) => r.quest_id);
   }
 
   setStep(questId: string, stepId: string, status: StepStatus, detail: string | null = null): void {
@@ -292,6 +347,62 @@ export class Store {
 
   changesSince(seq: number): { seq: number; entity: string; entity_id: string; op: string; ts: number }[] {
     return this.db.prepare("SELECT * FROM change_log WHERE seq > ? ORDER BY seq LIMIT 500").all(seq) as never;
+  }
+
+  fact(questId: string, key: string): unknown {
+    const row = this.db.prepare("SELECT value FROM quest_facts WHERE quest_id = ? AND key = ?").get(questId, key) as
+      | { value: string }
+      | undefined;
+    return row === undefined ? undefined : parseJson(row.value);
+  }
+
+  facts(questId: string): Record<string, unknown> {
+    const rows = this.db.prepare("SELECT key, value FROM quest_facts WHERE quest_id = ? ORDER BY key").all(questId) as {
+      key: string;
+      value: string;
+    }[];
+    return Object.fromEntries(rows.map((r) => [r.key, parseJson(r.value)]));
+  }
+
+  setFact(questId: string, key: string, value: unknown): void {
+    this.db
+      .prepare(
+        `INSERT INTO quest_facts(quest_id, key, value, updated_at) VALUES (?,?,?,?)
+         ON CONFLICT(quest_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .run(questId, key, JSON.stringify(value ?? null), Date.now());
+  }
+
+  removeFact(questId: string, key: string): void {
+    this.db.prepare("DELETE FROM quest_facts WHERE quest_id = ? AND key = ?").run(questId, key);
+  }
+
+  removeFactsLike(questId: string, prefix: string): void {
+    this.db.prepare("DELETE FROM quest_facts WHERE quest_id = ? AND key LIKE ?").run(questId, `${prefix}%`);
+  }
+
+  addEvent(e: { name: string; payload: Record<string, unknown>; key?: string; source: string }): BusEvent | undefined {
+    const id = this.id();
+    const createdAt = Date.now();
+    const r = this.db
+      .prepare("INSERT OR IGNORE INTO events(id, name, key, payload, source, created_at) VALUES (?,?,?,?,?,?)")
+      .run(id, e.name, e.key ?? null, JSON.stringify(e.payload), e.source, createdAt);
+    if (r.changes === 0) return undefined;
+    return { id, name: e.name, key: e.key ?? null, payload: e.payload, source: e.source, createdAt };
+  }
+
+  busEvents(names: string[], since: number): BusEvent[] {
+    if (names.length === 0) return [];
+    const marks = names.map(() => "?").join(",");
+    const rows = this.db
+      .prepare(`SELECT * FROM events WHERE name IN (${marks}) AND created_at >= ? ORDER BY created_at, rowid`)
+      .all(...names, since) as EventRow[];
+    return rows.map(toBusEvent);
+  }
+
+  recentEvents(limit: number): BusEvent[] {
+    const rows = this.db.prepare("SELECT * FROM events ORDER BY created_at DESC, rowid DESC LIMIT ?").all(limit) as EventRow[];
+    return rows.map(toBusEvent);
   }
 
   claimDelivery(id: string): boolean {

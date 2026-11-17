@@ -108,20 +108,22 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
   };
   const answer = useMutation({ mutationFn: (answers: string) => api.answer(data.id, answers), onSuccess: done });
   const feedback = useMutation({ mutationFn: () => api.feedback(data.id, text), onSuccess: done });
-  if (data.planState === "asking") {
+  const plan = data.plan;
+  if (plan === null) return null;
+  if (plan.state === "asking") {
     return (
       <section className={planBox}>
-        <h3 className={planTitle}>Questions · round {data.questionRounds}</h3>
-        {data.questions.length > 0 ? (
+        <h3 className={planTitle}>Questions · round {plan.questionRounds}</h3>
+        {plan.questions.length > 0 ? (
           <QuestionForm
-            key={data.questionRounds}
-            questions={data.questions}
+            key={plan.questionRounds}
+            questions={plan.questions}
             onSubmit={(a) => answer.mutate(a)}
             pending={answer.isPending}
           />
         ) : (
           <div className="flex flex-col gap-2">
-            <pre className={planPre}>{data.pendingQuestions}</pre>
+            <pre className={planPre}>{plan.pendingQuestions}</pre>
             <textarea
               className={`${field} min-h-18 w-full`}
               value={text}
@@ -143,11 +145,11 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
       </section>
     );
   }
-  if (data.planState === "approval") {
+  if (plan.state === "approval") {
     return (
       <section className={planBox}>
-        <h3 className={planTitle}>Plan · revision {data.revisionRounds}</h3>
-        <pre className={planPre}>{data.planText}</pre>
+        <h3 className={planTitle}>Plan · revision {plan.revisionRounds}</h3>
+        <pre className={planPre}>{plan.text}</pre>
         <textarea
           className={`${field} mt-2 min-h-18 w-full`}
           value={text}

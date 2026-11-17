@@ -11,12 +11,36 @@
         "typescript": "^7.0.2",
       },
     },
+    "extensions/code": {
+      "name": "@arise-ext/code",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/sdk": "workspace:*",
+      },
+    },
+    "extensions/github": {
+      "name": "@arise-ext/github",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/sdk": "workspace:*",
+        "@octokit/rest": "^21.0.0",
+        "execa": "^9.5.0",
+        "minimatch": "^10.0.1",
+      },
+    },
+    "extensions/telegram": {
+      "name": "@arise-ext/telegram",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/sdk": "workspace:*",
+        "grammy": "^1.30.0",
+      },
+    },
     "packages/adapters": {
       "name": "@arise/adapters",
       "version": "0.0.0",
       "dependencies": {
         "@arise/core": "workspace:*",
-        "@octokit/rest": "^21.0.0",
         "@opencode/client": "2.3.0",
         "execa": "^9.5.0",
       },
@@ -36,9 +60,11 @@
       "name": "@arise/core",
       "version": "0.0.0",
       "dependencies": {
+        "@arise/sdk": "workspace:*",
+        "croner": "^9.0.0",
         "minimatch": "^10.0.1",
         "yaml": "^2.6.0",
-        "zod": "^3.23.0",
+        "zod": "^3.25.0",
       },
     },
     "packages/dashboard": {
@@ -70,12 +96,11 @@
         "zod": "^3.25.0",
       },
     },
-    "packages/plugin-telegram": {
-      "name": "@arise/plugin-telegram",
+    "packages/sdk": {
+      "name": "@arise/sdk",
       "version": "0.0.0",
       "dependencies": {
-        "@arise/core": "workspace:*",
-        "grammy": "^1.30.0",
+        "zod": "^3.25.0",
       },
     },
     "packages/server": {
@@ -87,10 +112,6 @@
       "dependencies": {
         "@arise/adapters": "workspace:*",
         "@arise/core": "workspace:*",
-        "@arise/plugin-telegram": "workspace:*",
-        "@octokit/rest": "^21.0.0",
-        "@octokit/webhooks-methods": "^5.1.0",
-        "croner": "^9.0.0",
         "hono": "^4.6.0",
         "pino": "^9.5.0",
         "yaml": "^2.6.0",
@@ -98,8 +119,23 @@
         "zod-to-json-schema": "^3.25.0",
       },
     },
+    "tests": {
+      "name": "@arise/e2e",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/core": "workspace:*",
+        "@arise/sdk": "workspace:*",
+        "@arise/server": "workspace:*",
+      },
+    },
   },
   "packages": {
+    "@arise-ext/code": ["@arise-ext/code@workspace:extensions/code"],
+
+    "@arise-ext/github": ["@arise-ext/github@workspace:extensions/github"],
+
+    "@arise-ext/telegram": ["@arise-ext/telegram@workspace:extensions/telegram"],
+
     "@arise/adapters": ["@arise/adapters@workspace:packages/adapters"],
 
     "@arise/cli": ["@arise/cli@workspace:packages/cli"],
@@ -108,9 +144,11 @@
 
     "@arise/dashboard": ["@arise/dashboard@workspace:packages/dashboard"],
 
+    "@arise/e2e": ["@arise/e2e@workspace:tests"],
+
     "@arise/mcp": ["@arise/mcp@workspace:packages/mcp"],
 
-    "@arise/plugin-telegram": ["@arise/plugin-telegram@workspace:packages/plugin-telegram"],
+    "@arise/sdk": ["@arise/sdk@workspace:packages/sdk"],
 
     "@arise/server": ["@arise/server@workspace:packages/server"],
 
@@ -183,8 +221,6 @@
     "@octokit/rest": ["@octokit/rest@21.1.1", "", { "dependencies": { "@octokit/core": "^6.1.4", "@octokit/plugin-paginate-rest": "^11.4.2", "@octokit/plugin-request-log": "^5.3.1", "@octokit/plugin-rest-endpoint-methods": "^13.3.0" } }, "sha512-sTQV7va0IUVZcntzy1q3QqPm/r8rWtDCqpRAmb8eXXnKkjoQEtFe3Nt5GTVsHft+R6jJoHeSiVLcgcvhtue/rg=="],
 
     "@octokit/types": ["@octokit/types@14.1.0", "", { "dependencies": { "@octokit/openapi-types": "^25.1.0" } }, "sha512-1y6DgTy8Jomcpu33N+p5w58l6xyt55Ar2I91RPiIA0xCJBXyUAhXCcmZaDWSANiha7R9a6qJJ2CRomGPZ6f46g=="],
-
-    "@octokit/webhooks-methods": ["@octokit/webhooks-methods@5.1.1", "", {}, "sha512-NGlEHZDseJTCj8TMMFehzwa9g7On4KJMPVHDSrHxCQumL6uSQR8wIkP/qesv52fXqV1BPf4pTxwtS31ldAt9Xg=="],
 
     "@opencode/client": ["@opencode/client@2.3.0", "", { "dependencies": { "@opencode/protocol": "2.3.0", "@opencode/schema": "2.3.0" }, "peerDependencies": { "effect": "4.1.0", "solid-js": ">=1.9.0" }, "optionalPeers": ["effect", "solid-js"] }, "sha512-xu74XGiYIqLZ2FzIrtjaR5UNWWXY3fRln0WLgZoQTR/wWMgG+T9XGQQGCl8ry8jnCFsJVokiHemBqft9oMzC1A=="],
 

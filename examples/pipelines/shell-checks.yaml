@@ -1,0 +1,17 @@
+id: shell-checks
+description: Run the checks, then have a reviewer triage the findings. Meant to be started by a cron job.
+steps:
+  - id: checks
+    kind: shell
+    with:
+      run: bun test
+  - id: triage
+    kind: agent
+    bot: reviewer
+    needs: [checks]
+    prompt: "Summarise the state of the repository and list the three most valuable follow-ups."
+  - id: report
+    kind: notify
+    needs: [triage]
+    with:
+      text: "Checks triaged for {{title}}"

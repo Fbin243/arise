@@ -1,9 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { sign } from "@octokit/webhooks-methods";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFakePorts, type AccountsPort, type Trigger } from "@arise/core";
+import { makeFakePorts, hmacHeader, type AccountsPort } from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
@@ -11,8 +10,7 @@ import { createApp } from "./http.js";
 import { FileLog } from "./logger.js";
 import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
 import { ARISE_ROOT, insideAriseTree } from "./registry-store.js";
-import { Scheduler, type ScheduledTrigger } from "./scheduler.js";
-import { handleWebhook } from "./webhooks.js";
+import { ExtensionHost } from "./extension-host.js";
 
 const accounts: AccountsPort = {
   models: () => Promise.resolve([]),
@@ -23,14 +21,16 @@ const accounts: AccountsPort = {
   completeOauth: () => Promise.resolve(),
 };
 
-function setup() {
+async function setup() {
   const dir = mkdtempSync(join(tmpdir(), "arise-reg-api-"));
   const home = join(dir, "home");
   const repo = join(dir, "proj");
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
   const fake = makeFakePorts();
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home });
+  const extensions = new ExtensionHost({ home, env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
+  await extensions.loadBase();
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, extensions });
   const rt = engine.registerRepo(repo);
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({
@@ -40,6 +40,7 @@ function setup() {
     activity: new ActivityHub(),
     allowedOrigins: [],
     stopFile: join(dir, "STOP"),
+    extensions,
     log,
   });
   const call = async (method: string, path: string, body?: unknown) => {
@@ -59,7 +60,7 @@ function items(data: Record<string, unknown>): { id: string; source: string; ena
 
 describe("registry api", () => {
   it("lists builtin bots and saves a user bot with a system prompt", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     const list = await ctx.call("GET", "/bots");
     expect(items(list.data).map((b) => `${b.id}:${b.source}`)).toContain("planner:builtin");
     const put = await ctx.call("PUT", "/bots/helper?scope=user", {
@@ -74,7 +75,7 @@ describe("registry api", () => {
   });
 
   it("rejects saves that break other entries and rolls back", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     const r = await ctx.call("PATCH", "/bots/reviewer?scope=user", { enabled: false });
     expect(r.status).toBe(422);
     expect(r.data.problems).toContain('pipeline code-quest step review: bot "reviewer" is disabled');
@@ -89,7 +90,7 @@ describe("registry api", () => {
   });
 
   it("writes project scope and refuses the arise source tree", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     const raw = "steps:\n  - { id: hello, kind: notify, with: { text: hi } }\n";
     const put = await ctx.call("PUT", `/pipelines/hello?scope=project&repo=${ctx.rt.id}`, { raw });
     expect(put.status).toBe(200);
@@ -108,7 +109,7 @@ describe("registry api", () => {
   });
 
   it("tests tools, reads config schema and steps", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     await ctx.call("PUT", "/tools/greet?scope=user", { value: { command: "echo", args: ["hi {{name}}"] } });
     const run = await ctx.call("POST", "/tools/greet/test", { args: { name: "bob" } });
     expect(run.data).toMatchObject({ ok: true, exitCode: 0, stdout: "hi bob\n" });
@@ -125,7 +126,7 @@ describe("registry api", () => {
   });
 
   it("manages keys without returning values", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     expect((await ctx.call("PUT", "/keys/ARISE_TEST_KEY", { value: "supersecretvalue" })).status).toBe(200);
     const list = await ctx.call("GET", "/keys");
     expect(JSON.stringify(list.data)).not.toContain("supersecretvalue");
@@ -137,7 +138,7 @@ describe("registry api", () => {
   });
 
   it("aggregates analytics, sessions and logs", async () => {
-    const ctx = setup();
+    const ctx = await setup();
     const id = ctx.engine.life.createQuest(ctx.rt.id, "q", "code-quest");
     ctx.engine.life.recordCost(id, "planner", 0.5, 10, { model: "m/a", step: "plan", sessionId: "s1" });
     ctx.engine.life.recordCost(id, "implementer", 0.25, 5, { model: "m/b", step: "implement", sessionId: "s2" });
@@ -155,48 +156,159 @@ describe("registry api", () => {
   });
 });
 
-describe("triggers", () => {
-  const trigger = (cron: string): Trigger => ({
-    id: "t",
-    description: "",
-    pipeline: "code-quest",
-    kind: "schedule",
-    cron,
-    prompt: "{{date}}",
-    enabled: true,
+describe("extensions api", () => {
+  it("lists bundled extensions with status, contributions and problems", async () => {
+    const ctx = await setup();
+    const r = await ctx.call("GET", "/extensions");
+    const list = r.data.items as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
+    const byId = Object.fromEntries(list.map((e) => [e.id, e]));
+    expect(Object.keys(byId).sort()).toEqual(["code", "github", "telegram"]);
+    expect(byId.code).toMatchObject({ source: "bundled", status: "active", steps: ["code.plan", "code.verify"] });
+    expect(byId.github).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
+    expect(byId.telegram?.status).toBe("invalid");
+    expect(byId.telegram?.problems[0]).toContain("missing env");
   });
 
-  it("fires schedules on an injected clock", async () => {
-    let now = Date.parse("2026-01-01T02:59:00Z");
-    const fired: number[] = [];
-    const st: ScheduledTrigger = { key: "r:t", repoId: "r", repoName: "r", source: "user", trigger: trigger("0 3 * * *") };
-    const s = new Scheduler({ list: () => [st], fire: async (_t, at) => void fired.push(at), now: () => now });
-    s.stop();
-    await s.tick();
-    now += 30_000;
-    expect(await s.tick()).toEqual([]);
-    now += 60_000;
-    expect(await s.tick()).toEqual(["r:t"]);
-    expect(await s.tick()).toEqual([]);
-    expect(fired).toHaveLength(1);
+  it("toggles an extension and rejects bad config", async () => {
+    const ctx = await setup();
+    const off = await ctx.call("PATCH", "/extensions/github?scope=user", { enabled: false });
+    expect(off.status).toBe(200);
+    expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("enabled: false");
+    const after = await ctx.call("GET", "/extensions/github");
+    expect(after.data).toMatchObject({ status: "disabled", enabled: false });
+    const reloadProblems = (off.data.reloadProblems as string[]).join("\n");
+    expect(reloadProblems).toContain('extension "github" is disabled');
+    const bad = await ctx.call("PUT", "/extensions/code/config?scope=user", { value: { plan: { mode: "wild" } } });
+    expect(bad.status).toBe(422);
+    const ok = await ctx.call("PUT", "/extensions/code/config?scope=user", { value: { plan: { mode: "direct" } } });
+    expect(ok.status).toBe(200);
+    expect((await ctx.call("GET", "/extensions/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
+  });
+});
+
+describe("cron api", () => {
+  const JOB = "schedule: every 2h\nenabled: false\naction: { kind: pipeline, pipeline: shell-only, repo: proj }\n";
+  const PIPE = "steps:\n  - { id: a, kind: notify, with: { text: hi } }\n";
+
+  async function withJob() {
+    const ctx = await setup();
+    mkdirSync(join(ctx.home, "bots"), { recursive: true });
+    await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: PIPE });
+    const put = await ctx.call("PUT", "/cron/tidy?scope=user", { raw: JOB });
+    expect(put.status).toBe(200);
+    return ctx;
+  }
+
+  it("lists jobs with schedule state, runs a disabled job on demand and records history", async () => {
+    const ctx = await withJob();
+    const list = (await ctx.call("GET", "/cron")).data.items as {
+      key: string;
+      enabled: boolean;
+      schedule: string;
+      nextRunAt: number | null;
+      lastRun: unknown;
+    }[];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ key: "tidy", enabled: false, schedule: "every 2h", nextRunAt: null, lastRun: null });
+    const run = await ctx.call("POST", "/cron/tidy/run");
+    expect(run.status).toBe(200);
+    expect(run.data.run).toMatchObject({ trigger: "manual", status: "success" });
+    await ctx.rt.dispatcher.idle();
+    expect(ctx.engine.store.quests().map((q) => q.pipeline)).toEqual(["shell-only"]);
+    const history = (await ctx.call("GET", "/cron/tidy/runs")).data.runs as { trigger: string; status: string; detail: string }[];
+    expect(history).toHaveLength(1);
+    expect(history[0]?.detail).toContain("started on proj");
+    const enable = await ctx.call("PATCH", "/cron/tidy?scope=user", { enabled: true });
+    expect(enable.status).toBe(200);
+    const after = (await ctx.call("GET", "/cron")).data.items as { enabled: boolean; nextRunAt: number | null }[];
+    expect(after[0]?.enabled).toBe(true);
+    expect((await ctx.call("POST", "/cron/ghost/run")).status).toBe(404);
   });
 
-  it("starts quests from matching webhook triggers and lists schedules", async () => {
-    const ctx = setup();
-    writeFileSync(join(ctx.repo, ".arise", "config.yaml"), "");
-    mkdirSync(join(ctx.repo, ".arise", "triggers"), { recursive: true });
-    writeFileSync(
-      join(ctx.repo, ".arise", "triggers", "on-issue.yaml"),
-      "pipeline: code-quest\nkind: webhook\nevent: { name: issues, action: opened }\nprompt: 'Fix {{title}} #{{number}}'\n",
-    );
-    writeFileSync(join(ctx.repo, ".arise", "triggers", "nightly.yaml"), "pipeline: code-quest\nkind: schedule\ncron: '0 3 * * *'\n");
+  it("records failures and lists project jobs under their repo", async () => {
+    const ctx = await setup();
+    mkdirSync(join(ctx.repo, ".arise", "cron"), { recursive: true });
+    writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "action: { kind: probe, probe: custom.none }\n");
     ctx.engine.reloadAll();
-    const raw = JSON.stringify({ action: "opened", repository: { full_name: "o/proj" }, issue: { number: 7, title: "crash" } });
-    const deps = { engine: ctx.engine, secret: "s", triggerLabel: "x", resolveLocalPath: () => ctx.repo };
-    const r = await handleWebhook(deps, { event: "issues", delivery: "d1", signature: await sign("s", raw) }, raw);
-    expect(r.body).toStartWith("triggered ");
-    expect(ctx.engine.store.quests().map((q) => q.prompt)).toContain("Fix crash #7");
-    const sched = await ctx.call("GET", "/schedules");
-    expect(sched.data).toMatchObject([{ triggerId: "nightly", source: "project", cron: "0 3 * * *" }]);
+    const list = (await ctx.call("GET", "/cron")).data.items as { key: string; repoName: string | null; problems: string[] }[];
+    expect(list[0]).toMatchObject({ key: `${ctx.rt.id}:broken`, repoName: "proj" });
+    expect(list[0]?.problems.join("\n")).toContain('unknown probe "custom.none"');
+    const run = await ctx.call("POST", `/cron/${encodeURIComponent(`${ctx.rt.id}:broken`)}/run`);
+    expect(run.data.run).toMatchObject({ status: "fail" });
+  });
+});
+
+describe("webhooks api and router", () => {
+  const HOOK = [
+    "secret: ARISE_TEST_HOOK_SECRET",
+    "verify: { kind: hmac-sha256, header: x-sig, prefix: 'sha256=' }",
+    "deliveryHeader: x-id",
+    "filter: { 'payload.kind': build }",
+    "actions:",
+    "  - emit: custom.built",
+    "    payloadMap: { build: payload.build.number, branch: payload.ref }",
+    "    key: 'build-{{payload.build.number}}'",
+    "  - cron: tidy",
+    "    filter: { 'payload.build.ok': true }",
+  ].join("\n");
+
+  async function withHook() {
+    process.env.ARISE_TEST_HOOK_SECRET = "s3cret";
+    const ctx = await setup();
+    await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: "steps:\n  - { id: a, kind: notify }\n" });
+    await ctx.call("PUT", "/cron/tidy?scope=user", { raw: "action: { kind: pipeline, pipeline: shell-only, repo: proj }\n" });
+    const put = await ctx.call("PUT", "/webhooks/ci?scope=user", { raw: HOOK });
+    expect(put.status).toBe(200);
+    const send = async (payload: unknown, id: string, signed = true) => {
+      const raw = JSON.stringify(payload);
+      const headers: Record<string, string> = { "content-type": "application/json", "x-id": id };
+      if (signed) headers["x-sig"] = hmacHeader("s3cret", raw, "sha256=");
+      return ctx.app.request("/hooks/ci", { method: "POST", headers, body: raw });
+    };
+    return { ...ctx, send };
+  }
+
+  it("rejects missing or wrong signatures and unknown hooks", async () => {
+    const ctx = await withHook();
+    expect((await ctx.send({ kind: "build" }, "1", false)).status).toBe(401);
+    const bad = await ctx.app.request("/hooks/ci", { method: "POST", headers: { "x-sig": "sha256=00", "x-id": "2" }, body: "{}" });
+    expect(bad.status).toBe(401);
+    expect((await ctx.app.request("/hooks/nope", { method: "POST", body: "{}" })).status).toBe(404);
+    const deliveries = (await ctx.call("GET", "/webhooks/ci/deliveries")).data.deliveries as { status: string }[];
+    expect(deliveries.map((d) => d.status)).toEqual(["rejected", "rejected"]);
+  });
+
+  it("filters, emits events, runs cron actions and dedupes deliveries", async () => {
+    const ctx = await withHook();
+    expect(await (await ctx.send({ kind: "other" }, "a")).text()).toBe("filtered");
+    const first = await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b");
+    expect(first.status).toBe(200);
+    expect(await first.text()).toBe("events 1, actions 1");
+    expect(ctx.engine.store.busEvents(["custom.built"], 0).map((e) => e.payload)).toEqual([{ build: 7, branch: "main" }]);
+    expect(await (await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b")).text()).toBe("duplicate");
+    const ok = await ctx.send({ kind: "build", ref: "main", build: { number: 8, ok: true } }, "c");
+    expect(await ok.text()).toBe("events 1, actions 2");
+    await ctx.engine.cron.idle();
+    expect(ctx.engine.cron.runs("tidy")[0]).toMatchObject({ trigger: "webhook", status: "success" });
+    const view = (await ctx.call("GET", "/webhooks")).data.items as {
+      id: string;
+      route: string;
+      secretSet: boolean;
+      lastDelivery: { status: string } | null;
+    }[];
+    expect(view.find((v) => v.id === "ci")).toMatchObject({
+      id: "ci",
+      route: "/hooks/ci",
+      secretSet: true,
+      lastDelivery: { status: "ok" },
+    });
+    expect(view.map((v) => v.id)).toContain("github");
+  });
+
+  it("test endpoint skips verification", async () => {
+    const ctx = await withHook();
+    const t = await ctx.call("POST", "/webhooks/ci/test", { payload: { kind: "build", ref: "dev", build: { number: 9, ok: false } } });
+    expect(t.data).toMatchObject({ ok: true, outcome: "ok", events: 1 });
+    expect((await ctx.call("POST", "/webhooks/ghost/test", { payload: {} })).status).toBe(404);
   });
 });

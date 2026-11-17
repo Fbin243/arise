@@ -7,7 +7,6 @@
   },
   "dependencies": {
     "@arise/core": "workspace:*",
-    "@octokit/rest": "^21.0.0",
     "@opencode/client": "2.3.0",
     "execa": "^9.5.0"
   },

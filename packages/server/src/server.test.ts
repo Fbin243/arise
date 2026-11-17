@@ -1,64 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { sign } from "@octokit/webhooks-methods";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  createFakeTranscript,
-  makeFakePorts,
-  type AccountsPort,
-  type FakeOptions,
-  type TranscriptPort,
-  type TranscriptSession,
-} from "@arise/core";
-import { Engine } from "./engine.js";
+import { createFakeTranscript, type TranscriptSession } from "@arise/core";
 import { ChangeBroadcaster } from "./cdc.js";
 import { ActivityHub } from "./activity.js";
-import { createApp } from "./http.js";
 import { createControl } from "./host.js";
-import { handleWebhook } from "./webhooks.js";
+import { setup } from "./test-support.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
 import { parseEnv } from "./paths.js";
-import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
-
-const fakeAccounts: AccountsPort = {
-  models: () => Promise.resolve([{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }]),
-  providers: () => Promise.resolve([{ id: "anthropic", name: "Anthropic", connected: true, methods: [] }]),
-  connectKey: () => Promise.resolve(),
-  startOauth: () => Promise.resolve({ attemptId: "a1", url: "https://x.test", instructions: "", needsCode: false }),
-  oauthStatus: () => Promise.resolve({ status: "pending" }),
-  completeOauth: () => Promise.resolve(),
-};
-
-function setup(opts: FakeOptions = {}, transcript?: TranscriptPort) {
-  const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
-  const repo = join(dir, "proj");
-  mkdirSync(join(repo, ".arise"), { recursive: true });
-  writeFileSync(join(repo, ".arise", "config.yaml"), "verify:\n  commands:\n    - name: t\n      run: echo ok\n");
-  const fake = makeFakePorts(opts);
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP") });
-  const rt = engine.registerRepo(repo);
-  const cdc = new ChangeBroadcaster(engine.store);
-  const webhook = {
-    engine,
-    secret: "s3cret",
-    triggerLabel: "agent:ready",
-    resolveLocalPath: (f: string) => (f === "o/proj" ? repo : undefined),
-  };
-  const app = createApp({
-    engine,
-    accounts: createAccountsHost(fakeAccounts, new ModelOverrides(join(dir, "models.json")), () => ({
-      planner: { role: "planner", model: "anthropic/claude-opus-5-5" },
-    })),
-    cdc,
-    activity: new ActivityHub(),
-    allowedOrigins: defaultOrigins(7777),
-    stopFile: join(dir, "STOP"),
-    webhook,
-    ...(transcript === undefined ? {} : { transcript }),
-  });
-  return { engine, rt, repo, app, webhook, fake, dir };
-}
 
 describe("origin", () => {
   it("allows missing and listed origins only", () => {
@@ -92,19 +40,26 @@ describe("api", () => {
     expect(r.status).toBe(403);
   });
 
-  it("creates a quest, runs it and exposes detail", async () => {
+  it("creates a quest, parks it on the approval step and exposes detail", async () => {
     const { app, rt, engine } = setup();
     const r = await app.request("/api/quests", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ repo: rt.name, prompt: "add feature" }),
+      body: JSON.stringify({ repo: rt.name, prompt: "add feature", facts: { "note.mode": "x" } }),
     });
     expect(r.status).toBe(200);
     const { id } = (await r.json()) as { id: string };
     await rt.dispatcher.idle();
-    const waiting = (await (await app.request(`/api/quests/${id}`)).json()) as { status: string; planText: string };
-    expect(waiting.status).toBe("awaiting_plan");
-    expect(waiting.planText).toContain("planner done");
+    const waiting = (await (await app.request(`/api/quests/${id}`)).json()) as {
+      status: string;
+      lane: string;
+      facts: Record<string, unknown>;
+      steps: { id: string; status: string }[];
+    };
+    expect(waiting.status).toBe("awaiting_approval");
+    expect(waiting.lane).toBe("needs_you");
+    expect(waiting.facts).toEqual({ "note.mode": "x" });
+    expect(waiting.steps.map((s) => s.status)).toEqual(["success", "wait", "pending"]);
     const bad = await app.request(`/api/quests/${id}/answer`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -114,11 +69,31 @@ describe("api", () => {
     expect((await app.request(`/api/quests/${id}/approve`, { method: "POST" })).status).toBe(200);
     await rt.dispatcher.idle();
     const detail = (await (await app.request(`/api/quests/${id}`)).json()) as { stage: string; events: unknown[]; lane: string };
-    expect(detail.stage).toBe("ci_wait");
+    expect(detail.stage).toBe("done");
+    expect(detail.lane).toBe("cleared");
     expect(detail.events.length).toBeGreaterThan(3);
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
-    expect(engine.view(engine.store.mustQuest(id)).lane).toBe("in_review");
+    expect(engine.view(engine.store.mustQuest(id)).lane).toBe("cleared");
+  });
+
+  it("steering a quest emits a steer event", async () => {
+    const { app, rt, engine } = setup();
+    const { id } = (await (
+      await app.request("/api/quests", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ repo: rt.name, prompt: "x" }),
+      })
+    ).json()) as { id: string };
+    await rt.dispatcher.idle();
+    const r = await app.request(`/api/quests/${id}/steer`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "left" }),
+    });
+    expect(r.status).toBe(200);
+    expect(engine.store.recentEvents(5)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "left" } });
   });
 
   it("stop writes STOP file and resume removes it", async () => {
@@ -148,9 +123,9 @@ describe("transcript api", () => {
   it("returns sessions from the port using the stored session ids", async () => {
     const fake = createFakeTranscript([session]);
     const ctx = setup({}, fake.port);
-    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     ctx.engine.life.setWorkspace(id, "/wt/x", "run-1");
-    ctx.engine.life.setPlanSession(id, "plan-1");
+    ctx.engine.store.setFact(id, "session.plan", "plan-1");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ sessions: [session] });
@@ -160,7 +135,7 @@ describe("transcript api", () => {
   it("omits missing session ids", async () => {
     const fake = createFakeTranscript();
     const ctx = setup({}, fake.port);
-    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(await r.json()).toEqual({ sessions: [] });
     expect(fake.calls[0]?.known).toEqual([]);
@@ -173,7 +148,7 @@ describe("transcript api", () => {
 
   it("returns 503 when no port is configured", async () => {
     const ctx = setup();
-    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: "transcript unavailable" });
@@ -181,7 +156,7 @@ describe("transcript api", () => {
 
   it("returns 502 when the port fails", async () => {
     const ctx = setup({}, { transcript: () => Promise.reject(new Error("host down")) });
-    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(r.status).toBe(502);
     expect(await r.json()).toEqual({ error: "host down" });
@@ -203,7 +178,7 @@ describe("worktree switching", () => {
     });
 
   function questOn(ctx: ReturnType<typeof setup>, dir: string, session?: string) {
-    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     ctx.engine.life.setWorkspace(id, dir, session);
     return id;
   }
@@ -259,10 +234,10 @@ describe("worktree switching", () => {
     }
   });
 
-  it("refuses quests that already have a PR", async () => {
+  it("refuses quests that already pushed", async () => {
     const ctx = setup({ worktrees: WT });
     const id = questOn(ctx, "/wt/proj/arise_one");
-    ctx.engine.life.recordPr(id, { ...ctx.fake.pr, ciState: "none", approved: false });
+    ctx.engine.life.markPushed(id);
     expect((await post(ctx.app, id, { target: "arise_three", confirm: true })).status).toBe(422);
   });
 
@@ -323,47 +298,6 @@ describe("worktree switching", () => {
     expect(done.needsConfirm).toBe(false);
     expect(done.text).toContain("/wt/proj/arise_three");
     await expect(control.worktrees("zzzzzzzz")).rejects.toThrow("unknown quest");
-  });
-});
-
-describe("webhooks", () => {
-  it("rejects bad signatures", async () => {
-    const { webhook } = setup();
-    const r = await handleWebhook(webhook, { event: "ping", delivery: "d1", signature: "sha256=bad" }, "{}");
-    expect(r.status).toBe(401);
-  });
-
-  it("dedupes deliveries", async () => {
-    const { webhook } = setup();
-    const raw = JSON.stringify({ repository: { full_name: "o/proj" } });
-    const signature = await sign("s3cret", raw);
-    const first = await handleWebhook(webhook, { event: "ping", delivery: "d2", signature }, raw);
-    const second = await handleWebhook(webhook, { event: "ping", delivery: "d2", signature }, raw);
-    expect(first.body).toBe("ignored");
-    expect(second.body).toBe("duplicate");
-  });
-
-  it("starts a quest when the trigger label is applied", async () => {
-    const { webhook, engine, rt } = setup();
-    const raw = JSON.stringify({
-      action: "labeled",
-      label: { name: "agent:ready" },
-      repository: { full_name: "o/proj" },
-      issue: { number: 4, title: "Fix thing", body: "details" },
-    });
-    const signature = await sign("s3cret", raw);
-    const r = await handleWebhook(webhook, { event: "issues", delivery: "d3", signature }, raw);
-    expect(r.status).toBe(200);
-    await rt.dispatcher.idle();
-    expect(engine.list()).toHaveLength(1);
-    expect(engine.list()[0]!.title).toBe("Fix thing");
-  });
-
-  it("ignores unregistered repos", async () => {
-    const { webhook } = setup();
-    const raw = JSON.stringify({ repository: { full_name: "x/y" } });
-    const signature = await sign("s3cret", raw);
-    expect((await handleWebhook(webhook, { event: "issues", delivery: "d4", signature }, raw)).status).toBe(202);
   });
 });
 

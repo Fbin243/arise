@@ -21,7 +21,10 @@ export function NewQuest() {
   const [planMode, setPlanMode] = useState("auto");
   const start = useMutation({
     mutationFn: () =>
-      api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, planMode, pipeline === "" ? undefined : pipeline),
+      api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, {
+        ...(pipeline === "" ? {} : { pipeline }),
+        ...(planMode === "auto" ? {} : { facts: { "plan.mode": planMode } }),
+      }),
     onSuccess: () => {
       setPrompt("");
       void qc.invalidateQueries();

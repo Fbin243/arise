@@ -1,86 +1,47 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { makeFakePorts, type FakeOptions } from "@arise/core";
-import { Engine } from "./engine.js";
-import { ActivityHub } from "./activity.js";
 import { createControl } from "./host.js";
-import { createApp } from "./http.js";
-import { defaultOrigins } from "./origin.js";
+import { ActivityHub } from "./activity.js";
+import { setup as baseSetup } from "./test-support.js";
 
-function setup(opts: FakeOptions = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "arise-resume-"));
-  const repo = join(dir, "proj");
-  mkdirSync(join(repo, ".arise"), { recursive: true });
-  writeFileSync(join(repo, ".arise", "config.yaml"), "verify:\n  commands:\n    - name: t\n      run: echo ok\n");
-  const fake = makeFakePorts(opts);
-  const stopFile = join(dir, "STOP");
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile });
-  const rt = engine.registerRepo(repo);
-  const activity = new ActivityHub();
-  const control = createControl(engine, stopFile, activity);
-  const app = createApp({
-    engine,
-    accounts: {
-      models: () => Promise.resolve({ agents: [], settings: [], models: [] }),
-    } as never,
-    cdc: { subscribe: () => () => undefined, tick: () => undefined } as never,
-    activity,
-    allowedOrigins: defaultOrigins(7777),
-    stopFile,
-  });
-  return { engine, rt, fake, control, app };
+const RESUMABLE = [
+  "id: resumable",
+  "steps:",
+  "  - { id: build, kind: agent, bot: worker, prompt: build, resume: true }",
+  "  - { id: check, kind: shell, needs: [build], with: { run: check } }",
+].join("\n");
+
+function setup(opts: Parameters<typeof baseSetup>[0] = {}) {
+  const ctx = baseSetup(opts, undefined, { "pipelines/resumable.yaml": RESUMABLE });
+  ctx.engine.reloadAll();
+  const control = createControl(ctx.engine, `${ctx.dir}/STOP`, new ActivityHub());
+  return { ...ctx, control };
 }
 
 async function blockedQuest() {
-  const ctx = setup({ commitCounts: [0] });
-  const id = await ctx.engine.quest(ctx.rt.name, "add feature", "direct");
+  const ctx = setup({ shellResults: [false, true] });
+  const id = await ctx.engine.quest(ctx.rt.name, "add feature", { pipeline: "resumable" });
   await ctx.rt.dispatcher.idle();
   expect(ctx.engine.store.mustQuest(id).needs_human).toBe(1);
   return { ...ctx, id };
 }
 
 describe("engine.reply", () => {
-  it("answers questions while the plan is asking", async () => {
-    const ctx = setup({ plannerReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite"] });
-    const id = await ctx.engine.quest(ctx.rt.name, "build it", "grill");
-    await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.mustQuest(id).plan_state).toBe("asking");
-    await ctx.engine.reply(id.slice(0, 8), "sqlite");
-    expect(ctx.engine.store.mustQuest(id).plan_state).not.toBe("asking");
-    expect(ctx.engine.store.mustQuest(id).needs_human).toBe(0);
-  });
-
-  it("sends feedback while the plan awaits approval", async () => {
-    const ctx = setup();
-    const id = await ctx.engine.quest(ctx.rt.name, "build it", "grill");
-    await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.mustQuest(id).plan_state).toBe("approval");
-    await ctx.engine.reply(id.slice(0, 8), "make it smaller");
-    await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.mustQuest(id).plan_text).toBeTruthy();
-    expect(ctx.fake.prompts.some((p) => p.agent === "planner" && p.prompt.includes("make it smaller"))).toBe(true);
-  });
-
   it("resumes a blocked quest with the guidance", async () => {
     const { engine, rt, fake, id } = await blockedQuest();
     await engine.reply(id.slice(0, 8), "write src/index.ts");
     await rt.dispatcher.idle();
     expect(fake.prompts.filter((p) => p.prompt === "User guidance: write src/index.ts")).toHaveLength(1);
     expect(engine.store.mustQuest(id).needs_human).toBe(0);
-    expect(engine.store.mustQuest(id).stage).toBe("ci_wait");
-    expect(engine.store.pr(id)).toBeDefined();
+    expect(engine.store.mustQuest(id).completed).toBe(1);
   });
 
-  it("steers a running quest that is not blocked", async () => {
+  it("steers a quest that is not blocked by emitting an event", async () => {
     const ctx = setup();
-    const id = await ctx.engine.quest(ctx.rt.name, "build it", "direct");
+    const id = await ctx.engine.quest(ctx.rt.name, "build it");
     await ctx.rt.dispatcher.idle();
     expect(ctx.engine.store.mustQuest(id).needs_human).toBe(0);
     await ctx.engine.reply(id.slice(0, 8), "also add docs");
-    expect(ctx.fake.prompts.some((p) => p.prompt.includes("also add docs"))).toBe(true);
-    expect(ctx.fake.prompts.some((p) => p.prompt.startsWith("User guidance:"))).toBe(false);
+    expect(ctx.engine.store.recentEvents(1)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "also add docs" } });
   });
 
   it("steer resumes a blocked quest", async () => {
@@ -99,7 +60,16 @@ describe("engine.reply", () => {
 describe("engine.approve", () => {
   it("explains when there is nothing to approve", async () => {
     const { engine, id } = await blockedQuest();
-    await expect(engine.approve(id)).rejects.toThrow("reply with guidance or retry");
+    await expect(engine.approve(id)).rejects.toThrow("nothing is waiting for that");
+  });
+
+  it("approves an approval step", async () => {
+    const ctx = setup();
+    const id = await ctx.engine.quest(ctx.rt.name, "build it");
+    await ctx.rt.dispatcher.idle();
+    await ctx.engine.approve(id);
+    await ctx.rt.dispatcher.idle();
+    expect(ctx.engine.store.mustQuest(id).completed).toBe(1);
   });
 });
 
@@ -116,10 +86,12 @@ describe("control.quest", () => {
     expect(engine.list()).toHaveLength(1);
   });
 
-  it("uses the named repo", async () => {
+  it("passes pipeline and facts through", async () => {
     const { control, engine } = setup();
-    await control.quest("x", { repo: "proj" });
-    expect(engine.list()).toHaveLength(1);
+    await control.quest("x", { repo: "proj", pipeline: "resumable", facts: { "note.a": 1 } });
+    const [q] = engine.list();
+    expect(q?.facts).toEqual({ "note.a": 1 });
+    expect(engine.store.mustQuest(q?.id ?? "").pipeline).toBe("resumable");
   });
 });
 
@@ -136,14 +108,7 @@ describe("http resume", () => {
     expect(engine.store.mustQuest(id).needs_human).toBe(0);
   });
 
-  it("POST /quests/:id/steer resumes a blocked quest", async () => {
-    const { app, rt, fake, id } = await blockedQuest();
-    expect((await post(app, `/api/quests/${id}/steer`, { text: "go" })).status).toBe(200);
-    await rt.dispatcher.idle();
-    expect(fake.prompts.some((p) => p.prompt === "User guidance: go")).toBe(true);
-  });
-
-  it("approve on a blocked quest without a PR is a client-visible error", async () => {
+  it("approve on a blocked quest is a client-visible error", async () => {
     const { app, id } = await blockedQuest();
     expect((await post(app, `/api/quests/${id}/approve`, {})).status).toBeGreaterThanOrEqual(400);
   });

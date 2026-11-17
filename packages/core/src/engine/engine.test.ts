@@ -1,6 +1,3 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
 import { makeFakePorts } from "../fakes.js";
@@ -9,11 +6,10 @@ import { Pipeline, ancestorsOf, dependentsOf } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store.js";
+import { BOTS, tree } from "../test-support.js";
 
 function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}) {
-  const home = mkdtempSync(join(tmpdir(), "arise-eng-"));
-  mkdirSync(join(home, "pipelines"));
-  writeFileSync(join(home, "pipelines", `${pipeline}.yaml`), yaml);
+  const home = tree({ ...BOTS, [`pipelines/${pipeline}.yaml`]: yaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);
@@ -28,8 +24,7 @@ function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakeP
     inFlight--;
     return run(a);
   };
-  const config = parseConfig("plan:\n  mode: direct\n");
-  const engine = new Pipeline({ store, life, ports: fake.ports, config, stopFileExists: () => false, registries });
+  const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
   const questId = life.createQuest(store.addRepo("/repo", "repo"), "do it", pipeline);
   const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
   return { store, life, fake, engine, questId, status, peak: () => peak };
@@ -41,25 +36,24 @@ describe("dag engine", () => {
       "fan",
       [
         "steps:",
-        "  - { id: a, kind: agent, bot: researcher, prompt: look }",
-        "  - { id: b, kind: agent, bot: reviewer, prompt: judge }",
-        "  - { id: c, kind: agent, bot: implementer, needs: [a, b], prompt: 'build {{title}}' }",
+        "  - { id: a, kind: agent, bot: scout, prompt: look }",
+        "  - { id: b, kind: agent, bot: judge, prompt: judge }",
+        "  - { id: c, kind: agent, bot: worker, needs: [a, b], prompt: 'build {{title}}' }",
       ].join("\n"),
     );
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ a: "success", b: "success", c: "success" });
     expect(ctx.peak()).toBe(2);
-    expect(ctx.fake.prompts.at(-1)).toEqual({ agent: "implementer", prompt: "build do it" });
+    expect(ctx.fake.prompts.at(-1)).toEqual({ agent: "worker", prompt: "build do it" });
+    const q = ctx.store.mustQuest(ctx.questId);
+    expect(q.completed).toBe(1);
+    expect(q.stage).toBe("done");
   });
 
   it("never runs worktree-write steps together", async () => {
     const ctx = setup(
       "writers",
-      [
-        "steps:",
-        "  - { id: a, kind: agent, bot: implementer, prompt: one }",
-        "  - { id: b, kind: agent, bot: ci-fixer, prompt: two }",
-      ].join("\n"),
+      ["steps:", "  - { id: a, kind: agent, bot: worker, prompt: one }", "  - { id: b, kind: agent, bot: second, prompt: two }"].join("\n"),
     );
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ a: "success", b: "success" });
@@ -71,14 +65,15 @@ describe("dag engine", () => {
       "loop",
       [
         "steps:",
-        "  - { id: build, kind: agent, bot: implementer, prompt: build }",
+        "  - { id: build, kind: agent, bot: worker, prompt: build }",
         "  - id: check",
-        "    kind: verify",
+        "    kind: shell",
         "    needs: [build]",
+        "    with: { run: 'check {{branch}}' }",
         "    on: { fail: { goto: build, prompt: 'fix {{detail}}' } }",
         "  - { id: lint, kind: shell, needs: [check], with: { run: 'lint {{branch}}' } }",
       ].join("\n"),
-      { verifyResults: [false, true, false] },
+      { shellResults: [false, true, false] },
     );
     await ctx.engine.run(ctx.questId);
     expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["build", "fix tests failed"]);
@@ -97,30 +92,20 @@ describe("dag engine", () => {
     );
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ gate: "wait", tell: "pending" });
-    expect(ctx.engine.awaitingApproval(ctx.questId)).toBe(true);
     await ctx.engine.advance(ctx.questId);
     expect(ctx.status().gate).toBe("wait");
-    await ctx.engine.approveMerge(ctx.questId);
+    expect(await ctx.engine.signal(ctx.questId, { kind: "answer", text: "x" })).toMatchObject({ ok: false });
+    expect(await ctx.engine.signal(ctx.questId, { kind: "approve" })).toEqual({ ok: true, rerun: false });
     expect(ctx.status()).toEqual({ gate: "success", tell: "success" });
     expect(ctx.fake.notes.map((n) => n.text)).toEqual(["ship do it?", "done"]);
+    expect(ctx.store.mustQuest(ctx.questId).completed).toBe(1);
   });
 
-  it("advances legacy quests that opened a PR before step tracking", async () => {
-    const ctx = setup("noop", "steps:\n  - { id: a, kind: notify }\n");
-    const store = ctx.store;
-    const questId = ctx.life.createQuest(store.mustQuest(ctx.questId).repo_id, "legacy");
-    ctx.life.setWorkspace(questId, "/tmp/fake-worktree");
-    ctx.life.recordVerify(questId, true, "ok");
-    ctx.life.recordPr(questId, { ...ctx.fake.pr, ciState: "pending" });
-    ctx.fake.pr.ciState = "success";
-    await ctx.engine.advance(questId);
-    expect(store.mustQuest(questId).needs_human_reason).toBe(null);
-    expect(store.mustQuest(questId).merged).toBe(1);
-    expect(Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]))).toMatchObject({
-      plan: "success",
-      ci: "success",
-      merge: "success",
-    });
+  it("renders facts into templates", async () => {
+    const ctx = setup("facts", "steps:\n  - { id: a, kind: agent, bot: scout, prompt: 'see {{note.text}} {{missing.fact|title}}' }\n");
+    ctx.store.setFact(ctx.questId, "note.text", "hello");
+    await ctx.engine.run(ctx.questId);
+    expect(ctx.fake.prompts[0]?.prompt).toBe("see hello do it");
   });
 
   it("computes ancestors and dependents", () => {
@@ -130,14 +115,14 @@ describe("dag engine", () => {
       enabled: true,
       steps: ["a", "b", "c", "d"].map((id, i) => ({
         id,
-        kind: "notify" as const,
+        kind: "notify",
         needs: i === 0 ? [] : [["a", "b", "c", "d"][i - 1] ?? ""],
         prompt: "",
         resume: false,
         skills: [],
         tools: [],
         mcps: [],
-        watchers: [],
+        react: [],
         with: {},
         on: {},
       })),

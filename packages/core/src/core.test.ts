@@ -3,13 +3,10 @@ import {
   Lifecycle,
   Store,
   checkBudget,
-  decideMerge,
+  deriveDisplay,
   deriveStatus,
-  expandAnswers,
   formatWorktreeList,
-  laneOf,
   parseConfig,
-  parseQuestions,
   parseWorktreeList,
   planWorktreeSwitch,
   resolveWorktree,
@@ -18,41 +15,24 @@ import {
   type WorktreeSwitchInput,
 } from "./index.js";
 
-const base = { terminated: false, merged: false, needsHuman: false, activity: "active" as const };
+const base = { terminated: false, completed: false, needsHuman: false, activity: "active" as const };
 
-describe("deriveStatus", () => {
-  it("merged wins", () => expect(deriveStatus({ ...base, merged: true, needsHuman: true })).toBe("cleared"));
-  it("needs human over pr state", () => {
-    const s = deriveStatus({
-      ...base,
-      needsHuman: true,
-      pr: { draft: false, ciState: "failure", changesRequested: false, conflict: false, approved: false, reviewPending: false },
-    });
-    expect(s).toBe("needs_input");
-    expect(laneOf(s)).toBe("needs_you");
+describe("deriveDisplay", () => {
+  it("completed wins", () => expect(deriveStatus({ ...base, completed: true, needsHuman: true })).toBe("cleared"));
+  it("needs human over an extension hint", () => {
+    const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "ci_failed", lane: "waiting" } });
+    expect(d).toEqual({ status: "needs_input", lane: "needs_you" });
   });
-  it("mergeable when green and approved", () => {
-    const s = deriveStatus({
-      ...base,
-      pr: { draft: false, ciState: "success", changesRequested: false, conflict: false, approved: true, reviewPending: false },
-    });
-    expect(laneOf(s)).toBe("ready_to_merge");
+  it("a needs_you hint wins over needs_input", () => {
+    const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "awaiting_plan", lane: "needs_you" } });
+    expect(d).toEqual({ status: "awaiting_plan", lane: "needs_you" });
   });
-  it("working without pr", () => expect(deriveStatus(base)).toBe("working"));
-});
-
-describe("decideMerge", () => {
-  const cfg = parseConfig("").merge;
-  const ok = { ciGreen: true, reviewApproved: true, verifyPassed: true, changedFiles: [{ path: "src/a.ts", additions: 10, deletions: 2 }] };
-  it("allows clean change", () => expect(decideMerge(ok, cfg).allow).toBe(true));
-  it("blocks protected path", () => {
-    const d = decideMerge({ ...ok, changedFiles: [{ path: ".github/workflows/x.yml", additions: 1, deletions: 0 }] }, cfg);
-    expect(d.allow).toBe(false);
+  it("uses the hint status and lane when nothing blocks", () => {
+    expect(deriveDisplay({ ...base, hint: { status: "mergeable", lane: "ready" } })).toEqual({ status: "mergeable", lane: "ready" });
   });
-  it("blocks big diff", () => {
-    const d = decideMerge({ ...ok, changedFiles: [{ path: "a.ts", additions: 500, deletions: 0 }] }, cfg);
-    expect(d.allow).toBe(false);
-  });
+  it("waiting steps show a waiting lane", () =>
+    expect(deriveDisplay({ ...base, waiting: true })).toEqual({ status: "waiting", lane: "waiting" }));
+  it("working without hints", () => expect(deriveStatus(base)).toBe("working"));
 });
 
 describe("checkBudget", () => {
@@ -63,64 +43,25 @@ describe("checkBudget", () => {
   it("daily cap", () => expect(checkBudget({ ...s, dayCostUsd: 20 }, l).ok).toBe(false));
 });
 
-const QUESTIONS = [
-  "1. Which storage?",
-  "A) sqlite",
-  "B) postgres",
-  "Recommended: A",
-  "2. Add a cache layer",
-  "A) yes",
-  "B) no",
-  "Recommended: B",
-].join("\n");
-
-describe("grill questions", () => {
-  it("parses numbered questions with lettered options and a recommendation", () => {
-    const qs = parseQuestions(QUESTIONS);
-    expect(qs).toHaveLength(2);
-    expect(qs[0]).toEqual({
-      number: 1,
-      text: "Which storage?",
-      options: [
-        { key: "A", label: "sqlite" },
-        { key: "B", label: "postgres" },
-      ],
-      recommended: "A",
-    });
-    expect(qs[1]?.recommended).toBe("B");
-  });
-
-  it("expands shorthand selections and custom answers", () => {
-    const out = expandAnswers(parseQuestions(QUESTIONS), "1B; 2: only for reads");
-    expect(out).toBe("1. Which storage? -> postgres\n2. Add a cache layer -> only for reads");
-  });
-
-  it("falls back to the recommendation for unanswered questions", () => {
-    expect(expandAnswers(parseQuestions(QUESTIONS), "1A")).toBe("1. Which storage? -> sqlite\n2. Add a cache layer -> no");
-  });
-
-  it("leaves free text untouched", () => {
-    expect(expandAnswers(parseQuestions(QUESTIONS), "yes all")).toBe("yes all");
-  });
-});
-
 describe("lifecycle.switchWorktree", () => {
   it("repoints the quest, clears sessions and records an event", () => {
     const store = new Store();
     const life = new Lifecycle(store);
-    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it");
+    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it", "p");
     life.setWorkspace(id, "/wt/old", "s1");
-    life.setPlanSession(id, "p1");
+    store.setFact(id, "session.plan", "p1");
+    store.setFact(id, "pr.number", 4);
     life.switchWorktree(id, "/wt/new", "arise/other");
     const q = store.mustQuest(id);
-    expect(q).toMatchObject({ worktree: "/wt/new", branch: "arise/other", session_id: null, plan_session_id: null });
+    expect(q).toMatchObject({ worktree: "/wt/new", branch: "arise/other", session_id: null });
+    expect(store.facts(id)).toEqual({ "pr.number": 4 });
     expect(store.events(id).at(-1)).toMatchObject({ kind: "worktree_switched", detail: "/wt/old -> /wt/new" });
   });
 
   it("records none as the old worktree for a quest that never started", () => {
     const store = new Store();
     const life = new Lifecycle(store);
-    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it");
+    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it", "p");
     life.switchWorktree(id, "/wt/new", "arise/other");
     expect(store.events(id).at(-1)?.detail).toBe("none -> /wt/new");
   });
@@ -136,8 +77,7 @@ const WT: WorktreeEntry[] = [
 
 function input(over: Partial<WorktreeSwitchInput> = {}): WorktreeSwitchInput {
   return {
-    quest: { worktree: "/wt/repo/arise_fix-bug", terminated: 0, merged: 0, pushed: 0, activity: "idle" },
-    hasPr: false,
+    quest: { worktree: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, pushed: 0, activity: "idle" },
     worktrees: WT,
     target: "arise_add-power",
     baseBranch: "main",
@@ -187,24 +127,23 @@ describe("planWorktreeSwitch", () => {
     });
   });
   it("switches a quest that has no worktree yet", () => {
-    const quest = { worktree: null, terminated: 0, merged: 0, pushed: 0, activity: "idle" };
+    const quest = { worktree: null, terminated: 0, completed: 0, pushed: 0, activity: "idle" };
     expect(planWorktreeSwitch(input({ quest })).kind).toBe("switch");
   });
-  it("refuses terminated and merged quests even when confirmed", () => {
+  it("refuses terminated and completed quests even when confirmed", () => {
     const idleQuest = { worktree: "/wt/repo/arise_fix-bug", pushed: 0, activity: "idle" };
-    expect(refuse({ quest: { ...idleQuest, terminated: 1, merged: 0 }, confirm: true })).toEqual({
+    expect(refuse({ quest: { ...idleQuest, terminated: 1, completed: 0 }, confirm: true })).toEqual({
       kind: "refuse",
       reason: "quest is terminated",
     });
-    expect(refuse({ quest: { ...idleQuest, terminated: 0, merged: 1 }, confirm: true })).toEqual({
+    expect(refuse({ quest: { ...idleQuest, terminated: 0, completed: 1 }, confirm: true })).toEqual({
       kind: "refuse",
-      reason: "quest is already merged",
+      reason: "quest is already completed",
     });
   });
-  it("refuses pushed quests and quests with a PR even when confirmed", () => {
-    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, merged: 0, pushed: 1, activity: "idle" };
+  it("refuses pushed quests even when confirmed", () => {
+    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, pushed: 1, activity: "idle" };
     expect(refuse({ quest, confirm: true }).kind).toBe("refuse");
-    expect(refuse({ hasPr: true, confirm: true }).kind).toBe("refuse");
   });
   it("refuses unknown and ambiguous targets", () => {
     expect(refuse({ target: "nothing" })).toEqual({ kind: "refuse", reason: "no worktree matches nothing" });
@@ -224,19 +163,19 @@ describe("planWorktreeSwitch", () => {
     expect(refuse({ usedByOthers, confirm: true }).kind).toBe("refuse");
   });
   it("asks for confirmation when the quest is running", () => {
-    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, merged: 0, pushed: 0, activity: "active" };
+    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, pushed: 0, activity: "active" };
     expect(refuse({ quest })).toEqual({ kind: "confirm", reasons: ["quest is running; its agent will be stopped"] });
   });
   it("asks for confirmation when the current worktree is dirty", () => {
     expect(refuse({ dirty: true })).toEqual({ kind: "confirm", reasons: ["current worktree has uncommitted changes"] });
   });
   it("lists both reasons when running and dirty", () => {
-    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, merged: 0, pushed: 0, activity: "active" };
+    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, pushed: 0, activity: "active" };
     const plan = refuse({ quest, dirty: true });
     expect(plan.kind === "confirm" && plan.reasons).toHaveLength(2);
   });
   it("switches with abort when a running quest is confirmed", () => {
-    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, merged: 0, pushed: 0, activity: "active" };
+    const quest = { worktree: "/wt/repo/arise_fix-bug", terminated: 0, completed: 0, pushed: 0, activity: "active" };
     expect(refuse({ quest, confirm: true })).toEqual({
       kind: "switch",
       dir: "/wt/repo/arise_add-power",
@@ -272,9 +211,7 @@ describe("worktree list text", () => {
 
 describe("step derived status", () => {
   it("approval wait goes to needs_you", () => {
-    const s = deriveStatus({ ...base, approvalWait: true });
-    expect(s).toBe("awaiting_approval");
-    expect(laneOf(s)).toBe("needs_you");
+    expect(deriveDisplay({ ...base, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
   });
   it("complete pipeline without merge is cleared", () => {
     expect(deriveStatus({ ...base, stepsComplete: true })).toBe("cleared");
@@ -287,7 +224,8 @@ describe("step derived status", () => {
       { id: "a", kind: "approval" },
       { id: "b", kind: "notify" },
     ];
-    expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false });
+    expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false, waiting: false });
+    expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({ approvalWait: false, stepsComplete: false, waiting: true });
     expect(
       stepFactsOf(defs, [
         { step_id: "a", status: "success" },
@@ -296,7 +234,8 @@ describe("step derived status", () => {
     ).toEqual({
       approvalWait: false,
       stepsComplete: true,
+      waiting: false,
     });
-    expect(stepFactsOf([], [])).toEqual({ approvalWait: false, stepsComplete: false });
+    expect(stepFactsOf([], [])).toEqual({ approvalWait: false, stepsComplete: false, waiting: false });
   });
 });

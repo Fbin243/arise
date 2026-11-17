@@ -1,0 +1,15 @@
+id: github
+description: Keep the github.* events and also start a code-quest when an issue gets the agent:ready label.
+secret: ARISE_WEBHOOK_SECRET
+verify:
+  provider: github.hooks
+parser: github.hooks
+deliveryHeader: x-github-delivery
+actions:
+  - pipeline: code-quest
+    repo: "{{repo}}"
+    prompt: "{{payload.issue.title}}\n\n{{payload.issue.body}}\n\nSource: {{payload.repository.full_name}}#{{payload.issue.number}}"
+    filter:
+      headers.x-github-event: issues
+      payload.action: labeled
+      payload.label.name: "agent:ready"

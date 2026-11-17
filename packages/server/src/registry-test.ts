@@ -2,23 +2,24 @@ import {
   type Bot,
   type Mcp,
   type PipelineDef,
-  QuestOps,
   type RegistryKind,
   type Skill,
   type Tool,
-  type Trigger,
-  type Watcher,
+  type CronJob,
+  type Webhook,
+  KindRegistry,
   bindingIds,
-  prFetcher,
+  parseSchedule,
+  nextRuns,
   renderSystem,
   resolveBinding,
+  validateCron,
   validatePipeline,
-  validateTrigger,
+  validateWebhook,
 } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
 import { probeMcp } from "./mcp-probe.js";
 import { HttpError, entriesOf, snapshot, problemsFor } from "./registry-store.js";
-import { cronProblem, nextRuns } from "./scheduler.js";
 import { runTool } from "./tool-run.js";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -43,8 +44,14 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function untilEvents(s: PipelineDef["steps"][number]): string[] {
+  const u = s.until;
+  if (u === undefined) return [];
+  return (Array.isArray(u) ? u : [u]).map((x) => x.event);
+}
+
 export function pipelineGraph(p: PipelineDef) {
-  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, watchers: s.watchers }));
+  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, waits: untilEvents(s) }));
   const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[] = [];
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
@@ -76,31 +83,6 @@ function testBot(engine: Engine, repo: RepoRuntime | undefined, bot: Bot, body: 
   }
 }
 
-async function testWatcher(engine: Engine, w: Watcher, body: Record<string, unknown>) {
-  const kind = engine.kinds.watchers.get(w.kind);
-  if (!kind) return { ok: false, error: `unknown watcher kind ${w.kind}` };
-  const optionProblems = kind.validate(w.with);
-  if (optionProblems.length > 0) return { ok: false, problems: optionProblems };
-  const questId = typeof body.questId === "string" ? body.questId : "";
-  if (questId === "") return { ok: true, kind: kind.id, description: kind.description, polled: false, note: "pass questId to poll once" };
-  const rt = engine.runtimeOf(questId);
-  const ops = new QuestOps(rt.pipeline.engineDeps, questId);
-  try {
-    const poll = await kind.poll({ ops, step: undefined, watcher: w, pr: prFetcher(ops) }, w.with);
-    return {
-      ok: true,
-      kind: kind.id,
-      polled: true,
-      fired: poll.fired,
-      failed: poll.failed ?? false,
-      detail: poll.detail,
-      events: poll.events ?? [],
-    };
-  } catch (e) {
-    return { ok: false, kind: kind.id, polled: true, error: errText(e) };
-  }
-}
-
 export async function testEntry(
   engine: Engine,
   kind: RegistryKind,
@@ -112,6 +94,7 @@ export async function testEntry(
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${kind} ${id}`);
   const problems = problemsFor(kind, id, e.path, snap.problems);
+  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
   switch (kind) {
     case "bots":
       return { ...testBot(engine, repo, e.value as Bot, body), problems };
@@ -127,19 +110,21 @@ export async function testEntry(
       } catch (err) {
         return { ok: false, tools: [], error: errText(err), problems };
       }
-    case "watchers":
-      return { ...(await testWatcher(engine, e.value as Watcher, body)), problems };
     case "pipelines": {
       const p = e.value as PipelineDef;
-      const all = validatePipeline(p, snap.registries, engine.kinds.sets());
+      const all = validatePipeline(p, snap.registries, kinds);
       return { ok: all.length === 0, problems: all, ...pipelineGraph(p) };
     }
-    case "triggers": {
-      const t = e.value as Trigger;
-      const all = validateTrigger(t, snap.registries);
-      const cron = t.cron === undefined ? null : cronProblem(t.cron, t.timezone);
-      if (cron !== null) all.push(`trigger ${t.id}: bad cron: ${cron}`);
-      return { ok: all.length === 0, problems: all, nextRuns: t.kind === "schedule" ? nextRuns(t, 5, Date.now()) : [] };
+    case "cron": {
+      const c = e.value as CronJob;
+      const all = validateCron(c, snap.registries, kinds);
+      const parsed = c.schedule === undefined ? undefined : parseSchedule(c.schedule, c.timezone);
+      return { ok: all.length === 0, problems: all, nextRuns: parsed?.ok ? nextRuns(parsed.schedule, 5, Date.now()) : [] };
+    }
+    case "webhooks": {
+      const w = e.value as Webhook;
+      const all = validateWebhook(w, snap.registries, kinds);
+      return { ok: all.length === 0, problems: all };
     }
   }
 }

@@ -11,7 +11,7 @@ describe("router", () => {
   it("parses tab and id", () => {
     expect(parseHash("#/pipelines")).toEqual({ tab: "pipelines", id: null });
     expect(parseHash("#/pipelines/code-quest")).toEqual({ tab: "pipelines", id: "code-quest" });
-    expect(parseHash("#/triggers/nightly")).toEqual({ tab: "triggers", id: "nightly" });
+    expect(parseHash("#/cron/nightly")).toEqual({ tab: "cron", id: "nightly" });
   });
 
   it("routes settings", () => {

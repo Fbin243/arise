@@ -92,3 +92,17 @@ export function setKey(home: string, name: string, value: string | null): boolea
   else process.env[name] = value;
   return found;
 }
+
+export function updateExtensionConfig(t: Target, id: string, update: (current: Record<string, unknown>) => Record<string, unknown>): void {
+  const path = configPathOf(t);
+  assertWritable(path);
+  const doc = readYamlFile(path);
+  const all =
+    typeof doc.extensions === "object" && doc.extensions !== null && !Array.isArray(doc.extensions)
+      ? (doc.extensions as Record<string, unknown>)
+      : {};
+  const cur = typeof all[id] === "object" && all[id] !== null && !Array.isArray(all[id]) ? (all[id] as Record<string, unknown>) : {};
+  const next = { ...doc, extensions: { ...all, [id]: update(cur) } };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, stringify(next));
+}

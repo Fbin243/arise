@@ -1,10 +1,9 @@
 import { basename } from "node:path";
-import type { WorktreeEntry } from "./ports.js";
+import type { WorktreeEntry } from "@arise/sdk";
 import type { QuestRow } from "./store.js";
 
 export interface WorktreeSwitchInput {
-  quest: Pick<QuestRow, "worktree" | "terminated" | "merged" | "pushed" | "activity">;
-  hasPr: boolean;
+  quest: Pick<QuestRow, "worktree" | "terminated" | "completed" | "pushed" | "activity">;
   worktrees: WorktreeEntry[];
   target: string;
   baseBranch: string;
@@ -17,22 +16,6 @@ export type WorktreeSwitchPlan =
   | { kind: "switch"; dir: string; branch: string; abort: boolean }
   | { kind: "confirm"; reasons: string[] }
   | { kind: "refuse"; reason: string };
-
-export interface WorktreeListItem {
-  dir: string;
-  branch: string | null;
-  head: string;
-  current: boolean;
-  usedBy: string | null;
-}
-
-export interface ParsedWorktreeLine {
-  index: number;
-  current: boolean;
-  name: string;
-  branch: string;
-  usedBy: string | null;
-}
 
 type Resolution = { kind: "found"; entry: WorktreeEntry } | { kind: "missing" } | { kind: "ambiguous" };
 
@@ -57,8 +40,8 @@ export function resolveWorktree(worktrees: WorktreeEntry[], target: string): Res
 
 function hardRefusal(input: WorktreeSwitchInput): string | undefined {
   if (input.quest.terminated > 0) return "quest is terminated";
-  if (input.quest.merged > 0) return "quest is already merged";
-  if (input.quest.pushed > 0 || input.hasPr) return "quest already pushed or has a PR; its branch cannot change";
+  if (input.quest.completed > 0) return "quest is already completed";
+  if (input.quest.pushed > 0) return "quest already pushed; its branch cannot change";
   return undefined;
 }
 
@@ -91,24 +74,4 @@ export function planWorktreeSwitch(input: WorktreeSwitchInput): WorktreeSwitchPl
   if (input.dirty) reasons.push("current worktree has uncommitted changes");
   if (reasons.length > 0 && !input.confirm) return { kind: "confirm", reasons };
   return { kind: "switch", dir: found.entry.dir, branch, abort: running };
-}
-
-export function formatWorktreeList(items: WorktreeListItem[]): string {
-  if (items.length === 0) return "no worktrees";
-  return items
-    .map((w, i) => {
-      const used = w.usedBy === null ? "" : ` (used by ${w.usedBy.slice(0, 8)})`;
-      return `${String(i + 1)}. ${w.current ? "*" : "-"} ${basename(w.dir)} (${w.branch ?? "detached"})${used}`;
-    })
-    .join("\n");
-}
-
-const LINE = /^(\d+)\. ([*-]) (\S+) \((\S+)\)(?: \(used by ([0-9a-f]+)\))?$/;
-
-export function parseWorktreeList(text: string): ParsedWorktreeLine[] {
-  return text.split("\n").flatMap((line) => {
-    const m = LINE.exec(line);
-    if (m === null) return [];
-    return [{ index: Number(m[1]) - 1, current: m[2] === "*", name: m[3] ?? "", branch: m[4] ?? "", usedBy: m[5] ?? null }];
-  });
 }

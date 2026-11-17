@@ -74,9 +74,9 @@ export function DagView({ graph }: { graph: Pick<PipelineTest, "nodes" | "edges"
               {n.kind}
               {n.bot ? ` · ${n.bot}` : ""}
             </text>
-            {n.watchers.length > 0 && (
+            {n.waits.length > 0 && (
               <text x={14} y={58} fill="var(--color-warn)" fontSize={10.5} fontFamily="var(--font-mono)">
-                watch: {n.watchers.join(", ")}
+                until: {n.waits.join(", ")}
               </text>
             )}
           </g>

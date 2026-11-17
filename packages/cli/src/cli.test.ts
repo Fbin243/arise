@@ -30,14 +30,10 @@ describe("client", () => {
       branch: null,
       stage: "x",
       status: "needs_input",
-      planState: "none",
-      planText: null,
-      pendingQuestions: null,
-      questions: [],
+      facts: { "pr.number": 3 },
       lane: "needs_you",
       costUsd: 1.5,
       needsHumanReason: "why",
-      pr: { number: 3, url: "u" },
     });
     expect(line).toContain("Penalty zone");
     expect(line).toContain("PR#3");

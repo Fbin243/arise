@@ -1,0 +1,46 @@
+import type { CronJob, Entry, JobSpec } from "@arise/core";
+import type { Engine } from "./engine.js";
+
+export interface CronEntry {
+  job: JobSpec;
+  source: string;
+  path: string;
+  repoName: string | null;
+  problems: string[];
+}
+
+export function cronEntries(engine: Engine): CronEntry[] {
+  const out: CronEntry[] = [];
+  const spec = (e: Entry<CronJob>, repoId: string | undefined): JobSpec => ({
+    key: repoId === undefined ? e.id : `${repoId}:${e.id}`,
+    id: e.id,
+    scheduleText: e.value.schedule,
+    timezone: e.value.timezone,
+    enabled: e.value.enabled,
+    concurrency: e.value.concurrency,
+    catchUp: e.value.catchUp,
+    action: e.value.action,
+    repoId,
+    temp: undefined,
+  });
+  const about = (e: Entry<CronJob>, problems: string[]) => problems.filter((p) => p.startsWith(`cron ${e.id}:`));
+  for (const e of engine.baseRegistries.cron.values()) {
+    out.push({ job: spec(e, undefined), source: e.source, path: e.path, repoName: null, problems: about(e, engine.baseProblems) });
+  }
+  for (const rt of engine.repos.values()) {
+    for (const e of rt.pipeline.registries.cron.values()) {
+      if (e.source === "project")
+        out.push({ job: spec(e, rt.id), source: e.source, path: e.path, repoName: rt.name, problems: about(e, rt.problems) });
+    }
+  }
+  return out;
+}
+
+export function cronJobs(engine: Engine): JobSpec[] {
+  return cronEntries(engine).map((e) => e.job);
+}
+
+export function findCron(engine: Engine, ref: string): JobSpec | undefined {
+  const jobs = [...cronJobs(engine), ...engine.cron.tempJobs()];
+  return jobs.find((j) => j.key === ref) ?? jobs.find((j) => j.id === ref);
+}

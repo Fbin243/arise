@@ -16,14 +16,10 @@ const quest = {
   branch: null,
   stage: "planning",
   status: "awaiting_plan",
-  planState: "approval",
-  planText: "the plan",
-  pendingQuestions: null,
-  questions: [],
+  facts: { "plan.state": "approval", "plan.text": "the plan" },
   lane: "needs_you",
   costUsd: 0.5,
   needsHumanReason: null,
-  pr: null,
   events: [{ kind: "plan_ready", detail: "ok", ts: 1 }],
 };
 
@@ -80,7 +76,7 @@ describe("arise mcp", () => {
     const client = await connect(calls);
     const text = textOf(await client.callTool({ name: "arise_start_quest", arguments: { prompt: "do it", repo: "r", planMode: "grill" } }));
     expect(text).toBe("quest 12345678 accepted");
-    expect(calls.at(-1)?.body).toBe(JSON.stringify({ repo: "r", prompt: "do it", planMode: "grill" }));
+    expect(calls.at(-1)?.body).toBe(JSON.stringify({ repo: "r", prompt: "do it", facts: { "plan.mode": "grill" } }));
   });
 
   it("reports unknown quests as tool errors", async () => {

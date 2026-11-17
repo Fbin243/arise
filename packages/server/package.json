@@ -11,10 +11,6 @@
   "dependencies": {
     "@arise/adapters": "workspace:*",
     "@arise/core": "workspace:*",
-    "@arise/plugin-telegram": "workspace:*",
-    "@octokit/rest": "^21.0.0",
-    "@octokit/webhooks-methods": "^5.1.0",
-    "croner": "^9.0.0",
     "hono": "^4.6.0",
     "pino": "^9.5.0",
     "yaml": "^2.6.0",

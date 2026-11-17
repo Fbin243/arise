@@ -2,7 +2,7 @@ id: release-gate
 description: Verify, ask a human to approve, then announce.
 steps:
   - id: verify
-    kind: verify
+    kind: code.verify
   - id: approve
     kind: approval
     needs: [verify]

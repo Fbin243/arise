@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { layoutDag, NODE_H, NODE_W, type DagNodeInput } from "./dag";
 
-const node = (id: string): DagNodeInput => ({ id, kind: "agent", stage: id, bot: null, watchers: [] });
+const node = (id: string): DagNodeInput => ({ id, kind: "agent", stage: id, bot: null, waits: [] });
 
 describe("layoutDag", () => {
   it("returns an empty layout for no nodes", () => {

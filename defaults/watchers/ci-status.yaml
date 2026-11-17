@@ -1,6 +1,0 @@
-id: ci-status
-kind: vcs.ci
-description: Waits until CI on the pull request head is green and nudges the CI fixer when it fails.
-intervalSec: 60
-with:
-  target: ci-fixer

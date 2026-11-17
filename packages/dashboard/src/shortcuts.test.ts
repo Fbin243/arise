@@ -65,8 +65,8 @@ describe("default bindings", () => {
   });
 
   it("apply overrides including disabling", () => {
-    const bindings = effectiveBindings({ "go.bots": "g x", help: null });
-    expect(bindings["go.bots"]).toBe("g x");
+    const bindings = effectiveBindings({ "go.bots": "g z", help: null });
+    expect(bindings["go.bots"]).toBe("g z");
     expect(bindings.help).toBeNull();
     expect(bindings["go.quests"]).toBe("g q");
   });

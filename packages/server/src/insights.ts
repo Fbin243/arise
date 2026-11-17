@@ -1,7 +1,5 @@
 import type { Engine } from "./engine.js";
 import { HttpError } from "./registry-store.js";
-import { nextRuns, type Scheduler } from "./scheduler.js";
-import { scheduledTriggers } from "./triggers.js";
 
 export const GROUPS = ["day", "bot", "model", "pipeline", "step"] as const;
 export type GroupBy = (typeof GROUPS)[number];
@@ -89,10 +87,11 @@ export function sessions(engine: Engine, q: { q?: string; questId?: string; repo
   const seen = new Set(rows.map((r) => r.sessionId));
   for (const quest of engine.store.quests()) {
     if ((repo !== null && quest.repo_id !== repo) || (questId !== null && quest.id !== questId)) continue;
-    for (const [sid, step] of [
-      [quest.session_id, null],
-      [quest.plan_session_id, "plan"],
-    ] as const) {
+    const named = Object.entries(engine.store.facts(quest.id))
+      .filter(([k, v]) => k.startsWith("session.") && typeof v === "string")
+      .map(([k, v]): [string, string | null] => [String(v), k.slice("session.".length)]);
+    const known: [string | null, string | null][] = [[quest.session_id, null], ...named];
+    for (const [sid, step] of known) {
       if (sid === null || seen.has(sid)) continue;
       seen.add(sid);
       rows.push({
@@ -122,21 +121,4 @@ export function sessions(engine: Engine, q: { q?: string; questId?: string; repo
     .filter(hit)
     .sort((a, b) => b.lastAt - a.lastAt)
     .slice(0, limit);
-}
-
-export function schedules(engine: Engine, scheduler: Scheduler | undefined, now = Date.now()) {
-  return scheduledTriggers(engine).map((st) => ({
-    key: st.key,
-    repoId: st.repoId,
-    repoName: st.repoName,
-    triggerId: st.trigger.id,
-    source: st.source,
-    pipeline: st.trigger.pipeline,
-    cron: st.trigger.cron ?? "",
-    timezone: st.trigger.timezone ?? null,
-    prompt: st.trigger.prompt,
-    enabled: st.trigger.enabled,
-    nextRuns: nextRuns(st.trigger, 5, now),
-    lastRun: scheduler?.lastRun.get(st.key) ?? null,
-  }));
 }

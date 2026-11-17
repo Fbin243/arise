@@ -34,7 +34,7 @@ export function PreviewPanel() {
           </p>
           <p className="flex gap-3 text-md">
             <span className={laneText.needs_you}>Needs you</span>
-            <span className={laneText.in_review}>In review</span>
+            <span className={laneText.waiting}>Waiting</span>
             <span className={laneText.cleared}>Cleared</span>
           </p>
         </div>

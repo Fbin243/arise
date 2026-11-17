@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import {
+  DEFAULTS_DIR,
   type Entry,
+  KindRegistry,
   type Layer,
   REGISTRY_KINDS,
   type Registries,
@@ -15,7 +17,6 @@ import {
   validateRegistries,
 } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
-import { cronProblem } from "./scheduler.js";
 
 export type Scope = "user" | "project";
 
@@ -36,9 +37,9 @@ const LABELS: Record<RegistryKind, string> = {
   skills: "skill",
   tools: "tool",
   mcps: "mcp",
-  watchers: "watcher",
   pipelines: "pipeline",
-  triggers: "trigger",
+  cron: "cron",
+  webhooks: "webhook",
 };
 
 export function isRegistryKind(v: string): v is RegistryKind {
@@ -92,7 +93,7 @@ export function targetOf(engine: Engine, scope: string | undefined, repoRef: str
 }
 
 export function layersFor(engine: Engine, repo: RepoRuntime | undefined): Layer[] {
-  return standardLayers(engine.home, repo?.path ?? null);
+  return standardLayers(engine.home, repo?.path ?? null, DEFAULTS_DIR, (repo?.set ?? engine.baseSet).layers());
 }
 
 export interface Snapshot {
@@ -103,15 +104,8 @@ export interface Snapshot {
 export function snapshot(engine: Engine, repo: RepoRuntime | undefined): Snapshot {
   const { registries, problems } = loadRegistriesUnchecked(layersFor(engine, repo));
   const merged = { ...registries, bots: applyAgentOverrides(registries.bots, repo?.config.agents ?? {}) };
-  const cron = [...merged.triggers.values()].flatMap((e) => {
-    const p = e.value.cron === undefined ? null : cronProblem(e.value.cron, e.value.timezone);
-    return p === null ? [] : [`trigger ${e.id}: bad cron: ${p}`];
-  });
-  const options = [...merged.watchers.values()].flatMap((e) => {
-    const k = engine.kinds.watchers.get(e.value.kind);
-    return k === undefined ? [] : k.validate(e.value.with).map((p) => `watcher ${e.id}: with.${p}`);
-  });
-  return { registries: merged, problems: [...problems, ...validateRegistries(merged, engine.kinds.sets()), ...cron, ...options] };
+  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
+  return { registries: merged, problems: [...problems, ...validateRegistries(merged, kinds)] };
 }
 
 export function problemsFor(kind: RegistryKind, id: string, path: string, problems: string[]): string[] {

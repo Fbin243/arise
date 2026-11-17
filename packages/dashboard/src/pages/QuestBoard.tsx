@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Quest } from "../api";
+import { prOf, type Quest } from "../api";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
 import { cardEdge, chip, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
@@ -17,6 +17,7 @@ export function Stepper({ stage }: { stage: string }) {
 
 function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () => void; active: boolean }) {
   const running = q.activity === "active";
+  const pr = prOf(q);
   const edge = active ? "border-accent border-l-accent bg-accent/6" : `border-line ${cardEdge[q.lane]} bg-panel hover:border-line-2`;
   return (
     <button
@@ -48,7 +49,7 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
       <Stepper stage={q.stage} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className={pill(q.status)}>{statusLabel(q.status)}</span>
-        {q.pr && <span className={chip}>PR #{q.pr.number}</span>}
+        {pr && <span className={chip}>PR #{pr.number}</span>}
       </div>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
     </button>

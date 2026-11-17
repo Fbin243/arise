@@ -132,15 +132,20 @@ export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registri
     skills: build("skills", layers, problems),
     tools: build("tools", layers, problems),
     mcps: build("mcps", layers, problems),
-    watchers: build("watchers", layers, problems),
     pipelines: build("pipelines", layers, problems),
-    triggers: build("triggers", layers, problems),
+    cron: build("cron", layers, problems),
+    webhooks: build("webhooks", layers, problems),
   };
   return { registries, problems };
 }
 
-export function standardLayers(home: string | null, projectDir: string | null, defaultsDir = DEFAULTS_DIR): Layer[] {
-  const layers: Layer[] = [{ dir: defaultsDir, source: "builtin" }];
+export function standardLayers(
+  home: string | null,
+  projectDir: string | null,
+  defaultsDir = DEFAULTS_DIR,
+  extensionLayers: Layer[] = [],
+): Layer[] {
+  const layers: Layer[] = [{ dir: defaultsDir, source: "builtin" }, ...extensionLayers];
   if (home !== null) layers.push({ dir: home, source: "user" });
   if (projectDir !== null) layers.push({ dir: join(projectDir, ".arise"), source: "project" });
   return layers;

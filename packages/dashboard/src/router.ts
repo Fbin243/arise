@@ -5,15 +5,14 @@ export type Tab =
   | "skills"
   | "mcps"
   | "tools"
-  | "watchers"
-  | "triggers"
   | "sessions"
   | "analytics"
   | "logs"
-  | "schedules"
+  | "cron"
+  | "webhooks"
   | "config"
   | "keys"
-  | "plugins"
+  | "extensions"
   | "settings";
 
 export interface Route {
@@ -28,15 +27,14 @@ export const TABS: Tab[] = [
   "skills",
   "mcps",
   "tools",
-  "watchers",
-  "triggers",
   "sessions",
   "analytics",
   "logs",
-  "schedules",
+  "cron",
+  "webhooks",
   "config",
   "keys",
-  "plugins",
+  "extensions",
   "settings",
 ];
 

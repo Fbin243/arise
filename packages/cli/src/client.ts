@@ -1,9 +1,38 @@
-export interface PluginView {
-  name: string;
+export interface ExtensionView {
+  id: string;
+  source: string;
+  status: string;
   enabled: boolean;
-  running: boolean;
+  description: string;
+  problems: string[];
   missingEnv: string[];
-  error?: string;
+  running: boolean;
+  steps: string[];
+  probes: string[];
+  events: string[];
+}
+
+export interface CronView {
+  key: string;
+  id: string;
+  repoName: string | null;
+  schedule: string | null;
+  enabled: boolean;
+  temp: { questId: string; stepId: string } | null;
+  nextRunAt: number | null;
+  running: boolean;
+  lastRun: CronRunView | null;
+  action: { kind: string };
+}
+
+export interface CronRunView {
+  id: string;
+  trigger: string;
+  status: string;
+  startedAt: number;
+  finishedAt: number | null;
+  detail: string;
+  events: number;
 }
 
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -50,11 +79,23 @@ export class AriseClient {
     return { needsConfirm: false, worktree: ok.worktree, branch: ok.branch };
   }
 
-  plugins() {
-    return this.call<PluginView[]>("GET", "/plugins");
+  extensions() {
+    return this.call<{ items: ExtensionView[] }>("GET", "/extensions");
   }
-  setPlugin(name: string, enabled: boolean) {
-    return this.call<PluginView>("POST", `/plugins/${name}/${enabled ? "enable" : "disable"}`);
+  setExtension(id: string, enabled: boolean) {
+    return this.call<{ extension: ExtensionView | null }>("PATCH", `/extensions/${id}`, { enabled });
+  }
+  cronJobs() {
+    return this.call<{ items: CronView[] }>("GET", "/cron");
+  }
+  runCron(ref: string) {
+    return this.call<{ runId: string; run: CronRunView | null }>("POST", `/cron/${encodeURIComponent(ref)}/run`);
+  }
+  setCronEnabled(id: string, enabled: boolean) {
+    return this.call("PATCH", `/cron/${encodeURIComponent(id)}`, { enabled });
+  }
+  cronRuns(ref: string, limit = 20) {
+    return this.call<{ key: string; runs: CronRunView[] }>("GET", `/cron/${encodeURIComponent(ref)}/runs?limit=${String(limit)}`);
   }
   models() {
     return this.call<ModelsView>("GET", "/models");
@@ -95,8 +136,13 @@ export class AriseClient {
   quest(id: string) {
     return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[] }>("GET", `/quests/${id}`);
   }
-  start(repo: string, prompt: string, planMode?: string) {
-    return this.call<{ id: string }>("POST", "/quests", { repo, prompt, ...(planMode === undefined ? {} : { planMode }) });
+  start(repo: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) {
+    return this.call<{ id: string }>("POST", "/quests", {
+      repo,
+      prompt,
+      ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
+      ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+    });
   }
   activity(id: string) {
     return this.call<{ agent: string; kind: string; text: string; ts: number }[]>("GET", `/quests/${id}/activity`);
@@ -156,31 +202,40 @@ export interface QuestView {
   lane: string;
   costUsd: number;
   needsHumanReason: string | null;
-  planState: string;
-  planText: string | null;
-  pendingQuestions: string | null;
-  questions: { number: number; text: string; options: { key: string; label: string }[]; recommended: string | null }[];
-  pr: { number: number; url: string } | null;
+  facts: Record<string, unknown>;
 }
 
 export const LANE_LABEL: Record<string, string> = {
   needs_you: "Penalty zone",
   working: "Hunting",
-  in_review: "In review",
-  ready_to_merge: "Ready to merge",
+  waiting: "Waiting",
+  ready: "Ready",
   cleared: "Quest cleared",
 };
 
 export function formatQuestLine(q: QuestView): string {
-  const pr = q.pr ? ` PR#${q.pr.number}` : "";
+  const pr = typeof q.facts["pr.number"] === "number" ? ` PR#${String(q.facts["pr.number"])}` : "";
   const why = q.needsHumanReason ? ` (${q.needsHumanReason})` : "";
   return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${why}`;
 }
 
-export function formatPlugin(p: PluginView): string {
-  const idle = p.enabled ? "enabled (not running)" : "disabled";
-  const state = p.running ? "running" : idle;
-  return `${p.name}  ${state}${p.error === undefined ? "" : `  ${p.error}`}`;
+export function formatExtension(e: ExtensionView): string {
+  const state = e.running ? "running" : e.status;
+  const issues = e.problems.length > 0 ? `  ${e.problems.join("; ")}` : "";
+  return `${e.id.padEnd(12)} ${e.source.padEnd(8)} ${state}${issues}`;
+}
+
+export function formatCron(j: CronView): string {
+  const enabled = j.enabled ? "on" : "off";
+  const on = j.temp !== null ? "temp" : enabled;
+  const next = j.nextRunAt === null ? "-" : new Date(j.nextRunAt).toISOString();
+  const last = j.lastRun === null ? "-" : `${j.lastRun.status}`;
+  return `${j.key.padEnd(24)} ${on.padEnd(4)} ${(j.schedule ?? "manual").padEnd(18)} next ${next}  last ${last}  ${j.action.kind}`;
+}
+
+export function formatCronRun(r: CronRunView): string {
+  const when = new Date(r.startedAt).toISOString();
+  return `${when}  ${r.trigger.padEnd(9)} ${r.status.padEnd(8)} ${r.detail.replace(/\s+/g, " ").slice(0, 80)}`;
 }
 
 export interface ModelsView {

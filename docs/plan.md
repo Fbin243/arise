@@ -1,259 +1,135 @@
-# Arise — plan v2 (generic platform)
+# Arise — plan v3 (generic core, extensions)
 
-Status: draft for review. Supersedes the v1 plan (plan → research → implement → verify → review → MR → CI → merge), which stays in git history.
+Status: implemented on `feat/generic-platform`. Supersedes plan v2 (registries plus a GitHub-shaped core), which stays in git history.
 
-Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The built-in coding pipeline becomes one default pipeline among many. Anything specific to a person, a company or a toolchain lives on the user's machine and never in this repo.
+Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs and webhooks, and validates extensions. Everything domain specific (GitHub, plan and verify, the code-quest bots, Telegram, anything private) lives in extensions behind the `@arise/sdk` interface.
 
 ## Goals
 
-1. Pipelines are data: ordered or parallel steps defined in YAML, editable from the dashboard, with no code change to add, remove or reorder a step.
-2. Every step binds its own agent, skills, tools, MCP servers and watchers. These are separate concepts with separate registries.
-3. The repo ships generic defaults only: default bots, default pipeline, default tools. Everything else is user-defined and local.
-4. The dashboard becomes a management console (Hermes style), with Kanban as one tab.
-5. Behaviour of the existing quest flow stays identical when the default pipeline is used.
+1. Pipelines are data: ordered or parallel steps in YAML, editable from the dashboard.
+2. Every step binds its own agent, skills, tools and MCP servers.
+3. The core contains no domain vocabulary. `scripts/rules.ts` fails the build if domain words (pull request, vcs, github, merge policy, the default bot names, telegram) appear in `packages/core/src`.
+4. Domain behaviour arrives as extensions that must pass validation to load. GitHub, code-quest and Telegram are bundled sample extensions loaded through the same interface as user extensions.
+5. Waiting is event based: steps wait for events, optionally with a per-quest temporary poll. Cron jobs and webhooks are the two ways the outside world starts work or produces events.
+6. Anything user-defined lives in `~/.arise/` or a project's `.arise/`, never in this repo.
 
 ## Non-goals
 
-- No migration of the old GitLab-based arise concepts (shadows, sensors, gates, raids, chronicle, leveling, inventory, dungeon queue). They are dropped, not ported.
-- No repo-hosted skills, agents, MCP definitions or pipelines beyond the generic defaults.
-- No new hosted service. Everything runs on loopback.
+- No hosted service; everything runs on loopback.
+- No sandboxing of extensions: they run in-process, as trusted code.
+- Sub-pipelines (`kind: pipeline`) are still rejected with a clear message.
 
 ## Vocabulary
 
-| Term     | Meaning                                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------------------------- |
-| Quest    | one unit of work run through a pipeline (unchanged)                                                             |
-| Pipeline | named definition of steps and how they connect                                                                  |
-| Step     | one node of a pipeline                                                                                          |
-| Bot      | an agent definition: role, model, prompt, access, defaults                                                      |
-| Skill    | a `SKILL.md` folder an agent can load                                                                           |
-| Tool     | a callable capability: shell command, script or built-in                                                        |
-| MCP      | a configured MCP server                                                                                         |
-| Watcher  | step-level wait for an external event (CI result, review comment, deploy status). Replaces the word "listener". |
-| Trigger  | pipeline-level start condition (webhook, schedule, manual, inbound message). Plugins provide triggers.          |
-| Plugin   | optional attachable package (Telegram today) that contributes notifiers, triggers, watchers or dashboard tabs   |
+| Term             | Meaning                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Quest            | one unit of work run through a pipeline                                                                                |
+| Pipeline         | named DAG of steps                                                                                                     |
+| Step             | one node. Core kinds: `agent`, `shell`, `approval`, `wait`, `notify`. Extensions add namespaced kinds (`github.merge`) |
+| Bot              | an agent definition: role, model, prompt, access, defaults                                                             |
+| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                    |
+| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world      |
+| Facts            | per-quest key/value store (`quest_facts`) that extensions write to and templates read from                             |
+| Cron job         | scheduled or manual run of a pipeline, an agent, or a probe. Replaces watchers and schedule triggers                   |
+| Probe            | extension code that inspects something once and returns events; run by cron jobs and by `wait.poll`                    |
+| Webhook          | inbound route `POST /hooks/<id>` with verification, filter and actions (emit event, start pipeline, run cron job)      |
+| Extension        | TypeScript module defined with `defineExtension`; contributes steps, probes, events, webhook providers, ports, setup   |
 
-## Pipeline model: DAG
+"Watcher", "trigger" and "plugin" no longer exist. Pipelines that still declare `watchers:` fail validation with a message pointing at `wait.until` / `wait.poll`.
 
-A pipeline is a DAG of steps. Independent steps run in parallel; a step runs when every `needs` entry has finished.
-
-```yaml
-pipelines:
-  code-quest:
-    description: Plan, implement, verify, review, open PR, wait for CI, merge
-    trigger: manual
-    steps:
-      plan:
-        kind: agent
-        bot: planner
-        gate: plan-approval
-      implement:
-        kind: agent
-        bot: implementer
-        needs: [plan]
-      verify:
-        kind: verify
-        needs: [implement]
-        on: { fail: { goto: implement, bot: implementer, maxLoops: 3 } }
-      review:
-        kind: agent
-        bot: reviewer
-        needs: [verify]
-        on: { changes: { goto: implement, maxLoops: 3 } }
-      pr:
-        kind: vcs.open-pr
-        needs: [review]
-      ci:
-        kind: wait
-        needs: [pr]
-        watchers: [ci-status, review-comments]
-        on: { fail: { goto: ci-fix } }
-      ci-fix:
-        kind: agent
-        bot: ci-fixer
-        onlyVia: ci
-      merge:
-        kind: vcs.merge
-        needs: [ci]
-        policy: default
-```
-
-### Step contract
-
-```yaml
-<id>:
-  kind: agent | verify | shell | vcs.open-pr | vcs.merge | approval | wait | notify | pipeline
-  needs: [stepId]
-  when: <expression over quest facts>
-  bot: <bot id>
-  skills: [skillId]
-  tools: [toolId]
-  mcps: [mcpId]
-  watchers: [watcherId]
-  gate: <approval gate id>
-  retry: { max: 2, backoffSec: 30 }
-  timeoutMin: 30
-  budget: { maxUsd: 2 }
-  on:
-    success: { goto: stepId }
-    fail: { goto: stepId, maxLoops: 3 }
-    changes: { goto: stepId, maxLoops: 3 }
-  with: { ...kind specific options }
-```
-
-Rules:
-
-- A step may only reference bots, skills, tools, MCPs and watchers that exist in the resolved registry. Validation happens at load time and in the dashboard editor.
-- Loops (`goto` to an earlier step) must carry `maxLoops`; the validator rejects unbounded cycles.
-- `kind: pipeline` runs another pipeline as a sub-quest, enabling composition.
-- Global limits (concurrency, minutes, cost per quest, cost per day, STOP file) still apply across all pipelines.
-
-### Step kinds are ports, not code paths
-
-The engine knows only the generic `StepKind` interface:
-
-```ts
-interface StepKind<Opts> {
-  id: string;
-  schema: ZodType<Opts>;
-  run(ctx: StepContext, step: ResolvedStep<Opts>): Promise<StepOutcome>;
-}
-type StepOutcome = { kind: "success" | "fail" | "changes" | "wait" | "needs_human"; detail?: string };
-```
-
-Built-in kinds map onto the existing ports (`runtime`, `workspace`, `vcs`, `verify`, `notifier`). A plugin can register more kinds.
-
-### Quest state
-
-- `quests.stage` becomes the id of the active step(s); display stages come from the pipeline definition instead of a hardcoded list.
-- New `quest_steps` table: one row per step execution (status, attempt, started/finished, outcome, cost, session id). Existing tables keep their meaning.
-- Display status is still derived at read time and never stored.
-- Migrations stay append-only. Existing quests are backfilled to pipeline `code-quest` with steps inferred from their stage.
-
-## Registries
-
-Four registries share one shape: `id`, `source` (`builtin` | `user` | `project`), `enabled`, definition.
-
-| Registry  | Defined as                                               | Notes                                                                              |
-| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Bots      | `bots/<id>.yaml` + optional `bots/<id>.md` system prompt | role, model, access (`read-only` or `worktree-write`), default skills, tools, mcps |
-| Skills    | `skills/<id>/SKILL.md`                                   | same layout OpenCode uses                                                          |
-| Tools     | `tools/<id>.yaml`                                        | `shell` (command template, input schema, env allowlist) or `script`                |
-| MCPs      | `mcps/<id>.yaml`                                         | stdio or HTTP/SSE, env refs by name only, never values                             |
-| Watchers  | `watchers/<id>.yaml`                                     | `source` (provided by a VCS adapter or plugin), selector, ttl, what event it emits |
-| Pipelines | `pipelines/<id>.yaml`                                    | as above                                                                           |
-
-A bot's lists are defaults; a step may add or restrict (`skills`, `tools`, `mcps` on the step override the bot). The runtime adapter materializes the resolved set into the OpenCode session (agent config, skills path, MCP list) so the same step always runs with a deterministic capability set.
-
-### Default bots (shipped in the repo)
-
-| Bot                 | Role                              | Model  | Access         | Used by default in |
-| ------------------- | --------------------------------- | ------ | -------------- | ------------------ |
-| planner (bellion)   | plans, asks grill questions       | opus   | read-only      | `plan`             |
-| researcher (jima)   | web and docs research for planner | haiku  | read-only      | planner sub-calls  |
-| implementer (igris) | writes code in the worktree       | sonnet | worktree-write | `implement`, fixes |
-| reviewer (tusk)     | reviews diff, verdict             | opus   | read-only      | `review`           |
-| ci-fixer (beru)     | fixes CI failures                 | sonnet | worktree-write | `ci-fix`           |
-
-Defaults are plain generic files under `defaults/` in the repo. The Bots tab lists them with a `builtin` badge; they can be disabled or overridden but not deleted.
-
-### Default watchers (generic, GitHub based)
-
-`ci-status`, `review-comments`, `pr-merged`, `deployment-status`. Each is implemented by a VCS adapter. Other sources (for example another forge or a chat mention) arrive as plugin- or user-provided watchers.
-
-## Where things live
-
-| Location            | Content                                                                                                          | In git?                                                                |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| repo `defaults/`    | generic default bots, pipeline, tools, watchers                                                                  | yes                                                                    |
-| `~/.arise/`         | user global: `config.yaml`, `.env`, `bots/`, `skills/`, `tools/`, `mcps/`, `watchers/`, `pipelines/`, `plugins/` | never                                                                  |
-| `<project>/.arise/` | project override of any registry plus `config.yaml`                                                              | the user's own project decides; arise never writes into the arise repo |
-
-Resolution order, last wins: `defaults/` → `~/.arise/` → `<project>/.arise/`.
-
-### Hard separation rule
-
-- Anything user-defined is written only under `~/.arise/` or the project's `.arise/`. The daemon and dashboard refuse to write registries into the arise source tree.
-- `.gitignore` in the repo lists `.arise/`, `shadows/`, `skills/`, `local/`, `*.local.yaml`. A pre-commit check fails if a tracked file path matches those or contains a configured denylist pattern (`~/.arise/denylist.txt`, local only, for names the user never wants to leak: company names, internal hosts).
-- CI repeats the check on pushes to GitHub.
-- No example or doc in the repo mentions a consumer project (existing rule in `AGENTS.md`).
-
-## Old skills
-
-The 8 skills of the previous arise (`code-review`, `execute-jira`, `git-commit`, `merge-request`, `opensearch-alert`, `ready-for-testing`, `repo-management`, `send-teams-msg`) are specific to a private environment, so they are copied to `~/.arise/skills/` and never enter this repo. They show up in the Skills tab with a `user` badge and can be attached to any bot or step. Paths that point at the old arise layout (`arise inventory`, `shadows/…`) are rewritten once during the copy. A local `arise skills import <dir>` command does the copy and prints the rewrites for review.
-
-## Dashboard: management console
-
-Sidebar navigation, deep-linkable routes, project switcher in the header (like Hermes' profile switcher), a banner when a non-default scope is selected.
-
-| Tab       | Purpose                                                                             | Backed by                            |
-| --------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
-| Quests    | Kanban lanes, quest timeline, steer, controls (today's UI, kept)                    | quests, quest_steps                  |
-| Pipelines | list, visual DAG, YAML editor with live validation, run now, duplicate              | pipelines registry                   |
-| Bots      | default and user bots, edit model, prompt, access, defaults; enable/disable         | bots registry                        |
-| Skills    | browse, enable, edit `SKILL.md`, attach to bots, import from folder                 | skills registry                      |
-| Tools     | shell/script tools, test-run, input schema                                          | tools registry                       |
-| MCP       | add stdio/HTTP servers, enable, test connection and list tools                      | mcps registry                        |
-| Watchers  | watchers, ttl, matches, last event; triggers per pipeline                           | watchers registry                    |
-| Sessions  | every OpenCode session by quest, step and bot; search; transcript viewer (existing) | transcript port                      |
-| Analytics | cost and tokens by day, bot, model, pipeline                                        | costs                                |
-| Logs      | daemon and engine logs with level filter and tail                                   | log files                            |
-| Schedules | cron triggers that start a pipeline with a prompt                                   | scheduler (croner, already in stack) |
-| Config    | schema-driven form for `config.yaml` (limits, merge policy, plan mode, notify)      | config schema                        |
-| Keys      | `.env` editor, values redacted, never returned in full                              | `~/.arise/.env`                      |
-| Plugins   | enable/disable, required env, status, plugin tabs                                   | plugin host (exists)                 |
-
-API pattern for every registry tab: `GET /api/<registry>`, `GET/PUT/DELETE /api/<registry>/:id`, `POST /api/<registry>/:id/test`. Writes go through one `registry.save` path that validates, writes the file under the user's `.arise/`, and hot-reloads. The Config tab is generated from the Zod schema so new config keys appear without UI work.
-
-## Package layout
+## Architecture
 
 ```
-packages/core         domain, config schema, registries (types, resolve, validate), pipeline engine, step kind interface, store
-packages/adapters     opencode runtime, git workspace, shell verify, github vcs, step kinds that need IO
-packages/server       daemon, REST, SSE, webhooks, tunnel, scheduler, registry loaders, hot reload
+packages/sdk          @arise/sdk: defineExtension/defineStep/defineProbe, ports, host and step contexts, API_VERSION
+packages/core         DAG engine, quests, store + migrations, event bus, cron service, webhook helpers, registries, extension validation
+packages/adapters     opencode runtime, git workspace, shell runner
+packages/server       daemon, REST + SSE, webhook router, cron executor, extension host, registry store
 packages/dashboard    console UI
-packages/cli          thin HTTP client (new: pipelines, bots, skills, mcp, tools, watchers, schedule subcommands)
-packages/mcp          MCP server (new tools for the registries)
-packages/plugin-telegram  unchanged contract, plus optional triggers/watchers
-defaults/             generic bots, pipelines, tools, watchers (data only)
+packages/cli          thin HTTP client
+packages/mcp          MCP server
+extensions/github     pull requests, CI/review events, merge policy, GitHub webhook provider
+extensions/code       code.plan, code.verify, five bots, code-quest pipeline
+extensions/telegram   notifier + quest control
+defaults/             generic tools, skills, MCP definitions
 ```
 
-Layering rules from `AGENTS.md` are unchanged: core imports nothing from adapters/server/cli/dashboard; adapters import only core; server imports core and adapters; cli talks over HTTP only.
+Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `server` imports `core`, `adapters`, `sdk`; `cli` and `mcp` talk to the daemon over HTTP only; `extensions/*` import only `@arise/sdk`. Core keeps no domain words, no vcs/verify/plan code, no config sections for them.
 
-## Phases
+### Ports
 
-Each phase ends green on `bun run check` and keeps the default pipeline behaviour identical. Status per phase is in brackets.
+`@arise/sdk` defines `RuntimePort` (agents), `WorkspacePort` (worktrees), `ShellPort` (run commands), `NotifierPort`, plus transcript and accounts ports. The old `VcsPort` and `VerifyPort` are gone: the github extension owns its client, the code extension runs verification through `ShellPort`. An extension may replace `runtime`, `workspace`, `shell` or `notifier` through `ports`.
 
-1. **[done] Core: registries and config.** Zod schemas for bot, skill, tool, mcp, watcher, pipeline; layered resolver (`defaults` → user → project); load-time validation; move the five hardcoded agents to `defaults/bots`. Tests for resolution and validation.
-2. **[done] Core: pipeline engine.** Step kinds `agent`, `verify`, `shell`, `vcs.open-pr`, `vcs.merge`, `approval`, `wait`, `notify`; DAG scheduler, bounded loops, outcomes, `quest_steps` migration. Rewrite `Pipeline` so `defaults/pipelines/code-quest.yaml` reproduces today's flow. Existing pipeline tests must pass unchanged, plus new DAG tests.
-3. **[done] Runtime binding.** Materialize resolved bot, skills, tools and MCPs into each OpenCode session; per-step overrides; watcher framework with GitHub-backed defaults; triggers (manual, webhook, schedule).
-4. **[done] Server API.** Registry CRUD, test endpoints, hot reload, scheduler, config schema endpoint, logs and analytics endpoints, write-location guard.
-5. **[done] Dashboard console.** Router + sidebar shell, then tabs in this order: Pipelines, Bots, Skills, MCP, Tools, Watchers, Sessions, Analytics, Logs, Schedules, Config, Keys, Plugins. Quests tab keeps current behaviour.
-6. **[done] Local separation and import.** `.gitignore`, denylist pre-commit and CI check, `arise skills import`, copy the 8 old skills to `~/.arise/skills/`, docs rewrite (`setup.md`, `AGENTS.md` additions).
-7. **[done] Cleanup.** Remove dead hardcoded agent names from `core`, `derive.ts` stage list, dashboard `STAGES`; update `README.md`, `examples/`. Display status now also uses `quest_steps`: an `approval` step in `wait` shows `awaiting_approval` (lane `needs_you`) and a pipeline whose steps all succeeded is `cleared` even without a `vcs.merge` step. `examples/pipelines/` and `examples/triggers/` are validated by a test.
+### Pipeline model
 
-Deferred, with reasons:
+A pipeline is a DAG; independent steps run in parallel (only one `worktree-write` step at a time). The engine knows `StepKind { parallelSafe, run, signal? }` and the outcomes `success | fail | changes | wait | halt`. Loops (`on.fail`, `on.changes` with `goto`) stay bounded by `maxLoops` and `limits.maxFixLoops`. A quest completes when every step succeeded (`quests.completed`, no merge concept); display status is derived at read time from generic step statuses plus an optional status hint an extension stores as a fact (`hint: { status, lane }`). Lanes: `needs_you`, `working`, `waiting`, `ready`, `cleared`.
 
-- `kind: pipeline` (sub-pipelines): needs a parent/child quest model and result propagation; the validator rejects it with a clear message.
-- Step `retry` (`max`, `backoffSec`) and `timeoutMin`: need per-step timers that survive daemon restarts and interact with watcher re-polling; the schema ignores them today. Use `on.fail` loops with `maxLoops` instead.
-- Step `when`, `gate`, `budget` and `on.success`: not in the schema yet; the default pipeline does not need them.
+```yaml
+steps:
+  - id: ci
+    kind: wait
+    needs: [pr]
+    until:
+      - { event: github.ci.finished, match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: success } }
+    failOn: { event: some.ext.failed, match: { id: "{{pr.number}}" } }
+    poll: { every: 60s, probe: github.pr-status, with: { pr: "{{pr.number}}" } }
+    react:
+      - event: github.ci.finished
+        match: { pr: "{{pr.number}}", state: failure }
+        bot: ci-fixer
+        prompt: "CI failed on {{event.sha}}. Fix it and push."
+        push: true
+```
 
-## Risks and decisions to confirm
+`wait` semantics: events emitted after the step began are evaluated; `failOn` fails the step; each matching `react` event runs its bot once (idempotent per event id, bounded by fix loops) and the step keeps waiting; `until` completes it. While waiting with a `poll`, the engine creates a temporary cron job `quest:<quest>:<step>` that runs the probe every interval and removes it when the step ends, fails or the quest stops. `quest.steer` events (from `arise steer`, Telegram, the dashboard) can be handled by a `react` rule.
 
-- **DAG vs simple flow.** Decided: only one `worktree-write` step runs at a time per quest; parallelism applies to read-only steps (for example several reviewers or researchers).
-- **Bot ids.** Decided: ids are role names (`planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer`); the Solo Leveling names (`bellion`, `jima`, `igris`, `tusk`, `beru`) are display names. Old ids in existing project configs and model overrides are accepted as aliases.
-- **Gates** (`plan-approval`, merge approval) stay modelled as `approval` steps/gates rather than special cases; the planning Q&A protocol becomes the `plan` step's behaviour.
-- **Migration of in-flight quests.** Backfill is best effort; the daemon refuses to start the new engine while quests are mid-step unless `arise migrate` was run.
-- **Denylist** is local-only by design, so it protects only users who populate it; the structural rule (user data lives outside the tree) is the real guard.
-- **Naming.** Decided: "Watchers" for step-level waits and "Triggers" for pipeline starts.
-- **Step bindings.** Decided: step `skills`, `tools` and `mcps` are added to the bot's defaults (union, bot order first, duplicates dropped); a step cannot remove a bot default. The runtime renders the bot system prompt, skill bodies and tool commands into the session's system preamble, attaches MCPs to the worktree location through OpenCode's MCP API (env and header values are names of daemon env vars), and keeps the read-only porcelain guard driven by the bot's `access`.
-- **Watcher semantics.** Decided: a `wait` step succeeds when every watcher reports `fired`, fails (and follows `on.fail`) when any reports `failed`, otherwise waits. Watcher events become idempotent nudges (`ci:<sha>`, `review:<sha>`, `conflict:<sha>`) drained by the step's `with.fixers`. `review-comments` is informational by default (`block: false`) so the default `code-quest` keeps merging on green CI as before. Waiting steps are re-polled at the smallest `intervalSec` of their watchers.
-- **Triggers.** Decided: `triggers/<id>.yaml` with `kind: manual|webhook|schedule`. Schedule triggers apply to a repo when defined in its `.arise/` or when `repo` matches; webhook triggers apply to the repo that sent the event. Cron is evaluated with croner on a 15 s tick without catch-up of missed runs.
-- **Kind validation.** Decided: unknown step or watcher kinds are tolerated at daemon load (plugins register kinds after startup) and rejected on every API save and test; at runtime an unknown kind blocks the quest.
+### Event bus
+
+`events(id, name, key, payload, source, created_at)` plus a unique `(name, key)` index for idempotency, with change-data-capture rows. `emit(name, payload, key)` validates the payload against the declaring extension's schema (`quest.*` and `custom.*` are free). Emitting wakes every waiting quest, which re-evaluates its `wait` step.
+
+### Cron
+
+`cron/<id>.yaml`: `schedule` (cron expression, `every 2h`, `once <ISO>`), `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (bot, prompt, skills, workdir) or `probe` (probe, with). `enabled` toggles scheduled running only; "run now" always works, even disabled; no `schedule` means manual or webhook only. State lives in `cron_state` (next run), history in `cron_runs` (`job`, `trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`, started/finished, detail, events emitted). An overlapping trigger under `concurrency: skip` is recorded as `skipped`; missed runs after downtime are not replayed unless `catchUp` (then once). Temporary quest jobs have no toggle.
+
+### Webhooks
+
+`webhooks/<id>.yaml`: `secret` (env var name), `verify` (`hmac-sha256` with header and prefix, or an extension provider), `parser` (extension provider that maps the delivery to events), `deliveryHeader` (dedupe), `filter`, and `actions`: `emit` an event with `payloadMap`, start a `pipeline`, or trigger a `cron` job. Deliveries are recorded in `webhook_deliveries`. The github extension provides `github.hooks`: signature verification and mapping of `pull_request`, `pull_request_review`, `check_suite`, `check_run` and `deployment_status` deliveries to `github.ci.finished`, `github.review.changes`, `github.pr.conflict`, `github.pr.merged` and `github.deployment.failed`.
+
+### Extensions
+
+See `docs/extensions.md`. Load order: `extensions/` in the repo, `~/.arise/extensions/<id>/index.ts`, `<project>/.arise/extensions/<id>/index.ts`. Validation: compatible `apiVersion`, valid schemas, namespaced unique ids, `requiredEnv` present, `extensions.<id>` config parses. An invalid extension is disabled with a problem list; pipelines using it are rejected with a message naming the extension and its state. The host exposes quests, repos, events, activity, accounts, the public tunnel URL and control actions to `setup`.
+
+### Store
+
+Migrations stay append-only. The generic migration adds `quest_facts`, `events`, `cron_state`, `cron_runs` and `webhook_deliveries`, renames `quests.merged` to `completed`, and backfills existing plan, PR and verify data into facts (`plan.*`, `pr.*`, `verify.ok`, status hints). The old plan and PR columns and tables stay in the schema, unused.
+
+## The bundled extensions
+
+- `github`: `GithubClient` over Octokit; steps `github.open-pr` (rebase, push, open or reuse a PR, set the review status, write `pr.*` facts) and `github.merge` (merge policy: auto, max diff lines, protected paths, review and verify requirements; needs-human on denial; `approve` signal merges); probe `github.pr-status` (emits idempotent events keyed by repo, PR, sha and state, updates status hints); webhook provider `github.hooks`; `setup` registers repo webhooks when the tunnel URL appears and opens a revert PR on `github.deployment.failed` for recently completed quests (`postMerge.revertOnDeployFailure`).
+- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `extensions.code.verify`); bots `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer` (Solo Leveling display names and aliases `bellion jima igris tusk beru`); pipeline `code-quest`.
+- `telegram`: notifier, live progress, quest control commands and model settings, started through `setup`.
+
+## Dashboard
+
+Tabs: Quests, Pipelines, Cron, Webhooks (Work); Bots, Skills, MCP, Tools, Extensions (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs with enabled toggle, schedule, next run, last status, Run now and history, above the registry editor. Webhooks lists routes with URL, secret state, recent deliveries and a send-test form. Extensions shows status, contributions, problems, enable toggle and config. Shortcuts: `g x` extensions, `g j` cron, `g w` webhooks; the watchers, triggers, schedules and plugins tabs and shortcuts are gone.
+
+## Behaviour changes versus v2
+
+- `defaults/` no longer holds bots, the `code-quest` pipeline or watchers; they ship in `extensions/code`. Config sections `verify`, `merge`, `plan`, `postMerge` moved under `extensions.code` and `extensions.github`; `merge.baseBranch` is `workspace.baseBranch`; `verify.summarizer` is `summarizer`; `research` was dropped.
+- Watchers became `wait.until/failOn/react/poll`; nudges (fixer messages) became `react` rules; `quest.steer` events replace nudging the resume bot.
+- Schedule and webhook triggers became cron jobs and webhooks. Starting a quest from a labelled GitHub issue is now an explicit webhook action (`examples/webhooks/github.yaml`).
+- Telegram is an extension (`extensions.telegram`); `arise plugin` became `arise extension`.
+- Waiting steps are woken by events and by their poll, not by a 15 s global reconcile loop.
+- `POST /webhooks/github` remains as an alias of `POST /hooks/github`.
+
+## Deferred
+
+- A private company extension (explicitly out of scope).
+- Sub-pipelines, per-step `retry`/`timeoutMin`, `when`, `gate`, `budget`.
+- Hot reload of extension code (config and registries reload; changed `index.ts` needs a daemon restart).
+- Per-extension permissions or isolation.
 
 ## Acceptance
 
-- Default `code-quest` reproduces the current end-to-end behaviour on the sandbox repo.
-- A user can, from the dashboard only, create a new bot, attach a skill and an MCP, add a step to a pipeline, and run it, with no file edited inside the arise repo.
-- `git status` in the arise repo is clean after all of the above.
-- A grep of the tracked tree for the user's denylist returns nothing.
+- `bun run check` is green; `code-quest` end-to-end tests with fakes cover plan to merge, loops, CI failure, review changes, steering, resume and webhook-driven completion.
+- Disabling or breaking an extension leaves the daemon running and lists the problems; its pipelines are rejected clearly.
+- `git status` in the arise repo stays clean when bots, pipelines, cron jobs, webhooks and extensions are added through the dashboard.

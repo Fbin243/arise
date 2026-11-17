@@ -4,8 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitWorkspace } from "./workspace-git.js";
-import { createShellVerifier } from "./verify-shell.js";
-import { parseRemote } from "./vcs-github.js";
+import { createShellRunner } from "./shell-runner.js";
 import { formatMessage } from "@arise/core";
 import { composeNotifiers } from "./notifier.js";
 import { createActivityState, shorten, toActivity, type ActivityEvent } from "./activity-map.js";
@@ -115,10 +114,10 @@ describe("git workspace worktree listing", () => {
   });
 });
 
-describe("shell verifier", () => {
+describe("shell runner", () => {
   it("stops at the first failure and summarizes", async () => {
     const dir = mkdtempSync(join(tmpdir(), "arise-v-"));
-    const v = createShellVerifier({ summarize: async (t) => `S:${t.includes("boom")}` });
+    const v = createShellRunner({ summarize: async (t) => `S:${t.includes("boom")}` });
     const r = await v.run(dir, [
       { name: "ok", run: "echo fine", serial: false },
       { name: "bad", run: "echo boom; exit 3", serial: true },
@@ -131,18 +130,12 @@ describe("shell verifier", () => {
 
   it("passes when everything passes", async () => {
     const dir = mkdtempSync(join(tmpdir(), "arise-v-"));
-    const r = await createShellVerifier().run(dir, [{ name: "a", run: "true", serial: false }]);
+    const r = await createShellRunner().run(dir, [{ name: "a", run: "true", serial: false }]);
     expect(r).toMatchObject({ ok: true });
   });
 });
 
 describe("misc", () => {
-  it("parses github remotes", () => {
-    expect(parseRemote("git@github.com:Fbin243/arise.git")).toEqual({ owner: "Fbin243", repo: "arise" });
-    expect(parseRemote("https://github.com/Fbin243/arise")).toEqual({ owner: "Fbin243", repo: "arise" });
-    expect(() => parseRemote("https://gitlab.com/a/b")).toThrow();
-  });
-
   it("localizes and composes notifications", async () => {
     const seen: string[] = [];
     const n = composeNotifiers({ notify: async (e) => void seen.push(e.text) }, { notify: async () => Promise.reject(new Error("x")) });

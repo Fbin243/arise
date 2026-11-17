@@ -81,46 +81,51 @@ export const toolsConfig: RegistryConfig = {
   },
 };
 
-export const watchersConfig: RegistryConfig = {
-  tab: "watchers",
-  kind: "watchers",
-  title: "Watchers",
-  noun: "watcher",
-  describe: (e) => `${asString(e.value.kind)} · every ${String(e.value.intervalSec ?? "?")}s`,
+export const cronConfig: RegistryConfig = {
+  tab: "cron",
+  kind: "cron",
+  title: "Cron jobs",
+  noun: "job",
+  describe: (e) => `${asString(e.value.schedule) || "manual"} · ${asString((e.value.action as { kind?: unknown } | undefined)?.kind)}`,
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
-    { key: "kind", label: "kind", kind: "select", options: ["vcs.pr", "vcs.ci", "vcs.review", "vcs.merged", "vcs.deployment"] },
-    { key: "intervalSec", label: "poll interval (s)", kind: "number" },
-    { key: "with", label: "options", kind: "json", rows: 5 },
+    { key: "schedule", label: "schedule", kind: "text", mono: true, placeholder: "0 9 * * 1-5 | every 2h | once 2026-01-01T09:00:00Z" },
+    { key: "timezone", label: "timezone", kind: "text", placeholder: "Europe/Berlin" },
+    { key: "concurrency", label: "overlap", kind: "select", options: ["skip", "parallel"] },
+    { key: "catchUp", label: "catch up missed run", kind: "bool" },
+    { key: "action", label: "action", kind: "json", rows: 8 },
   ],
   template: {
-    value: { description: "", kind: "vcs.ci", intervalSec: 60, with: {} },
-    raw: "description: My watcher\nkind: vcs.ci\nintervalSec: 60\nwith: {}\n",
+    value: {
+      description: "",
+      schedule: "every 1h",
+      enabled: true,
+      concurrency: "skip",
+      catchUp: false,
+      action: { kind: "agent", bot: "", prompt: "" },
+    },
+    raw: "description: My job\nschedule: '0 9 * * 1-5'\nenabled: true\nconcurrency: skip\ncatchUp: false\naction:\n  kind: agent\n  bot: helper\n  prompt: 'Summarise the repository'\n",
   },
 };
 
-export const triggersConfig: RegistryConfig = {
-  tab: "triggers",
-  kind: "triggers",
-  title: "Triggers",
-  noun: "trigger",
-  describe: (e) => `${asString(e.value.kind)} → ${asString(e.value.pipeline)}`,
+export const webhooksConfig: RegistryConfig = {
+  tab: "webhooks",
+  kind: "webhooks",
+  title: "Webhooks",
+  noun: "webhook",
+  describe: (e) => `/hooks/${e.id} · ${asString(e.value.secret) || "no secret"}`,
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
-    { key: "kind", label: "kind", kind: "select", options: ["manual", "webhook", "schedule"] },
-    { key: "pipeline", label: "pipeline", kind: "ref", refKind: "pipelines" },
-    { key: "prompt", label: "prompt template", kind: "textarea", rows: 4, mono: true },
-    { key: "cron", label: "cron (schedule)", kind: "text", mono: true, placeholder: "0 9 * * 1-5" },
-    { key: "timezone", label: "timezone", kind: "text", placeholder: "Europe/Berlin" },
-    { key: "repo", label: "repo", kind: "text" },
-    { key: "event.name", label: "event name (webhook)", kind: "text", placeholder: "issues" },
-    { key: "event.action", label: "event action", kind: "text" },
-    { key: "event.label", label: "event label", kind: "text" },
-    { key: "event.branch", label: "event branch", kind: "text", wide: true },
+    { key: "secret", label: "secret env name", kind: "text", mono: true, placeholder: "MY_HOOK_SECRET" },
+    { key: "verify", label: "verify", kind: "json", rows: 3 },
+    { key: "parser", label: "parser (extension provider)", kind: "text", mono: true },
+    { key: "deliveryHeader", label: "delivery id header", kind: "text", mono: true },
+    { key: "filter", label: "filter", kind: "json", rows: 3 },
+    { key: "actions", label: "actions", kind: "json", rows: 10 },
   ],
   template: {
-    value: { description: "", kind: "manual", pipeline: "code-quest", prompt: "" },
-    raw: "description: My trigger\nkind: schedule\npipeline: code-quest\ncron: '0 9 * * 1-5'\nprompt: 'Daily run {{date}}'\n",
+    value: { description: "", secret: "", filter: {}, actions: [] },
+    raw: "description: My webhook\nsecret: MY_HOOK_SECRET\nverify: { kind: hmac-sha256, header: x-signature, prefix: 'sha256=' }\nactions:\n  - emit: custom.received\n    payloadMap: { id: payload.id }\n",
   },
 };
 
@@ -133,6 +138,6 @@ export const pipelinesConfig: RegistryConfig = {
   fields: null,
   template: {
     value: {},
-    raw: "description: My pipeline\nsteps:\n  - id: work\n    kind: agent\n    stage: implementing\n    bot: implementer\n    prompt: '{{prompt}}'\n    commit: 'quest: {{title}}'\n",
+    raw: "description: My pipeline\nsteps:\n  - id: work\n    kind: agent\n    bot: helper\n    prompt: '{{prompt}}'\n",
   },
 };

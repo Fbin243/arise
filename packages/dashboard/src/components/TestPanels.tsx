@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, EntryDetail, McpTest, SkillTest, ToolTest, TriggerTest, WatcherTest } from "../apiTypes";
-import { asString, asStrings } from "../json";
+import type { BotTest, CronTest, EntryDetail, McpTest, SkillTest, ToolTest } from "../apiTypes";
+import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { formatSchedule } from "../time";
 import { button, field, label, terminal } from "../ui";
@@ -166,55 +166,11 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   );
 }
 
-export function WatcherTestPanel({ entry }: { entry: EntryDetail }) {
+export function CronTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const [questId, setQuestId] = useState("");
-  const run = useMutation({
-    mutationFn: () =>
-      api.registryTest<WatcherTest>("watchers", entry.id, scope.repo, questId.trim() === "" ? {} : { questId: questId.trim() }),
-  });
+  const run = useMutation({ mutationFn: () => api.registryTest<CronTest>("cron", entry.id, scope.repo) });
   return (
-    <Panel title="Probe watcher">
-      <div className="flex gap-2">
-        <input
-          className={`${field} min-w-0 flex-1 font-mono`}
-          value={questId}
-          onChange={(e) => setQuestId(e.target.value)}
-          placeholder="Quest id (optional, polls for real)"
-          aria-label="Quest id"
-        />
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Test
-        </button>
-      </div>
-      {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && (
-        <div className="flex flex-col gap-2 text-sm">
-          <div className="flex flex-wrap gap-1.5">
-            <Verdict ok={run.data.ok} label={run.data.ok ? "ok" : "failed"} />
-            <Badge>{run.data.kind}</Badge>
-            {run.data.polled && (
-              <Badge tone={run.data.fired === true ? "ok" : "warn"}>{run.data.fired === true ? "fired" : "not fired"}</Badge>
-            )}
-          </div>
-          {run.data.note && <p className="text-muted">{run.data.note}</p>}
-          {run.data.detail && <p className="text-muted">{run.data.detail}</p>}
-          {run.data.error && <ProblemList problems={[run.data.error]} />}
-          {(run.data.events ?? []).map((ev) => (
-            <Out key={ev.key}>{`${ev.target}: ${ev.body}`}</Out>
-          ))}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-export function TriggerTestPanel({ entry }: { entry: EntryDetail }) {
-  const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<TriggerTest>("triggers", entry.id, scope.repo) });
-  const kind = asString(entry.value.kind);
-  return (
-    <Panel title="Validate trigger">
+    <Panel title="Validate cron job">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
           Validate
@@ -223,13 +179,30 @@ export function TriggerTestPanel({ entry }: { entry: EntryDetail }) {
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
       {run.data && <ProblemList problems={run.data.problems} />}
-      {run.data && kind === "schedule" && (
+      {run.data && (
         <ul className="m-0 list-none p-0 font-mono text-sm text-muted">
           {run.data.nextRuns.map((t) => (
             <li key={t}>{formatSchedule(t)}</li>
           ))}
         </ul>
       )}
+    </Panel>
+  );
+}
+
+export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
+  const { scope } = useScope();
+  const run = useMutation({ mutationFn: () => api.registryTest<{ ok: boolean; problems: string[] }>("webhooks", entry.id, scope.repo) });
+  return (
+    <Panel title="Validate webhook">
+      <div className="flex items-center gap-3">
+        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
+          Validate
+        </button>
+        {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
+      </div>
+      {run.error && <ProblemList problems={problemsOf(run.error)} />}
+      {run.data && <ProblemList problems={run.data.problems} />}
     </Panel>
   );
 }

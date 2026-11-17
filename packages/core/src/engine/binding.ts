@@ -1,4 +1,4 @@
-import type { AgentBinding } from "../ports.js";
+import type { AgentBinding } from "@arise/sdk";
 import type { Registries, Registry } from "../registry/load.js";
 import type { Bot, Step } from "../registry/schemas.js";
 

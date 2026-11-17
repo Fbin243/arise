@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type QuestDetail } from "../api";
+import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
 import { formatTime } from "../time";
 import { LivePanel } from "../LivePanel";
@@ -86,10 +86,12 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
       </aside>
     );
+  const pr = prOf(data);
+  const planState = data.plan?.state;
   const awaitingApproval = data.status === "awaiting_approval";
-  const blocked = data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval" && !awaitingApproval;
-  const needsGuidance = blocked && !data.pr;
-  const canApprove = data.lane === "needs_you" && (data.pr !== null || data.planState === "approval" || awaitingApproval);
+  const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
+  const needsGuidance = blocked && pr === null;
+  const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
   return (
     <aside className={panel} aria-label="Quest">
       <header className={panelHeader}>
@@ -109,7 +111,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       <div className={actions}>
         {canApprove && (
           <button type="button" className={primaryButton} onClick={() => act.mutate("approve")}>
-            {data.planState === "approval" ? "Approve plan" : "Approve"}
+            {planState === "approval" ? "Approve plan" : "Approve"}
           </button>
         )}
         {blocked && (
@@ -123,8 +125,8 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         <button type="button" className={dangerButton} onClick={() => act.mutate("stop")}>
           Stop
         </button>
-        {data.pr && (
-          <a href={data.pr.url} target="_blank" rel="noreferrer">
+        {pr && (
+          <a href={pr.url} target="_blank" rel="noreferrer">
             Open PR
           </a>
         )}

@@ -1,6 +1,7 @@
 export interface StepFacts {
   approvalWait: boolean;
   stepsComplete: boolean;
+  waiting: boolean;
 }
 
 interface StepDef {
@@ -18,5 +19,6 @@ export function stepFactsOf(defs: StepDef[], rows: StepRow[]): StepFacts {
   return {
     approvalWait: defs.some((d) => d.kind === "approval" && status.get(d.id) === "wait"),
     stepsComplete: defs.length > 0 && defs.every((d) => status.get(d.id) === "success"),
+    waiting: defs.some((d) => d.kind !== "approval" && status.get(d.id) === "wait"),
   };
 }

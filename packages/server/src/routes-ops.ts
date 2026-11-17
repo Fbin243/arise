@@ -1,17 +1,15 @@
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Engine } from "./engine.js";
-import { analytics, schedules, sessions } from "./insights.js";
+import { analytics, sessions } from "./insights.js";
 import { type FileLog, isLevel, type LevelName, levelRank } from "./logger.js";
 import { HttpError, targetOf } from "./registry-store.js";
 import { jsonBody } from "./routes-registry.js";
-import type { Scheduler } from "./scheduler.js";
 import { configJsonSchema, listKeys, readConfig, setKey, writeConfig } from "./settings.js";
 
 export interface OpsRouteDeps {
   engine: Engine;
   log?: FileLog;
-  scheduler?: Scheduler;
   onChange?: () => void;
 }
 
@@ -91,7 +89,6 @@ export function mountOps(api: Hono, d: OpsRouteDeps): void {
       sessions(d.engine, { q: c.req.query("q"), questId: c.req.query("questId"), repo: c.req.query("repo"), limit: c.req.query("limit") }),
     ),
   );
-  api.get("/schedules", (c) => c.json(schedules(d.engine, d.scheduler)));
   api.get("/quests/:id/steps", (c) => {
     if (!d.engine.store.quest(c.req.param("id"))) throw new HttpError(404, "not found");
     return c.json(d.engine.steps(c.req.param("id")));

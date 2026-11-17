@@ -1,6 +1,6 @@
 import type { Json } from "./json";
 
-export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "watchers" | "pipelines" | "triggers";
+export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks";
 export type Source = "builtin" | "user" | "project";
 export type ScopeName = "user" | "project";
 
@@ -89,46 +89,91 @@ export interface McpTest {
   problems: string[];
 }
 
-export interface WatcherTest {
-  ok: boolean;
-  kind: string;
-  description?: string;
-  polled: boolean;
-  note?: string;
-  fired?: boolean;
-  failed?: boolean;
-  detail?: string;
-  events?: { target: string; body: string; key: string }[];
-  error?: string;
-  problems: string[];
-}
-
 export interface PipelineTest {
   ok: boolean;
   problems: string[];
-  nodes: { id: string; kind: string; stage: string; bot: string | null; watchers: string[] }[];
+  nodes: { id: string; kind: string; stage: string; bot: string | null; waits: string[] }[];
   edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[];
 }
 
-export interface TriggerTest {
+export interface CronTest {
   ok: boolean;
   problems: string[];
   nextRuns: number[];
 }
 
-export interface ScheduleView {
+export interface CronRun {
+  id: string;
+  trigger: string;
+  status: string;
+  startedAt: number;
+  finishedAt: number | null;
+  detail: string;
+  events: number;
+}
+
+export interface CronView {
   key: string;
-  repoId: string;
-  repoName: string;
-  triggerId: string;
-  source: Source;
-  pipeline: string;
-  cron: string;
+  id: string;
+  repoId: string | null;
+  repoName: string | null;
+  source: string;
+  schedule: string | null;
   timezone: string | null;
-  prompt: string;
   enabled: boolean;
-  nextRuns: number[];
-  lastRun: number | null;
+  concurrency: string;
+  catchUp: boolean;
+  action: { kind: string };
+  temp: { questId: string; stepId: string } | null;
+  running: boolean;
+  nextRunAt: number | null;
+  upcoming: number[];
+  lastRun: CronRun | null;
+  problems: string[];
+}
+
+export interface DeliveryView {
+  id: string;
+  webhook_id: string;
+  received_at: number;
+  status: string;
+  detail: string;
+  events: number;
+  actions: number;
+}
+
+export interface WebhookView {
+  id: string;
+  source: string;
+  repo: string | null;
+  enabled: boolean;
+  description: string;
+  route: string;
+  url: string | null;
+  secretEnv: string | null;
+  secretSet: boolean;
+  verify: string | null;
+  parser: string | null;
+  lastDelivery: DeliveryView | null;
+  problems: string[];
+}
+
+export interface ExtensionView {
+  id: string;
+  source: string;
+  status: string;
+  enabled: boolean;
+  description: string;
+  problems: string[];
+  requiredEnv: string[];
+  missingEnv: string[];
+  steps: string[];
+  probes: string[];
+  events: string[];
+  webhooks: string[];
+  rawConfig: Record<string, unknown>;
+  running: boolean;
+  runtimeError: string | null;
 }
 
 export interface ConfigView {
@@ -198,14 +243,6 @@ export interface SessionView {
   tokens: number;
   firstAt: number;
   lastAt: number;
-}
-
-export interface PluginStatus {
-  name: string;
-  enabled: boolean;
-  running: boolean;
-  missingEnv: string[];
-  error?: string;
 }
 
 export interface QuestStep {

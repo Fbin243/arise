@@ -47,24 +47,24 @@ export const tabOff = "text-muted hover:bg-panel-2 hover:text-fg";
 export const laneMark: Record<Lane, string> = {
   needs_you: "bg-bad",
   working: "bg-accent",
-  in_review: "bg-warn",
-  ready_to_merge: "bg-ok",
+  waiting: "bg-warn",
+  ready: "bg-ok",
   cleared: "bg-ok",
 };
 
 export const laneText: Record<Lane, string> = {
   needs_you: "text-bad",
   working: "text-accent",
-  in_review: "text-warn",
-  ready_to_merge: "text-ok",
+  waiting: "text-warn",
+  ready: "text-ok",
   cleared: "text-ok",
 };
 
 export const cardEdge: Record<Lane, string> = {
   needs_you: "border-l-bad",
   working: "border-l-accent",
-  in_review: "border-l-warn",
-  ready_to_merge: "border-l-ok",
+  waiting: "border-l-warn",
+  ready: "border-l-ok",
   cleared: "border-l-ok/60",
 };
 
@@ -86,7 +86,7 @@ export const timelineItem =
 
 const pillTones: [string[], string][] = [
   [["working", "idle"], "border-accent/50 text-accent"],
-  [["pr_open", "review_pending", "draft"], "border-line-2 text-fg"],
+  [["pr_open", "review_pending", "draft", "waiting"], "border-line-2 text-fg"],
   [["cleared", "mergeable", "approved"], "border-ok/50 text-ok"],
   [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "border-bad/50 text-bad"],
   [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "border-warn/50 text-warn"],

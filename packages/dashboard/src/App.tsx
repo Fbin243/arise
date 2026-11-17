@@ -4,16 +4,17 @@ import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ConfigPage } from "./pages/ConfigPage";
 import { KeysPage } from "./pages/KeysPage";
 import { LogsPage } from "./pages/LogsPage";
-import { PluginsPage } from "./pages/PluginsPage";
+import { CronPage } from "./pages/CronPage";
+import { ExtensionsPage } from "./pages/ExtensionsPage";
 import { QuestsPage } from "./pages/QuestsPage";
-import { BotsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage, WatchersPage } from "./pages/RegistryPages";
+import { BotsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
-import { SchedulesPage } from "./pages/SchedulesPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./useRoute";
+import { WebhooksPage } from "./pages/WebhooksPage";
 
 function Page({ route }: { route: Route }) {
   switch (route.tab) {
@@ -29,23 +30,22 @@ function Page({ route }: { route: Route }) {
       return <McpPage route={route} />;
     case "tools":
       return <ToolsPage route={route} />;
-    case "watchers":
-    case "triggers":
-      return <WatchersPage route={route} />;
+    case "cron":
+      return <CronPage route={route} />;
+    case "webhooks":
+      return <WebhooksPage route={route} />;
+    case "extensions":
+      return <ExtensionsPage />;
     case "sessions":
       return <SessionsPage />;
     case "analytics":
       return <AnalyticsPage />;
     case "logs":
       return <LogsPage />;
-    case "schedules":
-      return <SchedulesPage />;
     case "config":
       return <ConfigPage />;
     case "keys":
       return <KeysPage />;
-    case "plugins":
-      return <PluginsPage />;
     case "settings":
       return <SettingsPage />;
   }
