@@ -1,0 +1,15 @@
+id: release-gate
+description: Verify, ask a human to approve, then announce.
+steps:
+  - id: verify
+    kind: verify
+  - id: approve
+    kind: approval
+    needs: [verify]
+    with:
+      text: "Release {{title}}?"
+  - id: announce
+    kind: notify
+    needs: [approve]
+    with:
+      text: "Release approved: {{title}}"

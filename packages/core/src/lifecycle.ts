@@ -1,3 +1,4 @@
+import type { StepFacts } from "./step-facts.js";
 import { type Activity, type DisplayStatus, type QuestFacts, deriveStatus, laneOf } from "./derive.js";
 import type { PrSnapshot } from "./ports.js";
 import type { PlanState, PrRow, QuestRow, Store } from "./store.js";
@@ -239,8 +240,9 @@ export class Lifecycle {
   }
 }
 
-export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
+export function factsOf(q: QuestRow, pr?: PrRow, steps?: StepFacts): QuestFacts {
   return {
+    ...steps,
     terminated: Boolean(q.terminated),
     merged: Boolean(q.merged),
     needsHuman: Boolean(q.needs_human),
@@ -259,11 +261,11 @@ export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
   };
 }
 
-export function displayOf(store: Store, questId: string): DisplayStatus {
+export function displayOf(store: Store, questId: string, steps?: StepFacts): DisplayStatus {
   const q = store.mustQuest(questId);
-  return deriveStatus(factsOf(q, store.pr(questId)));
+  return deriveStatus(factsOf(q, store.pr(questId), steps));
 }
 
-export function laneFor(store: Store, questId: string) {
-  return laneOf(displayOf(store, questId));
+export function laneFor(store: Store, questId: string, steps?: StepFacts) {
+  return laneOf(displayOf(store, questId, steps));
 }

@@ -69,8 +69,18 @@ const pillTones: [string[], string][] = [
   [["pr_open", "review_pending", "draft"], "bg-accent-2/15 text-pill-review"],
   [["cleared", "mergeable", "approved"], "bg-ok/14 text-ok"],
   [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "bg-bad/14 text-bad"],
-  [["awaiting_answers", "awaiting_plan"], "bg-warn/15 text-warn"],
+  [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "bg-warn/15 text-warn"],
 ];
+
+const statusLabels: Record<string, string> = {
+  awaiting_approval: "awaiting approval",
+  awaiting_answers: "awaiting answers",
+  awaiting_plan: "awaiting plan",
+};
+
+export function statusLabel(status: string): string {
+  return statusLabels[status] ?? status.replace(/_/g, " ");
+}
 
 export function pill(status: string): string {
   const tone = pillTones.find(([statuses]) => statuses.includes(status))?.[1] ?? "bg-panel-2 text-muted";

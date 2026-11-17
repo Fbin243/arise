@@ -71,7 +71,8 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     if (ids.has(s.id)) problems.push(`${where}: duplicate step id`);
-    if (kinds !== undefined && !kinds.steps.has(s.kind)) problems.push(`${where}: unknown step kind "${s.kind}"`);
+    if (s.kind === "pipeline") problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
+    else if (kinds !== undefined && !kinds.steps.has(s.kind)) problems.push(`${where}: unknown step kind "${s.kind}"`);
     ids.add(s.id);
     checkBot(where, s, r, aliases, problems);
     checkRefs(where, "skill", s.skills, r.skills, problems);

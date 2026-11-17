@@ -222,15 +222,21 @@ Layering rules from `AGENTS.md` are unchanged: core imports nothing from adapter
 
 ## Phases
 
-Each phase ends green on `bun run check` and keeps the default pipeline behaviour identical.
+Each phase ends green on `bun run check` and keeps the default pipeline behaviour identical. Status per phase is in brackets.
 
-1. **Core: registries and config.** Zod schemas for bot, skill, tool, mcp, watcher, pipeline; layered resolver (`defaults` → user → project); load-time validation; move the five hardcoded agents to `defaults/bots`. Tests for resolution and validation.
-2. **Core: pipeline engine.** Step kinds `agent`, `verify`, `shell`, `vcs.open-pr`, `vcs.merge`, `approval`, `wait`, `notify`; DAG scheduler, bounded loops, outcomes, `quest_steps` migration. Rewrite `Pipeline` so `defaults/pipelines/code-quest.yaml` reproduces today's flow. Existing pipeline tests must pass unchanged, plus new DAG tests.
-3. **Runtime binding.** Materialize resolved bot, skills, tools and MCPs into each OpenCode session; per-step overrides; watcher framework with GitHub-backed defaults; triggers (manual, webhook, schedule).
-4. **Server API.** Registry CRUD, test endpoints, hot reload, scheduler, config schema endpoint, logs and analytics endpoints, write-location guard.
-5. **Dashboard console.** Router + sidebar shell, then tabs in this order: Pipelines, Bots, Skills, MCP, Tools, Watchers, Sessions, Analytics, Logs, Schedules, Config, Keys, Plugins. Quests tab keeps current behaviour.
-6. **Local separation and import.** `.gitignore`, denylist pre-commit and CI check, `arise skills import`, copy the 8 old skills to `~/.arise/skills/`, docs rewrite (`setup.md`, `AGENTS.md` additions).
-7. **Cleanup.** Remove dead hardcoded agent names from `core`, `derive.ts` stage list, dashboard `STAGES`; update `README.md`, `examples/`.
+1. **[done] Core: registries and config.** Zod schemas for bot, skill, tool, mcp, watcher, pipeline; layered resolver (`defaults` → user → project); load-time validation; move the five hardcoded agents to `defaults/bots`. Tests for resolution and validation.
+2. **[done] Core: pipeline engine.** Step kinds `agent`, `verify`, `shell`, `vcs.open-pr`, `vcs.merge`, `approval`, `wait`, `notify`; DAG scheduler, bounded loops, outcomes, `quest_steps` migration. Rewrite `Pipeline` so `defaults/pipelines/code-quest.yaml` reproduces today's flow. Existing pipeline tests must pass unchanged, plus new DAG tests.
+3. **[done] Runtime binding.** Materialize resolved bot, skills, tools and MCPs into each OpenCode session; per-step overrides; watcher framework with GitHub-backed defaults; triggers (manual, webhook, schedule).
+4. **[done] Server API.** Registry CRUD, test endpoints, hot reload, scheduler, config schema endpoint, logs and analytics endpoints, write-location guard.
+5. **[done] Dashboard console.** Router + sidebar shell, then tabs in this order: Pipelines, Bots, Skills, MCP, Tools, Watchers, Sessions, Analytics, Logs, Schedules, Config, Keys, Plugins. Quests tab keeps current behaviour.
+6. **[done] Local separation and import.** `.gitignore`, denylist pre-commit and CI check, `arise skills import`, copy the 8 old skills to `~/.arise/skills/`, docs rewrite (`setup.md`, `AGENTS.md` additions).
+7. **[done] Cleanup.** Remove dead hardcoded agent names from `core`, `derive.ts` stage list, dashboard `STAGES`; update `README.md`, `examples/`. Display status now also uses `quest_steps`: an `approval` step in `wait` shows `awaiting_approval` (lane `needs_you`) and a pipeline whose steps all succeeded is `cleared` even without a `vcs.merge` step. `examples/pipelines/` and `examples/triggers/` are validated by a test.
+
+Deferred, with reasons:
+
+- `kind: pipeline` (sub-pipelines): needs a parent/child quest model and result propagation; the validator rejects it with a clear message.
+- Step `retry` (`max`, `backoffSec`) and `timeoutMin`: need per-step timers that survive daemon restarts and interact with watcher re-polling; the schema ignores them today. Use `on.fail` loops with `maxLoops` instead.
+- Step `when`, `gate`, `budget` and `on.success`: not in the schema yet; the default pipeline does not need them.
 
 ## Risks and decisions to confirm
 

@@ -13,6 +13,7 @@ import {
   parseWorktreeList,
   planWorktreeSwitch,
   resolveWorktree,
+  stepFactsOf,
   type WorktreeEntry,
   type WorktreeSwitchInput,
 } from "./index.js";
@@ -266,5 +267,36 @@ describe("worktree list text", () => {
   it("handles empty lists and unrelated lines", () => {
     expect(formatWorktreeList([])).toBe("no worktrees");
     expect(parseWorktreeList("no worktrees")).toEqual([]);
+  });
+});
+
+describe("step derived status", () => {
+  it("approval wait goes to needs_you", () => {
+    const s = deriveStatus({ ...base, approvalWait: true });
+    expect(s).toBe("awaiting_approval");
+    expect(laneOf(s)).toBe("needs_you");
+  });
+  it("complete pipeline without merge is cleared", () => {
+    expect(deriveStatus({ ...base, stepsComplete: true })).toBe("cleared");
+  });
+  it("terminated beats complete", () => {
+    expect(deriveStatus({ ...base, terminated: true, stepsComplete: true })).toBe("terminated");
+  });
+  it("derives step facts from rows", () => {
+    const defs = [
+      { id: "a", kind: "approval" },
+      { id: "b", kind: "notify" },
+    ];
+    expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false });
+    expect(
+      stepFactsOf(defs, [
+        { step_id: "a", status: "success" },
+        { step_id: "b", status: "success" },
+      ]),
+    ).toEqual({
+      approvalWait: false,
+      stepsComplete: true,
+    });
+    expect(stepFactsOf([], [])).toEqual({ approvalWait: false, stepsComplete: false });
   });
 });

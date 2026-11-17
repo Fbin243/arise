@@ -78,7 +78,7 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
   }
 }
 
-function Session({ session }: { session: TranscriptSession }) {
+export function TranscriptSessionView({ session }: { session: TranscriptSession }) {
   return (
     <details className="not-first:mt-2 not-first:border-t not-first:border-term-line not-first:pt-1" open>
       <summary className="cursor-pointer py-1 text-agent">{sessionLabel(session, formatTime)}</summary>
@@ -95,7 +95,7 @@ function Body({ sessions }: { sessions: TranscriptSession[] }) {
   return (
     <div className={transcriptBox}>
       {sessions.map((s) => (
-        <Session key={s.sessionId} session={s} />
+        <TranscriptSessionView key={s.sessionId} session={s} />
       ))}
     </div>
   );

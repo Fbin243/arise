@@ -7,7 +7,7 @@ const VI: Record<NotifyEvent["kind"], string> = {
   failed: "Quest thất bại",
   post_merge_failed: "Deploy sau merge lỗi, đã mở revert PR",
   info: "Thông báo",
-  plan_questions: "Bellion cần bạn trả lời (trả lời tin nhắn này hoặc bấm Chấp nhận gợi ý)",
+  plan_questions: "Planner cần bạn trả lời (trả lời tin nhắn này hoặc bấm Chấp nhận gợi ý)",
   plan_ready: "Plan đã sẵn sàng, cần bạn duyệt (trả lời tin nhắn này để yêu cầu sửa)",
 };
 
@@ -18,7 +18,7 @@ const EN: Record<NotifyEvent["kind"], string> = {
   failed: "Quest failed",
   post_merge_failed: "Post-merge deploy failed, revert PR opened",
   info: "Info",
-  plan_questions: "Bellion has questions (reply to this message or accept the recommendations)",
+  plan_questions: "Planner has questions (reply to this message or accept the recommendations)",
   plan_ready: "Plan ready for approval (reply to this message to request changes)",
 };
 

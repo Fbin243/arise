@@ -1,6 +1,7 @@
 export * from "./required.js";
 export * from "./config.js";
 export * from "./derive.js";
+export * from "./step-facts.js";
 export * from "./merge-policy.js";
 export * from "./budget.js";
 export * from "./ports.js";

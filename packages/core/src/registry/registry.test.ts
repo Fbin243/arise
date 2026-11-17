@@ -100,3 +100,18 @@ describe("registries", () => {
     expect(parseFrontmatter("plain")).toEqual({ meta: {}, body: "plain" });
   });
 });
+
+describe("examples", () => {
+  it("validates every shipped example pipeline and trigger", () => {
+    const dir = join(import.meta.dir, "..", "..", "..", "..", "examples");
+    const r = loadRegistries(standardLayers(dir, null));
+    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "docs-review", "nightly-triage", "release-gate"]);
+    expect(r.triggers.get("nightly-triage")?.value.kind).toBe("schedule");
+  });
+
+  it("rejects sub-pipelines with a clear message", () => {
+    const root = tree({ "pipelines/nest.yaml": "id: nest\nsteps:\n  - { id: a, kind: pipeline }\n" });
+    const problems = problemsOf(() => loadRegistries(standardLayers(root, null)));
+    expect(problems.join("\n")).toContain("sub-pipelines");
+  });
+});

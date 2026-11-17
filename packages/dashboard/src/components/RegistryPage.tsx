@@ -1,0 +1,107 @@
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api";
+import type { EntryDetail, EntryView, RegistryKind } from "../apiTypes";
+import type { FieldSpec } from "../fields";
+import { navigate, type Tab } from "../router";
+import { useScope } from "../scope";
+import { ErrorState, ProblemList, Skeleton } from "./EmptyState";
+import { PageTitle } from "./Page";
+import { RegistryEditor, type Template } from "./RegistryEditor";
+import { RegistryList } from "./RegistryList";
+
+export interface RegistryConfig {
+  tab: Tab;
+  kind: RegistryKind;
+  title: string;
+  noun: string;
+  blurb: string;
+  fields: FieldSpec[] | null;
+  template: Template;
+  describe?: (entry: EntryView) => string;
+  above?: (entry: EntryDetail) => ReactNode;
+  below?: (entry: EntryDetail) => ReactNode;
+}
+
+function Detail({ config, id, onDeleted }: { config: RegistryConfig; id: string; onDeleted: () => void }) {
+  const { scope } = useScope();
+  const query = useQuery({
+    queryKey: ["registry", "get", config.kind, id, scope.repo],
+    queryFn: () => api.registryGet(config.kind, id, scope.repo),
+  });
+  if (query.error) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
+  if (!query.data) return <Skeleton rows={6} />;
+  return (
+    <RegistryEditor
+      key={`${id}:${scope.repo ?? "none"}`}
+      kind={config.kind}
+      noun={config.noun}
+      entry={query.data}
+      fields={config.fields}
+      template={config.template}
+      above={config.above}
+      below={config.below}
+      onSaved={(saved) => navigate(config.tab, saved)}
+      onDeleted={onDeleted}
+    />
+  );
+}
+
+export function RegistryPage({ config, selected }: { config: RegistryConfig; selected: string | null }) {
+  const { scope } = useScope();
+  const [creating, setCreating] = useState(false);
+  const list = useQuery({
+    queryKey: ["registry", "list", config.kind, scope.repo],
+    queryFn: () => api.registryList(config.kind, scope.repo),
+  });
+  const select = (id: string) => {
+    setCreating(false);
+    navigate(config.tab, id);
+  };
+  const showNew = creating && selected === null;
+  return (
+    <div className="flex flex-col gap-4">
+      <PageTitle title={config.title} blurb={config.blurb} />
+      {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
+      {list.data && <ProblemList problems={list.data.problems} />}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <RegistryList
+          title={config.title}
+          noun={config.noun}
+          items={list.data?.items}
+          loading={list.isPending}
+          selected={showNew ? null : selected}
+          describe={config.describe}
+          onSelect={select}
+          onNew={() => {
+            setCreating(true);
+            navigate(config.tab);
+          }}
+        />
+        <div className="min-w-0">
+          {showNew && (
+            <RegistryEditor
+              key="new"
+              kind={config.kind}
+              noun={config.noun}
+              entry={null}
+              fields={config.fields}
+              template={config.template}
+              onSaved={(id) => {
+                setCreating(false);
+                navigate(config.tab, id);
+              }}
+              onDeleted={() => setCreating(false)}
+            />
+          )}
+          {!showNew && selected !== null && <Detail key={selected} config={config} id={selected} onDeleted={() => navigate(config.tab)} />}
+          {!showNew && selected === null && (
+            <div className="rounded-panel border border-dashed border-line-2 px-6 py-10 text-md text-muted">
+              Select a {config.noun} on the left, or create a new one.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

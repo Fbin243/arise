@@ -8,8 +8,10 @@ import {
   Lifecycle,
   Pipeline,
   Store,
+  type StepFacts,
   displayOf,
   laneFor,
+  stepFactsOf,
   loadRegistries,
   parseQuestions,
   planWorktreeSwitch,
@@ -289,7 +291,13 @@ export class Engine {
     return hit.map((q) => q.id);
   }
 
+  stepFacts(q: QuestRow): StepFacts {
+    const def = this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
+    return stepFactsOf(def?.steps ?? [], this.store.steps(q.id));
+  }
+
   view(q: QuestRow) {
+    const facts = this.stepFacts(q);
     return {
       id: q.id,
       repoId: q.repo_id,
@@ -299,8 +307,8 @@ export class Engine {
       slug: q.slug,
       stage: q.stage,
       activity: q.activity,
-      status: displayOf(this.store, q.id),
-      lane: laneFor(this.store, q.id),
+      status: displayOf(this.store, q.id, facts),
+      lane: laneFor(this.store, q.id, facts),
       needsHumanReason: q.needs_human_reason,
       planState: q.plan_state,
       planText: q.plan_text,

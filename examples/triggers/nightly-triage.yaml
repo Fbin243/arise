@@ -1,0 +1,6 @@
+id: nightly-triage
+description: Start the nightly triage pipeline every night.
+pipeline: nightly-triage
+kind: schedule
+cron: "0 2 * * *"
+prompt: "nightly triage"
