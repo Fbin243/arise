@@ -13,7 +13,8 @@ export type Tab =
   | "schedules"
   | "config"
   | "keys"
-  | "plugins";
+  | "plugins"
+  | "settings";
 
 export interface Route {
   tab: Tab;
@@ -36,6 +37,7 @@ export const TABS: Tab[] = [
   "config",
   "keys",
   "plugins",
+  "settings",
 ];
 
 export const DEFAULT_ROUTE: Route = { tab: "quests", id: null };

@@ -7,6 +7,7 @@ import { LogsPage } from "./pages/LogsPage";
 import { PluginsPage } from "./pages/PluginsPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { BotsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage, WatchersPage } from "./pages/RegistryPages";
+import { SettingsPage } from "./pages/Settings";
 import { SchedulesPage } from "./pages/SchedulesPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
@@ -45,6 +46,8 @@ function Page({ route }: { route: Route }) {
       return <KeysPage />;
     case "plugins":
       return <PluginsPage />;
+    case "settings":
+      return <SettingsPage />;
   }
 }
 

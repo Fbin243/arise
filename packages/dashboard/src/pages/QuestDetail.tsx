@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
+import { formatTime } from "../time";
 import { LivePanel } from "../LivePanel";
 import { TranscriptPanel } from "../TranscriptPanel";
 import { PlanPanel } from "../PlanPanel";
 import { StepsTimeline } from "./StepsTimeline";
+import { CloseButton } from "../components/Page";
 import { Stepper, useNow } from "./QuestBoard";
 import {
   actions,
@@ -22,7 +24,12 @@ import {
   reason,
   sectionTitle,
   statusLabel,
+  td,
+  th,
+  table,
+  tableBox,
   timelineDot,
+  timelineItem,
 } from "../ui";
 
 function Timeline({ data }: { data: QuestDetail }) {
@@ -31,17 +38,14 @@ function Timeline({ data }: { data: QuestDetail }) {
       {data.events.map((e, i) => {
         const prev = i > 0 ? data.events.at(i - 1) : undefined;
         return (
-          <li
-            key={e.id}
-            className={`relative ml-1 border-l-2 border-line pb-3.5 pl-4.5 before:absolute before:top-1 before:-left-1.5 before:size-2.5 before:rounded-full before:border-2 before:border-bg-2 ${timelineDot[toneOf(e.kind)]}`}
-          >
+          <li key={e.id} className={`${timelineItem} ${timelineDot[toneOf(e.kind)]}`}>
             <div className="flex items-baseline gap-2.5 text-md">
-              <b>{e.kind}</b>
-              <time className="text-2xs text-muted">{new Date(e.ts).toLocaleTimeString()}</time>
-              {prev && <span className="text-2xs text-muted opacity-60">+{formatDuration(e.ts - prev.ts)}</span>}
+              <span className="font-mono font-medium">{e.kind}</span>
+              <time className="font-mono text-2xs text-muted">{formatTime(e.ts)}</time>
+              {prev && <span className="font-mono text-2xs text-dim">+{formatDuration(e.ts - prev.ts)}</span>}
             </div>
             {e.detail !== "" && (
-              <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-line bg-panel px-2.5 py-2 text-xs whitespace-pre-wrap wrap-anywhere text-code">
+              <pre className="mt-1.5 max-h-40 overflow-auto border border-line bg-bg px-2.5 py-2 text-xs whitespace-pre-wrap wrap-anywhere text-code">
                 {e.detail}
               </pre>
             )}
@@ -76,25 +80,28 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       void qc.invalidateQueries();
     },
   });
-  if (!data) return <aside className={panel}>Loading…</aside>;
+  if (!data)
+    return (
+      <aside className={panel} aria-label="Quest">
+        <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
+      </aside>
+    );
   const awaitingApproval = data.status === "awaiting_approval";
   const blocked = data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval" && !awaitingApproval;
   const needsGuidance = blocked && !data.pr;
   const canApprove = data.lane === "needs_you" && (data.pr !== null || data.planState === "approval" || awaitingApproval);
   return (
-    <aside className={panel}>
+    <aside className={panel} aria-label="Quest">
       <header className={panelHeader}>
-        <div>
+        <div className="min-w-0">
           <span className={pill(data.status)}>{statusLabel(data.status)}</span>
-          <h2 className={panelTitle}>{data.title}</h2>
+          <h2 className={`${panelTitle} wrap-anywhere`}>{data.title}</h2>
         </div>
-        <button type="button" className={ghostButton} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
+        <CloseButton label="Close quest" onClick={onClose} />
       </header>
       <Stepper stage={data.stage} />
-      <p className={`mt-1 mb-2 flex flex-wrap gap-3.5 text-sm ${muted}`}>
-        <span className="font-mono">{data.branch}</span>
+      <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
+        <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
         <span>${data.costUsd.toFixed(2)}</span>
         {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
       </p>
@@ -110,7 +117,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             Re-arise
           </button>
         )}
-        <button type="button" className={dangerButton} onClick={() => act.mutate("reject")}>
+        <button type="button" className={ghostButton} onClick={() => act.mutate("reject")}>
           Reject
         </button>
         <button type="button" className={dangerButton} onClick={() => act.mutate("stop")}>
@@ -135,7 +142,8 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             className={`${field} w-full resize-y`}
             value={guidance}
             onChange={(e) => setGuidance(e.target.value)}
-            placeholder="Guidance for the agent…"
+            placeholder="Guidance for the agent"
+            aria-label="Guidance for the agent"
             rows={3}
           />
           <button type="submit" className={primaryButton} disabled={resume.isPending}>
@@ -152,13 +160,19 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       <h3 className={sectionTitle}>Events</h3>
       <Timeline data={data} />
       <form
-        className="sticky -bottom-5 -mx-5 mt-4 -mb-5 flex gap-2 border-t border-line bg-bg-2 px-5 py-3"
+        className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
         onSubmit={(ev) => {
           ev.preventDefault();
           if (text.trim()) steer.mutate(text);
         }}
       >
-        <input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Steer the agent…" />
+        <input
+          className={`${field} flex-1`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Steer the agent"
+          aria-label="Steer the agent"
+        />
         <button type="submit" className={primaryButton}>
           Send
         </button>
@@ -167,30 +181,33 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-const cell = "border-b border-line px-2.5 py-1.75 text-left";
-
 function Costs({ data }: { data: QuestDetail }) {
   if (!data.costs.length) return null;
   return (
-    <table className="my-2 w-full border-collapse overflow-hidden rounded-card bg-panel text-md">
-      <thead>
-        <tr>
-          <th className={`${cell} text-xs font-medium text-muted`}>Agent</th>
-          <th className={`${cell} text-xs font-medium text-muted`}>Runs</th>
-          <th className={`${cell} text-xs font-medium text-muted`}>Tokens</th>
-          <th className={`${cell} text-xs font-medium text-muted`}>Cost</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.costs.map((c) => (
-          <tr key={c.agent}>
-            <td className={cell}>{c.agent}</td>
-            <td className={cell}>{c.runs}</td>
-            <td className={cell}>{c.tokens}</td>
-            <td className={cell}>${c.usd.toFixed(3)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <h3 className={sectionTitle}>Costs</h3>
+      <div className={tableBox}>
+        <table className={table}>
+          <thead>
+            <tr>
+              <th className={th}>Agent</th>
+              <th className={`${th} text-right`}>Runs</th>
+              <th className={`${th} text-right`}>Tokens</th>
+              <th className={`${th} text-right`}>Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.costs.map((c) => (
+              <tr key={c.agent}>
+                <td className={td}>{c.agent}</td>
+                <td className={`${td} text-right font-mono`}>{c.runs}</td>
+                <td className={`${td} text-right font-mono`}>{c.tokens}</td>
+                <td className={`${td} text-right font-mono`}>${c.usd.toFixed(3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

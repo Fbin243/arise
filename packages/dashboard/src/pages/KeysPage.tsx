@@ -5,7 +5,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
-import { dangerButton, field, primaryButton } from "../ui";
+import { dangerButton, field, fieldLabel, primaryButton, surface, sysWindow } from "../ui";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -46,19 +46,16 @@ export function KeysPage() {
   const valid = validKeyName(name.trim()) && value !== "" && !value.includes("\n");
   return (
     <div className="flex flex-col gap-5">
-      <PageTitle
-        title="Keys"
-        blurb="Environment values stored in ~/.arise/.env. Values are write-only: the daemon never returns them in full."
-      />
+      <PageTitle title="Keys" blurb="Stored in ~/.arise/.env. Values are write-only." />
       <form
-        className="flex flex-wrap items-end gap-3 rounded-panel border border-line bg-panel p-4"
+        className={`${sysWindow} flex flex-wrap items-end gap-3 p-4`}
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) set.mutate();
         }}
       >
         <label className="flex min-w-48 flex-1 flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted">Name</span>
+          <span className={fieldLabel}>Name</span>
           <input
             className={`${field} font-mono`}
             value={name}
@@ -68,7 +65,7 @@ export function KeysPage() {
           />
         </label>
         <label className="flex min-w-60 flex-[2] flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted">Value</span>
+          <span className={fieldLabel}>Value</span>
           <input
             type="password"
             className={`${field} font-mono`}
@@ -84,16 +81,14 @@ export function KeysPage() {
       <ProblemList problems={problems} />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={3} />}
-      {query.data?.length === 0 && (
-        <EmptyState title="No keys stored" hint="Add tokens such as GITHUB_TOKEN here. Registry entries refer to them by name." />
-      )}
+      {query.data?.length === 0 && <EmptyState title="No keys stored" />}
       {query.data && query.data.length > 0 && (
-        <ul className="m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-panel border border-line bg-panel p-0">
+        <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
           {query.data.map((k) => (
-            <li key={k.name} className="flex items-center gap-4 px-4 py-3">
-              <span className="min-w-0 flex-1 truncate font-mono font-semibold">{k.name}</span>
+            <li key={k.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <span className="min-w-0 flex-1 font-mono font-semibold wrap-anywhere max-sm:basis-full">{k.name}</span>
               <span className="font-mono text-sm text-muted">{k.redacted}</span>
-              <span className="w-20 text-right text-xs text-dim">{String(k.length)} chars</span>
+              <span className="w-20 text-right font-mono text-xs text-dim max-sm:ml-auto">{String(k.length)} chars</span>
               <button type="button" className={dangerButton} onClick={() => setRemoving(k.name)}>
                 Delete
               </button>

@@ -12,4 +12,5 @@ export interface FieldSpec {
   placeholder?: string;
   rows?: number;
   mono?: boolean;
+  wide?: boolean;
 }

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type OauthAttempt, type Provider } from "./api";
+import { RankBadge } from "./components/Badge";
+import { CloseButton } from "./components/Page";
 import {
   button,
   chip,
@@ -28,11 +30,18 @@ function ModelRow({ agent, role, model, overridden }: { agent: string; role: str
   const available = models.data?.available ?? [];
   return (
     <div className={row}>
-      <div>
-        <b>{agent}</b> <span className={muted}>{role}</span>
-        {overridden && <span className={`${chip} ml-2`}>override</span>}
+      <div className="flex items-center gap-2">
+        <RankBadge model={model} />
+        <span className="font-medium">{agent}</span>
+        {role !== agent && <span className={muted}>{role}</span>}
+        {overridden && <span className={`${chip} ml-auto`}>override</span>}
       </div>
-      <select className={field} value={model} onChange={(e) => change.mutate(e.target.value)}>
+      <select
+        className={`${field} w-full min-w-0`}
+        value={model}
+        aria-label={`${agent} model`}
+        onChange={(e) => change.mutate(e.target.value)}
+      >
         {!available.some((m) => m.ref === model) && <option value={model}>{model}</option>}
         {available.map((m) => (
           <option key={m.ref} value={m.ref}>
@@ -77,23 +86,24 @@ function ProviderRow({ provider }: { provider: Provider }) {
   const error = saveKey.error ?? start.error ?? finish.error ?? check.error;
   return (
     <div className={row}>
-      <div className="flex items-center justify-between">
-        <b>{provider.name}</b>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 font-medium wrap-anywhere">{provider.name}</span>
         <span className={provider.connected ? chipOk : chip}>{provider.connected ? "connected" : "not connected"}</span>
       </div>
       {provider.methods.some((m) => m.kind === "key") && (
         <form
-          className={inline}
+          className={`${inline} flex-wrap`}
           onSubmit={(e) => {
             e.preventDefault();
             if (key !== "") saveKey.mutate();
           }}
         >
           <input
-            className={`${field} flex-1`}
+            className={`${field} min-w-0 flex-1`}
             type="password"
             autoComplete="off"
             placeholder="API key"
+            aria-label={`${provider.name} API key`}
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
@@ -108,13 +118,19 @@ function ProviderRow({ provider }: { provider: Provider }) {
         </button>
       )}
       {attempt && (
-        <div className={inline}>
+        <div className={`${inline} flex-wrap`}>
           <a href={attempt.url} target="_blank" rel="noopener noreferrer">
             Open sign-in page
           </a>
           {attempt.needsCode ? (
             <>
-              <input className={`${field} flex-1`} placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} />
+              <input
+                className={`${field} min-w-0 flex-1`}
+                placeholder="Code"
+                aria-label="Sign-in code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
               <button type="button" className={primaryButton} disabled={code === ""} onClick={() => finish.mutate()}>
                 Complete
               </button>
@@ -139,10 +155,8 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
   return (
     <aside className={panel}>
       <header className={panelHeader}>
-        <h2 className={panelTitle}>Models & providers</h2>
-        <button type="button" className={ghostButton} onClick={onClose}>
-          Close
-        </button>
+        <h2 className={`${panelTitle} mt-0 min-w-0`}>Models and providers</h2>
+        <CloseButton label="Close models" onClick={onClose} />
       </header>
       <h3 className={sectionTitle}>Agent models</h3>
       {(models.data?.settings ?? []).map((s) => (

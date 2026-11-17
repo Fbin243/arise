@@ -14,6 +14,11 @@ describe("router", () => {
     expect(parseHash("#/triggers/nightly")).toEqual({ tab: "triggers", id: "nightly" });
   });
 
+  it("routes settings", () => {
+    expect(parseHash("#/settings")).toEqual({ tab: "settings", id: null });
+    expect(buildHash("settings")).toBe("#/settings");
+  });
+
   it("decodes encoded ids and tolerates bad escapes", () => {
     expect(parseHash("#/bots/a%20b")).toEqual({ tab: "bots", id: "a b" });
     expect(parseHash("#/bots/%E0%A4%A")).toEqual({ tab: "bots", id: "%E0%A4%A" });

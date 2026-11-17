@@ -4,14 +4,18 @@ import { api, problemsOf } from "../api";
 import type { BotTest, EntryDetail, McpTest, SkillTest, ToolTest, TriggerTest, WatcherTest } from "../apiTypes";
 import { asString, asStrings } from "../json";
 import { useScope } from "../scope";
-import { button, field, terminal } from "../ui";
-import { Badge } from "./Badge";
+import { formatSchedule } from "../time";
+import { button, field, label, terminal } from "../ui";
+import { Badge, RankBadge } from "./Badge";
 import { ProblemList } from "./EmptyState";
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-line bg-bg-2 p-4">
-      <h3 className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{title}</h3>
+    <section className="flex flex-col gap-3 border border-line bg-bg-2 p-4 max-sm:p-3">
+      <h3 className={`${label} flex items-center gap-2`}>
+        <span aria-hidden="true" className="size-1.5 bg-accent" />
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -45,6 +49,7 @@ function BotBadges({ data }: { data: BotTest }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <Verdict ok={data.ok} label={data.ok ? "resolves" : "fails"} />
+      {data.model && <RankBadge model={data.model} />}
       {data.model && <Badge tone="info">{data.model}</Badge>}
       {data.access && <Badge>{data.access}</Badge>}
       {(data.skills ?? []).map((s) => (
@@ -115,7 +120,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {names.map((n) => (
           <label key={n} className="flex flex-col gap-1.5">
-            <span className="font-mono text-xs text-muted">{n}</span>
+            <span className="font-mono text-xs text-muted">{`{{${n}}}`}</span>
             <input className={field} value={args[n] ?? ""} onChange={(e) => setArgs({ ...args, [n]: e.target.value })} />
           </label>
         ))}
@@ -221,7 +226,7 @@ export function TriggerTestPanel({ entry }: { entry: EntryDetail }) {
       {run.data && kind === "schedule" && (
         <ul className="m-0 list-none p-0 font-mono text-sm text-muted">
           {run.data.nextRuns.map((t) => (
-            <li key={t}>{new Date(t).toLocaleString()}</li>
+            <li key={t}>{formatSchedule(t)}</li>
           ))}
         </ul>
       )}

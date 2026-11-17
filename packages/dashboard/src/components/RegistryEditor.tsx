@@ -5,8 +5,8 @@ import type { EntryDetail, RegistryKind, Scope } from "../apiTypes";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { useScope } from "../scope";
-import { button, dangerButton, field, ghostButton, primaryButton } from "../ui";
-import { Badge, EnabledBadge, SourceBadge } from "./Badge";
+import { button, dangerButton, field, fieldLabel, ghostButton, meta, primaryButton, sysWindow } from "../ui";
+import { EnabledBadge, SourceBadge } from "./Badge";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ProblemList } from "./EmptyState";
 import { FieldInput } from "./FieldInput";
@@ -43,6 +43,8 @@ function rawOf(entry: EntryDetail | null, template: Template): string {
 
 type Mode = "form" | "raw";
 
+const title = "min-w-0 font-display text-2xl leading-tight font-semibold tracking-[0.02em] wrap-anywhere";
+
 function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -66,7 +68,7 @@ function Body({ spec, draft, onChange }: { spec: FieldSpec[]; draft: Json; onCha
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {spec.map((f) => {
-        const wide = f.kind === "textarea" || f.kind === "refs" || f.kind === "json" || f.kind === "map";
+        const wide = f.wide === true || f.kind === "textarea" || f.kind === "refs" || f.kind === "json" || f.kind === "map";
         return (
           <div key={f.key} className={wide ? "md:col-span-2" : ""}>
             <FieldInput spec={f} value={getPath(draft, f.key)} onChange={(v) => onChange(f.key, v)} />
@@ -131,13 +133,14 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
   const builtin = entry?.source === "builtin";
+  const heading = entry ? entry.id : `New ${noun}`;
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-panel border border-line bg-panel p-5" aria-label={`${noun} editor`}>
+    <section className={`${sysWindow} flex min-w-0 flex-col gap-4 p-5 max-sm:px-3.5`} aria-label={`${noun} editor`}>
       <header className="flex flex-wrap items-center gap-2">
-        {entry ? <h2 className="mr-1 text-2xl font-bold">{entry.id}</h2> : <h2 className="mr-1 text-2xl font-bold">New {noun}</h2>}
+        <h2 className={title}>{heading}</h2>
         {entry && <SourceBadge source={entry.source} />}
         {entry && <EnabledBadge enabled={entry.enabled} />}
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="flex flex-wrap gap-2 sm:ml-auto">
           {fields !== null && (
             <button
               type="button"
@@ -169,10 +172,10 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
           )}
         </span>
       </header>
-      {entry && <p className="font-mono text-xs break-all text-dim">{entry.path}</p>}
+      {entry && <p className={`${meta} -mt-2 break-all`}>{entry.path}</p>}
       {!entry && (
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium tracking-wide text-muted">Id</span>
+          <span className={fieldLabel}>Id</span>
           <input
             className={`${field} font-mono`}
             value={newId}
@@ -186,7 +189,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       {mode === "form" && fields !== null && <Body spec={fields} draft={draft} onChange={change} />}
       {mode === "raw" && (
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium tracking-wide text-muted">{kind === "skills" ? "SKILL.md" : "YAML"}</span>
+          <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>
           <textarea
             className={`${field} min-h-80 w-full resize-y font-mono text-sm`}
             spellCheck={false}
@@ -197,11 +200,10 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
         </label>
       )}
       <ProblemList problems={problems} />
-      <div className="flex items-center gap-3">
+      <div className="-mx-5 flex flex-wrap items-center gap-3 border-t border-line px-5 pt-4 max-sm:-mx-3.5 max-sm:px-3.5">
         <button type="button" className={primaryButton} disabled={save.isPending} onClick={submit}>
           {save.isPending ? "Saving…" : "Save"}
         </button>
-        <Badge tone="neutral">writes to {scope.scope === "project" && scope.repo !== null ? "project .arise" : "~/.arise"}</Badge>
       </div>
       {entry && below?.(entry)}
       {confirmDelete && (
@@ -225,7 +227,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
           onCancel={() => setDuplicating(false)}
         >
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted">New id</span>
+            <span className={fieldLabel}>New id</span>
             <input className={`${field} font-mono`} value={copyId} onChange={(e) => setCopyId(e.target.value)} />
           </label>
         </ConfirmDialog>

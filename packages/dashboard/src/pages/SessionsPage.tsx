@@ -4,11 +4,11 @@ import { api } from "../api";
 import type { SessionView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
-import { PageTitle } from "../components/Page";
 import { formatDuration, timeAgo } from "../lanes";
 import { useScope } from "../scope";
 import { TranscriptSessionView } from "../TranscriptPanel";
-import { field, ghostButton, panel, panelHeader, panelTitle } from "../ui";
+import { backdrop, field, panel, panelHeader, panelTitle, surface } from "../ui";
+import { CloseButton, PageTitle } from "../components/Page";
 
 function Viewer({ session, onClose }: { session: SessionView; onClose: () => void }) {
   const { data, error } = useQuery({
@@ -20,19 +20,17 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
   return (
     <aside className={panel} aria-label="Transcript viewer">
       <header className={panelHeader}>
-        <div>
+        <div className="min-w-0">
           <Badge tone="accent">{session.bot ?? "session"}</Badge>
           <h2 className={panelTitle}>{session.questTitle}</h2>
-          <p className="font-mono text-xs text-muted">{session.sessionId}</p>
+          <p className="font-mono text-xs break-all text-dim">{session.sessionId}</p>
         </div>
-        <button type="button" className={ghostButton} onClick={onClose} aria-label="Close transcript">
-          ✕
-        </button>
+        <CloseButton label="Close transcript" onClick={onClose} />
       </header>
       <div className="mt-4">
         {error && <ErrorState message={error.message} />}
         {!error && !data && <Skeleton rows={5} />}
-        {data && !match && <EmptyState title="Transcript not available" hint="The session is no longer present in the OpenCode runtime." />}
+        {data && !match && <EmptyState title="Transcript not available" />}
         {match && <TranscriptSessionView session={match} />}
       </div>
     </aside>
@@ -47,7 +45,7 @@ export function SessionsPage() {
   const now = Date.now();
   return (
     <div>
-      <PageTitle title="Sessions" blurb="Every OpenCode session by quest, step and bot." />
+      <PageTitle title="Sessions" />
       <input
         className={`${field} mb-4 w-full max-w-md`}
         value={q}
@@ -57,25 +55,27 @@ export function SessionsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={6} />}
-      {query.data?.length === 0 && <EmptyState title="No sessions" hint="Sessions appear once a quest has run an agent step." />}
+      {query.data?.length === 0 && <EmptyState title="No sessions" />}
       {query.data && query.data.length > 0 && (
-        <ul className="m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-panel border border-line bg-panel p-0">
+        <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
           {query.data.map((s) => (
             <li key={s.sessionId}>
               <button
                 type="button"
                 onClick={() => setOpen(s)}
-                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-panel-2"
+                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-l-2 border-transparent px-4 py-3 text-left transition-colors duration-150 hover:border-accent hover:bg-panel-2"
               >
-                <span className="truncate font-semibold">{s.questTitle}</span>
-                <span className="text-xs text-muted">{timeAgo(s.lastAt, now)}</span>
-                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                <span className="truncate font-medium" title={s.questTitle}>
+                  {s.questTitle}
+                </span>
+                <span className="font-mono text-xs text-dim">{timeAgo(s.lastAt, now)}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
                   <Badge>{s.pipeline}</Badge>
                   {s.step && <Badge tone="info">{s.step}</Badge>}
                   {s.bot && <Badge tone="accent">{s.bot}</Badge>}
-                  {s.model && <span className="font-mono">{s.model}</span>}
+                  {s.model && <span className="font-mono wrap-anywhere">{s.model}</span>}
                 </span>
-                <span className="text-right font-mono text-xs text-muted">
+                <span className="col-span-2 font-mono text-xs text-muted sm:col-span-1 sm:text-right">
                   {String(s.runs)} runs · {String(s.tokens)} tok · ${s.usd.toFixed(3)} · {formatDuration(s.lastAt - s.firstAt)}
                 </span>
               </button>
@@ -85,12 +85,7 @@ export function SessionsPage() {
       )}
       {open && (
         <>
-          <button
-            type="button"
-            aria-label="Close transcript"
-            className="fixed inset-0 z-9 cursor-default bg-[rgba(4,5,8,0.55)] backdrop-blur-[2px]"
-            onClick={() => setOpen(null)}
-          />
+          <button type="button" aria-label="Close transcript" className={backdrop} onClick={() => setOpen(null)} />
           <Viewer session={open} onClose={() => setOpen(null)} />
         </>
       )}

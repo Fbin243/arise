@@ -3,18 +3,20 @@ import { api } from "../api";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
+import { PageTitle } from "../components/Page";
+import { backdrop, label } from "../ui";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
 
-const backdrop = "fixed inset-0 z-9 cursor-default bg-[rgba(4,5,8,0.55)] backdrop-blur-[2px]";
-
-function Stat({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
-  const tone = alert ? "border-bad/50 bg-bad/10 text-bad" : "border-line bg-panel text-muted";
+function Stat({ name, value, alert = false }: { name: string; value: string; alert?: boolean }) {
   return (
-    <span className={`rounded-full border px-3 py-1 text-sm ${tone}`}>
-      <b className={alert ? "text-bad" : "text-fg"}>{value}</b> {label}
-    </span>
+    <div
+      className={`flex min-w-28 flex-col gap-1 max-sm:min-w-0 max-sm:flex-1 border-l-2 px-3 py-0.5 ${alert ? "border-bad" : "border-line-2"}`}
+    >
+      <dt className={`${label} ${alert ? "text-bad" : ""}`}>{name}</dt>
+      <dd className={`m-0 font-mono text-2xl leading-none ${alert ? "text-bad" : "text-fg"}`}>{value}</dd>
+    </div>
   );
 }
 
@@ -28,16 +30,19 @@ export function QuestsPage({ route }: { route: Route }) {
   const hunting = list.filter((q) => q.lane === "working").length;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Stat label="need you" value={String(needs)} alert={needs > 0} />
-        <Stat label="hunting" value={String(hunting)} />
-        <Stat label="spent" value={`$${total.toFixed(2)}`} />
-      </div>
+      <PageTitle
+        title="Quests"
+        actions={
+          <dl className="m-0 flex flex-wrap gap-y-3 max-sm:w-full">
+            <Stat name="Need you" value={String(needs)} alert={needs > 0} />
+            <Stat name="Hunting" value={String(hunting)} />
+            <Stat name="Spent" value={`$${total.toFixed(2)}`} />
+          </dl>
+        }
+      />
       <NewQuest />
       {quests.error && <ErrorState message={quests.error.message} onRetry={() => void quests.refetch()} />}
-      {quests.data && list.length === 0 && (
-        <EmptyState title="No quests yet" hint="Describe a task above and pick a pipeline to start the first quest." />
-      )}
+      {quests.data && list.length === 0 && <EmptyState title="No quests yet" />}
       <Board quests={list} onOpen={(id) => navigate("quests", id)} open={route.id} />
       {route.id && (
         <>

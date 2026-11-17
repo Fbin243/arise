@@ -1,60 +1,77 @@
 import type { Lane, TranscriptEntry } from "./api";
 import type { Tone } from "./lanes";
 
-const control = "rounded-lg border px-3 py-1.75 outline-none transition-[border-color,background-color,box-shadow,transform] duration-150";
-const focus = "focus:border-accent focus:ring-3 focus:ring-accent/18";
-const clickable = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
-const hover = "enabled:hover:border-line-2 enabled:hover:bg-hover";
+const motion = "transition-[border-color,background-color,color] duration-150 ease-sys";
+const control = `min-h-9 border px-3 py-1.5 text-md outline-none ${motion}`;
+const focus = "focus:border-accent";
+const clickable = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-40";
+const caps = "font-display text-xs font-semibold tracking-[0.12em] uppercase";
 
-export const field = `${control} ${focus} border-line bg-panel-2`;
-export const bareField = `${control} focus:ring-3 focus:ring-accent/18 border-transparent bg-transparent`;
-export const button = `${control} ${clickable} ${hover} border-line bg-panel-2`;
-export const ghostButton = `${control} ${clickable} ${hover} border-line bg-transparent`;
-export const dangerButton = `${control} ${clickable} ${hover} border-bad/40 bg-bad/10 text-bad`;
-export const primaryButton = `${control} ${clickable} border-transparent bg-linear-135 from-accent to-accent-2 font-semibold text-white enabled:hover:from-accent-hover enabled:hover:to-accent-2-hover`;
+export const field = `${control} ${focus} border-line-2 bg-bg text-fg placeholder:text-dim`;
+export const button = `${control} ${clickable} ${caps} border-line-2 bg-panel-2 text-fg enabled:hover:border-accent enabled:hover:text-accent`;
+export const ghostButton = `${control} ${clickable} ${caps} border-line bg-transparent text-muted enabled:hover:border-line-2 enabled:hover:text-fg`;
+export const dangerButton = `${control} ${clickable} ${caps} border-bad/50 bg-transparent text-bad enabled:hover:border-bad enabled:hover:bg-bad/10`;
+export const primaryButton = `${control} ${clickable} ${caps} border-accent bg-accent text-accent-ink enabled:hover:border-accent-hi enabled:hover:bg-accent-hi`;
+export const iconButton = `inline-grid size-9 shrink-0 place-items-center border ${motion} ${clickable} border-line text-muted hover:border-line-2 hover:text-fg`;
 
-export const muted = "text-muted opacity-60";
-const chipBase = "rounded-full border border-line px-2 py-0.5 text-3xs";
-export const chip = `${chipBase} bg-white/8 text-muted`;
-export const chipOk = `${chipBase} bg-ok/20 text-muted`;
-export const chipCost = `${chipBase} ml-auto bg-white/8 text-fg`;
-export const reason = "mt-2 rounded-md bg-bad/8 px-2 py-1.5 text-xs whitespace-pre-wrap wrap-anywhere text-bad";
-export const sectionTitle = "mt-4.5 mb-2 text-md font-bold tracking-[0.08em] text-muted uppercase";
+export const surface = "border border-line bg-panel";
+export const sysWindow = "frame border border-line-2 bg-panel";
+export const label = "font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase";
+export const fieldLabel = "text-xs font-medium text-muted";
+export const meta = "font-mono text-xs text-dim";
+export const num = "font-mono tabular-nums";
+export const muted = "text-dim";
+export const hint = "text-xs text-dim";
+
+const chipBase = "inline-flex items-center border px-1.5 py-px font-mono text-3xs";
+export const chip = `${chipBase} border-line-2 text-muted`;
+export const chipOk = `${chipBase} border-ok/40 text-ok`;
+export const reason = "mt-2 border-l-2 border-bad bg-bad/8 px-2.5 py-1.5 text-xs whitespace-pre-wrap wrap-anywhere text-bad";
+export const sectionTitle = `${label} mt-6 mb-2.5 flex items-center gap-2 border-b border-line pb-1.5`;
 export const actions = "my-3 flex flex-wrap items-center gap-2";
+export const backdrop = "fixed inset-0 z-9 cursor-default bg-bg/75";
 export const panel =
-  "fixed inset-y-0 right-0 z-10 w-[min(560px,100%)] animate-slide overflow-y-auto border-l border-line-2 bg-bg-2 p-5 shadow-panel";
-export const panelHeader = "flex items-start justify-between gap-3";
-export const panelTitle = "mt-2 text-2xl leading-[1.3] font-bold";
-export const terminal = "overflow-y-auto rounded-card border border-term-line bg-term px-2.5 py-2 font-mono text-xs";
+  "fixed inset-y-0 right-0 z-10 flex w-[min(37.5rem,100%)] animate-drawer flex-col overflow-y-auto border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5";
+export const panelHeader = "sticky top-0 z-1 -mx-5 mb-1 flex items-start justify-between gap-3 border-b border-line bg-bg-2 px-5 pt-4 pb-3";
+export const panelTitle = "mt-1.5 font-display text-2xl leading-tight font-semibold";
+export const terminal = "overflow-y-auto border border-line bg-bg px-3 py-2 font-mono text-xs";
+export const tableBox = "overflow-x-auto";
+export const table = "w-full border-collapse border border-line bg-panel text-md";
+export const th = `${label} border-b border-line-2 px-3 py-2 text-left`;
+export const td = "border-b border-line px-3 py-1.75";
+export const tabs = "inline-flex w-fit max-w-full min-w-0 overflow-x-auto border border-line bg-panel";
+export const tab = `min-h-8.5 shrink-0 cursor-pointer border-r border-line px-3 py-1 whitespace-nowrap focus-visible:outline-offset-[-3px] last:border-r-0 ${caps} ${motion}`;
+export const tabOn = "bg-accent/12 text-accent";
+export const tabOff = "text-muted hover:bg-panel-2 hover:text-fg";
 
-export const laneBorder: Record<Lane, string> = {
-  needs_you: "border-bad/35",
-  working: "border-line",
-  in_review: "border-line",
-  ready_to_merge: "border-line",
-  cleared: "border-line",
-};
-
-export const laneDot: Record<Lane, string> = {
-  needs_you: "bg-bad shadow-[0_0_8px_var(--color-bad)]",
-  working: "bg-accent shadow-[0_0_8px_var(--color-accent)]",
-  in_review: "bg-accent-2",
+export const laneMark: Record<Lane, string> = {
+  needs_you: "bg-bad",
+  working: "bg-accent",
+  in_review: "bg-warn",
   ready_to_merge: "bg-ok",
   cleared: "bg-ok",
+};
+
+export const laneText: Record<Lane, string> = {
+  needs_you: "text-bad",
+  working: "text-accent",
+  in_review: "text-warn",
+  ready_to_merge: "text-ok",
+  cleared: "text-ok",
 };
 
 export const cardEdge: Record<Lane, string> = {
   needs_you: "border-l-bad",
   working: "border-l-accent",
-  in_review: "border-l-accent-2",
+  in_review: "border-l-warn",
   ready_to_merge: "border-l-ok",
-  cleared: "border-l-ok",
+  cleared: "border-l-ok/60",
 };
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
   done: "bg-accent",
-  current: "animate-glow bg-linear-90 from-accent to-accent-2",
-  todo: "bg-line",
+  current: "animate-pulse bg-accent",
+  todo: "bg-line-2",
 };
 
 export const timelineDot: Record<Tone, string> = {
@@ -64,12 +81,15 @@ export const timelineDot: Record<Tone, string> = {
   plain: "before:bg-line-2",
 };
 
+export const timelineItem =
+  "relative ml-1 border-l border-line-2 pb-3.5 pl-4.5 before:absolute before:top-1.5 before:-left-[4.5px] before:size-2 before:rotate-45";
+
 const pillTones: [string[], string][] = [
-  [["working", "idle"], "bg-accent/15 text-pill-agent"],
-  [["pr_open", "review_pending", "draft"], "bg-accent-2/15 text-pill-review"],
-  [["cleared", "mergeable", "approved"], "bg-ok/14 text-ok"],
-  [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "bg-bad/14 text-bad"],
-  [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "bg-warn/15 text-warn"],
+  [["working", "idle"], "border-accent/50 text-accent"],
+  [["pr_open", "review_pending", "draft"], "border-line-2 text-fg"],
+  [["cleared", "mergeable", "approved"], "border-ok/50 text-ok"],
+  [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "border-bad/50 text-bad"],
+  [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "border-warn/50 text-warn"],
 ];
 
 const statusLabels: Record<string, string> = {
@@ -83,24 +103,24 @@ export function statusLabel(status: string): string {
 }
 
 export function pill(status: string): string {
-  const tone = pillTones.find(([statuses]) => statuses.includes(status))?.[1] ?? "bg-panel-2 text-muted";
-  return `inline-block rounded-full px-2.25 py-px text-2xs font-semibold capitalize ${tone}`;
+  const tone = pillTones.find(([statuses]) => statuses.includes(status))?.[1] ?? "border-line-2 text-muted";
+  return `inline-flex items-center border px-1.5 py-px font-display text-3xs font-semibold tracking-[0.12em] uppercase ${tone}`;
 }
 
-export const errorText = "text-md text-err";
-export const row = "grid gap-2 rounded-card border border-white/8 p-3 mb-2";
+export const errorText = "text-md text-bad";
+export const row = "mb-2 grid gap-2 border border-line bg-panel p-3";
 export const inline = "flex items-center gap-2";
 
 export const livePanel = `${terminal} max-h-65`;
 export const liveLine = "flex gap-2 py-0.5";
-export const liveAgent = "min-w-14 text-agent";
+export const liveAgent = "min-w-14 text-accent";
 export const liveText = "wrap-anywhere whitespace-pre-wrap";
 
 export const liveTone: Record<"tool" | "text" | "reasoning" | "result" | "step" | "error", string> = {
-  tool: "text-tool",
+  tool: "text-ok",
   text: "",
   reasoning: "text-muted italic",
-  result: "text-result opacity-80",
+  result: "text-code",
   step: "text-dim",
   error: "text-bad",
 };
@@ -109,10 +129,10 @@ export const transcriptBox = `${terminal} max-h-130`;
 export const transcriptEntry = "py-0.75";
 export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-wrap";
 export const transcriptSummary = "cursor-pointer";
-export const transcriptEmpty = "py-1.5 text-faint";
-export const transcriptIoLabel = "mt-1 text-3xs text-dim uppercase";
+export const transcriptEmpty = "py-1.5 text-dim";
+export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
 export const transcriptToolPre =
-  "my-1 max-h-75 overflow-auto rounded-md border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-result";
+  "my-1 max-h-75 overflow-auto border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
 export const transcriptEntryTone: Record<TranscriptEntry["kind"], string> = {
   text: "text-fg",
@@ -123,13 +143,13 @@ export const transcriptEntryTone: Record<TranscriptEntry["kind"], string> = {
 };
 
 export const toolStatusTone: Record<"completed" | "error" | "running", { name: string; mark: string }> = {
-  completed: { name: "text-tool", mark: "text-result" },
+  completed: { name: "text-ok", mark: "text-ok" },
   error: { name: "text-bad", mark: "text-bad" },
-  running: { name: "text-tool", mark: "text-warn" },
+  running: { name: "text-ok", mark: "text-warn" },
 };
 
-export const option = `${button} my-1.5 block w-full text-left`;
-export const planBox = "my-3.5 rounded-panel border border-warn/35 bg-warn/5 p-3.5";
-export const planTitle = "mb-2.5 text-base font-bold text-warn";
-export const planPre = "max-h-80 overflow-auto rounded-lg bg-panel p-2.5 text-sm whitespace-pre-wrap";
-export const questionSet = "mb-2.5 rounded-card border border-line bg-panel px-3 py-2.5";
+export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-line-2 bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-40`;
+export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
+export const planTitle = "mb-3 font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
+export const planPre = "max-h-80 overflow-auto border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
+export const questionSet = "mb-2.5 border border-line bg-bg-2 px-3 py-2.5";

@@ -17,12 +17,15 @@ export function PipelineGraph({ entry }: { entry: EntryDetail }) {
     queryFn: () => api.registryTest<PipelineTest>("pipelines", entry.id, scope.repo),
   });
   return (
-    <Panel title="Graph and validation">
+    <Panel title="Graph">
       {query.isPending && <Skeleton rows={2} />}
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.data && (
         <>
-          <div className={`text-sm ${query.data.ok ? "text-ok" : "text-bad"}`}>
+          <div
+            className={`flex items-center gap-2 font-display text-2xs font-semibold tracking-[0.16em] uppercase ${query.data.ok ? "text-ok" : "text-bad"}`}
+          >
+            <span aria-hidden="true" className={`size-1.5 ${query.data.ok ? "bg-ok" : "bg-bad"}`} />
             {query.data.ok ? "Valid pipeline" : "Pipeline has problems"}
           </div>
           <ProblemList problems={query.data.problems} />

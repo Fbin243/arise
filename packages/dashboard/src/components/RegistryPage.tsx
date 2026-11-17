@@ -5,7 +5,7 @@ import type { EntryDetail, EntryView, RegistryKind } from "../apiTypes";
 import type { FieldSpec } from "../fields";
 import { navigate, type Tab } from "../router";
 import { useScope } from "../scope";
-import { ErrorState, ProblemList, Skeleton } from "./EmptyState";
+import { EmptyState, ErrorState, ProblemList, Skeleton } from "./EmptyState";
 import { PageTitle } from "./Page";
 import { RegistryEditor, type Template } from "./RegistryEditor";
 import { RegistryList } from "./RegistryList";
@@ -15,10 +15,10 @@ export interface RegistryConfig {
   kind: RegistryKind;
   title: string;
   noun: string;
-  blurb: string;
   fields: FieldSpec[] | null;
   template: Template;
   describe?: (entry: EntryView) => string;
+  mark?: (entry: EntryView) => ReactNode;
   above?: (entry: EntryDetail) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
 }
@@ -47,7 +47,7 @@ function Detail({ config, id, onDeleted }: { config: RegistryConfig; id: string;
   );
 }
 
-export function RegistryPage({ config, selected }: { config: RegistryConfig; selected: string | null }) {
+export function RegistryPage({ config, selected, actions }: { config: RegistryConfig; selected: string | null; actions?: ReactNode }) {
   const { scope } = useScope();
   const [creating, setCreating] = useState(false);
   const list = useQuery({
@@ -61,10 +61,10 @@ export function RegistryPage({ config, selected }: { config: RegistryConfig; sel
   const showNew = creating && selected === null;
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle title={config.title} blurb={config.blurb} />
+      <PageTitle title={config.title} actions={actions} />
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.data && <ProblemList problems={list.data.problems} />}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <RegistryList
           title={config.title}
           noun={config.noun}
@@ -72,6 +72,7 @@ export function RegistryPage({ config, selected }: { config: RegistryConfig; sel
           loading={list.isPending}
           selected={showNew ? null : selected}
           describe={config.describe}
+          mark={config.mark}
           onSelect={select}
           onNew={() => {
             setCreating(true);
@@ -95,11 +96,7 @@ export function RegistryPage({ config, selected }: { config: RegistryConfig; sel
             />
           )}
           {!showNew && selected !== null && <Detail key={selected} config={config} id={selected} onDeleted={() => navigate(config.tab)} />}
-          {!showNew && selected === null && (
-            <div className="rounded-panel border border-dashed border-line-2 px-6 py-10 text-md text-muted">
-              Select a {config.noun} on the left, or create a new one.
-            </div>
-          )}
+          {!showNew && selected === null && (list.data?.items.length ?? 0) > 0 && <EmptyState title={`No ${config.noun} selected`} />}
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, d
     if (el && !el.open) el.showModal();
     return () => el?.close();
   }, []);
+  const tone = danger ? "border-bad/60 [--frame-color:var(--color-bad)]" : "border-accent/50";
   return (
     <dialog
       ref={ref}
@@ -25,7 +26,7 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, d
         e.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[min(440px,calc(100%-2rem))] rounded-panel border border-line-2 bg-bg-2 p-5 text-fg shadow-panel backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
+      className={`frame m-auto w-[min(28.75rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] animate-enter overflow-visible border bg-bg-2 p-5 text-fg backdrop:bg-bg/80 ${tone}`}
     >
       <form
         method="dialog"
@@ -33,11 +34,11 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, d
           e.preventDefault();
           onConfirm();
         }}
-        className="flex flex-col gap-3"
+        className="flex max-h-[calc(100dvh-4rem)] flex-col gap-3 -m-1 overflow-y-auto p-1"
       >
-        <h2 className="text-xl font-bold">{title}</h2>
+        <h2 className="font-display text-xl font-semibold tracking-[0.03em] wrap-anywhere">{title}</h2>
         {children}
-        <div className="mt-1 flex justify-end gap-2">
+        <div className="mt-2 flex flex-wrap justify-end gap-2">
           <button type="button" className={button} onClick={onCancel}>
             Cancel
           </button>

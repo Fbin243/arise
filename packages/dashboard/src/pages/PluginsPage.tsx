@@ -4,7 +4,7 @@ import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
-import { button } from "../ui";
+import { button, surface } from "../ui";
 
 export function PluginsPage() {
   const qc = useQueryClient();
@@ -17,14 +17,14 @@ export function PluginsPage() {
   });
   return (
     <div>
-      <PageTitle title="Plugins" blurb="Optional packages that add notifiers, triggers, watchers or tabs." />
+      <PageTitle title="Plugins" />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={2} />}
-      {query.data?.length === 0 && <EmptyState title="No plugins installed" hint="Plugins live in ~/.arise/plugins." />}
+      {query.data?.length === 0 && <EmptyState title="No plugins installed" />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {(query.data ?? []).map((p) => (
-          <li key={p.name} className="flex flex-wrap items-center gap-3 rounded-panel border border-line bg-panel p-4">
-            <span className="text-lg font-semibold">{p.name}</span>
+          <li key={p.name} className={`${surface} flex flex-wrap items-center gap-3 p-4`}>
+            <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{p.name}</span>
             <Badge tone={p.enabled ? "ok" : "neutral"}>{p.enabled ? "enabled" : "disabled"}</Badge>
             {p.enabled && <Badge tone={p.running ? "ok" : "warn"}>{p.running ? "running" : "not running"}</Badge>}
             {p.missingEnv.map((env) => (
@@ -32,7 +32,7 @@ export function PluginsPage() {
                 missing {env}
               </Badge>
             ))}
-            {p.error && <span className="text-sm text-bad">{p.error}</span>}
+            {p.error && <span className="min-w-0 text-sm wrap-anywhere text-bad">{p.error}</span>}
             <button
               type="button"
               className={`${button} ml-auto`}

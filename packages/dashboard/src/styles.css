@@ -1,83 +1,111 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg: #090b10;
-  --color-bg-2: #0e1118;
-  --color-panel: #12161f;
-  --color-panel-2: #181d29;
-  --color-hover: #1e2433;
-  --color-line: #222838;
-  --color-line-2: #2e3548;
-  --color-fg: #e8ebf3;
-  --color-muted: #838ca2;
-  --color-accent: #8b6cff;
-  --color-accent-2: #5b8cff;
-  --color-accent-hover: #9b80ff;
-  --color-accent-2-hover: #6e9bff;
-  --color-bad: #ff6b88;
-  --color-ok: #3ddc97;
-  --color-warn: #ffc857;
-  --color-err: #ff7a7a;
-  --color-term: #0b0d12;
-  --color-term-line: #232733;
-  --color-agent: #8b9cff;
-  --color-tool: #7ee0a8;
-  --color-result: #5fa57f;
-  --color-dim: #5a6174;
-  --color-faint: #7d8596;
-  --color-code: #b7bfd2;
-  --color-pill-agent: #b4a0ff;
-  --color-pill-review: #8fb0ff;
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
 
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+@theme {
+  --color-*: initial;
+  --color-bg: #05080d;
+  --color-bg-2: #070b12;
+  --color-panel: #0a1019;
+  --color-panel-2: #0f1722;
+  --color-line: #172433;
+  --color-line-2: #24384d;
+  --color-fg: #dbe7f2;
+  --color-muted: #8499ad;
+  --color-dim: #5d7184;
+  --color-code: #a9bccd;
+  --color-accent: #5cc8f5;
+  --color-accent-hi: #8fdcfb;
+  --color-accent-ink: #03121b;
+  --color-bad: #ff5c64;
+  --color-warn: #f0b03c;
+  --color-ok: #3fd18f;
+  --color-black: #000;
+  --color-transparent: transparent;
+
+  --font-*: initial;
+  --font-display: var(--font-heading, "Chakra Petch", "Arial Narrow", ui-sans-serif, sans-serif);
+  --font-sans: var(--font-ui, "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-*: initial;
-  --text-3xs: 11px;
-  --text-2xs: 11.5px;
-  --text-xs: 12px;
-  --text-sm: 12.5px;
-  --text-md: 13px;
-  --text-base: 14px;
-  --text-lg: 15px;
-  --text-xl: 17px;
-  --text-2xl: 18px;
+  --text-3xs: 0.65625rem;
+  --text-2xs: 0.71875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.78125rem;
+  --text-md: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.625rem;
 
-  --radius-card: 10px;
-  --radius-panel: 12px;
+  --radius-*: initial;
+  --radius-xs: 1px;
 
-  --shadow-panel: 0 8px 30px rgba(0, 0, 0, 0.45);
-  --shadow-logo: 0 0 18px rgba(139, 108, 255, 0.5);
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --blur-*: initial;
 
-  --animate-live: live 1.6s ease-in-out infinite;
-  --animate-glow: glow 1.4s ease-in-out infinite;
-  --animate-shimmer: shimmer 1.4s linear infinite;
-  --animate-slide: slide 0.2s ease-out;
+  --ease-sys: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-pulse: pulse 1.6s steps(2, jump-none) infinite;
   --animate-blink: blink 1.2s infinite both;
+  --animate-enter: enter 0.15s var(--ease-sys);
+  --animate-drawer: drawer 0.15s var(--ease-sys);
 
-  @keyframes live {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.6);
-    }
+  @keyframes pulse {
     50% {
-      box-shadow: 0 0 0 6px rgba(61, 220, 151, 0);
-    }
-  }
-  @keyframes glow {
-    50% {
-      opacity: 0.45;
-    }
-  }
-  @keyframes shimmer {
-    to {
-      background-position: -200% 0;
-    }
-  }
-  @keyframes slide {
-    from {
-      transform: translateX(30px);
-      opacity: 0;
+      opacity: 0.35;
     }
   }
   @keyframes blink {
@@ -90,28 +118,206 @@
       opacity: 1;
     }
   }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes drawer {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+}
+
+@utility frame {
+  position: relative;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+    border-color: var(--frame-color, var(--color-accent));
+    border-style: solid;
+  }
+  &::before {
+    top: -1px;
+    left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+  &::after {
+    right: -1px;
+    bottom: -1px;
+    border-width: 0 2px 2px 0;
+  }
+}
+
+@utility notch {
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }
 
 @layer base {
   :root {
     color-scheme: dark;
+    scrollbar-color: var(--color-line-2) var(--color-bg);
   }
   body {
-    background:
-      radial-gradient(900px 400px at 10% -10%, rgba(139, 108, 255, 0.12), transparent 60%),
-      radial-gradient(700px 400px at 100% 0%, rgba(91, 140, 255, 0.08), transparent 60%), var(--color-bg);
-    background-attachment: fixed;
+    background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 0.875rem;
+    line-height: var(--leading-body, 1.5);
     -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
   a {
-    color: var(--color-accent-2);
+    color: var(--color-accent);
     text-decoration: none;
+    text-underline-offset: 3px;
   }
   a:hover {
     text-decoration: underline;
   }
+  :focus-visible {
+    outline: 1px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+  }
+
+  [data-theme="system"] {
+    color-scheme: dark;
+    --color-bg: #05080d;
+    --color-bg-2: #070b12;
+    --color-panel: #0a1019;
+    --color-panel-2: #0f1722;
+    --color-line: #172433;
+    --color-line-2: #24384d;
+    --color-fg: #dbe7f2;
+    --color-muted: #8499ad;
+    --color-dim: #5d7184;
+    --color-code: #a9bccd;
+    --color-accent: #5cc8f5;
+    --color-accent-hi: #8fdcfb;
+    --color-accent-ink: #03121b;
+    --color-bad: #ff5c64;
+    --color-warn: #f0b03c;
+    --color-ok: #3fd18f;
+  }
+  [data-theme="shadow"] {
+    color-scheme: dark;
+    --color-bg: #07050d;
+    --color-bg-2: #0a0712;
+    --color-panel: #0e0a18;
+    --color-panel-2: #151025;
+    --color-line: #231a38;
+    --color-line-2: #382a58;
+    --color-fg: #e4dcf5;
+    --color-muted: #9a8cb8;
+    --color-dim: #7266a0;
+    --color-code: #c1b5dc;
+    --color-accent: #9b6dff;
+    --color-accent-hi: #b99aff;
+    --color-accent-ink: #0d0620;
+    --color-bad: #ff5c7a;
+    --color-warn: #f0b03c;
+    --color-ok: #3fd18f;
+  }
+  [data-theme="ember"] {
+    color-scheme: dark;
+    --color-bg: #0a0705;
+    --color-bg-2: #0e0a06;
+    --color-panel: #14100a;
+    --color-panel-2: #1c150d;
+    --color-line: #2c2114;
+    --color-line-2: #46341c;
+    --color-fg: #f1e6d6;
+    --color-muted: #b09a7d;
+    --color-dim: #86745c;
+    --color-code: #d1bfa3;
+    --color-accent: #f5a524;
+    --color-accent-hi: #ffc062;
+    --color-accent-ink: #1a0f00;
+    --color-bad: #ff5c64;
+    --color-warn: #f2e04a;
+    --color-ok: #3fd18f;
+  }
+  [data-theme="jade"] {
+    color-scheme: dark;
+    --color-bg: #040a08;
+    --color-bg-2: #060e0b;
+    --color-panel: #0a1612;
+    --color-panel-2: #0f201a;
+    --color-line: #17302a;
+    --color-line-2: #24493f;
+    --color-fg: #d8efe6;
+    --color-muted: #86ab9c;
+    --color-dim: #5f8274;
+    --color-code: #a8cbbd;
+    --color-accent: #34d399;
+    --color-accent-hi: #6ee7b7;
+    --color-accent-ink: #03150e;
+    --color-bad: #ff5c64;
+    --color-warn: #f0b03c;
+    --color-ok: #a3e635;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-bg-2: #f3f5f8;
+    --color-panel: #ffffff;
+    --color-panel-2: #e9edf2;
+    --color-line: #c9d2dc;
+    --color-line-2: #8a99a9;
+    --color-fg: #0b1620;
+    --color-muted: #3e5062;
+    --color-dim: #55687a;
+    --color-code: #1c3347;
+    --color-accent: #0a62a8;
+    --color-accent-hi: #084a80;
+    --color-accent-ink: #ffffff;
+    --color-bad: #b4121b;
+    --color-warn: #8a5a00;
+    --color-ok: #0b7a4b;
+  }
+
+  :root[data-density="compact"] {
+    --spacing: 0.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) ::before,
+  :root:not([data-motion="full"]) ::after {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] ::before,
+:root[data-motion="reduce"] ::after {
+  animation: none;
+  transition: none;
+  scroll-behavior: auto;
+}
+
+:root[data-caps="off"] .uppercase {
+  text-transform: none;
+}
+
+:root[data-caps="off"] [class*="tracking-"] {
+  letter-spacing: normal;
 }

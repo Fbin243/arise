@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arise</title>
+    <script>
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("arise.settings") || "{}");
+        const light = window.matchMedia("(prefers-color-scheme: light)").matches;
+        const auto = light ? "light" : "system";
+        const theme = saved.theme === "auto" ? auto : saved.theme;
+        if (typeof theme === "string") document.documentElement.setAttribute("data-theme", theme);
+        if (typeof saved.fontSize === "number") document.documentElement.style.fontSize = `${(saved.fontSize * 16) / 14}px`;
+      } catch {
+        document.documentElement.removeAttribute("data-theme");
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
