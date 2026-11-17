@@ -2,19 +2,20 @@ import { checkBudget } from "../budget.js";
 import type { AriseConfig } from "../config.js";
 import type { Lifecycle } from "../lifecycle.js";
 import type { PrSnapshot, Ports } from "../ports.js";
-import type { Registry } from "../registry/load.js";
+import type { Registries } from "../registry/load.js";
 import type { Bot, PipelineDef, Step, StepKindId } from "../registry/schemas.js";
+import { resolveBinding, type StepBindings } from "./binding.js";
+import type { KindRegistry } from "./kind-registry.js";
 import { resolveBotId } from "../registry/validate.js";
 import { required } from "../required.js";
 import type { QuestRow, Store } from "../store.js";
 
-export interface EngineDeps {
+export interface EngineDeps extends Registries {
   store: Store;
   life: Lifecycle;
   ports: Ports;
   config: AriseConfig;
-  bots: Registry<Bot>;
-  pipelines: Registry<PipelineDef>;
+  kinds: KindRegistry;
   stopFileExists: () => boolean;
 }
 
@@ -97,7 +98,7 @@ export class QuestOps {
     return tpl.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m);
   }
 
-  async agent(ref: string, prompt: string, planSession = false): Promise<string> {
+  async agent(ref: string, prompt: string, planSession = false, step?: StepBindings & { id: string }): Promise<string> {
     const { life, ports } = this.d;
     const bot = this.mustBot(ref);
     const q = this.quest();
@@ -112,10 +113,16 @@ export class QuestOps {
       model: bot.model,
       prompt,
       sessionId,
+      ...(step === undefined ? {} : { step: step.id }),
+      binding: resolveBinding(this.d, bot, step),
     });
     if (write) life.setSession(this.questId, res.sessionId);
     if (planSession) life.setPlanSession(this.questId, res.sessionId);
-    life.recordCost(this.questId, bot.id, res.costUsd, res.tokens);
+    life.recordCost(this.questId, bot.id, res.costUsd, res.tokens, {
+      model: res.model ?? bot.model,
+      step: step?.id,
+      sessionId: res.sessionId,
+    });
     life.event(this.questId, `agent:${bot.id}`, res.text);
     life.setActivity(this.questId, res.needsInput ? "waiting_input" : "idle");
     if (res.needsInput) await this.block(`${bot.id} needs input`);

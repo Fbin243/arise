@@ -20,6 +20,7 @@ function fakeHost(env: Record<string, string>): AriseHost {
     stopAll: unused,
     resume: unused,
     locale: "en",
+    kinds: { registerStep: () => undefined, registerWatcher: () => undefined },
     accounts: {
       models: () => Promise.resolve([]),
       providers: () => Promise.resolve([]),

@@ -13,7 +13,7 @@ import {
   createShellVerifier,
   resolveGithubToken,
 } from "@arise/adapters";
-import { type Bot, loadRegistries, parseConfig, required, standardLayers, type NotifierPort, type Ports } from "@arise/core";
+import { loadRegistries, parseConfig, required, standardLayers, type NotifierPort, type Ports } from "@arise/core";
 import { telegramPlugin } from "@arise/plugin-telegram";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
@@ -29,6 +29,10 @@ import { setupAccounts } from "./accounts.js";
 import type { AgentInfo } from "./model-overrides.js";
 import { PluginManager } from "./plugins.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
+import { FileLog } from "./logger.js";
+import { Scheduler } from "./scheduler.js";
+import { fireScheduled, scheduledTriggers } from "./triggers.js";
+import { pollDue } from "./watch-poller.js";
 
 export interface DaemonHandle {
   engine: Engine;
@@ -92,7 +96,15 @@ async function startTunnel(port: number, registerHooks: (url: string) => Promise
 export async function startDaemon(): Promise<DaemonHandle> {
   const home = ariseHome();
   loadEnv(home);
-  const log = pino({ level: process.env.ARISE_LOG_LEVEL ?? "info" });
+  const level = process.env.ARISE_LOG_LEVEL ?? "info";
+  const fileLog = new FileLog(join(home, "logs", "daemon.log"));
+  const log = pino(
+    { level },
+    pino.multistream([
+      { stream: process.stdout, level },
+      { stream: fileLog, level },
+    ]),
+  );
   const port = Number(process.env.ARISE_PORT ?? 7777);
   const locale = process.env.ARISE_LOCALE ?? "vi";
   const secret = ensureSecret(home);
@@ -102,13 +114,6 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const baseBots = loadRegistries(standardLayers(home, null)).bots;
   const botRegistries = () => [...[...(ref.engine?.repos.values() ?? [])].map((rt) => rt.pipeline.registries.bots), baseBots];
-  const agentOf = (name: string): Bot | undefined => {
-    for (const reg of botRegistries()) {
-      const hit = reg.get(name);
-      if (hit?.enabled) return hit.value;
-    }
-    return undefined;
-  };
 
   const vcs = createGithubVcs(await resolveGithubToken());
   const activity = new ActivityHub();
@@ -116,8 +121,6 @@ export async function startDaemon(): Promise<DaemonHandle> {
     onActivity: (line) => {
       activity.push(line);
     },
-    systemFor: (n) => agentOf(n)?.system ?? "",
-    readOnly: (n) => agentOf(n)?.access === "read-only",
   });
 
   const { accounts, runtime } = await setupAccounts(
@@ -174,6 +177,15 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const hooks = createHookRegistry(engine, vcs, secret, log);
   await hooks.refreshSlugs();
 
+  const scheduler = new Scheduler({
+    list: () => scheduledTriggers(engine),
+    fire: async (st, at) => {
+      const id = await fireScheduled(engine, st, at);
+      log.info({ trigger: st.trigger.id, repo: st.repoName, quest: id }, "scheduled trigger started a quest");
+    },
+    onError: (st, e) => log.warn({ trigger: st.trigger.id, repo: st.repoName, err: errMessage(e) }, "scheduled trigger failed"),
+  });
+
   const tunnelRef: { current: Tunnel | undefined } = { current: undefined };
   const app = createApp({
     engine,
@@ -184,6 +196,9 @@ export async function startDaemon(): Promise<DaemonHandle> {
     stopFile,
     plugins,
     transcript: baseRuntime,
+    log: fileLog,
+    scheduler,
+    onRegistryChange: () => log.info("registries reloaded"),
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
     onRepoAdded: async () => {
       await hooks.refreshSlugs();
@@ -194,6 +209,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
       secret,
       triggerLabel: process.env.ARISE_TRIGGER_LABEL ?? "agent:ready",
       resolveLocalPath: (full) => hooks.slugToPath.get(full),
+      onTriggerError: (e) => log.warn({ err: errMessage(e) }, "webhook trigger failed"),
       fetchIssue: async (full, number) => {
         const [owner, repo] = full.split("/") as [string, string];
         const r = await vcs.octokit.issues.get({ owner, repo, issue_number: number });
@@ -211,6 +227,11 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const cron = new Cron("*/10 * * * *", () => {
     void engine.reconcileAll().catch((e: unknown) => log.warn({ err: errMessage(e) }, "reconcile failed"));
   });
+  scheduler.start();
+  const lastPoll = new Map<string, number>();
+  const watchTimer = setInterval(() => {
+    void pollDue(engine, lastPoll).catch((e: unknown) => log.warn({ err: errMessage(e) }, "watcher poll failed"));
+  }, 15000);
 
   return {
     engine,
@@ -218,6 +239,8 @@ export async function startDaemon(): Promise<DaemonHandle> {
     tunnelUrl: tunnelRef.current?.url,
     async stop() {
       cron.stop();
+      scheduler.stop();
+      clearInterval(watchTimer);
       cdc.stop();
       tunnelRef.current?.stop();
       await plugins.stopAll();

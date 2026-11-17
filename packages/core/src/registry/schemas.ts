@@ -41,6 +41,7 @@ export const McpSchema = z.object({
   args: z.array(z.string()).default([]),
   url: z.string().optional(),
   env: z.record(z.string()).default({}),
+  headers: z.record(z.string()).default({}),
   enabled: z.boolean().default(true),
 });
 
@@ -65,7 +66,7 @@ export const LoopRuleSchema = z.object({
 
 export const StepSchema = z.object({
   id: z.string(),
-  kind: z.enum(STEP_KINDS),
+  kind: z.string().min(1),
   stage: z.string().optional(),
   needs: z.array(z.string()).default([]),
   bot: z.string().optional(),
@@ -96,10 +97,36 @@ export type Mcp = z.infer<typeof McpSchema>;
 export type Watcher = z.infer<typeof WatcherSchema>;
 export type LoopRule = z.infer<typeof LoopRuleSchema>;
 export type Step = z.infer<typeof StepSchema>;
-export type StepKindId = Step["kind"];
+export type StepKindId = string;
 export type PipelineDef = z.infer<typeof PipelineSchema>;
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "watchers", "pipelines"] as const;
+export const TRIGGER_KINDS = ["manual", "webhook", "schedule"] as const;
+
+export const TriggerEventSchema = z.object({
+  name: z.string().min(1),
+  action: z.string().optional(),
+  label: z.string().optional(),
+  branch: z.string().optional(),
+});
+
+export const TriggerSchema = z.object({
+  id: z.string(),
+  description: z.string().default(""),
+  pipeline: z.string(),
+  kind: z.enum(TRIGGER_KINDS).default("manual"),
+  cron: z.string().optional(),
+  timezone: z.string().optional(),
+  repo: z.string().optional(),
+  prompt: z.string().default("{{title}}"),
+  planMode: z.enum(["grill", "direct", "auto"]).optional(),
+  event: TriggerEventSchema.optional(),
+  enabled: z.boolean().default(true),
+});
+
+export type Trigger = z.infer<typeof TriggerSchema>;
+export type TriggerEvent = z.infer<typeof TriggerEventSchema>;
+
+export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "watchers", "pipelines", "triggers"] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
 export interface RegistryValues {
@@ -109,6 +136,7 @@ export interface RegistryValues {
   mcps: Mcp;
   watchers: Watcher;
   pipelines: PipelineDef;
+  triggers: Trigger;
 }
 
 export const SCHEMAS = {
@@ -118,4 +146,5 @@ export const SCHEMAS = {
   mcps: McpSchema,
   watchers: WatcherSchema,
   pipelines: PipelineSchema,
+  triggers: TriggerSchema,
 } as const;

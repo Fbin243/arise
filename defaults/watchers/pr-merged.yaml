@@ -1,0 +1,4 @@
+id: pr-merged
+kind: vcs.merged
+description: Fires once the pull request is merged.
+intervalSec: 120

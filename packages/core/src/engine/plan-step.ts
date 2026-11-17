@@ -18,10 +18,10 @@ async function turn(ctx: StepContext, prompt: string): Promise<Exclude<PlanReply
   const planner = required(step.bot, "bot");
   const researcher = typeof step.with.researcher === "string" ? ops.bot(step.with.researcher) : undefined;
   const rounds = numberOr(step.with.researchRounds, 2);
-  let reply: PlanReply = parsePlanReply(await ops.agent(planner, prompt, true));
+  let reply: PlanReply = parsePlanReply(await ops.agent(planner, prompt, true, step));
   for (let round = 0; round < rounds && reply.kind === "research" && researcher !== undefined; round++) {
     const findings = await ops.agent(researcher.id, reply.asks.join("\n"));
-    reply = parsePlanReply(await ops.agent(planner, `Research findings:\n${findings}\n\nContinue with Form 1 or Form 2.`, true));
+    reply = parsePlanReply(await ops.agent(planner, `Research findings:\n${findings}\n\nContinue with Form 1 or Form 2.`, true, step));
   }
   return reply.kind === "research" ? { kind: "plan", body: reply.asks.join("\n") } : reply;
 }

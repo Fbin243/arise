@@ -239,7 +239,11 @@ Each phase ends green on `bun run check` and keeps the default pipeline behaviou
 - **Gates** (`plan-approval`, merge approval) stay modelled as `approval` steps/gates rather than special cases; the planning Q&A protocol becomes the `plan` step's behaviour.
 - **Migration of in-flight quests.** Backfill is best effort; the daemon refuses to start the new engine while quests are mid-step unless `arise migrate` was run.
 - **Denylist** is local-only by design, so it protects only users who populate it; the structural rule (user data lives outside the tree) is the real guard.
-- **Naming.** "Watchers" for step-level waits and "Triggers" for pipeline starts; adjust here if you prefer another name before phase 3.
+- **Naming.** Decided: "Watchers" for step-level waits and "Triggers" for pipeline starts.
+- **Step bindings.** Decided: step `skills`, `tools` and `mcps` are added to the bot's defaults (union, bot order first, duplicates dropped); a step cannot remove a bot default. The runtime renders the bot system prompt, skill bodies and tool commands into the session's system preamble, attaches MCPs to the worktree location through OpenCode's MCP API (env and header values are names of daemon env vars), and keeps the read-only porcelain guard driven by the bot's `access`.
+- **Watcher semantics.** Decided: a `wait` step succeeds when every watcher reports `fired`, fails (and follows `on.fail`) when any reports `failed`, otherwise waits. Watcher events become idempotent nudges (`ci:<sha>`, `review:<sha>`, `conflict:<sha>`) drained by the step's `with.fixers`. `review-comments` is informational by default (`block: false`) so the default `code-quest` keeps merging on green CI as before. Waiting steps are re-polled at the smallest `intervalSec` of their watchers.
+- **Triggers.** Decided: `triggers/<id>.yaml` with `kind: manual|webhook|schedule`. Schedule triggers apply to a repo when defined in its `.arise/` or when `repo` matches; webhook triggers apply to the repo that sent the event. Cron is evaluated with croner on a 15 s tick without catch-up of missed runs.
+- **Kind validation.** Decided: unknown step or watcher kinds are tolerated at daemon load (plugins register kinds after startup) and rejected on every API save and test; at runtime an unknown kind blocks the quest.
 
 ## Acceptance
 

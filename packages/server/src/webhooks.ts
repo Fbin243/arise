@@ -1,5 +1,6 @@
 import { verify } from "@octokit/webhooks-methods";
 import type { Engine } from "./engine.js";
+import { dispatchWebhookTriggers } from "./triggers.js";
 
 export interface WebhookResult {
   status: number;
@@ -12,6 +13,7 @@ export interface WebhookDeps {
   resolveLocalPath: (fullName: string) => string | undefined;
   triggerLabel: string;
   fetchIssue?: (fullName: string, number: number) => Promise<{ title: string; body: string }>;
+  onTriggerError?: (e: unknown) => void;
 }
 
 interface Payload {
@@ -93,5 +95,12 @@ export async function handleWebhook(
   const full = p.repository?.full_name;
   const path = full ? deps.resolveLocalPath(full) : undefined;
   if (!full || !path) return { status: 202, body: "repo not registered" };
-  return dispatchEvent(deps, headers.event ?? "", path, full, p);
+  const event = headers.event ?? "";
+  const started = await dispatchWebhookTriggers(deps.engine, path, event, p).catch((e: unknown) => {
+    deps.onTriggerError?.(e);
+    return [];
+  });
+  const r = await dispatchEvent(deps, event, path, full, p);
+  if (started.length === 0) return r;
+  return { status: 200, body: r === IGNORED ? `triggered ${started.join(",")}` : `${r.body}; triggered ${started.join(",")}` };
 }

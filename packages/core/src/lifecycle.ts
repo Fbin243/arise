@@ -11,6 +11,12 @@ export interface NudgeTargets {
 
 export const DEFAULT_NUDGE_TARGETS: NudgeTargets = { ci: "ci-fixer", review: "implementer" };
 
+export interface CostMeta {
+  model?: string;
+  step?: string;
+  sessionId?: string;
+}
+
 export interface NudgeEvent {
   questId: string;
   target: string;
@@ -168,10 +174,10 @@ export class Lifecycle {
     this.event(questId, "cleared", "quest cleared");
   }
 
-  recordCost(questId: string, agent: string, usd: number, tokens: number): void {
+  recordCost(questId: string, agent: string, usd: number, tokens: number, meta: CostMeta = {}): void {
     this.store.db
-      .prepare("INSERT INTO costs(id, quest_id, agent, usd, tokens, created_at) VALUES (?,?,?,?,?,?)")
-      .run(this.store.id(), questId, agent, usd, tokens, Date.now());
+      .prepare("INSERT INTO costs(id, quest_id, agent, usd, tokens, created_at, model, step, session_id) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(this.store.id(), questId, agent, usd, tokens, Date.now(), meta.model, meta.step, meta.sessionId);
   }
 
   recordVerify(questId: string, ok: boolean, summary: string): void {

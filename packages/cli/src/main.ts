@@ -3,6 +3,7 @@ import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
 import { AriseClient, formatPlugin, formatQuestLine, formatWorktree } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
+import { skillsCommand } from "./skills-command.js";
 import { cliVersion } from "./version.js";
 
 const client = new AriseClient();
@@ -215,6 +216,7 @@ const main = defineCommand({
     repo,
     worktree,
     plugin,
+    skills: skillsCommand,
     model: modelCommand(client),
     login: loginCommand(client),
     approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),

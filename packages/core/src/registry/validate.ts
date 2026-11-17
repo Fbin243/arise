@@ -1,6 +1,11 @@
 import type { AgentOverride } from "../config.js";
 import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
-import { type Bot, BotSchema, type PipelineDef, type Step } from "./schemas.js";
+import { type Bot, BotSchema, type PipelineDef, type Step, type Trigger } from "./schemas.js";
+
+export interface KindSets {
+  steps: ReadonlySet<string>;
+  watchers: ReadonlySet<string>;
+}
 
 export function aliasMap(bots: Registry<Bot>): Map<string, string> {
   const m = new Map<string, string>();
@@ -59,13 +64,14 @@ function checkBot(where: string, s: Step, r: Registries, aliases: Map<string, st
   else if (!r.bots.get(id)?.enabled) problems.push(`${where}: bot "${s.bot}" is disabled`);
 }
 
-export function validatePipeline(p: PipelineDef, r: Registries): string[] {
+export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
   const aliases = aliasMap(r.bots);
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     if (ids.has(s.id)) problems.push(`${where}: duplicate step id`);
+    if (kinds !== undefined && !kinds.steps.has(s.kind)) problems.push(`${where}: unknown step kind "${s.kind}"`);
     ids.add(s.id);
     checkBot(where, s, r, aliases, problems);
     checkRefs(where, "skill", s.skills, r.skills, problems);
@@ -85,7 +91,18 @@ export function validatePipeline(p: PipelineDef, r: Registries): string[] {
   return problems;
 }
 
-export function validateRegistries(r: Registries): string[] {
+export function validateTrigger(t: Trigger, r: Registries): string[] {
+  const where = `trigger ${t.id}`;
+  const problems: string[] = [];
+  const p = r.pipelines.get(t.pipeline);
+  if (!p) problems.push(`${where}: unknown pipeline "${t.pipeline}"`);
+  else if (!p.enabled) problems.push(`${where}: pipeline "${t.pipeline}" is disabled`);
+  if (t.kind === "schedule" && (t.cron ?? "").trim() === "") problems.push(`${where}: kind schedule needs cron`);
+  if (t.kind === "webhook" && t.event === undefined) problems.push(`${where}: kind webhook needs event`);
+  return problems;
+}
+
+export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
   const seen = new Map<string, string>();
   for (const e of r.bots.values()) {
@@ -99,14 +116,20 @@ export function validateRegistries(r: Registries): string[] {
     checkRefs(where, "tool", e.value.tools, r.tools, problems);
     checkRefs(where, "mcp", e.value.mcps, r.mcps, problems);
   }
-  for (const e of r.pipelines.values()) if (e.enabled) problems.push(...validatePipeline(e.value, r));
+  for (const e of r.pipelines.values()) if (e.enabled) problems.push(...validatePipeline(e.value, r, kinds));
+  for (const e of r.triggers.values()) if (e.enabled) problems.push(...validateTrigger(e.value, r));
+  if (kinds !== undefined) {
+    for (const e of r.watchers.values()) {
+      if (!kinds.watchers.has(e.value.kind)) problems.push(`watcher ${e.id}: unknown watcher kind "${e.value.kind}"`);
+    }
+  }
   return problems;
 }
 
-export function loadRegistries(layers: Layer[], overrides: Record<string, AgentOverride> = {}): Registries {
+export function loadRegistries(layers: Layer[], overrides: Record<string, AgentOverride> = {}, kinds?: KindSets): Registries {
   const { registries, problems } = loadRegistriesUnchecked(layers);
   const merged = { ...registries, bots: applyAgentOverrides(registries.bots, overrides) };
-  const all = [...problems, ...validateRegistries(merged)];
+  const all = [...problems, ...validateRegistries(merged, kinds)];
   if (all.length > 0) throw new RegistryError(all);
   return merged;
 }

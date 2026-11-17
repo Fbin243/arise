@@ -1,18 +1,14 @@
 import { z } from "zod";
 import { decideMerge } from "../merge-policy.js";
-import type { StepKindId } from "../registry/schemas.js";
 import { required } from "../required.js";
 import { type StepContext, type StepKind, type StepOutcome, outcome } from "./context.js";
 import { planKind } from "./plan-step.js";
+import { runWait } from "./wait-step.js";
 
 const CommandsSchema = z.array(z.object({ name: z.string(), run: z.string(), serial: z.boolean().default(false) }));
 
 function stringOf(v: unknown, fallback: string): string {
   return typeof v === "string" ? v : fallback;
-}
-
-function stringsOf(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
 async function runAgentStep(ctx: StepContext): Promise<StepOutcome> {
@@ -23,7 +19,7 @@ async function runAgentStep(ctx: StepContext): Promise<StepOutcome> {
   const resumable = write && ops.quest().session_id !== null;
   let prompt = base;
   if (input !== undefined) prompt = resumable ? input.prompt : `${base}\n\n${input.prompt}`;
-  const text = await ops.agent(bot.id, prompt);
+  const text = await ops.agent(bot.id, prompt, false, step);
   if (write) await ops.d.ports.workspace.commitAll(ops.dir(), await ops.render(input?.commit ?? step.commit ?? `quest: ${step.id}`));
   if (await ops.bail()) return outcome("halt");
   if (step.verdict === undefined) return outcome("success", text.slice(0, 2000));
@@ -87,40 +83,6 @@ async function runOpenPr(ctx: StepContext): Promise<StepOutcome> {
   return outcome("success", pr.url);
 }
 
-async function runFixer(ctx: StepContext, target: string, body: string): Promise<StepOutcome> {
-  const { ops } = ctx;
-  if (!(await ops.bumpLoop(ops.d.config.limits.maxFixLoops, "fix loop limit exceeded"))) return outcome("halt");
-  if (await ops.bail()) return outcome("halt");
-  await ops.agent(target, body);
-  if (await ops.bail()) return outcome("halt");
-  await ops.d.ports.workspace.commitAll(ops.dir(), `quest: ${target} fix`);
-  if (!(await ops.rebaseAndPush())) return outcome("halt");
-  return outcome("wait", `${target} pushed a fix`);
-}
-
-async function runWait(ctx: StepContext): Promise<StepOutcome> {
-  const { ops, step } = ctx;
-  const { store, life, ports, config } = ops.d;
-  const id = ops.questId;
-  const pr = store.pr(id);
-  if (!pr) {
-    await ops.block(`${step.id}: no pull request to wait on`);
-    return outcome("halt");
-  }
-  const q = ops.quest();
-  if (q.merged || q.terminated) return outcome("halt");
-  for (const target of stringsOf(step.with.fixers)) {
-    const body = life.drainMessages(id, target);
-    if (body) return runFixer(ctx, target, body);
-  }
-  const snap = await ports.vcs.getPr(ops.repoPath(), pr.number);
-  life.recordPr(id, snap);
-  ops.snapshot = snap;
-  if (snap.merged) return outcome("halt", "merged");
-  const green = snap.ciState === "success" || (snap.ciState === "none" && config.merge.ciOptional);
-  return green ? outcome("success", snap.ciState) : outcome("wait", snap.ciState);
-}
-
 async function runMerge(ctx: StepContext): Promise<StepOutcome> {
   const { ops } = ctx;
   const { store, life, ports, config } = ops.d;
@@ -166,7 +128,7 @@ async function runNotify(ctx: StepContext): Promise<StepOutcome> {
 const always = () => true;
 const never = () => false;
 
-export const KINDS: Record<StepKindId, StepKind> = {
+export const KINDS: Record<string, StepKind> = {
   plan: planKind,
   agent: {
     id: "agent",

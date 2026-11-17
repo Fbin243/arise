@@ -1,6 +1,6 @@
 import type { AriseConfig } from "./config.js";
 import { type EngineDeps, QuestOps, type StepInput, type StepOutcome } from "./engine/context.js";
-import { KINDS } from "./engine/kinds.js";
+import { KindRegistry } from "./engine/kind-registry.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Ports } from "./ports.js";
 import { type Registries, standardLayers } from "./registry/load.js";
@@ -15,7 +15,8 @@ export interface PipelineDeps {
   ports: Ports;
   config: AriseConfig;
   stopFileExists: () => boolean;
-  registries?: Pick<Registries, "bots" | "pipelines">;
+  registries?: Registries;
+  kinds?: KindRegistry;
 }
 
 type Inputs = Map<string, StepInput>;
@@ -52,11 +53,24 @@ export function ancestorsOf(def: PipelineDef, id: string): string[] {
 }
 
 export class Pipeline {
-  private readonly d: EngineDeps;
+  private d: EngineDeps;
 
   constructor(deps: PipelineDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    this.d = { ...deps, bots: r.bots, pipelines: r.pipelines };
+    const { registries: _, kinds, ...rest } = deps;
+    this.d = { ...rest, ...r, kinds: kinds ?? new KindRegistry() };
+  }
+
+  reload(config: AriseConfig, registries: Registries): void {
+    this.d = { ...this.d, ...registries, config };
+  }
+
+  get engineDeps(): EngineDeps {
+    return this.d;
+  }
+
+  get kinds(): KindRegistry {
+    return this.d.kinds;
   }
 
   definition(questId: string): PipelineDef {
@@ -66,8 +80,9 @@ export class Pipeline {
     return e.value;
   }
 
-  get registries(): Pick<Registries, "bots" | "pipelines"> {
-    return { bots: this.d.bots, pipelines: this.d.pipelines };
+  get registries(): Registries {
+    const { bots, skills, tools, mcps, watchers, pipelines, triggers } = this.d;
+    return { bots, skills, tools, mcps, watchers, pipelines, triggers };
   }
 
   steerTarget(questId: string): string {
@@ -142,7 +157,7 @@ export class Pipeline {
       if (!waiting.length) return;
       const inputs: Inputs = new Map();
       for (const step of waiting) {
-        const out = await KINDS[step.kind].run({ ops, step, def, input: undefined, entering: false });
+        const out = await this.d.kinds.step(step.kind).run({ ops, step, def, input: undefined, entering: false });
         if (!(await this.settle(ops, def, step, out, inputs))) return;
       }
       await this.loop(ops, def, inputs);
@@ -203,7 +218,7 @@ export class Pipeline {
     const ready = def.steps.filter(
       (s) => (status.get(s.id) ?? "pending") === "pending" && s.needs.every((n) => status.get(n) === "success"),
     );
-    const safe = ready.filter((s) => KINDS[s.kind].parallelSafe(s, ops));
+    const safe = ready.filter((s) => this.d.kinds.step(s.kind).parallelSafe(s, ops));
     if (safe.length > 1) return safe;
     return ready.slice(0, 1);
   }
@@ -221,7 +236,7 @@ export class Pipeline {
         batch.map((step) => {
           const input = inputs.get(step.id);
           inputs.delete(step.id);
-          return KINDS[step.kind].run({ ops, step, def, input, entering: true });
+          return this.d.kinds.step(step.kind).run({ ops, step, def, input, entering: true });
         }),
       );
       let go = true;

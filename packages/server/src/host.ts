@@ -160,6 +160,10 @@ export function createHost(opts: {
   return {
     ...createControl(opts.engine, opts.stopFile, opts.activity),
     locale: opts.locale,
+    kinds: {
+      registerStep: (kind) => opts.engine.kinds.registerStep(kind),
+      registerWatcher: (kind) => opts.engine.kinds.registerWatcher(kind),
+    },
     accounts: opts.accounts,
     log: opts.log,
     env: (name) => process.env[name],

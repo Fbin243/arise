@@ -19,3 +19,7 @@ export * from "./registry/load.js";
 export * from "./registry/validate.js";
 export * from "./engine/context.js";
 export * from "./engine/kinds.js";
+export * from "./engine/binding.js";
+export * from "./engine/watchers.js";
+export * from "./engine/wait-step.js";
+export * from "./engine/kind-registry.js";

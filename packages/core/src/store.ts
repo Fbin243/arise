@@ -74,6 +74,12 @@ CREATE TABLE quest_steps (
 CREATE TRIGGER cdc_quest_steps_insert AFTER INSERT ON quest_steps BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_steps', NEW.quest_id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
 CREATE TRIGGER cdc_quest_steps_update AFTER UPDATE ON quest_steps BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_steps', NEW.quest_id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
 `,
+  `
+ALTER TABLE costs ADD COLUMN model TEXT;
+ALTER TABLE costs ADD COLUMN step TEXT;
+ALTER TABLE costs ADD COLUMN session_id TEXT;
+CREATE INDEX costs_created_at ON costs(created_at);
+`,
 ];
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";

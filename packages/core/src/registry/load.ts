@@ -134,6 +134,7 @@ export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registri
     mcps: build("mcps", layers, problems),
     watchers: build("watchers", layers, problems),
     pipelines: build("pipelines", layers, problems),
+    triggers: build("triggers", layers, problems),
   };
   return { registries, problems };
 }

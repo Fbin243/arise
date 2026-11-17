@@ -13,6 +13,10 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run lint
+      - name: denylist
+        run: bun run denylist
+        env:
+          ARISE_DENYLIST: ${{ secrets.ARISE_DENYLIST }}
       - run: bun run format:check
       - run: bun run typecheck
       - run: bun test

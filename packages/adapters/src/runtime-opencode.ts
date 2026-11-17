@@ -1,6 +1,14 @@
-import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort, TranscriptPort } from "@arise/core";
+import {
+  type ActivityLine,
+  type AgentRunArgs,
+  type AgentRunResult,
+  renderSystem,
+  type RuntimePort,
+  type TranscriptPort,
+} from "@arise/core";
 import { execa } from "execa";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity } from "./activity-map.js";
+import { createMcpAttacher } from "./mcp-attach.js";
 import { connectService, type Host } from "./opencode-client.js";
 import { createOpenCodeTranscript } from "./transcript-opencode.js";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -8,8 +16,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export interface OpenCodeRuntimeOptions {
-  systemFor: (agent: string) => string;
-  readOnly: (agent: string) => boolean;
   onActivity?: (line: ActivityLine) => void;
 }
 
@@ -74,10 +80,12 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
   const lastTokens = new Map<string, number>();
   const owners = new Map<string, Owner>();
   const transcripts = createOpenCodeTranscript(host);
+  const attachMcps = createMcpAttacher(host);
   if (opts.onActivity) watchActivity(host, owners, opts.onActivity);
 
   async function runAgent(a: AgentRunArgs): Promise<AgentRunResult> {
     const model = splitModel(a.model);
+    await attachMcps(a.directory, a.binding.mcps);
     const sessionID: string =
       a.sessionId ??
       (
@@ -85,14 +93,22 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
           title: `${a.agent}:${a.questId.slice(0, 8)}`,
           model,
           location: { directory: a.directory },
-          metadata: { questId: a.questId, agent: a.agent },
+          metadata: {
+            questId: a.questId,
+            agent: a.agent,
+            step: a.step ?? null,
+            skills: a.binding.skills.map((x) => x.id),
+            tools: a.binding.tools.map((x) => x.id),
+            mcps: a.binding.mcps.map((x) => x.id),
+          },
         })
       ).id;
     owners.set(sessionID, { questId: a.questId, agent: a.agent });
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
-    const guarded = opts.readOnly(a.agent);
+    const guarded = a.binding.access === "read-only";
     const before = guarded ? await porcelain(a.directory) : "";
-    await host.sessions.prompt({ sessionID, text: `${opts.systemFor(a.agent)}\n\n${a.prompt}` });
+    const system = renderSystem(a.binding);
+    await host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
     await waitPatiently(host, sessionID);
     if (guarded) {
       const after = await porcelain(a.directory);
@@ -127,6 +143,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
       costUsd: Math.max(costDelta, 0),
       tokens: Math.max(tokenDelta, 0),
       needsInput: /^NEEDS_INPUT:/m.test(text),
+      model: a.model,
     };
   }
 

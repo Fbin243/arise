@@ -14,7 +14,8 @@
     "lint": "biome lint . && bun scripts/rules.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build"
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build",
+    "denylist": "bun scripts/denylist.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
@@ -23,6 +24,6 @@
     "typescript": "^7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "bun run lint && bun run format:check && bun run typecheck"
+    "pre-commit": "bun scripts/denylist.ts --staged && bun run lint && bun run format:check && bun run typecheck"
   }
 }

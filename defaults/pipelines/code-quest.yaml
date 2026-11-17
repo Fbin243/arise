@@ -55,7 +55,7 @@ steps:
     kind: wait
     stage: ci_wait
     needs: [pr]
-    watchers: [pr-status]
+    watchers: [ci-status, review-comments]
     with:
       fixers: [ci-fixer, implementer]
 
