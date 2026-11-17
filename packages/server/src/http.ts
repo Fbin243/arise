@@ -6,7 +6,7 @@ import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
 import type { PluginManager } from "./plugins.js";
-import type { AccountsHost } from "@arise/core";
+import type { AccountsHost, TranscriptPort } from "@arise/core";
 import { mountAccounts } from "./accounts-routes.js";
 import { handleWebhook, type WebhookDeps } from "./webhooks.js";
 
@@ -33,6 +33,7 @@ export interface HttpDeps {
   allowedOrigins: string[];
   stopFile: string;
   plugins?: PluginManager;
+  transcript?: TranscriptPort;
   webhook?: WebhookDeps;
   staticHandler?: (path: string) => Promise<Response | null>;
   onRepoAdded?: (path: string) => Promise<void>;
@@ -74,6 +75,21 @@ function mountWorktrees(api: Hono, d: HttpDeps): void {
         return c.json({ error: plan.reason }, 422);
       case "switch":
         return c.json({ ok: true, worktree: plan.dir, branch: plan.branch });
+    }
+  });
+}
+
+function mountTranscript(api: Hono, d: HttpDeps): void {
+  api.get("/quests/:id/transcript", async (c) => {
+    const id = c.req.param("id");
+    const q = d.engine.store.quest(id);
+    if (!q) return c.json({ error: "not found" }, 404);
+    if (d.transcript === undefined) return c.json({ error: "transcript unavailable" }, 503);
+    const known = [q.session_id, q.plan_session_id].filter((s): s is string => s !== null);
+    try {
+      return c.json({ sessions: await d.transcript.transcript(q.id, known) });
+    } catch (e) {
+      return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
     }
   });
 }
@@ -181,6 +197,7 @@ export function createApp(d: HttpDeps): Hono {
     await d.engine.steer(c.req.param("id"), text);
     return c.json({ ok: true });
   });
+  mountTranscript(api, d);
   mountWorktrees(api, d);
   mountPlugins(api, d);
   mountAccounts(api, d.accounts);

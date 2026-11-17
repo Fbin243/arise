@@ -3,7 +3,14 @@ import { sign } from "@octokit/webhooks-methods";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFakePorts, type AccountsPort, type FakeOptions } from "@arise/core";
+import {
+  createFakeTranscript,
+  makeFakePorts,
+  type AccountsPort,
+  type FakeOptions,
+  type TranscriptPort,
+  type TranscriptSession,
+} from "@arise/core";
 import { Engine } from "./engine.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { ActivityHub } from "./activity.js";
@@ -23,7 +30,7 @@ const fakeAccounts: AccountsPort = {
   completeOauth: () => Promise.resolve(),
 };
 
-function setup(opts: FakeOptions = {}) {
+function setup(opts: FakeOptions = {}, transcript?: TranscriptPort) {
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const repo = join(dir, "proj");
   mkdirSync(join(repo, ".arise"), { recursive: true });
@@ -48,6 +55,7 @@ function setup(opts: FakeOptions = {}) {
     allowedOrigins: defaultOrigins(7777),
     stopFile: join(dir, "STOP"),
     webhook,
+    ...(transcript === undefined ? {} : { transcript }),
   });
   return { engine, rt, repo, app, webhook, fake, dir };
 }
@@ -124,6 +132,59 @@ describe("api", () => {
   it("returns 404 for unknown quest", async () => {
     const { app } = setup();
     expect((await app.request("/api/quests/nope")).status).toBe(404);
+  });
+});
+
+describe("transcript api", () => {
+  const session: TranscriptSession = {
+    sessionId: "s1",
+    agent: "bellion",
+    title: "bellion:abc",
+    created: 1,
+    cost: 0.5,
+    entries: [{ kind: "text", ts: 2, text: "hello", truncated: false }],
+  };
+
+  it("returns sessions from the port using the stored session ids", async () => {
+    const fake = createFakeTranscript([session]);
+    const ctx = setup({}, fake.port);
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    ctx.engine.life.setWorkspace(id, "/wt/x", "run-1");
+    ctx.engine.life.setPlanSession(id, "plan-1");
+    const r = await ctx.app.request(`/api/quests/${id}/transcript`);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ sessions: [session] });
+    expect(fake.calls).toEqual([{ questId: id, known: ["run-1", "plan-1"] }]);
+  });
+
+  it("omits missing session ids", async () => {
+    const fake = createFakeTranscript();
+    const ctx = setup({}, fake.port);
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const r = await ctx.app.request(`/api/quests/${id}/transcript`);
+    expect(await r.json()).toEqual({ sessions: [] });
+    expect(fake.calls[0]?.known).toEqual([]);
+  });
+
+  it("returns 404 for an unknown quest", async () => {
+    const ctx = setup({}, createFakeTranscript().port);
+    expect((await ctx.app.request("/api/quests/nope/transcript")).status).toBe(404);
+  });
+
+  it("returns 503 when no port is configured", async () => {
+    const ctx = setup();
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const r = await ctx.app.request(`/api/quests/${id}/transcript`);
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ error: "transcript unavailable" });
+  });
+
+  it("returns 502 when the port fails", async () => {
+    const ctx = setup({}, { transcript: () => Promise.reject(new Error("host down")) });
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work");
+    const r = await ctx.app.request(`/api/quests/${id}/transcript`);
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: "host down" });
   });
 });
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Quest, type QuestDetail } from "./api";
 import { LANES, STAGES, formatDuration, groupByLane, isNaming, stageClass as stepClass, stageIndex, timeAgo, toneOf } from "./lanes";
 import { LivePanel } from "./LivePanel";
+import { TranscriptPanel } from "./TranscriptPanel";
 import { AccountsPanel } from "./AccountsPanel";
 import { PlanPanel } from "./PlanPanel";
 import { useLiveUpdates } from "./live";
@@ -155,6 +156,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         </form>
       )}
       <LivePanel key={data.id} questId={data.id} running={data.activity === "active"} />
+      <TranscriptPanel key={data.id} questId={data.id} />
       <PlanPanel data={data} />
       <Costs data={data} />
       <h3 className="section">Timeline</h3>

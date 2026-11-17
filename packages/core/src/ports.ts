@@ -34,6 +34,35 @@ export interface RuntimePort {
   abort(sessionId: string): Promise<void>;
 }
 
+export type TranscriptEntry =
+  | { kind: "prompt"; ts: number; text: string; truncated: boolean }
+  | { kind: "text"; ts: number; text: string; truncated: boolean }
+  | { kind: "reasoning"; ts: number; text: string; truncated: boolean }
+  | {
+      kind: "tool";
+      ts: number;
+      name: string;
+      summary: string;
+      input: string;
+      output: string;
+      status: "completed" | "error" | "running";
+      truncated: boolean;
+    }
+  | { kind: "error"; ts: number; text: string };
+
+export interface TranscriptSession {
+  sessionId: string;
+  agent: string;
+  title: string;
+  created: number;
+  cost: number;
+  entries: TranscriptEntry[];
+}
+
+export interface TranscriptPort {
+  transcript(questId: string, knownSessionIds: string[]): Promise<TranscriptSession[]>;
+}
+
 export interface WorktreeEntry {
   dir: string;
   branch: string | null;
