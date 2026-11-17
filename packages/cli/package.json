@@ -3,17 +3,17 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "arise": "dist/main.js"
+    "arise": "./src/main.ts"
   },
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@arise/server": "workspace:*",
     "citty": "^0.1.6"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
   }
 }

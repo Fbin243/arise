@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { AccountsHost } from "@arise/core";
 import { createAccountsUi } from "./accounts-ui.js";
 import { parseTelegramCommand } from "./commands.js";

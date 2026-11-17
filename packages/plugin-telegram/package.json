@@ -2,15 +2,14 @@
   "name": "@arise/plugin-telegram",
   "version": "0.0.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@arise/core": "workspace:*",
     "grammy": "^1.30.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
   }
 }

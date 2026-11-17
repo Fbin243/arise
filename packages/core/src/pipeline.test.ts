@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { makeFakePorts, type FakeOptions } from "./fakes.js";
 import { Lifecycle, displayOf } from "./lifecycle.js";
 import { Pipeline } from "./pipeline.js";

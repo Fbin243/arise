@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
 import { AriseClient, formatPlugin, formatQuestLine, formatWorktree } from "./client.js";
@@ -187,7 +187,7 @@ const worktree = defineCommand({
 const daemon = defineCommand({
   meta: { name: "daemon", description: "Run the arise daemon" },
   async run() {
-    await import("@arise/server/dist/main.js");
+    await import("@arise/server/main");
   },
 });
 

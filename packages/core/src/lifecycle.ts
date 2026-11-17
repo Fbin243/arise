@@ -3,7 +3,16 @@ import type { PrSnapshot } from "./ports.js";
 import type { PlanState, PrRow, QuestRow, Store } from "./store.js";
 
 export type Stage =
-  "queued" | "planning" | "implementing" | "verifying" | "reviewing" | "pr_open" | "ci_wait" | "merging" | "done" | "failed";
+  | "queued"
+  | "planning"
+  | "implementing"
+  | "verifying"
+  | "reviewing"
+  | "pr_open"
+  | "ci_wait"
+  | "merging"
+  | "done"
+  | "failed";
 
 export interface NudgeEvent {
   questId: string;

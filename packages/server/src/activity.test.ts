@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ActivityHub } from "./activity.js";
 
 const line = (questId: string, text: string) => ({ questId, agent: "igris", kind: "tool" as const, text, ts: 1 });

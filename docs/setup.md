@@ -2,10 +2,12 @@
 
 ## Install
 
+Requires [Bun](https://bun.sh) 1.4+.
+
 ```bash
-pnpm install
-pnpm -r build
-cd packages/cli && npm link
+bun install
+bun run build
+cd packages/cli && bun link
 ```
 
 ## Machine data
@@ -107,8 +109,8 @@ Grill questions arrive with one row of option buttons per question (`1A 1B 1C 1â
 ```yaml
 mcp_servers:
   arise:
-    command: node
-    args: [/path/to/arise/packages/mcp/dist/main.js]
+    command: bun
+    args: [/path/to/arise/packages/mcp/src/main.ts]
 ```
 
 Tools: `arise_status`, `arise_repos`, `arise_show`, `arise_logs`, `arise_models`, `arise_worktrees`, `arise_start_quest`, `arise_answer`, `arise_feedback`, `arise_steer`, `arise_approve`, `arise_reject`, `arise_stop`, `arise_retry`, `arise_stop_all`, `arise_resume`, `arise_set_model`. Provider login and secrets are deliberately not exposed. Merge policy, budgets and protected paths stay enforced by the daemon regardless of the caller.

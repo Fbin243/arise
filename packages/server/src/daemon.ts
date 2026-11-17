@@ -1,4 +1,3 @@
-import { serve } from "@hono/node-server";
 import { Cron } from "croner";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
@@ -164,7 +163,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const plugins = new PluginManager([telegramPlugin], host, join(home, "config.yaml"));
   ref.plugins = plugins;
 
-  const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(new URL("../../dashboard/dist", import.meta.url).pathname);
+  const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(import.meta.dir, "../../dashboard/dist");
   const hooks = createHookRegistry(engine, vcs, secret, log);
   await hooks.refreshSlugs();
 
@@ -196,7 +195,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     },
   });
 
-  const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" });
+  const server = Bun.serve({ fetch: app.fetch, port, hostname: "127.0.0.1", idleTimeout: 0 });
   log.info({ port }, "arise daemon listening on loopback");
   tunnelRef.current = await startTunnel(port, hooks.registerHooks, log);
 
@@ -215,7 +214,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
       cdc.stop();
       tunnelRef.current?.stop();
       await plugins.stopAll();
-      server.close();
+      await server.stop();
       await runtime.close();
       engine.close();
     },

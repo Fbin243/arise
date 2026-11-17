@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 
 const MIGRATIONS: string[] = [
@@ -109,12 +109,47 @@ export interface PrRow {
   updated_at: number;
 }
 
+type SqlParam = string | number | bigint | boolean | null | undefined | Uint8Array;
+
+const bind = (params: SqlParam[]) => params.map((p) => p ?? null);
+
+export interface SqlStatement {
+  get(...params: SqlParam[]): unknown;
+  all(...params: SqlParam[]): unknown[];
+  run(...params: SqlParam[]): { changes: number };
+}
+
+export class SqlDb {
+  constructor(private readonly raw: Database) {}
+
+  prepare(sql: string): SqlStatement {
+    const stmt = this.raw.prepare(sql);
+    return {
+      get: (...params) => stmt.get(...bind(params)) ?? undefined,
+      all: (...params) => stmt.all(...bind(params)),
+      run: (...params) => stmt.run(...bind(params)),
+    };
+  }
+
+  exec(sql: string): void {
+    this.raw.run(sql);
+  }
+
+  transaction<T>(fn: () => T): () => T {
+    return this.raw.transaction(fn);
+  }
+
+  close(): void {
+    this.raw.close();
+  }
+}
+
 export class Store {
-  readonly db: Database.Database;
+  readonly db: SqlDb;
   constructor(file = ":memory:") {
-    this.db = new Database(file);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("foreign_keys = ON");
+    this.db = new SqlDb(new Database(file, { strict: true }));
+    this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA foreign_keys = ON");
     this.migrate();
   }
 

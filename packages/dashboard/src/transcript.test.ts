@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry, TranscriptSession } from "./api";
 import { formatCost, isTruncated, sessionLabel, statusMark } from "./transcript";
 

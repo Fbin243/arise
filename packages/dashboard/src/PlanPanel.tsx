@@ -1,10 +1,29 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type PlanQuestion, type QuestDetail } from "./api";
+import { actions, button, field, option, planBox, planPre, planTitle, primaryButton, questionSet, reason } from "./ui";
 
 interface Answer {
   part: string;
   label: string;
+}
+
+function CustomAnswer({ pending, onSubmit }: { pending: boolean; onSubmit: (value: string) => void }) {
+  const [custom, setCustom] = useState("");
+  return (
+    <div className="mt-1.5 flex gap-2">
+      <input
+        ref={(el) => el?.focus()}
+        className={`${field} flex-1`}
+        value={custom}
+        onChange={(e) => setCustom(e.target.value)}
+        placeholder="Your answer"
+      />
+      <button type="button" className={primaryButton} disabled={custom.trim() === "" || pending} onClick={() => onSubmit(custom.trim())}>
+        OK
+      </button>
+    </div>
+  );
 }
 
 function QuestionForm({
@@ -17,34 +36,33 @@ function QuestionForm({
   pending: boolean;
 }) {
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
-  const [custom, setCustom] = useState("");
   const [typing, setTyping] = useState(false);
   const current = questions.find((q) => answers[q.number] === undefined);
   const record = (q: PlanQuestion, answer: Answer) => {
     const next = { ...answers, [q.number]: answer };
     setAnswers(next);
-    setCustom("");
     setTyping(false);
     if (questions.every((item) => next[item.number] !== undefined)) {
       onSubmit(questions.map((item) => next[item.number]?.part ?? "").join("; "));
     }
   };
   return (
-    <div className="questions">
+    <div>
       {questions.map((q) => {
         const answer = answers[q.number];
         if (answer === undefined && q !== current) return null;
         return (
-          <fieldset key={q.number} className={answer === undefined ? "current" : "done"}>
-            <legend>
+          <fieldset key={q.number} className={`${questionSet} ${answer === undefined ? "" : "opacity-75"}`}>
+            <legend className="px-1.5 font-semibold">
               {answer === undefined ? "" : "✅ "}Q{q.number}/{questions.length} {q.text}
             </legend>
-            {answer !== undefined && <div className="answer">→ {answer.label}</div>}
+            {answer !== undefined && <div className="py-1 text-ok">→ {answer.label}</div>}
             {answer === undefined &&
               q.options.map((o) => (
                 <button
                   key={o.key}
-                  className="option"
+                  type="button"
+                  className={option}
                   disabled={pending}
                   onClick={() => record(q, { part: `${q.number}${o.key}`, label: `${o.key}) ${o.label}` })}
                 >
@@ -53,21 +71,12 @@ function QuestionForm({
                 </button>
               ))}
             {answer === undefined && !typing && (
-              <button className="option" disabled={pending} onClick={() => setTyping(true)}>
+              <button type="button" className={option} disabled={pending} onClick={() => setTyping(true)}>
                 ✍️ Type your own answer
               </button>
             )}
             {answer === undefined && typing && (
-              <div className="custom-row">
-                <input className="custom" autoFocus value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Your answer" />
-                <button
-                  className="primary"
-                  disabled={custom.trim() === "" || pending}
-                  onClick={() => record(q, { part: `${q.number}: ${custom.trim()}`, label: custom.trim() })}
-                >
-                  OK
-                </button>
-              </div>
+              <CustomAnswer pending={pending} onSubmit={(value) => record(q, { part: `${q.number}: ${value}`, label: value })} />
             )}
           </fieldset>
         );
@@ -87,8 +96,8 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
   const feedback = useMutation({ mutationFn: () => api.feedback(data.id, text), onSuccess: done });
   if (data.planState === "asking") {
     return (
-      <section className="plan">
-        <h3>Bellion asks (round {data.questionRounds})</h3>
+      <section className={planBox}>
+        <h3 className={planTitle}>Bellion asks (round {data.questionRounds})</h3>
         {data.questions.length > 0 ? (
           <QuestionForm
             key={data.questionRounds}
@@ -97,33 +106,45 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
             pending={answer.isPending}
           />
         ) : (
-          <>
-            <pre>{data.pendingQuestions}</pre>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Your answers" />
-            <button className="primary" disabled={text.trim() === ""} onClick={() => answer.mutate(text)}>
+          <div className="flex flex-col gap-2">
+            <pre className={planPre}>{data.pendingQuestions}</pre>
+            <textarea
+              className={`${field} min-h-18 w-full`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Your answers"
+            />
+            <button type="button" className={primaryButton} disabled={text.trim() === ""} onClick={() => answer.mutate(text)}>
               Send answers
             </button>
-          </>
+          </div>
         )}
-        <div className="actions">
-          <button onClick={() => answer.mutate("yes all")}>Accept recommendations</button>
+        <div className={actions}>
+          <button type="button" className={button} onClick={() => answer.mutate("yes all")}>
+            Accept recommendations
+          </button>
         </div>
-        {answer.error && <span className="reason">{answer.error.message}</span>}
+        {answer.error && <span className={reason}>{answer.error.message}</span>}
       </section>
     );
   }
   if (data.planState === "approval") {
     return (
-      <section className="plan">
-        <h3>Proposed plan (revision {data.revisionRounds})</h3>
-        <pre>{data.planText}</pre>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Request changes to the plan…" />
-        <div className="actions">
-          <button disabled={text.trim() === ""} onClick={() => feedback.mutate()}>
+      <section className={planBox}>
+        <h3 className={planTitle}>Proposed plan (revision {data.revisionRounds})</h3>
+        <pre className={planPre}>{data.planText}</pre>
+        <textarea
+          className={`${field} mt-2 min-h-18 w-full`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Request changes to the plan…"
+        />
+        <div className={actions}>
+          <button type="button" className={button} disabled={text.trim() === ""} onClick={() => feedback.mutate()}>
             Request changes
           </button>
         </div>
-        {feedback.error && <span className="reason">{feedback.error.message}</span>}
+        {feedback.error && <span className={reason}>{feedback.error.message}</span>}
       </section>
     );
   }

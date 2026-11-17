@@ -3,18 +3,18 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "arise-mcp": "dist/main.js"
+    "arise-mcp": "./src/main.ts"
   },
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@arise/cli": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.25.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
   }
 }

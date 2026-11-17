@@ -20,18 +20,18 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 
 ## Vocabulary
 
-| Term | Meaning |
-|---|---|
-| Quest | one unit of work run through a pipeline (unchanged) |
-| Pipeline | named definition of steps and how they connect |
-| Step | one node of a pipeline |
-| Bot | an agent definition: role, model, prompt, access, defaults |
-| Skill | a `SKILL.md` folder an agent can load |
-| Tool | a callable capability: shell command, script or built-in |
-| MCP | a configured MCP server |
-| Watcher | step-level wait for an external event (CI result, review comment, deploy status). Replaces the word "listener". |
-| Trigger | pipeline-level start condition (webhook, schedule, manual, inbound message). Plugins provide triggers. |
-| Plugin | optional attachable package (Telegram today) that contributes notifiers, triggers, watchers or dashboard tabs |
+| Term     | Meaning                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------- |
+| Quest    | one unit of work run through a pipeline (unchanged)                                                             |
+| Pipeline | named definition of steps and how they connect                                                                  |
+| Step     | one node of a pipeline                                                                                          |
+| Bot      | an agent definition: role, model, prompt, access, defaults                                                      |
+| Skill    | a `SKILL.md` folder an agent can load                                                                           |
+| Tool     | a callable capability: shell command, script or built-in                                                        |
+| MCP      | a configured MCP server                                                                                         |
+| Watcher  | step-level wait for an external event (CI result, review comment, deploy status). Replaces the word "listener". |
+| Trigger  | pipeline-level start condition (webhook, schedule, manual, inbound message). Plugins provide triggers.          |
+| Plugin   | optional attachable package (Telegram today) that contributes notifiers, triggers, watchers or dashboard tabs   |
 
 ## Pipeline model: DAG
 
@@ -134,26 +134,26 @@ Built-in kinds map onto the existing ports (`runtime`, `workspace`, `vcs`, `veri
 
 Four registries share one shape: `id`, `source` (`builtin` | `user` | `project`), `enabled`, definition.
 
-| Registry | Defined as | Notes |
-|---|---|---|
-| Bots | `bots/<id>.yaml` + optional `bots/<id>.md` system prompt | role, model, access (`read-only` or `worktree-write`), default skills, tools, mcps |
-| Skills | `skills/<id>/SKILL.md` | same layout OpenCode uses |
-| Tools | `tools/<id>.yaml` | `shell` (command template, input schema, env allowlist) or `script` |
-| MCPs | `mcps/<id>.yaml` | stdio or HTTP/SSE, env refs by name only, never values |
-| Watchers | `watchers/<id>.yaml` | `source` (provided by a VCS adapter or plugin), selector, ttl, what event it emits |
-| Pipelines | `pipelines/<id>.yaml` | as above |
+| Registry  | Defined as                                               | Notes                                                                              |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Bots      | `bots/<id>.yaml` + optional `bots/<id>.md` system prompt | role, model, access (`read-only` or `worktree-write`), default skills, tools, mcps |
+| Skills    | `skills/<id>/SKILL.md`                                   | same layout OpenCode uses                                                          |
+| Tools     | `tools/<id>.yaml`                                        | `shell` (command template, input schema, env allowlist) or `script`                |
+| MCPs      | `mcps/<id>.yaml`                                         | stdio or HTTP/SSE, env refs by name only, never values                             |
+| Watchers  | `watchers/<id>.yaml`                                     | `source` (provided by a VCS adapter or plugin), selector, ttl, what event it emits |
+| Pipelines | `pipelines/<id>.yaml`                                    | as above                                                                           |
 
 A bot's lists are defaults; a step may add or restrict (`skills`, `tools`, `mcps` on the step override the bot). The runtime adapter materializes the resolved set into the OpenCode session (agent config, skills path, MCP list) so the same step always runs with a deterministic capability set.
 
 ### Default bots (shipped in the repo)
 
-| Bot | Role | Model | Access | Used by default in |
-|---|---|---|---|---|
-| planner (bellion) | plans, asks grill questions | opus | read-only | `plan` |
-| researcher (jima) | web and docs research for planner | haiku | read-only | planner sub-calls |
-| implementer (igris) | writes code in the worktree | sonnet | worktree-write | `implement`, fixes |
-| reviewer (tusk) | reviews diff, verdict | opus | read-only | `review` |
-| ci-fixer (beru) | fixes CI failures | sonnet | worktree-write | `ci-fix` |
+| Bot                 | Role                              | Model  | Access         | Used by default in |
+| ------------------- | --------------------------------- | ------ | -------------- | ------------------ |
+| planner (bellion)   | plans, asks grill questions       | opus   | read-only      | `plan`             |
+| researcher (jima)   | web and docs research for planner | haiku  | read-only      | planner sub-calls  |
+| implementer (igris) | writes code in the worktree       | sonnet | worktree-write | `implement`, fixes |
+| reviewer (tusk)     | reviews diff, verdict             | opus   | read-only      | `review`           |
+| ci-fixer (beru)     | fixes CI failures                 | sonnet | worktree-write | `ci-fix`           |
 
 Defaults are plain generic files under `defaults/` in the repo. The Bots tab lists them with a `builtin` badge; they can be disabled or overridden but not deleted.
 
@@ -163,11 +163,11 @@ Defaults are plain generic files under `defaults/` in the repo. The Bots tab lis
 
 ## Where things live
 
-| Location | Content | In git? |
-|---|---|---|
-| repo `defaults/` | generic default bots, pipeline, tools, watchers | yes |
-| `~/.arise/` | user global: `config.yaml`, `.env`, `bots/`, `skills/`, `tools/`, `mcps/`, `watchers/`, `pipelines/`, `plugins/` | never |
-| `<project>/.arise/` | project override of any registry plus `config.yaml` | the user's own project decides; arise never writes into the arise repo |
+| Location            | Content                                                                                                          | In git?                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| repo `defaults/`    | generic default bots, pipeline, tools, watchers                                                                  | yes                                                                    |
+| `~/.arise/`         | user global: `config.yaml`, `.env`, `bots/`, `skills/`, `tools/`, `mcps/`, `watchers/`, `pipelines/`, `plugins/` | never                                                                  |
+| `<project>/.arise/` | project override of any registry plus `config.yaml`                                                              | the user's own project decides; arise never writes into the arise repo |
 
 Resolution order, last wins: `defaults/` → `~/.arise/` → `<project>/.arise/`.
 
@@ -186,22 +186,22 @@ The 8 skills of the previous arise (`code-review`, `execute-jira`, `git-commit`,
 
 Sidebar navigation, deep-linkable routes, project switcher in the header (like Hermes' profile switcher), a banner when a non-default scope is selected.
 
-| Tab | Purpose | Backed by |
-|---|---|---|
-| Quests | Kanban lanes, quest timeline, steer, controls (today's UI, kept) | quests, quest_steps |
-| Pipelines | list, visual DAG, YAML editor with live validation, run now, duplicate | pipelines registry |
-| Bots | default and user bots, edit model, prompt, access, defaults; enable/disable | bots registry |
-| Skills | browse, enable, edit `SKILL.md`, attach to bots, import from folder | skills registry |
-| Tools | shell/script tools, test-run, input schema | tools registry |
-| MCP | add stdio/HTTP servers, enable, test connection and list tools | mcps registry |
-| Watchers | watchers, ttl, matches, last event; triggers per pipeline | watchers registry |
-| Sessions | every OpenCode session by quest, step and bot; search; transcript viewer (existing) | transcript port |
-| Analytics | cost and tokens by day, bot, model, pipeline | costs |
-| Logs | daemon and engine logs with level filter and tail | log files |
-| Schedules | cron triggers that start a pipeline with a prompt | scheduler (croner, already in stack) |
-| Config | schema-driven form for `config.yaml` (limits, merge policy, plan mode, notify) | config schema |
-| Keys | `.env` editor, values redacted, never returned in full | `~/.arise/.env` |
-| Plugins | enable/disable, required env, status, plugin tabs | plugin host (exists) |
+| Tab       | Purpose                                                                             | Backed by                            |
+| --------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| Quests    | Kanban lanes, quest timeline, steer, controls (today's UI, kept)                    | quests, quest_steps                  |
+| Pipelines | list, visual DAG, YAML editor with live validation, run now, duplicate              | pipelines registry                   |
+| Bots      | default and user bots, edit model, prompt, access, defaults; enable/disable         | bots registry                        |
+| Skills    | browse, enable, edit `SKILL.md`, attach to bots, import from folder                 | skills registry                      |
+| Tools     | shell/script tools, test-run, input schema                                          | tools registry                       |
+| MCP       | add stdio/HTTP servers, enable, test connection and list tools                      | mcps registry                        |
+| Watchers  | watchers, ttl, matches, last event; triggers per pipeline                           | watchers registry                    |
+| Sessions  | every OpenCode session by quest, step and bot; search; transcript viewer (existing) | transcript port                      |
+| Analytics | cost and tokens by day, bot, model, pipeline                                        | costs                                |
+| Logs      | daemon and engine logs with level filter and tail                                   | log files                            |
+| Schedules | cron triggers that start a pipeline with a prompt                                   | scheduler (croner, already in stack) |
+| Config    | schema-driven form for `config.yaml` (limits, merge policy, plan mode, notify)      | config schema                        |
+| Keys      | `.env` editor, values redacted, never returned in full                              | `~/.arise/.env`                      |
+| Plugins   | enable/disable, required env, status, plugin tabs                                   | plugin host (exists)                 |
 
 API pattern for every registry tab: `GET /api/<registry>`, `GET/PUT/DELETE /api/<registry>/:id`, `POST /api/<registry>/:id/test`. Writes go through one `registry.save` path that validates, writes the file under the user's `.arise/`, and hot-reloads. The Config tab is generated from the Zod schema so new config keys appear without UI work.
 
@@ -222,7 +222,7 @@ Layering rules from `AGENTS.md` are unchanged: core imports nothing from adapter
 
 ## Phases
 
-Each phase ends green on `pnpm check` and keeps the default pipeline behaviour identical.
+Each phase ends green on `bun run check` and keeps the default pipeline behaviour identical.
 
 1. **Core: registries and config.** Zod schemas for bot, skill, tool, mcp, watcher, pipeline; layered resolver (`defaults` → user → project); load-time validation; move the five hardcoded agents to `defaults/bots`. Tests for resolution and validation.
 2. **Core: pipeline engine.** Step kinds `agent`, `verify`, `shell`, `vcs.open-pr`, `vcs.merge`, `approval`, `wait`, `notify`; DAG scheduler, bounded loops, outcomes, `quest_steps` migration. Rewrite `Pipeline` so `defaults/pipelines/code-quest.yaml` reproduces today's flow. Existing pipeline tests must pass unchanged, plus new DAG tests.

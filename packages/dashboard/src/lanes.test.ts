@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { formatDuration, groupByLane, isNaming, stageIndex, timeAgo, toneOf } from "./lanes";
 import type { Quest } from "./api";
 

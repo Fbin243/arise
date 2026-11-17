@@ -2,20 +2,15 @@
   "name": "@arise/core",
   "version": "0.0.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "better-sqlite3": "^11.5.0",
     "zod": "^3.23.0",
     "yaml": "^2.6.0",
     "minimatch": "^10.0.1"
   },
-  "devDependencies": {
-    "@types/better-sqlite3": "^7.6.11"
+  "exports": {
+    ".": "./src/index.ts"
   }
 }
