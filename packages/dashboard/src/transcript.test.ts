@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TranscriptEntry, TranscriptSession } from "./api";
-import { countByKind, formatCost, isTruncated, sessionLabel, statusMark } from "./transcript";
+import { formatCost, isTruncated, sessionLabel, statusMark } from "./transcript";
 
 const session: TranscriptSession = {
   sessionId: "s1",
@@ -33,14 +33,5 @@ describe("transcript helpers", () => {
     const err: TranscriptEntry = { kind: "error", ts: 1, text: "x" };
     expect(isTruncated(text)).toBe(true);
     expect(isTruncated(err)).toBe(false);
-  });
-
-  it("counts entries by kind", () => {
-    const entries: TranscriptEntry[] = [
-      { kind: "text", ts: 1, text: "a", truncated: false },
-      { kind: "text", ts: 2, text: "b", truncated: false },
-      { kind: "error", ts: 3, text: "c" },
-    ];
-    expect(countByKind(entries)).toEqual({ prompt: 0, text: 2, reasoning: 0, tool: 0, error: 1 });
   });
 });

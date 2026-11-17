@@ -33,9 +33,3 @@ export function isTruncated(entry: TranscriptEntry): boolean {
       return entry.truncated;
   }
 }
-
-export function countByKind(entries: TranscriptEntry[]): Record<TranscriptEntry["kind"], number> {
-  const counts: Record<TranscriptEntry["kind"], number> = { prompt: 0, text: 0, reasoning: 0, tool: 0, error: 0 };
-  for (const e of entries) counts[e.kind] += 1;
-  return counts;
-}

@@ -3,6 +3,7 @@ import {
   cap,
   createOpenCodeTranscript,
   discoverSessions,
+  listMessages,
   toTranscriptEntries,
   TRANSCRIPT_CAP,
   type RawMessage,
@@ -193,6 +194,38 @@ describe("transcript discovery", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]).toMatchObject({ sessionId: "s", agent: "tusk", title: "tusk:12345678", created: 10, cost: 0.25 });
     expect(sessions[0]?.entries.map((e) => e.kind)).toEqual(["prompt", "text"]);
+  });
+
+  it("skips malformed messages instead of failing", async () => {
+    const s = info("s", 10, { questId });
+    const bad: unknown[] = [
+      null,
+      7,
+      "x",
+      { type: 5 },
+      { type: "assistant", content: [null] },
+      { type: "user", text: "ok", time: { created: 1 } },
+    ];
+    const host: TranscriptHost = {
+      sessions: {
+        list: () => Promise.resolve({ data: [s], cursor: { next: null } }),
+        get: () => Promise.reject(new Error("none")),
+      },
+      message: { list: () => Promise.resolve({ data: bad, cursor: { next: null } }) },
+    };
+    const [session] = await createOpenCodeTranscript(host).transcript(questId, []);
+    expect(session?.entries.map((e) => e.kind)).toEqual(["prompt"]);
+  });
+
+  it("limits messages per session and reports it", async () => {
+    const chunk = (n: number): RawMessage[] => Array.from({ length: n }, () => ({ type: "user", text: "m", time: { created: 1 } }));
+    const { host } = stubHost([[]], {}, { s: [chunk(3), chunk(3)] });
+    const listing = await listMessages(host, "s", 4);
+    expect(listing.messages).toHaveLength(4);
+    expect(listing.more).toBe(true);
+    const all = await listMessages(host, "s", 100);
+    expect(all.messages).toHaveLength(6);
+    expect(all.more).toBe(false);
   });
 
   it("prefers metadata agent over the title prefix", async () => {

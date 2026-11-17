@@ -4,6 +4,7 @@ import { inputSummary, shorten } from "./activity-map.js";
 export const TRANSCRIPT_CAP = 20_000;
 
 const MAX_PAGES = 50;
+const MAX_MESSAGES = 2000;
 const SESSION_PAGE = 100;
 const MESSAGE_PAGE = 200;
 
@@ -73,6 +74,61 @@ export function cap(text: string, max = TRANSCRIPT_CAP): Capped {
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function optional(value: unknown, check: (v: unknown) => boolean): boolean {
+  return value === undefined || check(value);
+}
+
+function isString(value: unknown): boolean {
+  return typeof value === "string";
+}
+
+function isTime(value: unknown): boolean {
+  const r = asRecord(value);
+  return r !== null && typeof r.created === "number";
+}
+
+function isMessageError(value: unknown): boolean {
+  const r = asRecord(value);
+  return r !== null && typeof r.message === "string";
+}
+
+function isContent(value: unknown): value is RawContent {
+  const r = asRecord(value);
+  return r !== null && typeof r.type === "string" && optional(r.text, isString);
+}
+
+function isToolState(value: unknown): boolean {
+  const r = asRecord(value);
+  if (r === null || typeof r.status !== "string") return false;
+  const content = r.content;
+  return optional(r.error, isMessageError) && optional(content, Array.isArray) && (!Array.isArray(content) || content.every(isContent));
+}
+
+function isRawPart(value: unknown): value is RawPart {
+  const r = asRecord(value);
+  return (
+    r !== null &&
+    typeof r.type === "string" &&
+    optional(r.text, isString) &&
+    optional(r.name, isString) &&
+    optional(r.time, isTime) &&
+    optional(r.state, isToolState)
+  );
+}
+
+export function isRawMessage(value: unknown): value is RawMessage {
+  const r = asRecord(value);
+  if (r === null || typeof r.type !== "string") return false;
+  const content = r.content;
+  return (
+    optional(r.text, isString) &&
+    optional(r.time, isTime) &&
+    optional(r.error, isMessageError) &&
+    optional(content, Array.isArray) &&
+    (!Array.isArray(content) || content.every(isRawPart))
+  );
 }
 
 function stringifyInput(input: unknown): string {
@@ -147,8 +203,8 @@ function messageEntries(message: RawMessage): TranscriptEntry[] {
   }
 }
 
-export function toTranscriptEntries(messages: readonly RawMessage[]): TranscriptEntry[] {
-  return messages.flatMap(messageEntries);
+export function toTranscriptEntries(messages: readonly unknown[]): TranscriptEntry[] {
+  return messages.filter(isRawMessage).flatMap(messageEntries);
 }
 
 function metaString(meta: Record<string, unknown> | undefined, key: string): string | undefined {
@@ -183,32 +239,50 @@ export async function discoverSessions(host: TranscriptHost, questId: string, kn
   return [...found.values()].sort((a, b) => a.time.created - b.time.created);
 }
 
-export async function listMessages(host: TranscriptHost, sessionID: string): Promise<RawMessage[]> {
+export interface MessageListing {
+  messages: RawMessage[];
+  more: boolean;
+}
+
+export async function listMessages(host: TranscriptHost, sessionID: string, max = MAX_MESSAGES): Promise<MessageListing> {
   const messages: RawMessage[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const res = await host.message.list({ sessionID, order: "asc", limit: MESSAGE_PAGE, cursor });
-    messages.push(...(res.data as readonly RawMessage[]));
+    messages.push(...res.data.filter(isRawMessage));
     cursor = res.cursor.next ?? undefined;
-    if (cursor === undefined) break;
+    if (messages.length >= max) {
+      return { messages: messages.slice(0, max), more: messages.length > max || cursor !== undefined };
+    }
+    if (cursor === undefined) return { messages, more: false };
   }
-  return messages;
+  return { messages, more: true };
+}
+
+async function buildSession(host: TranscriptHost, session: TranscriptSessionInfo): Promise<TranscriptSession> {
+  const { messages, more } = await listMessages(host, session.id);
+  const entries = toTranscriptEntries(messages);
+  if (more) {
+    const ts = messages[messages.length - 1]?.time?.created ?? session.time.created;
+    entries.push({ kind: "error", ts, text: `transcript truncated: showing the first ${String(messages.length)} messages` });
+  }
+  return {
+    sessionId: session.id,
+    agent: agentOf(session),
+    title: session.title ?? "",
+    created: session.time.created,
+    cost: session.cost,
+    entries,
+  };
 }
 
 export function createOpenCodeTranscript(host: TranscriptHost): TranscriptPort {
   return {
     async transcript(questId, knownSessionIds) {
       const sessions = await discoverSessions(host, questId, knownSessionIds);
-      return Promise.all(
-        sessions.map(async (session): Promise<TranscriptSession> => ({
-          sessionId: session.id,
-          agent: agentOf(session),
-          title: session.title ?? "",
-          created: session.time.created,
-          cost: session.cost,
-          entries: toTranscriptEntries(await listMessages(host, session.id)),
-        })),
-      );
+      const out: TranscriptSession[] = [];
+      for (const session of sessions) out.push(await buildSession(host, session));
+      return out;
     },
   };
 }
