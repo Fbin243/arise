@@ -86,7 +86,33 @@ export interface OauthAttempt {
   needsCode: boolean;
 }
 
+export type TranscriptEntry =
+  | { kind: "prompt"; ts: number; text: string; truncated: boolean }
+  | { kind: "text"; ts: number; text: string; truncated: boolean }
+  | { kind: "reasoning"; ts: number; text: string; truncated: boolean }
+  | {
+      kind: "tool";
+      ts: number;
+      name: string;
+      summary: string;
+      input: string;
+      output: string;
+      status: "completed" | "error" | "running";
+      truncated: boolean;
+    }
+  | { kind: "error"; ts: number; text: string };
+
+export interface TranscriptSession {
+  sessionId: string;
+  agent: string;
+  title: string;
+  created: number;
+  cost: number;
+  entries: TranscriptEntry[];
+}
+
 export const api = {
+  transcript: (id: string) => call<{ sessions: TranscriptSession[] }>("GET", `/quests/${id}/transcript`),
   models: () => call<ModelsView>("GET", "/models"),
   setModel: (agent: string, model: string) => call<{ message: string }>("POST", "/models", { agent, model }),
   resetModels: () => call<{ message: string }>("POST", "/models/reset"),

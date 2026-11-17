@@ -61,7 +61,7 @@ export function shorten(text: string, max = 160): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
-function inputSummary(input: Record<string, unknown>): string {
+export function inputSummary(input: Record<string, unknown>): string {
   const value = Object.values(input).find((v): v is string => typeof v === "string");
   return (value ?? "").replace(/\s+/g, " ");
 }

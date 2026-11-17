@@ -1,4 +1,15 @@
-import type { ChangedFile, NotifyEvent, Ports, PrSnapshot, WorktreeEntry } from "./ports.js";
+import type { ChangedFile, NotifyEvent, Ports, PrSnapshot, TranscriptPort, TranscriptSession, WorktreeEntry } from "./ports.js";
+
+export function createFakeTranscript(sessions: TranscriptSession[] = []) {
+  const calls: { questId: string; known: string[] }[] = [];
+  const port: TranscriptPort = {
+    async transcript(questId, known) {
+      calls.push({ questId, known });
+      return sessions;
+    },
+  };
+  return { port, calls };
+}
 
 export interface FakeOptions {
   worktrees?: WorktreeEntry[];

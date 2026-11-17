@@ -177,6 +177,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     allowedOrigins: defaultOrigins(port),
     stopFile,
     plugins,
+    transcript: baseRuntime,
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
     onRepoAdded: async () => {
       await hooks.refreshSlugs();

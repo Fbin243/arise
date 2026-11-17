@@ -1,7 +1,8 @@
-import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort } from "@arise/core";
+import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort, TranscriptPort } from "@arise/core";
 import { execa } from "execa";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity } from "./activity-map.js";
 import { connectService, type Host } from "./opencode-client.js";
+import { createOpenCodeTranscript } from "./transcript-opencode.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ export interface OpenCodeRuntimeOptions {
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
 
-export interface OpenCodeRuntime extends RuntimePort {
+export interface OpenCodeRuntime extends RuntimePort, TranscriptPort {
   complete: Completer;
   close(): Promise<void>;
 }
@@ -72,6 +73,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
   const lastCost = new Map<string, number>();
   const lastTokens = new Map<string, number>();
   const owners = new Map<string, Owner>();
+  const transcripts = createOpenCodeTranscript(host);
   if (opts.onActivity) watchActivity(host, owners, opts.onActivity);
 
   async function runAgent(a: AgentRunArgs): Promise<AgentRunResult> {
@@ -147,6 +149,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
   return {
     complete,
     runAgent,
+    transcript: (questId, known) => transcripts.transcript(questId, known),
     async abort(sessionId) {
       await host.sessions.interrupt({ sessionID: sessionId });
     },
