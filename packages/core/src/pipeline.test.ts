@@ -35,7 +35,7 @@ describe("pipeline", () => {
   it("verify failure triggers a fix loop then passes", async () => {
     const { store, fake, pipeline, questId } = setup({ verifyResults: [false, true] });
     await pipeline.run(questId);
-    expect(fake.calls.filter((c) => c === "agent:igris").length).toBe(2);
+    expect(fake.calls.filter((c) => c === "agent:implementer").length).toBe(2);
     expect(store.mustQuest(questId).fix_loops).toBe(1);
   });
 
@@ -54,16 +54,16 @@ describe("pipeline", () => {
     expect(fake.calls).not.toContain("vcs:merge");
   });
 
-  it("CI failure nudges beru exactly once per sha", async () => {
+  it("CI failure nudges the ci-fixer exactly once per sha", async () => {
     const { store, life, fake, pipeline, questId } = setup();
     await pipeline.run(questId);
     fake.pr.ciState = "failure";
     const snap = await fake.ports.vcs.getPr("", 1);
     life.recordPr(questId, snap);
     life.recordPr(questId, snap);
-    expect(store.pendingMessages(questId, "beru").length).toBe(1);
+    expect(store.pendingMessages(questId, "ci-fixer").length).toBe(1);
     await pipeline.advance(questId);
-    expect(fake.calls).toContain("agent:beru");
+    expect(fake.calls).toContain("agent:ci-fixer");
   });
 
   it("rebase conflict goes to penalty zone", async () => {
@@ -110,15 +110,15 @@ describe("blocking", () => {
     expect(notes[0]?.actions).toEqual(["retry", "stop"]);
   });
 
-  it("resume sends guidance to igris in the same session and ships", async () => {
+  it("resume sends guidance to the implementer in the same session and ships", async () => {
     const { store, fake, pipeline, questId } = setup({ commitCounts: [0] });
     await pipeline.run(questId);
     expect(store.mustQuest(questId).needs_human).toBe(1);
     const session = store.mustQuest(questId).session_id;
     expect(session).not.toBeNull();
     await pipeline.resume(questId, "touch src/index.ts");
-    const igris = fake.prompts.filter((p) => p.agent === "igris");
-    expect(igris.at(-1)?.prompt).toBe("User guidance: touch src/index.ts");
+    const impl = fake.prompts.filter((p) => p.agent === "implementer");
+    expect(impl.at(-1)?.prompt).toBe("User guidance: touch src/index.ts");
     expect(store.mustQuest(questId).needs_human).toBe(0);
     expect(store.mustQuest(questId).session_id).toBe(session);
     expect(store.mustQuest(questId).stage).toBe("ci_wait");
@@ -135,10 +135,10 @@ describe("blocking", () => {
   });
 
   it("agent errors notify", async () => {
-    const { store, fake, pipeline, questId } = setup({ throwOnAgent: "igris" });
+    const { store, fake, pipeline, questId } = setup({ throwOnAgent: "implementer" });
     await pipeline.run(questId);
     expect(store.mustQuest(questId).needs_human).toBe(1);
-    expect(blockedNotes(fake).map((n) => n.text)).toEqual(["error: igris crashed"]);
+    expect(blockedNotes(fake).map((n) => n.text)).toEqual(["error: implementer crashed"]);
   });
 
   it("rebase conflicts notify", async () => {
@@ -171,11 +171,11 @@ describe("blocking", () => {
     expect(blockedNotes(fake)).toHaveLength(1);
   });
 
-  it("igris asking for input notifies once", async () => {
-    const { store, fake, pipeline, questId } = setup({ needsInputAgents: ["igris"] });
+  it("implementer asking for input notifies once", async () => {
+    const { store, fake, pipeline, questId } = setup({ needsInputAgents: ["implementer"] });
     await pipeline.run(questId);
     expect(store.mustQuest(questId).needs_human).toBe(1);
-    expect(blockedNotes(fake).map((n) => n.text)).toEqual(["igris needs input"]);
+    expect(blockedNotes(fake).map((n) => n.text)).toEqual(["implementer needs input"]);
     expect(fake.calls).not.toContain("vcs:openPr");
   });
 
@@ -227,26 +227,26 @@ describe("grill planning", () => {
 
   it("asks questions, takes answers, then waits for plan approval before implementing", async () => {
     const { store, fake, d, id } = grill(
-      { bellionReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
+      { plannerReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
       "plan:\n  mode: grill\n",
     );
     await d.idle();
     expect(displayOf(store, id)).toBe("awaiting_answers");
     expect(fake.notes.at(-1)?.kind).toBe("plan_questions");
-    expect(fake.calls).not.toContain("agent:igris");
+    expect(fake.calls).not.toContain("agent:implementer");
     d.answer(id, "yes all");
     await d.idle();
     expect(displayOf(store, id)).toBe("awaiting_plan");
     expect(store.mustQuest(id).plan_text).toContain("use sqlite");
-    expect(fake.calls).not.toContain("agent:igris");
+    expect(fake.calls).not.toContain("agent:implementer");
     d.approvePlan(id);
     await d.idle();
     expect(store.mustQuest(id).stage).toBe("ci_wait");
-    expect(fake.calls).toContain("agent:igris");
+    expect(fake.calls).toContain("agent:implementer");
   });
 
   it("plan feedback revises the plan and is capped by maxRevisionRounds", async () => {
-    const { store, d, id } = grill({ bellionReplies: ["PLAN: v1", "PLAN: v2"] }, "plan:\n  mode: auto\n");
+    const { store, d, id } = grill({ plannerReplies: ["PLAN: v1", "PLAN: v2"] }, "plan:\n  mode: auto\n");
     await d.idle();
     expect(store.mustQuest(id).plan_text).toBe("v1");
     d.feedback(id, "smaller");
@@ -256,7 +256,7 @@ describe("grill planning", () => {
   });
 
   it("waiting for the user does not consume the time budget", async () => {
-    const { store, d, id } = grill({ bellionReplies: ["PLAN: v1"] }, "plan:\n  mode: auto\n");
+    const { store, d, id } = grill({ plannerReplies: ["PLAN: v1"] }, "plan:\n  mode: auto\n");
     await d.idle();
     const before = store.mustQuest(id);
     store.db
@@ -270,7 +270,7 @@ describe("grill planning", () => {
   });
 
   it("recover keeps quests that are waiting for the user parked", async () => {
-    const { store, d, id } = grill({ bellionReplies: ["QUESTIONS:\n1. q?\nRecommended: a"] }, "plan:\n  mode: grill\n");
+    const { store, d, id } = grill({ plannerReplies: ["QUESTIONS:\n1. q?\nRecommended: a"] }, "plan:\n  mode: grill\n");
     await d.idle();
     await d.recover();
     expect(store.mustQuest(id).needs_human).toBe(0);

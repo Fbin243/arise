@@ -14,3 +14,8 @@ export * from "./plan-protocol.js";
 export * from "./notify-format.js";
 export * from "./plugin.js";
 export * from "./accounts.js";
+export * from "./registry/schemas.js";
+export * from "./registry/load.js";
+export * from "./registry/validate.js";
+export * from "./engine/context.js";
+export * from "./engine/kinds.js";

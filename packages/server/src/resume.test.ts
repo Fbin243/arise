@@ -43,7 +43,7 @@ async function blockedQuest() {
 
 describe("engine.reply", () => {
   it("answers questions while the plan is asking", async () => {
-    const ctx = setup({ bellionReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite"] });
+    const ctx = setup({ plannerReplies: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite"] });
     const id = await ctx.engine.quest(ctx.rt.name, "build it", "grill");
     await ctx.rt.dispatcher.idle();
     expect(ctx.engine.store.mustQuest(id).plan_state).toBe("asking");
@@ -60,7 +60,7 @@ describe("engine.reply", () => {
     await ctx.engine.reply(id.slice(0, 8), "make it smaller");
     await ctx.rt.dispatcher.idle();
     expect(ctx.engine.store.mustQuest(id).plan_text).toBeTruthy();
-    expect(ctx.fake.prompts.some((p) => p.agent === "bellion" && p.prompt.includes("make it smaller"))).toBe(true);
+    expect(ctx.fake.prompts.some((p) => p.agent === "planner" && p.prompt.includes("make it smaller"))).toBe(true);
   });
 
   it("resumes a blocked quest with the guidance", async () => {

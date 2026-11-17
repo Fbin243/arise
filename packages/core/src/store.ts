@@ -60,7 +60,32 @@ ALTER TABLE quests ADD COLUMN question_rounds INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE quests ADD COLUMN revision_rounds INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE quests ADD COLUMN wait_since INTEGER;
 `,
+  `
+ALTER TABLE quests ADD COLUMN pipeline TEXT NOT NULL DEFAULT 'code-quest';
+CREATE TABLE quest_steps (
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  step_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  detail TEXT,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (quest_id, step_id)
+);
+CREATE TRIGGER cdc_quest_steps_insert AFTER INSERT ON quest_steps BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_steps', NEW.quest_id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_quest_steps_update AFTER UPDATE ON quest_steps BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('quest_steps', NEW.quest_id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+`,
 ];
+
+export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";
+
+export interface QuestStepRow {
+  quest_id: string;
+  step_id: string;
+  status: StepStatus;
+  attempts: number;
+  detail: string | null;
+  updated_at: number;
+}
 
 export type PlanState = "none" | "asking" | "answered" | "approval" | "revising" | "approved";
 
@@ -93,6 +118,7 @@ export interface QuestRow {
   question_rounds: number;
   revision_rounds: number;
   wait_since: number | null;
+  pipeline: string;
 }
 
 export interface PrRow {
@@ -242,6 +268,20 @@ export class Store {
       ? "SELECT id, target, body FROM messages WHERE quest_id = ? AND status = 'pending' AND target = ? ORDER BY created_at, rowid"
       : "SELECT id, target, body FROM messages WHERE quest_id = ? AND status = 'pending' ORDER BY created_at, rowid";
     return (target ? this.db.prepare(sql).all(questId, target) : this.db.prepare(sql).all(questId)) as never;
+  }
+
+  steps(questId: string): QuestStepRow[] {
+    return this.db.prepare("SELECT * FROM quest_steps WHERE quest_id = ? ORDER BY rowid").all(questId) as QuestStepRow[];
+  }
+
+  setStep(questId: string, stepId: string, status: StepStatus, detail: string | null = null): void {
+    this.db
+      .prepare(
+        `INSERT INTO quest_steps(quest_id, step_id, status, attempts, detail, updated_at) VALUES (?,?,?,?,?,?)
+         ON CONFLICT(quest_id, step_id) DO UPDATE SET status = excluded.status, detail = excluded.detail,
+           attempts = quest_steps.attempts + (CASE WHEN excluded.status = 'running' THEN 1 ELSE 0 END), updated_at = excluded.updated_at`,
+      )
+      .run(questId, stepId, status, status === "running" ? 1 : 0, detail, Date.now());
   }
 
   changesSince(seq: number): { seq: number; entity: string; entity_id: string; op: string; ts: number }[] {

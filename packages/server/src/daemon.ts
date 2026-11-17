@@ -13,7 +13,7 @@ import {
   createShellVerifier,
   resolveGithubToken,
 } from "@arise/adapters";
-import { parseConfig, required, type NotifierPort, type Ports } from "@arise/core";
+import { type Bot, loadRegistries, parseConfig, required, standardLayers, type NotifierPort, type Ports } from "@arise/core";
 import { telegramPlugin } from "@arise/plugin-telegram";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
@@ -100,9 +100,14 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const defaults = parseConfig("");
   const ref: EngineRef = { engine: undefined, plugins: undefined };
 
-  const agentOf = (name: string) => {
-    for (const rt of ref.engine?.repos.values() ?? []) if (rt.config.agents[name]) return rt.config.agents[name];
-    return defaults.agents[name];
+  const baseBots = loadRegistries(standardLayers(home, null)).bots;
+  const botRegistries = () => [...[...(ref.engine?.repos.values() ?? [])].map((rt) => rt.pipeline.registries.bots), baseBots];
+  const agentOf = (name: string): Bot | undefined => {
+    for (const reg of botRegistries()) {
+      const hit = reg.get(name);
+      if (hit?.enabled) return hit.value;
+    }
+    return undefined;
   };
 
   const vcs = createGithubVcs(await resolveGithubToken());
@@ -118,8 +123,9 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const { accounts, runtime } = await setupAccounts(
     home,
     () => {
-      const merged: Record<string, AgentInfo> = { ...defaults.agents };
-      for (const rt of ref.engine?.repos.values() ?? []) Object.assign(merged, rt.config.agents);
+      const merged: Record<string, AgentInfo> = {};
+      for (const reg of botRegistries().reverse())
+        for (const [id, e] of reg) if (e.enabled) merged[id] = { role: e.value.role, model: e.value.model };
       return merged;
     },
     baseRuntime,
@@ -144,6 +150,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     dbPath: join(home, "arise.db"),
     ports,
     stopFile,
+    home,
     namer: completionNamer(runtime.complete, defaults.verify.summarizer.model),
   });
   ref.engine = engine;

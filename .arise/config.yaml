@@ -1,19 +1,19 @@
 verify:
   commands:
     - name: install
-      run: pnpm install --frozen-lockfile
+      run: bun install --frozen-lockfile
       serial: true
     - name: lint
-      run: pnpm lint
+      run: bun run lint
     - name: format
-      run: pnpm format:check
+      run: bun run format:check
     - name: typecheck
-      run: pnpm typecheck
+      run: bun run typecheck
     - name: build
-      run: pnpm build
+      run: bun run build
       serial: true
     - name: test
-      run: pnpm test
+      run: bun test
 merge:
   auto: false
   baseBranch: main
@@ -21,6 +21,7 @@ merge:
     - ".env*"
     - ".github/**"
     - "**/migrations/**"
-    - "eslint.config.js"
+    - "biome.json"
+    - "scripts/rules.ts"
     - ".arise/**"
     - "AGENTS.md"

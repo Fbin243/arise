@@ -7,9 +7,11 @@ import {
   Store,
   displayOf,
   laneFor,
+  loadRegistries,
   parseConfig,
   parseQuestions,
   planWorktreeSwitch,
+  standardLayers,
   type AriseConfig,
   type Ports,
   type QuestRow,
@@ -30,6 +32,7 @@ export interface EngineOptions {
   dbPath: string;
   ports: Ports;
   stopFile: string;
+  home?: string;
   namer?: (prompt: string) => Promise<string | null>;
 }
 
@@ -54,8 +57,10 @@ export class Engine {
 
   registerRepo(path: string): RepoRuntime {
     const config = loadRepoConfig(path);
+    const registries = loadRegistries(standardLayers(this.o.home ?? null, path), config.agents);
     const id = this.store.addRepo(path, basename(path));
     const pipeline = new Pipeline({
+      registries,
       store: this.store,
       life: this.life,
       ports: this.o.ports,
@@ -97,7 +102,7 @@ export class Engine {
 
   async quest(repoRef: string, prompt: string, planMode?: "grill" | "direct" | "auto"): Promise<string> {
     const rt = this.repoByRef(repoRef);
-    const id = this.life.createQuest(rt.id, prompt);
+    const id = this.life.createQuest(rt.id, prompt, rt.config.pipeline);
     if (planMode !== undefined) this.life.setPlanMode(id, planMode);
     if (this.o.namer) {
       const slug = await this.o.namer(prompt).catch(() => null);
@@ -110,7 +115,7 @@ export class Engine {
   async approve(questId: string): Promise<void> {
     const rt = this.runtimeOf(questId);
     if (this.store.mustQuest(questId).plan_state === "approval") rt.dispatcher.approvePlan(questId);
-    else if (this.store.pr(questId) === undefined) {
+    else if (this.store.pr(questId) === undefined && !rt.pipeline.awaitingApproval(questId)) {
       throw new Error("nothing to approve: the plan is not awaiting approval and there is no PR; reply with guidance or retry");
     } else await rt.pipeline.approveMerge(questId);
   }
@@ -199,7 +204,7 @@ export class Engine {
       this.resume(questId, text);
       return;
     }
-    this.life.nudge(questId, "igris", text, `steer:${Date.now()}`);
+    this.life.nudge(questId, rt.pipeline.steerTarget(questId), text, `steer:${Date.now()}`);
     if (this.store.pr(questId)) await rt.pipeline.advance(questId);
   }
 
