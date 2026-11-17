@@ -25,7 +25,6 @@ export interface LiveStatus {
   agent: string;
 }
 
-export type TelegramAction = "approve" | "reject" | "stop" | "accept";
 export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 
 const MAX_TEXT = 3500;
