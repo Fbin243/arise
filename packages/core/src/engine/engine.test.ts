@@ -123,6 +123,8 @@ describe("dag engine", () => {
         tools: [],
         mcps: [],
         react: [],
+        args: [],
+        env: {},
         with: {},
         on: {},
       })),

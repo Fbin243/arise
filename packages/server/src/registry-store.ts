@@ -40,6 +40,7 @@ const LABELS: Record<RegistryKind, string> = {
   pipelines: "pipeline",
   cron: "cron",
   webhooks: "webhook",
+  notifiers: "notifier",
 };
 
 export function isRegistryKind(v: string): v is RegistryKind {

@@ -1,10 +1,16 @@
 import type { CronAction } from "../registry/schemas.js";
 import type { PollRegistry, PollSpec } from "../engine/context.js";
 import type { Store } from "../store.js";
-import { type Schedule, nextRun, parseDuration, parseSchedule } from "./schedule.js";
+import { type Schedule, followUp, nextRun, parseDuration, parseSchedule } from "./schedule.js";
 
 export type RunTrigger = "scheduled" | "manual" | "webhook" | "quest";
 export type RunStatus = "running" | "success" | "fail" | "skipped";
+
+export interface PollAction {
+  kind: "poll";
+  probe: string | undefined;
+  with: Record<string, unknown>;
+}
 
 export interface JobSpec {
   key: string;
@@ -14,7 +20,9 @@ export interface JobSpec {
   enabled: boolean;
   concurrency: "skip" | "parallel";
   catchUp: boolean;
-  action: CronAction;
+  action: CronAction | PollAction;
+  deliver: string[];
+  path: string | undefined;
   repoId: string | undefined;
   temp: { questId: string; stepId: string } | undefined;
 }
@@ -49,6 +57,7 @@ interface StateRow {
   next_run_at: number | null;
   last_run_at: number | null;
   done: number;
+  state: string | null;
 }
 
 export interface ExecResult {
@@ -116,7 +125,9 @@ export class CronService implements PollRegistry {
       enabled: true,
       concurrency: "skip",
       catchUp: false,
-      action: { kind: "probe", probe: spec.probe, with: spec.with },
+      action: { kind: "poll", probe: spec.probe, with: spec.with },
+      deliver: [],
+      path: undefined,
       repoId: undefined,
       temp: { questId: spec.questId, stepId: spec.stepId },
     };
@@ -151,6 +162,23 @@ export class CronService implements PollRegistry {
            last_run_at = COALESCE(excluded.last_run_at, cron_state.last_run_at), done = excluded.done`,
       )
       .run(key, schedule, next, last, Number(done));
+  }
+
+  scriptState(key: string): Record<string, unknown> {
+    const raw = this.state(key)?.state;
+    if (raw === null || raw === undefined) return {};
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  setScriptState(key: string, state: Record<string, unknown> | null): void {
+    this.store.db
+      .prepare("INSERT INTO cron_state(job_key, state) VALUES (?,?) ON CONFLICT(job_key) DO UPDATE SET state = excluded.state")
+      .run(key, state === null ? null : JSON.stringify(state));
   }
 
   nextRunAt(job: JobSpec): number | null {
@@ -267,7 +295,7 @@ export class CronService implements PollRegistry {
     }
     if (st.done === 1 || st.next_run_at === null || st.next_run_at > at) return false;
     const late = at - st.next_run_at > this.lateMs;
-    const next = nextRun(schedule, at);
+    const next = followUp(schedule, at);
     this.saveState(job.key, job.scheduleText, next, null, next === null);
     return !late || job.catchUp;
   }

@@ -5,7 +5,8 @@ import { ConfigPage } from "./pages/ConfigPage";
 import { KeysPage } from "./pages/KeysPage";
 import { LogsPage } from "./pages/LogsPage";
 import { CronPage } from "./pages/CronPage";
-import { ExtensionsPage } from "./pages/ExtensionsPage";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { NotifiersPage } from "./pages/NotifiersPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { BotsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
@@ -34,8 +35,10 @@ function Page({ route }: { route: Route }) {
       return <CronPage route={route} />;
     case "webhooks":
       return <WebhooksPage route={route} />;
-    case "extensions":
-      return <ExtensionsPage />;
+    case "notifiers":
+      return <NotifiersPage route={route} />;
+    case "integrations":
+      return <IntegrationsPage />;
     case "sessions":
       return <SessionsPage />;
     case "analytics":

@@ -10,9 +10,10 @@ export type Tab =
   | "logs"
   | "cron"
   | "webhooks"
+  | "notifiers"
   | "config"
   | "keys"
-  | "extensions"
+  | "integrations"
   | "settings";
 
 export interface Route {
@@ -32,9 +33,10 @@ export const TABS: Tab[] = [
   "logs",
   "cron",
   "webhooks",
+  "notifiers",
   "config",
   "keys",
-  "extensions",
+  "integrations",
   "settings",
 ];
 

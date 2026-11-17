@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
-import { AriseClient, formatCron, formatCronRun, formatExtension, formatQuestLine, formatWorktree } from "./client.js";
+import { scriptCommand } from "./script-command.js";
+import { AriseClient, formatCron, formatCronRun, formatIntegration, formatQuestLine, formatWorktree } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
 import { cliVersion } from "./version.js";
@@ -132,28 +133,28 @@ const repo = defineCommand({
   },
 });
 
-function extensionToggle(name: string, enabled: boolean) {
+function integrationToggle(name: string, enabled: boolean) {
   return defineCommand({
-    meta: { name, description: `${enabled ? "Enable" : "Disable"} an extension` },
-    args: { name: { type: "positional", required: true, description: "extension id" } },
+    meta: { name, description: `${enabled ? "Enable" : "Disable"} an integration` },
+    args: { name: { type: "positional", required: true, description: "integration id" } },
     async run({ args }) {
-      const r = await client.setExtension(args.name, enabled);
-      console.log(r.extension === null ? "ok" : formatExtension(r.extension));
+      const r = await client.setIntegration(args.name, enabled);
+      console.log(r.integration === null ? "ok" : formatIntegration(r.integration));
     },
   });
 }
 
-const extension = defineCommand({
-  meta: { name: "extension", description: "Manage extensions" },
+const integration = defineCommand({
+  meta: { name: "integration", description: "Manage integrations" },
   subCommands: {
     list: defineCommand({
-      meta: { name: "list", description: "List extensions" },
+      meta: { name: "list", description: "List integrations" },
       async run() {
-        (await client.extensions()).items.forEach((e) => console.log(formatExtension(e)));
+        (await client.integrations()).items.forEach((e) => console.log(formatIntegration(e)));
       },
     }),
-    enable: extensionToggle("enable", true),
-    disable: extensionToggle("disable", false),
+    enable: integrationToggle("enable", true),
+    disable: integrationToggle("disable", false),
   },
 });
 
@@ -269,7 +270,8 @@ const main = defineCommand({
     stop,
     repo,
     worktree,
-    extension,
+    integration,
+    script: scriptCommand(client),
     cron,
     skills: skillsCommand,
     model: modelCommand(client),

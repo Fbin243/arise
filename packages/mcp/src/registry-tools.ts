@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks"] as const;
+export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
 
 export interface RegistryClientOptions {
   baseUrl?: string;
@@ -83,7 +83,7 @@ export async function runPipeline(c: RegistryClient, id: string, repo: string, p
 
 type Respond = (run: () => Promise<string>) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
 
-const kindShape = z.enum(REGISTRY_KINDS).describe("registry: bots, skills, tools, mcps, pipelines, cron or webhooks");
+const kindShape = z.enum(REGISTRY_KINDS).describe("registry: bots, skills, tools, mcps, pipelines, cron, webhooks or notifiers");
 const repoShape = z.string().optional().describe("repo id, name or path; selects project overrides");
 
 export function registerRegistryTools(server: McpServer, c: RegistryClient, respond: Respond): void {
@@ -107,7 +107,7 @@ export function registerRegistryTools(server: McpServer, c: RegistryClient, resp
     "arise_registry_save",
     {
       description:
-        "Create or replace a registry entry. raw is YAML (bots, tools, mcps, pipelines, cron, webhooks) or SKILL.md text with frontmatter (skills). Writes to ~/.arise (scope user) or <repo>/.arise (scope project). Ask the user to confirm first.",
+        "Create or replace a registry entry. raw is YAML (bots, tools, mcps, pipelines, cron, webhooks, notifiers) or SKILL.md text with frontmatter (skills). Writes to ~/.arise (scope user) or <repo>/.arise (scope project). Ask the user to confirm first.",
       inputSchema: {
         kind: kindShape,
         id: z.string().min(1),

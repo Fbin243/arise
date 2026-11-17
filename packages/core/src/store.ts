@@ -150,6 +150,9 @@ INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'pr.u
 INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'pr.headSha', json_quote(head_sha), updated_at FROM prs WHERE head_sha IS NOT NULL;
 INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'verify.ok', CASE ok WHEN 1 THEN 'true' ELSE 'false' END, created_at FROM verify_runs v WHERE rowid = (SELECT MAX(rowid) FROM verify_runs WHERE quest_id = v.quest_id);
 `,
+  `
+ALTER TABLE cron_state ADD COLUMN state TEXT;
+`,
 ];
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";

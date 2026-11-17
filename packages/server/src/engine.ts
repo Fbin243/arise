@@ -3,10 +3,11 @@ import { basename, join } from "node:path";
 import { parse } from "yaml";
 import {
   ConfigSchema,
+  integrationSettings,
   CronService,
   Dispatcher,
   EventBus,
-  ExtensionSet,
+  IntegrationSet,
   KindRegistry,
   Lifecycle,
   Pipeline,
@@ -33,7 +34,8 @@ import { createCronExecutor } from "./cron-exec.js";
 import { cronJobs } from "./cron-jobs.js";
 import { planView } from "./plan-view.js";
 import { questSteps } from "./quest-steps.js";
-import type { ExtensionHost } from "./extension-host.js";
+import type { IntegrationHost } from "./integration-host.js";
+import { HookState } from "./webhook-state.js";
 
 export interface RepoRuntime {
   id: string;
@@ -42,7 +44,7 @@ export interface RepoRuntime {
   config: AriseConfig;
   pipeline: Pipeline;
   dispatcher: Dispatcher;
-  set: ExtensionSet;
+  set: IntegrationSet;
   problems: string[];
 }
 
@@ -51,7 +53,7 @@ export interface EngineOptions {
   ports: Ports;
   stopFile: string;
   home?: string;
-  extensions?: ExtensionHost;
+  integrations?: IntegrationHost;
   namer?: (prompt: string) => Promise<string | null>;
 }
 
@@ -93,8 +95,10 @@ export class Engine {
   readonly bus: EventBus;
   readonly cron: CronService;
   readonly repos = new Map<string, RepoRuntime>();
+  readonly hooks = new HookState();
+  readonly notifierResults = new Map<string, { at: number; ok: boolean; detail: string }>();
   baseConfig: AriseConfig;
-  baseSet: ExtensionSet;
+  baseSet: IntegrationSet;
   baseRegistries: Registries;
   baseProblems: string[] = [];
 
@@ -103,7 +107,7 @@ export class Engine {
     this.life = new Lifecycle(this.store);
     this.bus = new EventBus(this.store);
     this.baseConfig = this.o.home === undefined ? ConfigSchema.parse({}) : ConfigSchema.parse(readYamlFile(userConfigPath(this.o.home)));
-    this.baseSet = this.setFor(null, this.baseConfig);
+    this.baseSet = this.setFor(this.baseConfig);
     this.baseRegistries = loadRegistriesUnchecked(standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers())).registries;
     this.bus.validate = (name, payload) => this.validateEvent(name, payload);
     this.bus.on("*", () => {
@@ -124,18 +128,18 @@ export class Engine {
     return this.o.home ?? null;
   }
 
-  get extensions(): ExtensionHost | undefined {
-    return this.o.extensions;
+  get integrations(): IntegrationHost | undefined {
+    return this.o.integrations;
   }
 
-  private setFor(path: string | null, config: AriseConfig): ExtensionSet {
-    const host = this.o.extensions;
-    return host === undefined ? new ExtensionSet([]) : host.setFor(path, config.extensions);
+  private setFor(config: AriseConfig): IntegrationSet {
+    const host = this.o.integrations;
+    return host === undefined ? new IntegrationSet([]) : host.setFor(integrationSettings(config));
   }
 
   reloadBase(): void {
     this.baseConfig = this.o.home === undefined ? ConfigSchema.parse({}) : ConfigSchema.parse(readYamlFile(userConfigPath(this.o.home)));
-    this.baseSet = this.setFor(null, this.baseConfig);
+    this.baseSet = this.setFor(this.baseConfig);
     const kinds = new KindRegistry(this.baseSet);
     const { registries, problems } = loadRegistriesUnchecked(
       standardLayers(this.o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers()),
@@ -153,12 +157,12 @@ export class Engine {
       const r = entry.schema.safeParse(payload);
       return r.success ? null : r.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     }
-    return `undeclared event (declare it in an extension or use the custom. prefix)`;
+    return `undeclared event (declare it in an integration or use the custom. prefix)`;
   }
 
-  loadFor(path: string): { config: AriseConfig; registries: Registries; set: ExtensionSet; problems: string[] } {
+  loadFor(path: string): { config: AriseConfig; registries: Registries; set: IntegrationSet; problems: string[] } {
     const config = loadRepoConfig(path, this.o.home);
-    const set = this.setFor(path, config);
+    const set = this.setFor(config);
     const kinds = new KindRegistry(set);
     const loaded = loadRegistriesUnchecked(standardLayers(this.o.home ?? null, path, DEFAULTS_DIR, set.layers()));
     const registries = { ...loaded.registries, bots: applyAgentOverrides(loaded.registries.bots, config.agents) };
@@ -187,8 +191,8 @@ export class Engine {
     return problems;
   }
 
-  async reconcileExtensions(): Promise<void> {
-    await this.o.extensions?.reconcile([this.baseSet, ...[...this.repos.values()].map((r) => r.set)]);
+  async reconcileIntegrations(): Promise<void> {
+    await this.o.integrations?.reconcile([this.baseSet, ...[...this.repos.values()].map((r) => r.set)]);
   }
 
   registerRepo(path: string): RepoRuntime {
@@ -200,6 +204,7 @@ export class Engine {
       bus: this.bus,
       polls: this.cron,
       env: (name) => process.env[name],
+      home: this.o.home ?? null,
       store: this.store,
       life: this.life,
       ports: this.o.ports,
@@ -212,14 +217,13 @@ export class Engine {
     return rt;
   }
 
-  async addRepo(path: string): Promise<RepoRuntime> {
-    await this.o.extensions?.loadProject(path);
+  addRepo(path: string): RepoRuntime {
     return this.registerRepo(path);
   }
 
-  async loadRepos(): Promise<void> {
+  loadRepos(): void {
     for (const r of this.store.repos()) {
-      if (existsSync(r.path)) await this.addRepo(r.path);
+      if (existsSync(r.path)) this.addRepo(r.path);
     }
   }
 
@@ -441,6 +445,7 @@ export class Engine {
   }
 
   close(): void {
+    this.hooks.close();
     this.store.close();
   }
 }

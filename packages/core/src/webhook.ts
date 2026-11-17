@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getPath, same, stringify } from "./engine/template.js";
+import { getPath, renderPaths, same, stringify } from "./engine/template.js";
 
 export interface WebhookView {
   payload: unknown;
@@ -18,6 +18,10 @@ export function verifyHmac(secret: string | undefined, raw: string, given: strin
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
+export function lookup(view: WebhookView, path: string): unknown {
+  return resolveRoot(view, path);
+}
+
 function resolveRoot(view: WebhookView, path: string): unknown {
   return path.startsWith("payload.") || path.startsWith("headers.") || path === "repo" ? getPath(view, path) : getPath(view.payload, path);
 }
@@ -32,4 +36,11 @@ export function mapPayload(map: Record<string, string>, view: WebhookView): Reco
 
 export function viewVars(view: WebhookView): Record<string, string> {
   return { repo: view.repo, payload: stringify(view.payload) };
+}
+
+export function renderBraces(tpl: string, view: WebhookView): string {
+  return renderPaths(tpl, view).replace(/(?<!\{)\{([A-Za-z0-9_.-]+)\}(?!\})/g, (whole, path: string) => {
+    const v = stringify(resolveRoot(view, path));
+    return v === "" ? whole : v;
+  });
 }

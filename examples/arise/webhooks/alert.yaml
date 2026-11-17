@@ -1,0 +1,11 @@
+id: alert
+description: Forward a signed alert to the team without involving an agent.
+secret: "${ALERT_HOOK_SECRET}"
+signature: generic
+signatureHeader: x-signature
+signaturePrefix: "sha256="
+filter:
+  payload.severity: critical
+prompt: "Critical alert {name}: {summary}"
+deliverOnly: true
+deliver: [telegram, teams]

@@ -22,6 +22,7 @@ export interface PipelineDeps {
   bus?: EventBus;
   polls?: PollRegistry;
   env?: (name: string) => string | undefined;
+  home?: string | null;
 }
 
 const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };
@@ -72,7 +73,7 @@ export class Pipeline {
 
   constructor(deps: PipelineDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, kinds, bus, polls, env, ...rest } = deps;
+    const { registries: _, kinds, bus, polls, env, home, ...rest } = deps;
     this.d = {
       ...rest,
       ...r,
@@ -80,6 +81,7 @@ export class Pipeline {
       bus: bus ?? new EventBus(deps.store),
       polls: polls ?? NO_POLLS,
       env: env ?? ((name) => process.env[name]),
+      home: home ?? null,
     };
   }
 
@@ -103,8 +105,8 @@ export class Pipeline {
   }
 
   get registries(): Registries {
-    const { bots, skills, tools, mcps, pipelines, cron, webhooks } = this.d;
-    return { bots, skills, tools, mcps, pipelines, cron, webhooks };
+    const { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers } = this.d;
+    return { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers };
   }
 
   private statuses(questId: string): Map<string, StepStatus> {

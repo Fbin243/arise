@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { API_VERSION, defineExtension, defineProbe, z } from "@arise/sdk";
+import { API_VERSION, defineIntegration, defineProbe, z } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
 import { CronService, type JobSpec } from "../cron/service.js";
-import { buildSet } from "../extensions/set.js";
-import { candidateOf } from "../extensions/discover.js";
+import { buildSet, candidateOf } from "../integrations/set.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { Pipeline } from "../pipeline.js";
@@ -32,7 +31,7 @@ const PIPELINE = [
 function setup(yaml = PIPELINE) {
   const state = { value: "pending", note: "" };
   const probeCalls: string[] = [];
-  const ext = defineExtension({
+  const ext = defineIntegration({
     id: "fx",
     apiVersion: API_VERSION,
     events: { "fx.ready": z.object({ id: z.string(), state: z.string() }).passthrough() },
@@ -66,7 +65,7 @@ function setup(yaml = PIPELINE) {
   let clock = 1_000_000;
   const executor = async (job: JobSpec) => {
     const temp = job.temp;
-    if (temp === undefined || job.action.kind !== "probe") return { detail: "n/a", events: 0 };
+    if (temp === undefined || job.action.kind !== "poll" || job.action.probe === undefined) return { detail: "n/a", events: 0 };
     const run = await runProbe(
       { kinds, store, bus, ports: fake.ports, env: () => undefined },
       job.action.probe,

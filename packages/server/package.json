@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@arise/adapters": "workspace:*",
+    "@arise/builtins": "workspace:*",
     "@arise/core": "workspace:*",
     "hono": "^4.6.0",
     "pino": "^9.5.0",

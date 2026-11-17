@@ -1,6 +1,6 @@
 workspace:
   baseBranch: main
-extensions:
+integrations:
   code:
     verify:
       commands:

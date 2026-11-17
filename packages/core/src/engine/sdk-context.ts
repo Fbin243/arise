@@ -1,5 +1,5 @@
 import type { QuestSnapshot, StepContext } from "@arise/sdk";
-import type { LoadedExtension } from "../extensions/set.js";
+import type { LoadedIntegration } from "../integrations/set.js";
 import type { QuestOps, RunContext } from "./context.js";
 
 function snapshot(ops: QuestOps): QuestSnapshot {
@@ -20,7 +20,7 @@ function snapshot(ops: QuestOps): QuestSnapshot {
   };
 }
 
-export function sdkContext(ctx: RunContext, ext: LoadedExtension): StepContext {
+export function sdkContext(ctx: RunContext, ext: LoadedIntegration): StepContext {
   const { ops, step } = ctx;
   const { d } = ops;
   const info = {

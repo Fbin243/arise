@@ -1,6 +1,6 @@
 import type { Json } from "./json";
 
-export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks";
+export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "notifiers";
 export type Source = "builtin" | "user" | "project";
 export type ScopeName = "user" | "project";
 
@@ -123,7 +123,8 @@ export interface CronView {
   enabled: boolean;
   concurrency: string;
   catchUp: boolean;
-  action: { kind: string };
+  deliver: string[];
+  action: { kind: string; run?: string; bot?: string; model?: string; pipeline?: string };
   temp: { questId: string; stepId: string } | null;
   running: boolean;
   nextRunAt: number | null;
@@ -153,14 +154,23 @@ export interface WebhookView {
   secretEnv: string | null;
   secretSet: boolean;
   verify: string | null;
+  signature: string | null;
+  signatureHeader: string | null;
   parser: string | null;
+  events: string[];
+  transform: { run: string } | null;
+  prompt: string | null;
+  deliver: string[];
+  deliverOnly: boolean;
+  coalesce: { key: string; windowSec: number; maxWaitSec?: number } | null;
+  rateLimitPerMin: number | null;
+  actions: unknown[];
   lastDelivery: DeliveryView | null;
   problems: string[];
 }
 
-export interface ExtensionView {
+export interface IntegrationView {
   id: string;
-  source: string;
   status: string;
   enabled: boolean;
   description: string;
@@ -174,6 +184,17 @@ export interface ExtensionView {
   rawConfig: Record<string, unknown>;
   running: boolean;
   runtimeError: string | null;
+}
+
+export interface NotifierResult {
+  at: number;
+  ok: boolean;
+  detail: string;
+}
+
+export interface NotifierTest {
+  ok: boolean;
+  problems: string[];
 }
 
 export interface ConfigView {

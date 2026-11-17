@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
 import { makeHarness } from "./harness.js";
-import { decideMerge } from "../extensions/github/src/policy.js";
-import { eventsFromSnapshot, hintOf } from "../extensions/github/src/events.js";
-import { githubHooks, signatureOf, verifySignature } from "../extensions/github/src/hooks.js";
-import { GithubConfigSchema } from "../extensions/github/src/config.js";
+import { decideMerge } from "../packages/builtins/src/github/policy.js";
+import { eventsFromSnapshot, hintOf } from "../packages/builtins/src/github/events.js";
+import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
+import { GithubConfigSchema } from "../packages/builtins/src/github/config.js";
 import { createFakeGithub } from "./harness.js";
 
 const cfg = GithubConfigSchema.parse({}).merge;
@@ -98,12 +98,12 @@ describe("webhook delivery completes a waiting quest", () => {
     };
     const bad = await handleHook(h.engine, "github", { ...headers, "x-hub-signature-256": "sha256=00" }, raw);
     expect(bad.status).toBe(401);
-    const r = await handleHook(h.engine, "github", headers, raw);
+    const r = await handleHook(h.engine, "github", headers, raw, { wait: true });
     expect(r).toMatchObject({ status: 200, outcome: "ok", events: 1 });
     await h.settle();
     expect(h.status(id).merge).toBe("success");
     expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
-    const dup = await handleHook(h.engine, "github", headers, raw);
+    const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
     expect(dup.outcome).toBe("duplicate");
   });
 });

@@ -8,18 +8,29 @@ import {
   createGitWorkspace,
   createLogNotifier,
   createOpenCodeRuntime,
+  createScriptRunner,
   createShellRunner,
   resolveGithubToken,
 } from "@arise/adapters";
-import { ConfigSchema, DEFAULTS_DIR, type NotifierPort, type Ports, loadRegistries, parseConfig, standardLayers } from "@arise/core";
+import {
+  ConfigSchema,
+  DEFAULTS_DIR,
+  integrationSettings,
+  type NotifierPort,
+  type Ports,
+  loadRegistries,
+  parseConfig,
+  standardLayers,
+} from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine, readYamlFile, userConfigPath } from "./engine.js";
-import { ExtensionHost } from "./extension-host.js";
+import { IntegrationHost } from "./integration-host.js";
 import { createApp } from "./http.js";
 import { completionNamer } from "./namer.js";
 import { defaultOrigins } from "./origin.js";
 import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
+import { createScriptNotifier } from "./notifier-scripts.js";
 import { createStaticHandler } from "./static.js";
 import { createHost, createHostBus } from "./host.js";
 import { setupAccounts } from "./accounts.js";
@@ -80,10 +91,9 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const githubToken = await resolveGithubToken();
   if (githubToken !== undefined) process.env.GITHUB_TOKEN ??= githubToken;
 
-  const extensions = new ExtensionHost({ home, log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
-  await extensions.loadBase();
-  const baseSet = extensions.setFor(null, ConfigSchema.parse(readYamlFile(userConfigPath(home))).extensions);
-  const overrides = extensions.overrides(baseSet);
+  const integrations = new IntegrationHost({ log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
+  const baseSet = integrations.setFor(integrationSettings(ConfigSchema.parse(readYamlFile(userConfigPath(home)))));
+  const overrides = integrations.overrides(baseSet);
   const engineRef: { current: Engine | undefined } = { current: undefined };
   const baseBots = loadRegistries(standardLayers(home, null, DEFAULTS_DIR, baseSet.layers())).bots;
   const botRegistries = () => [...[...(engineRef.current?.repos.values() ?? [])].map((rt) => rt.pipeline.registries.bots), baseBots];
@@ -110,12 +120,14 @@ export async function startDaemon(): Promise<DaemonHandle> {
   mkdirSync(worktreeRoot, { recursive: true });
 
   const ports: Ports = {
+    script: createScriptRunner(),
     runtime: overrides.runtime ?? runtime,
     workspace: overrides.workspace ?? createGitWorkspace(worktreeRoot),
     shell: overrides.shell ?? createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
     notifier: composeNotifiers(
       createLogNotifier((l) => log.info(l), locale),
-      extensions.notifier satisfies NotifierPort,
+      integrations.notifier satisfies NotifierPort,
+      createScriptNotifier(() => engineRef.current),
     ),
   };
 
@@ -124,11 +136,11 @@ export async function startDaemon(): Promise<DaemonHandle> {
     ports,
     stopFile,
     home,
-    extensions,
+    integrations,
     namer: completionNamer(runtime.complete, defaults.summarizer.model),
   });
   engineRef.current = engine;
-  await engine.loadRepos();
+  engine.loadRepos();
 
   const cdc = new ChangeBroadcaster(engine.store);
   cdc.start();
@@ -144,7 +156,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     notifier: (e) => ports.notifier.notify(e),
     bus: hostBus,
   });
-  extensions.bindHost(() => host);
+  integrations.bindHost(() => host);
 
   const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(import.meta.dir, "../../dashboard/dist");
   const app = createApp({
@@ -154,7 +166,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     activity,
     allowedOrigins: defaultOrigins(port),
     stopFile,
-    extensions,
+    integrations,
     publicUrl: () => hostBus.publicUrl,
     transcript: baseRuntime,
     log: fileLog,
@@ -175,7 +187,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     for (const fn of [...hostBus.urlListeners]) fn(tunnel.url);
   }
 
-  await engine.reconcileExtensions();
+  await engine.reconcileIntegrations();
   await engine.recover();
   engine.cron.start();
 
@@ -187,7 +199,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
       engine.cron.stop();
       cdc.stop();
       tunnel?.stop();
-      await extensions.stopAll();
+      await integrations.stopAll();
       await server.stop();
       await runtime.close();
       engine.close();

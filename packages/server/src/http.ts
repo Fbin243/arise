@@ -7,14 +7,15 @@ import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
 import type { AccountsHost, TranscriptPort } from "@arise/core";
 import { mountAccounts } from "./accounts-routes.js";
-import type { ExtensionHost } from "./extension-host.js";
-import { mountExt } from "./routes-ext.js";
+import type { IntegrationHost } from "./integration-host.js";
+import { mountExt } from "./routes-automation.js";
 import { handleHook } from "./webhook-router.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { FileLog } from "./logger.js";
 import { HttpError } from "./registry-store.js";
 import { mountOps } from "./routes-ops.js";
 import { mountRegistries } from "./routes-registry.js";
+import { mountScripts } from "./routes-scripts.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => ({}));
@@ -33,7 +34,7 @@ export interface HttpDeps {
   activity: ActivityHub;
   allowedOrigins: string[];
   stopFile: string;
-  extensions?: ExtensionHost;
+  integrations?: IntegrationHost;
   publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
   staticHandler?: (path: string) => Promise<Response | null>;
@@ -131,8 +132,8 @@ export function createApp(d: HttpDeps): Hono {
   api.post("/repos", async (c) => {
     const path = field(await readBody(c), "path");
     if (path === "") return c.json({ error: "path required" }, 400);
-    const rt = await d.engine.addRepo(path);
-    await d.engine.reconcileExtensions();
+    const rt = d.engine.addRepo(path);
+    await d.engine.reconcileIntegrations();
     await d.onRepoAdded?.(path);
     return c.json({ id: rt.id, name: rt.name });
   });
@@ -210,8 +211,14 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ ok: true });
   });
   mountEvents(api, d);
-  mountExt(api, { engine: d.engine, extensions: d.extensions, publicUrl: d.publicUrl ?? (() => undefined), onChange: d.onRegistryChange });
+  mountExt(api, {
+    engine: d.engine,
+    integrations: d.integrations,
+    publicUrl: d.publicUrl ?? (() => undefined),
+    onChange: d.onRegistryChange,
+  });
   mountRegistries(api, { engine: d.engine, onChange: d.onRegistryChange });
+  mountScripts(api, d.engine);
   mountOps(api, { engine: d.engine, log: d.log, onChange: d.onRegistryChange });
 
   app.route("/api", api);

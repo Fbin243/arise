@@ -10,7 +10,7 @@ import { createApp } from "./http.js";
 import { FileLog } from "./logger.js";
 import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
 import { ARISE_ROOT, insideAriseTree } from "./registry-store.js";
-import { ExtensionHost } from "./extension-host.js";
+import { IntegrationHost } from "./integration-host.js";
 
 const accounts: AccountsPort = {
   models: () => Promise.resolve([]),
@@ -28,9 +28,8 @@ async function setup() {
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
   const fake = makeFakePorts();
-  const extensions = new ExtensionHost({ home, env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
-  await extensions.loadBase();
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, extensions });
+  const integrations = new IntegrationHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, integrations });
   const rt = engine.registerRepo(repo);
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({
@@ -40,7 +39,7 @@ async function setup() {
     activity: new ActivityHub(),
     allowedOrigins: [],
     stopFile: join(dir, "STOP"),
-    extensions,
+    integrations,
     log,
   });
   const call = async (method: string, path: string, body?: unknown) => {
@@ -156,33 +155,50 @@ describe("registry api", () => {
   });
 });
 
-describe("extensions api", () => {
-  it("lists bundled extensions with status, contributions and problems", async () => {
+describe("integrations api", () => {
+  it("lists bundled integrations with status, contributions and problems", async () => {
     const ctx = await setup();
-    const r = await ctx.call("GET", "/extensions");
+    const r = await ctx.call("GET", "/integrations");
     const list = r.data.items as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
     const byId = Object.fromEntries(list.map((e) => [e.id, e]));
     expect(Object.keys(byId).sort()).toEqual(["code", "github", "telegram"]);
-    expect(byId.code).toMatchObject({ source: "bundled", status: "active", steps: ["code.plan", "code.verify"] });
+    expect(byId.code).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
     expect(byId.github).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
     expect(byId.telegram?.status).toBe("invalid");
     expect(byId.telegram?.problems[0]).toContain("missing env");
   });
 
-  it("toggles an extension and rejects bad config", async () => {
+  it("toggles an integration and rejects bad config", async () => {
     const ctx = await setup();
-    const off = await ctx.call("PATCH", "/extensions/github?scope=user", { enabled: false });
+    const off = await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: false });
     expect(off.status).toBe(200);
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("enabled: false");
-    const after = await ctx.call("GET", "/extensions/github");
+    const after = await ctx.call("GET", "/integrations/github");
     expect(after.data).toMatchObject({ status: "disabled", enabled: false });
     const reloadProblems = (off.data.reloadProblems as string[]).join("\n");
-    expect(reloadProblems).toContain('extension "github" is disabled');
-    const bad = await ctx.call("PUT", "/extensions/code/config?scope=user", { value: { plan: { mode: "wild" } } });
+    expect(reloadProblems).toContain('integration "github" is disabled');
+    const bad = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "wild" } } });
     expect(bad.status).toBe(422);
-    const ok = await ctx.call("PUT", "/extensions/code/config?scope=user", { value: { plan: { mode: "direct" } } });
+    const ok = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "direct" } } });
     expect(ok.status).toBe(200);
-    expect((await ctx.call("GET", "/extensions/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
+    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
+  });
+});
+
+describe("legacy extensions config", () => {
+  it("still reads extensions.<id> and migrates it to integrations.<id> on write", async () => {
+    const ctx = await setup();
+    writeFileSync(join(ctx.home, "config.yaml"), "extensions:\n  github:\n    enabled: false\n  code:\n    plan:\n      mode: direct\n");
+    ctx.engine.reloadAll();
+    expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "disabled" });
+    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
+    const on = await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: true });
+    expect(on.status).toBe(200);
+    const text = readFileSync(join(ctx.home, "config.yaml"), "utf8");
+    expect(text).toContain("integrations:");
+    expect(text).not.toMatch(/extensions:\n {2}github/);
+    expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "active" });
+    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
   });
 });
 
@@ -228,11 +244,11 @@ describe("cron api", () => {
   it("records failures and lists project jobs under their repo", async () => {
     const ctx = await setup();
     mkdirSync(join(ctx.repo, ".arise", "cron"), { recursive: true });
-    writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "action: { kind: probe, probe: custom.none }\n");
+    writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "action: { kind: pipeline, pipeline: ghost }\n");
     ctx.engine.reloadAll();
     const list = (await ctx.call("GET", "/cron")).data.items as { key: string; repoName: string | null; problems: string[] }[];
     expect(list[0]).toMatchObject({ key: `${ctx.rt.id}:broken`, repoName: "proj" });
-    expect(list[0]?.problems.join("\n")).toContain('unknown probe "custom.none"');
+    expect(list[0]?.problems.join("\n")).toContain('unknown pipeline "ghost"');
     const run = await ctx.call("POST", `/cron/${encodeURIComponent(`${ctx.rt.id}:broken`)}/run`);
     expect(run.data.run).toMatchObject({ status: "fail" });
   });
@@ -282,12 +298,14 @@ describe("webhooks api and router", () => {
     const ctx = await withHook();
     expect(await (await ctx.send({ kind: "other" }, "a")).text()).toBe("filtered");
     const first = await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b");
-    expect(first.status).toBe(200);
-    expect(await first.text()).toBe("events 1, actions 1");
+    expect(first.status).toBe(202);
+    expect(await first.text()).toBe("accepted");
+    await ctx.engine.hooks.idle();
     expect(ctx.engine.store.busEvents(["custom.built"], 0).map((e) => e.payload)).toEqual([{ build: 7, branch: "main" }]);
     expect(await (await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b")).text()).toBe("duplicate");
     const ok = await ctx.send({ kind: "build", ref: "main", build: { number: 8, ok: true } }, "c");
-    expect(await ok.text()).toBe("events 1, actions 2");
+    expect(ok.status).toBe(202);
+    await ctx.engine.hooks.idle();
     await ctx.engine.cron.idle();
     expect(ctx.engine.cron.runs("tidy")[0]).toMatchObject({ trigger: "webhook", status: "success" });
     const view = (await ctx.call("GET", "/webhooks")).data.items as {

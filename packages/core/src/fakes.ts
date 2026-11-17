@@ -1,4 +1,13 @@
-import type { ChangedFile, NotifyEvent, Ports, TranscriptPort, TranscriptSession, WorktreeEntry } from "@arise/sdk";
+import type {
+  ChangedFile,
+  NotifyEvent,
+  Ports,
+  ScriptRunArgs,
+  ScriptRunResult,
+  TranscriptPort,
+  TranscriptSession,
+  WorktreeEntry,
+} from "@arise/sdk";
 
 export function createFakeTranscript(sessions: TranscriptSession[] = []) {
   const calls: { questId: string; known: string[] }[] = [];
@@ -22,12 +31,14 @@ export interface FakeOptions {
   commitCounts?: number[];
   needsInputAgents?: string[];
   throwOnAgent?: string;
+  script?: (a: ScriptRunArgs) => Partial<ScriptRunResult>;
 }
 
 export function makeFakePorts(opts: FakeOptions = {}) {
   const calls: string[] = [];
   const prompts: { agent: string; prompt: string }[] = [];
   const notes: NotifyEvent[] = [];
+  const scriptCalls: ScriptRunArgs[] = [];
   const commitQueue = [...(opts.commitCounts ?? [])];
   const needsInput = new Set(opts.needsInputAgents ?? []);
   const worktrees: WorktreeEntry[] = [...(opts.worktrees ?? [])];
@@ -40,6 +51,13 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     return replies.get(agent)?.shift() ?? opts.fallback?.[agent] ?? `${agent} done`;
   }
   const ports: Ports = {
+    script: {
+      async run(a) {
+        scriptCalls.push(a);
+        const r = opts.script?.(a) ?? {};
+        return { exitCode: 0, stdout: "", stderr: "", timedOut: false, truncated: false, ...r };
+      },
+    },
     runtime: {
       async runAgent(a) {
         calls.push(`agent:${a.agent}`);
@@ -101,5 +119,5 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     },
   };
-  return { ports, calls, prompts, notes, needsInput, worktrees, dirty };
+  return { ports, calls, prompts, notes, scriptCalls, needsInput, worktrees, dirty };
 }

@@ -6,6 +6,7 @@ import {
   type Skill,
   type Tool,
   type CronJob,
+  type Notifier,
   type Webhook,
   KindRegistry,
   bindingIds,
@@ -15,9 +16,14 @@ import {
   resolveBinding,
   validateCron,
   validatePipeline,
+  resolveRun,
+  scriptDirs,
+  validateNotifier,
   validateWebhook,
 } from "@arise/core";
+import { existsSync } from "node:fs";
 import type { Engine, RepoRuntime } from "./engine.js";
+import { runNotifier } from "./notifier-scripts.js";
 import { probeMcp } from "./mcp-probe.js";
 import { HttpError, entriesOf, snapshot, problemsFor } from "./registry-store.js";
 import { runTool } from "./tool-run.js";
@@ -83,6 +89,21 @@ function testBot(engine: Engine, repo: RepoRuntime | undefined, bot: Bot, body: 
   }
 }
 
+function scriptMissing(engine: Engine, path: string, run: string | undefined): string[] {
+  if (run === undefined || run === "") return [];
+  const resolved = resolveRun(run, scriptDirs(path, engine.home));
+  const found = resolved.includes("/") ? existsSync(resolved) : Bun.which(resolved) !== null;
+  return found ? [] : [`script "${run}" not found (looked in ${scriptDirs(path, engine.home).join(", ") || "no script dirs"} and PATH)`];
+}
+
+function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
+  if ("action" in value) return value.action.kind === "script" ? value.action.run : undefined;
+  if ("run" in value) return value.run;
+  const t = value.transform;
+  if (t === undefined) return undefined;
+  return typeof t === "string" ? t : t.run;
+}
+
 export async function testEntry(
   engine: Engine,
   kind: RegistryKind,
@@ -117,14 +138,26 @@ export async function testEntry(
     }
     case "cron": {
       const c = e.value as CronJob;
-      const all = validateCron(c, snap.registries, kinds);
+      const all = [...validateCron(c, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(c))];
       const parsed = c.schedule === undefined ? undefined : parseSchedule(c.schedule, c.timezone);
       return { ok: all.length === 0, problems: all, nextRuns: parsed?.ok ? nextRuns(parsed.schedule, 5, Date.now()) : [] };
     }
     case "webhooks": {
       const w = e.value as Webhook;
-      const all = validateWebhook(w, snap.registries, kinds);
+      const all = [...validateWebhook(w, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(w))];
       return { ok: all.length === 0, problems: all };
+    }
+    case "notifiers": {
+      const n = e.value as Notifier;
+      const all = [...validateNotifier(n), ...scriptMissing(engine, e.path, n.run)];
+      if (all.length > 0 || body.send !== true) return { ok: all.length === 0, problems: all };
+      const failed = await runNotifier(
+        engine,
+        id,
+        { questId: "test", kind: "info", title: "arise test", text: "Test notification from arise" },
+        repo?.id,
+      );
+      return { ok: failed === null, problems: failed === null ? [] : [failed] };
     }
   }
 }

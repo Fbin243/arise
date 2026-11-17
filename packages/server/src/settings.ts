@@ -93,16 +93,27 @@ export function setKey(home: string, name: string, value: string | null): boolea
   return found;
 }
 
-export function updateExtensionConfig(t: Target, id: string, update: (current: Record<string, unknown>) => Record<string, unknown>): void {
+function recordOf(v: unknown): Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+export function updateIntegrationConfig(
+  t: Target,
+  id: string,
+  update: (current: Record<string, unknown>) => Record<string, unknown>,
+): void {
   const path = configPathOf(t);
   assertWritable(path);
-  const doc = readYamlFile(path);
-  const all =
-    typeof doc.extensions === "object" && doc.extensions !== null && !Array.isArray(doc.extensions)
-      ? (doc.extensions as Record<string, unknown>)
-      : {};
-  const cur = typeof all[id] === "object" && all[id] !== null && !Array.isArray(all[id]) ? (all[id] as Record<string, unknown>) : {};
-  const next = { ...doc, extensions: { ...all, [id]: update(cur) } };
+  const { extensions, ...doc } = readYamlFile(path);
+  const legacy = recordOf(extensions);
+  const all = recordOf(doc.integrations);
+  const cur = { ...recordOf(legacy[id]), ...recordOf(all[id]) };
+  const { [id]: _moved, ...restLegacy } = legacy;
+  const next = {
+    ...doc,
+    ...(Object.keys(restLegacy).length === 0 ? {} : { extensions: restLegacy }),
+    integrations: { ...all, [id]: update(cur) },
+  };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, stringify(next));
 }

@@ -1,0 +1,379 @@
+# Scripts
+
+You extend arise with YAML and scripts. You never write code that arise loads. A script is any executable (bash, python, a Go binary, `kubectl`...) that reads one JSON object on stdin and prints a result on stdout. The same protocol serves four surfaces:
+
+| Surface           | Where                                          | Runs when                                           |
+| ----------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Step              | `kind: script` in `pipelines/<id>.yaml`        | a quest reaches the step (and again while it waits) |
+| Cron job          | `action: { kind: script }` in `cron/<id>.yaml` | on schedule, "Run now", or a webhook `cron` action  |
+| Webhook transform | `transform:` in `webhooks/<id>.yaml`           | a delivery passes verification and filters          |
+| Notifier          | `notifiers/<id>.yaml`                          | arise notifies about a quest or a delivery          |
+
+GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
+
+## Where scripts live
+
+Relative script paths resolve against the `scripts/` folder of the layer that holds the YAML file, then against `~/.arise/scripts/`:
+
+- a YAML under `~/.arise/` uses `~/.arise/scripts/`
+- a YAML under `<project>/.arise/` uses `<project>/.arise/scripts/`, then `~/.arise/scripts/`
+
+An absolute path is used as is. A bare name that is not found in those folders is looked up on `PATH` (`run: kubectl`). Scripts must be executable (`chmod +x`) and start with a shebang. A script without the executable bit still runs through an interpreter chosen by extension (`.py` `python3`, `.sh` `bash`, `.js` `.ts` `.mjs` `bun`, `.rb` `ruby`, anything else `sh`). Samples live in `examples/scripts/`; copy them to `~/.arise/scripts/`. Matching YAML is in `examples/arise/`.
+
+Scripts run with the daemon's privileges and environment. Only run scripts you trust.
+
+## Protocol v1
+
+### Input
+
+arise writes exactly one JSON object to stdin and closes it:
+
+```json
+{ "protocol": 1, "kind": "step", "...": "fields of the surface" }
+```
+
+`kind` is `step`, `cron`, `webhook` or `notify`. Ignore fields you do not know; new fields may appear within protocol 1.
+
+### Environment
+
+The script inherits the daemon environment plus:
+
+| Variable                          | Value                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `ARISE_PROTOCOL`                  | `1`                                                                        |
+| `ARISE_KIND`                      | `step`, `cron`, `webhook` or `notify`                                      |
+| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                         |
+| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                 |
+| `ARISE_JOB_ID`                    | cron only                                                                  |
+| `ARISE_HOOK_ID`                   | webhook transforms only                                                    |
+| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}` |
+
+`${KEY_NAME}` is replaced with the value of that key (Keys page, `~/.arise/.env`). A missing key fails the run with a clear message before the script starts, so secrets never live in YAML. Other `$VAR` text is left alone.
+
+The working directory is the quest worktree for steps, the repository (when the job names one) or `~/.arise` for cron jobs, the repository of a project webhook or `~/.arise` for transforms, and `~/.arise` or the repository for notifiers.
+
+### Output
+
+arise reads stdout:
+
+1. empty, or exactly `[SILENT]`: nothing to report.
+2. parses as a JSON object: a structured result (fields depend on the surface).
+3. anything else: plain text.
+
+A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for notifiers); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
+
+## Step: `kind: script`
+
+```yaml
+id: deploy
+steps:
+  - id: deploy
+    kind: script
+    run: jenkins-deploy.sh # required
+    args: ["my-service-deploy"] # templates like {{title}} and {{branch}} are rendered
+    env:
+      JENKINS_URL: https://jenkins.example.com
+      JENKINS_TOKEN: "${JENKINS_TOKEN}"
+    timeoutSec: 60
+    every: 30s # how often to re-run while it returns "wait" (default 60s)
+    on: { fail: { goto: deploy, maxLoops: 2 }, changes: { goto: fix } }
+```
+
+stdin:
+
+```json
+{
+  "protocol": 1,
+  "kind": "step",
+  "quest": { "id": "…", "title": "…", "prompt": "…", "branch": "arise/ab12cd34", "plan": "text or null" },
+  "step": { "id": "deploy" },
+  "dir": "/path/to/the/worktree",
+  "facts": { "deploy.build": "…" },
+  "entering": true,
+  "input": { "prompt": "text from the failed step that looped here", "commit": null }
+}
+```
+
+`input` is `null` unless a loop rule (`on.fail` or `on.changes` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
+
+stdout (JSON object, every field optional):
+
+```json
+{
+  "outcome": "success",
+  "detail": "shown on the step",
+  "facts": { "deploy.build": "https://…/42/", "old.key": null },
+  "events": [{ "name": "custom.deployed", "payload": { "id": 42 }, "key": "deploy-42" }],
+  "notify": "message sent through the notifiers"
+}
+```
+
+- `outcome`: `success` (default), `fail`, `changes` or `wait`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none.
+- `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
+- `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
+- `notify`: sent as an info notification to Telegram, the log and every notifier.
+
+Plain text means `success` with the text as the detail. Silent output means `success` with no detail.
+
+**Waiting.** When the script returns `wait`, the step stays in the waiting state and arise registers a poll for the quest: every `every` (and whenever an event arrives) the script is run again with `entering: false` until it returns anything other than `wait`. The poll is removed when the step finishes, fails or the quest stops. A script that is re-run must be idempotent: keep what it learned in `facts`.
+
+`kind: shell` is unchanged (`with.run`, a command line run in the worktree).
+
+## Cron job: `action: { kind: script }`
+
+```yaml
+id: k8s-crashloop
+schedule: every 5m
+action:
+  kind: script
+  run: k8s-crashloop.py
+  args: ["--all-namespaces"]
+  env: { KUBECONFIG: "${KUBECONFIG_PATH}" }
+  timeoutSec: 60
+  repo: my-repo # optional: cwd and extra scripts folder
+deliver: [local, teams]
+```
+
+stdin:
+
+```json
+{
+  "protocol": 1,
+  "kind": "cron",
+  "job": { "id": "k8s-crashloop", "key": "k8s-crashloop", "trigger": "scheduled" },
+  "state": { "restarts": { "ns/pod/c": 3 } },
+  "now": "2026-11-17T09:00:00.000Z",
+  "repo": null
+}
+```
+
+`trigger` is `scheduled`, `manual` or `webhook`. `state` is whatever the previous run returned (`{}` at first).
+
+stdout: `{ "events": [...], "state": {...}, "notify": "text" }`, all optional.
+
+- `state` replaces the stored state (`null` clears it). It lives in the daemon database (`cron_state`).
+- `events` go to the event bus exactly like built-in events: they wake quests waiting on them and can be matched by `wait.until` and by webhooks/pipelines that react to them. Use `custom.*` names.
+- `notify` is delivered to the `deliver` targets.
+- Plain text output is delivered verbatim. Empty or `[SILENT]` delivers nothing and records a `silent` run. This is the no-agent mode: no LLM runs.
+
+### Schedules
+
+| Form                                     | Meaning                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| `0 9 * * 1-5`                            | cron expression (uses the job's `timezone`)                            |
+| `every 30m`, `2h`, `1d`                  | repeating interval (`s`, `m`, `h`, `d`, at least 1s)                   |
+| `in 30m`                                 | one run, counted from when the job was created or its schedule changed |
+| `2026-12-01T09:00:00Z`                   | one run at that time (`once <ISO>` also works)                         |
+| `daily at 09:00`                         | every day                                                              |
+| `weekdays at 09:00`, `weekends at 10:00` | Monday to Friday, Saturday and Sunday                                  |
+| `every monday at 07:30`                  | one weekday (`mon` ... `sun`, full names work)                         |
+| `hourly`                                 | every hour on the hour                                                 |
+
+`timezone` is an IANA name, per job. `enabled: false` pauses the schedule; "Run now" (`POST /api/cron/:id/run`, `arise cron run`) always works. `concurrency: skip` records an overlapping trigger as `skipped`. Missed runs after downtime are not replayed unless `catchUp: true` (then once). History is kept in `cron_runs`.
+
+### Other actions and delivery
+
+```yaml
+action: { kind: agent, bot: reviewer, model: anthropic/claude-sonnet-5-5, skills: [style], repo: my-repo, prompt: "Summarise the last day" }
+action: { kind: pipeline, pipeline: shell-checks, repo: my-repo, prompt: "nightly {{date}}" }
+```
+
+`agent` runs one agent turn with the bot, extra skills and an optional per-job `model` pin (it overrides the bot's model for this job only). Its answer is delivered. `deliver` lists targets:
+
+- `local`: append to `~/.arise/cron/output/<job>/<timestamp>.md` (the default)
+- `telegram`: the built-in Telegram integration, when it is running
+- any notifier id from `notifiers/`
+
+Delivery failures are written in the run detail and do not fail the run.
+
+## Webhook route
+
+```yaml
+id: gitlab-mr
+secret: "${GITLAB_HOOK_TOKEN}" # a key, or a bare env var name
+signature: gitlab # github | gitlab | generic | none
+events: [merge_request]
+filter: { payload.object_attributes.action: open }
+transform: gitlab-mr-transform.sh
+prompt: "Review merge request {title} on {project}: {url}"
+actions:
+  - agent: reviewer
+    model: anthropic/claude-sonnet-5-5
+    repo: my-repo
+deliver: [teams]
+coalesce: { key: "{project}-{branch}", windowSec: 20, maxWaitSec: 120 }
+rateLimitPerMin: 60
+```
+
+The route is `POST /hooks/<id>` and answers `202` once the delivery passed the quick checks; the work finishes in the background and the Webhooks page shows the result.
+
+Order of processing:
+
+1. **Rate limit** (`rateLimitPerMin`): `429` beyond it.
+2. **Signature** (`signature`, `secret`): `401` when wrong or when the secret key is unset.
+   - `github`: `X-Hub-Signature-256` equals `sha256=` + HMAC-SHA256 of the raw body.
+   - `gitlab`: `X-Gitlab-Token` equals the secret.
+   - `generic`: the HMAC-SHA256 hex digest of the raw body in `signatureHeader` (default `x-signature`), after `signaturePrefix` (for example `sha256=`).
+   - `none` (default): no check.
+     The older `verify: { kind: hmac-sha256, header, prefix }` and `verify: { provider }` forms keep working.
+3. **Events** (`events`): the delivery is kept when the event header (`X-GitHub-Event`, `X-GitLab-Event`, or `eventHeader`, default `x-event-type`) or the payload's `object_kind`, `event_name` or `event_type` matches, ignoring case.
+4. **Idempotency**: the delivery id header (`deliveryHeader`; defaults `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`) is remembered; repeats answer `200 duplicate`.
+5. **Filter** (`filter`): dot-path equality on the payload (`payload.`, `headers.` and `repo` prefixes are optional for payload paths).
+6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows).
+7. **Transform** (below).
+8. **`deliverOnly`**: render `prompt` and send it to `deliver`; no actions, no agent, no LLM.
+9. **Actions**, in order, each with its own `filter`:
+   - `emit: <event>` with `payloadMap` and a `key` template: publish on the event bus.
+   - `pipeline: <id>` (`repo`, `prompt`, `facts`): start a quest.
+   - `cron: <job>`: run a cron job now.
+   - `agent: <bot>` (`prompt`, `skills`, `model`, `repo`, `workdir`): one agent turn; the answer goes to `deliver`.
+
+Templates in `prompt` use `{dot.path}`, resolved on the (transformed) payload; `{headers.x-event}` and `{repo}` work too. `{{dot.path}}` (double braces) also works. Unknown paths stay as written.
+
+### Transform script
+
+stdin:
+
+```json
+{
+  "protocol": 1,
+  "kind": "webhook",
+  "webhook": { "id": "gitlab-mr" },
+  "headers": { "x-gitlab-event": "…" },
+  "raw": "<raw body>",
+  "payload": {}
+}
+```
+
+(`payload` is `null` when the body is not JSON; `raw` is always the exact body.)
+
+stdout:
+
+- JSON with any of `payload`, `events`, `notify`, `repo`, `ignore`: `payload` replaces the payload, `events` are emitted on the bus, `notify` is delivered to `deliver`, `repo` picks the repository, `ignore: true` drops the delivery.
+- Any other JSON object: that object becomes the new payload.
+- Plain text: the payload becomes `{ "text": "<output>" }`.
+- Empty, `[SILENT]`, a non-zero exit or a timeout: the delivery is ignored (recorded as `ignored`, with the reason).
+
+## Notifier
+
+`notifiers/<id>.yaml`:
+
+```yaml
+id: teams
+run: teams-notify.py
+args: []
+env: { TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}" }
+timeoutSec: 20
+events: [needs_human, failed, cleared, info] # empty or missing: all kinds
+enabled: true
+```
+
+Every enabled notifier whose `events` filter matches receives each notification, next to the built-in Telegram and log notifiers. Project notifiers (`<project>/.arise/notifiers/`) only receive events of that project's quests. stdin:
+
+```json
+{
+  "protocol": 1,
+  "kind": "notify",
+  "event": {
+    "kind": "needs_human",
+    "text": "message",
+    "title": null,
+    "actions": ["retry", "stop"],
+    "questId": "…",
+    "quest": { "title": "…", "branch": "arise/ab12cd34", "repo": "my-repo" }
+  }
+}
+```
+
+Event kinds: `needs_human`, `cleared`, `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
+
+## Examples
+
+All of these are in `examples/scripts/` with their YAML in `examples/arise/`.
+
+**GitLab webhook transform (bash).** Keep only merge requests and reshape the payload (`gitlab-mr-transform.sh`):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+input=$(cat)
+if [ "$(jq -r '.payload.object_kind // ""' <<<"$input")" != "merge_request" ]; then
+  echo "[SILENT]"
+  exit 0
+fi
+jq -c '.payload as $p | {
+  payload: { title: $p.object_attributes.title, url: $p.object_attributes.url, branch: $p.object_attributes.source_branch, author: $p.user.username, project: $p.project.path_with_namespace },
+  notify: "Merge request \($p.object_attributes.action): \($p.object_attributes.title)"
+}' <<<"$input"
+```
+
+**Kubernetes crash loops (python cron).** Remember restart counts in `state`, emit an event only for new loops (`k8s-crashloop.py`):
+
+```python
+#!/usr/bin/env python3
+import json, subprocess, sys
+
+state = json.load(sys.stdin).get("state") or {}
+seen = state.get("restarts", {})
+pods = json.loads(subprocess.run(["kubectl", "get", "pods", "-A", "-o", "json"], capture_output=True, text=True, check=True).stdout)
+restarts, events, lines = {}, [], []
+for pod in pods["items"]:
+    for c in pod.get("status", {}).get("containerStatuses", []):
+        key = f'{pod["metadata"]["namespace"]}/{pod["metadata"]["name"]}/{c["name"]}'
+        restarts[key] = c.get("restartCount", 0)
+        if c.get("state", {}).get("waiting", {}).get("reason") == "CrashLoopBackOff" and restarts[key] > seen.get(key, 0):
+            events.append({"name": "custom.k8s.crashloop", "payload": {"pod": pod["metadata"]["name"]}, "key": f"{key}:{restarts[key]}"})
+            lines.append(f"{key} is crash looping")
+json.dump({"events": events, "state": {"restarts": restarts}, **({"notify": "\n".join(lines)} if lines else {})}, sys.stdout)
+```
+
+**Jenkins deploy step that waits (bash).** First run triggers the job and returns `wait`; re-runs poll it (`jenkins-deploy.sh`, abridged):
+
+```bash
+#!/usr/bin/env bash
+input=$(cat)
+build=$(jq -r '.facts["deploy.build"] // ""' <<<"$input")
+if [ -z "$build" ]; then
+  location=$(curl -fsS -o /dev/null -D - -X POST -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/$1/build" | tr -d '\r' | awk 'tolower($1)=="location:" {print $2}')
+  jq -nc --arg b "$location" '{outcome: "wait", detail: "queued", facts: {"deploy.build": $b}}'
+  exit 0
+fi
+result=$(curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" "${build}api/json" | jq -r '.result // ""')
+case "$result" in
+  SUCCESS) echo '{"outcome":"success","detail":"deployed"}' ;;
+  "")      echo '{"outcome":"wait","detail":"running"}' ;;
+  *)       jq -nc --arg r "$result" '{outcome: "fail", detail: $r}' ;;
+esac
+```
+
+**Teams notifier (python).** Post to an incoming webhook (`teams-notify.py`):
+
+```python
+#!/usr/bin/env python3
+import json, os, sys, urllib.request
+
+event = json.load(sys.stdin)["event"]
+card = {"@type": "MessageCard", "@context": "https://schema.org/extensions", "summary": event["kind"], "title": event.get("title") or event["kind"], "text": event["text"]}
+req = urllib.request.Request(os.environ["TEAMS_WEBHOOK_URL"], data=json.dumps(card).encode(), headers={"Content-Type": "application/json"})
+urllib.request.urlopen(req, timeout=15)
+```
+
+## Testing a script
+
+Run it the way arise would, without a quest, job or delivery:
+
+```sh
+echo '{"state":{"restarts":{}}}' > input.json
+arise script test k8s-crashloop.py --kind cron --input input.json
+```
+
+It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks and Notifiers pages also have Validate buttons (they check that the script can be found) and the Notifiers page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
+
+## Migrating from extensions
+
+User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` section of `config.yaml` is still read as `integrations.<id>`. Replace
+
+- a custom step with a `kind: script` step,
+- a probe used by a cron job with a `kind: script` cron job (`action: probe` is removed) and a probe used by `wait.poll` with a script step that returns `wait`,
+- a webhook provider with `signature:` plus a `transform` script,
+- a notifier with a `notifiers/<id>.yaml`.

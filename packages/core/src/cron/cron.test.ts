@@ -14,7 +14,9 @@ function job(over: Partial<JobSpec> = {}): JobSpec {
     enabled: true,
     concurrency: "skip",
     catchUp: false,
-    action: { kind: "probe", probe: "x.y", with: {} },
+    action: { kind: "poll", probe: "x.y", with: {} },
+    deliver: [],
+    path: undefined,
     repoId: undefined,
     temp: undefined,
     ...over,
@@ -50,6 +52,23 @@ describe("schedule parsing", () => {
     expect(once).toEqual({ ok: true, schedule: { kind: "once", at: Date.UTC(2026, 2, 1, 9) } });
     const cron = parseSchedule("*/15 * * * *", "UTC");
     expect(cron).toEqual({ ok: true, schedule: { kind: "cron", expr: "*/15 * * * *", timezone: "UTC" } });
+  });
+
+  it("parses natural forms, bare ISO timestamps and relative delays", () => {
+    const expr = (text: string) => {
+      const r = parseSchedule(text, "UTC");
+      if (!r.ok) return r.error;
+      return r.schedule.kind === "cron" ? r.schedule.expr : r.schedule.kind;
+    };
+    expect(expr("daily at 09:00")).toBe("0 9 * * *");
+    expect(expr("weekdays at 08:30")).toBe("30 8 * * 1-5");
+    expect(expr("weekends at 10:15")).toBe("15 10 * * 0,6");
+    expect(expr("every monday at 07:05")).toBe("5 7 * * 1");
+    expect(expr("hourly")).toBe("0 * * * *");
+    expect(expr("daily at 25:00")).toContain("bad time");
+    expect(parseSchedule("2026-03-01T09:00:00Z")).toEqual({ ok: true, schedule: { kind: "once", at: Date.UTC(2026, 2, 1, 9) } });
+    expect(parseSchedule("in 30m")).toEqual({ ok: true, schedule: { kind: "in", ms: 1_800_000 } });
+    expect(parseSchedule("in soon").ok).toBe(false);
   });
 
   it("rejects bad schedules with a reason", () => {
@@ -94,6 +113,27 @@ describe("cron service", () => {
     expect(h.svc.tick(T0 + 10_000)).toEqual(["j"]);
     expect(h.svc.tick(T0 + 20_000)).toEqual([]);
     expect(h.svc.nextRunAt(job({ scheduleText: `once ${new Date(T0 + 10_000).toISOString()}` }))).toBeNull();
+  });
+
+  it("fires an in-delay job once, counted from when the job was first seen or edited", () => {
+    const h = harness([job({ scheduleText: "in 30m" })]);
+    expect(h.svc.tick(T0)).toEqual([]);
+    expect(h.svc.nextRunAt(job({ scheduleText: "in 30m" }))).toBe(T0 + 30 * 60_000);
+    expect(h.svc.tick(T0 + 29 * 60_000)).toEqual([]);
+    expect(h.svc.tick(T0 + 31 * 60_000)).toEqual(["j"]);
+    expect(h.svc.tick(T0 + 120 * 60_000)).toEqual([]);
+    expect(h.svc.nextRunAt(job({ scheduleText: "in 30m" }))).toBeNull();
+  });
+
+  it("keeps script state per job and survives schedule changes", () => {
+    const h = harness([job()]);
+    expect(h.svc.scriptState("j")).toEqual({});
+    h.svc.setScriptState("j", { seen: ["a"] });
+    expect(h.svc.scriptState("j")).toEqual({ seen: ["a"] });
+    h.svc.tick(T0);
+    expect(h.svc.scriptState("j")).toEqual({ seen: ["a"] });
+    h.svc.setScriptState("j", null);
+    expect(h.svc.scriptState("j")).toEqual({});
   });
 
   it("does not fire disabled or unscheduled jobs but run-now always works", async () => {

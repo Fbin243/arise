@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, CronTest, EntryDetail, McpTest, SkillTest, ToolTest } from "../apiTypes";
+import type { BotTest, CronTest, EntryDetail, McpTest, NotifierTest, SkillTest, ToolTest } from "../apiTypes";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { formatSchedule } from "../time";
@@ -203,6 +203,26 @@ export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
       {run.data && <ProblemList problems={run.data.problems} />}
+    </Panel>
+  );
+}
+
+export function NotifierTestPanel({ entry }: { entry: EntryDetail }) {
+  const { scope } = useScope();
+  const check = useMutation({ mutationFn: (send: boolean) => api.registryTest<NotifierTest>("notifiers", entry.id, scope.repo, { send }) });
+  return (
+    <Panel title="Check notifier">
+      <div className="flex items-center gap-3">
+        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(false)}>
+          Validate
+        </button>
+        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(true)}>
+          Send test notification
+        </button>
+        {check.data && <Verdict ok={check.data.ok} label={check.data.ok ? "ok" : "failed"} />}
+      </div>
+      {check.error && <ProblemList problems={problemsOf(check.error)} />}
+      {check.data && <ProblemList problems={check.data.problems} />}
     </Panel>
   );
 }

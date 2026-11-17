@@ -1,6 +1,5 @@
-export interface ExtensionView {
+export interface IntegrationView {
   id: string;
-  source: string;
   status: string;
   enabled: boolean;
   description: string;
@@ -10,6 +9,23 @@ export interface ExtensionView {
   steps: string[];
   probes: string[];
   events: string[];
+}
+
+export interface ScriptTestBody {
+  run: string;
+  kind: string;
+  input: Record<string, unknown>;
+  args: string[];
+  repo?: string;
+}
+
+export interface ScriptTestResult {
+  ok: boolean;
+  result:
+    | { kind: "silent" }
+    | { kind: "text"; text: string }
+    | { kind: "json"; value: Record<string, unknown> }
+    | { kind: "failed"; detail: string };
 }
 
 export interface CronView {
@@ -79,11 +95,14 @@ export class AriseClient {
     return { needsConfirm: false, worktree: ok.worktree, branch: ok.branch };
   }
 
-  extensions() {
-    return this.call<{ items: ExtensionView[] }>("GET", "/extensions");
+  integrations() {
+    return this.call<{ items: IntegrationView[] }>("GET", "/integrations");
   }
-  setExtension(id: string, enabled: boolean) {
-    return this.call<{ extension: ExtensionView | null }>("PATCH", `/extensions/${id}`, { enabled });
+  setIntegration(id: string, enabled: boolean) {
+    return this.call<{ integration: IntegrationView | null }>("PATCH", `/integrations/${id}`, { enabled });
+  }
+  testScript(body: ScriptTestBody) {
+    return this.call<ScriptTestResult>("POST", "/scripts/test", body);
   }
   cronJobs() {
     return this.call<{ items: CronView[] }>("GET", "/cron");
@@ -219,10 +238,10 @@ export function formatQuestLine(q: QuestView): string {
   return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${why}`;
 }
 
-export function formatExtension(e: ExtensionView): string {
+export function formatIntegration(e: IntegrationView): string {
   const state = e.running ? "running" : e.status;
   const issues = e.problems.length > 0 ? `  ${e.problems.join("; ")}` : "";
-  return `${e.id.padEnd(12)} ${e.source.padEnd(8)} ${state}${issues}`;
+  return `${e.id.padEnd(12)} ${state}${issues}`;
 }
 
 export function formatCron(j: CronView): string {

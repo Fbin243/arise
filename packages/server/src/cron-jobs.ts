@@ -20,6 +20,8 @@ export function cronEntries(engine: Engine): CronEntry[] {
     concurrency: e.value.concurrency,
     catchUp: e.value.catchUp,
     action: e.value.action,
+    deliver: e.value.deliver,
+    path: e.path,
     repoId,
     temp: undefined,
   });

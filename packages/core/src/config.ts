@@ -28,10 +28,18 @@ export const ConfigSchema = z.object({
     })
     .default({}),
   notify: z.object({ locale: z.string().default("vi") }).default({}),
-  extensions: z.record(z.record(z.unknown())).default({}),
+  integrations: z.record(z.record(z.unknown())).default({}),
+  extensions: z.record(z.record(z.unknown())).optional(),
 });
 
 export type AriseConfig = z.infer<typeof ConfigSchema>;
+
+export function integrationSettings(config: AriseConfig): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [id, cfg] of Object.entries(config.extensions ?? {})) out[id] = { ...cfg };
+  for (const [id, cfg] of Object.entries(config.integrations)) out[id] = { ...(out[id] ?? {}), ...cfg };
+  return out;
+}
 
 export function parseConfig(yamlText: string): AriseConfig {
   return ConfigSchema.parse(parse(yamlText) ?? {});

@@ -198,11 +198,12 @@ export const api = {
       `/webhooks/${encodeURIComponent(id)}/test`,
       { payload },
     ),
-  extensions: (repo: string | null) => call<{ items: T.ExtensionView[] }>("GET", `/extensions${repoQuery(repo)}`),
-  setExtensionEnabled: (id: string, scope: T.Scope, enabled: boolean) =>
-    call<{ ok: boolean; reloadProblems: string[] }>("PATCH", `/extensions/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
-  saveExtensionConfig: (id: string, scope: T.Scope, value: unknown) =>
-    call<{ ok: boolean; reloadProblems: string[] }>("PUT", `/extensions/${encodeURIComponent(id)}/config${scopeQuery(scope)}`, { value }),
+  notifierResults: () => call<Record<string, T.NotifierResult>>("GET", "/notifier-results"),
+  integrations: (repo: string | null) => call<{ items: T.IntegrationView[] }>("GET", `/integrations${repoQuery(repo)}`),
+  setIntegrationEnabled: (id: string, scope: T.Scope, enabled: boolean) =>
+    call<{ ok: boolean; reloadProblems: string[] }>("PATCH", `/integrations/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
+  saveIntegrationConfig: (id: string, scope: T.Scope, value: unknown) =>
+    call<{ ok: boolean; reloadProblems: string[] }>("PUT", `/integrations/${encodeURIComponent(id)}/config${scopeQuery(scope)}`, { value }),
   configSchema: () => call<unknown>("GET", "/config/schema"),
   config: (scope: T.Scope) => call<T.ConfigView>("GET", `/config${scopeQuery(scope)}`),
   saveConfig: (scope: T.Scope, value: unknown) => call<T.ConfigSaveResult>("PUT", `/config${scopeQuery(scope)}`, { value }),

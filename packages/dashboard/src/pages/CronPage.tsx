@@ -60,6 +60,14 @@ function History({ job }: { job: CronView }) {
   );
 }
 
+function actionLabel(job: CronView): string {
+  const a = job.action;
+  if (a.kind === "script") return `script ${a.run ?? ""}`;
+  if (a.kind === "agent") return `agent ${a.bot ?? ""}${a.model === undefined ? "" : ` @ ${a.model}`}`;
+  if (a.kind === "pipeline") return `pipeline ${a.pipeline ?? ""}`;
+  return a.kind;
+}
+
 function JobCard({ job }: { job: CronView }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -117,6 +125,11 @@ function JobCard({ job }: { job: CronView }) {
         {job.timezone === null ? "" : ` · ${job.timezone}`} · overlap {job.concurrency}
         {job.catchUp ? " · catch up" : ""}
       </p>
+      {!temp && (
+        <p className="font-mono text-xs text-muted">
+          {actionLabel(job)} · deliver {job.deliver.length === 0 ? "nowhere" : job.deliver.join(", ")}
+        </p>
+      )}
       <p className="font-mono text-xs text-dim">
         Next {job.nextRunAt === null ? "never" : formatSchedule(job.nextRunAt)} · Last{" "}
         {job.lastRun === null ? "never" : `${job.lastRun.status} ${timeAgo(job.lastRun.startedAt, now)}`}

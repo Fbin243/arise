@@ -30,7 +30,7 @@ describe("registries", () => {
     expect([...r.webhooks.keys()]).toEqual([]);
   });
 
-  it("layers extension, user and project files in order", () => {
+  it("layers integration, user and project files in order", () => {
     const ext = tree({ ...BOTS });
     const home = tree({
       "bots/reviewer.yaml": "model: openai/gpt-x\n",
@@ -149,7 +149,7 @@ describe("wait, cron and webhook validation", () => {
     expect(p).toContain('webhook h: unknown cron job "ghost"');
     expect(p).toContain('webhook h: unknown pipeline "ghost"');
     expect(check({ "webhooks/v.yaml": "verify: { kind: hmac-sha256, header: x-sig }\n" })).toContain(
-      "webhook v: verify needs secret (an env var name)",
+      `webhook v: signature needs secret (\${KEY} or an env var name)`,
     );
   });
 
@@ -161,16 +161,19 @@ describe("wait, cron and webhook validation", () => {
 });
 
 describe("examples", () => {
-  it("validates every shipped example together with the bundled extension data", () => {
+  it("validates every shipped example together with the builtin data", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
     const layers = [
-      { dir: join(root, "extensions", "code"), source: "builtin" as const },
-      { dir: join(root, "extensions", "github"), source: "builtin" as const },
+      { dir: join(root, "packages", "builtins", "assets", "code"), source: "builtin" as const },
+      { dir: join(root, "packages", "builtins", "assets", "github"), source: "builtin" as const },
     ];
-    const r = loadRegistries(standardLayers(join(root, "examples"), null, undefined, layers));
-    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "docs-review", "release-gate", "shell-checks"]);
+    const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
+    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "deploy-and-wait", "docs-review", "release-gate", "shell-checks"]);
+    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "nightly-checks"]);
     expect(r.cron.get("nightly-checks")?.value.schedule).toBe("0 3 * * *");
+    expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr"]);
     expect(r.webhooks.get("github")?.value.actions).toHaveLength(1);
+    expect([...r.notifiers.keys()]).toEqual(["teams"]);
     expect([...r.bots.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer"]);
   });
 });

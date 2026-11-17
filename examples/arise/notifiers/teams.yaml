@@ -1,0 +1,8 @@
+id: teams
+description: Post quest and delivery events to a Teams incoming webhook.
+run: teams-notify.py
+env:
+  TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}"
+timeoutSec: 20
+events: [needs_human, failed, cleared, info]
+enabled: true

@@ -19,7 +19,7 @@ const base = { terminated: false, completed: false, needsHuman: false, activity:
 
 describe("deriveDisplay", () => {
   it("completed wins", () => expect(deriveStatus({ ...base, completed: true, needsHuman: true })).toBe("cleared"));
-  it("needs human over an extension hint", () => {
+  it("needs human over an integration hint", () => {
     const d = deriveDisplay({ ...base, needsHuman: true, hint: { status: "ci_failed", lane: "waiting" } });
     expect(d).toEqual({ status: "needs_input", lane: "needs_you" });
   });

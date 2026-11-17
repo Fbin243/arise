@@ -116,8 +116,8 @@ describe("sequence matching", () => {
 
   it("restarts when a wrong second key is a valid start", () => {
     const first = press(IDLE, "g", bindings, 0);
-    const wrong = press(first.state, "n", bindings, 100);
-    expect(wrong.action).toBe("focusPrompt");
+    const wrong = press(first.state, "?", bindings, 100);
+    expect(wrong.action).toBe("help");
     const restart = press(first.state, "g", bindings, 100);
     expect(restart.pending).toBe(true);
   });

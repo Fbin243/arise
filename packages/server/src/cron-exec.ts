@@ -1,9 +1,19 @@
-import { type ExecResult, type JobSpec, QuestOps, type RunTrigger, renderDeep, renderString, resolveBinding, runProbe } from "@arise/core";
+import {
+  type ExecResult,
+  type JobSpec,
+  QuestOps,
+  type RunTrigger,
+  eventsOf,
+  recordOf,
+  renderDeep,
+  renderString,
+  runProbe,
+  runScript,
+  scriptDirs,
+} from "@arise/core";
+import { runAgentTask } from "./agent-task.js";
+import { deliver } from "./deliver.js";
 import type { Engine, RepoRuntime } from "./engine.js";
-
-function recordOf(v: unknown): Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-}
 
 function repoFor(engine: Engine, job: JobSpec, ref: string | undefined): RepoRuntime | undefined {
   if (job.repoId !== undefined) return engine.repos.get(job.repoId);
@@ -24,17 +34,21 @@ async function runTemp(engine: Engine, job: JobSpec, temp: { questId: string; st
     engine.cron.drop(temp.questId, temp.stepId);
     return { detail: "step is no longer waiting; poll removed", events: 0 };
   }
-  const probe = job.action.kind === "probe" ? job.action : undefined;
-  if (probe === undefined) throw new Error("temporary jobs run probes only");
+  const poll = job.action.kind === "poll" ? job.action : undefined;
+  if (poll === undefined) throw new Error("temporary jobs poll only");
+  if (poll.probe === undefined) {
+    await rt.dispatcher.advance(temp.questId);
+    return { detail: "step re-run", events: 0 };
+  }
   const ops = new QuestOps(rt.pipeline.engineDeps, temp.questId);
-  const options = recordOf(renderDeep(probe.with, ops.vars()));
+  const options = recordOf(renderDeep(poll.with, ops.vars()));
   const d = rt.pipeline.engineDeps;
-  const run = await runProbe({ kinds: d.kinds, store: d.store, bus: d.bus, ports: d.ports, env: d.env }, probe.probe, options, {
+  const run = await runProbe({ kinds: d.kinds, store: d.store, bus: d.bus, ports: d.ports, env: d.env }, poll.probe, options, {
     questId: temp.questId,
     repoPath: rt.path,
     source: `poll:${temp.questId}:${temp.stepId}`,
   });
-  return { detail: `${probe.probe}: ${run.events.length} signals, ${run.emitted} new events`, events: run.emitted };
+  return { detail: `${poll.probe}: ${run.events.length} signals, ${run.emitted} new events`, events: run.emitted };
 }
 
 async function runPipeline(engine: Engine, job: JobSpec, at: number): Promise<ExecResult> {
@@ -48,55 +62,95 @@ async function runPipeline(engine: Engine, job: JobSpec, at: number): Promise<Ex
   return { detail: `quest ${id.slice(0, 8)} started on ${rt.name}`, events: 0 };
 }
 
-async function runProbeJob(engine: Engine, job: JobSpec, at: number): Promise<ExecResult> {
-  const a = job.action;
-  if (a.kind !== "probe") throw new Error("not a probe action");
-  const rt = repoFor(engine, job, a.repo);
-  const set = rt?.set ?? engine.baseSet;
-  const kinds = rt?.pipeline.kinds;
-  const options = recordOf(renderDeep(a.with, varsOf(job, rt, at)));
-  const d = rt?.pipeline.engineDeps;
-  if (kinds === undefined || d === undefined) {
-    throw new Error(`${set.explain("probe", a.probe)} (probes need a repository)`);
-  }
-  const run = await runProbe({ kinds, store: d.store, bus: d.bus, ports: d.ports, env: d.env }, a.probe, options, {
-    repoPath: rt?.path,
-    source: `cron:${job.key}`,
-  });
-  return { detail: `${run.events.length} signals, ${run.emitted} new events`, events: run.emitted };
-}
-
 async function runAgentJob(engine: Engine, job: JobSpec, at: number): Promise<ExecResult> {
   const a = job.action;
   if (a.kind !== "agent") throw new Error("not an agent action");
   const rt = repoFor(engine, job, a.repo);
-  const registries = rt?.pipeline.registries ?? engine.baseRegistries;
-  const bot = [...registries.bots.values()].find((b) => b.enabled && (b.id === a.bot || b.value.aliases.includes(a.bot)));
-  if (bot === undefined) throw new Error(`unknown bot ${a.bot}`);
-  const vars = varsOf(job, rt, at);
-  const directory = a.workdir ?? rt?.path ?? engine.home ?? process.cwd();
-  const res = await engine.ports.runtime.runAgent({
-    questId: `cron:${job.key}`,
-    directory,
-    agent: bot.id,
-    model: bot.value.model,
-    prompt: renderString(a.prompt, vars),
-    binding: resolveBinding(registries, bot.value, { skills: a.skills, tools: [], mcps: [] }),
+  const res = await runAgentTask(engine, {
+    id: `cron:${job.key}`,
+    bot: a.bot,
+    prompt: renderString(a.prompt, varsOf(job, rt, at)),
+    skills: a.skills,
+    model: a.model,
+    workdir: a.workdir,
+    repo: rt,
   });
-  return { detail: `${res.text.slice(0, 1500)}\n[cost $${res.costUsd.toFixed(3)}]`, events: 0 };
+  const sent = await deliver(engine, job.deliver, { area: "cron", source: job.id, title: job.id, text: res.text, ...repoIdOf(rt) });
+  return { detail: [`${res.text.slice(0, 1200)}\n[cost $${res.costUsd.toFixed(3)}]`, ...sent].join("\n"), events: 0 };
+}
+
+function repoIdOf(rt: RepoRuntime | undefined): { repoId?: string } {
+  return rt === undefined ? {} : { repoId: rt.id };
+}
+
+function emitFrom(engine: Engine, job: JobSpec, raw: unknown): { emitted: number; problems: string[] } {
+  let emitted = 0;
+  const problems: string[] = [];
+  for (const ev of eventsOf(raw)) {
+    try {
+      const done = engine.bus.emit(ev.name, ev.payload, { source: `cron:${job.key}`, ...(ev.key === undefined ? {} : { key: ev.key }) });
+      if (done !== undefined) emitted++;
+    } catch (e) {
+      problems.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return { emitted, problems };
+}
+
+async function runScriptJob(engine: Engine, job: JobSpec, trigger: RunTrigger, at: number): Promise<ExecResult> {
+  const a = job.action;
+  if (a.kind !== "script") throw new Error("not a script action");
+  const rt = repoFor(engine, job, a.repo);
+  const vars = varsOf(job, rt, at);
+  const out = await runScript(
+    engine.ports.script,
+    {
+      run: a.run,
+      args: a.args.map((x) => renderString(x, vars)),
+      env: renderDeep(a.env, vars) as Record<string, string>,
+      timeoutSec: a.timeoutSec,
+    },
+    {
+      kind: "cron",
+      dirs: scriptDirs(job.path, engine.home),
+      cwd: rt?.path ?? engine.home ?? process.cwd(),
+      home: engine.home,
+      key: (name) => process.env[name],
+      extraEnv: { ARISE_JOB_ID: job.id },
+    },
+    {
+      job: { id: job.id, key: job.key, trigger },
+      state: engine.cron.scriptState(job.key),
+      now: new Date(at).toISOString(),
+      repo: rt?.name ?? null,
+    },
+  );
+  if (out.kind === "failed") throw new Error(out.detail);
+  if (out.kind === "silent") return { detail: "silent", events: 0 };
+  const item = { area: "cron" as const, source: job.id, title: job.id, ...repoIdOf(rt) };
+  if (out.kind === "text") return { detail: (await deliver(engine, job.deliver, { ...item, text: out.text })).join("\n"), events: 0 };
+  const value = out.value;
+  if ("state" in value) engine.cron.setScriptState(job.key, value.state === null ? null : recordOf(value.state));
+  const { emitted, problems } = emitFrom(engine, job, value.events);
+  const text = typeof value.notify === "string" ? value.notify.trim() : "";
+  const sent = text === "" ? [] : await deliver(engine, job.deliver, { ...item, text });
+  const rejected = problems.length === 0 ? [] : [`events rejected: ${problems.join("; ")}`];
+  return { detail: [`events ${emitted}`, ...sent, ...rejected].join("\n"), events: emitted };
 }
 
 export function createCronExecutor(engine: Engine): (job: JobSpec, trigger: RunTrigger) => Promise<ExecResult> {
-  return (job) => {
+  return (job, trigger) => {
     const at = Date.now();
     if (job.temp !== undefined) return runTemp(engine, job, job.temp);
     switch (job.action.kind) {
       case "pipeline":
         return runPipeline(engine, job, at);
-      case "probe":
-        return runProbeJob(engine, job, at);
       case "agent":
         return runAgentJob(engine, job, at);
+      case "script":
+        return runScriptJob(engine, job, trigger, at);
+      case "poll":
+        throw new Error("poll jobs run only for waiting quests");
     }
   };
 }

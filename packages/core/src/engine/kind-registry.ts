@@ -1,11 +1,11 @@
-import { ExtensionSet, type KindSets } from "../extensions/set.js";
+import { IntegrationSet, type KindSets } from "../integrations/set.js";
 import { CORE_STEP_KINDS } from "../registry/schemas.js";
 import { required } from "../required.js";
 import type { StepKind } from "./context.js";
 import { KINDS } from "./kinds.js";
 import { sdkContext } from "./sdk-context.js";
 
-function adapt(id: string, set: ExtensionSet): StepKind | undefined {
+function adapt(id: string, set: IntegrationSet): StepKind | undefined {
   const entry = set.step(id);
   if (entry === undefined) return undefined;
   const { ext, def } = entry;
@@ -19,7 +19,7 @@ function adapt(id: string, set: ExtensionSet): StepKind | undefined {
 }
 
 export class KindRegistry {
-  constructor(readonly set: ExtensionSet = new ExtensionSet([])) {}
+  constructor(readonly set: IntegrationSet = new IntegrationSet([])) {}
 
   has(id: string): boolean {
     return id in KINDS || this.set.step(id) !== undefined;

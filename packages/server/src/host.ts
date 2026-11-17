@@ -3,7 +3,7 @@ import {
   formatWorktreeList,
   type AccountsHost,
   type ControlAction,
-  type ExtensionLogger,
+  type IntegrationLogger,
   type Host,
   type HostControl,
   type NotifyEvent,
@@ -177,7 +177,7 @@ export function createHost(opts: {
   activity: ActivityHub;
   stopFile: string;
   locale: string;
-  log: ExtensionLogger;
+  log: IntegrationLogger;
   notifier: (e: NotifyEvent) => Promise<void>;
   bus: HostBus;
 }): Host {
@@ -212,7 +212,7 @@ export function createHost(opts: {
         facts: opts.engine.store.facts(q.id),
       })),
     emit: (name, payload, o) =>
-      opts.engine.bus.emit(name, payload, { source: "extension", ...(o?.key === undefined ? {} : { key: o.key }) }) !== undefined,
+      opts.engine.bus.emit(name, payload, { source: "integration", ...(o?.key === undefined ? {} : { key: o.key }) }) !== undefined,
     onEvent: (name, listener) => opts.engine.bus.on(name, listener),
     notify: (e) => opts.notifier(e),
     questEvent: (questId, kind, detail) => opts.engine.life.event(questId, kind, detail),

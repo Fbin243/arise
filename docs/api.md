@@ -57,7 +57,7 @@ Array of `QuestView`:
   "slug": "string|null",
   "stage": "step stage or id currently active",
   "activity": "active|idle|waiting_input",
-  "status": "cleared|terminated|needs_input|awaiting_approval|waiting|working|idle|<extension status hint>",
+  "status": "cleared|terminated|needs_input|awaiting_approval|waiting|working|idle|<built-in status hint>",
   "lane": "needs_you|working|waiting|ready|cleared",
   "needsHumanReason": "string|null",
   "facts": { "plan.state": "approval", "pr.number": 1 },
@@ -77,11 +77,11 @@ Array of `QuestView`:
 }
 ```
 
-`status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint an extension stores in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store extensions write to (for example `pr.number`, `pr.url` from the github extension); `plan` is a view of the `plan.*` facts written by the code extension and is `null` for other pipelines.
+`status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
 
 ### `POST /api/quests`
 
-Body `{ "repo": string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the code extension reads `plan.mode`: `grill|direct|auto`). `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of an enabled extension (`code-quest` with the bundled code extension); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
+Body `{ "repo": string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`). `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of an enabled built-in (`code-quest` with the code integration); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
 
 ### `GET /api/quests/:id`
 
@@ -178,7 +178,7 @@ Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_event
 
 ## Registries
 
-Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`. Registry folders also exist inside extensions (`extensions/<id>/bots`, `pipelines`, ...) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below. Every kind supports the same routes.
+Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below. Every kind supports the same routes.
 
 ### Entry shape (`EntryView`)
 
@@ -246,7 +246,8 @@ Body depends on kind; every response includes `problems` (entry problems).
 | mcps      | `{ "timeoutMs"?: number (default 10000) }`                                                                | `{ "ok": true, "tools": [{ "name", "description" }] }` or `{ "ok": false, "tools": [], "error" }`                                                                            |
 | pipelines | none                                                                                                      | `{ "ok", "problems", "nodes": [{ "id", "kind", "stage", "bot": string                                                                                                        | null, "waits": string[] }], "edges": [{ "from", "to", "kind": "needs                                                                               | fail | changes" }] }` |
 | cron      | none                                                                                                      | `{ "ok", "problems", "nextRuns": number[] }`                                                                                                                                 |
-| webhooks  | none                                                                                                      | `{ "ok", "problems" }`                                                                                                                                                       |
+| webhooks  | none                                                                                                      | `{ "ok", "problems" }` (also reports a `transform` script that cannot be found)                                                                                              |
+| notifiers | `{ "send"?: boolean }`                                                                                    | `{ "ok", "problems" }`; with `send` a test notification is delivered through the script                                                                                      |
 
 ### `POST /api/pipelines/:id/run`
 
@@ -278,27 +279,39 @@ cron:
   {
     id,
     description,
-    schedule?: "<cron expr> | every 2h | once <ISO date>",
+    schedule?: "<cron expr> | every 2h | in 30m | <ISO date> | daily at 09:00 | weekdays at 09:00 | ...",
     timezone?,
     enabled,
     concurrency: skip|parallel,
     catchUp,
+    deliver: [local | telegram | <notifier id>],
     action: { kind: pipeline, pipeline, repo?, prompt, facts? }
-          | { kind: agent, bot, prompt, skills?, workdir?, repo? }
-          | { kind: probe, probe, with?, repo? },
+          | { kind: agent, bot, prompt, model?, skills?, workdir?, repo? }
+          | { kind: script, run, args?, env?, timeoutSec?, repo? },
   }
 webhooks:
   {
     id,
     description,
-    secret?: ENV_NAME,
-    verify?: { kind: hmac-sha256, header, prefix } | { provider: "<ext>.<name>" },
-    parser?: "<ext>.<name>",
+    secret?: "${KEY}" | ENV_NAME,
+    signature?: github|gitlab|generic|none,
+    signatureHeader?, signaturePrefix?,
+    verify?: { kind: hmac-sha256, header, prefix } | { provider: "<integration>.<name>" },   (legacy)
+    parser?: "<integration>.<name>",
     deliveryHeader?,
+    events: [],  eventHeader?,
     filter,
-    actions: [ { emit, payloadMap?, key?, filter? } | { pipeline, repo?, prompt, facts?, filter? } | { cron, filter? } ],
+    transform?: "<script>" | { run, args?, env?, timeoutSec? },
+    prompt?: "template with {dot.path}",
+    actions: [ { emit, payloadMap?, key?, filter? } | { pipeline, repo?, prompt, facts?, filter? } | { cron, filter? }
+             | { agent, prompt?, skills?, model?, workdir?, repo?, filter? } ],
+    deliver: [local | telegram | <notifier id>],
+    deliverOnly,
+    coalesce?: { key, windowSec, maxWaitSec? },
+    rateLimitPerMin?,
     enabled,
   }
+notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|cleared|failed|info|question|review], enabled }
 Step:
   {
     id,
@@ -314,6 +327,7 @@ Step:
     skills: [],
     tools: [],
     mcps: [],
+    run?, args: [], env: {}, timeoutSec?, every?,   (kind: script only)
     until?: EventRef | [EventRef],
     failOn?: EventRef | [EventRef],
     poll?: { every, probe, with },
@@ -326,28 +340,37 @@ EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field"
 ```
 
 - `env`/`headers` values name variables in the daemon environment (`~/.arise/.env`), never secret values.
-- Core step kinds: `agent`, `shell`, `approval`, `wait`, `notify`. Every other kind comes from an extension and is namespaced (`github.open-pr`, `code.plan`, ...). The removed `watchers:` key is rejected with a migration message.
+- Core step kinds: `agent`, `shell`, `approval`, `wait`, `notify`, `script`. Built-in integrations add namespaced kinds (`github.open-pr`, `code.plan`, ...). The removed `watchers:` key is rejected with a migration message.
 - Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|branch`, `title`, `prompt`, `branch`, and in `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
 
-## Extensions
+## Integrations
 
-- `GET /api/extensions?repo=` → `{ "items": [ExtensionView] }` with `{ "id", "source": "bundled|user|project", "status": "active|disabled|invalid", "enabled", "description", "problems": string[], "requiredEnv", "missingEnv", "steps", "probes", "events", "webhooks", "config", "rawConfig", "running", "runtimeError", "dir" }`. `repo` adds that project's `.arise/extensions`.
-- `GET /api/extensions/:id` → one `ExtensionView`.
-- `PATCH /api/extensions/:id` body `{ "enabled": boolean }` (scope as for registries) writes `extensions.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "extension" }`.
-- `PUT /api/extensions/:id/config` body `{ "value": object }` validates against the extension's `configSchema` (`422` with `problems`) and stores it under `extensions.<id>` (keeping `enabled`).
+The built-in features (GitHub, code, Telegram). Nothing here is user-extensible; users add behaviour with scripts, see `docs/scripts.md`.
+
+- `GET /api/integrations?repo=` → `{ "items": [IntegrationView] }` with `{ "id", "status": "active|disabled|invalid", "enabled", "description", "problems": string[], "requiredEnv", "missingEnv", "steps", "probes", "events", "webhooks", "config", "rawConfig", "running", "runtimeError", "dir" }`.
+- `GET /api/integrations/:id` → one `IntegrationView`.
+- `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `integrations.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
+- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `integrations.<id>` (keeping `enabled`). The legacy `extensions.<id>` section is still read and is migrated on write.
+
+## Scripts
+
+- `POST /api/scripts/test` body `{ "run": string, "kind": "step|cron|webhook|notify", "input"?: object, "args"?: string[], "env"?: object, "timeoutSec"?: number, "repo"?: string }` runs a script exactly as arise would (relative paths search `<repo>/.arise/scripts` then `~/.arise/scripts`; `env` values may use `${KEY}`) and returns `{ "ok", "result": { "kind": "silent" } | { "kind": "text", "text" } | { "kind": "json", "value" } | { "kind": "failed", "detail" } }`. `input` holds the surface fields sent on stdin besides `protocol` and `kind`. Backs `arise script test`.
+- `GET /api/notifier-results` → `{ "<notifier id>": { "at", "ok", "detail" } }`, the last delivery of every notifier script.
+- Notifiers are a registry kind: CRUD and `POST /api/notifiers/:id/test` (body `{ "send"?: true }`: validate, and with `send` deliver a test notification) work like the other kinds.
 
 ## Cron
 
-- `GET /api/cron` → `{ "items": [{ "key", "id", "repoId", "repoName", "source", "path", "schedule", "timezone", "enabled", "concurrency", "catchUp", "action", "temp": { "questId", "stepId" }|null, "running", "nextRunAt": number|null, "upcoming": number[], "lastRun": CronRun|null, "problems" }] }`. Temporary jobs created by `wait.poll` appear with `temp` set and cannot be toggled.
+- `GET /api/cron` → `{ "items": [{ "key", "id", "repoId", "repoName", "source", "path", "schedule", "timezone", "enabled", "concurrency", "catchUp", "deliver", "action", "temp": { "questId", "stepId" }|null, "running", "nextRunAt": number|null, "upcoming": number[], "lastRun": CronRun|null, "problems" }] }`. Temporary jobs created by `wait.poll` appear with `temp` set and cannot be toggled.
 - `POST /api/cron/:id/run` runs the job now, even when disabled, and waits up to 3 s → `{ "ok", "runId", "run": CronRun|null }`. `:id` is a key or an id; project jobs use `<repoId>:<id>`.
-- `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, `CronRun = { "id", "jobKey", "jobId", "trigger": "scheduled|manual|webhook|quest", "status": "running|success|fail|skipped", "startedAt", "finishedAt", "detail", "events" }`.
+- `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, Schedules accept a cron expression, `every 30m|2h|1d`, `in 30m` (one run, counted from when the job was created or its schedule edited), an ISO timestamp (one run), `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00` and `hourly`. Actions: `pipeline`, `agent` (`bot`, `prompt`, `model`, `skills`, `workdir`, `repo`) and `script` (`run`, `args`, `env`, `timeoutSec`, `repo`). `deliver` lists `local`, `telegram` and notifier ids (default `[local]`).
+- `CronRun = { "id", "jobKey", "jobId", "trigger": "scheduled|manual|webhook|quest", "status": "running|success|fail|skipped", "startedAt", "finishedAt", "detail", "events" }`.
 - Create, edit, enable/disable and delete through the registry routes under `/api/cron/:id` (`PUT`, `PATCH { enabled }`, `DELETE`).
 
 ## Webhooks API
 
-- `GET /api/webhooks` → `{ "items": [{ "id", "source", "path", "repo", "enabled", "description", "route": "/hooks/<id>", "url": "string|null", "secretEnv", "secretSet", "verify", "parser", "filter", "actions", "lastDelivery", "problems" }] }`; `url` needs a public tunnel URL.
-- `GET /api/webhooks/:id/deliveries?limit=` → `{ "deliveries": [{ "id", "webhook_id", "received_at", "status": "ok|ignored|rejected|duplicate|error", "detail", "events", "actions" }] }`.
-- `POST /api/webhooks/:id/test` body `{ "payload": any, "headers"?: object }` runs the router without signature verification or delivery dedupe → `{ "ok", "status", "body", "outcome", "events", "actions" }`.
+- `GET /api/webhooks` → `{ "items": [{ "id", "source", "path", "repo", "enabled", "description", "route": "/hooks/<id>", "url": "string|null", "secretEnv", "secretSet", "verify", "signature", "signatureHeader", "parser", "events", "filter", "transform", "prompt", "deliver", "deliverOnly", "coalesce", "rateLimitPerMin", "actions", "lastDelivery", "problems" }] }`; `url` needs a public tunnel URL.
+- `GET /api/webhooks/:id/deliveries?limit=` → `{ "deliveries": [{ "id", "webhook_id", "received_at", "status": "ok|ignored|rejected|duplicate|error|accepted|coalesced", "detail", "events", "actions" }] }`.
+- `POST /api/webhooks/:id/test` body `{ "payload": any, "headers"?: object }` runs the router synchronously without signature verification, rate limit or delivery dedupe → `{ "ok", "status", "body", "outcome", "events", "actions" }`.
 - CRUD through the registry routes under `/api/webhooks/:id`.
 
 ## Config
@@ -366,7 +389,7 @@ JSON Schema (draft-07, inlined, no `$ref`) generated from the config Zod schema.
 
 ### `PUT /api/config?scope=&repo=`
 
-Body `{ "value": { ...partial config } }`. Validated against the schema (`422` with `problems`). Top-level keys that are not config keys already in the file are kept; `extensions.<id>` blocks are part of the schema and are replaced as given (use `PUT /api/extensions/:id/config` to change one). Response `{ "ok": true, "path", "reloadProblems": [], "config": <GET /api/config response> }`.
+Body `{ "value": { ...partial config } }`. Validated against the schema (`422` with `problems`). Top-level keys that are not config keys already in the file are kept; `integrations.<id>` blocks are part of the schema and are replaced as given (use `PUT /api/integrations/:id/config` to change one). Response `{ "ok": true, "path", "reloadProblems": [], "config": <GET /api/config response> }`.
 
 ## Keys
 
@@ -437,8 +460,8 @@ Older quests contribute their stored session ids with `runs: 0`. Load the conten
 
 ### `POST /hooks/:id`
 
-Delivers a payload to the webhook registered as `:id`. The body is raw JSON. Verification follows the webhook definition: `hmac-sha256` over the raw body with the env var named by `secret`, compared to `verify.header` (after `verify.prefix`), or an extension provider (`verify.provider`). Responses: `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 duplicate` (same `deliveryHeader` value seen before), `200 filtered`, `202 repo not registered`, `200 events <n>, actions <n>`, `500 <errors>`. Every delivery is recorded.
+Delivers a payload to the webhook registered as `:id`. The body is raw JSON (any body when the route has a `transform`). The checks that run before the response, in order: per-route rate limit, signature, JSON parse, `events` filter, delivery-id dedupe, `filter`. Responses: `429 rate limited`, `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 event not subscribed`, `200 duplicate`, `200 filtered`, and `202 accepted` once the work (transform, actions, agent, deliveries) has been queued; `202 coalesced (<n> pending)` when the route coalesces bursts. The queued work finishes in the background and updates the delivery record (`ok`, `ignored`, `error`). Signature schemes (`signature:`): `github` (`X-Hub-Signature-256`), `gitlab` (`X-Gitlab-Token` equals the secret), `generic` (HMAC-SHA256 hex in `signatureHeader`, default `x-signature`, after `signaturePrefix`), `none`; the legacy `verify: { kind: hmac-sha256 }` and `verify: { provider }` forms still work. `secret` is `${KEY}` (a key from `~/.arise/.env`) or an env var name. See `docs/scripts.md`.
 
 ### `POST /webhooks/github`
 
-Compatibility alias for `POST /hooks/github`, the webhook provided by the bundled github extension (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`).
+Compatibility alias for `POST /hooks/github`, the webhook shipped with the built-in GitHub integration (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`).

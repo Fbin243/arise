@@ -16,6 +16,7 @@ import type { AriseConfig } from "../config.js";
 import type { Lifecycle } from "../lifecycle.js";
 import type { Registries } from "../registry/load.js";
 import { resolveBotId } from "../registry/validate.js";
+import { scriptDirs } from "../script/protocol.js";
 import type { Bot, PipelineDef, Poll, Step } from "../registry/schemas.js";
 import { required } from "../required.js";
 import type { QuestRow, Store } from "../store.js";
@@ -28,7 +29,7 @@ export interface PollSpec {
   questId: string;
   stepId: string;
   every: string;
-  probe: string;
+  probe?: string;
   with: Record<string, unknown>;
 }
 
@@ -46,6 +47,7 @@ export interface EngineDeps extends Registries {
   bus: EventBus;
   polls: PollRegistry;
   env: (name: string) => string | undefined;
+  home: string | null;
   stopFileExists: () => boolean;
 }
 
@@ -82,6 +84,10 @@ export class QuestOps {
 
   dir(): string {
     return required(this.quest().worktree, "worktree");
+  }
+
+  scriptDirs(): string[] {
+    return scriptDirs(this.d.pipelines.get(this.quest().pipeline)?.path, this.d.home);
   }
 
   repoPath(): string {

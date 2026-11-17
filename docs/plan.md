@@ -1,67 +1,75 @@
-# Arise — plan v3 (generic core, extensions)
+# Arise — plan v4 (generic core, built-ins, script protocol)
 
-Status: implemented on `feat/generic-platform`. Supersedes plan v2 (registries plus a GitHub-shaped core), which stays in git history.
+Status: implemented on `feat/generic-platform`. Supersedes plan v3 (generic core with user-loadable TypeScript extensions) and plan v2 (registries plus a GitHub-shaped core), both in git history.
 
-Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs and webhooks, and validates extensions. Everything domain specific (GitHub, plan and verify, the code-quest bots, Telegram, anything private) lives in extensions behind the `@arise/sdk` interface.
+Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and notifiers. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest bots, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
 
 ## Goals
 
 1. Pipelines are data: ordered or parallel steps in YAML, editable from the dashboard.
 2. Every step binds its own agent, skills, tools and MCP servers.
 3. The core contains no domain vocabulary. `scripts/rules.ts` fails the build if domain words (pull request, vcs, github, merge policy, the default bot names, telegram) appear in `packages/core/src`.
-4. Domain behaviour arrives as extensions that must pass validation to load. GitHub, code-quest and Telegram are bundled sample extensions loaded through the same interface as user extensions.
-5. Waiting is event based: steps wait for events, optionally with a per-quest temporary poll. Cron jobs and webhooks are the two ways the outside world starts work or produces events.
+4. Built-in domain behaviour (GitHub, code-quest, Telegram) lives in `packages/builtins`, behind the internal `@arise/sdk` boundary and validated at startup; user behaviour is scripts plus YAML.
+5. Waiting is event based: steps wait for events, optionally with a per-quest temporary poll. Cron jobs and webhooks are the two ways the outside world starts work or produces events; scripts can do both.
 6. Anything user-defined lives in `~/.arise/` or a project's `.arise/`, never in this repo.
 
 ## Non-goals
 
 - No hosted service; everything runs on loopback.
-- No sandboxing of extensions: they run in-process, as trusted code.
+- No sandboxing of scripts: they run with the daemon's privileges, as trusted code.
+- No user-loadable TypeScript: `~/.arise/extensions/` and `<project>/.arise/extensions/` are not discovered any more.
 - Sub-pipelines (`kind: pipeline`) are still rejected with a clear message.
 
 ## Vocabulary
 
-| Term             | Meaning                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Quest            | one unit of work run through a pipeline                                                                                |
-| Pipeline         | named DAG of steps                                                                                                     |
-| Step             | one node. Core kinds: `agent`, `shell`, `approval`, `wait`, `notify`. Extensions add namespaced kinds (`github.merge`) |
-| Bot              | an agent definition: role, model, prompt, access, defaults                                                             |
-| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                    |
-| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world      |
-| Facts            | per-quest key/value store (`quest_facts`) that extensions write to and templates read from                             |
-| Cron job         | scheduled or manual run of a pipeline, an agent, or a probe. Replaces watchers and schedule triggers                   |
-| Probe            | extension code that inspects something once and returns events; run by cron jobs and by `wait.poll`                    |
-| Webhook          | inbound route `POST /hooks/<id>` with verification, filter and actions (emit event, start pipeline, run cron job)      |
-| Extension        | TypeScript module defined with `defineExtension`; contributes steps, probes, events, webhook providers, ports, setup   |
+| Term             | Meaning                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Quest            | one unit of work run through a pipeline                                                                                         |
+| Pipeline         | named DAG of steps                                                                                                              |
+| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`) |
+| Bot              | an agent definition: role, model, prompt, access, defaults                                                                      |
+| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                             |
+| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world               |
+| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                      |
+| Cron job         | scheduled or manual run of a pipeline, an agent, or a script. Replaces watchers and schedule triggers                           |
+| Probe            | built-in code that inspects something once and returns events; run by `wait.poll` (GitHub PR status). Internal                  |
+| Webhook          | inbound route `POST /hooks/<id>` with signature, filters, transform script, actions and delivery                                |
+| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier           |
+| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                         |
+| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                              |
 
-"Watcher", "trigger" and "plugin" no longer exist. Pipelines that still declare `watchers:` fail validation with a message pointing at `wait.until` / `wait.poll`.
+"Watcher", "trigger", "plugin" and user "extension" no longer exist. Pipelines that still declare `watchers:` fail validation with a message pointing at `wait.until` / `wait.poll`.
 
 ## Architecture
 
 ```
-packages/sdk          @arise/sdk: defineExtension/defineStep/defineProbe, ports, host and step contexts, API_VERSION
-packages/core         DAG engine, quests, store + migrations, event bus, cron service, webhook helpers, registries, extension validation
-packages/adapters     opencode runtime, git workspace, shell runner
-packages/server       daemon, REST + SSE, webhook router, cron executor, extension host, registry store
+packages/sdk          @arise/sdk: internal contract: ports (incl. ScriptPort), host and step contexts, script protocol constants, signature checks
+packages/core         DAG engine, quests, store + migrations, event bus, cron service, script protocol, webhook helpers, registries, built-in validation
+packages/adapters     opencode runtime, git workspace, shell runner, script runner (Bun.spawn)
+packages/builtins     github, code and telegram integrations plus their bots, pipelines and webhook (assets/)
+packages/server       daemon, REST + SSE, webhook router, cron executor, notifier fan-out, integration host, registry store
 packages/dashboard    console UI
 packages/cli          thin HTTP client
 packages/mcp          MCP server
-extensions/github     pull requests, CI/review events, merge policy, GitHub webhook provider
-extensions/code       code.plan, code.verify, five bots, code-quest pipeline
-extensions/telegram   notifier + quest control
 defaults/             generic tools, skills, MCP definitions
+examples/arise        sample YAML, examples/scripts sample scripts
 ```
 
-Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `server` imports `core`, `adapters`, `sdk`; `cli` and `mcp` talk to the daemon over HTTP only; `extensions/*` import only `@arise/sdk`. Core keeps no domain words, no vcs/verify/plan code, no config sections for them.
+Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `builtins` import only `sdk`; `server` imports `core`, `adapters`, `builtins`, `sdk`; `cli` and `mcp` talk to the daemon over HTTP only. Core keeps no domain words, no vcs/verify/plan code, no config sections for them, and never spawns processes: it talks to scripts through `ScriptPort`.
 
 ### Ports
 
-`@arise/sdk` defines `RuntimePort` (agents), `WorkspacePort` (worktrees), `ShellPort` (run commands), `NotifierPort`, plus transcript and accounts ports. The old `VcsPort` and `VerifyPort` are gone: the github extension owns its client, the code extension runs verification through `ShellPort`. An extension may replace `runtime`, `workspace`, `shell` or `notifier` through `ports`.
+`@arise/sdk` defines `RuntimePort` (agents), `WorkspacePort` (worktrees), `ShellPort` (run commands), `ScriptPort` (`run({ path, args, cwd, env, input, timeoutSec }) -> { exitCode, stdout, stderr, timedOut, truncated }`), `NotifierPort`, plus transcript and accounts ports. The adapters package implements `ScriptPort` with `Bun.spawn` (stdin piped, stdout capped at 1 MB, `SIGTERM` then `SIGKILL` on timeout, interpreter chosen by extension for non-executable files). A built-in may replace `runtime`, `workspace` or `shell` through `ports`.
+
+### Script protocol
+
+One runner for every surface (`packages/core/src/script/protocol.ts`, full spec in `docs/scripts.md`). arise writes `{ "protocol": 1, "kind": "step|cron|webhook|notify", ...surface fields }` to stdin and sets `ARISE_PROTOCOL`, `ARISE_KIND`, `ARISE_HOME` plus the YAML `env:` (values may reference Keys as `${KEY}`). Stdout that is empty or exactly `[SILENT]` means nothing; a JSON object is a structured result; anything else is plain text. A non-zero exit or a timeout is a failure whose detail is the stderr tail. Relative script paths resolve against `<layer>/scripts/` of the YAML's layer, then `~/.arise/scripts/`.
+
+Surfaces: step `kind: script` (outcomes `success|fail|changes|wait`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and notifiers (`notifiers/<id>.yaml`).
 
 ### Pipeline model
 
-A pipeline is a DAG; independent steps run in parallel (only one `worktree-write` step at a time). The engine knows `StepKind { parallelSafe, run, signal? }` and the outcomes `success | fail | changes | wait | halt`. Loops (`on.fail`, `on.changes` with `goto`) stay bounded by `maxLoops` and `limits.maxFixLoops`. A quest completes when every step succeeded (`quests.completed`, no merge concept); display status is derived at read time from generic step statuses plus an optional status hint an extension stores as a fact (`hint: { status, lane }`). Lanes: `needs_you`, `working`, `waiting`, `ready`, `cleared`.
+A pipeline is a DAG; independent steps run in parallel (only one `worktree-write` step at a time). The engine knows `StepKind { parallelSafe, run, signal? }` and the outcomes `success | fail | changes | wait | halt`. Loops (`on.fail`, `on.changes` with `goto`) stay bounded by `maxLoops` and `limits.maxFixLoops`. A quest completes when every step succeeded (`quests.completed`, no merge concept); display status is derived at read time from generic step statuses plus an optional status hint a built-in stores as a fact (`hint: { status, lane }`). Lanes: `needs_you`, `working`, `waiting`, `ready`, `cleared`.
 
 ```yaml
 steps:
@@ -80,56 +88,67 @@ steps:
         push: true
 ```
 
-`wait` semantics: events emitted after the step began are evaluated; `failOn` fails the step; each matching `react` event runs its bot once (idempotent per event id, bounded by fix loops) and the step keeps waiting; `until` completes it. While waiting with a `poll`, the engine creates a temporary cron job `quest:<quest>:<step>` that runs the probe every interval and removes it when the step ends, fails or the quest stops. `quest.steer` events (from `arise steer`, Telegram, the dashboard) can be handled by a `react` rule.
+`wait` semantics (the poll probe is a built-in; scripts poll with a `kind: script` step that returns `wait`): events emitted after the step began are evaluated; `failOn` fails the step; each matching `react` event runs its bot once (idempotent per event id, bounded by fix loops) and the step keeps waiting; `until` completes it. While waiting with a `poll`, the engine creates a temporary cron job `quest:<quest>:<step>` that runs the probe every interval and removes it when the step ends, fails or the quest stops. `quest.steer` events (from `arise steer`, Telegram, the dashboard) can be handled by a `react` rule.
 
 ### Event bus
 
-`events(id, name, key, payload, source, created_at)` plus a unique `(name, key)` index for idempotency, with change-data-capture rows. `emit(name, payload, key)` validates the payload against the declaring extension's schema (`quest.*` and `custom.*` are free). Emitting wakes every waiting quest, which re-evaluates its `wait` step.
+`events(id, name, key, payload, source, created_at)` plus a unique `(name, key)` index for idempotency, with change-data-capture rows. `emit(name, payload, key)` validates the payload against the declaring integration's schema (`quest.*` and `custom.*` are free; script events use `custom.*`). Emitting wakes every waiting quest, which re-evaluates its `wait` step.
 
 ### Cron
 
-`cron/<id>.yaml`: `schedule` (cron expression, `every 2h`, `once <ISO>`), `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (bot, prompt, skills, workdir) or `probe` (probe, with). `enabled` toggles scheduled running only; "run now" always works, even disabled; no `schedule` means manual or webhook only. State lives in `cron_state` (next run), history in `cron_runs` (`job`, `trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`, started/finished, detail, events emitted). An overlapping trigger under `concurrency: skip` is recorded as `skipped`; missed runs after downtime are not replayed unless `catchUp` (then once). Temporary quest jobs have no toggle.
+`cron/<id>.yaml`: `schedule`, `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, `deliver` and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (bot, prompt, skills, model pin, workdir) or `script` (run, args, env, timeoutSec). Schedule forms: cron expression, `every 30m|2h|1d`, `in 30m` (one run counted from creation or last edit of the schedule), ISO timestamp (one run) and `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`, `hourly`. `enabled` toggles scheduled running only; "run now" always works. State lives in `cron_state` (next run, script state), history in `cron_runs` (`trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`). An overlapping trigger under `concurrency: skip` is `skipped`; missed runs are replayed once only with `catchUp`. `deliver` targets: `local` (`~/.arise/cron/output/<job>/<ts>.md`), `telegram` and notifier ids. Temporary quest jobs (`quest:<quest>:<step>`) poll waiting steps (a built-in probe, or a re-run of a waiting script step) and have no toggle.
 
 ### Webhooks
 
-`webhooks/<id>.yaml`: `secret` (env var name), `verify` (`hmac-sha256` with header and prefix, or an extension provider), `parser` (extension provider that maps the delivery to events), `deliveryHeader` (dedupe), `filter`, and `actions`: `emit` an event with `payloadMap`, start a `pipeline`, or trigger a `cron` job. Deliveries are recorded in `webhook_deliveries`. The github extension provides `github.hooks`: signature verification and mapping of `pull_request`, `pull_request_review`, `check_suite`, `check_run` and `deployment_status` deliveries to `github.ci.finished`, `github.review.changes`, `github.pr.conflict`, `github.pr.merged` and `github.deployment.failed`.
+`webhooks/<id>.yaml`: `secret` (`${KEY}` or env name), `signature: github|gitlab|generic|none` (+ `signatureHeader`, `signaturePrefix`; the legacy `verify` and provider forms remain), `events` filter, `deliveryHeader` (dedupe, with GitHub and GitLab defaults), `filter` on dot paths, `transform` script, `prompt` template (`{dot.path}`), `actions` (`emit`, `pipeline`, `cron`, `agent`), `deliver`, `deliverOnly` (render the prompt and send it, no LLM), `coalesce { key, windowSec, maxWaitSec }`, `rateLimitPerMin`. Processing order: rate limit, signature, parse, events, dedupe, filter (all before the response), then `202 accepted` and background work: coalesce, transform, parser provider, deliverOnly or actions. Deliveries are recorded in `webhook_deliveries` and updated when the background work ends. The built-in GitHub integration provides `github.hooks` (verification and mapping of `pull_request`, `pull_request_review`, `check_suite`, `check_run`, `deployment_status` to `github.ci.finished`, `github.review.changes`, `github.pr.conflict`, `github.pr.merged`, `github.deployment.failed`).
 
-### Extensions
+### Notifiers
 
-See `docs/extensions.md`. Load order: `extensions/` in the repo, `~/.arise/extensions/<id>/index.ts`, `<project>/.arise/extensions/<id>/index.ts`. Validation: compatible `apiVersion`, valid schemas, namespaced unique ids, `requiredEnv` present, `extensions.<id>` config parses. An invalid extension is disabled with a problem list; pipelines using it are rejected with a message naming the extension and its state. The host exposes quests, repos, events, activity, accounts, the public tunnel URL and control actions to `setup`.
+`notifiers/<id>.yaml` (`run`, `args`, `env`, `timeoutSec`, `events` kind filter, `enabled`) are scripts fed `{ kind: "notify", event: { kind, text, title, actions, questId, quest } }` on every notification, fanned out next to the log and Telegram notifiers (`createScriptNotifier`). Project notifiers only see their project's quests. Results are kept in memory for the dashboard.
+
+### Built-in integrations
+
+Registered statically from `packages/builtins` (`builtinIntegrations()`); there is no discovery of `~/.arise/extensions` or `<project>/.arise/extensions`. Each integration still carries an id, an `apiVersion`, a config schema (`integrations.<id>` in `config.yaml`, with the older `extensions.<id>` still read), required env, and its steps, probes, events and webhook providers, validated at startup. An invalid integration is disabled with a problem list; pipelines using it are rejected with a message naming it and its state. Integrations may ship registry assets (`assets/<id>/bots|pipelines|webhooks`) that load as `builtin` entries. `IntegrationHost` starts `setup` for active ones and exposes quests, repos, events, activity, accounts, the public tunnel URL and control actions to them.
 
 ### Store
 
 Migrations stay append-only. The generic migration adds `quest_facts`, `events`, `cron_state`, `cron_runs` and `webhook_deliveries`, renames `quests.merged` to `completed`, and backfills existing plan, PR and verify data into facts (`plan.*`, `pr.*`, `verify.ok`, status hints). The old plan and PR columns and tables stay in the schema, unused.
 
-## The bundled extensions
+## The built-in integrations
 
-- `github`: `GithubClient` over Octokit; steps `github.open-pr` (rebase, push, open or reuse a PR, set the review status, write `pr.*` facts) and `github.merge` (merge policy: auto, max diff lines, protected paths, review and verify requirements; needs-human on denial; `approve` signal merges); probe `github.pr-status` (emits idempotent events keyed by repo, PR, sha and state, updates status hints); webhook provider `github.hooks`; `setup` registers repo webhooks when the tunnel URL appears and opens a revert PR on `github.deployment.failed` for recently completed quests (`postMerge.revertOnDeployFailure`).
-- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `extensions.code.verify`); bots `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer` (Solo Leveling display names and aliases `bellion jima igris tusk beru`); pipeline `code-quest`.
+- `github`: `GithubClient` over Octokit; steps `github.open-pr` (rebase, push, open or reuse a PR, set the review status, write `pr.*` facts) and `github.merge` (merge policy: auto, max diff lines, protected paths, review and verify requirements; needs-human on denial; `approve` signal merges); probe `github.pr-status` (emits idempotent events keyed by repo, PR, sha and state, updates status hints; internal); webhook provider `github.hooks`; `setup` registers repo webhooks when the tunnel URL appears and opens a revert PR on `github.deployment.failed` for recently completed quests (`postMerge.revertOnDeployFailure`).
+- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `integrations.code.verify`); bots `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer` (Solo Leveling display names and aliases `bellion jima igris tusk beru`); pipeline `code-quest`.
 - `telegram`: notifier, live progress, quest control commands and model settings, started through `setup`.
 
 ## Dashboard
 
-Tabs: Quests, Pipelines, Cron, Webhooks (Work); Bots, Skills, MCP, Tools, Extensions (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs with enabled toggle, schedule, next run, last status, Run now and history, above the registry editor. Webhooks lists routes with URL, secret state, recent deliveries and a send-test form. Extensions shows status, contributions, problems, enable toggle and config. Shortcuts: `g x` extensions, `g j` cron, `g w` webhooks; the watchers, triggers, schedules and plugins tabs and shortcuts are gone.
+Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers (Work); Bots, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Notifiers lists the last delivery result of each notifier script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` notifiers.
+
+## Behaviour changes versus v3
+
+- User extensions are gone. `~/.arise/extensions/<id>/index.ts` and `<project>/.arise/extensions/` are not loaded; `examples/extensions/` is deleted; `arise extension` became `arise integration` (list, enable, disable); `GET /api/extensions` became `GET /api/integrations`; the Extensions tab became Integrations. The built-ins moved from `extensions/` to `packages/builtins`, and the config section `extensions.<id>` is now `integrations.<id>` (the old name is still read).
+- Cron `action: probe` is removed (probes are internal to the built-ins). Use `kind: script`.
+- Webhook deliveries answer `202 accepted` and finish in the background instead of answering `200 events n, actions n`; `POST /api/webhooks/:id/test` stays synchronous.
+- New: the `script` step kind, `kind: script` cron and agent `model` pin, schedule forms, `deliver`, notifiers, webhook `signature`, `events`, `transform`, `prompt`, `deliver`, `deliverOnly`, `coalesce` and `rateLimitPerMin`, and the webhook `agent` action.
 
 ## Behaviour changes versus v2
 
-- `defaults/` no longer holds bots, the `code-quest` pipeline or watchers; they ship in `extensions/code`. Config sections `verify`, `merge`, `plan`, `postMerge` moved under `extensions.code` and `extensions.github`; `merge.baseBranch` is `workspace.baseBranch`; `verify.summarizer` is `summarizer`; `research` was dropped.
+- `defaults/` no longer holds bots, the `code-quest` pipeline or watchers; they ship in the built-in code integration. Config sections `verify`, `merge`, `plan`, `postMerge` moved under `integrations.code` and `integrations.github`; `merge.baseBranch` is `workspace.baseBranch`; `verify.summarizer` is `summarizer`; `research` was dropped.
 - Watchers became `wait.until/failOn/react/poll`; nudges (fixer messages) became `react` rules; `quest.steer` events replace nudging the resume bot.
-- Schedule and webhook triggers became cron jobs and webhooks. Starting a quest from a labelled GitHub issue is now an explicit webhook action (`examples/webhooks/github.yaml`).
-- Telegram is an extension (`extensions.telegram`); `arise plugin` became `arise extension`.
+- Schedule and webhook triggers became cron jobs and webhooks. Starting a quest from a labelled GitHub issue is now an explicit webhook action (`examples/arise/webhooks/github.yaml`).
+- Telegram is a built-in integration (`integrations.telegram`); `arise plugin` became `arise integration`.
 - Waiting steps are woken by events and by their poll, not by a 15 s global reconcile loop.
 - `POST /webhooks/github` remains as an alias of `POST /hooks/github`.
 
 ## Deferred
 
-- A private company extension (explicitly out of scope).
+- A private company integration (explicitly out of scope).
 - Sub-pipelines, per-step `retry`/`timeoutMin`, `when`, `gate`, `budget`.
-- Hot reload of extension code (config and registries reload; changed `index.ts` needs a daemon restart).
-- Per-extension permissions or isolation.
+- Sandboxing, per-script permissions or resource limits beyond the timeout and the output cap.
+- Per-event kind filters for script steps that re-run on every bus event while waiting (they re-run on each poll tick and on any event; keep scripts idempotent).
 
 ## Acceptance
 
-- `bun run check` is green; `code-quest` end-to-end tests with fakes cover plan to merge, loops, CI failure, review changes, steering, resume and webhook-driven completion.
-- Disabling or breaking an extension leaves the daemon running and lists the problems; its pipelines are rejected clearly.
-- `git status` in the arise repo stays clean when bots, pipelines, cron jobs, webhooks and extensions are added through the dashboard.
+- `bun run check` is green; `code-quest` end-to-end tests with fakes cover plan to merge, loops, CI failure, review changes, steering, resume and webhook-driven completion; script tests cover the runner, step outcomes including `wait` polling, cron state, events and schedules, webhook signatures, transforms, coalescing, `deliverOnly`, agent actions and notifier fan-out.
+- Disabling or breaking a built-in integration leaves the daemon running and lists the problems; its pipelines are rejected clearly.
+- `git status` in the arise repo stays clean when bots, pipelines, cron jobs, webhooks, notifiers and scripts are added through the dashboard.

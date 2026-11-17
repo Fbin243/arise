@@ -1,3 +1,5 @@
+import type { ScriptPort } from "./script.js";
+
 export interface ChangedFile {
   path: string;
   additions: number;
@@ -135,7 +137,8 @@ export interface ShellPort {
   run(dir: string, commands: ShellCommand[]): Promise<ShellResult>;
 }
 
-export type NotifyKind = "needs_human" | "cleared" | "failed" | "info" | "question" | "review";
+export const NOTIFY_KINDS = ["needs_human", "cleared", "failed", "info", "question", "review"] as const;
+export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 export interface NotifyEvent {
   questId: string;
@@ -150,6 +153,7 @@ export interface NotifierPort {
 }
 
 export interface Ports {
+  script: ScriptPort;
   runtime: RuntimePort;
   workspace: WorkspacePort;
   shell: ShellPort;

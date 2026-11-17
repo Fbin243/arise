@@ -1,3 +1,4 @@
+import { NOTIFY_KINDS, WEBHOOK_SIGNATURES } from "@arise/sdk";
 import { z } from "zod";
 
 export const ACCESS = ["read-only", "worktree-write"] as const;
@@ -45,7 +46,25 @@ export const McpSchema = z.object({
   enabled: z.boolean().default(true),
 });
 
-export const CORE_STEP_KINDS = ["agent", "shell", "approval", "wait", "notify"] as const;
+export const CORE_STEP_KINDS = ["agent", "shell", "approval", "wait", "notify", "script"] as const;
+
+const DEFAULT_SCRIPT_TIMEOUT = 300;
+
+export const ScriptFieldsSchema = z.object({
+  run: z.string().min(1),
+  args: z.array(z.string()).default([]),
+  env: z.record(z.string()).default({}),
+  timeoutSec: z.number().positive().default(DEFAULT_SCRIPT_TIMEOUT),
+});
+
+export const ScriptRefSchema = z.union([z.string().min(1), ScriptFieldsSchema]);
+
+export type ScriptFields = z.infer<typeof ScriptFieldsSchema>;
+export type ScriptRef = z.infer<typeof ScriptRefSchema>;
+
+export function scriptFieldsOf(ref: ScriptRef): ScriptFields {
+  return typeof ref === "string" ? { run: ref, args: [], env: {}, timeoutSec: DEFAULT_SCRIPT_TIMEOUT } : ref;
+}
 
 export const LoopRuleSchema = z.object({
   goto: z.string(),
@@ -92,6 +111,11 @@ export const StepSchema = z.object({
   failOn: z.union([EventRefSchema, z.array(EventRefSchema)]).optional(),
   poll: PollSchema.optional(),
   react: z.array(ReactSchema).default([]),
+  run: z.string().optional(),
+  args: z.array(z.string()).default([]),
+  env: z.record(z.string()).default({}),
+  timeoutSec: z.number().positive().optional(),
+  every: z.string().optional(),
   with: z.record(z.unknown()).default({}),
   on: z.object({ fail: LoopRuleSchema.optional(), changes: LoopRuleSchema.optional() }).default({}),
 });
@@ -130,15 +154,11 @@ export const CronActionSchema = z.discriminatedUnion("kind", [
     bot: z.string().min(1),
     prompt: z.string().min(1),
     skills: z.array(z.string()).default([]),
+    model: z.string().optional(),
     workdir: z.string().optional(),
     repo: RepoRefSchema,
   }),
-  z.object({
-    kind: z.literal("probe"),
-    probe: z.string().min(1),
-    with: z.record(z.unknown()).default({}),
-    repo: RepoRefSchema,
-  }),
+  ScriptFieldsSchema.extend({ kind: z.literal("script"), repo: RepoRefSchema }),
 ]);
 
 export const CronSchema = z.object({
@@ -150,6 +170,7 @@ export const CronSchema = z.object({
   action: CronActionSchema,
   concurrency: z.enum(["skip", "parallel"]).default("skip"),
   catchUp: z.boolean().default(false),
+  deliver: z.array(z.string()).default(["local"]),
 });
 
 export const WebhookVerifySchema = z.union([
@@ -177,26 +198,55 @@ export const WebhookActionSchema = z.union([
     cron: z.string().min(1),
     filter: FilterSchema,
   }),
+  z.object({
+    agent: z.string().min(1),
+    prompt: z.string().optional(),
+    skills: z.array(z.string()).default([]),
+    model: z.string().optional(),
+    workdir: z.string().optional(),
+    repo: RepoRefSchema,
+    filter: FilterSchema,
+  }),
 ]);
 
 export const WebhookSchema = z.object({
   id: z.string(),
   description: z.string().default(""),
   secret: z.string().optional(),
+  signature: z.enum(WEBHOOK_SIGNATURES).optional(),
+  signatureHeader: z.string().optional(),
+  signaturePrefix: z.string().default(""),
   verify: WebhookVerifySchema.optional(),
   parser: z.string().optional(),
   deliveryHeader: z.string().optional(),
+  events: z.array(z.string()).default([]),
+  eventHeader: z.string().optional(),
   filter: FilterSchema,
+  transform: ScriptRefSchema.optional(),
+  prompt: z.string().optional(),
   actions: z.array(WebhookActionSchema).default([]),
+  deliver: z.array(z.string()).default([]),
+  deliverOnly: z.boolean().default(false),
+  coalesce: z.object({ key: z.string().min(1), windowSec: z.number().positive(), maxWaitSec: z.number().positive().optional() }).optional(),
+  rateLimitPerMin: z.number().int().positive().optional(),
+  enabled: z.boolean().default(true),
+});
+
+export const NotifierSchema = ScriptFieldsSchema.extend({
+  id: z.string(),
+  description: z.string().default(""),
+  timeoutSec: z.number().positive().default(30),
+  events: z.array(z.enum(NOTIFY_KINDS)).default([]),
   enabled: z.boolean().default(true),
 });
 
 export type CronJob = z.infer<typeof CronSchema>;
 export type CronAction = z.infer<typeof CronActionSchema>;
 export type Webhook = z.infer<typeof WebhookSchema>;
+export type Notifier = z.infer<typeof NotifierSchema>;
 export type WebhookAction = z.infer<typeof WebhookActionSchema>;
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks"] as const;
+export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
 export interface RegistryValues {
@@ -207,6 +257,7 @@ export interface RegistryValues {
   pipelines: PipelineDef;
   cron: CronJob;
   webhooks: Webhook;
+  notifiers: Notifier;
 }
 
 export const SCHEMAS = {
@@ -217,4 +268,5 @@ export const SCHEMAS = {
   pipelines: PipelineSchema,
   cron: CronSchema,
   webhooks: WebhookSchema,
+  notifiers: NotifierSchema,
 } as const;

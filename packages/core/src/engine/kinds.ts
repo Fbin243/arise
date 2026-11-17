@@ -1,6 +1,7 @@
 import { type StepOutcome, outcome } from "@arise/sdk";
 import { required } from "../required.js";
 import type { RunContext, StepKind } from "./context.js";
+import { runScriptStep } from "./script-step.js";
 import { runWait } from "./wait-step.js";
 
 function stringOf(v: unknown, fallback: string): string {
@@ -58,5 +59,6 @@ export const KINDS: Record<string, StepKind> = {
   shell: { id: "shell", parallelSafe: never, run: runShell },
   wait: { id: "wait", parallelSafe: never, run: runWait },
   approval: { id: "approval", parallelSafe: never, run: runApproval },
+  script: { id: "script", parallelSafe: never, run: runScriptStep },
   notify: { id: "notify", parallelSafe: always, run: runNotify },
 };

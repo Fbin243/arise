@@ -18,6 +18,7 @@ export const NAV: NavGroup[] = [
       { tab: "pipelines", label: "Pipelines" },
       { tab: "cron", label: "Cron" },
       { tab: "webhooks", label: "Webhooks" },
+      { tab: "notifiers", label: "Notifiers" },
     ],
   },
   {
@@ -27,7 +28,7 @@ export const NAV: NavGroup[] = [
       { tab: "skills", label: "Skills" },
       { tab: "mcps", label: "MCP" },
       { tab: "tools", label: "Tools" },
-      { tab: "extensions", label: "Extensions" },
+      { tab: "integrations", label: "Integrations" },
     ],
   },
   {

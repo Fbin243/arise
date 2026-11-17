@@ -20,6 +20,8 @@ const tone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
   error: "bad",
   duplicate: "neutral",
   ignored: "neutral",
+  accepted: "warn",
+  coalesced: "neutral",
 };
 
 function Deliveries({ id }: { id: string }) {
@@ -93,6 +95,17 @@ function SendTest({ id }: { id: string }) {
   );
 }
 
+function details(hook: WebhookView): string {
+  const parts: string[] = [];
+  if (hook.events.length > 0) parts.push(`events ${hook.events.join(", ")}`);
+  if (hook.transform !== null) parts.push(`transform ${hook.transform.run}`);
+  if (hook.coalesce !== null) parts.push(`coalesce ${String(hook.coalesce.windowSec)}s`);
+  if (hook.rateLimitPerMin !== null) parts.push(`${String(hook.rateLimitPerMin)}/min`);
+  parts.push(hook.deliverOnly ? "deliver only" : `${String(hook.actions.length)} actions`);
+  if (hook.deliver.length > 0) parts.push(`deliver ${hook.deliver.join(", ")}`);
+  return parts.join(" · ");
+}
+
 function HookCard({ hook }: { hook: WebhookView }) {
   const [open, setOpen] = useState(false);
   return (
@@ -110,6 +123,7 @@ function HookCard({ hook }: { hook: WebhookView }) {
       </div>
       <p className="font-mono text-sm wrap-anywhere text-muted">POST {hook.url ?? hook.route}</p>
       {hook.description !== "" && <p className="text-sm text-muted">{hook.description}</p>}
+      <p className="font-mono text-xs text-muted">{details(hook)}</p>
       <p className="font-mono text-xs text-dim">
         Last delivery{" "}
         {hook.lastDelivery === null ? "never" : `${hook.lastDelivery.status} ${formatSchedule(hook.lastDelivery.received_at)}`}

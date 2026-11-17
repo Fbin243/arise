@@ -24,7 +24,7 @@ export interface HostControl {
   resume(): Promise<string>;
 }
 
-export interface ExtensionLogger {
+export interface IntegrationLogger {
   info(message: string): void;
   warn(message: string): void;
 }
@@ -60,7 +60,7 @@ export interface EmitOptions {
 export interface Host extends HostControl {
   locale: string;
   accounts: AccountsHost;
-  log: ExtensionLogger;
+  log: IntegrationLogger;
   env(name: string): string | undefined;
   timeline(questId: string): string;
   onQuestChange(listener: (questIds: string[]) => void): () => void;

@@ -11,31 +11,6 @@
         "typescript": "^7.0.2",
       },
     },
-    "extensions/code": {
-      "name": "@arise-ext/code",
-      "version": "0.0.0",
-      "dependencies": {
-        "@arise/sdk": "workspace:*",
-      },
-    },
-    "extensions/github": {
-      "name": "@arise-ext/github",
-      "version": "0.0.0",
-      "dependencies": {
-        "@arise/sdk": "workspace:*",
-        "@octokit/rest": "^21.0.0",
-        "execa": "^9.5.0",
-        "minimatch": "^10.0.1",
-      },
-    },
-    "extensions/telegram": {
-      "name": "@arise-ext/telegram",
-      "version": "0.0.0",
-      "dependencies": {
-        "@arise/sdk": "workspace:*",
-        "grammy": "^1.30.0",
-      },
-    },
     "packages/adapters": {
       "name": "@arise/adapters",
       "version": "0.0.0",
@@ -43,6 +18,17 @@
         "@arise/core": "workspace:*",
         "@opencode/client": "2.3.0",
         "execa": "^9.5.0",
+      },
+    },
+    "packages/builtins": {
+      "name": "@arise/builtins",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/sdk": "workspace:*",
+        "@octokit/rest": "^21.0.0",
+        "execa": "^9.5.0",
+        "grammy": "^1.30.0",
+        "minimatch": "^10.0.1",
       },
     },
     "packages/cli": {
@@ -111,6 +97,7 @@
       },
       "dependencies": {
         "@arise/adapters": "workspace:*",
+        "@arise/builtins": "workspace:*",
         "@arise/core": "workspace:*",
         "hono": "^4.6.0",
         "pino": "^9.5.0",
@@ -123,6 +110,7 @@
       "name": "@arise/e2e",
       "version": "0.0.0",
       "dependencies": {
+        "@arise/builtins": "workspace:*",
         "@arise/core": "workspace:*",
         "@arise/sdk": "workspace:*",
         "@arise/server": "workspace:*",
@@ -130,13 +118,9 @@
     },
   },
   "packages": {
-    "@arise-ext/code": ["@arise-ext/code@workspace:extensions/code"],
-
-    "@arise-ext/github": ["@arise-ext/github@workspace:extensions/github"],
-
-    "@arise-ext/telegram": ["@arise-ext/telegram@workspace:extensions/telegram"],
-
     "@arise/adapters": ["@arise/adapters@workspace:packages/adapters"],
+
+    "@arise/builtins": ["@arise/builtins@workspace:packages/builtins"],
 
     "@arise/cli": ["@arise/cli@workspace:packages/cli"],
 

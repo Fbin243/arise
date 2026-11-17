@@ -10,12 +10,13 @@ interface Violation {
 const root = new URL("..", import.meta.url).pathname;
 
 const layers: Record<string, string[]> = {
-  sdk: ["core", "adapters", "server", "cli", "dashboard", "mcp"],
-  core: ["adapters", "server", "cli", "dashboard", "mcp"],
-  adapters: ["server", "cli", "dashboard", "mcp"],
+  sdk: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp"],
+  core: ["adapters", "builtins", "server", "cli", "dashboard", "mcp"],
+  adapters: ["builtins", "server", "cli", "dashboard", "mcp"],
+  builtins: ["core", "adapters", "server", "cli", "dashboard", "mcp"],
   server: ["cli", "dashboard", "mcp"],
-  cli: ["server", "adapters", "dashboard", "mcp", "core", "sdk"],
-  mcp: ["core", "server", "adapters", "dashboard", "sdk"],
+  cli: ["server", "adapters", "builtins", "dashboard", "mcp", "core", "sdk"],
+  mcp: ["core", "server", "adapters", "builtins", "dashboard", "sdk"],
 };
 
 const allowedImports: Record<string, string[]> = {
@@ -163,13 +164,13 @@ function checkLayering(pkg: string, src: string, file: string): Violation[] {
 
 const importFrom = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 
-function checkExtension(file: string, src: string): Violation[] {
+function checkBuiltin(file: string, src: string): Violation[] {
   const out: Violation[] = [];
   for (const match of src.matchAll(importFrom)) {
     const spec = match[1] ?? "";
     if (spec.startsWith(".")) continue;
     if (spec.startsWith("@arise/") && spec !== "@arise/sdk")
-      out.push({ file, line: lineAt(src, match.index), message: `extensions may import only @arise/sdk, not ${spec}` });
+      out.push({ file, line: lineAt(src, match.index), message: `builtins may import only @arise/sdk, not ${spec}` });
   }
   return out;
 }
@@ -196,19 +197,12 @@ function checkFile(file: string, src: string): Violation[] {
   const pkg = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
   if (pkg !== undefined) out.push(...checkLayering(pkg, src, file));
   if (pkg === "core") out.push(...checkCoreDomain(file, src));
-  if (/^extensions\/[^/]+\//.test(file) && !/\.test\.ts$/.test(file)) out.push(...checkExtension(file, src));
+  if (pkg === "builtins" && !/\.test\.ts$/.test(file)) out.push(...checkBuiltin(file, src));
   return out;
 }
 
 async function main(): Promise<number> {
-  const patterns = [
-    "packages/*/src/**/*.ts",
-    "packages/*/src/**/*.tsx",
-    "packages/*/*.ts",
-    "extensions/*/**/*.ts",
-    "tests/**/*.ts",
-    "scripts/**/*.ts",
-  ];
+  const patterns = ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/*/*.ts", "tests/**/*.ts", "scripts/**/*.ts"];
   const violations: Violation[] = [];
   for (const pattern of patterns) {
     for await (const path of new Glob(pattern).scan({ cwd: root })) {

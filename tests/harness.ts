@@ -1,12 +1,10 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { builtinIntegrations } from "@arise/builtins";
 import { type ChangedFile, type FakeOptions, makeFakePorts } from "@arise/core";
-import { Engine, ExtensionHost } from "@arise/server";
-import { createGithubExtension } from "../extensions/github/index.js";
-import type { GithubClient, PrSnapshot } from "../extensions/github/src/types.js";
-
-const ROOT = resolve(import.meta.dir, "..");
+import { Engine, IntegrationHost } from "@arise/server";
+import type { GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
 
 export interface FakeGithub {
   pr: PrSnapshot;
@@ -60,31 +58,25 @@ export interface HarnessOptions extends FakeOptions {
   stop?: boolean;
 }
 
-export const DIRECT = "extensions:\n  code:\n    plan:\n      mode: direct\n";
+export const DIRECT = "integrations:\n  code:\n    plan:\n      mode: direct\n";
 
 export async function makeHarness(opts: HarnessOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), "arise-e2e-"));
   const home = join(dir, "home");
   const repo = join(dir, "proj");
-  const bundled = join(dir, "bundled");
   mkdirSync(join(repo, ".arise"), { recursive: true });
-  mkdirSync(bundled, { recursive: true });
   mkdirSync(home, { recursive: true });
-  symlinkSync(join(ROOT, "extensions", "code"), join(bundled, "code"));
   writeFileSync(join(repo, ".arise", "config.yaml"), opts.config ?? DIRECT);
   const gh = createFakeGithub(opts.prFiles);
-  const extensions = new ExtensionHost({ home, bundledDir: bundled, env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined) });
-  await extensions.loadBase();
-  extensions.add(
-    createGithubExtension(() => gh.client),
-    "bundled",
-    join(ROOT, "extensions", "github"),
-  );
+  const integrations = new IntegrationHost({
+    builtins: builtinIntegrations(() => gh.client).filter((b) => b.def.id !== "telegram"),
+    env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
+  });
   const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile, home, extensions });
-  const rt = await engine.addRepo(repo);
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile, home, integrations });
+  const rt = engine.addRepo(repo);
   let clock = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const settle = async () => {
@@ -104,7 +96,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     return id;
   };
   const status = (id: string) => Object.fromEntries(engine.store.steps(id).map((s) => [s.step_id, s.status]));
-  return { dir, home, repo, engine, rt, fake, gh, extensions, settle, pollNow, questId, status, sleep };
+  return { dir, home, repo, engine, rt, fake, gh, integrations, settle, pollNow, questId, status, sleep };
 }
 
 export type Harness = Awaited<ReturnType<typeof makeHarness>>;
