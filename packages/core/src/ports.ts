@@ -24,7 +24,7 @@ export interface AgentRunResult {
 export interface ActivityLine {
   questId: string;
   agent: string;
-  kind: "tool" | "text";
+  kind: "tool" | "text" | "reasoning" | "result" | "step" | "error";
   text: string;
   ts: number;
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 export interface ActivityLine {
   questId: string;
   agent: string;
-  kind: "tool" | "text";
+  kind: "tool" | "text" | "reasoning" | "result" | "step" | "error";
   text: string;
   ts: number;
 }
@@ -37,8 +37,9 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [lines.length]);
+  }, [lines.length, running]);
   if (lines.length === 0 && !running) return null;
+  const agent = lines[lines.length - 1]?.agent ?? "agent";
   return (
     <>
       <h3 className="section">Live</h3>
@@ -50,6 +51,19 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
             <span className="live-text">{l.text}</span>
           </div>
         ))}
+        {running && (
+          <div className="live-line live-typing">
+            <span className="live-agent">{agent}</span>
+            <span className="live-text">
+              is typing
+              <span className="live-dots">
+                <span>.</span>
+                <span>.</span>
+                <span>.</span>
+              </span>
+            </span>
+          </div>
+        )}
         <div ref={end} />
       </div>
     </>

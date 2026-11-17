@@ -26,13 +26,13 @@ describe("live paging", () => {
   const lines = Array.from({ length: 20 }, (_, i) => `line ${String(i)}`);
 
   it("shows newest page first and older pages on demand", () => {
-    expect(pageLines({ head: "h", lines, page: 0 })).toEqual(lines.slice(12));
-    expect(pageLines({ head: "h", lines, page: 1 })).toEqual(lines.slice(4, 12));
-    expect(pageLines({ head: "h", lines, page: 9 })).toEqual(lines.slice(0, 4));
+    expect(pageLines({ head: "h", lines, page: 0, working: false, agent: "" })).toEqual(lines.slice(12));
+    expect(pageLines({ head: "h", lines, page: 1, working: false, agent: "" })).toEqual(lines.slice(4, 12));
+    expect(pageLines({ head: "h", lines, page: 9, working: false, agent: "" })).toEqual(lines.slice(0, 4));
   });
 
   it("escapes html and wraps live in an expandable quote", () => {
-    const view = renderProgress("abcd1234", { head: "<b>x</b>", lines: ["a < b"], page: 0 });
+    const view = renderProgress("abcd1234", { head: "<b>x</b>", lines: ["a < b"], page: 0, working: false, agent: "" });
     expect(view.text).toContain("<b>&lt;b&gt;x&lt;/b&gt;</b>");
     expect(view.text).toContain("<blockquote expandable>a &lt; b</blockquote>");
   });

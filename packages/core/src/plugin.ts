@@ -31,6 +31,8 @@ export interface AriseHost extends HostControl {
   log: PluginLogger;
   timeline(questId: string): string;
   onQuestChange(listener: (questIds: string[]) => void): () => void;
+  working(questId: string): boolean;
+  workingQuests(): string[];
   activity(questId: string, limit: number): ActivityLine[];
   onActivity(listener: (line: ActivityLine) => void): () => void;
 }

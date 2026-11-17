@@ -1,4 +1,5 @@
 import type { AriseHost, Plugin, PluginHandle } from "@arise/core";
+import { formatLiveLine } from "./live.js";
 import { createTelegramNotifier } from "./telegram.js";
 
 const DEBOUNCE_MS = 2500;
@@ -21,11 +22,11 @@ export const telegramPlugin: Plugin = {
       accounts: host.accounts,
     });
     const timers = new Map<string, NodeJS.Timeout>();
-    const liveLines = (id: string): string[] =>
-      host.activity(id, 200).map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text.replace(/\s+/g, " ")}`);
     const flush = (id: string): void => {
       timers.delete(id);
-      void telegram.progress(id, host.timeline(id), liveLines(id)).catch(() => undefined);
+      const lines = host.activity(id, 200);
+      const agent = lines[lines.length - 1]?.agent ?? "";
+      void telegram.progress(id, host.timeline(id), lines.map(formatLiveLine), { working: host.working(id), agent }).catch(() => undefined);
     };
     const schedule = (id: string): void => {
       if (!timers.has(id))
@@ -35,11 +36,16 @@ export const telegramPlugin: Plugin = {
         );
     };
     const offChange = host.onQuestChange((ids) => {
-      ids.forEach(schedule);
+      for (const id of ids) {
+        telegram.typing(id, host.working(id));
+        schedule(id);
+      }
     });
     const offActivity = host.onActivity((line) => {
+      telegram.typing(line.questId, host.working(line.questId));
       schedule(line.questId);
     });
+    for (const id of host.workingQuests()) telegram.typing(id, true);
     const unsubscribe = (): void => {
       offChange();
       offActivity();
