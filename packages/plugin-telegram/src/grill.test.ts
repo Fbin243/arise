@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { answeredText, nextQuestion, questionKeyboard, shorthand, startGrill } from "./grill.js";
 import { eventCard } from "./card.js";
 import { markdownToHtml } from "./markdown.js";

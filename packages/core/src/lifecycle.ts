@@ -1,9 +1,22 @@
+import type { StepFacts } from "./step-facts.js";
 import { type Activity, type DisplayStatus, type QuestFacts, deriveStatus, laneOf } from "./derive.js";
 import type { PrSnapshot } from "./ports.js";
 import type { PlanState, PrRow, QuestRow, Store } from "./store.js";
 
-export type Stage =
-  "queued" | "planning" | "implementing" | "verifying" | "reviewing" | "pr_open" | "ci_wait" | "merging" | "done" | "failed";
+export type Stage = string;
+
+export interface NudgeTargets {
+  ci: string;
+  review: string;
+}
+
+export const DEFAULT_NUDGE_TARGETS: NudgeTargets = { ci: "ci-fixer", review: "implementer" };
+
+export interface CostMeta {
+  model?: string;
+  step?: string;
+  sessionId?: string;
+}
 
 export interface NudgeEvent {
   questId: string;
@@ -17,19 +30,22 @@ const RESUME_EVENT: Partial<Record<PlanState, string>> = { answered: "plan_answe
 
 export class Lifecycle {
   private readonly nudgeListeners: ((n: NudgeEvent) => void)[] = [];
-  constructor(private readonly store: Store) {}
+  constructor(
+    private readonly store: Store,
+    private readonly targets: NudgeTargets = DEFAULT_NUDGE_TARGETS,
+  ) {}
 
   onNudge(fn: (n: NudgeEvent) => void): void {
     this.nudgeListeners.push(fn);
   }
 
-  createQuest(repoId: string, prompt: string): string {
+  createQuest(repoId: string, prompt: string, pipeline = "code-quest"): string {
     const id = this.store.id();
     const now = Date.now();
     const title = prompt.split("\n")[0] ?? "";
     this.store.db
-      .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
-      .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, now, now);
+      .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, pipeline, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
+      .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, pipeline, now, now);
     this.event(id, "queued", title);
     return id;
   }
@@ -48,7 +64,8 @@ export class Lifecycle {
 
   setStage(questId: string, stage: Stage): void {
     const sets: Record<string, string | number | null> = { stage };
-    if (stage === "planning" && this.store.mustQuest(questId).plan_state === "none") sets.started_at = Date.now();
+    const q = this.store.mustQuest(questId);
+    if (q.started_at === null || (stage === "planning" && q.plan_state === "none")) sets.started_at = Date.now();
     this.touch(questId, sets);
     this.event(questId, "stage", stage);
   }
@@ -107,6 +124,10 @@ export class Lifecycle {
     this.event(questId, RESUME_EVENT[state] ?? "plan_approved", detail);
   }
 
+  setPlan(questId: string, text: string): void {
+    this.touch(questId, { plan_text: text });
+  }
+
   setSession(questId: string, sessionId: string): void {
     this.touch(questId, { session_id: sessionId });
   }
@@ -154,10 +175,10 @@ export class Lifecycle {
     this.event(questId, "cleared", "quest cleared");
   }
 
-  recordCost(questId: string, agent: string, usd: number, tokens: number): void {
+  recordCost(questId: string, agent: string, usd: number, tokens: number, meta: CostMeta = {}): void {
     this.store.db
-      .prepare("INSERT INTO costs(id, quest_id, agent, usd, tokens, created_at) VALUES (?,?,?,?,?,?)")
-      .run(this.store.id(), questId, agent, usd, tokens, Date.now());
+      .prepare("INSERT INTO costs(id, quest_id, agent, usd, tokens, created_at, model, step, session_id) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(this.store.id(), questId, agent, usd, tokens, Date.now(), meta.model, meta.step, meta.sessionId);
   }
 
   recordVerify(questId: string, ok: boolean, summary: string): void {
@@ -191,10 +212,11 @@ export class Lifecycle {
         Date.now(),
       );
     if (prev?.ci_state !== s.ciState) this.event(questId, "ci", s.ciState);
-    if (s.ciState === "failure") this.nudge(questId, "beru", `CI failed on ${s.headSha}. Fix it and push.`, `ci:${s.headSha}`);
+    if (s.ciState === "failure") this.nudge(questId, this.targets.ci, `CI failed on ${s.headSha}. Fix it and push.`, `ci:${s.headSha}`);
     if (s.changesRequested)
-      this.nudge(questId, "igris", `Changes requested on PR #${s.number}. Address review comments.`, `review:${s.headSha}`);
-    if (s.conflict) this.nudge(questId, "igris", `PR #${s.number} has merge conflicts with base. Resolve.`, `conflict:${s.headSha}`);
+      this.nudge(questId, this.targets.review, `Changes requested on PR #${s.number}. Address review comments.`, `review:${s.headSha}`);
+    if (s.conflict)
+      this.nudge(questId, this.targets.review, `PR #${s.number} has merge conflicts with base. Resolve.`, `conflict:${s.headSha}`);
     if (s.merged) this.markMerged(questId);
   }
 
@@ -218,8 +240,9 @@ export class Lifecycle {
   }
 }
 
-export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
+export function factsOf(q: QuestRow, pr?: PrRow, steps?: StepFacts): QuestFacts {
   return {
+    ...steps,
     terminated: Boolean(q.terminated),
     merged: Boolean(q.merged),
     needsHuman: Boolean(q.needs_human),
@@ -238,11 +261,11 @@ export function factsOf(q: QuestRow, pr?: PrRow): QuestFacts {
   };
 }
 
-export function displayOf(store: Store, questId: string): DisplayStatus {
+export function displayOf(store: Store, questId: string, steps?: StepFacts): DisplayStatus {
   const q = store.mustQuest(questId);
-  return deriveStatus(factsOf(q, store.pr(questId)));
+  return deriveStatus(factsOf(q, store.pr(questId), steps));
 }
 
-export function laneFor(store: Store, questId: string) {
-  return laneOf(displayOf(store, questId));
+export function laneFor(store: Store, questId: string, steps?: StepFacts) {
+  return laneOf(displayOf(store, questId, steps));
 }

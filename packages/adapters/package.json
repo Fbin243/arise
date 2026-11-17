@@ -2,18 +2,16 @@
   "name": "@arise/adapters",
   "version": "0.0.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@arise/core": "workspace:*",
     "@octokit/rest": "^21.0.0",
     "@opencode/client": "2.3.0",
-    "execa": "^9.5.0",
-    "undici": "^8.12.4"
+    "execa": "^9.5.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
   }
 }

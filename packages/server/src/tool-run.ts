@@ -1,0 +1,64 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { resolveRefs, type EnvLookup } from "@arise/adapters";
+import type { Tool } from "@arise/core";
+
+export interface ToolRun {
+  ok: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  stdout: string;
+  stderr: string;
+  argv: string[];
+}
+
+const LIMIT = 20000;
+
+export function fillTemplate(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m);
+}
+
+export async function runTool(
+  t: Tool,
+  vars: Record<string, string>,
+  timeoutMs = 15000,
+  lookup: EnvLookup = (n) => process.env[n],
+): Promise<ToolRun> {
+  const argv = [fillTemplate(t.command, vars), ...t.args.map((a) => fillTemplate(a, vars))];
+  const dir = await mkdtemp(join(tmpdir(), "arise-tool-"));
+  const started = Date.now();
+  let timedOut = false;
+  try {
+    const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...resolveRefs(t.env, lookup) };
+    const proc = Bun.spawn(argv, { cwd: dir, env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, timeoutMs);
+    const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    clearTimeout(timer);
+    return {
+      ok: exitCode === 0 && !timedOut,
+      exitCode: timedOut ? null : exitCode,
+      timedOut,
+      durationMs: Date.now() - started,
+      stdout: stdout.slice(-LIMIT),
+      stderr: stderr.slice(-LIMIT),
+      argv,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      exitCode: null,
+      timedOut,
+      durationMs: Date.now() - started,
+      stdout: "",
+      stderr: e instanceof Error ? e.message : String(e),
+      argv,
+    };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

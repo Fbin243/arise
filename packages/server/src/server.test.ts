@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sign } from "@octokit/webhooks-methods";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +48,7 @@ function setup(opts: FakeOptions = {}, transcript?: TranscriptPort) {
   const app = createApp({
     engine,
     accounts: createAccountsHost(fakeAccounts, new ModelOverrides(join(dir, "models.json")), () => ({
-      bellion: { role: "planner", model: "anthropic/claude-opus-5-5" },
+      planner: { role: "planner", model: "anthropic/claude-opus-5-5" },
     })),
     cdc,
     activity: new ActivityHub(),
@@ -76,7 +76,7 @@ describe("api", () => {
     const { app } = setup();
     const post = (body: unknown) =>
       app.request("/api/models", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    expect((await post({ agent: "bellion", model: "openai/none" })).status).toBe(500);
+    expect((await post({ agent: "planner", model: "openai/none" })).status).toBe(500);
     expect((await post({ agent: "nobody", model: "anthropic/claude-haiku-5-5" })).status).toBe(500);
     expect((await post({ agent: "all", model: "anthropic/claude-haiku-5-5" })).status).toBe(200);
     const view = (await (await app.request("/api/models")).json()) as { settings: { model: string; overridden: boolean }[] };
@@ -104,7 +104,7 @@ describe("api", () => {
     await rt.dispatcher.idle();
     const waiting = (await (await app.request(`/api/quests/${id}`)).json()) as { status: string; planText: string };
     expect(waiting.status).toBe("awaiting_plan");
-    expect(waiting.planText).toContain("bellion done");
+    expect(waiting.planText).toContain("planner done");
     const bad = await app.request(`/api/quests/${id}/answer`, {
       method: "POST",
       headers: { "content-type": "application/json" },

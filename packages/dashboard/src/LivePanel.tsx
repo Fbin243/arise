@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { liveAgent, liveLine, livePanel, liveText, liveTone, sectionTitle } from "./ui";
 
 export interface ActivityLine {
   questId: string;
@@ -36,30 +37,30 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
   const lines = useActivity(questId);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    if (lines.length > 0 || running) end.current?.scrollIntoView({ block: "nearest" });
   }, [lines.length, running]);
   if (lines.length === 0 && !running) return null;
   const agent = lines[lines.length - 1]?.agent ?? "agent";
   return (
     <>
-      <h3 className="section">Live</h3>
-      <div className="live">
-        {lines.length === 0 && <div className="live-empty">Waiting for agent activity...</div>}
+      <h3 className={sectionTitle}>Live</h3>
+      <div className={livePanel}>
+        {lines.length === 0 && <div className="text-faint">Waiting for agent activity...</div>}
         {lines.map((l, i) => (
-          <div key={`${String(l.ts)}-${String(i)}`} className={`live-line live-${l.kind}`}>
-            <span className="live-agent">{l.agent}</span>
-            <span className="live-text">{l.text}</span>
+          <div key={`${String(l.ts)}-${String(i)}`} className={liveLine}>
+            <span className={liveAgent}>{l.agent}</span>
+            <span className={`${liveText} ${liveTone[l.kind]}`}>{l.text}</span>
           </div>
         ))}
         {running && (
-          <div className="live-line live-typing">
-            <span className="live-agent">{agent}</span>
-            <span className="live-text">
+          <div className={`${liveLine} text-muted`}>
+            <span className={liveAgent}>{agent}</span>
+            <span className={`${liveText} italic`}>
               is typing
-              <span className="live-dots">
-                <span>.</span>
-                <span>.</span>
-                <span>.</span>
+              <span>
+                <span className="animate-blink">.</span>
+                <span className="animate-blink [animation-delay:0.2s]">.</span>
+                <span className="animate-blink [animation-delay:0.4s]">.</span>
               </span>
             </span>
           </div>

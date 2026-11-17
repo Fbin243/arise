@@ -1,4 +1,6 @@
 import type { AccountsHost } from "./accounts.js";
+import type { StepKind } from "./engine/context.js";
+import type { WatcherKind } from "./engine/watchers.js";
 import type { ActivityLine, NotifierPort } from "./ports.js";
 
 export type PlanModeFlag = "grill" | "direct";
@@ -24,7 +26,13 @@ export interface PluginLogger {
   warn(message: string): void;
 }
 
+export interface KindHost {
+  registerStep(kind: StepKind): void;
+  registerWatcher(kind: WatcherKind): void;
+}
+
 export interface AriseHost extends HostControl {
+  kinds: KindHost;
   locale: string;
   accounts: AccountsHost;
   env(name: string): string | undefined;

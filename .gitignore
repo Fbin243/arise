@@ -5,3 +5,8 @@ dist
 *.db-shm
 .env
 .DS_Store
+.arise/*
+!.arise/config.yaml
+shadows/
+local/
+*.local.yaml

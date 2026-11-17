@@ -24,12 +24,14 @@ export async function createOpenCodeAccounts(existing?: Host): Promise<AccountsP
     },
     async providers() {
       const res = await host.integration.list();
-      return res.data.map((i): ProviderEntry => ({
-        id: i.id,
-        name: i.name,
-        connected: i.connections.length > 0,
-        methods: methodsOf(i.methods),
-      }));
+      return res.data.map(
+        (i): ProviderEntry => ({
+          id: i.id,
+          name: i.name,
+          connected: i.connections.length > 0,
+          methods: methodsOf(i.methods),
+        }),
+      );
     },
     async connectKey(provider, key) {
       await host.integration.connect.key({ integrationID: provider, key });

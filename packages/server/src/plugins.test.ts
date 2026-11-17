@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +20,7 @@ function fakeHost(env: Record<string, string>): AriseHost {
     stopAll: unused,
     resume: unused,
     locale: "en",
+    kinds: { registerStep: () => undefined, registerWatcher: () => undefined },
     accounts: {
       models: () => Promise.resolve([]),
       providers: () => Promise.resolve([]),

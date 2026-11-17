@@ -18,7 +18,7 @@ export interface FakeOptions {
   verifyResults?: boolean[];
   files?: ChangedFile[];
   rebaseConflict?: boolean;
-  bellionReplies?: string[];
+  plannerReplies?: string[];
   commitCounts?: number[];
   needsInputAgents?: string[];
   throwOnAgent?: string;
@@ -32,7 +32,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
   const needsInput = new Set(opts.needsInputAgents ?? []);
   const worktrees: WorktreeEntry[] = [...(opts.worktrees ?? [])];
   const dirty = new Set<string>(opts.dirty ?? []);
-  const bellionQueue = [...(opts.bellionReplies ?? [])];
+  const plannerQueue = [...(opts.plannerReplies ?? [])];
   const verifyQueue = [...(opts.verifyResults ?? [true])];
   const pr: PrSnapshot = {
     number: 1,
@@ -48,8 +48,8 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     files: opts.files ?? [{ path: "src/a.ts", additions: 5, deletions: 1 }],
   };
   function scripted(agent: string): string {
-    if (agent === "tusk") return opts.reviewVerdict ?? "VERDICT: APPROVE";
-    if (agent === "bellion") return bellionQueue.shift() ?? "PLAN: bellion done";
+    if (agent === "reviewer") return opts.reviewVerdict ?? "VERDICT: APPROVE";
+    if (agent === "planner") return plannerQueue.shift() ?? "PLAN: planner done";
     return `${agent} done`;
   }
   const ports: Ports = {

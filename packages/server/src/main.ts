@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { startDaemon } from "./daemon.js";
 
 const daemon = await startDaemon();

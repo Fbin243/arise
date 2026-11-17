@@ -6,3 +6,4 @@ export * from "./verify-shell.js";
 export * from "./vcs-github.js";
 export * from "./notifier.js";
 export * from "./accounts-opencode.js";
+export * from "./mcp-attach.js";

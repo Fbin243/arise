@@ -1,4 +1,5 @@
 ---
+
 name: research-chatgpt
 description: Research external information through the ChatGPT web interface using chrome-devtools, returning a summary with source links and verbatim quotes.
 ---

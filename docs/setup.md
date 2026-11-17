@@ -2,20 +2,15 @@
 
 ## Install
 
+Requires [Bun](https://bun.sh) 1.4+ and the [OpenCode](https://opencode.ai) CLI.
+
 ```bash
-pnpm install
-pnpm -r build
-cd packages/cli && npm link
+bun install
+bun run build
+cd packages/cli && bun link
 ```
 
-## Machine data
-
-Everything lives in `~/.arise/` (mode 700): `arise.db`, `opencode.db`, `worktrees/`, `STOP`, and `.env` (mode 600).
-
-## Secrets (`~/.arise/.env`)
-
-See `.env.example`. `GITHUB_TOKEN` falls back to `gh auth token`. Models run through the Anthropic login stored in OpenCode (`opencode auth login`); no API key is needed.
-`ARISE_WEBHOOK_SECRET` is generated on first start if missing.
+Packages run from `src`; only the dashboard is built. `bun install` also installs the git pre-commit hook (`simple-git-hooks`).
 
 ## Run
 
@@ -26,37 +21,113 @@ arise quest "add a health endpoint" --repo /path/to/project
 arise status
 ```
 
-Dashboard: http://127.0.0.1:7777 (loopback only).
+Dashboard: http://127.0.0.1:7777 (loopback only; the port follows `ARISE_PORT`).
+
+## Where your data lives
+
+Arise is a generic pipeline platform. The repo ships generic defaults only (`defaults/`: bots, the `code-quest` pipeline, tools, watchers). Everything you define lives outside the arise source tree.
+
+`~/.arise/` (mode 700; override with `ARISE_HOME`):
+
+| Path           | Content                                                                   |
+| -------------- | ------------------------------------------------------------------------- |
+| `config.yaml`  | global config: limits, merge policy, plan mode, notify, plugins           |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API |
+| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt       |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                        |
+| `tools/`       | `<id>.yaml` shell or script tools                                         |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only  |
+| `watchers/`    | `<id>.yaml` step-level waits (CI status, review comments, deploy status)  |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                 |
+| `triggers/`    | pipeline start conditions (webhook, schedule, manual, inbound message)    |
+| `logs/`        | daemon and engine logs                                                    |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below      |
+
+The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/`, `models.json` and the `STOP` file.
+
+### Project overrides
+
+Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/config.yaml`; every key has a default.
+
+### Resolution order
+
+Last wins, by id:
+
+1. `defaults/` in the arise repo (`builtin`)
+2. `~/.arise/` (`user`)
+3. `<project>/.arise/` (`project`)
+
+Built-in entries can be disabled or overridden but not deleted. The dashboard and the API write only to `~/.arise/` or the project's `.arise/`, never into the arise source tree.
+
+## Dashboard
+
+The dashboard is a management console: Quests (Kanban), Pipelines, Bots, Skills, MCP, Tools, Watchers, Sessions, Analytics, Logs, Schedules, Config, Keys and Plugins. Every registry tab reads and writes the same files listed above, with validation and hot reload.
+
+## Importing existing skills
+
+Copy `SKILL.md` folders from another location into `~/.arise/skills/`:
+
+```bash
+arise skills import /path/to/skills --dry-run
+arise skills import /path/to/skills
+```
+
+Every subfolder that contains `SKILL.md` is copied recursively. References to the old arise layout are rewritten during the copy, and every rewrite is printed with its `file:line`, the line before and the line after:
+
+- `.opencode/skills/<id>/…` becomes `~/.arise/skills/<id>/…`
+- `shadows/<name>/skills/…` becomes `~/.arise/skills/…`, other `shadows/<name>/…` paths become `~/.arise/…`
+- `arise inventory` becomes `arise skills`; `--shadow <name>` flags are removed
+
+Lines that still call dropped commands (`arise chronicle`, `arise watch`, …) are listed under `review` and left unchanged. Existing skills are skipped unless `--force` is given; `--dest <dir>` picks another destination.
+
+## Denylist
+
+`~/.arise/denylist.txt` holds one case-insensitive pattern per line (`#` lines are comments): company names, internal hosts, user names. It stays on your machine.
+
+- `bun run denylist` scans every tracked path and file for those patterns and rejects tracked `shadows/`, `local/`, `*.local.yaml` and `.arise/` files other than `.arise/config.yaml`.
+- The pre-commit hook runs the same check on staged content (`bun scripts/denylist.ts --staged`).
+- CI runs it with patterns from the `ARISE_DENYLIST` repository secret (comma or newline separated).
+
+Findings print `file:line` and the pattern number, never the pattern itself. Without a denylist only the path rules apply.
 
 ## Planning with questions
 
-Before igris writes code, bellion plans with you. `plan.mode` in `.arise/config.yaml`:
+Before the implementer writes code, the planner plans with you. `plan.mode` in `config.yaml`:
 
-- `auto` (default): bellion asks only when the task is ambiguous, then proposes a plan.
-- `grill`: bellion always asks at least one round of numbered questions, each with a recommended answer.
+- `auto` (default): asks only when the task is ambiguous, then proposes a plan.
+- `grill`: always asks at least one round of numbered questions, each with a recommended answer.
 - `direct`: no questions and no plan approval.
 
-Override per quest with `arise quest --grill "..."` or `--direct "..."`. While a quest waits, answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation), the dashboard form, or a Telegram reply. Every question comes with lettered options and a recommended one; the dashboard shows them as radio buttons plus a "Type your own answer" field. From the CLI or a Telegram reply use shorthand such as `"1B; 2A; 3: my own text"` (unanswered questions take the recommendation). Review the plan with `arise show <id>`, then `arise approve <id>`, or request changes with `arise feedback <id> "..."`. Limits: `plan.maxQuestionRounds` (5) and `plan.maxRevisionRounds` (3). Time spent waiting does not count toward `limits.maxMinutes`. Quests waiting for you survive daemon restarts.
+Override per quest with `arise quest --grill "..."` or `--direct "..."`. Answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation, shorthand such as `"1B; 2A; 3: my own text"` works too), review with `arise show <id>`, then `arise approve <id>` or `arise feedback <id> "..."`.
 
-## Project config
+## Secrets
 
-Add `.arise/config.yaml` to each project; see `examples/config.yaml`. Every key has a default.
+`GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing.
 
 ## Webhooks
 
-By default the daemon starts a cloudflared quick tunnel and re-registers each repo's GitHub webhook whenever the URL changes. Only `/webhooks/github` is meant for external traffic. Set `ARISE_TUNNEL=off` to rely on the 10-minute reconcile alone.
+By default the daemon starts a cloudflared quick tunnel and re-registers each repo's GitHub webhook whenever the URL changes. Only `/webhooks/github` is meant for external traffic. Set `ARISE_TUNNEL=off` to rely on the periodic reconcile alone.
 
-## GitHub App `arise-bot` (optional, for check runs and a distinct bot identity)
+## Models
 
-1. GitHub → Settings → Developer settings → GitHub Apps → New.
-2. Permissions: Contents RW, Pull requests RW, Issues RW, Commit statuses RW, Checks RW, Deployments R.
-3. Install on the repos arise should manage and put the credentials in `~/.arise/.env`.
+`arise model [--available]`, `arise model <bot|all> <provider/model>`, `arise model reset`. Overrides are stored in `~/.arise/models.json` and apply from the next agent run.
 
-## Telegram
+## Plugins
 
-1. Create a bot with @BotFather and copy the token into `ARISE_TELEGRAM_TOKEN`.
-2. Message the bot once, read your chat id from `https://api.telegram.org/bot<token>/getUpdates`, and set `ARISE_TELEGRAM_CHAT_ID`.
-   The bot only reacts to that chat id.
+Integrations such as Telegram are plugins that talk to the daemon only through the `AriseHost` contract in `@arise/core`. Manage them with `arise plugin list|enable|disable <name>`; settings persist in `~/.arise/config.yaml` under `plugins`. A plugin without a stored setting starts when its required environment variables are present.
+
+Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat.
+
+## MCP server
+
+`packages/mcp` is a stdio MCP server and a thin client of the daemon API, so another agent can start quests, answer questions, approve and stop.
+
+```yaml
+mcp_servers:
+  arise:
+    command: bun
+    args: [/path/to/arise/packages/mcp/src/main.ts]
+```
 
 ## Docker
 
@@ -69,46 +140,3 @@ Mount repositories under `./workspaces` and register them with `arise repo add /
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.
-
-## Telegram control
-
-With `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` set in `~/.arise/.env`, the bot accepts commands only from that chat:
-
-- `/quest [--grill|--direct] [--repo name] <prompt>`, `/status`, `/show <id>`, `/repos`
-- `/approve <id>`, `/reject <id>`, `/retry <id>`, `/stop [id|all]`, `/resume`
-- `/answer <id> <text>`, `/feedback <id> <text>`, `/steer <id> <text>`
-- Replying to any `[id]` message answers questions or requests plan changes.
-
-Each quest gets one progress message that is edited in place as stage changes, agent output, verification, CI and merge events arrive.
-
-## Plugins
-
-Integrations such as Telegram are plugins that talk to the daemon only through the `AriseHost` contract in `@arise/core`. Manage them with `arise plugin list`, `arise plugin enable <name>` and `arise plugin disable <name>`; changes apply live and persist in `~/.arise/config.yaml` under `plugins`. A plugin without a stored setting starts automatically when its required environment variables are present. A failing plugin is logged and skipped without stopping the daemon.
-
-## Live agent activity
-
-The daemon subscribes to the OpenCode service event stream and keeps the last 200 tool calls and agent messages per quest in memory. The dashboard quest panel shows them under "Live" (`GET /api/quests/:id/activity` plus `activity` events on `/api/events`). Plugins receive them through `host.activity()` and `host.onActivity()`; the Telegram plugin appends the latest lines to each quest's progress message.
-
-## Telegram buttons
-
-Grill questions arrive with one row of option buttons per question (`1A 1B 1C 1✍️`, recommended marked with a star). Tapping selects, `✍️` asks you to reply with a custom answer, and "Send answers" submits the shorthand (unselected questions take the recommendation). The per-quest progress message shows the live log in an expandable quote with `◀ ▶` paging and a `logs` button; `/logs <id>` sends the full log as a file.
-
-## Models and providers
-
-- Telegram: `/models` lists usable models, `/model` shows each agent's model with buttons (agent, provider, model), `/model <agent|all> <provider/model>` sets one directly, `/model reset` returns to config. `/login` lists providers; OAuth providers give a sign-in link (paste the code back if asked), API-key providers ask for the key as the next message and the bot deletes it. `/login <provider> <key>` works for any provider. Login only works in a private chat.
-- CLI: `arise model [--available]`, `arise model <agent|all> <provider/model>`, `arise model reset`, `arise login [provider] [--key KEY]`.
-- Dashboard: the Models button opens a panel to change each agent's model and connect providers.
-- Overrides are stored in `~/.arise/models.json`, apply to every repo from the next agent run, and never touch `.arise/config.yaml`.
-
-## MCP server (control arise from another agent)
-
-`packages/mcp` is a stdio MCP server, a thin client of the daemon API (`ARISE_PORT`, default 7777). Any MCP client, such as Hermes Agent, can attach it to start quests, answer planning questions, approve plans and merges, read logs, stop or resume.
-
-```yaml
-mcp_servers:
-  arise:
-    command: node
-    args: [/path/to/arise/packages/mcp/dist/main.js]
-```
-
-Tools: `arise_status`, `arise_repos`, `arise_show`, `arise_logs`, `arise_models`, `arise_worktrees`, `arise_start_quest`, `arise_answer`, `arise_feedback`, `arise_steer`, `arise_approve`, `arise_reject`, `arise_stop`, `arise_retry`, `arise_stop_all`, `arise_resume`, `arise_set_model`. Provider login and secrets are deliberately not exposed. Merge policy, budgets and protected paths stay enforced by the daemon regardless of the caller.

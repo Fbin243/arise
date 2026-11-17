@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { formatDuration, groupByLane, isNaming, stageIndex, timeAgo, toneOf } from "./lanes";
 import type { Quest } from "./api";
 
@@ -51,7 +51,7 @@ describe("presentation helpers", () => {
     expect(stageIndex("queued")).toBe(-1);
     expect(toneOf("verify_fail")).toBe("bad");
     expect(toneOf("quest_cleared")).toBe("ok");
-    expect(toneOf("agent:igris")).toBe("agent");
+    expect(toneOf("agent:implementer")).toBe("agent");
     expect(toneOf("stage")).toBe("plain");
     expect(timeAgo(0, 30_000)).toBe("just now");
     expect(timeAgo(0, 5 * 60_000)).toBe("5m ago");

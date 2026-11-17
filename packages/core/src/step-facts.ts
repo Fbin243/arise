@@ -1,0 +1,22 @@
+export interface StepFacts {
+  approvalWait: boolean;
+  stepsComplete: boolean;
+}
+
+interface StepDef {
+  id: string;
+  kind: string;
+}
+
+interface StepRow {
+  step_id: string;
+  status: string;
+}
+
+export function stepFactsOf(defs: StepDef[], rows: StepRow[]): StepFacts {
+  const status = new Map(rows.map((r) => [r.step_id, r.status]));
+  return {
+    approvalWait: defs.some((d) => d.kind === "approval" && status.get(d.id) === "wait"),
+    stepsComplete: defs.length > 0 && defs.every((d) => status.get(d.id) === "success"),
+  };
+}

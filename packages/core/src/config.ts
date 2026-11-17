@@ -1,23 +1,21 @@
 import { z } from "zod";
 import { parse } from "yaml";
 
-export const AgentSchema = z.object({
-  role: z.string(),
-  model: z.string(),
-  description: z.string().default(""),
-  access: z.enum(["read-only", "worktree-write"]).default("read-only"),
-  step: z.string().optional(),
+export const AgentOverrideSchema = z.object({
+  name: z.string().optional(),
+  role: z.string().optional(),
+  model: z.string().optional(),
+  description: z.string().optional(),
+  access: z.enum(["read-only", "worktree-write"]).optional(),
   system: z.string().optional(),
+  enabled: z.boolean().optional(),
 });
 
+export type AgentOverride = z.infer<typeof AgentOverrideSchema>;
+
 export const ConfigSchema = z.object({
-  agents: z.record(AgentSchema).default({
-    bellion: { role: "planner", model: "anthropic/claude-opus-5-5", description: "", access: "read-only" },
-    jima: { role: "researcher", model: "anthropic/claude-haiku-5-5", description: "", access: "read-only" },
-    igris: { role: "implementer", model: "anthropic/claude-sonnet-5-5", description: "", access: "worktree-write" },
-    tusk: { role: "reviewer", model: "anthropic/claude-opus-5-5", description: "", access: "read-only" },
-    beru: { role: "ci-fixer", model: "anthropic/claude-sonnet-5-5", description: "", access: "worktree-write" },
-  }),
+  pipeline: z.string().default("code-quest"),
+  agents: z.record(AgentOverrideSchema).default({}),
   verify: z
     .object({
       commands: z.array(z.object({ name: z.string(), run: z.string(), serial: z.boolean().default(false) })).default([]),

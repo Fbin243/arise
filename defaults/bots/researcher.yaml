@@ -1,0 +1,7 @@
+id: researcher
+name: Jima
+role: researcher
+model: anthropic/claude-haiku-5-5
+access: read-only
+description: Answers research questions for the planner.
+aliases: [jima]

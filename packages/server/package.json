@@ -2,26 +2,27 @@
   "name": "@arise/server",
   "version": "0.0.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "bin": {
-    "arise-daemon": "dist/main.js"
+    "arise-daemon": "./src/main.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@arise/core": "workspace:*",
     "@arise/adapters": "workspace:*",
-    "@hono/node-server": "^1.13.0",
-    "hono": "^4.6.0",
-    "croner": "^9.0.0",
-    "pino": "^9.5.0",
-    "@octokit/webhooks-methods": "^5.1.0",
-    "@octokit/rest": "^21.0.0",
+    "@arise/core": "workspace:*",
     "@arise/plugin-telegram": "workspace:*",
-    "yaml": "^2.6.0"
+    "@octokit/rest": "^21.0.0",
+    "@octokit/webhooks-methods": "^5.1.0",
+    "croner": "^9.0.0",
+    "hono": "^4.6.0",
+    "pino": "^9.5.0",
+    "yaml": "^2.6.0",
+    "zod": "^3.25.0",
+    "zod-to-json-schema": "^3.25.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
   }
 }

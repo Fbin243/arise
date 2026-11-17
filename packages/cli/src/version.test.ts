@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { cliVersion, parseVersion } from "./version.js";
 
 function readPackageVersion(): string {

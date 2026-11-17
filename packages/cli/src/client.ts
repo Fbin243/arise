@@ -6,14 +6,16 @@ export interface PluginView {
   error?: string;
 }
 
+export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
+
 export interface ClientOptions {
   baseUrl?: string;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchFn;
 }
 
 export class AriseClient {
   private readonly base: string;
-  private readonly f: typeof fetch;
+  private readonly f: FetchFn;
 
   constructor(o: ClientOptions = {}) {
     this.base = o.baseUrl ?? `http://127.0.0.1:${process.env.ARISE_PORT ?? 7777}`;

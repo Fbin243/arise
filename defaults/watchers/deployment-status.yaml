@@ -1,0 +1,6 @@
+id: deployment-status
+kind: vcs.deployment
+description: Fires when the latest deployment of the pull request head succeeds and fails the step when it fails.
+intervalSec: 120
+with:
+  ref: head

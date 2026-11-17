@@ -140,7 +140,8 @@ function questIdsOf(engine: Engine, changes: { entity: string; entity_id: string
     if (c.entity === "quests") ids.add(c.entity_id);
     else if (c.entity === "quest_events") {
       const row = engine.store.db.prepare("SELECT quest_id FROM quest_events WHERE id = ?").get(c.entity_id) as
-        { quest_id: string } | undefined;
+        | { quest_id: string }
+        | undefined;
       if (row !== undefined) ids.add(row.quest_id);
     }
   }
@@ -159,6 +160,10 @@ export function createHost(opts: {
   return {
     ...createControl(opts.engine, opts.stopFile, opts.activity),
     locale: opts.locale,
+    kinds: {
+      registerStep: (kind) => opts.engine.kinds.registerStep(kind),
+      registerWatcher: (kind) => opts.engine.kinds.registerWatcher(kind),
+    },
     accounts: opts.accounts,
     log: opts.log,
     env: (name) => process.env[name],

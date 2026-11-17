@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { formatLiveLine, renderProgress, type LiveState } from "./live.js";
 
 const base: LiveState = { head: "title\nstatus", lines: ["a", "b"], page: 0, working: false, agent: "" };

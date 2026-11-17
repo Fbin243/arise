@@ -3,7 +3,7 @@ import { execa } from "execa";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChangedFile, PrSnapshot, VcsPort } from "@arise/core";
+import type { ChangedFile, DeploymentState, PrSnapshot, VcsPort } from "@arise/core";
 
 export async function resolveGithubToken(): Promise<string> {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
@@ -28,6 +28,22 @@ function statusSignal(state: string): Signal {
   if (state === "success") return "success";
   if (state === "pending") return "pending";
   return "failure";
+}
+
+export function deploymentStateOf(state: string | undefined): DeploymentState["state"] {
+  switch (state) {
+    case undefined:
+      return "none";
+    case "success":
+      return "success";
+    case "failure":
+    case "error":
+      return "failure";
+    case "inactive":
+      return "inactive";
+    default:
+      return "pending";
+  }
 }
 
 function summarizeSignals(signals: Signal[]): "none" | Signal {
@@ -119,6 +135,20 @@ export function createGithubVcs(
     async setCheck(repoPath, sha, name, state, summary) {
       const s = await slugOf(repoPath);
       await octokit.repos.createCommitStatus({ ...s, sha, state, context: name, description: summary.slice(0, 140) });
+    },
+    async deployment(repoPath, ref, environment): Promise<DeploymentState> {
+      const s = await slugOf(repoPath);
+      const list = await octokit.repos.listDeployments({ ...s, ref, per_page: 1, ...(environment ? { environment } : {}) });
+      const dep = list.data[0];
+      if (dep === undefined) return { environment: environment ?? "", state: "none", description: "no deployment", url: "" };
+      const statuses = await octokit.repos.listDeploymentStatuses({ ...s, deployment_id: dep.id, per_page: 1 });
+      const st = statuses.data[0];
+      return {
+        environment: dep.environment,
+        state: deploymentStateOf(st?.state),
+        description: st?.description ?? "",
+        url: st?.environment_url ?? st?.target_url ?? "",
+      };
     },
     async openRevertPr(repoPath, number, reason) {
       const s = await slugOf(repoPath);

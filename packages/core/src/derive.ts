@@ -5,6 +5,8 @@ export interface QuestFacts {
   merged: boolean;
   needsHuman: boolean;
   planWait?: "answers" | "approval";
+  approvalWait?: boolean;
+  stepsComplete?: boolean;
   activity: Activity;
   pr?: {
     draft: boolean;
@@ -22,6 +24,7 @@ export type DisplayStatus =
   | "needs_input"
   | "awaiting_answers"
   | "awaiting_plan"
+  | "awaiting_approval"
   | "ci_failed"
   | "changes_requested"
   | "merge_conflict"
@@ -38,8 +41,10 @@ export type Lane = "working" | "needs_you" | "in_review" | "ready_to_merge" | "c
 export function deriveStatus(f: QuestFacts): DisplayStatus {
   if (f.merged) return "cleared";
   if (f.terminated) return "terminated";
+  if (f.stepsComplete) return "cleared";
   if (f.planWait === "answers") return "awaiting_answers";
   if (f.planWait === "approval") return "awaiting_plan";
+  if (f.approvalWait) return "awaiting_approval";
   if (f.needsHuman || f.activity === "waiting_input" || f.activity === "blocked") return "needs_input";
   const pr = f.pr;
   if (pr) {
@@ -63,6 +68,7 @@ export function laneOf(s: DisplayStatus): Lane {
     case "needs_input":
     case "awaiting_answers":
     case "awaiting_plan":
+    case "awaiting_approval":
       return "needs_you";
     case "mergeable":
       return "ready_to_merge";

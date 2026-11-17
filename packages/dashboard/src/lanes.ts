@@ -59,7 +59,7 @@ export function timeAgo(ms: number, now: number): string {
   return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-export function stageClass(index: number, current: number): string {
-  if (index < current) return "step done";
-  return index === current ? "step current" : "step";
+export function stageState(index: number, current: number): "done" | "current" | "todo" {
+  if (index < current) return "done";
+  return index === current ? "current" : "todo";
 }

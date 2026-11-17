@@ -9,6 +9,12 @@ import type { PluginManager } from "./plugins.js";
 import type { AccountsHost, TranscriptPort } from "@arise/core";
 import { mountAccounts } from "./accounts-routes.js";
 import { handleWebhook, type WebhookDeps } from "./webhooks.js";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { FileLog } from "./logger.js";
+import { HttpError } from "./registry-store.js";
+import { mountOps } from "./routes-ops.js";
+import { mountRegistries } from "./routes-registry.js";
+import type { Scheduler } from "./scheduler.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => ({}));
@@ -37,6 +43,9 @@ export interface HttpDeps {
   webhook?: WebhookDeps;
   staticHandler?: (path: string) => Promise<Response | null>;
   onRepoAdded?: (path: string) => Promise<void>;
+  log?: FileLog;
+  scheduler?: Scheduler;
+  onRegistryChange?: () => void;
 }
 
 function mountEvents(api: Hono, d: HttpDeps): void {
@@ -126,7 +135,7 @@ export function createApp(d: HttpDeps): Hono {
       c.header("access-control-allow-origin", origin);
       c.header("vary", "origin");
       c.header("access-control-allow-headers", "content-type");
-      c.header("access-control-allow-methods", "GET,POST,OPTIONS");
+      c.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
     }
     if (c.req.method === "OPTIONS") return c.body(null, 204);
     return next();
@@ -149,7 +158,8 @@ export function createApp(d: HttpDeps): Hono {
     if (prompt === "") return c.json({ error: "prompt required" }, 400);
     const mode = field(body, "planMode");
     const planMode = mode === "grill" || mode === "direct" || mode === "auto" ? mode : undefined;
-    const id = await d.engine.quest(repo, prompt, planMode);
+    const pipeline = field(body, "pipeline");
+    const id = await d.engine.quest(repo, prompt, planMode, pipeline === "" ? undefined : pipeline);
     return c.json({ id });
   });
   api.get("/quests/:id", (c) => {
@@ -210,10 +220,18 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ ok: true });
   });
   mountEvents(api, d);
+  mountRegistries(api, { engine: d.engine, onChange: d.onRegistryChange });
+  mountOps(api, { engine: d.engine, log: d.log, scheduler: d.scheduler, onChange: d.onRegistryChange });
 
   app.route("/api", api);
 
-  app.onError((e, c) => c.json({ error: e.message }, 500));
+  app.onError((e, c) => {
+    if (e instanceof HttpError) {
+      const body = e.problems.length > 0 ? { error: e.message, problems: e.problems } : { error: e.message };
+      return c.json(body, e.status as ContentfulStatusCode);
+    }
+    return c.json({ error: e.message }, 500);
+  });
 
   app.get("*", async (c) => {
     if (!d.staticHandler) return c.text("arise daemon", 200);

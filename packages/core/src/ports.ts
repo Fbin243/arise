@@ -4,6 +4,39 @@ export interface ChangedFile {
   deletions: number;
 }
 
+export interface BoundSkill {
+  id: string;
+  description: string;
+  body: string;
+  path: string;
+}
+
+export interface BoundTool {
+  id: string;
+  description: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+export interface BoundMcp {
+  id: string;
+  description: string;
+  command?: string;
+  args: string[];
+  url?: string;
+  env: Record<string, string>;
+  headers: Record<string, string>;
+}
+
+export interface AgentBinding {
+  system: string;
+  access: "read-only" | "worktree-write";
+  skills: BoundSkill[];
+  tools: BoundTool[];
+  mcps: BoundMcp[];
+}
+
 export interface AgentRunArgs {
   questId: string;
   directory: string;
@@ -11,6 +44,8 @@ export interface AgentRunArgs {
   model: string;
   prompt: string;
   sessionId?: string;
+  step?: string;
+  binding: AgentBinding;
 }
 
 export interface AgentRunResult {
@@ -19,6 +54,7 @@ export interface AgentRunResult {
   costUsd: number;
   tokens: number;
   needsInput?: boolean;
+  model?: string;
 }
 
 export interface ActivityLine {
@@ -97,6 +133,13 @@ export interface PrSnapshot {
   files: ChangedFile[];
 }
 
+export interface DeploymentState {
+  environment: string;
+  state: "pending" | "success" | "failure" | "inactive" | "none";
+  description: string;
+  url: string;
+}
+
 export interface VcsPort {
   openPr(a: { repoPath: string; branch: string; base: string; title: string; body: string }): Promise<{ number: number; url: string }>;
   getPr(repoPath: string, number: number): Promise<PrSnapshot>;
@@ -104,6 +147,7 @@ export interface VcsPort {
   comment(repoPath: string, number: number, body: string): Promise<void>;
   setCheck(repoPath: string, sha: string, name: string, state: "success" | "failure" | "pending", summary: string): Promise<void>;
   openRevertPr(repoPath: string, number: number, reason: string): Promise<{ number: number; url: string }>;
+  deployment?(repoPath: string, ref: string, environment: string | undefined): Promise<DeploymentState>;
 }
 
 export interface VerifyResult {

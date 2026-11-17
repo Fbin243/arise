@@ -1,0 +1,7 @@
+id: review-comments
+kind: vcs.review
+description: Nudges the implementer when reviewers request changes or the pull request conflicts with base.
+intervalSec: 60
+with:
+  target: implementer
+  block: false

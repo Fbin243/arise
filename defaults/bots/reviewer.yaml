@@ -1,0 +1,7 @@
+id: reviewer
+name: Tusk
+role: reviewer
+model: anthropic/claude-opus-5-5
+access: read-only
+description: Reviews the diff and replies with a verdict.
+aliases: [tusk]

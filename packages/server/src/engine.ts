@@ -1,15 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { parse } from "yaml";
 import {
+  ConfigSchema,
   Dispatcher,
+  KindRegistry,
   Lifecycle,
   Pipeline,
   Store,
+  type StepFacts,
   displayOf,
   laneFor,
-  parseConfig,
+  stepFactsOf,
+  loadRegistries,
   parseQuestions,
   planWorktreeSwitch,
+  standardLayers,
   type AriseConfig,
   type Ports,
   type QuestRow,
@@ -30,18 +36,47 @@ export interface EngineOptions {
   dbPath: string;
   ports: Ports;
   stopFile: string;
+  home?: string;
   namer?: (prompt: string) => Promise<string | null>;
 }
 
-export function loadRepoConfig(path: string): AriseConfig {
-  const file = join(path, ".arise", "config.yaml");
-  return parseConfig(existsSync(file) ? readFileSync(file, "utf8") : "");
+function isPlain(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function deepMerge(base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(over)) {
+    const prev = out[k];
+    out[k] = isPlain(prev) && isPlain(v) ? deepMerge(prev, v) : v;
+  }
+  return out;
+}
+
+export function readYamlFile(file: string): Record<string, unknown> {
+  if (!existsSync(file)) return {};
+  const doc: unknown = parse(readFileSync(file, "utf8"));
+  return isPlain(doc) ? doc : {};
+}
+
+export function userConfigPath(home: string): string {
+  return join(home, "config.yaml");
+}
+
+export function projectConfigPath(repoPath: string): string {
+  return join(repoPath, ".arise", "config.yaml");
+}
+
+export function loadRepoConfig(path: string, home?: string): AriseConfig {
+  const user = home === undefined ? {} : readYamlFile(userConfigPath(home));
+  return ConfigSchema.parse(deepMerge(user, readYamlFile(projectConfigPath(path))));
 }
 
 export class Engine {
   readonly store: Store;
   readonly life: Lifecycle;
   readonly repos = new Map<string, RepoRuntime>();
+  readonly kinds = new KindRegistry();
 
   constructor(private readonly o: EngineOptions) {
     this.store = new Store(o.dbPath);
@@ -52,10 +87,39 @@ export class Engine {
     return this.o.ports;
   }
 
+  get home(): string | null {
+    return this.o.home ?? null;
+  }
+
+  loadFor(path: string): { config: AriseConfig; registries: ReturnType<typeof loadRegistries> } {
+    const config = loadRepoConfig(path, this.o.home);
+    return { config, registries: loadRegistries(standardLayers(this.o.home ?? null, path), config.agents) };
+  }
+
+  reloadRepo(rt: RepoRuntime): void {
+    const { config, registries } = this.loadFor(rt.path);
+    rt.config = config;
+    rt.pipeline.reload(config, registries);
+  }
+
+  reloadAll(): string[] {
+    const problems: string[] = [];
+    for (const rt of this.repos.values()) {
+      try {
+        this.reloadRepo(rt);
+      } catch (e) {
+        problems.push(`${rt.name}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    return problems;
+  }
+
   registerRepo(path: string): RepoRuntime {
-    const config = loadRepoConfig(path);
+    const { config, registries } = this.loadFor(path);
     const id = this.store.addRepo(path, basename(path));
     const pipeline = new Pipeline({
+      registries,
+      kinds: this.kinds,
       store: this.store,
       life: this.life,
       ports: this.o.ports,
@@ -95,9 +159,11 @@ export class Engine {
     return [...this.repos.values()].find((r) => r.path === path);
   }
 
-  async quest(repoRef: string, prompt: string, planMode?: "grill" | "direct" | "auto"): Promise<string> {
+  async quest(repoRef: string, prompt: string, planMode?: "grill" | "direct" | "auto", pipelineId?: string): Promise<string> {
     const rt = this.repoByRef(repoRef);
-    const id = this.life.createQuest(rt.id, prompt);
+    const pipeline = pipelineId ?? rt.config.pipeline;
+    if (!rt.pipeline.registries.pipelines.get(pipeline)?.enabled) throw new Error(`unknown or disabled pipeline ${pipeline}`);
+    const id = this.life.createQuest(rt.id, prompt, pipeline);
     if (planMode !== undefined) this.life.setPlanMode(id, planMode);
     if (this.o.namer) {
       const slug = await this.o.namer(prompt).catch(() => null);
@@ -110,7 +176,7 @@ export class Engine {
   async approve(questId: string): Promise<void> {
     const rt = this.runtimeOf(questId);
     if (this.store.mustQuest(questId).plan_state === "approval") rt.dispatcher.approvePlan(questId);
-    else if (this.store.pr(questId) === undefined) {
+    else if (this.store.pr(questId) === undefined && !rt.pipeline.awaitingApproval(questId)) {
       throw new Error("nothing to approve: the plan is not awaiting approval and there is no PR; reply with guidance or retry");
     } else await rt.pipeline.approveMerge(questId);
   }
@@ -199,7 +265,7 @@ export class Engine {
       this.resume(questId, text);
       return;
     }
-    this.life.nudge(questId, "igris", text, `steer:${Date.now()}`);
+    this.life.nudge(questId, rt.pipeline.steerTarget(questId), text, `steer:${Date.now()}`);
     if (this.store.pr(questId)) await rt.pipeline.advance(questId);
   }
 
@@ -225,7 +291,13 @@ export class Engine {
     return hit.map((q) => q.id);
   }
 
+  stepFacts(q: QuestRow): StepFacts {
+    const def = this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
+    return stepFactsOf(def?.steps ?? [], this.store.steps(q.id));
+  }
+
   view(q: QuestRow) {
+    const facts = this.stepFacts(q);
     return {
       id: q.id,
       repoId: q.repo_id,
@@ -235,8 +307,8 @@ export class Engine {
       slug: q.slug,
       stage: q.stage,
       activity: q.activity,
-      status: displayOf(this.store, q.id),
-      lane: laneFor(this.store, q.id),
+      status: displayOf(this.store, q.id, facts),
+      lane: laneFor(this.store, q.id, facts),
       needsHumanReason: q.needs_human_reason,
       planState: q.plan_state,
       planText: q.plan_text,
@@ -270,10 +342,45 @@ export class Engine {
       ...this.view(q),
       prompt: q.prompt,
       sessionId: q.session_id,
+      pipeline: q.pipeline,
       events: this.store.events(questId),
       costs,
       verify,
+      steps: this.steps(questId),
     };
+  }
+
+  steps(questId: string) {
+    const q = this.store.mustQuest(questId);
+    const def = this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
+    const rows = new Map(this.store.steps(questId).map((r) => [r.step_id, r]));
+    const known = (def?.steps ?? []).map((s) => {
+      const r = rows.get(s.id);
+      rows.delete(s.id);
+      return {
+        id: s.id,
+        kind: s.kind,
+        stage: s.stage ?? s.id,
+        bot: s.bot ?? null,
+        needs: s.needs,
+        status: r?.status ?? "pending",
+        attempts: r?.attempts ?? 0,
+        detail: r?.detail ?? null,
+        updatedAt: r?.updated_at ?? null,
+      };
+    });
+    const orphans = [...rows.values()].map((r) => ({
+      id: r.step_id,
+      kind: null,
+      stage: r.step_id,
+      bot: null,
+      needs: [],
+      status: r.status,
+      attempts: r.attempts,
+      detail: r.detail,
+      updatedAt: r.updated_at,
+    }));
+    return [...known, ...orphans];
   }
 
   close(): void {

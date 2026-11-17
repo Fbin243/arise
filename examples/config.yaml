@@ -1,12 +1,9 @@
+pipeline: code-quest
 agents:
-  bellion:
-    role: planner
+  planner:
     model: anthropic/claude-opus-5-5
-    access: read-only
-  igris:
-    role: implementer
+  implementer:
     model: anthropic/claude-sonnet-5-5
-    access: worktree-write
 plan:
   mode: auto
   maxQuestionRounds: 5
@@ -14,11 +11,11 @@ plan:
 verify:
   commands:
     - name: lint
-      run: pnpm lint
+      run: bun run lint
     - name: typecheck
-      run: pnpm exec tsc --noEmit
+      run: bun run typecheck
     - name: test
-      run: pnpm test
+      run: bun test
       serial: true
 merge:
   auto: true

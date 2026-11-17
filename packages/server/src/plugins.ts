@@ -44,7 +44,9 @@ export class PluginManager {
   private persist(name: string, enabled: boolean): void {
     const settings = this.settings();
     settings[name] = { ...settings[name], enabled };
-    writeFileSync(this.configPath, stringify({ plugins: settings }));
+    const doc: unknown = existsSync(this.configPath) ? parse(readFileSync(this.configPath, "utf8")) : {};
+    const base = typeof doc === "object" && doc !== null && !Array.isArray(doc) ? doc : {};
+    writeFileSync(this.configPath, stringify({ ...base, plugins: settings }));
   }
 
   private find(name: string): Plugin {
