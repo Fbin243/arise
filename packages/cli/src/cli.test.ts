@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AriseClient, formatQuestLine } from "./client.js";
+import { AriseClient, formatQuestLine, formatWorktree } from "./client.js";
 
 describe("client", () => {
   it("posts quests as json", async () => {
@@ -42,5 +42,54 @@ describe("client", () => {
     expect(line).toContain("Penalty zone");
     expect(line).toContain("PR#3");
     expect(line).toContain("(why)");
+  });
+
+  it("lists worktrees", async () => {
+    let url = "";
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: (async (u: string) => {
+        url = u;
+        return new Response(JSON.stringify([{ dir: "/w/a", branch: "arise/a", head: "1", current: true, usedBy: null }]), { status: 200 });
+      }) as never,
+    });
+    const list = await c.worktrees("q1");
+    expect(url).toBe("http://x/api/quests/q1/worktrees");
+    expect(formatWorktree(list[0] ?? { dir: "", branch: null, head: "", current: false, usedBy: null })).toBe("* arise/a  /w/a");
+  });
+
+  it("formats used and detached worktrees", () => {
+    expect(formatWorktree({ dir: "/w/b", branch: null, head: "1", current: false, usedBy: "12345678-x" })).toBe(
+      "  detached  /w/b  (used by 12345678)",
+    );
+  });
+
+  it("switches worktrees and sends the confirm flag", async () => {
+    let seen: { url: string; body: string } | undefined;
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        seen = { url, body: init.body as string };
+        return new Response(JSON.stringify({ ok: true, worktree: "/w/a", branch: "arise/a" }), { status: 200 });
+      }) as never,
+    });
+    expect(await c.switchWorktree("q1", "a", true)).toEqual({ needsConfirm: false, worktree: "/w/a", branch: "arise/a" });
+    expect(seen).toEqual({ url: "http://x/api/quests/q1/worktree", body: JSON.stringify({ target: "a", confirm: true }) });
+  });
+
+  it("treats a 409 as a value, not an error", async () => {
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: async () => new Response(JSON.stringify({ needsConfirm: true, reasons: ["dirty"] }), { status: 409 }),
+    });
+    expect(await c.switchWorktree("q1", "a", false)).toEqual({ needsConfirm: true, reasons: ["dirty"] });
+  });
+
+  it("throws the refusal message on 422", async () => {
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: async () => new Response(JSON.stringify({ error: "target is the base branch main" }), { status: 422 }),
+    });
+    await expect(c.switchWorktree("q1", "a", true)).rejects.toThrow("base branch");
   });
 });

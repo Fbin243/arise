@@ -61,6 +61,12 @@ export class Lifecycle {
     this.touch(questId, { worktree, ...(sessionId ? { session_id: sessionId } : {}) });
   }
 
+  switchWorktree(questId: string, worktree: string, branch: string): void {
+    const q = this.store.mustQuest(questId);
+    this.touch(questId, { worktree, branch, session_id: null, plan_session_id: null });
+    this.event(questId, "worktree_switched", `${q.worktree ?? "none"} -> ${worktree}`);
+  }
+
   setPlanSession(questId: string, sessionId: string): void {
     this.touch(questId, { plan_session_id: sessionId });
   }

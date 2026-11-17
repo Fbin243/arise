@@ -15,6 +15,8 @@ function fakeHost(env: Record<string, string>): AriseHost {
     repos: unused,
     act: unused,
     say: unused,
+    worktrees: unused,
+    switchWorktree: () => Promise.resolve({ text: "", needsConfirm: false }),
     stopAll: unused,
     resume: unused,
     locale: "en",

@@ -1,7 +1,7 @@
 import type { NotifyEvent } from "./ports.js";
 
 const VI: Record<NotifyEvent["kind"], string> = {
-  needs_human: "Cần bạn xử lý (penalty zone)",
+  needs_human: "Cần bạn xử lý (penalty zone). Trả lời tin nhắn này để tiếp tục",
   pr_opened: "Đã mở PR",
   cleared: "Quest cleared",
   failed: "Quest thất bại",
@@ -12,7 +12,7 @@ const VI: Record<NotifyEvent["kind"], string> = {
 };
 
 const EN: Record<NotifyEvent["kind"], string> = {
-  needs_human: "Needs you (penalty zone)",
+  needs_human: "Needs you (penalty zone). Reply to this message to resume",
   pr_opened: "PR opened",
   cleared: "Quest cleared",
   failed: "Quest failed",

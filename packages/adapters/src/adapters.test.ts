@@ -41,6 +41,16 @@ describe("git workspace", () => {
     expect((await ws.headSha(dir)).length).toBe(40);
   });
 
+  it("counts commits ahead of base", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const dir = await ws.create(repo, "arise/ahead", "main");
+    expect(await ws.commitsAhead(dir, "main")).toBe(0);
+    writeFileSync(join(dir, "c.txt"), "three\n");
+    await ws.commitAll(dir, "add c");
+    expect(await ws.commitsAhead(dir, "main")).toBe(1);
+  });
+
   it("refuses to remove dirty worktrees", async () => {
     const { root, repo } = await initRepo();
     const ws = createGitWorkspace(join(root, "wt"));
@@ -64,6 +74,44 @@ describe("git workspace", () => {
     expect(r).toEqual({ ok: false, conflict: true });
     const status = await execa("git", ["status", "--porcelain"], { cwd: dir });
     expect(status.stdout).toBe("");
+  });
+});
+
+describe("git workspace worktree listing", () => {
+  it("lists only worktrees under the managed root with plain branch names", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const a = await ws.create(repo, "arise/one", "main");
+    const b = await ws.create(repo, "arise/two", "main");
+    const outside = join(root, "elsewhere");
+    await execa("git", ["worktree", "add", "-b", "other", outside], { cwd: repo });
+    const list = await ws.list(repo);
+    expect(list.map((w) => w.dir).sort()).toEqual([a, b].sort());
+    expect(list.find((w) => w.dir === a)).toMatchObject({ branch: "arise/one" });
+    expect(list.find((w) => w.dir === b)?.head).toHaveLength(40);
+  });
+
+  it("returns an empty list when no managed worktree exists", async () => {
+    const { root, repo } = await initRepo();
+    expect(await createGitWorkspace(join(root, "wt")).list(repo)).toEqual([]);
+  });
+
+  it("reports detached worktrees with a null branch", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const dir = await ws.create(repo, "arise/det", "main");
+    await execa("git", ["checkout", "--detach"], { cwd: dir });
+    expect((await ws.list(repo)).find((w) => w.dir === dir)?.branch).toBeNull();
+  });
+
+  it("detects dirty worktrees", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const clean = await ws.create(repo, "arise/clean", "main");
+    const dirty = await ws.create(repo, "arise/dirty2", "main");
+    writeFileSync(join(dirty, "x.txt"), "x");
+    expect(await ws.isDirty(clean)).toBe(false);
+    expect(await ws.isDirty(dirty)).toBe(true);
   });
 });
 

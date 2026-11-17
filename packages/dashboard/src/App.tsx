@@ -76,6 +76,7 @@ function useNow(): number {
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
+  const [guidance, setGuidance] = useState("");
   const now = useNow();
   const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
   const act = useMutation({
@@ -89,7 +90,17 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       void qc.invalidateQueries();
     },
   });
+  const resume = useMutation({
+    mutationFn: (t: string) => api.resumeQuest(id, t),
+    onSuccess: () => {
+      setGuidance("");
+      void qc.invalidateQueries();
+    },
+  });
   if (!data) return <aside className="detail">Loading…</aside>;
+  const blocked = data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval";
+  const needsGuidance = blocked && !data.pr;
+  const canApprove = data.lane === "needs_you" && (data.pr !== null || data.planState === "approval");
   return (
     <aside className="detail">
       <header>
@@ -109,14 +120,12 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       </p>
       {data.needsHumanReason && <p className="reason">{data.needsHumanReason}</p>}
       <div className="actions">
-        {data.lane === "needs_you" && data.planState !== "asking" && (
+        {canApprove && (
           <button className="primary" onClick={() => act.mutate("approve")}>
             {data.planState === "approval" ? "Approve plan" : "Approve"}
           </button>
         )}
-        {data.lane === "needs_you" && data.planState !== "asking" && data.planState !== "approval" && (
-          <button onClick={() => act.mutate("retry")}>Re-arise</button>
-        )}
+        {blocked && <button onClick={() => act.mutate("retry")}>Re-arise</button>}
         <button className="danger" onClick={() => act.mutate("reject")}>
           Reject
         </button>
@@ -130,6 +139,21 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {data.worktree && <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>}
       </div>
+      {needsGuidance && (
+        <form
+          className="guidance"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            if (guidance.trim()) resume.mutate(guidance);
+          }}
+        >
+          <textarea value={guidance} onChange={(e) => setGuidance(e.target.value)} placeholder="Guidance for the agent…" rows={3} />
+          <button type="submit" className="primary" disabled={resume.isPending}>
+            Resume
+          </button>
+          {resume.error && <span className="reason">{resume.error.message}</span>}
+        </form>
+      )}
       <LivePanel key={data.id} questId={data.id} running={data.activity === "active"} />
       <PlanPanel data={data} />
       <Costs data={data} />

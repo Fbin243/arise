@@ -65,8 +65,13 @@ export class Pipeline {
     life.recordCost(questId, name, res.costUsd, res.tokens);
     life.event(questId, `agent:${name}`, res.text);
     life.setActivity(questId, res.needsInput ? "waiting_input" : "idle");
-    if (res.needsInput) life.needsHuman(questId, `${name} needs input`);
+    if (res.needsInput) await this.block(questId, `${name} needs input`);
     return res.text;
+  }
+
+  private async block(questId: string, reason: string): Promise<void> {
+    this.d.life.needsHuman(questId, reason);
+    await this.d.ports.notifier.notify({ questId, kind: "needs_human", text: reason, actions: ["retry", "stop"] }).catch(() => undefined);
   }
 
   async run(questId: string): Promise<void> {
@@ -81,72 +86,114 @@ export class Pipeline {
 
       const plan = approved ? required(q.plan_text, "plan") : await this.planPhase(questId);
       if (plan === null) return;
-      if (this.bail(questId)) return;
+      if (await this.bail(questId)) return;
 
+      const implemented = await this.implement(questId, dir, plan, q.title);
+      if (!implemented) return;
+      await this.ship(questId, dir, plan);
+    } catch (e) {
+      await this.block(questId, `error: ${(e as Error).message}`);
+    }
+  }
+
+  async resume(questId: string, text: string): Promise<void> {
+    const { store, life, ports } = this.d;
+    try {
+      life.resolveHuman(questId);
+      life.event(questId, "user_guidance", text);
+      const q = store.mustQuest(questId);
+      const dir = required(q.worktree, "worktree");
+      const plan = q.plan_text ?? q.prompt;
       life.setStage(questId, "implementing");
-      await this.agent(questId, "igris", `Implement this plan in the worktree.\n\n${plan}`);
+      const prompt =
+        q.session_id === null ? `Implement this plan in the worktree.\n\n${plan}\n\nUser guidance: ${text}` : `User guidance: ${text}`;
+      await this.agent(questId, "igris", prompt);
       await ports.workspace.commitAll(dir, `quest: ${q.title}`);
-      if (this.bail(questId)) return;
+      if (await this.bail(questId)) return;
+      await this.ship(questId, dir, plan);
+    } catch (e) {
+      await this.block(questId, `error: ${(e as Error).message}`);
+    }
+  }
 
-      const ok = await this.verifyLoop(questId, dir);
-      if (!ok) return;
+  private async implement(questId: string, dir: string, plan: string, title: string): Promise<boolean> {
+    const { life, ports } = this.d;
+    life.setStage(questId, "implementing");
+    await this.agent(questId, "igris", `Implement this plan in the worktree.\n\n${plan}`);
+    await ports.workspace.commitAll(dir, `quest: ${title}`);
+    return !(await this.bail(questId));
+  }
 
-      life.setStage(questId, "reviewing");
-      for (;;) {
-        const diff = await ports.workspace.diffText(dir, config.merge.baseBranch);
-        const verdict = await this.agent(
-          questId,
-          "tusk",
-          `Review this diff. Reply "VERDICT: APPROVE" or "VERDICT: CHANGES" with reasons.\n\n${diff}`,
-        );
-        if (/VERDICT:\s*APPROVE/i.test(verdict)) break;
-        const loops = life.bumpFixLoop(questId);
-        if (loops > config.limits.maxFixLoops) {
-          life.needsHuman(questId, "review loop limit exceeded");
-          return;
-        }
-        await this.agent(questId, "igris", `Address review feedback:\n${verdict}`);
-        await ports.workspace.commitAll(dir, `quest: address review`);
-        if (this.bail(questId)) return;
-      }
-      life.event(questId, "review_approved", "tusk approved");
+  private async ship(questId: string, dir: string, plan: string): Promise<void> {
+    const { store, life, ports, config } = this.d;
+    const repo = store.mustRepo(store.mustQuest(questId).repo_id);
+    const ok = await this.verifyLoop(questId, dir);
+    if (!ok) return;
 
-      const rb = await ports.workspace.rebase(dir, config.merge.baseBranch);
-      if (!rb.ok) {
-        life.needsHuman(questId, "rebase conflict");
+    life.setStage(questId, "reviewing");
+    for (;;) {
+      const diff = await ports.workspace.diffText(dir, config.merge.baseBranch);
+      const verdict = await this.agent(
+        questId,
+        "tusk",
+        `Review this diff. Reply "VERDICT: APPROVE" or "VERDICT: CHANGES" with reasons.\n\n${diff}`,
+      );
+      if (await this.bail(questId)) return;
+      if (/VERDICT:\s*APPROVE/i.test(verdict)) break;
+      const loops = life.bumpFixLoop(questId);
+      if (loops > config.limits.maxFixLoops) {
+        await this.block(questId, "review loop limit exceeded");
         return;
       }
-      await ports.workspace.push(dir, required(store.mustQuest(questId).branch, "branch"));
-      life.markPushed(questId);
-      const fresh = store.mustQuest(questId);
-      const pr = await ports.vcs.openPr({
-        repoPath: repo.path,
-        branch: required(fresh.branch, "branch"),
-        base: config.merge.baseBranch,
-        title: fresh.title,
-        body: `Quest ${questId}\n\n${plan.slice(0, 60000)}`,
-      });
-      const sha = await ports.workspace.headSha(dir);
-      await ports.vcs.setCheck(repo.path, sha, "arise/review", "success", "tusk approved");
-      life.recordPr(questId, {
-        number: pr.number,
-        url: pr.url,
-        draft: false,
-        ciState: "pending",
-        changesRequested: false,
-        conflict: false,
-        approved: true,
-        reviewPending: false,
-        headSha: sha,
-        merged: false,
-        files: [],
-      });
-      life.setStage(questId, "ci_wait");
-      await ports.notifier.notify({ questId, kind: "pr_opened", text: pr.url });
-      await this.advance(questId);
-    } catch (e) {
-      life.needsHuman(questId, `error: ${(e as Error).message}`);
+      await this.agent(questId, "igris", `Address review feedback:\n${verdict}`);
+      await ports.workspace.commitAll(dir, `quest: address review`);
+      if (await this.bail(questId)) return;
     }
+    life.event(questId, "review_approved", "tusk approved");
+
+    const rb = await ports.workspace.rebase(dir, config.merge.baseBranch);
+    if (!rb.ok) {
+      await this.block(questId, "rebase conflict");
+      return;
+    }
+    const branch = required(store.mustQuest(questId).branch, "branch");
+    await ports.workspace.push(dir, branch);
+    life.markPushed(questId);
+    const ahead = await ports.workspace.commitsAhead(dir, config.merge.baseBranch);
+    if (ahead === 0) {
+      await this.block(questId, `no changes produced on ${branch}; reply with guidance or /retry`);
+      return;
+    }
+    if (store.pr(questId)) {
+      await this.advance(questId);
+      return;
+    }
+    const fresh = store.mustQuest(questId);
+    const pr = await ports.vcs.openPr({
+      repoPath: repo.path,
+      branch,
+      base: config.merge.baseBranch,
+      title: fresh.title,
+      body: `Quest ${questId}\n\n${plan.slice(0, 60000)}`,
+    });
+    const sha = await ports.workspace.headSha(dir);
+    await ports.vcs.setCheck(repo.path, sha, "arise/review", "success", "tusk approved");
+    life.recordPr(questId, {
+      number: pr.number,
+      url: pr.url,
+      draft: false,
+      ciState: "pending",
+      changesRequested: false,
+      conflict: false,
+      approved: true,
+      reviewPending: false,
+      headSha: sha,
+      merged: false,
+      files: [],
+    });
+    life.setStage(questId, "ci_wait");
+    await ports.notifier.notify({ questId, kind: "pr_opened", text: pr.url });
+    await this.advance(questId);
   }
 
   private mode(questId: string): "grill" | "direct" | "auto" {
@@ -172,10 +219,10 @@ export class Pipeline {
     const prompt =
       q.plan_state === "answered" || q.plan_state === "revising" ? required(q.plan_input, "plan input") : planningPrompt(mode, q.prompt);
     let reply = await this.bellionTurn(questId, prompt);
-    if (this.bail(questId)) return null;
+    if (await this.bail(questId)) return null;
     if (reply.kind === "questions" && (mode === "direct" || q.question_rounds >= config.plan.maxQuestionRounds)) {
       reply = await this.bellionTurn(questId, finalizePrompt());
-      if (this.bail(questId)) return null;
+      if (await this.bail(questId)) return null;
     }
     if (reply.kind === "questions") {
       life.awaitPlan(questId, "asking", reply.body);
@@ -191,10 +238,11 @@ export class Pipeline {
     return null;
   }
 
-  private bail(questId: string): boolean {
+  private async bail(questId: string): Promise<boolean> {
+    if (this.d.store.mustQuest(questId).needs_human) return true;
     const reason = this.guard(questId);
     if (!reason) return false;
-    this.d.life.needsHuman(questId, reason);
+    await this.block(questId, reason);
     return true;
   }
 
@@ -207,12 +255,12 @@ export class Pipeline {
       if (r.ok) return true;
       const loops = life.bumpFixLoop(questId);
       if (loops > config.limits.maxFixLoops) {
-        life.needsHuman(questId, "verify failed after max fix loops");
+        await this.block(questId, "verify failed after max fix loops");
         return false;
       }
       await this.agent(questId, "igris", `Verification failed. Fix:\n${r.summary}`);
       await ports.workspace.commitAll(dir, `quest: fix verify`);
-      if (this.bail(questId)) return false;
+      if (await this.bail(questId)) return false;
     }
   }
 
@@ -228,15 +276,16 @@ export class Pipeline {
         if (!body) continue;
         const loops = life.bumpFixLoop(questId);
         if (loops > config.limits.maxFixLoops) {
-          life.needsHuman(questId, "fix loop limit exceeded");
+          await this.block(questId, "fix loop limit exceeded");
           return;
         }
-        if (this.bail(questId)) return;
+        if (await this.bail(questId)) return;
         await this.agent(questId, target, body);
+        if (await this.bail(questId)) return;
         await ports.workspace.commitAll(required(q.worktree, "worktree"), `quest: ${target} fix`);
         const rb = await ports.workspace.rebase(required(q.worktree, "worktree"), config.merge.baseBranch);
         if (!rb.ok) {
-          life.needsHuman(questId, "rebase conflict");
+          await this.block(questId, "rebase conflict");
           return;
         }
         await ports.workspace.push(required(q.worktree, "worktree"), required(q.branch, "branch"));
@@ -269,7 +318,7 @@ export class Pipeline {
       life.markMerged(questId);
       await ports.notifier.notify({ questId, kind: "cleared", text: "quest cleared" });
     } catch (e) {
-      life.needsHuman(questId, `error: ${(e as Error).message}`);
+      await this.block(questId, `error: ${(e as Error).message}`);
     }
   }
 

@@ -10,6 +10,8 @@ export type TelegramCommand =
   | { kind: "quest"; prompt: string; repo?: string; planMode?: PlanModeFlag }
   | { kind: "show"; id: string }
   | { kind: "logs"; id: string }
+  | { kind: "worktrees"; id: string }
+  | { kind: "worktree"; id: string; target: string }
   | { kind: "act"; action: ControlAction; id: string }
   | { kind: "say"; verb: Exclude<SayKind, "reply">; id: string; text: string }
   | AccountsCommand
@@ -24,6 +26,7 @@ export const COMMAND_MENU: readonly { command: string; description: string }[] =
   { command: "status", description: "List quests" },
   { command: "show", description: "Show a quest timeline: /show id" },
   { command: "logs", description: "Send the full live log: /logs id" },
+  { command: "worktree", description: "List or switch a quest worktree: /worktree id [target]" },
   { command: "approve", description: "Approve plan or merge: /approve id" },
   { command: "reject", description: "Reject a quest: /reject id" },
   { command: "retry", description: "Re-arise a quest: /retry id" },
@@ -38,17 +41,23 @@ export const COMMAND_MENU: readonly { command: string; description: string }[] =
   { command: "login", description: "Log in to a provider" },
 ];
 
+const FLAG = /^(?:--|\u2014|\u2013)([a-z]+)$/;
+
+function flagOf(token: string | undefined): string | undefined {
+  return token === undefined ? undefined : FLAG.exec(token)?.[1];
+}
+
 function parseQuestArgs(rest: string): TelegramCommand {
   const tokens = rest.split(/\s+/).filter((t) => t !== "");
   let planMode: PlanModeFlag | undefined;
   let repo: string | undefined;
   let index = 0;
   while (index < tokens.length) {
-    const token = tokens[index];
-    if (token === "--grill" || token === "--direct") {
-      planMode = token === "--grill" ? "grill" : "direct";
+    const flag = flagOf(tokens[index]);
+    if (flag === "grill" || flag === "direct") {
+      planMode = flag;
       index += 1;
-    } else if (token === "--repo" && tokens[index + 1] !== undefined) {
+    } else if (flag === "repo" && tokens[index + 1] !== undefined) {
       repo = tokens[index + 1];
       index += 2;
     } else {
@@ -73,6 +82,13 @@ function parseLoginArgs(rest: string): TelegramCommand {
   return { kind: "login", ...(provider === undefined ? {} : { provider }), ...(key === undefined ? {} : { key }) };
 }
 
+function parseWorktreeArgs(rest: string): TelegramCommand {
+  const [id = "", ...more] = rest.split(/\s+/).filter((t) => t !== "");
+  if (id === "") return { kind: "invalid", usage: "/worktree <id> [target]" };
+  const target = more.join(" ");
+  return target === "" ? { kind: "worktrees", id } : { kind: "worktree", id, target };
+}
+
 function parseIdCommand(name: string, rest: string): TelegramCommand {
   const [id = "", ...more] = rest.split(/\s+/).filter((t) => t !== "");
   if (id === "") return { kind: "invalid", usage: `/${name} <id>` };
@@ -84,19 +100,31 @@ function parseIdCommand(name: string, rest: string): TelegramCommand {
   return { kind: "say", verb: name as Exclude<SayKind, "reply">, id, text };
 }
 
+const PLAIN = new Map<string, TelegramCommand>([
+  ["start", { kind: "help" }],
+  ["help", { kind: "help" }],
+  ["status", { kind: "status" }],
+  ["repos", { kind: "repos" }],
+  ["resume", { kind: "resume" }],
+  ["models", { kind: "models" }],
+]);
+
+const WITH_ARGS = new Map<string, (rest: string) => TelegramCommand>([
+  ["quest", parseQuestArgs],
+  ["model", parseModelArgs],
+  ["login", parseLoginArgs],
+  ["worktree", parseWorktreeArgs],
+]);
+
 export function parseTelegramCommand(input: string): TelegramCommand | undefined {
   const match = /^\/([a-z]+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(input.trim());
   if (match === null) return undefined;
   const name = match[1] ?? "";
   const rest = (match[2] ?? "").trim();
-  if (name === "start" || name === "help") return { kind: "help" };
-  if (name === "status") return { kind: "status" };
-  if (name === "repos") return { kind: "repos" };
-  if (name === "resume") return { kind: "resume" };
-  if (name === "quest") return parseQuestArgs(rest);
-  if (name === "models") return { kind: "models" };
-  if (name === "model") return parseModelArgs(rest);
-  if (name === "login") return parseLoginArgs(rest);
+  const plain = PLAIN.get(name);
+  if (plain !== undefined) return plain;
+  const parse = WITH_ARGS.get(name);
+  if (parse !== undefined) return parse(rest);
   if (name === "stop") {
     if (rest === "" || rest === "all") return { kind: "stopAll" };
     return { kind: "act", action: "stop", id: rest };
