@@ -174,7 +174,8 @@ export const api = {
   steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
   stopAll: () => call("POST", "/stop"),
   resume: () => call("POST", "/resume"),
-  registryList: (kind: T.RegistryKind, repo: string | null) => call<T.RegistryListView>("GET", `/${kind}${repoQuery(repo)}`),
+  registryList: (kind: T.RegistryKind, repo: string | null) =>
+    call<T.RegistryListView>("GET", `/${kind}${repoQuery(repo)}${repo === null ? "?" : "&"}entries=1`),
   registryGet: (kind: T.RegistryKind, id: string, repo: string | null) =>
     call<T.EntryDetail>("GET", `/${kind}/${encodeURIComponent(id)}${repoQuery(repo)}`),
   registrySave: (kind: T.RegistryKind, id: string, scope: T.Scope, body: T.SaveBody) =>

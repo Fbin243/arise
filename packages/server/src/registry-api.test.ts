@@ -262,6 +262,22 @@ describe("cron api", () => {
     const run = await ctx.call("POST", `/cron/${encodeURIComponent(`${ctx.rt.id}:broken`)}/run`);
     expect(run.data.run).toMatchObject({ status: "fail" });
   });
+
+  it("serves the generic registry list for cron and webhooks with entries=1", async () => {
+    const ctx = await withJob();
+    for (const kind of ["cron", "webhooks"]) {
+      const list = (await ctx.call("GET", `/${kind}?entries=1`)).data as { items: object[]; problems: string[]; warnings: string[] };
+      expect(Array.isArray(list.items)).toBe(true);
+      expect(Array.isArray(list.problems)).toBe(true);
+      expect(Array.isArray(list.warnings)).toBe(true);
+      for (const entry of list.items) expect(entry).toHaveProperty("value");
+    }
+    const cron = (await ctx.call("GET", "/cron?entries=1")).data.items as { id: string }[];
+    expect(cron.some((e) => e.id === "tidy")).toBe(true);
+    const rich = (await ctx.call("GET", "/cron")).data as { items: { id: string }[]; problems?: string[] };
+    expect(rich.problems).toBeUndefined();
+    expect(rich.items.find((j) => j.id === "tidy")).toHaveProperty("nextRunAt");
+  });
 });
 
 describe("webhooks api and router", () => {
