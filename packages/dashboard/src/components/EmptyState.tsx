@@ -39,6 +39,19 @@ export function Skeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
+export function WarningList({ warnings }: { warnings: string[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 border border-warn/45 border-l-2 border-l-warn bg-warn/6 px-3 py-2 text-sm text-warn">
+      {warnings.map((w) => (
+        <li key={w} className="wrap-anywhere">
+          {w}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ProblemList({ problems }: { problems: string[] }) {
   if (problems.length === 0) return null;
   return (

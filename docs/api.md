@@ -189,7 +189,8 @@ Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `noti
   "enabled": true,
   "path": "/abs/path/of/winning/file",
   "value": { "...": "resolved definition, see value shapes" },
-  "problems": ["validation problems that mention this entry"]
+  "problems": ["validation problems that mention this entry"],
+  "warnings": ["non-blocking notes that mention this entry"]
 }
 ```
 
@@ -197,7 +198,7 @@ Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `noti
 
 ### `GET /api/<kind>?repo=`
 
-`{ "items": [EntryView], "problems": [string] }` — `items` sorted by id; `problems` is every problem in the resolved registries, including files that failed to parse (those are not in `items`).
+`{ "items": [EntryView], "problems": [string], "warnings": [string] }` — `items` sorted by id; `problems` is every problem in the resolved registries, including files that failed to parse (those are not in `items`). `warnings` are non-blocking: today a cron job or webhook that delivers to a disabled notifier (that target is skipped at delivery time). Each entry also carries its own `warnings`, and cron and webhook views include them.
 
 ### `GET /api/<kind>/:id?repo=`
 

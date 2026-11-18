@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { RegistryError, loadRegistriesUnchecked, parseFrontmatter, standardLayers } from "./load.js";
 import { KindRegistry } from "../engine/kind-registry.js";
 import { tree } from "../test-support.js";
-import { loadRegistries, resolveBotId } from "./validate.js";
+import { loadRegistries, resolveBotId, validateRegistries, warnRegistries } from "./validate.js";
 
 function problemsOf(fn: () => unknown): string[] {
   try {
@@ -90,6 +90,39 @@ describe("registries", () => {
     });
     const problems = problemsOf(() => loadRegistries(standardLayers(home, null)));
     expect(problems).toContain('pipeline p step review: bot "reviewer" is disabled');
+  });
+
+  it("warns, without a problem, about deliver targets that name a disabled notifier", () => {
+    const home = tree({
+      "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
+      "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [off, local]\n",
+      "webhooks/h.yaml": "signature: none\nactions: [{ emit: custom.x }]\ndeliver: [off]\n",
+    });
+    const r = loadRegistries(standardLayers(home, null));
+    expect(validateRegistries(r)).toEqual([]);
+    expect(warnRegistries(r)).toEqual([
+      'cron j: notifier "off" is disabled, deliveries to it are skipped',
+      'webhook h: notifier "off" is disabled, deliveries to it are skipped',
+    ]);
+  });
+
+  it("still rejects deliver targets that name no notifier", () => {
+    const home = tree({ "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [ghost]\n" });
+    expect(problemsOf(() => loadRegistries(standardLayers(home, null)))).toEqual([
+      'cron j: unknown deliver target "ghost" (use local, telegram or a notifier id)',
+    ]);
+  });
+
+  it("reports an old-format pipeline file as a problem and keeps loading the rest", () => {
+    const home = tree({
+      ...BOTS,
+      "pipelines/stale.yaml": "steps: not-a-list\n",
+      "pipelines/good.yaml": "steps:\n  - { id: a, kind: agent, bot: planner }\n",
+    });
+    const { registries, problems } = loadRegistriesUnchecked(standardLayers(home, null));
+    expect(problems.join("\n")).toContain("stale.yaml");
+    expect([...registries.pipelines.keys()]).toEqual(["good"]);
+    expect([...registries.bots.keys()].sort()).toEqual(["implementer", "planner", "reviewer"]);
   });
 
   it("parses frontmatter", () => {

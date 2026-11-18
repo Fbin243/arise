@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
-import { type AgentRunArgs, hmacSha256, makeFakePorts } from "@arise/core";
+import { type AgentRunArgs, hmacSha256, makeFakePorts, warnRegistries } from "@arise/core";
 import { deliver } from "./deliver.js";
 import { Engine } from "./engine.js";
 import { findCron } from "./cron-jobs.js";
@@ -98,6 +98,18 @@ describe("cron script jobs", () => {
     expect(run.status).toBe("success");
     expect(agents[0]).toMatchObject({ agent: "worker", model: "test/pinned" });
     expect(readdirSync(join(home, "cron", "output", "digest"))).toHaveLength(1);
+  });
+
+  it("treats a disabled notifier target as a warning and skips it at delivery time", async () => {
+    const { engine } = setup({
+      "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
+      "cron/x.yaml": "action: { kind: script, run: a.sh }\ndeliver: [off, local]\n",
+    });
+    expect(engine.baseProblems).toEqual([]);
+    expect(warnRegistries(engine.baseRegistries)).toEqual(['cron x: notifier "off" is disabled, deliveries to it are skipped']);
+    const sent = await deliver(engine, ["off", "local"], { area: "cron", source: "x", title: "x", text: "t" });
+    expect(sent[0]).toBe("skipped off (notifier disabled)");
+    expect(sent[1]).toStartWith("delivered local");
   });
 
   it("rejects unknown deliver targets in validation", () => {

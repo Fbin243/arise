@@ -73,6 +73,16 @@ describe("registry api", () => {
     expect(test.data).toMatchObject({ ok: true, rendered: "Be helpful.\n\nhi" });
   });
 
+  it("accepts a cron job that delivers to a disabled notifier and lists a warning", async () => {
+    const ctx = await setup();
+    expect((await ctx.call("PUT", "/notifiers/off?scope=user", { value: { run: "a.sh", enabled: false } })).status).toBe(200);
+    const put = await ctx.call("PUT", "/cron/j?scope=user", { value: { action: { kind: "script", run: "a.sh" }, deliver: ["off"] } });
+    expect(put.status).toBe(200);
+    const list = await ctx.call("GET", "/cron");
+    const warning = 'cron j: notifier "off" is disabled, deliveries to it are skipped';
+    expect(items(list.data).find((c) => c.id === "j")).toMatchObject({ problems: [], warnings: [warning] });
+  });
+
   it("rejects saves that break other entries and rolls back", async () => {
     const ctx = await setup();
     const r = await ctx.call("PATCH", "/bots/reviewer?scope=user", { enabled: false });

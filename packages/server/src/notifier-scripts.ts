@@ -28,6 +28,10 @@ function findNotifier(engine: Engine, id: string, repoId: string | undefined): N
   return all.find((n) => n.entry.id === id && n.repoId === (repoId ?? null)) ?? all.find((n) => n.entry.id === id);
 }
 
+export function isNotifierDisabled(engine: Engine, id: string, repoId: string | undefined): boolean {
+  return findNotifier(engine, id, repoId)?.entry.enabled === false;
+}
+
 function payloadOf(engine: Engine, e: NotifyEvent): Record<string, unknown> {
   const q = engine.store.quest(e.questId);
   const repo = q === undefined ? undefined : engine.store.repo(q.repo_id);

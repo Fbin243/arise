@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { NotifyEvent } from "@arise/core";
 import type { Engine } from "./engine.js";
-import { runNotifier } from "./notifier-scripts.js";
+import { isNotifierDisabled, runNotifier } from "./notifier-scripts.js";
 
 export interface DeliverItem {
   area: "cron" | "hooks";
@@ -44,14 +44,15 @@ async function toTarget(engine: Engine, target: string, item: DeliverItem): Prom
   return target;
 }
 
-export async function deliver(engine: Engine, targets: string[], item: DeliverItem): Promise<string[]> {
-  const results = await Promise.all(
-    targets.map((t) =>
-      toTarget(engine, t, item).then(
-        (ok) => `delivered ${ok}`,
-        (e: unknown) => `delivery to ${t} failed: ${e instanceof Error ? e.message : String(e)}`,
-      ),
-    ),
-  );
-  return results;
+async function toResult(engine: Engine, target: string, item: DeliverItem): Promise<string> {
+  if (isNotifierDisabled(engine, target, item.repoId)) return `skipped ${target} (notifier disabled)`;
+  try {
+    return `delivered ${await toTarget(engine, target, item)}`;
+  } catch (e) {
+    return `delivery to ${target} failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+export function deliver(engine: Engine, targets: string[], item: DeliverItem): Promise<string[]> {
+  return Promise.all(targets.map((t) => toResult(engine, t, item)));
 }

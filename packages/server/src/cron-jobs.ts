@@ -1,4 +1,4 @@
-import type { CronJob, Entry, JobSpec } from "@arise/core";
+import { type CronJob, type Entry, type JobSpec, warnRegistries } from "@arise/core";
 import type { Engine } from "./engine.js";
 
 export interface CronEntry {
@@ -7,6 +7,7 @@ export interface CronEntry {
   path: string;
   repoName: string | null;
   problems: string[];
+  warnings: string[];
 }
 
 export function cronEntries(engine: Engine): CronEntry[] {
@@ -26,13 +27,29 @@ export function cronEntries(engine: Engine): CronEntry[] {
     temp: undefined,
   });
   const about = (e: Entry<CronJob>, problems: string[]) => problems.filter((p) => p.startsWith(`cron ${e.id}:`));
+  const baseWarnings = warnRegistries(engine.baseRegistries);
   for (const e of engine.baseRegistries.cron.values()) {
-    out.push({ job: spec(e, undefined), source: e.source, path: e.path, repoName: null, problems: about(e, engine.baseProblems) });
+    out.push({
+      job: spec(e, undefined),
+      source: e.source,
+      path: e.path,
+      repoName: null,
+      problems: about(e, engine.baseProblems),
+      warnings: about(e, baseWarnings),
+    });
   }
   for (const rt of engine.repos.values()) {
+    const warnings = warnRegistries(rt.pipeline.registries);
     for (const e of rt.pipeline.registries.cron.values()) {
       if (e.source === "project")
-        out.push({ job: spec(e, rt.id), source: e.source, path: e.path, repoName: rt.name, problems: about(e, rt.problems) });
+        out.push({
+          job: spec(e, rt.id),
+          source: e.source,
+          path: e.path,
+          repoName: rt.name,
+          problems: about(e, rt.problems),
+          warnings: about(e, warnings),
+        });
     }
   }
   return out;

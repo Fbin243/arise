@@ -8,7 +8,7 @@ import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, primaryButton, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ProblemList } from "./EmptyState";
+import { ProblemList, WarningList } from "./EmptyState";
 import { FieldInput } from "./FieldInput";
 import { useToast } from "./Toast";
 
@@ -185,6 +185,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
         </label>
       )}
       {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
+      {entry && <WarningList warnings={entry.warnings} />}
       {entry && above?.(entry)}
       {mode === "form" && fields !== null && <Body spec={fields} draft={draft} onChange={change} />}
       {mode === "raw" && (

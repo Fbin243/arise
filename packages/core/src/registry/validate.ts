@@ -164,8 +164,20 @@ function checkDeliver(where: string, targets: string[], r: Registries, problems:
     if (BUILTIN_TARGETS.includes(t)) continue;
     const n = r.notifiers.get(t);
     if (n === undefined) problems.push(`${where}: unknown deliver target "${t}" (use ${BUILTIN_TARGETS.join(", ")} or a notifier id)`);
-    else if (!n.enabled) problems.push(`${where}: notifier "${t}" is disabled`);
   }
+}
+
+function disabledTargets(where: string, targets: string[], r: Registries): string[] {
+  return targets
+    .filter((t) => r.notifiers.get(t)?.enabled === false)
+    .map((t) => `${where}: notifier "${t}" is disabled, deliveries to it are skipped`);
+}
+
+export function warnRegistries(r: Registries): string[] {
+  const out: string[] = [];
+  for (const e of r.cron.values()) if (e.enabled) out.push(...disabledTargets(`cron ${e.id}`, e.value.deliver, r));
+  for (const e of r.webhooks.values()) if (e.enabled) out.push(...disabledTargets(`webhook ${e.id}`, e.value.deliver, r));
+  return out;
 }
 
 export function validateCron(c: CronJob, r: Registries, _kinds?: KindSets): string[] {

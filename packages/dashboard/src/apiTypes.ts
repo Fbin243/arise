@@ -16,6 +16,7 @@ export interface EntryView {
   path: string;
   value: Json;
   problems: string[];
+  warnings: string[];
 }
 
 export interface EntryDetail extends EntryView {
@@ -25,6 +26,7 @@ export interface EntryDetail extends EntryView {
 export interface RegistryListView {
   items: EntryView[];
   problems: string[];
+  warnings: string[];
 }
 
 export interface SaveResult {
@@ -131,6 +133,7 @@ export interface CronView {
   upcoming: number[];
   lastRun: CronRun | null;
   problems: string[];
+  warnings: string[];
 }
 
 export interface DeliveryView {
@@ -167,6 +170,7 @@ export interface WebhookView {
   actions: unknown[];
   lastDelivery: DeliveryView | null;
   problems: string[];
+  warnings: string[];
 }
 
 export interface IntegrationView {

@@ -133,6 +133,11 @@ function HookCard({ hook }: { hook: WebhookView }) {
           {p}
         </p>
       ))}
+      {hook.warnings.map((p) => (
+        <p key={p} className="text-xs text-warn">
+          {p}
+        </p>
+      ))}
       {open && (
         <>
           <Deliveries id={hook.id} />

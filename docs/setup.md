@@ -59,7 +59,7 @@ Last wins, by id:
 2. `~/.arise/` (`user`)
 3. `<project>/.arise/` (`project`)
 
-Built-in entries can be disabled or overridden but not deleted. The dashboard and the API write only to `~/.arise/` or the project's `.arise/`, never into the arise source tree.
+Built-in entries can be disabled or overridden but not deleted. A user or project file that fails to parse or validate never stops the daemon: it is skipped or kept with its problems, which appear in the daemon log, the registry API and the dashboard, and built-in entries keep working. The dashboard and the API write only to `~/.arise/` or the project's `.arise/`, never into the arise source tree.
 
 ## Dashboard
 
@@ -122,7 +122,7 @@ Cron jobs (`cron/<id>.yaml`) replace watchers and schedule triggers. `enabled` s
 
 GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `integrations.<id>` in `config.yaml` (the older `extensions.<id>` section is still read). An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
 
-To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json` runs a script the way arise would.
+To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 
 Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat.
 

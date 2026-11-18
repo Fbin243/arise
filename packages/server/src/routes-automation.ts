@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { type RunRecord, type Webhook, expandSecret, nextRuns, parseSchedule, scriptFieldsOf } from "@arise/core";
+import { type RunRecord, type Webhook, expandSecret, nextRuns, parseSchedule, scriptFieldsOf, warnRegistries } from "@arise/core";
 import type { Engine } from "./engine.js";
 import { cronEntries, findCron } from "./cron-jobs.js";
 import type { IntegrationHost } from "./integration-host.js";
@@ -87,7 +87,7 @@ function runView(r: RunRecord | undefined) {
 function cronView(d: ExtRouteDeps) {
   const svc = d.engine.cron;
   const now = Date.now();
-  const items = cronEntries(d.engine).map(({ job, source, path, repoName, problems }) => {
+  const items = cronEntries(d.engine).map(({ job, source, path, repoName, problems, warnings }) => {
     const parsed = job.scheduleText === undefined ? undefined : parseSchedule(job.scheduleText, job.timezone);
     return {
       key: job.key,
@@ -109,6 +109,7 @@ function cronView(d: ExtRouteDeps) {
       upcoming: parsed?.ok ? nextRuns(parsed.schedule, 3, now) : [],
       lastRun: runView(svc.lastRun(job.key)),
       problems,
+      warnings,
     };
   });
   const temps = svc.tempJobs().map((job) => ({
@@ -131,6 +132,7 @@ function cronView(d: ExtRouteDeps) {
     upcoming: [],
     lastRun: runView(svc.lastRun(job.key)),
     problems: [],
+    warnings: [],
   }));
   return { items: [...items, ...temps] };
 }
@@ -165,14 +167,19 @@ function webhookViews(d: ExtRouteDeps) {
   const base = d.publicUrl();
   const out = [];
   const entries = [
-    ...[...d.engine.baseRegistries.webhooks.values()].map((e) => ({ e, repo: null as string | null, problems: d.engine.baseProblems })),
+    ...[...d.engine.baseRegistries.webhooks.values()].map((e) => ({
+      e,
+      repo: null as string | null,
+      problems: d.engine.baseProblems,
+      warnings: warnRegistries(d.engine.baseRegistries),
+    })),
     ...[...d.engine.repos.values()].flatMap((rt) =>
       [...rt.pipeline.registries.webhooks.values()]
         .filter((e) => e.source === "project")
-        .map((e) => ({ e, repo: rt.name, problems: rt.problems })),
+        .map((e) => ({ e, repo: rt.name, problems: rt.problems, warnings: warnRegistries(rt.pipeline.registries) })),
     ),
   ];
-  for (const { e, repo, problems } of entries) {
+  for (const { e, repo, problems, warnings } of entries) {
     const w = e.value;
     const last = deliveries(d.engine, w.id, 1)[0];
     out.push({
@@ -201,6 +208,7 @@ function webhookViews(d: ExtRouteDeps) {
       actions: w.actions,
       lastDelivery: last ?? null,
       problems: problems.filter((p) => p.startsWith(`webhook ${w.id}:`)),
+      warnings: warnings.filter((p) => p.startsWith(`webhook ${w.id}:`)),
     });
   }
   return out;

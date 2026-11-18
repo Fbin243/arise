@@ -18,9 +18,10 @@ import {
   integrationSettings,
   type NotifierPort,
   type Ports,
-  loadRegistries,
+  loadRegistriesUnchecked,
   parseConfig,
   standardLayers,
+  warnRegistries,
 } from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
@@ -95,7 +96,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const baseSet = integrations.setFor(integrationSettings(ConfigSchema.parse(readYamlFile(userConfigPath(home)))));
   const overrides = integrations.overrides(baseSet);
   const engineRef: { current: Engine | undefined } = { current: undefined };
-  const baseBots = loadRegistries(standardLayers(home, null, DEFAULTS_DIR, baseSet.layers())).bots;
+  const baseBots = loadRegistriesUnchecked(standardLayers(home, null, DEFAULTS_DIR, baseSet.layers())).registries.bots;
   const botRegistries = () => [...[...(engineRef.current?.repos.values() ?? [])].map((rt) => rt.pipeline.registries.bots), baseBots];
 
   const activity = new ActivityHub();
@@ -141,6 +142,8 @@ export async function startDaemon(): Promise<DaemonHandle> {
   });
   engineRef.current = engine;
   engine.loadRepos();
+  for (const problem of engine.reloadAll()) log.warn({ problem }, "registry problem");
+  for (const warning of warnRegistries(engine.baseRegistries)) log.warn({ warning }, "registry warning");
 
   const cdc = new ChangeBroadcaster(engine.store);
   cdc.start();

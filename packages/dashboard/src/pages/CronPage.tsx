@@ -139,6 +139,11 @@ function JobCard({ job }: { job: CronView }) {
           {p}
         </p>
       ))}
+      {job.warnings.map((p) => (
+        <p key={p} className="text-xs text-warn">
+          {p}
+        </p>
+      ))}
       {open && <History job={job} />}
     </li>
   );
