@@ -68,4 +68,13 @@ describe("layoutDag", () => {
     expect(out.edges).toHaveLength(2);
     expect(out.nodes).toHaveLength(2);
   });
+
+  it("draws a loop on a step that points back at itself", () => {
+    const out = layoutDag([node("a")], [{ from: "a", to: "a", kind: "timeout" }]);
+    expect(out.edges).toHaveLength(1);
+    expect(out.edges[0]?.back).toBe(true);
+    expect(out.edges[0]?.path.startsWith("M ")).toBe(true);
+    expect(out.edges[0]?.path).not.toContain("NaN");
+    expect(out.height).toBeGreaterThan(NODE_H);
+  });
 });

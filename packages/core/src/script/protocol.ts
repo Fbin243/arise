@@ -6,6 +6,7 @@ export const SILENT = "[SILENT]";
 export const MAX_OUTPUT_BYTES = 1_000_000;
 export const DEFAULT_TIMEOUT_SEC = 300;
 export const EX_TEMPFAIL = 75;
+export const SCRIPT_FEATURES = "retry";
 
 export interface ScriptSpec {
   run: string;
@@ -121,6 +122,7 @@ export async function runScript(
         ...scope.extraEnv,
         ARISE_PROTOCOL: String(SCRIPT_PROTOCOL),
         ARISE_KIND: scope.kind,
+        ARISE_FEATURES: SCRIPT_FEATURES,
         ARISE_HOME: scope.home ?? "",
       },
       input: JSON.stringify({ protocol: SCRIPT_PROTOCOL, kind: scope.kind, ...fields }),

@@ -39,17 +39,18 @@ arise writes exactly one JSON object to stdin and closes it:
 
 The script inherits the daemon environment plus:
 
-| Variable                          | Value                                                                                           |
-| --------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `ARISE_PROTOCOL`                  | `1`                                                                                             |
-| `ARISE_KIND`                      | `step`, `cron`, `webhook`, `notify` or `watch`                                                  |
-| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                                              |
-| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                                      |
-| `ARISE_JOB_ID`                    | cron only                                                                                       |
-| `ARISE_HOOK_ID`                   | webhook transforms only                                                                         |
-| `ARISE_PARAM_<NAME>`              | watchers only: every parameter, name upper-cased                                                |
-| `ARISE_WATCH_ID`, `ARISE_WATCHER` | watchers only: the instance id and the watcher id (plus `ARISE_QUEST_ID` when bound to a quest) |
-| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}`                      |
+| Variable                          | Value                                                                                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARISE_PROTOCOL`                  | `1`                                                                                                                                                                        |
+| `ARISE_KIND`                      | `step`, `cron`, `webhook`, `notify` or `watch`                                                                                                                             |
+| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                                                                                                                         |
+| `ARISE_FEATURES`                  | comma list of optional protocol features this arise understands: `retry` (the `retry` outcome and exit code 75). Absent on older daemons, so a shared script can fall back |
+| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                                                                                                                 |
+| `ARISE_JOB_ID`                    | cron only                                                                                                                                                                  |
+| `ARISE_HOOK_ID`                   | webhook transforms only                                                                                                                                                    |
+| `ARISE_PARAM_<NAME>`              | watchers only: every parameter, name upper-cased                                                                                                                           |
+| `ARISE_WATCH_ID`, `ARISE_WATCHER` | watchers only: the instance id and the watcher id (plus `ARISE_QUEST_ID` when bound to a quest)                                                                            |
+| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}`                                                                                                 |
 
 `${KEY_NAME}` is replaced with the value of that key (Keys page, `~/.arise/.env`). A missing key fails the run with a clear message before the script starts, so secrets never live in YAML. Other `$VAR` text is left alone.
 
@@ -120,7 +121,7 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 **Waiting.** When the script returns `wait`, the step stays in the waiting state and arise registers a poll for the quest: every `every` (and whenever an event arrives) the script is run again with `entering: false` until it returns anything other than `wait`. The poll is removed when the step finishes, fails or the quest stops. A script that is re-run must be idempotent: keep what it learned in `facts`.
 
-**Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries it fails like any `fail`. For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
+**Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries the quest needs a human (the step is marked `fail`, `on.fail` is not used for infrastructure trouble). For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
 
 `kind: shell` is unchanged (`with.run`, a command line run in the worktree).
 

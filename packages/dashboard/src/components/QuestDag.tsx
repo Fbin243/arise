@@ -42,7 +42,7 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
   }, [steps]);
   if (layout.nodes.length === 0) return null;
   return (
-    <div className="overflow-x-auto border border-line bg-bg">
+    <div className="shrink-0 overflow-x-auto border border-line bg-bg">
       <div className="relative min-w-full" style={{ width: layout.width, height: layout.height }}>
         <svg aria-hidden="true" width={layout.width} height={layout.height} className="absolute inset-0">
           {layout.edges.map((e) => {

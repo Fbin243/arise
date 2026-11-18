@@ -20,21 +20,15 @@ function seconds(ms: number): string {
   return `${String(Math.round(ms / 1000))}s`;
 }
 
-async function onRetry(
-  d: EngineDeps,
-  ops: QuestOps,
-  def: PipelineDef,
-  step: Step,
-  out: StepOutcome,
-  inputs: Inputs,
-  entering: boolean,
-): Promise<boolean> {
+async function onRetry(d: EngineDeps, ops: QuestOps, step: Step, out: StepOutcome, entering: boolean): Promise<boolean> {
   const id = ops.questId;
   const policy = retryPolicy(step, d.config);
   const n = counter(d, id, `retry.${step.id}`) + 1;
   if (n > policy.max) {
-    const gaveUp = { kind: "fail" as const, detail: `${out.detail} (gave up after ${String(policy.max)} retries)` };
-    return settle(d, ops, def, step, gaveUp, inputs, entering);
+    const note = `${out.detail} (gave up after ${String(policy.max)} retries)`;
+    d.store.setStep(id, step.id, "fail", note.slice(0, 4000));
+    await ops.block(`${step.id}: transient error persisted, gave up after ${String(policy.max)} retries: ${out.detail.slice(0, 400)}`);
+    return false;
   }
   d.store.setFact(id, `retry.${step.id}`, n);
   if (!entering) {
@@ -109,7 +103,7 @@ export async function settle(
       store.setStep(id, step.id, "halted", detail);
       return false;
     case "retry":
-      return onRetry(d, ops, def, step, out, inputs, entering);
+      return onRetry(d, ops, step, out, entering);
     case "pause":
       return onPause(d, ops, step, out);
     case "fail":

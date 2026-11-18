@@ -84,7 +84,13 @@ describe("runScript", () => {
     expect(out).toEqual({ kind: "text", text: "done" });
     const call = calls[0];
     expect(call).toMatchObject({ path: "x.sh", args: ["a"], cwd: "/w", timeoutSec: 5 });
-    expect(call?.env).toMatchObject({ TOKEN: "secret", ARISE_PROTOCOL: "1", ARISE_KIND: "cron", ARISE_HOME: "/h" });
+    expect(call?.env).toMatchObject({
+      TOKEN: "secret",
+      ARISE_PROTOCOL: "1",
+      ARISE_KIND: "cron",
+      ARISE_HOME: "/h",
+      ARISE_FEATURES: "retry",
+    });
     expect(JSON.parse(call?.input ?? "")).toEqual({ protocol: 1, kind: "cron", job: { id: "j" }, state: { n: 1 } });
   });
 
