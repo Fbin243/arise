@@ -365,7 +365,10 @@ Run it the way arise would, without a quest, job or delivery:
 ```sh
 echo '{"state":{"restarts":{}}}' > input.json
 arise script test k8s-crashloop.py --kind cron --input input.json
+arise script test deploy.sh --kind step --arg my-service --arg prod --env JENKINS_URL=https://jenkins.example.com
 ```
+
+`--arg` and `--env KEY=VALUE` can be repeated; they map to `args` and `env` of `POST /api/scripts/test`. Write `--arg=-x` for an argument that starts with a dash.
 
 It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks and Notifiers pages also have Validate buttons (they check that the script can be found) and the Notifiers page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
 

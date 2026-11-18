@@ -15,6 +15,19 @@ describe("client", () => {
     expect(seen).toEqual({ url: "http://x/api/quests", body: JSON.stringify({ repo: "r", prompt: "do it" }) });
   });
 
+  it("posts script tests with every arg and env entry", async () => {
+    let body = "";
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        body = init.body as string;
+        return new Response(JSON.stringify({ ok: true, result: { kind: "silent" } }), { status: 200 });
+      }) as never,
+    });
+    await c.testScript({ run: "s.sh", kind: "cron", input: {}, args: ["a", "b"], env: { K: "v" } });
+    expect(JSON.parse(body)).toEqual({ run: "s.sh", kind: "cron", input: {}, args: ["a", "b"], env: { K: "v" } });
+  });
+
   it("surfaces api errors", async () => {
     const c = new AriseClient({
       baseUrl: "http://x",

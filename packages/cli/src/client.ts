@@ -16,6 +16,7 @@ export interface ScriptTestBody {
   kind: string;
   input: Record<string, unknown>;
   args: string[];
+  env?: Record<string, string>;
   repo?: string;
 }
 
