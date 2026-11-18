@@ -14,31 +14,10 @@ export const AgentOverrideSchema = z.object({
 export type AgentOverride = z.infer<typeof AgentOverrideSchema>;
 
 export const ConfigSchema = z.object({
-  pipeline: z.string().default("code-quest"),
+  pipeline: z.string().optional(),
   agents: z.record(AgentOverrideSchema).default({}),
-  verify: z
-    .object({
-      commands: z.array(z.object({ name: z.string(), run: z.string(), serial: z.boolean().default(false) })).default([]),
-      summarizer: z.object({ model: z.string().default("anthropic/claude-haiku-5-5") }).default({}),
-    })
-    .default({}),
-  plan: z
-    .object({
-      mode: z.enum(["grill", "direct", "auto"]).default("auto"),
-      maxQuestionRounds: z.number().int().positive().default(5),
-      maxRevisionRounds: z.number().int().positive().default(3),
-    })
-    .default({}),
-  merge: z
-    .object({
-      auto: z.boolean().default(true),
-      maxDiffLines: z.number().int().positive().default(400),
-      protectedPaths: z.array(z.string()).default([".env*", ".github/**", "**/migrations/**"]),
-      requireReview: z.boolean().default(true),
-      ciOptional: z.boolean().default(false),
-      baseBranch: z.string().default("main"),
-    })
-    .default({}),
+  workspace: z.object({ baseBranch: z.string().default("main") }).default({}),
+  summarizer: z.object({ model: z.string().default("anthropic/claude-haiku-5-5") }).default({}),
   limits: z
     .object({
       maxConcurrent: z.number().int().positive().default(2),
@@ -48,12 +27,19 @@ export const ConfigSchema = z.object({
       maxCostPerDayUsd: z.number().positive().default(20),
     })
     .default({}),
-  research: z.object({ provider: z.enum(["chatgpt-web", "claude-web"]).default("chatgpt-web") }).default({}),
   notify: z.object({ locale: z.string().default("vi") }).default({}),
-  postMerge: z.object({ revertOnDeployFailure: z.boolean().default(true), autoMergeRevert: z.boolean().default(false) }).default({}),
+  integrations: z.record(z.record(z.unknown())).default({}),
+  extensions: z.record(z.record(z.unknown())).optional(),
 });
 
 export type AriseConfig = z.infer<typeof ConfigSchema>;
+
+export function integrationSettings(config: AriseConfig): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [id, cfg] of Object.entries(config.extensions ?? {})) out[id] = { ...cfg };
+  for (const [id, cfg] of Object.entries(config.integrations)) out[id] = { ...(out[id] ?? {}), ...cfg };
+  return out;
+}
 
 export function parseConfig(yamlText: string): AriseConfig {
   return ConfigSchema.parse(parse(yamlText) ?? {});

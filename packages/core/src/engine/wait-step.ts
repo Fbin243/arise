@@ -1,94 +1,116 @@
-import type { PrSnapshot } from "../ports.js";
-import { type Watcher, WatcherSchema } from "../registry/schemas.js";
-import { type QuestOps, type StepContext, type StepOutcome, outcome } from "./context.js";
-import type { WatcherKind, WatcherPoll } from "./watchers.js";
+import { type StepOutcome, type BusEvent, outcome } from "@arise/sdk";
+import type { EventRef, ReactRule, Step } from "../registry/schemas.js";
+import type { QuestOps, RunContext } from "./context.js";
+import { runProbe } from "./probes.js";
+import { matches, renderDeep, type Vars } from "./template.js";
 
-function stringsOf(v: unknown): string[] {
+function list(v: EventRef | EventRef[] | undefined): EventRef[] {
+  if (v === undefined) return [];
+  return Array.isArray(v) ? v : [v];
+}
+
+function recordOf(v: unknown): Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function numberOf(v: unknown): number {
+  return typeof v === "number" ? v : 0;
+}
+
+function idsOf(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-interface Bound {
-  watcher: Watcher;
-  kind: WatcherKind;
+function hit(ref: EventRef, vars: Vars, event: BusEvent): boolean {
+  return event.name === ref.event && matches(event.payload, recordOf(renderDeep(ref.match, vars)));
 }
 
-const LEGACY = WatcherSchema.parse({ id: "pr-status", kind: "vcs.pr" });
-
-function bindWatchers(ops: QuestOps, ids: string[]): Bound[] | string {
-  const defs: Watcher[] = [];
-  for (const id of ids) {
-    const e = ops.d.watchers.get(id);
-    if (!e?.enabled) return `unknown or disabled watcher ${id}`;
-    defs.push(e.value);
-  }
-  if (defs.length === 0) defs.push(LEGACY);
-  const out: Bound[] = [];
-  for (const watcher of defs) {
-    const kind = ops.d.kinds.watchers.get(watcher.kind);
-    if (!kind) return `unknown watcher kind ${watcher.kind}`;
-    out.push({ watcher, kind });
-  }
-  return out;
+export function waitEventNames(step: Step): string[] {
+  const names = [...list(step.until), ...list(step.failOn), ...step.react].map((r) => r.event);
+  return [...new Set(names)];
 }
 
-export function prFetcher(ops: QuestOps): () => Promise<PrSnapshot | undefined> {
-  let pending: Promise<PrSnapshot | undefined> | undefined;
-  return () => {
-    pending ??= (async () => {
-      const row = ops.d.store.pr(ops.questId);
-      if (!row) return undefined;
-      const snap = await ops.d.ports.vcs.getPr(ops.repoPath(), row.number);
-      ops.d.life.recordPr(ops.questId, snap);
-      ops.snapshot = snap;
-      return snap;
-    })();
-    return pending;
-  };
+async function pollOnce(ops: QuestOps, step: Step, vars: Vars): Promise<void> {
+  if (step.poll === undefined) return;
+  const options = recordOf(renderDeep(step.poll.with, vars));
+  const q = ops.quest();
+  await runProbe({ kinds: ops.d.kinds, store: ops.d.store, bus: ops.d.bus, ports: ops.d.ports, env: ops.d.env }, step.poll.probe, options, {
+    questId: ops.questId,
+    repoPath: ops.repoPath(),
+    source: `wait:${q.id}:${step.id}`,
+  });
 }
 
-async function runFixer(ops: QuestOps, target: string, body: string): Promise<StepOutcome> {
+async function runReaction(ops: QuestOps, rule: ReactRule, event: BusEvent): Promise<StepOutcome> {
   if (!(await ops.bumpLoop(ops.d.config.limits.maxFixLoops, "fix loop limit exceeded"))) return outcome("halt");
   if (await ops.bail()) return outcome("halt");
-  await ops.agent(target, body);
+  const prompt = await ops.render(rule.prompt, ops.eventVars(event.payload));
+  await ops.agent(rule.bot, prompt);
   if (await ops.bail()) return outcome("halt");
-  await ops.d.ports.workspace.commitAll(ops.dir(), `quest: ${target} fix`);
-  if (!(await ops.rebaseAndPush())) return outcome("halt");
-  return outcome("wait", `${target} pushed a fix`);
+  await ops.d.ports.workspace.commitAll(ops.dir(), await ops.render(rule.commit ?? `quest: ${rule.bot} fix`));
+  if (rule.push && !(await ops.rebaseAndPush())) return outcome("halt");
+  return outcome("wait", `${rule.bot} handled ${event.name}`);
 }
 
-export async function pollWatchers(ops: QuestOps, ctx: StepContext | undefined, bound: Bound[]): Promise<WatcherPoll[]> {
-  const pr = prFetcher(ops);
-  const polls: WatcherPoll[] = [];
-  for (const b of bound) {
-    const poll = await b.kind.poll({ ops, step: ctx?.step, watcher: b.watcher, pr }, b.watcher.with);
-    for (const ev of poll.events ?? []) ops.d.life.nudge(ops.questId, ev.target, ev.body, ev.key);
-    polls.push(poll);
-  }
-  return polls;
-}
-
-export async function runWait(ctx: StepContext): Promise<StepOutcome> {
-  const { ops, step } = ctx;
-  const id = ops.questId;
-  const bound = bindWatchers(ops, step.watchers);
-  if (typeof bound === "string") {
-    await ops.block(`${step.id}: ${bound}`);
-    return outcome("halt");
-  }
-  if (!ops.d.store.pr(id) && bound.some((b) => b.kind.needsPr)) {
-    await ops.block(`${step.id}: no pull request to wait on`);
-    return outcome("halt");
-  }
+export async function runWait(ctx: RunContext): Promise<StepOutcome> {
+  const { ops, step, entering } = ctx;
+  const { store, polls } = ops.d;
   const q = ops.quest();
-  if (q.merged || q.terminated) return outcome("halt");
-  for (const target of stringsOf(step.with.fixers)) {
-    const body = ops.d.life.drainMessages(id, target);
-    if (body) return runFixer(ops, target, body);
+  if (q.completed || q.terminated) return outcome("halt");
+  const sinceKey = `wait.${step.id}.since`;
+  const handledKey = `wait.${step.id}.handled`;
+  if (entering || typeof store.fact(q.id, sinceKey) !== "number") {
+    store.setFact(q.id, sinceKey, Date.now());
   }
-  const polls = await pollWatchers(ops, ctx, bound);
-  const detail = polls.map((p, i) => `${bound[i]?.watcher.id ?? "watcher"}: ${p.detail}`).join("; ");
-  if (polls.some((p) => p.failed)) return outcome("fail", detail);
-  if (polls.every((p) => p.fired)) return outcome("success", polls.length === 1 ? (polls[0]?.detail ?? "") : detail);
-  if (ops.quest().merged) return outcome("halt", "merged");
-  return outcome("wait", polls.length === 1 ? (polls[0]?.detail ?? "") : detail);
+  const since = numberOf(store.fact(q.id, sinceKey));
+  const baseVars = ops.vars();
+  if (step.poll !== undefined) {
+    polls.ensure({ questId: q.id, stepId: step.id, every: step.poll.every, probe: step.poll.probe, with: step.poll.with });
+    if (entering) {
+      try {
+        await pollOnce(ops, step, baseVars);
+      } catch (e) {
+        ops.d.life.event(q.id, "poll_error", e instanceof Error ? e.message : String(e));
+      }
+    }
+  }
+  const result = await evaluate(ops, step, since, handledKey);
+  if (result.kind !== "wait") polls.drop(q.id, step.id);
+  return result;
+}
+
+async function evaluate(ops: QuestOps, step: Step, since: number, handledKey: string): Promise<StepOutcome> {
+  const { store } = ops.d;
+  const id = ops.questId;
+  const names = waitEventNames(step);
+  const handled = new Set(idsOf(store.fact(id, handledKey)));
+  for (;;) {
+    const q = ops.quest();
+    if (q.completed || q.terminated) return outcome("halt");
+    const events = store.busEvents(names, 0);
+    const vars = ops.vars();
+    const fresh = events.filter((e) => e.createdAt >= since);
+    const fail = fresh.find((e) => list(step.failOn).some((r) => hit(r, vars, e)));
+    if (fail !== undefined) return outcome("fail", fail.name);
+    const reaction = reactionFor(step, events, handled, vars);
+    if (reaction !== undefined) {
+      handled.add(reaction.event.id);
+      store.setFact(id, handledKey, [...handled]);
+      const out = await runReaction(ops, reaction.rule, reaction.event);
+      if (out.kind !== "wait") return out;
+      continue;
+    }
+    const done = fresh.find((e) => list(step.until).some((r) => hit(r, vars, e)));
+    if (done !== undefined) return outcome("success", done.name);
+    return outcome("wait", `waiting for ${names.join(", ")}`);
+  }
+}
+
+function reactionFor(step: Step, events: BusEvent[], handled: Set<string>, vars: Vars): { rule: ReactRule; event: BusEvent } | undefined {
+  for (const event of events) {
+    if (handled.has(event.id)) continue;
+    const rule = step.react.find((r) => hit(r, vars, event));
+    if (rule !== undefined) return { rule, event };
+  }
+  return undefined;
 }

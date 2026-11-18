@@ -1,14 +1,42 @@
+import type {
+  BotInfo,
+  EmitOptions,
+  EmittedEvent,
+  FactsApi,
+  NotifyEvent,
+  SignalResult,
+  StatusHint,
+  StepInput,
+  StepOutcome,
+  StepSignal,
+} from "@arise/sdk";
 import { checkBudget } from "../budget.js";
+import type { EventBus } from "../bus.js";
 import type { AriseConfig } from "../config.js";
 import type { Lifecycle } from "../lifecycle.js";
-import type { PrSnapshot, Ports } from "../ports.js";
 import type { Registries } from "../registry/load.js";
-import type { Bot, PipelineDef, Step, StepKindId } from "../registry/schemas.js";
-import { resolveBinding, type StepBindings } from "./binding.js";
-import type { KindRegistry } from "./kind-registry.js";
 import { resolveBotId } from "../registry/validate.js";
+import { scriptDirs } from "../script/protocol.js";
+import type { Bot, PipelineDef, Poll, Step } from "../registry/schemas.js";
 import { required } from "../required.js";
 import type { QuestRow, Store } from "../store.js";
+import type { Ports } from "@arise/sdk";
+import { type StepBindings, resolveBinding } from "./binding.js";
+import type { KindRegistry } from "./kind-registry.js";
+import { type Vars, flatten, renderString, stringify } from "./template.js";
+
+export interface PollSpec {
+  questId: string;
+  stepId: string;
+  every: string;
+  probe?: string;
+  with: Record<string, unknown>;
+}
+
+export interface PollRegistry {
+  ensure(spec: PollSpec): void;
+  drop(questId: string, stepId: string): void;
+}
 
 export interface EngineDeps extends Registries {
   store: Store;
@@ -16,22 +44,14 @@ export interface EngineDeps extends Registries {
   ports: Ports;
   config: AriseConfig;
   kinds: KindRegistry;
+  bus: EventBus;
+  polls: PollRegistry;
+  env: (name: string) => string | undefined;
+  home: string | null;
   stopFileExists: () => boolean;
 }
 
-export type OutcomeKind = "success" | "fail" | "changes" | "wait" | "halt";
-
-export interface StepOutcome {
-  kind: OutcomeKind;
-  detail: string;
-}
-
-export interface StepInput {
-  prompt: string;
-  commit?: string;
-}
-
-export interface StepContext {
+export interface RunContext {
   ops: QuestOps;
   step: Step;
   def: PipelineDef;
@@ -40,12 +60,11 @@ export interface StepContext {
 }
 
 export interface StepKind {
-  id: StepKindId;
+  id: string;
   parallelSafe: (step: Step, ops: QuestOps) => boolean;
-  run: (ctx: StepContext) => Promise<StepOutcome>;
+  run: (ctx: RunContext) => Promise<StepOutcome>;
+  signal?: (ctx: RunContext, signal: StepSignal) => Promise<SignalResult>;
 }
-
-export const outcome = (kind: OutcomeKind, detail = ""): StepOutcome => ({ kind, detail });
 
 function startOfDay(): number {
   const d = new Date();
@@ -54,8 +73,6 @@ function startOfDay(): number {
 }
 
 export class QuestOps {
-  snapshot: PrSnapshot | undefined;
-
   constructor(
     readonly d: EngineDeps,
     readonly questId: string,
@@ -69,8 +86,16 @@ export class QuestOps {
     return required(this.quest().worktree, "worktree");
   }
 
+  scriptDirs(): string[] {
+    return scriptDirs(this.d.pipelines.get(this.quest().pipeline)?.path, this.d.home);
+  }
+
   repoPath(): string {
     return this.d.store.mustRepo(this.quest().repo_id).path;
+  }
+
+  baseBranch(): string {
+    return this.d.config.workspace.baseBranch;
   }
 
   bot(ref: string): Bot | undefined {
@@ -79,33 +104,83 @@ export class QuestOps {
     return e?.enabled ? e.value : undefined;
   }
 
+  botInfo(ref: string): BotInfo | undefined {
+    const b = this.bot(ref);
+    return b === undefined ? undefined : { id: b.id, ...(b.name === undefined ? {} : { name: b.name }), model: b.model, access: b.access };
+  }
+
   mustBot(ref: string): Bot {
     const b = this.bot(ref);
     if (!b) throw new Error(`unknown agent ${ref}`);
     return b;
   }
 
-  async render(tpl: string, extra: Record<string, string> = {}): Promise<string> {
+  facts(): FactsApi {
+    const { store } = this.d;
+    const id = this.questId;
+    return {
+      get: (key) => store.fact(id, key),
+      set: (key, value) => store.setFact(id, key, value),
+      remove: (key) => store.removeFact(id, key),
+      all: () => store.facts(id),
+    };
+  }
+
+  hint(hint: StatusHint | null): void {
+    if (hint === null) this.d.store.removeFact(this.questId, "hint");
+    else this.d.store.setFact(this.questId, "hint", hint);
+  }
+
+  vars(extra: Vars = {}): Vars {
     const q = this.quest();
-    const vars: Record<string, string> = {
-      plan: q.plan_text ?? q.prompt,
+    const facts = Object.fromEntries(Object.entries(this.d.store.facts(this.questId)).map(([k, v]) => [k, stringify(v)]));
+    return {
+      ...facts,
+      "quest.id": q.id,
+      "quest.title": q.title,
+      "quest.prompt": q.prompt,
+      "quest.branch": q.branch ?? "",
+      "quest.pipeline": q.pipeline,
       prompt: q.prompt,
       title: q.title,
       branch: q.branch ?? "",
       ...extra,
     };
-    if (tpl.includes("{{diff}}")) vars.diff = await this.d.ports.workspace.diffText(this.dir(), this.d.config.merge.baseBranch);
-    return tpl.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m);
   }
 
-  async agent(ref: string, prompt: string, planSession = false, step?: StepBindings & { id: string }): Promise<string> {
-    const { life, ports } = this.d;
+  async render(tpl: string, extra: Vars = {}): Promise<string> {
+    const vars = this.vars(extra);
+    if (tpl.includes("{{diff}}") && vars.diff === undefined) vars.diff = await this.diff();
+    return renderString(tpl, vars);
+  }
+
+  async diff(): Promise<string> {
+    return this.d.ports.workspace.diffText(this.dir(), this.baseBranch());
+  }
+
+  eventVars(payload: Record<string, unknown>): Vars {
+    return flatten(payload, "event.");
+  }
+
+  emit(name: string, payload: Record<string, unknown>, opts: EmitOptions = {}, source = `quest:${this.questId}`): boolean {
+    return this.d.bus.emit(name, payload, { source, ...(opts.key === undefined ? {} : { key: opts.key }) }) !== undefined;
+  }
+
+  async notify(e: Omit<NotifyEvent, "questId">): Promise<void> {
+    await this.d.ports.notifier.notify({ questId: this.questId, ...e });
+  }
+
+  async agent(ref: string, prompt: string, opts: { session?: string; step?: StepBindings & { id: string } } = {}): Promise<string> {
+    const { life, ports, store } = this.d;
     const bot = this.mustBot(ref);
     const q = this.quest();
     const write = bot.access === "worktree-write";
     life.setActivity(this.questId, "active");
-    const planId = planSession ? (q.plan_session_id ?? undefined) : undefined;
-    const sessionId = write ? (q.session_id ?? undefined) : planId;
+    const key = opts.session === undefined ? undefined : `session.${opts.session}`;
+    const stored = key === undefined ? undefined : store.fact(this.questId, key);
+    const named = typeof stored === "string" ? stored : undefined;
+    const own = write ? (q.session_id ?? undefined) : undefined;
+    const sessionId = key === undefined ? own : named;
     const res = await ports.runtime.runAgent({
       questId: this.questId,
       directory: this.dir(),
@@ -113,14 +188,14 @@ export class QuestOps {
       model: bot.model,
       prompt,
       sessionId,
-      ...(step === undefined ? {} : { step: step.id }),
-      binding: resolveBinding(this.d, bot, step),
+      ...(opts.step === undefined ? {} : { step: opts.step.id }),
+      binding: resolveBinding(this.d, bot, opts.step),
     });
-    if (write) life.setSession(this.questId, res.sessionId);
-    if (planSession) life.setPlanSession(this.questId, res.sessionId);
+    if (key !== undefined) store.setFact(this.questId, key, res.sessionId);
+    else if (write) life.setSession(this.questId, res.sessionId);
     life.recordCost(this.questId, bot.id, res.costUsd, res.tokens, {
       model: res.model ?? bot.model,
-      step: step?.id,
+      step: opts.step?.id,
       sessionId: res.sessionId,
     });
     life.event(this.questId, `agent:${bot.id}`, res.text);
@@ -130,9 +205,13 @@ export class QuestOps {
   }
 
   async block(reason: string): Promise<void> {
+    await this.needsHuman(reason, ["retry", "stop"]);
+  }
+
+  async needsHuman(reason: string, actions: NotifyEvent["actions"]): Promise<void> {
     this.d.life.needsHuman(this.questId, reason);
     await this.d.ports.notifier
-      .notify({ questId: this.questId, kind: "needs_human", text: reason, actions: ["retry", "stop"] })
+      .notify({ questId: this.questId, kind: "needs_human", text: reason, ...(actions === undefined ? {} : { actions }) })
       .catch(() => undefined);
   }
 
@@ -168,13 +247,16 @@ export class QuestOps {
   }
 
   async rebaseAndPush(): Promise<boolean> {
-    const { ports, config } = this.d;
-    const rb = await ports.workspace.rebase(this.dir(), config.merge.baseBranch);
+    const { ports, life } = this.d;
+    const rb = await ports.workspace.rebase(this.dir(), this.baseBranch());
     if (!rb.ok) {
       await this.block("rebase conflict");
       return false;
     }
     await ports.workspace.push(this.dir(), required(this.quest().branch, "branch"));
+    life.markPushed(this.questId);
     return true;
   }
 }
+
+export type { EmittedEvent, Poll };

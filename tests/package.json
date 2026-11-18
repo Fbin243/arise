@@ -1,0 +1,15 @@
+{
+  "name": "@arise/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@arise/builtins": "workspace:*",
+    "@arise/core": "workspace:*",
+    "@arise/sdk": "workspace:*",
+    "@arise/server": "workspace:*"
+  }
+}

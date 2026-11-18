@@ -1,13 +1,13 @@
 import { asRecord, asString, asStrings } from "./json";
 import type * as T from "./apiTypes";
 
-export interface PrView {
-  number: number;
-  url: string;
-  ci_state: string;
-  approved: number;
-  changes_requested: number;
-  conflict: number;
+export interface PlanView {
+  state: string;
+  text: string | null;
+  pendingQuestions: string | null;
+  questions: PlanQuestion[];
+  questionRounds: number;
+  revisionRounds: number;
 }
 
 export interface Quest {
@@ -21,21 +21,22 @@ export interface Quest {
   status: string;
   lane: Lane;
   needsHumanReason: string | null;
-  planState: string;
-  planText: string | null;
-  pendingQuestions: string | null;
-  questions: PlanQuestion[];
-  questionRounds: number;
-  revisionRounds: number;
   fixLoops: number;
   costUsd: number;
-  pr: PrView | null;
+  facts: Record<string, unknown>;
+  plan: PlanView | null;
   createdAt: number;
   startedAt: number | null;
   updatedAt: number;
 }
 
-export type Lane = "needs_you" | "working" | "in_review" | "ready_to_merge" | "cleared";
+export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
+
+export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } | null {
+  const number = q.facts["pr.number"];
+  const url = q.facts["pr.url"];
+  return typeof number === "number" && typeof url === "string" ? { number, url } : null;
+}
 
 export interface PlanQuestion {
   number: number;
@@ -50,7 +51,6 @@ export interface QuestDetail extends Quest {
   sessionId: string | null;
   events: { id: string; kind: string; detail: string; ts: number }[];
   costs: { agent: string; usd: number; tokens: number; runs: number }[];
-  verify: { ok: number; summary: string; created_at: number }[];
   pipeline: string;
   steps: T.QuestStep[];
 }
@@ -165,8 +165,8 @@ export const api = {
   quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
   repos: () => call<Repo[]>("GET", "/repos"),
   health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
-  start: (repo: string, prompt: string, planMode: string, pipeline?: string) =>
-    call<{ id: string }>("POST", "/quests", { repo, prompt, planMode, pipeline }),
+  start: (repo: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) =>
+    call<{ id: string }>("POST", "/quests", { repo, prompt, ...opts }),
   answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
   feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
@@ -185,9 +185,25 @@ export const api = {
     call<T.DeleteResult>("DELETE", `/${kind}/${encodeURIComponent(id)}${scopeQuery(scope)}`),
   registryTest: <R>(kind: T.RegistryKind, id: string, repo: string | null, body: unknown = {}) =>
     call<R>("POST", `/${kind}/${encodeURIComponent(id)}/test${repoQuery(repo)}`, body),
-  runPipeline: (id: string, repo: string, prompt: string, planMode?: string) =>
-    call<{ id: string }>("POST", `/pipelines/${encodeURIComponent(id)}/run`, { repo, prompt, planMode }),
-  schedules: () => call<T.ScheduleView[]>("GET", "/schedules"),
+  runPipeline: (id: string, repo: string, prompt: string, facts?: Record<string, unknown>) =>
+    call<{ id: string }>("POST", `/pipelines/${encodeURIComponent(id)}/run`, { repo, prompt, facts }),
+  cron: () => call<{ items: T.CronView[] }>("GET", "/cron"),
+  runCron: (key: string) => call<{ ok: boolean; runId: string; run: T.CronRun | null }>("POST", `/cron/${encodeURIComponent(key)}/run`),
+  cronRuns: (key: string) => call<{ key: string; runs: T.CronRun[] }>("GET", `/cron/${encodeURIComponent(key)}/runs?limit=20`),
+  webhooks: () => call<{ items: T.WebhookView[] }>("GET", "/webhooks"),
+  deliveries: (id: string) => call<{ deliveries: T.DeliveryView[] }>("GET", `/webhooks/${encodeURIComponent(id)}/deliveries?limit=20`),
+  testWebhook: (id: string, payload: unknown) =>
+    call<{ ok: boolean; outcome: string; body: string; events: number; actions: number }>(
+      "POST",
+      `/webhooks/${encodeURIComponent(id)}/test`,
+      { payload },
+    ),
+  notifierResults: () => call<Record<string, T.NotifierResult>>("GET", "/notifier-results"),
+  integrations: (repo: string | null) => call<{ items: T.IntegrationView[] }>("GET", `/integrations${repoQuery(repo)}`),
+  setIntegrationEnabled: (id: string, scope: T.Scope, enabled: boolean) =>
+    call<{ ok: boolean; reloadProblems: string[] }>("PATCH", `/integrations/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
+  saveIntegrationConfig: (id: string, scope: T.Scope, value: unknown) =>
+    call<{ ok: boolean; reloadProblems: string[] }>("PUT", `/integrations/${encodeURIComponent(id)}/config${scopeQuery(scope)}`, { value }),
   configSchema: () => call<unknown>("GET", "/config/schema"),
   config: (scope: T.Scope) => call<T.ConfigView>("GET", `/config${scopeQuery(scope)}`),
   saveConfig: (scope: T.Scope, value: unknown) => call<T.ConfigSaveResult>("PUT", `/config${scopeQuery(scope)}`, { value }),
@@ -207,7 +223,4 @@ export const api = {
     if (repo !== null) params.set("repo", repo);
     return call<T.SessionView[]>("GET", `/sessions?${params.toString()}`);
   },
-  plugins: () => call<T.PluginStatus[]>("GET", "/plugins"),
-  setPlugin: (name: string, enabled: boolean) =>
-    call<T.PluginStatus>("POST", `/plugins/${encodeURIComponent(name)}/${enabled ? "enable" : "disable"}`),
 };

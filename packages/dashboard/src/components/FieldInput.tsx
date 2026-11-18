@@ -4,7 +4,7 @@ import { api } from "../api";
 import type { FieldSpec } from "../fields";
 import { asNumber, asString, asStringMap, asStrings, listToText, mapToText, parseJson, textToList, textToMap } from "../json";
 import { useScope } from "../scope";
-import { field } from "../ui";
+import { field, fieldLabel, hint } from "../ui";
 
 interface Props {
   spec: FieldSpec;
@@ -29,7 +29,7 @@ function Refs({ spec, value, onChange }: Props) {
   const options = useRefOptions(spec);
   const selected = asStrings(value);
   const all = [...new Set([...options, ...selected])];
-  if (all.length === 0) return <span className="text-sm text-muted">No {spec.refKind} defined yet</span>;
+  if (all.length === 0) return <span className="text-xs text-dim">None defined</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {all.map((id) => {
@@ -40,7 +40,7 @@ function Refs({ spec, value, onChange }: Props) {
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? selected.filter((s) => s !== id) : [...selected, id])}
-            className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors ${on ? "border-accent/60 bg-accent/18 text-fg" : "border-line text-muted hover:border-line-2"}`}
+            className={`min-h-7 cursor-pointer border px-2.5 py-0.5 font-mono text-xs transition-colors duration-150 ${on ? "border-accent bg-accent/12 text-accent" : "border-line-2 text-muted hover:border-accent/60 hover:text-fg"}`}
           >
             {id}
           </button>
@@ -187,9 +187,9 @@ export function FieldInput(props: Props) {
   const Wrapper = group ? "div" : "label";
   return (
     <Wrapper className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium tracking-wide text-muted capitalize">{spec.label}</span>
+      <span className={`${fieldLabel} first-letter:uppercase`}>{spec.label}</span>
       <Control {...props} />
-      {spec.hint && <span className="text-xs text-dim">{spec.hint}</span>}
+      {spec.hint && <span className={hint}>{spec.hint}</span>}
     </Wrapper>
   );
 }

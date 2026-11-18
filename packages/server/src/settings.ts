@@ -92,3 +92,28 @@ export function setKey(home: string, name: string, value: string | null): boolea
   else process.env[name] = value;
   return found;
 }
+
+function recordOf(v: unknown): Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+export function updateIntegrationConfig(
+  t: Target,
+  id: string,
+  update: (current: Record<string, unknown>) => Record<string, unknown>,
+): void {
+  const path = configPathOf(t);
+  assertWritable(path);
+  const { extensions, ...doc } = readYamlFile(path);
+  const legacy = recordOf(extensions);
+  const all = recordOf(doc.integrations);
+  const cur = { ...recordOf(legacy[id]), ...recordOf(all[id]) };
+  const { [id]: _moved, ...restLegacy } = legacy;
+  const next = {
+    ...doc,
+    ...(Object.keys(restLegacy).length === 0 ? {} : { extensions: restLegacy }),
+    integrations: { ...all, [id]: update(cur) },
+  };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, stringify(next));
+}

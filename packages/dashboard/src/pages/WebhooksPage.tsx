@@ -1,0 +1,176 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, problemsOf } from "../api";
+import type { DeliveryView, WebhookView } from "../apiTypes";
+import { Badge } from "../components/Badge";
+import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
+import { RegistryPage } from "../components/RegistryPage";
+import { WebhookTestPanel } from "../components/TestPanels";
+import { parseJson } from "../json";
+import type { Route } from "../router";
+import { formatSchedule } from "../time";
+import { button, field, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
+import { webhooksConfig } from "./registryConfigs";
+
+const config = { ...webhooksConfig, below: (e: Parameters<typeof WebhookTestPanel>[0]["entry"]) => <WebhookTestPanel entry={e} /> };
+
+const tone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
+  ok: "ok",
+  rejected: "bad",
+  error: "bad",
+  duplicate: "neutral",
+  ignored: "neutral",
+  accepted: "warn",
+  coalesced: "neutral",
+};
+
+function Deliveries({ id }: { id: string }) {
+  const query = useQuery({ queryKey: ["webhooks", "deliveries", id], queryFn: () => api.deliveries(id), refetchInterval: 10000 });
+  const rows: DeliveryView[] = query.data?.deliveries ?? [];
+  if (query.isPending) return <Skeleton rows={2} />;
+  if (rows.length === 0) return <p className="text-sm text-muted">No deliveries yet.</p>;
+  return (
+    <div className={tableBox}>
+      <table className={table}>
+        <thead>
+          <tr>
+            <th className={th}>Received</th>
+            <th className={th}>Result</th>
+            <th className={`${th} text-right`}>Events</th>
+            <th className={`${th} text-right`}>Actions</th>
+            <th className={th}>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => (
+            <tr key={d.id}>
+              <td className={td}>{formatSchedule(d.received_at)}</td>
+              <td className={td}>
+                <Badge tone={tone[d.status] ?? "neutral"}>{d.status}</Badge>
+              </td>
+              <td className={`${td} ${num} text-right`}>{d.events}</td>
+              <td className={`${td} ${num} text-right`}>{d.actions}</td>
+              <td className={`${td} max-w-xl truncate`} title={d.detail}>
+                {d.detail}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SendTest({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const [text, setText] = useState("{}");
+  const send = useMutation({
+    mutationFn: () => {
+      const parsed = parseJson(text);
+      if (!parsed.ok) throw new Error("payload is not valid JSON");
+      return api.testWebhook(id, parsed.value);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["webhooks"] }),
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      <textarea
+        className={`${field} min-h-20 w-full font-mono`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        aria-label="Test payload"
+      />
+      <div className="flex items-center gap-3">
+        <button type="button" className={button} disabled={send.isPending} onClick={() => send.mutate()}>
+          Send test
+        </button>
+        {send.data && (
+          <span className="font-mono text-xs text-muted">
+            {send.data.outcome}: {send.data.body}
+          </span>
+        )}
+      </div>
+      {send.error && <ProblemList problems={problemsOf(send.error)} />}
+    </div>
+  );
+}
+
+function details(hook: WebhookView): string {
+  const parts: string[] = [];
+  if (hook.events.length > 0) parts.push(`events ${hook.events.join(", ")}`);
+  if (hook.transform !== null) parts.push(`transform ${hook.transform.run}`);
+  if (hook.coalesce !== null) parts.push(`coalesce ${String(hook.coalesce.windowSec)}s`);
+  if (hook.rateLimitPerMin !== null) parts.push(`${String(hook.rateLimitPerMin)}/min`);
+  parts.push(hook.deliverOnly ? "deliver only" : `${String(hook.actions.length)} actions`);
+  if (hook.deliver.length > 0) parts.push(`deliver ${hook.deliver.join(", ")}`);
+  return parts.join(" · ");
+}
+
+function HookCard({ hook }: { hook: WebhookView }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className={`${surface} flex flex-col gap-2 p-4`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{hook.id}</span>
+        <Badge tone={hook.enabled ? "ok" : "neutral"}>{hook.enabled ? "enabled" : "disabled"}</Badge>
+        {hook.verify !== null && <Badge tone="info">{hook.verify}</Badge>}
+        {hook.secretEnv !== null && (
+          <Badge tone={hook.secretSet ? "ok" : "warn"}>{hook.secretSet ? `${hook.secretEnv} set` : `${hook.secretEnv} missing`}</Badge>
+        )}
+        <button type="button" className={`${ghostButton} ml-auto`} aria-expanded={open} onClick={() => setOpen(!open)}>
+          Deliveries
+        </button>
+      </div>
+      <p className="font-mono text-sm wrap-anywhere text-muted">POST {hook.url ?? hook.route}</p>
+      {hook.description !== "" && <p className="text-sm text-muted">{hook.description}</p>}
+      <p className="font-mono text-xs text-muted">{details(hook)}</p>
+      <p className="font-mono text-xs text-dim">
+        Last delivery{" "}
+        {hook.lastDelivery === null ? "never" : `${hook.lastDelivery.status} ${formatSchedule(hook.lastDelivery.received_at)}`}
+      </p>
+      {hook.problems.map((p) => (
+        <p key={p} className="text-xs text-bad">
+          {p}
+        </p>
+      ))}
+      {hook.warnings.map((p) => (
+        <p key={p} className="text-xs text-warn">
+          {p}
+        </p>
+      ))}
+      {open && (
+        <>
+          <Deliveries id={hook.id} />
+          <SendTest id={hook.id} />
+        </>
+      )}
+    </li>
+  );
+}
+
+function Hooks() {
+  const query = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks, refetchInterval: 15000 });
+  const items = query.data?.items ?? [];
+  return (
+    <section className="mb-6">
+      <h2 className={`${label} mb-2.5`}>Routes</h2>
+      {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
+      {query.isPending && <Skeleton rows={3} />}
+      {query.data && items.length === 0 && <EmptyState title="No webhooks" />}
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {items.map((h) => (
+          <HookCard key={h.id} hook={h} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function WebhooksPage({ route }: { route: Route }) {
+  return (
+    <div>
+      <Hooks />
+      <RegistryPage config={config} selected={route.id} />
+    </div>
+  );
+}

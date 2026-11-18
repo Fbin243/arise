@@ -5,6 +5,7 @@ import type { LogEntry, LogLevel } from "../apiTypes";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { PageTitle, Segmented } from "../components/Page";
 import { asString, isRecord } from "../json";
+import { formatTime } from "../time";
 import { terminal } from "../ui";
 
 const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
@@ -12,8 +13,8 @@ const KEEP = 1000;
 
 const levelTone: Record<LogLevel, string> = {
   trace: "text-dim",
-  debug: "text-faint",
-  info: "text-agent",
+  debug: "text-muted",
+  info: "text-accent",
   warn: "text-warn",
   error: "text-bad",
   fatal: "text-bad font-bold",
@@ -50,7 +51,7 @@ function Line({ e }: { e: LogEntry }) {
   const fields = Object.keys(e.fields).length > 0 ? JSON.stringify(e.fields) : "";
   return (
     <div className="flex gap-2 py-0.5">
-      <time className="shrink-0 text-dim">{new Date(e.ts).toLocaleTimeString()}</time>
+      <time className="shrink-0 text-dim tabular-nums">{formatTime(e.ts)}</time>
       <span className={`w-11 shrink-0 uppercase ${levelTone[e.level]}`}>{e.level}</span>
       <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
         {e.msg}
@@ -74,7 +75,7 @@ export function LogsPage() {
     <div className="flex flex-col gap-4">
       <PageTitle
         title="Logs"
-        blurb={query.data?.path ?? "Daemon and engine logs."}
+        blurb={query.data?.path}
         actions={
           <div className="flex flex-wrap gap-2">
             <Segmented label="Minimum level" value={level} options={LEVELS} onChange={setLevel} />
@@ -89,9 +90,7 @@ export function LogsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={6} />}
-      {query.data && entries.length === 0 && (
-        <EmptyState title="No log entries" hint="Nothing at this level yet. Lower the minimum level to see more." />
-      )}
+      {query.data && entries.length === 0 && <EmptyState title="No log entries" />}
       {entries.length > 0 && (
         <div className={`${terminal} max-h-[calc(100dvh-16rem)] min-h-80 px-3 py-2.5`} role="log" aria-live="off">
           {entries.map((e, i) => (

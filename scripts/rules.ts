@@ -10,17 +10,21 @@ interface Violation {
 const root = new URL("..", import.meta.url).pathname;
 
 const layers: Record<string, string[]> = {
-  core: ["adapters", "server", "cli", "dashboard", "plugin-telegram", "mcp"],
-  adapters: ["server", "cli", "dashboard", "plugin-telegram", "mcp"],
-  "plugin-telegram": ["adapters", "server", "cli", "dashboard", "mcp"],
+  sdk: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp"],
+  core: ["adapters", "builtins", "server", "cli", "dashboard", "mcp"],
+  adapters: ["builtins", "server", "cli", "dashboard", "mcp"],
+  builtins: ["core", "adapters", "server", "cli", "dashboard", "mcp"],
   server: ["cli", "dashboard", "mcp"],
-  cli: ["server", "adapters", "dashboard", "plugin-telegram", "mcp"],
-  mcp: ["core", "server", "adapters", "dashboard", "plugin-telegram"],
+  cli: ["server", "adapters", "builtins", "dashboard", "mcp", "core", "sdk"],
+  mcp: ["core", "server", "adapters", "builtins", "dashboard", "sdk"],
 };
 
 const allowedImports: Record<string, string[]> = {
   cli: ["@arise/server/main"],
 };
+
+const coreDomainWords =
+  /\b(pull[- ]request|open-?pr|openPr|vcs|merge-policy|merge policy|github|gitlab|ci-fixer|code-quest|implementer|planner|reviewer|researcher|bellion|jima|igris|tusk|beru|telegram)\b/i;
 
 const consumerProject = ["fbin", "playground"].join("-");
 const maxLines = 400;
@@ -158,6 +162,27 @@ function checkLayering(pkg: string, src: string, file: string): Violation[] {
   return out;
 }
 
+const importFrom = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
+
+function checkBuiltin(file: string, src: string): Violation[] {
+  const out: Violation[] = [];
+  for (const match of src.matchAll(importFrom)) {
+    const spec = match[1] ?? "";
+    if (spec.startsWith(".")) continue;
+    if (spec.startsWith("@arise/") && spec !== "@arise/sdk")
+      out.push({ file, line: lineAt(src, match.index), message: `builtins may import only @arise/sdk, not ${spec}` });
+  }
+  return out;
+}
+
+function checkCoreDomain(file: string, src: string): Violation[] {
+  if (/\.test\.ts$/.test(file)) return [];
+  const out: Violation[] = [];
+  const hit = coreDomainWords.exec(src.replaceAll("DEFAULT 'code-quest'", "DEFAULT ''"));
+  if (hit !== null) out.push({ file, line: lineAt(src, hit.index), message: `domain word "${hit[0]}" does not belong in core` });
+  return out;
+}
+
 function checkFile(file: string, src: string): Violation[] {
   const out: Violation[] = [];
   for (const comment of findComments(src)) {
@@ -171,11 +196,13 @@ function checkFile(file: string, src: string): Violation[] {
   if (lines > maxLines) out.push({ file, line: 1, message: `file has ${lines} non-blank lines (max ${maxLines})` });
   const pkg = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
   if (pkg !== undefined) out.push(...checkLayering(pkg, src, file));
+  if (pkg === "core") out.push(...checkCoreDomain(file, src));
+  if (pkg === "builtins" && !/\.test\.ts$/.test(file)) out.push(...checkBuiltin(file, src));
   return out;
 }
 
 async function main(): Promise<number> {
-  const patterns = ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/*/*.ts", "scripts/**/*.ts"];
+  const patterns = ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/*/*.ts", "tests/**/*.ts", "scripts/**/*.ts"];
   const violations: Violation[] = [];
   for (const pattern of patterns) {
     for await (const path of new Glob(pattern).scan({ cwd: root })) {

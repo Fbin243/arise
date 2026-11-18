@@ -1,16 +1,20 @@
 # arise
 
-Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools, MCP servers and watchers. The shipped `code-quest` pipeline plans, implements, verifies, reviews, opens a PR, waits for CI and merges; any other pipeline is plain data.
+Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks and notifiers. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in.
 
-The repo ships generic defaults only (`defaults/`). Your own bots, skills, tools, MCPs, watchers, pipelines and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo.
+You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform or a notifier. See `docs/scripts.md`.
 
-- `packages/core` domain, config schema, registries, pipeline engine, store (ports only)
-- `packages/adapters` OpenCode runtime, git worktrees, shell verify, GitHub, IO step kinds
-- `packages/server` daemon: REST, SSE, webhooks, tunnel, scheduler, registry loading
-- `packages/dashboard` management console with a Kanban quests tab
-- `packages/cli` the `arise` command, a thin HTTP client plus local skill import
+Your own bots, skills, tools, MCPs, pipelines, cron jobs, webhooks, notifiers, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo.
+
+- `packages/sdk` `@arise/sdk`: internal contract between core and the built-ins (ports, host types, the script protocol constants)
+- `packages/core` DAG engine, quests, store, event bus, registries, cron scheduler, script protocol, webhook helpers
+- `packages/adapters` OpenCode runtime, git workspace, shell and script runners
+- `packages/builtins` the built-in GitHub, code and Telegram integrations, registered statically
+- `packages/server` daemon: REST, SSE, webhook receiver, tunnel, cron wiring, notifier fan-out
+- `packages/dashboard` management console
+- `packages/cli` the `arise` command, a thin HTTP client plus local skill import and `arise script test`
 - `packages/mcp` stdio MCP server so other agents can drive arise
-- `packages/plugin-telegram` Telegram plugin (attach/detach at runtime)
-- `defaults/` generic bots, pipelines, tools and watchers (data only)
+- `defaults/` generic tools, skills and MCP definitions (data only)
+- `examples/arise` sample YAML and `examples/scripts` sample scripts
 
-See `docs/plan.md` for design and `docs/setup.md` to run it.
+See `docs/plan.md` for design, `docs/scripts.md` to extend arise and `docs/setup.md` to run it.

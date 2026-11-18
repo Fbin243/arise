@@ -1,19 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { RegistryError, loadRegistriesUnchecked, parseFrontmatter, standardLayers } from "./load.js";
-import { loadRegistries, resolveBotId } from "./validate.js";
-
-function tree(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), "arise-reg-"));
-  for (const [rel, text] of Object.entries(files)) {
-    const path = join(root, rel);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-  }
-  return root;
-}
+import { KindRegistry } from "../engine/kind-registry.js";
+import { tree } from "../test-support.js";
+import { loadRegistries, resolveBotId, validateRegistries, warnRegistries } from "./validate.js";
 
 function problemsOf(fn: () => unknown): string[] {
   try {
@@ -25,31 +15,30 @@ function problemsOf(fn: () => unknown): string[] {
   return [];
 }
 
+const BOTS = {
+  "bots/planner.yaml": "model: test/a\naliases: [bellion]\n",
+  "bots/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
+  "bots/implementer.yaml": "model: test/b\naccess: worktree-write\naliases: [igris]\n",
+};
+
 describe("registries", () => {
-  it("loads the shipped defaults without problems", () => {
+  it("ships no domain content in the builtin defaults", () => {
     const r = loadRegistries(standardLayers(null, null));
-    expect([...r.bots.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer"]);
-    expect(r.pipelines.get("code-quest")?.value.steps.map((s) => s.id)).toEqual([
-      "plan",
-      "implement",
-      "verify",
-      "review",
-      "pr",
-      "ci",
-      "merge",
-    ]);
-    expect(resolveBotId(r.bots, "igris")).toBe("implementer");
-    expect(resolveBotId(r.bots, "tusk")).toBe("reviewer");
+    expect([...r.bots.keys()]).toEqual([]);
+    expect([...r.pipelines.keys()]).toEqual([]);
+    expect([...r.cron.keys()]).toEqual([]);
+    expect([...r.webhooks.keys()]).toEqual([]);
   });
 
-  it("layers user and project files over builtin ones", () => {
+  it("layers integration, user and project files in order", () => {
+    const ext = tree({ ...BOTS });
     const home = tree({
       "bots/reviewer.yaml": "model: openai/gpt-x\n",
       "bots/reviewer.md": "Be strict.",
       "skills/style/SKILL.md": "---\ndescription: house style\n---\nUse tabs.",
     });
     const project = tree({ ".arise/bots/reviewer.yaml": "description: project reviewer\n" });
-    const r = loadRegistries(standardLayers(home, project));
+    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin" }]));
     const reviewer = r.bots.get("reviewer");
     expect(reviewer?.source).toBe("project");
     expect(reviewer?.value).toMatchObject({
@@ -58,11 +47,14 @@ describe("registries", () => {
       system: "Be strict.",
       access: "read-only",
     });
+    expect(r.bots.get("planner")?.source).toBe("builtin");
     expect(r.skills.get("style")?.value).toMatchObject({ description: "house style", body: "Use tabs." });
+    expect(resolveBotId(r.bots, "igris")).toBe("implementer");
   });
 
   it("applies config agent overrides through aliases", () => {
-    const r = loadRegistries(standardLayers(null, null), { igris: { model: "openai/fast" } });
+    const ext = tree({ ...BOTS });
+    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin" }]), { igris: { model: "openai/fast" } });
     expect(r.bots.get("implementer")?.value.model).toBe("openai/fast");
     expect(r.bots.get("implementer")?.value.access).toBe("worktree-write");
   });
@@ -75,10 +67,11 @@ describe("registries", () => {
 
   it("rejects pipelines with dangling references and cycles", () => {
     const home = tree({
+      ...BOTS,
       "pipelines/bad.yaml": [
         "steps:",
         "  - { id: a, kind: agent, bot: ghost, needs: [b] }",
-        "  - { id: b, kind: verify, needs: [a], on: { fail: { goto: nowhere } } }",
+        "  - { id: b, kind: shell, needs: [a], on: { fail: { goto: nowhere } } }",
         "  - { id: c, kind: agent, bot: reviewer, skills: [missing] }",
       ].join("\n"),
     });
@@ -90,9 +83,46 @@ describe("registries", () => {
   });
 
   it("flags disabled bots used by enabled pipelines", () => {
-    const home = tree({ "bots/reviewer.yaml": "enabled: false\n" });
+    const home = tree({
+      ...BOTS,
+      "bots/reviewer.yaml": "model: test/a\nenabled: false\n",
+      "pipelines/p.yaml": "steps:\n  - { id: review, kind: agent, bot: reviewer }\n",
+    });
     const problems = problemsOf(() => loadRegistries(standardLayers(home, null)));
-    expect(problems).toContain('pipeline code-quest step review: bot "reviewer" is disabled');
+    expect(problems).toContain('pipeline p step review: bot "reviewer" is disabled');
+  });
+
+  it("warns, without a problem, about deliver targets that name a disabled notifier", () => {
+    const home = tree({
+      "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
+      "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [off, local]\n",
+      "webhooks/h.yaml": "signature: none\nactions: [{ emit: custom.x }]\ndeliver: [off]\n",
+    });
+    const r = loadRegistries(standardLayers(home, null));
+    expect(validateRegistries(r)).toEqual([]);
+    expect(warnRegistries(r)).toEqual([
+      'cron j: notifier "off" is disabled, deliveries to it are skipped',
+      'webhook h: notifier "off" is disabled, deliveries to it are skipped',
+    ]);
+  });
+
+  it("still rejects deliver targets that name no notifier", () => {
+    const home = tree({ "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [ghost]\n" });
+    expect(problemsOf(() => loadRegistries(standardLayers(home, null)))).toEqual([
+      'cron j: unknown deliver target "ghost" (use local, telegram or a notifier id)',
+    ]);
+  });
+
+  it("reports an old-format pipeline file as a problem and keeps loading the rest", () => {
+    const home = tree({
+      ...BOTS,
+      "pipelines/stale.yaml": "steps: not-a-list\n",
+      "pipelines/good.yaml": "steps:\n  - { id: a, kind: agent, bot: planner }\n",
+    });
+    const { registries, problems } = loadRegistriesUnchecked(standardLayers(home, null));
+    expect(problems.join("\n")).toContain("stale.yaml");
+    expect([...registries.pipelines.keys()]).toEqual(["good"]);
+    expect([...registries.bots.keys()].sort()).toEqual(["implementer", "planner", "reviewer"]);
   });
 
   it("parses frontmatter", () => {
@@ -101,17 +131,82 @@ describe("registries", () => {
   });
 });
 
-describe("examples", () => {
-  it("validates every shipped example pipeline and trigger", () => {
-    const dir = join(import.meta.dir, "..", "..", "..", "..", "examples");
-    const r = loadRegistries(standardLayers(dir, null));
-    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "docs-review", "nightly-triage", "release-gate"]);
-    expect(r.triggers.get("nightly-triage")?.value.kind).toBe("schedule");
+describe("wait, cron and webhook validation", () => {
+  const kinds = new KindRegistry().sets();
+  const check = (files: Record<string, string>) =>
+    problemsOf(() => loadRegistries(standardLayers(tree({ ...BOTS, ...files }), null), {}, kinds));
+
+  it("rejects the removed watchers key with a migration message", () => {
+    const p = check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });
+    expect(p.join("\n")).toContain("watchers were replaced by wait.until / wait.poll");
+  });
+
+  it("requires until on wait steps and rejects wait fields elsewhere", () => {
+    expect(check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait }\n" })).toContain(
+      "pipeline w step a: kind wait needs until: { event, match }",
+    );
+    const p = check({ "pipelines/n.yaml": "steps:\n  - { id: a, kind: notify, until: { event: custom.x } }\n" });
+    expect(p.join("\n")).toContain("only valid on kind wait");
+  });
+
+  it("accepts custom and quest events and validates poll durations", () => {
+    expect(
+      check({
+        "pipelines/ok.yaml":
+          "steps:\n  - { id: a, kind: wait, until: { event: custom.go }, react: [{ event: quest.steer, bot: planner }] }\n",
+      }),
+    ).toEqual([]);
+    const p = check({
+      "pipelines/bad.yaml": "steps:\n  - { id: a, kind: wait, until: { event: nope.go }, poll: { every: soon, probe: nope.probe } }\n",
+    });
+    expect(p.join("\n")).toContain('unknown event "nope.go"');
+    expect(p.join("\n")).toContain('poll.every "soon" is not a duration');
+    expect(p.join("\n")).toContain('unknown probe "nope.probe"');
+  });
+
+  it("validates cron schedules and actions", () => {
+    expect(check({ "cron/a.yaml": "schedule: every 2h\naction: { kind: agent, bot: planner, prompt: hi }\n" })).toEqual([]);
+    expect(check({ "cron/b.yaml": "schedule: 'not a cron'\naction: { kind: agent, bot: planner, prompt: hi }\n" }).join("\n")).toContain(
+      "bad cron expression",
+    );
+    expect(check({ "cron/c.yaml": "action: { kind: pipeline, pipeline: ghost }\n" })).toEqual(['cron c: unknown pipeline "ghost"']);
+    expect(check({ "cron/d.yaml": "action: { kind: agent, bot: ghost, prompt: x }\n" })).toEqual(['cron d: unknown bot "ghost"']);
+  });
+
+  it("validates webhook actions", () => {
+    const p = check({
+      "webhooks/h.yaml":
+        "secret: S\nverify: { kind: hmac-sha256, header: x-sig }\nactions:\n  - { emit: nope.thing }\n  - { cron: ghost }\n  - { pipeline: ghost }\n",
+    });
+    expect(p.join("\n")).toContain('unknown event "nope.thing"');
+    expect(p).toContain('webhook h: unknown cron job "ghost"');
+    expect(p).toContain('webhook h: unknown pipeline "ghost"');
+    expect(check({ "webhooks/v.yaml": "verify: { kind: hmac-sha256, header: x-sig }\n" })).toContain(
+      `webhook v: signature needs secret (\${KEY} or an env var name)`,
+    );
   });
 
   it("rejects sub-pipelines with a clear message", () => {
     const root = tree({ "pipelines/nest.yaml": "id: nest\nsteps:\n  - { id: a, kind: pipeline }\n" });
     const problems = problemsOf(() => loadRegistries(standardLayers(root, null)));
     expect(problems.join("\n")).toContain("sub-pipelines");
+  });
+});
+
+describe("examples", () => {
+  it("validates every shipped example together with the builtin data", () => {
+    const root = join(import.meta.dir, "..", "..", "..", "..");
+    const layers = [
+      { dir: join(root, "packages", "builtins", "assets", "code"), source: "builtin" as const },
+      { dir: join(root, "packages", "builtins", "assets", "github"), source: "builtin" as const },
+    ];
+    const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
+    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "deploy-and-wait", "docs-review", "release-gate", "shell-checks"]);
+    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "nightly-checks"]);
+    expect(r.cron.get("nightly-checks")?.value.schedule).toBe("0 3 * * *");
+    expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr"]);
+    expect(r.webhooks.get("github")?.value.actions).toHaveLength(1);
+    expect([...r.notifiers.keys()]).toEqual(["teams"]);
+    expect([...r.bots.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer"]);
   });
 });

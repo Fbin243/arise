@@ -5,7 +5,8 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "tests"
   ],
   "scripts": {
     "build": "bun run --filter @arise/dashboard build",

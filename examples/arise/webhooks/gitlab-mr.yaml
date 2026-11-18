@@ -1,0 +1,18 @@
+id: gitlab-mr
+description: Review every opened merge request with an agent and announce it.
+secret: "${GITLAB_HOOK_TOKEN}"
+signature: gitlab
+events: [merge_request]
+filter:
+  payload.object_attributes.action: open
+transform: gitlab-mr-transform.sh
+prompt: "Review merge request {title} on {project} (branch {branch}) by {author}: {url}"
+actions:
+  - agent: reviewer
+    repo: my-repo
+deliver: [teams]
+coalesce:
+  key: "{project}-{branch}"
+  windowSec: 20
+  maxWaitSec: 120
+rateLimitPerMin: 60

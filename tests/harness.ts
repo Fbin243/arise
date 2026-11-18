@@ -1,0 +1,103 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { builtinIntegrations } from "@arise/builtins";
+import { type ChangedFile, type FakeOptions, makeFakePorts } from "@arise/core";
+import { Engine, IntegrationHost } from "@arise/server";
+import type { GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
+
+export interface FakeGithub {
+  pr: PrSnapshot;
+  calls: string[];
+  client: GithubClient;
+}
+
+export function createFakeGithub(files?: ChangedFile[]): FakeGithub {
+  const pr: PrSnapshot = {
+    number: 1,
+    url: "https://example.test/pr/1",
+    draft: false,
+    ciState: "pending",
+    checks: [],
+    changesRequested: false,
+    conflict: false,
+    approved: true,
+    reviewPending: false,
+    headSha: "sha1",
+    merged: false,
+    files: files ?? [{ path: "src/a.js", additions: 5, deletions: 1 }],
+  };
+  const calls: string[] = [];
+  const client: GithubClient = {
+    slugOf: async () => ({ owner: "o", repo: "proj" }),
+    openPr: async () => {
+      calls.push("openPr");
+      return { number: pr.number, url: pr.url };
+    },
+    getPr: async () => ({ ...pr }),
+    merge: async () => {
+      calls.push("merge");
+      pr.merged = true;
+    },
+    setCheck: async () => {
+      calls.push("check");
+    },
+    openRevertPr: async () => {
+      calls.push("revert");
+      return { number: 2, url: "https://example.test/pr/2" };
+    },
+    ensureWebhook: async () => {
+      calls.push("hook");
+    },
+  };
+  return { pr, calls, client };
+}
+
+export interface HarnessOptions extends FakeOptions {
+  config?: string;
+  prFiles?: ChangedFile[];
+  stop?: boolean;
+}
+
+export const DIRECT = "integrations:\n  code:\n    plan:\n      mode: direct\n";
+
+export async function makeHarness(opts: HarnessOptions = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "arise-e2e-"));
+  const home = join(dir, "home");
+  const repo = join(dir, "proj");
+  mkdirSync(join(repo, ".arise"), { recursive: true });
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(repo, ".arise", "config.yaml"), opts.config ?? DIRECT);
+  const gh = createFakeGithub(opts.prFiles);
+  const integrations = new IntegrationHost({
+    builtins: builtinIntegrations(() => gh.client).filter((b) => b.def.id !== "telegram"),
+    env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
+  });
+  const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });
+  const stopFile = join(dir, "STOP");
+  if (opts.stop === true) writeFileSync(stopFile, "1");
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile, home, integrations });
+  const rt = engine.addRepo(repo);
+  let clock = Date.now();
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const settle = async () => {
+    await rt.dispatcher.idle();
+    await engine.cron.idle();
+    await sleep(40);
+    await rt.dispatcher.idle();
+  };
+  const pollNow = async () => {
+    clock += 61_000;
+    engine.cron.tick(clock);
+    await settle();
+  };
+  const questId = async (prompt = "add a feature", facts?: Record<string, unknown>) => {
+    const id = await engine.quest(rt.name, prompt, facts === undefined ? {} : { facts });
+    await settle();
+    return id;
+  };
+  const status = (id: string) => Object.fromEntries(engine.store.steps(id).map((s) => [s.step_id, s.status]));
+  return { dir, home, repo, engine, rt, fake, gh, integrations, settle, pollNow, questId, status, sleep };
+}
+
+export type Harness = Awaited<ReturnType<typeof makeHarness>>;

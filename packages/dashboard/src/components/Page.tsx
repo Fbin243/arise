@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
+import { iconButton, tab, tabOff, tabOn, tabs } from "../ui";
 
 export function PageTitle({ title, blurb, actions }: { title: string; blurb?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {blurb && <p className="mt-1 max-w-[70ch] text-md text-muted">{blurb}</p>}
+    <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-4">
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <h1 className="font-display text-3xl leading-none font-bold tracking-[0.04em] wrap-anywhere uppercase">{title}</h1>
+        {blurb && <p className="mt-2.5 max-w-[72ch] text-md wrap-anywhere text-muted">{blurb}</p>}
       </div>
-      {actions}
+      {actions && <div className="max-w-full min-w-0 max-sm:w-full">{actions}</div>}
     </div>
   );
 }
@@ -16,15 +17,17 @@ export function Segmented<T extends string>({
   value,
   options,
   label,
+  labels,
   onChange,
 }: {
   value: T;
   options: readonly T[];
   label: string;
+  labels?: Record<T, string>;
   onChange: (v: T) => void;
 }) {
   return (
-    <fieldset className="m-0 inline-flex min-w-0 gap-1 rounded-lg border border-line bg-panel p-1">
+    <fieldset className={`m-0 p-0 ${tabs}`}>
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <button
@@ -32,11 +35,21 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={o === value}
           onClick={() => onChange(o)}
-          className={`cursor-pointer rounded-md px-2.5 py-1 text-sm capitalize ${o === value ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
+          className={`${tab} ${o === value ? tabOn : tabOff}`}
         >
-          {o}
+          {labels?.[o] ?? o}
         </button>
       ))}
     </fieldset>
+  );
+}
+
+export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={iconButton} onClick={onClick} aria-label={label}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+        <path d="M1 1 L11 11 M11 1 L1 11" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </button>
   );
 }

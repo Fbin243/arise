@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Repo } from "../api";
 import { useScope } from "../scope";
-import { bareField, field, primaryButton, reason } from "../ui";
+import { field, primaryButton, reason, sysWindow } from "../ui";
 
 function defaultRepo(selected: string | null, repos: Repo[] | undefined): string {
   if (selected === null) return "";
@@ -21,7 +21,10 @@ export function NewQuest() {
   const [planMode, setPlanMode] = useState("auto");
   const start = useMutation({
     mutationFn: () =>
-      api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, planMode, pipeline === "" ? undefined : pipeline),
+      api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, {
+        ...(pipeline === "" ? {} : { pipeline }),
+        ...(planMode === "auto" ? {} : { facts: { "plan.mode": planMode } }),
+      }),
     onSuccess: () => {
       setPrompt("");
       void qc.invalidateQueries();
@@ -29,44 +32,57 @@ export function NewQuest() {
   });
   return (
     <form
-      className="flex flex-wrap gap-2 rounded-panel border border-line bg-panel p-2 shadow-panel"
+      className={`${sysWindow} flex flex-col gap-3 p-4`}
       onSubmit={(e) => {
         e.preventDefault();
         if (prompt.trim()) start.mutate();
       }}
     >
-      <select className={field} value={repo} aria-label="Repository" onChange={(e) => setRepo(e.target.value)}>
-        {repos.data?.map((r) => (
-          <option key={r.id} value={r.name}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      <select className={field} value={pipeline} onChange={(e) => setPipeline(e.target.value)} aria-label="Pipeline">
-        <option value="">default pipeline</option>
-        {(pipelines.data?.items ?? [])
-          .filter((p) => p.enabled)
-          .map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.id}
-            </option>
-          ))}
-      </select>
-      <select className={field} value={planMode} aria-label="Plan mode" onChange={(e) => setPlanMode(e.target.value)}>
-        <option value="auto">auto plan</option>
-        <option value="grill">grill me</option>
-        <option value="direct">direct</option>
-      </select>
       <input
-        className={`${bareField} min-w-55 flex-1 text-lg`}
+        className={`${field} min-h-11 w-full text-lg`}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="Describe a quest…"
+        placeholder="Describe the quest the agents should clear"
         aria-label="Quest prompt"
+        data-shortcut-target="quest-prompt"
       />
-      <button type="submit" className={primaryButton} disabled={start.isPending}>
-        Start
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <select className={`${field} max-w-full min-w-0`} value={repo} aria-label="Repository" onChange={(e) => setRepo(e.target.value)}>
+          {repos.data?.map((r) => (
+            <option key={r.id} value={r.name}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className={`${field} max-w-full min-w-0`}
+          value={pipeline}
+          onChange={(e) => setPipeline(e.target.value)}
+          aria-label="Pipeline"
+        >
+          <option value="">default pipeline</option>
+          {(pipelines.data?.items ?? [])
+            .filter((p) => p.enabled)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.id}
+              </option>
+            ))}
+        </select>
+        <select
+          className={`${field} max-w-full min-w-0`}
+          value={planMode}
+          aria-label="Plan mode"
+          onChange={(e) => setPlanMode(e.target.value)}
+        >
+          <option value="auto">auto plan</option>
+          <option value="grill">grill me</option>
+          <option value="direct">direct</option>
+        </select>
+        <button type="submit" className={`${primaryButton} ml-auto max-sm:w-full`} disabled={start.isPending}>
+          {start.isPending ? "Issuing…" : "Issue quest"}
+        </button>
+      </div>
       {start.error && <span className={reason}>{start.error.message}</span>}
     </form>
   );

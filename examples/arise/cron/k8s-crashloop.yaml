@@ -1,0 +1,9 @@
+id: k8s-crashloop
+description: Look for crash-looping pods every 5 minutes and tell the team about new ones.
+schedule: every 5m
+action:
+  kind: script
+  run: k8s-crashloop.py
+  args: ["--all-namespaces"]
+  timeoutSec: 60
+deliver: [local, teams]

@@ -2,10 +2,11 @@ import { rmSync, writeFileSync } from "node:fs";
 import {
   formatWorktreeList,
   type AccountsHost,
-  type AriseHost,
   type ControlAction,
+  type IntegrationLogger,
+  type Host,
   type HostControl,
-  type PluginLogger,
+  type NotifyEvent,
   type SayKind,
 } from "@arise/core";
 import type { ActivityHub } from "./activity.js";
@@ -28,7 +29,7 @@ export function showQuest(engine: Engine, id: string): string {
   const detail = engine.detail(id);
   if (detail === null) return `unknown quest ${id}`;
   const lines = detail.events.slice(-12).map((e) => `${e.kind}: ${e.detail.replace(/[*`#]/g, "").replace(/\s+/g, " ").trim()}`);
-  const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}${detail.pr === null ? "" : ` | PR#${String(detail.pr.number)}`}`;
+  const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}`;
   return [head, ...lines].join("\n");
 }
 
@@ -49,7 +50,7 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
         engine.reArise(id);
         return `re-arise ${id.slice(0, 8)}`;
       case "accept":
-        engine.accept(id);
+        await engine.accept(id);
         return `accepted recommendations ${id.slice(0, 8)}`;
     }
   };
@@ -58,10 +59,10 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
     const id = resolveQuestId(engine, prefix);
     switch (kind) {
       case "answer":
-        engine.answer(id, text);
+        await engine.answer(id, text);
         break;
       case "feedback":
-        engine.feedback(id, text);
+        await engine.feedback(id, text);
         break;
       case "steer":
         await engine.steer(id, text);
@@ -83,7 +84,10 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
         const known = repos.length === 0 ? "none" : repos.map((r) => r.name).join(", ");
         throw new Error(`unknown repo: ${opts.repo}. Known: ${known}`);
       }
-      const id = await engine.quest(target.id, prompt, opts.planMode);
+      const id = await engine.quest(target.id, prompt, {
+        ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
+        ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+      });
       return `quest ${id.slice(0, 8)} accepted`;
     },
     status() {
@@ -148,6 +152,24 @@ function questIdsOf(engine: Engine, changes: { entity: string; entity_id: string
   return [...ids];
 }
 
+export interface HostBus {
+  publicUrl: string | undefined;
+  urlListeners: ((url: string) => void)[];
+  repoListeners: ((repo: { id: string; path: string; name: string }) => void)[];
+}
+
+export function createHostBus(): HostBus {
+  return { publicUrl: undefined, urlListeners: [], repoListeners: [] };
+}
+
+function listen<T>(list: ((v: T) => void)[], fn: (v: T) => void): () => void {
+  list.push(fn);
+  return () => {
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+  };
+}
+
 export function createHost(opts: {
   engine: Engine;
   accounts: AccountsHost;
@@ -155,15 +177,13 @@ export function createHost(opts: {
   activity: ActivityHub;
   stopFile: string;
   locale: string;
-  log: PluginLogger;
-}): AriseHost {
+  log: IntegrationLogger;
+  notifier: (e: NotifyEvent) => Promise<void>;
+  bus: HostBus;
+}): Host {
   return {
     ...createControl(opts.engine, opts.stopFile, opts.activity),
     locale: opts.locale,
-    kinds: {
-      registerStep: (kind) => opts.engine.kinds.registerStep(kind),
-      registerWatcher: (kind) => opts.engine.kinds.registerWatcher(kind),
-    },
     accounts: opts.accounts,
     log: opts.log,
     env: (name) => process.env[name],
@@ -181,5 +201,23 @@ export function createHost(opts: {
         const ids = questIdsOf(opts.engine, changes);
         if (ids.length > 0) listener(ids);
       }),
+    repoList: () => [...opts.engine.repos.values()].map((r) => ({ id: r.id, path: r.path, name: r.name })),
+    questList: () =>
+      opts.engine.store.quests().map((q) => ({
+        id: q.id,
+        repoId: q.repo_id,
+        completed: q.completed > 0,
+        terminated: q.terminated > 0,
+        updatedAt: q.updated_at,
+        facts: opts.engine.store.facts(q.id),
+      })),
+    emit: (name, payload, o) =>
+      opts.engine.bus.emit(name, payload, { source: "integration", ...(o?.key === undefined ? {} : { key: o.key }) }) !== undefined,
+    onEvent: (name, listener) => opts.engine.bus.on(name, listener),
+    notify: (e) => opts.notifier(e),
+    questEvent: (questId, kind, detail) => opts.engine.life.event(questId, kind, detail),
+    onRepoAdded: (fn) => listen(opts.bus.repoListeners, fn),
+    publicUrl: () => opts.bus.publicUrl,
+    onPublicUrl: (fn) => listen(opts.bus.urlListeners, fn),
   };
 }

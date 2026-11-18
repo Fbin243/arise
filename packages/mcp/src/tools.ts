@@ -18,8 +18,10 @@ export async function listQuests(client: AriseClient): Promise<string> {
 
 export function describeQuest(q: QuestView & { events: { kind: string; detail: string }[] }): string {
   const lines = [formatQuestLine(q)];
-  if (q.pendingQuestions !== null) lines.push(`\nQuestions awaiting answers:\n${q.pendingQuestions}`);
-  if (q.planState === "approval" && q.planText !== null) lines.push(`\nPlan awaiting approval:\n${q.planText}`);
+  const asking = q.facts["plan.state"] === "asking" ? q.facts["plan.questions"] : undefined;
+  if (typeof asking === "string") lines.push(`\nQuestions awaiting answers:\n${asking}`);
+  const plan = q.facts["plan.text"];
+  if (q.facts["plan.state"] === "approval" && typeof plan === "string") lines.push(`\nPlan awaiting approval:\n${plan}`);
   const recent = q.events.slice(-12).map((e) => `${e.kind}: ${e.detail}`);
   if (recent.length > 0) lines.push(`\nRecent events:\n${recent.join("\n")}`);
   return lines.join("\n");
@@ -35,7 +37,7 @@ export async function questLogs(client: AriseClient, prefix: string): Promise<st
 }
 
 export async function startQuest(client: AriseClient, prompt: string, repo: string, planMode?: "grill" | "direct"): Promise<string> {
-  const { id } = await client.start(repo, prompt, planMode);
+  const { id } = await client.start(repo, prompt, planMode === undefined ? {} : { facts: { "plan.mode": planMode } });
   return `quest ${id.slice(0, 8)} accepted`;
 }
 

@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import {
+  DEFAULTS_DIR,
   type Entry,
+  KindRegistry,
   type Layer,
   REGISTRY_KINDS,
   type Registries,
@@ -13,9 +15,9 @@ import {
   parseFrontmatter,
   standardLayers,
   validateRegistries,
+  warnRegistries,
 } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
-import { cronProblem } from "./scheduler.js";
 
 export type Scope = "user" | "project";
 
@@ -36,9 +38,10 @@ const LABELS: Record<RegistryKind, string> = {
   skills: "skill",
   tools: "tool",
   mcps: "mcp",
-  watchers: "watcher",
   pipelines: "pipeline",
-  triggers: "trigger",
+  cron: "cron",
+  webhooks: "webhook",
+  notifiers: "notifier",
 };
 
 export function isRegistryKind(v: string): v is RegistryKind {
@@ -92,26 +95,20 @@ export function targetOf(engine: Engine, scope: string | undefined, repoRef: str
 }
 
 export function layersFor(engine: Engine, repo: RepoRuntime | undefined): Layer[] {
-  return standardLayers(engine.home, repo?.path ?? null);
+  return standardLayers(engine.home, repo?.path ?? null, DEFAULTS_DIR, (repo?.set ?? engine.baseSet).layers());
 }
 
 export interface Snapshot {
   registries: Registries;
   problems: string[];
+  warnings: string[];
 }
 
 export function snapshot(engine: Engine, repo: RepoRuntime | undefined): Snapshot {
   const { registries, problems } = loadRegistriesUnchecked(layersFor(engine, repo));
   const merged = { ...registries, bots: applyAgentOverrides(registries.bots, repo?.config.agents ?? {}) };
-  const cron = [...merged.triggers.values()].flatMap((e) => {
-    const p = e.value.cron === undefined ? null : cronProblem(e.value.cron, e.value.timezone);
-    return p === null ? [] : [`trigger ${e.id}: bad cron: ${p}`];
-  });
-  const options = [...merged.watchers.values()].flatMap((e) => {
-    const k = engine.kinds.watchers.get(e.value.kind);
-    return k === undefined ? [] : k.validate(e.value.with).map((p) => `watcher ${e.id}: with.${p}`);
-  });
-  return { registries: merged, problems: [...problems, ...validateRegistries(merged, engine.kinds.sets()), ...cron, ...options] };
+  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
+  return { registries: merged, problems: [...problems, ...validateRegistries(merged, kinds)], warnings: warnRegistries(merged) };
 }
 
 export function problemsFor(kind: RegistryKind, id: string, path: string, problems: string[]): string[] {
@@ -126,9 +123,10 @@ export interface EntryView {
   path: string;
   value: unknown;
   problems: string[];
+  warnings: string[];
 }
 
-function view(kind: RegistryKind, e: Entry<unknown>, problems: string[]): EntryView {
+function view(kind: RegistryKind, e: Entry<unknown>, problems: string[], warnings: string[]): EntryView {
   return {
     id: e.id,
     source: e.source,
@@ -136,6 +134,7 @@ function view(kind: RegistryKind, e: Entry<unknown>, problems: string[]): EntryV
     path: e.path,
     value: e.value,
     problems: problemsFor(kind, e.id, e.path, problems),
+    warnings: problemsFor(kind, e.id, e.path, warnings),
   };
 }
 
@@ -144,12 +143,16 @@ export function entriesOf(r: Registries, kind: RegistryKind): Entry<unknown>[] {
   return [...reg.values()];
 }
 
-export function listEntries(engine: Engine, kind: RegistryKind, repo: RepoRuntime | undefined): { items: EntryView[]; problems: string[] } {
+export function listEntries(
+  engine: Engine,
+  kind: RegistryKind,
+  repo: RepoRuntime | undefined,
+): { items: EntryView[]; problems: string[]; warnings: string[] } {
   const snap = snapshot(engine, repo);
   const items = entriesOf(snap.registries, kind)
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map((e) => view(kind, e, snap.problems));
-  return { items, problems: snap.problems };
+    .map((e) => view(kind, e, snap.problems, snap.warnings));
+  return { items, problems: snap.problems, warnings: snap.warnings };
 }
 
 export function getEntry(engine: Engine, kind: RegistryKind, id: string, repo: RepoRuntime | undefined) {
@@ -160,7 +163,7 @@ export function getEntry(engine: Engine, kind: RegistryKind, id: string, repo: R
   for (const f of [e.path, ...(kind === "bots" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
     if (f !== "config.yaml" && existsSync(f)) files[f] = readFileSync(f, "utf8");
   }
-  return { ...view(kind, e, snap.problems), files };
+  return { ...view(kind, e, snap.problems, snap.warnings), files };
 }
 
 export function entryPaths(kind: RegistryKind, dir: string, id: string): string[] {

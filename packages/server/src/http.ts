@@ -5,16 +5,17 @@ import type { Engine } from "./engine.js";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
-import type { PluginManager } from "./plugins.js";
 import type { AccountsHost, TranscriptPort } from "@arise/core";
 import { mountAccounts } from "./accounts-routes.js";
-import { handleWebhook, type WebhookDeps } from "./webhooks.js";
+import type { IntegrationHost } from "./integration-host.js";
+import { mountExt } from "./routes-automation.js";
+import { handleHook } from "./webhook-router.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { FileLog } from "./logger.js";
 import { HttpError } from "./registry-store.js";
 import { mountOps } from "./routes-ops.js";
 import { mountRegistries } from "./routes-registry.js";
-import type { Scheduler } from "./scheduler.js";
+import { mountScripts } from "./routes-scripts.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => ({}));
@@ -26,11 +27,6 @@ function field(body: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function requirePlugins(d: HttpDeps): PluginManager {
-  if (d.plugins === undefined) throw new Error("plugins unavailable");
-  return d.plugins;
-}
-
 export interface HttpDeps {
   engine: Engine;
   accounts: AccountsHost;
@@ -38,13 +34,12 @@ export interface HttpDeps {
   activity: ActivityHub;
   allowedOrigins: string[];
   stopFile: string;
-  plugins?: PluginManager;
+  integrations?: IntegrationHost;
+  publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
-  webhook?: WebhookDeps;
   staticHandler?: (path: string) => Promise<Response | null>;
   onRepoAdded?: (path: string) => Promise<void>;
   log?: FileLog;
-  scheduler?: Scheduler;
   onRegistryChange?: () => void;
 }
 
@@ -94,7 +89,10 @@ function mountTranscript(api: Hono, d: HttpDeps): void {
     const q = d.engine.store.quest(id);
     if (!q) return c.json({ error: "not found" }, 404);
     if (d.transcript === undefined) return c.json({ error: "transcript unavailable" }, 503);
-    const known = [q.session_id, q.plan_session_id].filter((s): s is string => s !== null);
+    const named = Object.entries(d.engine.store.facts(q.id)).flatMap(([k, v]) =>
+      k.startsWith("session.") && typeof v === "string" ? [v] : [],
+    );
+    const known = [q.session_id, ...named].filter((s): s is string => s !== null);
     try {
       return c.json({ sessions: await d.transcript.transcript(q.id, known) });
     } catch (e) {
@@ -103,29 +101,17 @@ function mountTranscript(api: Hono, d: HttpDeps): void {
   });
 }
 
-function mountPlugins(api: Hono, d: HttpDeps): void {
-  api.get("/plugins", (c) => c.json(d.plugins?.list() ?? []));
-  api.post("/plugins/:name/enable", async (c) => c.json(await requirePlugins(d).enable(c.req.param("name"))));
-  api.post("/plugins/:name/disable", async (c) => c.json(await requirePlugins(d).disable(c.req.param("name"))));
-}
-
 export function createApp(d: HttpDeps): Hono {
   const app = new Hono();
 
-  app.post("/webhooks/github", async (c) => {
-    if (!d.webhook) return c.text("webhooks disabled", 503);
+  const hook = async (c: Context, id: string) => {
     const raw = await c.req.text();
-    const r = await handleWebhook(
-      d.webhook,
-      {
-        event: c.req.header("x-github-event"),
-        delivery: c.req.header("x-github-delivery"),
-        signature: c.req.header("x-hub-signature-256"),
-      },
-      raw,
-    );
-    return c.text(r.body, r.status as 200);
-  });
+    const headers = Object.fromEntries([...c.req.raw.headers.entries()].map(([k, v]) => [k.toLowerCase(), v]));
+    const r = await handleHook(d.engine, id, headers, raw);
+    return c.text(r.body, r.status as ContentfulStatusCode);
+  };
+  app.post("/hooks/:id", (c) => hook(c, c.req.param("id")));
+  app.post("/webhooks/github", (c) => hook(c, "github"));
 
   const api = new Hono();
   api.use("*", async (c, next) => {
@@ -146,7 +132,8 @@ export function createApp(d: HttpDeps): Hono {
   api.post("/repos", async (c) => {
     const path = field(await readBody(c), "path");
     if (path === "") return c.json({ error: "path required" }, 400);
-    const rt = d.engine.registerRepo(path);
+    const rt = d.engine.addRepo(path);
+    await d.engine.reconcileIntegrations();
     await d.onRepoAdded?.(path);
     return c.json({ id: rt.id, name: rt.name });
   });
@@ -156,10 +143,15 @@ export function createApp(d: HttpDeps): Hono {
     const repo = field(body, "repo");
     const prompt = field(body, "prompt");
     if (prompt === "") return c.json({ error: "prompt required" }, 400);
-    const mode = field(body, "planMode");
-    const planMode = mode === "grill" || mode === "direct" || mode === "auto" ? mode : undefined;
     const pipeline = field(body, "pipeline");
-    const id = await d.engine.quest(repo, prompt, planMode, pipeline === "" ? undefined : pipeline);
+    const facts =
+      typeof body.facts === "object" && body.facts !== null && !Array.isArray(body.facts)
+        ? (body.facts as Record<string, unknown>)
+        : undefined;
+    const id = await d.engine.quest(repo, prompt, {
+      ...(pipeline === "" ? {} : { pipeline }),
+      ...(facts === undefined ? {} : { facts }),
+    });
     return c.json({ id });
   });
   api.get("/quests/:id", (c) => {
@@ -178,13 +170,13 @@ export function createApp(d: HttpDeps): Hono {
   api.post("/quests/:id/answer", async (c) => {
     const text = field(await readBody(c), "text");
     if (text === "") return c.json({ error: "text required" }, 400);
-    d.engine.answer(c.req.param("id"), text);
+    await d.engine.answer(c.req.param("id"), text);
     return c.json({ ok: true });
   });
   api.post("/quests/:id/feedback", async (c) => {
     const text = field(await readBody(c), "text");
     if (text === "") return c.json({ error: "text required" }, 400);
-    d.engine.feedback(c.req.param("id"), text);
+    await d.engine.feedback(c.req.param("id"), text);
     return c.json({ ok: true });
   });
   api.post("/quests/:id/resume", async (c) => {
@@ -209,7 +201,6 @@ export function createApp(d: HttpDeps): Hono {
   });
   mountTranscript(api, d);
   mountWorktrees(api, d);
-  mountPlugins(api, d);
   mountAccounts(api, d.accounts);
   api.post("/stop", (c) => {
     writeFileSync(d.stopFile, String(Date.now()));
@@ -220,8 +211,15 @@ export function createApp(d: HttpDeps): Hono {
     return c.json({ ok: true });
   });
   mountEvents(api, d);
+  mountExt(api, {
+    engine: d.engine,
+    integrations: d.integrations,
+    publicUrl: d.publicUrl ?? (() => undefined),
+    onChange: d.onRegistryChange,
+  });
   mountRegistries(api, { engine: d.engine, onChange: d.onRegistryChange });
-  mountOps(api, { engine: d.engine, log: d.log, scheduler: d.scheduler, onChange: d.onRegistryChange });
+  mountScripts(api, d.engine);
+  mountOps(api, { engine: d.engine, log: d.log, onChange: d.onRegistryChange });
 
   app.route("/api", api);
 

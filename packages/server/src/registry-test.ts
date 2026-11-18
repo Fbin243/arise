@@ -2,23 +2,30 @@ import {
   type Bot,
   type Mcp,
   type PipelineDef,
-  QuestOps,
   type RegistryKind,
   type Skill,
   type Tool,
-  type Trigger,
-  type Watcher,
+  type CronJob,
+  type Notifier,
+  type Webhook,
+  KindRegistry,
   bindingIds,
-  prFetcher,
+  parseSchedule,
+  nextRuns,
   renderSystem,
   resolveBinding,
+  validateCron,
   validatePipeline,
-  validateTrigger,
+  resolveRun,
+  scriptDirs,
+  validateNotifier,
+  validateWebhook,
 } from "@arise/core";
+import { existsSync } from "node:fs";
 import type { Engine, RepoRuntime } from "./engine.js";
+import { runNotifier } from "./notifier-scripts.js";
 import { probeMcp } from "./mcp-probe.js";
 import { HttpError, entriesOf, snapshot, problemsFor } from "./registry-store.js";
-import { cronProblem, nextRuns } from "./scheduler.js";
 import { runTool } from "./tool-run.js";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -43,8 +50,14 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function untilEvents(s: PipelineDef["steps"][number]): string[] {
+  const u = s.until;
+  if (u === undefined) return [];
+  return (Array.isArray(u) ? u : [u]).map((x) => x.event);
+}
+
 export function pipelineGraph(p: PipelineDef) {
-  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, watchers: s.watchers }));
+  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, waits: untilEvents(s) }));
   const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[] = [];
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
@@ -76,29 +89,19 @@ function testBot(engine: Engine, repo: RepoRuntime | undefined, bot: Bot, body: 
   }
 }
 
-async function testWatcher(engine: Engine, w: Watcher, body: Record<string, unknown>) {
-  const kind = engine.kinds.watchers.get(w.kind);
-  if (!kind) return { ok: false, error: `unknown watcher kind ${w.kind}` };
-  const optionProblems = kind.validate(w.with);
-  if (optionProblems.length > 0) return { ok: false, problems: optionProblems };
-  const questId = typeof body.questId === "string" ? body.questId : "";
-  if (questId === "") return { ok: true, kind: kind.id, description: kind.description, polled: false, note: "pass questId to poll once" };
-  const rt = engine.runtimeOf(questId);
-  const ops = new QuestOps(rt.pipeline.engineDeps, questId);
-  try {
-    const poll = await kind.poll({ ops, step: undefined, watcher: w, pr: prFetcher(ops) }, w.with);
-    return {
-      ok: true,
-      kind: kind.id,
-      polled: true,
-      fired: poll.fired,
-      failed: poll.failed ?? false,
-      detail: poll.detail,
-      events: poll.events ?? [],
-    };
-  } catch (e) {
-    return { ok: false, kind: kind.id, polled: true, error: errText(e) };
-  }
+function scriptMissing(engine: Engine, path: string, run: string | undefined): string[] {
+  if (run === undefined || run === "") return [];
+  const resolved = resolveRun(run, scriptDirs(path, engine.home));
+  const found = resolved.includes("/") ? existsSync(resolved) : Bun.which(resolved) !== null;
+  return found ? [] : [`script "${run}" not found (looked in ${scriptDirs(path, engine.home).join(", ") || "no script dirs"} and PATH)`];
+}
+
+function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
+  if ("action" in value) return value.action.kind === "script" ? value.action.run : undefined;
+  if ("run" in value) return value.run;
+  const t = value.transform;
+  if (t === undefined) return undefined;
+  return typeof t === "string" ? t : t.run;
 }
 
 export async function testEntry(
@@ -112,6 +115,7 @@ export async function testEntry(
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${kind} ${id}`);
   const problems = problemsFor(kind, id, e.path, snap.problems);
+  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
   switch (kind) {
     case "bots":
       return { ...testBot(engine, repo, e.value as Bot, body), problems };
@@ -127,19 +131,33 @@ export async function testEntry(
       } catch (err) {
         return { ok: false, tools: [], error: errText(err), problems };
       }
-    case "watchers":
-      return { ...(await testWatcher(engine, e.value as Watcher, body)), problems };
     case "pipelines": {
       const p = e.value as PipelineDef;
-      const all = validatePipeline(p, snap.registries, engine.kinds.sets());
+      const all = validatePipeline(p, snap.registries, kinds);
       return { ok: all.length === 0, problems: all, ...pipelineGraph(p) };
     }
-    case "triggers": {
-      const t = e.value as Trigger;
-      const all = validateTrigger(t, snap.registries);
-      const cron = t.cron === undefined ? null : cronProblem(t.cron, t.timezone);
-      if (cron !== null) all.push(`trigger ${t.id}: bad cron: ${cron}`);
-      return { ok: all.length === 0, problems: all, nextRuns: t.kind === "schedule" ? nextRuns(t, 5, Date.now()) : [] };
+    case "cron": {
+      const c = e.value as CronJob;
+      const all = [...validateCron(c, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(c))];
+      const parsed = c.schedule === undefined ? undefined : parseSchedule(c.schedule, c.timezone);
+      return { ok: all.length === 0, problems: all, nextRuns: parsed?.ok ? nextRuns(parsed.schedule, 5, Date.now()) : [] };
+    }
+    case "webhooks": {
+      const w = e.value as Webhook;
+      const all = [...validateWebhook(w, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(w))];
+      return { ok: all.length === 0, problems: all };
+    }
+    case "notifiers": {
+      const n = e.value as Notifier;
+      const all = [...validateNotifier(n), ...scriptMissing(engine, e.path, n.run)];
+      if (all.length > 0 || body.send !== true) return { ok: all.length === 0, problems: all };
+      const failed = await runNotifier(
+        engine,
+        id,
+        { questId: "test", kind: "info", title: "arise test", text: "Test notification from arise" },
+        repo?.id,
+      );
+      return { ok: failed === null, problems: failed === null ? [] : [failed] };
     }
   }
 }

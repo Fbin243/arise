@@ -16,6 +16,9 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "quests", label: "Quests" },
       { tab: "pipelines", label: "Pipelines" },
+      { tab: "cron", label: "Cron" },
+      { tab: "webhooks", label: "Webhooks" },
+      { tab: "notifiers", label: "Notifiers" },
     ],
   },
   {
@@ -25,7 +28,7 @@ export const NAV: NavGroup[] = [
       { tab: "skills", label: "Skills" },
       { tab: "mcps", label: "MCP" },
       { tab: "tools", label: "Tools" },
-      { tab: "watchers", label: "Watchers" },
+      { tab: "integrations", label: "Integrations" },
     ],
   },
   {
@@ -34,7 +37,6 @@ export const NAV: NavGroup[] = [
       { tab: "sessions", label: "Sessions" },
       { tab: "analytics", label: "Analytics" },
       { tab: "logs", label: "Logs" },
-      { tab: "schedules", label: "Schedules" },
     ],
   },
   {
@@ -42,11 +44,16 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "config", label: "Config" },
       { tab: "keys", label: "Keys" },
-      { tab: "plugins", label: "Plugins" },
+      { tab: "settings", label: "Settings" },
     ],
   },
 ];
 
 export function navTabOf(tab: Tab): Tab {
-  return tab === "triggers" ? "watchers" : tab;
+  return tab;
+}
+
+export function navGroupOf(tab: Tab): string | null {
+  const target = navTabOf(tab);
+  return NAV.find((g) => g.items.some((i) => i.tab === target))?.label ?? null;
 }

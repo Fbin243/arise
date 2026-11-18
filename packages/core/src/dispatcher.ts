@@ -1,7 +1,6 @@
-import { expandAnswers, parseQuestions } from "./plan-protocol.js";
+import type { StepSignal } from "@arise/sdk";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Pipeline } from "./pipeline.js";
-import type { Ports } from "./ports.js";
 import type { Store } from "./store.js";
 
 export class Dispatcher {
@@ -14,13 +13,11 @@ export class Dispatcher {
     private readonly store: Store,
     private readonly life: Lifecycle,
     private readonly pipeline: Pipeline,
-    private readonly ports: Ports,
-    private readonly limits: { maxConcurrent: number; maxRevisions: number },
+    private readonly limits: { maxConcurrent: number },
   ) {}
 
-  quest(repoId: string, prompt: string, planMode?: "grill" | "direct" | "auto"): string {
-    const id = this.life.createQuest(repoId, prompt);
-    if (planMode !== undefined) this.life.setPlanMode(id, planMode);
+  quest(repoId: string, prompt: string, pipelineId: string, facts: Record<string, unknown> = {}): string {
+    const id = this.life.createQuest(repoId, prompt, pipelineId, facts);
     this.enqueue(id);
     return id;
   }
@@ -31,32 +28,10 @@ export class Dispatcher {
     this.pump();
   }
 
-  answer(questId: string, text: string): void {
-    const q = this.store.mustQuest(questId);
-    if (q.plan_state !== "asking") throw new Error("quest is not waiting for answers");
-    const expanded = expandAnswers(parseQuestions(q.pending_questions ?? ""), text);
-    this.life.resumePlan(questId, "answered", `Answers from the user:\n${expanded}\n\nContinue with Form 1 or Form 2.`, expanded);
-    this.enqueue(questId);
-  }
-
-  feedback(questId: string, text: string): void {
-    const q = this.store.mustQuest(questId);
-    if (q.plan_state !== "approval") throw new Error("quest is not waiting for plan approval");
-    if (q.revision_rounds >= this.limits.maxRevisions) throw new Error("revision limit reached; approve or reject the plan");
-    this.life.resumePlan(
-      questId,
-      "revising",
-      `The user asks for changes to the plan:\n${text}\n\nReply with a revised plan in Form 2 or ask Form 1 questions.`,
-      text,
-    );
-    this.enqueue(questId);
-  }
-
-  approvePlan(questId: string): void {
-    const q = this.store.mustQuest(questId);
-    if (q.plan_state !== "approval") throw new Error("quest is not waiting for plan approval");
-    this.life.resumePlan(questId, "approved", null, "plan approved");
-    this.enqueue(questId);
+  async signal(questId: string, signal: StepSignal): Promise<void> {
+    const out = await this.pipeline.signal(questId, signal);
+    if (!out.ok) throw new Error(out.error ?? "signal rejected");
+    if (out.rerun) this.enqueue(questId);
   }
 
   reArise(questId: string): void {
@@ -67,7 +42,7 @@ export class Dispatcher {
 
   resume(questId: string, text: string): void {
     const q = this.store.mustQuest(questId);
-    if (q.terminated || q.merged) throw new Error("quest is already finished");
+    if (q.terminated || q.completed) throw new Error("quest is already finished");
     if (!q.needs_human && !this.guidance.has(questId)) throw new Error("quest is not blocked");
     const earlier = this.guidance.get(questId);
     this.guidance.set(questId, earlier === undefined ? text : `${earlier}\n${text}`);
@@ -104,43 +79,25 @@ export class Dispatcher {
 
   async recover(): Promise<void> {
     for (const q of this.store.quests()) {
-      if (q.merged || q.terminated || q.needs_human) continue;
-      if (q.plan_state === "asking" || q.plan_state === "approval") continue;
-      if (q.plan_state === "answered" || q.plan_state === "revising" || q.plan_state === "approved") {
-        if (!this.store.pr(q.id)) {
-          this.enqueue(q.id);
-          continue;
-        }
+      if (q.completed || q.terminated || q.needs_human) continue;
+      if (this.store.fact(q.id, "rerun") === true || q.stage === "queued") {
+        this.enqueue(q.id);
+        continue;
       }
-      if (q.stage === "queued") this.enqueue(q.id);
-      else if (this.store.pr(q.id)) await this.reconcileOne(q.id);
+      const statuses = new Set(this.store.steps(q.id).map((s) => s.status));
+      if (statuses.has("wait")) await this.advance(q.id);
+      else if (statuses.has("halted")) continue;
       else this.life.needsHuman(q.id, "interrupted by daemon restart");
     }
   }
 
-  async reconcileOne(questId: string): Promise<void> {
-    const pr = this.store.pr(questId);
+  async advance(questId: string): Promise<void> {
     const q = this.store.quest(questId);
-    if (!pr || !q || q.merged || q.terminated) return;
+    if (!q || q.completed || q.terminated || this.running.has(questId)) return;
     try {
-      const snap = await this.ports.vcs.getPr(this.store.mustRepo(q.repo_id).path, pr.number);
-      this.life.recordPr(questId, snap);
       await this.pipeline.advance(questId);
     } catch (e) {
-      this.life.event(questId, "reconcile_error", e instanceof Error ? e.message : "unknown error");
+      this.life.event(questId, "advance_error", e instanceof Error ? e.message : "unknown error");
     }
-  }
-
-  async reconcileAll(): Promise<void> {
-    for (const q of this.store.quests()) await this.reconcileOne(q.id);
-  }
-
-  async onPrEvent(repoPath: string, prNumber: number): Promise<void> {
-    const row = this.store.db
-      .prepare(
-        "SELECT p.quest_id AS id FROM prs p JOIN quests q ON q.id = p.quest_id JOIN repos r ON r.id = q.repo_id WHERE r.path = ? AND p.number = ?",
-      )
-      .get(repoPath, prNumber) as { id: string } | undefined;
-    if (row) await this.reconcileOne(row.id);
   }
 }

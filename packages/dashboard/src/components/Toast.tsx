@@ -15,8 +15,8 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi>({ push: () => undefined });
 
 const tone: Record<ToastKind, string> = {
-  ok: "border-ok/40 text-ok",
-  error: "border-bad/40 text-bad",
+  ok: "border-accent/50",
+  error: "border-bad/60 [--frame-color:var(--color-bad)]",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -30,12 +30,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div aria-live="polite" className="fixed right-4 bottom-4 z-40 flex w-[min(380px,calc(100%-2rem))] flex-col gap-2">
+      <div aria-live="polite" className="fixed right-4 bottom-4 z-40 flex w-[min(23.75rem,calc(100%-2rem))] flex-col gap-2.5">
         {items.map((t) => (
-          <div
-            key={t.id}
-            className={`animate-slide rounded-card border bg-bg-2 px-3.5 py-2.5 text-md shadow-panel wrap-anywhere ${tone[t.kind]}`}
-          >
+          <div key={t.id} className={`frame animate-enter border bg-bg-2 px-4 py-3 text-md wrap-anywhere text-fg ${tone[t.kind]}`}>
             {t.text}
           </div>
         ))}

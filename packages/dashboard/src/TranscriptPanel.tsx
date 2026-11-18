@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type TranscriptEntry, type TranscriptSession } from "./api";
+import { formatDateTime } from "./time";
 import { isTruncated, sessionLabel, statusMark } from "./transcript";
 import {
   ghostButton,
@@ -17,7 +18,7 @@ import {
 } from "./ui";
 
 function formatTime(ms: number): string {
-  return new Date(ms).toLocaleString();
+  return formatDateTime(ms);
 }
 
 function Truncated({ entry }: { entry: TranscriptEntry }) {
@@ -56,7 +57,7 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
       return (
         <details className={tone}>
           <summary className={`${transcriptSummary} flex items-baseline gap-2`}>
-            <span className="rounded-xs bg-tool/12 px-1.5 text-3xs text-tool">tool</span>
+            <span className="border border-ok/40 px-1 text-3xs text-ok uppercase">tool</span>
             <span className={status.name}>{entry.name}</span>
             <span className="min-w-0 flex-1 truncate text-muted">{entry.summary}</span>
             <span className={status.mark}>{statusMark(entry.status)}</span>
@@ -80,8 +81,8 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
 
 export function TranscriptSessionView({ session }: { session: TranscriptSession }) {
   return (
-    <details className="not-first:mt-2 not-first:border-t not-first:border-term-line not-first:pt-1" open>
-      <summary className="cursor-pointer py-1 text-agent">{sessionLabel(session, formatTime)}</summary>
+    <details className="not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-1" open>
+      <summary className="cursor-pointer py-1 text-accent">{sessionLabel(session, formatTime)}</summary>
       {session.entries.length === 0 && <div className={transcriptEmpty}>No entries</div>}
       {session.entries.map((e, i) => (
         <Entry key={`${session.sessionId}-${String(e.ts)}-${String(i)}`} entry={e} />

@@ -1,0 +1,241 @@
+import { describe, expect, it } from "bun:test";
+import { createHmac } from "node:crypto";
+import { makeHarness } from "./harness.js";
+import { decideMerge } from "../packages/builtins/src/github/policy.js";
+import { eventsFromSnapshot, hintOf } from "../packages/builtins/src/github/events.js";
+import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
+import { GithubConfigSchema } from "../packages/builtins/src/github/config.js";
+import { createFakeGithub } from "./harness.js";
+import {
+  ciGreen,
+  collectChecks,
+  detailOf,
+  effectiveCi,
+  failedSummary,
+  runState,
+  suiteFailures,
+  summarize,
+  withEffectiveCi,
+} from "../packages/builtins/src/github/checks.js";
+import { PR_BODY_LIMIT, prBody } from "../packages/builtins/src/github/pr-body.js";
+
+const cfg = GithubConfigSchema.parse({}).merge;
+const ok = { ciGreen: true, reviewApproved: true, verifyPassed: true, changedFiles: [{ path: "src/a.ts", additions: 10, deletions: 2 }] };
+
+describe("merge policy", () => {
+  it("allows a clean change", () => expect(decideMerge(ok, cfg).allow).toBe(true));
+  it("blocks protected paths and big diffs", () => {
+    expect(decideMerge({ ...ok, changedFiles: [{ path: ".github/workflows/x.yml", additions: 1, deletions: 0 }] }, cfg).allow).toBe(false);
+    expect(decideMerge({ ...ok, changedFiles: [{ path: "a.ts", additions: 500, deletions: 0 }] }, cfg).allow).toBe(false);
+  });
+  it("blocks while changes are requested", () => {
+    expect(decideMerge({ ...ok, changesRequested: true }, cfg)).toEqual({ allow: false, reasons: ["changes requested"] });
+  });
+  it("honours requireReview, requireVerify and auto", () => {
+    expect(decideMerge({ ...ok, reviewApproved: false }, cfg).allow).toBe(false);
+    expect(decideMerge({ ...ok, reviewApproved: false }, { ...cfg, requireReview: false }).allow).toBe(true);
+    expect(decideMerge({ ...ok, verifyPassed: false }, { ...cfg, requireVerify: false }).allow).toBe(true);
+    expect(decideMerge(ok, { ...cfg, auto: false })).toEqual({ allow: false, reasons: ["auto-merge disabled"] });
+  });
+});
+
+describe("snapshot events", () => {
+  const snap = createFakeGithub().pr;
+  it("maps snapshots to idempotent events", () => {
+    expect(eventsFromSnapshot("o/p", snap, false)).toEqual([]);
+    const green = eventsFromSnapshot("o/p", { ...snap, ciState: "success" }, false);
+    expect(green[0]).toMatchObject({
+      name: "github.ci.finished",
+      payload: { state: "success", pr: 1, repo: "o/p" },
+      key: "o/p#1@sha1:success",
+    });
+    const names = eventsFromSnapshot(
+      "o/p",
+      { ...snap, ciState: "failure", changesRequested: true, conflict: true, merged: true },
+      false,
+    ).map((e) => e.name);
+    expect(names).toEqual(["github.ci.finished", "github.review.changes", "github.pr.conflict", "github.pr.merged"]);
+    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(1);
+  });
+  it("derives status hints", () => {
+    expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
+    expect(hintOf({ ...snap, ciState: "failure" })).toEqual({ status: "ci_failed", lane: "waiting" });
+  });
+});
+
+describe("github webhook provider", () => {
+  it("verifies signatures with hmac sha256", async () => {
+    const raw = '{"a":1}';
+    const good = signatureOf("s3cret", raw);
+    expect(good).toBe(`sha256=${createHmac("sha256", "s3cret").update(raw).digest("hex")}`);
+    expect(await verifySignature({ headers: { "x-hub-signature-256": good }, raw, secret: "s3cret" })).toBe(true);
+    expect(await verifySignature({ headers: { "x-hub-signature-256": good }, raw, secret: "other" })).toBe(false);
+    expect(await verifySignature({ headers: {}, raw, secret: "s3cret" })).toBe(false);
+    expect(await verifySignature({ headers: { "x-hub-signature-256": good }, raw, secret: undefined })).toBe(false);
+  });
+
+  it("maps check events of a registered repo to github events", async () => {
+    const gh = createFakeGithub();
+    gh.pr.ciState = "success";
+    const provider = githubHooks(() => gh.client);
+    const parsed = await provider.parse(
+      {
+        headers: { "x-github-event": "check_suite", "x-github-delivery": "d1" },
+        raw: "",
+        secret: undefined,
+        payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
+      },
+      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+    );
+    expect(parsed).toMatchObject({ deliveryId: "d1", repoPath: "/repo" });
+    expect(parsed.events.map((e) => e.name)).toEqual(["github.ci.finished"]);
+    const none = await provider.parse(
+      { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, payload: { repository: { full_name: "x/y" } } },
+      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+    );
+    expect(none.events).toEqual([]);
+  });
+});
+
+describe("webhook delivery completes a waiting quest", () => {
+  it("a signed check_suite delivery emits github.ci.finished and merges", async () => {
+    const { handleHook } = await import("@arise/server");
+    process.env.ARISE_WEBHOOK_SECRET = "hooksecret";
+    const h = await makeHarness();
+    const id = await h.questId();
+    expect(h.status(id).ci).toBe("wait");
+    h.gh.pr.ciState = "success";
+    const raw = JSON.stringify({ repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } });
+    const headers = {
+      "x-github-event": "check_suite",
+      "x-github-delivery": "dlv-1",
+      "x-hub-signature-256": signatureOf("hooksecret", raw),
+    };
+    const bad = await handleHook(h.engine, "github", { ...headers, "x-hub-signature-256": "sha256=00" }, raw);
+    expect(bad.status).toBe(401);
+    const r = await handleHook(h.engine, "github", headers, raw, { wait: true });
+    expect(r).toMatchObject({ status: 200, outcome: "ok", events: 1 });
+    await h.settle();
+    expect(h.status(id).merge).toBe("success");
+    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
+    const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
+    expect(dup.outcome).toBe("duplicate");
+  });
+});
+
+describe("check evaluation", () => {
+  const checks = (...c: [string, "pending" | "success" | "failure"][]) => c.map(([name, state]) => ({ name, state }));
+  it("treats unsuccessful conclusions as failures", () => {
+    for (const conclusion of ["failure", "startup_failure", "action_required", "timed_out", "cancelled", null]) {
+      expect(runState({ name: "x", status: "completed", conclusion })).toBe("failure");
+    }
+    for (const conclusion of ["success", "neutral", "skipped"]) {
+      expect(runState({ name: "x", status: "completed", conclusion })).toBe("success");
+    }
+    expect(runState({ name: "x", status: "in_progress", conclusion: null })).toBe("pending");
+  });
+  it("turns failed suites without runs into failures", () => {
+    const failed = suiteFailures([
+      { status: "completed", conclusion: "startup_failure", app: "github-actions" },
+      { status: "completed", conclusion: "success", app: "other" },
+      { status: "queued", conclusion: null, app: "third" },
+    ]);
+    expect(failed).toEqual([{ name: "suite:github-actions", state: "failure" }]);
+    expect(summarize(failed.map((f) => f.state))).toBe("failure");
+  });
+  it("without required checks every check counts", () => {
+    const snap = { ciState: "success" as const, checks: checks(["a", "success"]) };
+    expect(effectiveCi(snap, [])).toBe("success");
+    expect(effectiveCi({ ciState: "none", checks: [] }, [])).toBe("none");
+  });
+  it("a missing required check is pending, even when others are green", () => {
+    const snap = { ciState: "success" as const, checks: checks(["lint", "success"]) };
+    expect(effectiveCi(snap, ["lint", "test"])).toBe("pending");
+    expect(effectiveCi({ ciState: "none", checks: [] }, ["test"])).toBe("pending");
+  });
+  it("required checks decide: success, failure, pending", () => {
+    const all = { ciState: "success" as const, checks: checks(["lint", "success"], ["test", "success"]) };
+    expect(effectiveCi(all, ["lint", "test"])).toBe("success");
+    const failed = { ciState: "failure" as const, checks: checks(["lint", "success"], ["test", "failure"]) };
+    expect(effectiveCi(failed, ["lint", "test"])).toBe("failure");
+    const running = { ciState: "pending" as const, checks: checks(["lint", "success"], ["test", "pending"]) };
+    expect(effectiveCi(running, ["lint", "test"])).toBe("pending");
+  });
+  it("ignores non-required failures when required checks are set", () => {
+    const snap = { ciState: "failure" as const, checks: checks(["lint", "success"], ["flaky", "failure"]) };
+    expect(effectiveCi(snap, ["lint"])).toBe("success");
+  });
+  it("ciOptional only applies when no required checks are configured", () => {
+    expect(ciGreen("none", true, [])).toBe(true);
+    expect(ciGreen("none", false, [])).toBe(false);
+    expect(ciGreen("none", true, ["test"])).toBe(false);
+    expect(ciGreen("pending", true, [])).toBe(false);
+  });
+  it("failure events list the failing checks with details", () => {
+    const base = createFakeGithub().pr;
+    const snap = {
+      ...base,
+      ciState: "failure" as const,
+      checks: [
+        { name: "lint", state: "success" as const },
+        { name: "ci/sim", state: "failure" as const, detail: "CHANGELOG.md has no entry for: negate" },
+        { name: "build", state: "failure" as const },
+      ],
+    };
+    expect(failedSummary(snap)).toBe("ci/sim (CHANGELOG.md has no entry for: negate); build");
+    expect(eventsFromSnapshot("o/p", snap, false)[0]?.payload).toMatchObject({
+      failed: "ci/sim (CHANGELOG.md has no entry for: negate); build",
+    });
+    expect(withEffectiveCi(snap, ["build"]).checks.map((c) => c.name)).toEqual(["build"]);
+    expect(detailOf("failure", " boom ")).toBe("failure: boom");
+    expect(detailOf("timed_out", null)).toBe("timed_out");
+    expect(detailOf(null, "x")).toBe("x");
+  });
+  it("collects runs, failed suites and statuses and splits out the review status", () => {
+    const got = collectChecks(
+      [
+        { name: "build", status: "completed", conclusion: "success" },
+        { name: "arise/review", status: "completed", conclusion: "success" },
+        { name: "test", status: "completed", conclusion: "failure", title: "2 failed" },
+        { name: "slow", status: "queued", conclusion: null },
+      ],
+      [{ status: "completed", conclusion: "startup_failure", app: "github-actions" }],
+      [
+        { context: "arise/review", state: "success", description: null },
+        { context: "ci/sim", state: "failure", description: "no changelog" },
+        { context: "ci/other", state: "success", description: null },
+      ],
+      "arise/review",
+    );
+    expect(got.reviewOk).toBe(true);
+    expect(got.checks).toEqual([
+      { name: "build", state: "success" },
+      { name: "test", state: "failure", detail: "failure: 2 failed" },
+      { name: "slow", state: "pending" },
+      { name: "suite:github-actions", state: "failure" },
+      { name: "ci/sim", state: "failure", detail: "no changelog" },
+      { name: "ci/other", state: "success" },
+    ]);
+  });
+  it("withEffectiveCi feeds events", () => {
+    const base = createFakeGithub().pr;
+    const snap = withEffectiveCi({ ...base, ciState: "success", checks: checks(["lint", "success"]) }, ["lint", "test"]);
+    expect(eventsFromSnapshot("o/p", snap, true)).toEqual([]);
+    const failing = withEffectiveCi({ ...base, ciState: "failure", checks: checks(["test", "failure"]) }, ["test"]);
+    expect(eventsFromSnapshot("o/p", failing, false)[0]?.payload).toMatchObject({ state: "failure" });
+  });
+});
+
+describe("pull request body", () => {
+  it("keeps a short plan whole and appends the quest id", () => {
+    expect(prBody("Add x", "1. do a\n2. do b", "q-1")).toBe("Add x\n\n1. do a\n2. do b\n\nQuest q-1");
+  });
+  it("caps long plans on a paragraph boundary", () => {
+    const plan = Array.from({ length: 200 }, (_, i) => `step ${i} ${"x".repeat(40)}`).join("\n\n");
+    const body = prBody("T", plan, "q-2");
+    expect(body.length).toBeLessThan(PR_BODY_LIMIT + 100);
+    expect(body.endsWith("\n\n...\n\nQuest q-2")).toBe(true);
+    expect(body).toContain("step 0 ");
+    expect(body).not.toContain("step 150 ");
+  });
+});

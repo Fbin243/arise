@@ -1,27 +1,40 @@
-import type { KindSets } from "../registry/validate.js";
+import { IntegrationSet, type KindSets } from "../integrations/set.js";
+import { CORE_STEP_KINDS } from "../registry/schemas.js";
+import { required } from "../required.js";
 import type { StepKind } from "./context.js";
 import { KINDS } from "./kinds.js";
-import { BUILTIN_WATCHER_KINDS, type WatcherKind } from "./watchers.js";
+import { sdkContext } from "./sdk-context.js";
+
+function adapt(id: string, set: IntegrationSet): StepKind | undefined {
+  const entry = set.step(id);
+  if (entry === undefined) return undefined;
+  const { ext, def } = entry;
+  const signal = def.signal;
+  return {
+    id,
+    parallelSafe: () => def.parallelSafe,
+    run: (ctx) => def.run(sdkContext(ctx, ext)),
+    ...(signal === undefined ? {} : { signal: (ctx, s) => signal(sdkContext(ctx, ext), s) }),
+  };
+}
 
 export class KindRegistry {
-  readonly steps = new Map<string, StepKind>(Object.entries(KINDS));
-  readonly watchers = new Map<string, WatcherKind>(BUILTIN_WATCHER_KINDS.map((k) => [k.id, k]));
+  constructor(readonly set: IntegrationSet = new IntegrationSet([])) {}
 
-  registerStep(kind: StepKind): void {
-    this.steps.set(kind.id, kind);
-  }
-
-  registerWatcher(kind: WatcherKind): void {
-    this.watchers.set(kind.id, kind);
+  has(id: string): boolean {
+    return id in KINDS || this.set.step(id) !== undefined;
   }
 
   step(id: string): StepKind {
-    const k = this.steps.get(id);
-    if (!k) throw new Error(`unknown step kind ${id}`);
-    return k;
+    return required(KINDS[id] ?? adapt(id, this.set), `step kind ${id}`);
   }
 
   sets(): KindSets {
-    return { steps: new Set(this.steps.keys()), watchers: new Set(this.watchers.keys()) };
+    const base = this.set.kindSets();
+    return {
+      ...base,
+      steps: new Set([...CORE_STEP_KINDS, ...base.steps]),
+      stepOptions: (kind, options) => (kind in KINDS ? [] : base.stepOptions(kind, options)),
+    };
   }
 }

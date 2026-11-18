@@ -1,0 +1,85 @@
+import { type StepOutcome, outcome } from "@arise/sdk";
+import { DEFAULT_TIMEOUT_SEC, type ScriptOutput, eventsOf, recordOf, runScript } from "../script/protocol.js";
+import type { RunContext } from "./context.js";
+import { renderDeep } from "./template.js";
+
+const OUTCOMES = new Set(["success", "fail", "changes", "wait"]);
+
+function applyFacts(ctx: RunContext, facts: Record<string, unknown>): void {
+  const { store } = ctx.ops.d;
+  for (const [key, value] of Object.entries(facts)) {
+    if (value === null) store.removeFact(ctx.ops.questId, key);
+    else store.setFact(ctx.ops.questId, key, value);
+  }
+}
+
+function emitEvents(ctx: RunContext, raw: unknown): string[] {
+  const problems: string[] = [];
+  for (const ev of eventsOf(raw)) {
+    try {
+      ctx.ops.emit(ev.name, ev.payload, ev.key === undefined ? {} : { key: ev.key }, `script:${ctx.step.id}`);
+    } catch (e) {
+      problems.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return problems;
+}
+
+async function fromJson(ctx: RunContext, value: Record<string, unknown>): Promise<StepOutcome> {
+  const kind = typeof value.outcome === "string" ? value.outcome : "success";
+  if (!OUTCOMES.has(kind)) return outcome("fail", `script returned unknown outcome "${kind}" (use success, fail, changes or wait)`);
+  applyFacts(ctx, recordOf(value.facts));
+  const problems = emitEvents(ctx, value.events);
+  if (typeof value.notify === "string" && value.notify.trim() !== "") await ctx.ops.notify({ kind: "info", text: value.notify });
+  const detail = typeof value.detail === "string" ? value.detail : "";
+  const note = problems.length === 0 ? "" : `\nevents rejected: ${problems.join("; ")}`;
+  return outcome(kind as "success" | "fail" | "changes" | "wait", `${detail}${note}`);
+}
+
+async function toOutcome(ctx: RunContext, out: ScriptOutput): Promise<StepOutcome> {
+  switch (out.kind) {
+    case "silent":
+      return outcome("success", "");
+    case "text":
+      return outcome("success", out.text);
+    case "failed":
+      return outcome("fail", out.detail);
+    case "json":
+      return fromJson(ctx, out.value);
+  }
+}
+
+export async function runScriptStep(ctx: RunContext): Promise<StepOutcome> {
+  const { ops, step } = ctx;
+  const { d } = ops;
+  const q = ops.quest();
+  const vars = ops.vars();
+  const run = step.run ?? "";
+  const args = await Promise.all(step.args.map((a) => ops.render(a)));
+  const env = renderDeep(step.env, vars) as Record<string, string>;
+  const dir = q.worktree ?? ops.repoPath();
+  const out = await runScript(
+    d.ports.script,
+    { run, args, env, timeoutSec: step.timeoutSec ?? DEFAULT_TIMEOUT_SEC },
+    {
+      kind: "step",
+      dirs: ops.scriptDirs(),
+      cwd: dir,
+      home: d.home,
+      key: d.env,
+      extraEnv: { ARISE_QUEST_ID: q.id, ARISE_STEP_ID: step.id },
+    },
+    {
+      quest: { id: q.id, title: q.title, prompt: q.prompt, branch: q.branch, plan: d.store.fact(q.id, "plan.text") ?? null },
+      step: { id: step.id },
+      dir,
+      facts: d.store.facts(q.id),
+      entering: ctx.entering,
+      input: ctx.input ?? null,
+    },
+  );
+  const result = await toOutcome(ctx, out);
+  if (result.kind === "wait") d.polls.ensure({ questId: q.id, stepId: step.id, every: step.every ?? "60s", with: {} });
+  else d.polls.drop(q.id, step.id);
+  return result;
+}

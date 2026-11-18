@@ -1,35 +1,48 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
+import { ShortcutHelp } from "./components/ShortcutHelp";
 import { scopeLabel } from "./components/RegistryEditor";
 import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
-import { dangerButton, field, ghostButton } from "./ui";
+import { updateSettings, useSettings } from "./settingsStore";
+import { useShortcuts } from "./useShortcuts";
+import { backdrop, dangerButton, field, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
 
-const backdrop = "fixed inset-0 z-9 cursor-default bg-[rgba(4,5,8,0.55)] backdrop-blur-[2px]";
+function Mark() {
+  return (
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" className="shrink-0">
+      <path d="M0.5 0.5 H21 L27.5 7 V27.5 H7 L0.5 21 Z" fill="none" stroke="var(--color-accent)" />
+      <path d="M8 20 L14 7 L20 20 M10.6 15 H17.4" fill="none" stroke="var(--color-fg)" strokeWidth="1.6" strokeLinecap="square" />
+    </svg>
+  );
+}
 
 function Sidebar({ route }: { route: Route }) {
   const active = navTabOf(route.tab);
   return (
     <nav
       aria-label="Main"
-      className="flex flex-col gap-5 overflow-y-auto px-3 py-4 max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:py-2"
+      className="flex flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
     >
       {NAV.map((group) => (
-        <div key={group.label} className="flex flex-col gap-0.5 max-md:flex-row max-md:items-center max-md:gap-1">
-          <div className="px-2.5 pb-1 text-3xs font-semibold tracking-[0.1em] text-dim uppercase max-md:hidden">{group.label}</div>
-          {group.items.map((item) => (
-            <a
-              key={item.tab}
-              href={buildHash(item.tab)}
-              aria-current={item.tab === active ? "page" : undefined}
-              className={`rounded-lg border-l-2 px-2.5 py-1.5 text-md whitespace-nowrap no-underline hover:no-underline ${item.tab === active ? "border-accent bg-panel-2 font-semibold text-fg" : "border-transparent text-muted hover:bg-panel hover:text-fg"}`}
-            >
-              {item.label}
-            </a>
-          ))}
+        <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
+          <div className={`${label} px-3 pb-2 text-3xs text-dim max-md:hidden`}>{group.label}</div>
+          {group.items.map((item) => {
+            const on = item.tab === active;
+            return (
+              <a
+                key={item.tab}
+                href={buildHash(item.tab)}
+                aria-current={on ? "page" : undefined}
+                className={`flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-md whitespace-nowrap no-underline transition-colors duration-150 hover:no-underline max-md:border-b-2 max-md:border-l-0 max-md:px-2.5 ${on ? "border-accent bg-accent/8 font-medium text-accent" : "border-transparent text-muted hover:bg-panel hover:text-fg"}`}
+              >
+                {item.label}
+              </a>
+            );
+          })}
         </div>
       ))}
     </nav>
@@ -41,9 +54,9 @@ function ScopeBar() {
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
   const name = repos.data?.find((r) => r.id === scope.repo || r.name === scope.repo)?.name ?? scope.repo;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <select
-        className={field}
+        className={`${field} max-w-60 min-w-0`}
         value={scope.repo ?? ""}
         onChange={(e) => setRepo(e.target.value === "" ? null : e.target.value)}
         aria-label="Project"
@@ -56,7 +69,7 @@ function ScopeBar() {
         ))}
       </select>
       {scope.repo !== null && (
-        <fieldset className="m-0 inline-flex min-w-0 gap-1 rounded-lg border border-line bg-panel p-1">
+        <fieldset className={`m-0 p-0 ${tabs}`}>
           <legend className="sr-only">Write scope</legend>
           {(["project", "user"] as const).map((s) => (
             <button
@@ -64,7 +77,7 @@ function ScopeBar() {
               type="button"
               aria-pressed={scope.scope === s}
               onClick={() => setScope(s)}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-sm capitalize ${scope.scope === s ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
+              className={`${tab} ${scope.scope === s ? tabOn : tabOff}`}
             >
               {s}
             </button>
@@ -83,49 +96,84 @@ function ScopeBanner() {
   const repo = repos.data?.find((r) => r.id === scope.repo || r.name === scope.repo);
   const where = scope.scope === "project" ? `${repo?.path ?? scope.repo}/.arise` : "~/.arise";
   return (
-    <div className="flex flex-wrap items-center gap-x-3 border-b border-accent/25 bg-accent/8 px-6 py-2 text-sm max-md:px-3.5">
-      <b className="text-pill-agent">{repo?.name ?? scope.repo}</b>
-      <span className="text-muted">
-        Reading with the project layer. Registry and config writes go to <code className="font-mono text-fg">{where}</code>.
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-bg-2 px-6 py-2 text-sm max-md:px-3.5">
+      <b className="font-medium text-fg">{repo?.name ?? scope.repo}</b>
+      <span className="min-w-0 text-muted">
+        Writes to <code className="break-all text-fg">{where}</code>
       </span>
     </div>
+  );
+}
+
+function SystemState({ stopped, known }: { stopped: boolean; known: boolean }) {
+  const text = stopped ? "Halted" : "Online";
+  const tone = stopped ? "bg-bad" : "bg-ok";
+  return (
+    <span className={`${label} flex items-center gap-2 max-sm:hidden`} title="Daemon state">
+      <span aria-hidden="true" className={`size-1.5 ${known ? tone : "bg-line-2"}`} />
+      System {known ? text : "…"}
+    </span>
   );
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { sidebarCollapsed } = useSettings();
+  const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  useShortcuts(toggleHelp, closeHelp);
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
   const toggle = useMutation({
     mutationFn: () => (health.data?.stop ? api.resume() : api.stopAll()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
   });
+  const stopped = health.data?.stop === true;
   return (
-    <div className="grid min-h-dvh grid-cols-[224px_minmax(0,1fr)] max-md:grid-cols-1">
-      <aside className="sticky top-0 z-5 h-dvh border-r border-line bg-bg-2/80 backdrop-blur-[10px] max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b">
-        <div className="flex items-center gap-2.5 border-b border-line px-5 py-4 max-md:border-b-0 max-md:py-3">
-          <span className="grid size-7.5 place-items-center rounded-[9px] bg-linear-135 from-accent to-accent-2 font-extrabold shadow-logo">
-            A
-          </span>
-          <span className="text-xl font-bold tracking-[0.12em] uppercase">Arise</span>
-        </div>
+    <div
+      className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
+    >
+      <aside
+        className={`sticky top-0 z-5 h-dvh border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
+      >
+        <a
+          href={buildHash("quests")}
+          className="flex h-15 items-center gap-3 border-b border-line px-5 text-fg no-underline hover:no-underline max-md:h-13 max-md:border-b-0 max-md:px-3.5"
+        >
+          <Mark />
+          <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
+        </a>
         <Sidebar route={route} />
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-5 flex flex-wrap items-center gap-3 border-b border-line bg-bg/80 px-6 py-3 backdrop-blur-[10px] max-md:static max-md:px-3.5">
+        <header className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
+          <button
+            type="button"
+            className={iconButton}
+            aria-label="Toggle sidebar"
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => updateSettings({ sidebarCollapsed: !sidebarCollapsed })}
+          >
+            <svg aria-hidden="true" width="14" height="12" viewBox="0 0 14 12">
+              <path d="M0 1 H14 M0 6 H14 M0 11 H14" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
           <ScopeBar />
-          <span className="ml-auto flex gap-2">
-            <button type="button" className={ghostButton} onClick={() => setAccountsOpen(true)}>
+          <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
+            <SystemState stopped={stopped} known={health.data !== undefined} />
+            <button type="button" className={`${ghostButton} max-sm:px-2`} onClick={() => setAccountsOpen(true)}>
               Models
             </button>
-            <button type="button" className={health.data?.stop ? dangerButton : ghostButton} onClick={() => toggle.mutate()}>
-              {health.data?.stop ? "Resume" : "Stop all"}
+            <button type="button" className={`${stopped ? dangerButton : ghostButton} max-sm:px-2`} onClick={() => toggle.mutate()}>
+              {stopped ? "Resume" : "Stop all"}
             </button>
           </span>
         </header>
         <ScopeBanner />
-        <main className="mx-auto w-full max-w-350 px-6 py-6 max-md:px-3.5">{children}</main>
+        <main className="mx-auto w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5">{children}</main>
       </div>
+      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {accountsOpen && (
         <>
           <button type="button" aria-label="Close models" className={backdrop} onClick={() => setAccountsOpen(false)} />

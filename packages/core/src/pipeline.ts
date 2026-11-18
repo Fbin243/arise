@@ -1,8 +1,10 @@
+import type { SignalResult, StepInput, StepOutcome, StepSignal } from "@arise/sdk";
+import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
-import { type EngineDeps, QuestOps, type StepInput, type StepOutcome } from "./engine/context.js";
+import { type EngineDeps, type PollRegistry, QuestOps } from "./engine/context.js";
 import { KindRegistry } from "./engine/kind-registry.js";
 import type { Lifecycle } from "./lifecycle.js";
-import type { Ports } from "./ports.js";
+import type { Ports } from "@arise/sdk";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas.js";
 import { loadRegistries } from "./registry/validate.js";
@@ -17,6 +19,18 @@ export interface PipelineDeps {
   stopFileExists: () => boolean;
   registries?: Registries;
   kinds?: KindRegistry;
+  bus?: EventBus;
+  polls?: PollRegistry;
+  env?: (name: string) => string | undefined;
+  home?: string | null;
+}
+
+const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };
+
+export interface SignalOutcome {
+  ok: boolean;
+  error?: string;
+  rerun: boolean;
 }
 
 type Inputs = Map<string, StepInput>;
@@ -54,15 +68,25 @@ export function ancestorsOf(def: PipelineDef, id: string): string[] {
 
 export class Pipeline {
   private d: EngineDeps;
+  private readonly advancing = new Set<string>();
+  private readonly dirty = new Set<string>();
 
   constructor(deps: PipelineDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, kinds, ...rest } = deps;
-    this.d = { ...rest, ...r, kinds: kinds ?? new KindRegistry() };
+    const { registries: _, kinds, bus, polls, env, home, ...rest } = deps;
+    this.d = {
+      ...rest,
+      ...r,
+      kinds: kinds ?? new KindRegistry(),
+      bus: bus ?? new EventBus(deps.store),
+      polls: polls ?? NO_POLLS,
+      env: env ?? ((name) => process.env[name]),
+      home: home ?? null,
+    };
   }
 
-  reload(config: AriseConfig, registries: Registries): void {
-    this.d = { ...this.d, ...registries, config };
+  reload(config: AriseConfig, registries: Registries, kinds?: KindRegistry): void {
+    this.d = { ...this.d, ...registries, config, ...(kinds === undefined ? {} : { kinds }) };
   }
 
   get engineDeps(): EngineDeps {
@@ -81,18 +105,8 @@ export class Pipeline {
   }
 
   get registries(): Registries {
-    const { bots, skills, tools, mcps, watchers, pipelines, triggers } = this.d;
-    return { bots, skills, tools, mcps, watchers, pipelines, triggers };
-  }
-
-  steerTarget(questId: string): string {
-    const step = this.definition(questId).steps.find((s) => s.resume);
-    return step?.bot ?? "implementer";
-  }
-
-  awaitingApproval(questId: string): boolean {
-    const status = this.statuses(questId);
-    return this.definition(questId).steps.some((s) => s.kind === "approval" && status.get(s.id) === "wait");
+    const { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers } = this.d;
+    return { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers };
   }
 
   private statuses(questId: string): Map<string, StepStatus> {
@@ -117,8 +131,9 @@ export class Pipeline {
       const first = required(def.steps[0], "step");
       life.setStage(questId, first.stage ?? first.id);
       const repo = store.mustRepo(q.repo_id);
-      const dir = q.worktree ?? (await ports.workspace.create(repo.path, required(q.branch, "branch"), config.merge.baseBranch));
+      const dir = q.worktree ?? (await ports.workspace.create(repo.path, required(q.branch, "branch"), config.workspace.baseBranch));
       if (q.worktree === null) life.setWorkspace(questId, dir);
+      store.removeFact(questId, "rerun");
       this.reset(
         questId,
         def.steps.map((s) => s.id),
@@ -147,13 +162,29 @@ export class Pipeline {
   }
 
   async advance(questId: string): Promise<void> {
+    if (this.advancing.has(questId)) {
+      this.dirty.add(questId);
+      return;
+    }
+    this.advancing.add(questId);
+    try {
+      do {
+        this.dirty.delete(questId);
+        await this.advanceOnce(questId);
+      } while (this.dirty.has(questId));
+    } finally {
+      this.advancing.delete(questId);
+    }
+  }
+
+  private async advanceOnce(questId: string): Promise<void> {
     const { store } = this.d;
     const q = store.quest(questId);
-    if (!q || q.merged || q.terminated || q.needs_human) return;
+    if (!q || q.completed || q.terminated || q.needs_human) return;
     const ops = new QuestOps(this.d, questId);
     try {
       const def = this.definition(questId);
-      const waiting = this.waitingSteps(questId, def).filter((s) => s.kind !== "approval");
+      const waiting = this.waitingSteps(questId, def);
       if (!waiting.length) return;
       const inputs: Inputs = new Map();
       for (const step of waiting) {
@@ -168,49 +199,59 @@ export class Pipeline {
 
   private waitingSteps(questId: string, def: PipelineDef): Step[] {
     const status = this.statuses(questId);
-    const waiting = def.steps.filter((s) => status.get(s.id) === "wait");
-    if (waiting.length || !this.d.store.pr(questId)) return waiting;
-    const legacy = def.steps.find((s) => s.kind === "wait" && status.get(s.id) !== "success");
-    if (!legacy) return [];
-    this.settleAncestors(questId, def, legacy.id);
-    this.d.store.setStep(questId, legacy.id, "wait");
-    return [legacy];
+    return def.steps.filter((s) => s.kind !== "approval" && status.get(s.id) === "wait");
   }
 
-  async approveMerge(questId: string): Promise<void> {
-    const { store, life, ports } = this.d;
+  hasWaiting(questId: string): boolean {
+    return this.waitingSteps(questId, this.definition(questId)).length > 0;
+  }
+
+  async signal(questId: string, signal: StepSignal): Promise<SignalOutcome> {
+    const { store, life } = this.d;
     const def = this.definition(questId);
+    const ops = new QuestOps(this.d, questId);
     const status = this.statuses(questId);
-    const gate = def.steps.find((s) => s.kind === "approval" && status.get(s.id) === "wait");
+    const gate = signal.kind === "approve" ? def.steps.find((s) => s.kind === "approval" && status.get(s.id) === "wait") : undefined;
     if (gate) {
       if (store.mustQuest(questId).needs_human) life.resolveHuman(questId);
       store.setStep(questId, gate.id, "success", "approved");
       life.event(questId, "approved", gate.id);
-      await this.loop(new QuestOps(this.d, questId), def, new Map());
-      return;
+      await this.loop(ops, def, new Map());
+      return { ok: true, rerun: false };
     }
-    const q = store.mustQuest(questId);
-    const pr = store.pr(questId);
-    if (!pr) throw new Error("no PR");
-    life.resolveHuman(questId);
-    await ports.vcs.merge(store.mustRepo(q.repo_id).path, pr.number);
-    life.markMerged(questId);
-    for (const s of def.steps) if (s.kind === "vcs.merge") store.setStep(questId, s.id, "success", "approved by human");
+    let error: string | undefined;
+    for (const step of def.steps) {
+      const state = status.get(step.id);
+      if (state !== "halted" && state !== "wait") continue;
+      const kind = this.d.kinds.step(step.kind);
+      if (kind.signal === undefined) continue;
+      const res = await kind.signal({ ops, step, def, input: undefined, entering: false }, signal);
+      if (!res.handled) {
+        error = res.error ?? error;
+        continue;
+      }
+      return this.applySignal(ops, def, step, res);
+    }
+    return { ok: false, error: error ?? "nothing is waiting for that", rerun: false };
   }
 
-  async postMergeFailed(questId: string, reason: string): Promise<void> {
-    const { store, life, ports, config } = this.d;
-    const q = store.mustQuest(questId);
-    const pr = store.pr(questId);
-    if (!pr || !config.postMerge.revertOnDeployFailure) return;
-    const r = await ports.vcs.openRevertPr(store.mustRepo(q.repo_id).path, pr.number, reason);
-    life.event(questId, "post_merge_failed", `${reason}; revert ${r.url}`);
-    await ports.notifier.notify({ questId, kind: "post_merge_failed", text: `${reason}\n${r.url}`, actions: ["approve", "reject"] });
+  private async applySignal(ops: QuestOps, def: PipelineDef, step: Step, res: SignalResult): Promise<SignalOutcome> {
+    const { store, life } = this.d;
+    if (store.mustQuest(ops.questId).needs_human) life.resolveHuman(ops.questId);
+    if (res.rerun) {
+      store.setFact(ops.questId, "rerun", true);
+      return { ok: true, rerun: true };
+    }
+    if (res.status === "success") {
+      store.setStep(ops.questId, step.id, "success", res.detail ?? "approved");
+      await this.loop(ops, def, new Map());
+    }
+    return { ok: true, rerun: false };
   }
 
   private stopped(ops: QuestOps): boolean {
     const q = ops.quest();
-    return Boolean(q.needs_human || q.merged || q.terminated);
+    return Boolean(q.needs_human || q.completed || q.terminated);
   }
 
   private ready(ops: QuestOps, def: PipelineDef): Step[] {
@@ -229,7 +270,10 @@ export class Pipeline {
       if (!first && (await ops.bail())) return;
       const batch = this.ready(ops, def);
       const lead = batch[0];
-      if (!lead) return;
+      if (!lead) {
+        this.finishIfDone(ops, def);
+        return;
+      }
       this.d.life.setStage(ops.questId, lead.stage ?? lead.id);
       for (const step of batch) this.d.store.setStep(ops.questId, step.id, "running");
       const outs = await Promise.all(
@@ -247,6 +291,11 @@ export class Pipeline {
       }
       if (!go) return;
     }
+  }
+
+  private finishIfDone(ops: QuestOps, def: PipelineDef): void {
+    const status = this.statuses(ops.questId);
+    if (def.steps.every((s) => status.get(s.id) === "success")) this.d.life.complete(ops.questId);
   }
 
   private async settle(ops: QuestOps, def: PipelineDef, step: Step, out: StepOutcome, inputs: Inputs): Promise<boolean> {

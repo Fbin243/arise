@@ -43,9 +43,12 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
   const agent = lines[lines.length - 1]?.agent ?? "agent";
   return (
     <>
-      <h3 className={sectionTitle}>Live</h3>
+      <h3 className={sectionTitle}>
+        <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
+        Live feed
+      </h3>
       <div className={livePanel}>
-        {lines.length === 0 && <div className="text-faint">Waiting for agent activity...</div>}
+        {lines.length === 0 && <div className="text-dim">Waiting for agent activity…</div>}
         {lines.map((l, i) => (
           <div key={`${String(l.ts)}-${String(i)}`} className={liveLine}>
             <span className={liveAgent}>{l.agent}</span>

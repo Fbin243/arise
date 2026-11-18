@@ -3,7 +3,7 @@ export interface DagNodeInput {
   kind: string;
   stage: string;
   bot: string | null;
-  watchers: string[];
+  waits: string[];
 }
 
 export interface DagEdgeInput {

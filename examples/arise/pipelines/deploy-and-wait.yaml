@@ -1,0 +1,18 @@
+id: deploy-and-wait
+description: Trigger a deploy job from a script and keep re-running it until the job finishes.
+steps:
+  - id: deploy
+    kind: script
+    run: jenkins-deploy.sh
+    args: ["my-service-deploy"]
+    env:
+      JENKINS_URL: https://jenkins.example.com
+      JENKINS_USER: ci-bot
+      JENKINS_TOKEN: "${JENKINS_TOKEN}"
+    timeoutSec: 60
+    every: 30s
+  - id: announce
+    kind: notify
+    needs: [deploy]
+    with:
+      text: "Deploy finished for {{title}}"

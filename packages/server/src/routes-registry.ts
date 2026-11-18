@@ -26,9 +26,11 @@ function mountPipelineRun(api: Hono, d: RegistryRouteDeps): void {
     const prompt = bodyString(body, "prompt");
     if (repo === "") throw new HttpError(400, "repo required");
     if (prompt === "") throw new HttpError(400, "prompt required");
-    const mode = bodyString(body, "planMode");
-    const planMode = mode === "grill" || mode === "direct" || mode === "auto" ? mode : undefined;
-    const id = await d.engine.quest(repo, prompt, planMode, c.req.param("id"));
+    const facts =
+      typeof body.facts === "object" && body.facts !== null && !Array.isArray(body.facts)
+        ? (body.facts as Record<string, unknown>)
+        : undefined;
+    const id = await d.engine.quest(repo, prompt, { pipeline: c.req.param("id"), ...(facts === undefined ? {} : { facts }) });
     return c.json({ id });
   });
 }

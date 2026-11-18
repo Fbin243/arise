@@ -1,4 +1,0 @@
-id: pr-status
-kind: vcs.pr
-description: Polls the pull request for CI state, review state, conflicts and merge.
-intervalSec: 60

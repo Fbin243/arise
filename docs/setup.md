@@ -25,23 +25,25 @@ Dashboard: http://127.0.0.1:7777 (loopback only; the port follows `ARISE_PORT`).
 
 ## Where your data lives
 
-Arise is a generic pipeline platform. The repo ships generic defaults only (`defaults/`: bots, the `code-quest` pipeline, tools, watchers). Everything you define lives outside the arise source tree.
+Arise is a generic pipeline platform. The repo ships generic data in `defaults/` and the built-in integrations in `packages/builtins` (bots, the `code-quest` pipeline, a GitHub webhook). Everything you define lives outside the arise source tree, as YAML and scripts; you never write code that arise loads (see `docs/scripts.md`).
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
-| Path           | Content                                                                   |
-| -------------- | ------------------------------------------------------------------------- |
-| `config.yaml`  | global config: limits, merge policy, plan mode, notify, plugins           |
-| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API |
-| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt       |
-| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                        |
-| `tools/`       | `<id>.yaml` shell or script tools                                         |
-| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only  |
-| `watchers/`    | `<id>.yaml` step-level waits (CI status, review comments, deploy status)  |
-| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                 |
-| `triggers/`    | pipeline start conditions (webhook, schedule, manual, inbound message)    |
-| `logs/`        | daemon and engine logs                                                    |
-| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below      |
+| Path           | Content                                                                     |
+| -------------- | --------------------------------------------------------------------------- |
+| `config.yaml`  | global config: limits, workspace, notify, `integrations.<id>` settings      |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API   |
+| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt         |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                          |
+| `tools/`       | `<id>.yaml` shell or script tools                                           |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only    |
+| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs) |
+| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                     |
+| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events         |
+| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers          |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                   |
+| `logs/`        | daemon and engine logs                                                      |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below        |
 
 The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/`, `models.json` and the `STOP` file.
 
@@ -53,15 +55,15 @@ Any registry folder above, plus `config.yaml`, can also live in `<project>/.aris
 
 Last wins, by id:
 
-1. `defaults/` in the arise repo (`builtin`)
+1. `defaults/` in the arise repo and the registry folders of the active built-in integrations (`builtin`)
 2. `~/.arise/` (`user`)
 3. `<project>/.arise/` (`project`)
 
-Built-in entries can be disabled or overridden but not deleted. The dashboard and the API write only to `~/.arise/` or the project's `.arise/`, never into the arise source tree.
+Built-in entries can be disabled or overridden but not deleted. A user or project file that fails to parse or validate never stops the daemon: it is skipped or kept with its problems, which appear in the daemon log, the registry API and the dashboard, and built-in entries keep working. The dashboard and the API write only to `~/.arise/` or the project's `.arise/`, never into the arise source tree.
 
 ## Dashboard
 
-The dashboard is a management console: Quests (Kanban), Pipelines, Bots, Skills, MCP, Tools, Watchers, Sessions, Analytics, Logs, Schedules, Config, Keys and Plugins. Every registry tab reads and writes the same files listed above, with validation and hot reload.
+The dashboard is a management console: Quests (Kanban), Pipelines, Cron, Webhooks, Notifiers, Bots, Skills, MCP, Tools, Integrations, Sessions, Analytics, Logs, Config, Keys and Settings. Every registry tab reads and writes the same files listed above, with validation and hot reload.
 
 ## Importing existing skills
 
@@ -92,13 +94,13 @@ Findings print `file:line` and the pattern number, never the pattern itself. Wit
 
 ## Planning with questions
 
-Before the implementer writes code, the planner plans with you. `plan.mode` in `config.yaml`:
+The built-in code integration adds the `code.plan` step. Its `integrations.code.plan.mode` setting in `config.yaml`:
 
 - `auto` (default): asks only when the task is ambiguous, then proposes a plan.
 - `grill`: always asks at least one round of numbered questions, each with a recommended answer.
 - `direct`: no questions and no plan approval.
 
-Override per quest with `arise quest --grill "..."` or `--direct "..."`. Answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation, shorthand such as `"1B; 2A; 3: my own text"` works too), review with `arise show <id>`, then `arise approve <id>` or `arise feedback <id> "..."`.
+Override per quest with `arise quest --grill "..."` or `--direct "..."` (this seeds the quest fact `plan.mode`). Answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation, shorthand such as `"1B; 2A; 3: my own text"` works too), review with `arise show <id>`, then `arise approve <id>` or `arise feedback <id> "..."`.
 
 ## Secrets
 
@@ -106,15 +108,21 @@ Override per quest with `arise quest --grill "..."` or `--direct "..."`. Answer 
 
 ## Webhooks
 
-By default the daemon starts a cloudflared quick tunnel and re-registers each repo's GitHub webhook whenever the URL changes. Only `/webhooks/github` is meant for external traffic. Set `ARISE_TUNNEL=off` to rely on the periodic reconcile alone.
+Inbound webhooks are registry entries (`webhooks/<id>.yaml`) served at `POST /hooks/<id>`. The built-in GitHub integration ships the `github` webhook (secret `ARISE_WEBHOOK_SECRET`), and by default the daemon starts a cloudflared quick tunnel; the integration re-registers each repo's GitHub webhook whenever the URL changes. Set `ARISE_TUNNEL=off` to rely on polling alone: waiting steps with a `poll` keep working without any tunnel. Only `/hooks/*` is meant for external traffic. See `examples/arise/webhooks/github.yaml` for starting a quest from a labelled issue, and `docs/scripts.md` for signatures (`github`, `gitlab`, `generic`), `transform` scripts, `deliver`, `deliverOnly`, `coalesce` and rate limits. Deliveries answer `202` and finish in the background.
+
+## Cron
+
+Cron jobs (`cron/<id>.yaml`) replace watchers and schedule triggers. `enabled` switches scheduled running; "Run now" (dashboard, `arise cron run <id>`) always works. A job without `schedule` runs only manually or from a webhook. Schedules are cron expressions, `every 2h`, `in 30m`, an ISO timestamp or natural forms like `daily at 09:00` and `weekdays at 09:00`. Actions are `pipeline`, `agent` (with a `model` pin and `skills`) and `script`; output goes to `deliver` targets (`local`, `telegram`, notifier ids). An overlapping run is recorded as `skipped` (`concurrency: skip`); runs missed while the daemon was down are not replayed unless `catchUp: true`. History is kept per job (`arise cron history <id>`). See `examples/arise/cron/`.
 
 ## Models
 
 `arise model [--available]`, `arise model <bot|all> <provider/model>`, `arise model reset`. Overrides are stored in `~/.arise/models.json` and apply from the next agent run.
 
-## Plugins
+## Integrations
 
-Integrations such as Telegram are plugins that talk to the daemon only through the `AriseHost` contract in `@arise/core`. Manage them with `arise plugin list|enable|disable <name>`; settings persist in `~/.arise/config.yaml` under `plugins`. A plugin without a stored setting starts when its required environment variables are present.
+GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `integrations.<id>` in `config.yaml` (the older `extensions.<id>` section is still read). An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
+
+To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 
 Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat.
 

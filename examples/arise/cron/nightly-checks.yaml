@@ -1,0 +1,12 @@
+id: nightly-checks
+description: Run the shell-checks pipeline every night on the repository named in action.repo.
+schedule: "0 3 * * *"
+timezone: UTC
+enabled: true
+concurrency: skip
+catchUp: false
+action:
+  kind: pipeline
+  pipeline: shell-checks
+  repo: my-repo
+  prompt: "nightly checks {{date}}"

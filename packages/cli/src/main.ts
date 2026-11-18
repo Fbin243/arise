@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
-import { AriseClient, formatPlugin, formatQuestLine, formatWorktree } from "./client.js";
+import { scriptCommand } from "./script-command.js";
+import { AriseClient, formatCron, formatCronRun, formatIntegration, formatQuestLine, formatWorktree } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
 import { cliVersion } from "./version.js";
@@ -28,13 +29,18 @@ const quest = defineCommand({
   args: {
     prompt: { type: "positional", required: true, description: "what to build" },
     repo: { type: "string", alias: "r", description: "repo name or path (default: current directory)" },
+    pipeline: { type: "string", alias: "p", description: "pipeline id (default: the configured default)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
   },
   async run({ args }) {
     const repo = (args.repo as string | undefined) ?? resolve(process.cwd());
     const planMode = pickPlanMode(args.grill, args.direct);
-    const { id } = await client.start(repo, args.prompt, planMode);
+    const pipeline = args.pipeline as string | undefined;
+    const { id } = await client.start(repo, args.prompt, {
+      ...(pipeline === undefined ? {} : { pipeline }),
+      ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
+    });
     console.log(`quest ${id.slice(0, 8)} accepted`);
   },
 });
@@ -57,8 +63,10 @@ const show = defineCommand({
   async run({ args }) {
     const q = await client.quest(await resolveId(args.id));
     console.log(formatQuestLine(q));
-    if (q.pendingQuestions !== null) console.log(`\nQuestions:\n${q.pendingQuestions}`);
-    if (q.planState === "approval" && q.planText !== null) console.log(`\nPlan:\n${q.planText}`);
+    const asking = q.facts["plan.state"] === "asking" ? q.facts["plan.questions"] : undefined;
+    if (typeof asking === "string") console.log(`\nQuestions:\n${asking}`);
+    const plan = q.facts["plan.text"];
+    if (q.facts["plan.state"] === "approval" && typeof plan === "string") console.log(`\nPlan:\n${plan}`);
     q.events.forEach((e) => console.log(`${new Date(e.ts).toISOString()}  ${e.kind.padEnd(14)} ${e.detail}`));
   },
 });
@@ -125,27 +133,74 @@ const repo = defineCommand({
   },
 });
 
-function pluginToggle(name: string, enabled: boolean) {
+function integrationToggle(name: string, enabled: boolean) {
   return defineCommand({
-    meta: { name, description: `${enabled ? "Attach" : "Detach"} a plugin` },
-    args: { name: { type: "positional", required: true, description: "plugin name" } },
+    meta: { name, description: `${enabled ? "Enable" : "Disable"} an integration` },
+    args: { name: { type: "positional", required: true, description: "integration id" } },
     async run({ args }) {
-      console.log(formatPlugin(await client.setPlugin(args.name, enabled)));
+      const r = await client.setIntegration(args.name, enabled);
+      console.log(r.integration === null ? "ok" : formatIntegration(r.integration));
     },
   });
 }
 
-const plugin = defineCommand({
-  meta: { name: "plugin", description: "Manage plugins" },
+const integration = defineCommand({
+  meta: { name: "integration", description: "Manage integrations" },
   subCommands: {
     list: defineCommand({
-      meta: { name: "list", description: "List plugins" },
+      meta: { name: "list", description: "List integrations" },
       async run() {
-        (await client.plugins()).forEach((p) => console.log(formatPlugin(p)));
+        (await client.integrations()).items.forEach((e) => console.log(formatIntegration(e)));
       },
     }),
-    enable: pluginToggle("enable", true),
-    disable: pluginToggle("disable", false),
+    enable: integrationToggle("enable", true),
+    disable: integrationToggle("disable", false),
+  },
+});
+
+const cronArg = { id: { type: "positional", required: true, description: "cron job id" } } as const;
+
+function cronToggle(name: string, enabled: boolean) {
+  return defineCommand({
+    meta: { name, description: `${enabled ? "Enable" : "Disable"} scheduled running of a cron job` },
+    args: cronArg,
+    async run({ args }) {
+      await client.setCronEnabled(args.id, enabled);
+      console.log("ok");
+    },
+  });
+}
+
+const cron = defineCommand({
+  meta: { name: "cron", description: "Manage cron jobs" },
+  subCommands: {
+    list: defineCommand({
+      meta: { name: "list", description: "List cron jobs" },
+      async run() {
+        const { items } = await client.cronJobs();
+        if (!items.length) console.log("no cron jobs");
+        items.forEach((j) => console.log(formatCron(j)));
+      },
+    }),
+    run: defineCommand({
+      meta: { name: "run", description: "Run a cron job now (works while disabled)" },
+      args: cronArg,
+      async run({ args }) {
+        const r = await client.runCron(args.id);
+        console.log(r.run === null ? `started ${r.runId}` : formatCronRun(r.run));
+      },
+    }),
+    enable: cronToggle("enable", true),
+    disable: cronToggle("disable", false),
+    history: defineCommand({
+      meta: { name: "history", description: "Show recent runs of a cron job" },
+      args: cronArg,
+      async run({ args }) {
+        const { runs } = await client.cronRuns(args.id);
+        if (!runs.length) console.log("no runs");
+        runs.forEach((r) => console.log(formatCronRun(r)));
+      },
+    }),
   },
 });
 
@@ -215,7 +270,9 @@ const main = defineCommand({
     stop,
     repo,
     worktree,
-    plugin,
+    integration,
+    script: scriptCommand(client),
+    cron,
     skills: skillsCommand,
     model: modelCommand(client),
     login: loginCommand(client),

@@ -5,15 +5,16 @@ export type Tab =
   | "skills"
   | "mcps"
   | "tools"
-  | "watchers"
-  | "triggers"
   | "sessions"
   | "analytics"
   | "logs"
-  | "schedules"
+  | "cron"
+  | "webhooks"
+  | "notifiers"
   | "config"
   | "keys"
-  | "plugins";
+  | "integrations"
+  | "settings";
 
 export interface Route {
   tab: Tab;
@@ -27,15 +28,16 @@ export const TABS: Tab[] = [
   "skills",
   "mcps",
   "tools",
-  "watchers",
-  "triggers",
   "sessions",
   "analytics",
   "logs",
-  "schedules",
+  "cron",
+  "webhooks",
+  "notifiers",
   "config",
   "keys",
-  "plugins",
+  "integrations",
+  "settings",
 ];
 
 export const DEFAULT_ROUTE: Route = { tab: "quests", id: null };

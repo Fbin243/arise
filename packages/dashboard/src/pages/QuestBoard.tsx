@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import type { Quest } from "../api";
+import { prOf, type Quest } from "../api";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
-import { cardEdge, chip, chipCost, laneBorder, laneDot, muted, pill, reason, statusLabel, stepTone } from "../ui";
+import { cardEdge, chip, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
 export function Stepper({ stage }: { stage: string }) {
   const at = stageIndex(stage);
+  const current = STAGES[at]?.label;
   return (
-    <div className="my-2 flex gap-1">
+    <div className="my-2 flex gap-0.75" role="img" aria-label={current ? `Stage ${current}` : "Not started"}>
       {STAGES.map((st, i) => (
-        <span key={st.id} className={`h-1 flex-1 rounded-xs ${stepTone[stageState(i, at)]}`} title={st.label} />
+        <span key={st.id} className={`h-1 flex-1 ${stepTone[stageState(i, at)]}`} title={st.label} />
       ))}
     </div>
   );
@@ -16,35 +17,41 @@ export function Stepper({ stage }: { stage: string }) {
 
 function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () => void; active: boolean }) {
   const running = q.activity === "active";
-  const edge = active ? "border-accent shadow-[0_0_0_1px_var(--color-accent)]" : `border-line ${cardEdge[q.lane]}`;
+  const pr = prOf(q);
+  const edge = active ? "border-accent border-l-accent bg-accent/6" : `border-line ${cardEdge[q.lane]} bg-panel hover:border-line-2`;
   return (
     <button
       type="button"
-      className={`block w-full cursor-pointer rounded-card border border-l-3 bg-panel p-3 text-left transition-[background-color,transform] duration-150 hover:-translate-y-px hover:bg-panel-2 ${edge}`}
+      className={`block w-full cursor-pointer border border-l-2 p-3 text-left transition-colors duration-150 ${edge}`}
       onClick={onOpen}
     >
       <div className="mb-1.5 flex items-center gap-2 text-2xs">
-        <span className={running ? "size-1.75 animate-live rounded-full bg-ok" : "size-1.75 rounded-full bg-line-2"} />
+        <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
         <span className="font-mono text-muted">{q.id.slice(0, 8)}</span>
-        <span className={`ml-auto ${muted}`}>{timeAgo(q.updatedAt, now)}</span>
+        {running && <span className="sr-only">running</span>}
+        {q.costUsd > 0 && <span className="font-mono text-fg">${q.costUsd.toFixed(2)}</span>}
+        <span className={`ml-auto shrink-0 ${muted}`}>{timeAgo(q.updatedAt, now)}</span>
       </div>
       <div
         className={
           isNaming(q)
-            ? "mb-1 animate-shimmer bg-linear-90 from-muted via-fg to-muted bg-size-[200%_100%] bg-clip-text leading-[1.35] font-semibold text-transparent"
-            : "mb-1 leading-[1.35] font-semibold"
+            ? "mb-1 animate-pulse leading-snug font-medium wrap-anywhere text-muted"
+            : "mb-1 leading-snug font-medium wrap-anywhere"
         }
       >
         {q.title}
       </div>
-      {q.branch && <div className="mb-2 truncate font-mono text-2xs text-muted">{q.branch}</div>}
+      {q.branch && (
+        <div className="mb-2 truncate font-mono text-2xs text-dim" title={q.branch}>
+          {q.branch}
+        </div>
+      )}
       <Stepper stage={q.stage} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className={pill(q.status)}>{statusLabel(q.status)}</span>
-        {q.pr && <span className={chip}>PR #{q.pr.number}</span>}
-        <span className={chipCost}>${q.costUsd.toFixed(2)}</span>
+        {pr && <span className={chip}>PR #{pr.number}</span>}
       </div>
-      {q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
+      {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
     </button>
   );
 }
@@ -53,24 +60,27 @@ export function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: 
   const groups = groupByLane(quests);
   const now = useNow();
   return (
-    <div className="grid grid-cols-[repeat(5,minmax(250px,1fr))] items-start gap-3.5 overflow-x-auto pb-2 max-[1100px]:grid-cols-[repeat(5,260px)] max-[700px]:grid-cols-1">
-      {LANES.map((l) => (
-        <section key={l.id} className={`min-h-40 rounded-panel border bg-bg-2 p-3 ${laneBorder[l.id]}`}>
-          <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-            <span className={`size-2 rounded-full ${laneDot[l.id]}`} />
-            {l.title}
-            <span className="ml-auto rounded-full bg-panel-2 px-2 text-3xs text-fg">{groups[l.id].length}</span>
-          </h2>
-          <div className="flex flex-col gap-2.5">
-            {groups[l.id].map((q) => (
-              <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
-            ))}
-            {groups[l.id].length === 0 && (
-              <div className="rounded-card border border-dashed border-line py-4.5 text-center text-xs text-muted">Nothing here</div>
-            )}
-          </div>
-        </section>
-      ))}
+    <div className="grid grid-cols-[repeat(5,minmax(var(--lane-min,200px),1fr))] items-start gap-3 overflow-x-auto pb-2 max-[1100px]:grid-cols-[repeat(5,calc(var(--lane-min,200px)_+_60px))] max-[700px]:grid-cols-1">
+      {LANES.map((l) => {
+        const count = groups[l.id].length;
+        return (
+          <section key={l.id} className="min-h-40 border border-line bg-bg-2" aria-label={l.title}>
+            <h2 className={`${label} flex items-center gap-2 border-b border-line px-3 py-2.5`}>
+              <span aria-hidden="true" className={`size-1.5 ${laneMark[l.id]}`} />
+              <span className={count > 0 ? laneText[l.id] : ""}>{l.title}</span>
+              <span className={`ml-auto font-mono tracking-normal ${count > 0 ? "text-fg" : "text-dim"}`}>
+                {String(count).padStart(2, "0")}
+              </span>
+            </h2>
+            <div className="flex flex-col gap-2 p-2">
+              {groups[l.id].map((q) => (
+                <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
+              ))}
+              {count === 0 && <div className="py-5 text-center font-mono text-2xs text-dim">No quests</div>}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -1,21 +1,29 @@
 import type { ReactNode } from "react";
 import type { Source } from "../apiTypes";
+import { rankOf, type Rank } from "../rank";
 
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "bad" | "info";
 
 const tones: Record<BadgeTone, string> = {
-  neutral: "border-line bg-white/6 text-muted",
-  accent: "border-accent/30 bg-accent/12 text-pill-agent",
-  ok: "border-ok/30 bg-ok/12 text-ok",
-  warn: "border-warn/30 bg-warn/12 text-warn",
-  bad: "border-bad/30 bg-bad/12 text-bad",
-  info: "border-accent-2/30 bg-accent-2/12 text-pill-review",
+  neutral: "border-line-2 text-muted",
+  accent: "border-accent/45 text-accent",
+  ok: "border-ok/45 text-ok",
+  warn: "border-warn/45 text-warn",
+  bad: "border-bad/45 text-bad",
+  info: "border-line-2 bg-panel-2 text-fg",
 };
 
 const sourceTone: Record<Source, BadgeTone> = { builtin: "info", user: "accent", project: "ok" };
 
 export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full border px-2 py-px text-3xs font-medium ${tones[tone]}`}>{children}</span>;
+  return (
+    <span
+      title={typeof children === "string" ? children : undefined}
+      className={`inline-flex max-w-full items-center truncate border px-1.5 py-px font-mono text-3xs leading-4 ${tones[tone]}`}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function SourceBadge({ source }: { source: Source }) {
@@ -24,4 +32,26 @@ export function SourceBadge({ source }: { source: Source }) {
 
 export function EnabledBadge({ enabled }: { enabled: boolean }) {
   return <Badge tone={enabled ? "ok" : "neutral"}>{enabled ? "enabled" : "disabled"}</Badge>;
+}
+
+const rankTone: Record<Rank, string> = {
+  S: "border-accent bg-accent text-accent-ink",
+  A: "border-accent text-accent",
+  B: "border-line-2 text-fg",
+  C: "border-line-2 text-muted",
+  D: "border-line text-dim",
+};
+
+export function RankBadge({ model }: { model: string | null | undefined }) {
+  const rank = rankOf(model);
+  if (rank === null) return null;
+  return (
+    <span
+      title={`${rank}-rank model`}
+      className={`notch inline-grid size-5 shrink-0 place-items-center border font-display text-2xs leading-none font-bold ${rankTone[rank]}`}
+    >
+      <span className="sr-only">Rank </span>
+      {rank}
+    </span>
+  );
 }

@@ -1,0 +1,71 @@
+import { useEffect, useRef } from "react";
+import { useSettings } from "../settingsStore";
+import { ACTION_GROUPS, ACTIONS, effectiveBindings } from "../shortcuts";
+import { navigate } from "../router";
+import { button } from "../ui";
+import { KeyCombo } from "./Kbd";
+
+export function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const settings = useSettings();
+  const bindings = effectiveBindings(settings.shortcuts);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+    return () => el?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      data-shortcut-help="true"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+      className="frame m-auto w-[min(34rem,calc(100%-2rem))] animate-enter overflow-visible border border-accent/50 bg-bg-2 p-5 text-fg backdrop:bg-bg/80"
+    >
+      <div className="flex max-h-[calc(100dvh-5rem)] flex-col gap-3">
+        <h2 className="font-display text-xl font-semibold tracking-[0.03em]">Keyboard shortcuts</h2>
+        {!settings.shortcutsEnabled && <p className="text-md text-warn">Shortcuts are switched off in Settings.</p>}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+          {ACTION_GROUPS.map((group) => (
+            <section key={group} aria-label={group}>
+              <h3 className="mb-1 border-b border-line pb-1 font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase">
+                {group}
+              </h3>
+              <ul className="m-0 grid list-none gap-1 p-0">
+                {ACTIONS.filter((a) => a.group === group).map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 text-md">
+                    <span className="min-w-0 wrap-anywhere">{a.label}</span>
+                    <KeyCombo binding={bindings[a.id]} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              onClose();
+              navigate("settings");
+            }}
+          >
+            Customise
+          </button>
+          <button type="button" className={button} onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

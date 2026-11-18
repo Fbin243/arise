@@ -94,12 +94,18 @@ function rawFiles(kind: RegistryKind, layer: Layer): { id: string; path: string;
     });
 }
 
+function normalize(kind: RegistryKind, raw: Record<string, unknown>): Record<string, unknown> {
+  if (kind !== "webhooks" || !("deliver_only" in raw)) return raw;
+  const { deliver_only: alias, ...rest } = raw;
+  return { ...rest, deliverOnly: alias };
+}
+
 function collect(kind: RegistryKind, layers: Layer[], problems: string[]): Map<string, RawEntry> {
   const out = new Map<string, RawEntry>();
   for (const layer of layers) {
     for (const f of rawFiles(kind, layer)) {
       try {
-        const raw = f.read();
+        const raw = normalize(kind, f.read());
         const id = typeof raw.id === "string" ? raw.id : f.id;
         const prev = out.get(id);
         out.set(id, { id, source: layer.source, path: f.path, raw: { ...(prev?.raw ?? {}), ...raw, id } });
@@ -132,15 +138,21 @@ export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registri
     skills: build("skills", layers, problems),
     tools: build("tools", layers, problems),
     mcps: build("mcps", layers, problems),
-    watchers: build("watchers", layers, problems),
     pipelines: build("pipelines", layers, problems),
-    triggers: build("triggers", layers, problems),
+    cron: build("cron", layers, problems),
+    webhooks: build("webhooks", layers, problems),
+    notifiers: build("notifiers", layers, problems),
   };
   return { registries, problems };
 }
 
-export function standardLayers(home: string | null, projectDir: string | null, defaultsDir = DEFAULTS_DIR): Layer[] {
-  const layers: Layer[] = [{ dir: defaultsDir, source: "builtin" }];
+export function standardLayers(
+  home: string | null,
+  projectDir: string | null,
+  defaultsDir = DEFAULTS_DIR,
+  integrationLayers: Layer[] = [],
+): Layer[] {
+  const layers: Layer[] = [{ dir: defaultsDir, source: "builtin" }, ...integrationLayers];
   if (home !== null) layers.push({ dir: home, source: "user" });
   if (projectDir !== null) layers.push({ dir: join(projectDir, ".arise"), source: "project" });
   return layers;

@@ -1,27 +1,31 @@
-verify:
-  commands:
-    - name: install
-      run: bun install --frozen-lockfile
-      serial: true
-    - name: lint
-      run: bun run lint
-    - name: format
-      run: bun run format:check
-    - name: typecheck
-      run: bun run typecheck
-    - name: build
-      run: bun run build
-      serial: true
-    - name: test
-      run: bun test
-merge:
-  auto: false
+workspace:
   baseBranch: main
-  protectedPaths:
-    - ".env*"
-    - ".github/**"
-    - "**/migrations/**"
-    - "biome.json"
-    - "scripts/rules.ts"
-    - ".arise/**"
-    - "AGENTS.md"
+integrations:
+  code:
+    verify:
+      commands:
+        - name: install
+          run: bun install --frozen-lockfile
+          serial: true
+        - name: lint
+          run: bun run lint
+        - name: format
+          run: bun run format:check
+        - name: typecheck
+          run: bun run typecheck
+        - name: build
+          run: bun run build
+          serial: true
+        - name: test
+          run: bun test
+  github:
+    merge:
+      auto: false
+      protectedPaths:
+        - ".env*"
+        - ".github/**"
+        - "**/migrations/**"
+        - "biome.json"
+        - "scripts/rules.ts"
+        - ".arise/**"
+        - "AGENTS.md"

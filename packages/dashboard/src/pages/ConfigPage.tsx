@@ -5,11 +5,10 @@ import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FieldInput } from "../components/FieldInput";
 import { PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
-import { scopeLabel } from "../components/RegistryEditor";
 import { getPath, setPath, unsetPath, type Json } from "../json";
 import { groupFields, schemaFields } from "../schemaForm";
 import { useScope } from "../scope";
-import { primaryButton } from "../ui";
+import { label, meta, primaryButton, surface } from "../ui";
 import type { ConfigView } from "../apiTypes";
 import type { FieldSpec } from "../fields";
 
@@ -36,13 +35,17 @@ function Form({ view, fields }: { view: ConfigView; fields: FieldSpec[] }) {
       : f;
   });
   return (
-    <div className="flex flex-col gap-6">
-      <p className="font-mono text-xs break-all text-dim">
-        {view.path} {view.exists ? "" : "(not created yet)"}
+    <div className="flex flex-col gap-5">
+      <p className={`${meta} break-all`}>
+        {view.path}
+        {view.exists ? "" : " (not created yet)"}
       </p>
       {groupFields(withDefaults).map(([group, list]) => (
-        <section key={group} className="rounded-panel border border-line bg-panel p-5">
-          <h2 className="mb-4 text-xs font-semibold tracking-[0.08em] text-muted uppercase">{group}</h2>
+        <section key={group} className={`${surface} p-5`}>
+          <h2 className={`${label} -mx-5 -mt-5 mb-5 flex items-center gap-2 border-b border-line px-5 py-2.5`}>
+            <span aria-hidden="true" className="size-1.5 bg-accent" />
+            {group}
+          </h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {list.map((f) => (
               <FieldInput key={f.key} spec={f} value={getPath(draft, f.key)} onChange={(v) => change(f.key, v)} />
@@ -51,7 +54,7 @@ function Form({ view, fields }: { view: ConfigView; fields: FieldSpec[] }) {
         </section>
       ))}
       <ProblemList problems={problems} />
-      <div>
+      <div className="border-t border-line pt-4">
         <button type="button" className={primaryButton} disabled={save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? "Saving…" : "Save config"}
         </button>
@@ -68,7 +71,7 @@ export function ConfigPage() {
   const fields = schema.data === undefined ? [] : schemaFields(schema.data);
   return (
     <div>
-      <PageTitle title="Config" blurb={`Generated from the daemon's config schema. Saves to ${scopeLabel(scope, null)}.`} />
+      <PageTitle title="Config" />
       {error && <ErrorState message={error.message} onRetry={() => void config.refetch()} />}
       {!error && (!schema.data || !config.data) && <Skeleton rows={6} />}
       {schema.data !== undefined && config.data && <Form key={`${config.data.path}:${scope.scope}`} view={config.data} fields={fields} />}

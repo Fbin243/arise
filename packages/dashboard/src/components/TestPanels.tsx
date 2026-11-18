@@ -1,17 +1,21 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, EntryDetail, McpTest, SkillTest, ToolTest, TriggerTest, WatcherTest } from "../apiTypes";
-import { asString, asStrings } from "../json";
+import type { BotTest, CronTest, EntryDetail, McpTest, NotifierTest, SkillTest, ToolTest } from "../apiTypes";
+import { asStrings } from "../json";
 import { useScope } from "../scope";
-import { button, field, terminal } from "../ui";
-import { Badge } from "./Badge";
+import { formatSchedule } from "../time";
+import { button, field, label, terminal } from "../ui";
+import { Badge, RankBadge } from "./Badge";
 import { ProblemList } from "./EmptyState";
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-line bg-bg-2 p-4">
-      <h3 className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{title}</h3>
+    <section className="flex flex-col gap-3 border border-line bg-bg-2 p-4 max-sm:p-3">
+      <h3 className={`${label} flex items-center gap-2`}>
+        <span aria-hidden="true" className="size-1.5 bg-accent" />
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -45,6 +49,7 @@ function BotBadges({ data }: { data: BotTest }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <Verdict ok={data.ok} label={data.ok ? "resolves" : "fails"} />
+      {data.model && <RankBadge model={data.model} />}
       {data.model && <Badge tone="info">{data.model}</Badge>}
       {data.access && <Badge>{data.access}</Badge>}
       {(data.skills ?? []).map((s) => (
@@ -115,7 +120,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {names.map((n) => (
           <label key={n} className="flex flex-col gap-1.5">
-            <span className="font-mono text-xs text-muted">{n}</span>
+            <span className="font-mono text-xs text-muted">{`{{${n}}}`}</span>
             <input className={field} value={args[n] ?? ""} onChange={(e) => setArgs({ ...args, [n]: e.target.value })} />
           </label>
         ))}
@@ -161,55 +166,11 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   );
 }
 
-export function WatcherTestPanel({ entry }: { entry: EntryDetail }) {
+export function CronTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const [questId, setQuestId] = useState("");
-  const run = useMutation({
-    mutationFn: () =>
-      api.registryTest<WatcherTest>("watchers", entry.id, scope.repo, questId.trim() === "" ? {} : { questId: questId.trim() }),
-  });
+  const run = useMutation({ mutationFn: () => api.registryTest<CronTest>("cron", entry.id, scope.repo) });
   return (
-    <Panel title="Probe watcher">
-      <div className="flex gap-2">
-        <input
-          className={`${field} min-w-0 flex-1 font-mono`}
-          value={questId}
-          onChange={(e) => setQuestId(e.target.value)}
-          placeholder="Quest id (optional, polls for real)"
-          aria-label="Quest id"
-        />
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Test
-        </button>
-      </div>
-      {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && (
-        <div className="flex flex-col gap-2 text-sm">
-          <div className="flex flex-wrap gap-1.5">
-            <Verdict ok={run.data.ok} label={run.data.ok ? "ok" : "failed"} />
-            <Badge>{run.data.kind}</Badge>
-            {run.data.polled && (
-              <Badge tone={run.data.fired === true ? "ok" : "warn"}>{run.data.fired === true ? "fired" : "not fired"}</Badge>
-            )}
-          </div>
-          {run.data.note && <p className="text-muted">{run.data.note}</p>}
-          {run.data.detail && <p className="text-muted">{run.data.detail}</p>}
-          {run.data.error && <ProblemList problems={[run.data.error]} />}
-          {(run.data.events ?? []).map((ev) => (
-            <Out key={ev.key}>{`${ev.target}: ${ev.body}`}</Out>
-          ))}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-export function TriggerTestPanel({ entry }: { entry: EntryDetail }) {
-  const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<TriggerTest>("triggers", entry.id, scope.repo) });
-  const kind = asString(entry.value.kind);
-  return (
-    <Panel title="Validate trigger">
+    <Panel title="Validate cron job">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
           Validate
@@ -218,13 +179,50 @@ export function TriggerTestPanel({ entry }: { entry: EntryDetail }) {
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
       {run.data && <ProblemList problems={run.data.problems} />}
-      {run.data && kind === "schedule" && (
+      {run.data && (
         <ul className="m-0 list-none p-0 font-mono text-sm text-muted">
           {run.data.nextRuns.map((t) => (
-            <li key={t}>{new Date(t).toLocaleString()}</li>
+            <li key={t}>{formatSchedule(t)}</li>
           ))}
         </ul>
       )}
+    </Panel>
+  );
+}
+
+export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
+  const { scope } = useScope();
+  const run = useMutation({ mutationFn: () => api.registryTest<{ ok: boolean; problems: string[] }>("webhooks", entry.id, scope.repo) });
+  return (
+    <Panel title="Validate webhook">
+      <div className="flex items-center gap-3">
+        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
+          Validate
+        </button>
+        {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
+      </div>
+      {run.error && <ProblemList problems={problemsOf(run.error)} />}
+      {run.data && <ProblemList problems={run.data.problems} />}
+    </Panel>
+  );
+}
+
+export function NotifierTestPanel({ entry }: { entry: EntryDetail }) {
+  const { scope } = useScope();
+  const check = useMutation({ mutationFn: (send: boolean) => api.registryTest<NotifierTest>("notifiers", entry.id, scope.repo, { send }) });
+  return (
+    <Panel title="Check notifier">
+      <div className="flex items-center gap-3">
+        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(false)}>
+          Validate
+        </button>
+        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(true)}>
+          Send test notification
+        </button>
+        {check.data && <Verdict ok={check.data.ok} label={check.data.ok ? "ok" : "failed"} />}
+      </div>
+      {check.error && <ProblemList problems={problemsOf(check.error)} />}
+      {check.data && <ProblemList problems={check.data.problems} />}
     </Panel>
   );
 }
