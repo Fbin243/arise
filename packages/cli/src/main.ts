@@ -5,6 +5,7 @@ import { scriptCommand } from "./script-command.js";
 import { AriseClient, formatCron, formatCronRun, formatIntegration, formatQuestLine, formatWorktree } from "./client.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
+import { watchCommand } from "./watch-command.js";
 import { cliVersion } from "./version.js";
 
 const client = new AriseClient();
@@ -273,6 +274,7 @@ const main = defineCommand({
     integration,
     script: scriptCommand(client),
     cron,
+    watch: watchCommand(client),
     skills: skillsCommand,
     model: modelCommand(client),
     login: loginCommand(client),

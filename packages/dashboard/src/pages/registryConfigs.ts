@@ -186,6 +186,47 @@ export const notifiersConfig: RegistryConfig = {
   },
 };
 
+export const watchersConfig: RegistryConfig = {
+  tab: "watchers",
+  kind: "watchers",
+  title: "Watcher definitions",
+  noun: "watcher",
+  describe: (e) => `${asString(e.value.run)} · every ${asString(e.value.every)}`,
+  fields: [
+    { key: "description", label: "description", kind: "text", wide: true },
+    { key: "run", label: "script", kind: "text", mono: true, placeholder: "my-watch.sh" },
+    { key: "args", label: "args", kind: "list", hint: "{{param}} placeholders are replaced" },
+    { key: "env", label: "env", kind: "map", hint: `VAR=value, values may use \${KEY}` },
+    { key: "timeoutSec", label: "timeout (s)", kind: "number" },
+    { key: "every", label: "poll every", kind: "text", mono: true, placeholder: "1m" },
+    { key: "ttlMin", label: "default ttl (minutes)", kind: "number" },
+    { key: "deliver", label: "deliver to", kind: "list", hint: "local, telegram or a notifier id" },
+    { key: "params", label: "parameters", kind: "json", rows: 6, hint: "[{ name, description, required, default }]" },
+    {
+      key: "background",
+      label: "always-on instances",
+      kind: "json",
+      rows: 5,
+      hint: "[{ params: {...}, every }]; empty means on demand only",
+    },
+  ],
+  template: {
+    value: {
+      description: "",
+      run: "my-watch.sh",
+      args: [],
+      env: {},
+      timeoutSec: 60,
+      every: "1m",
+      ttlMin: 120,
+      deliver: ["local"],
+      params: [{ name: "target", description: "what to watch", required: true }],
+      background: [],
+    },
+    raw: "description: Watch something\nrun: my-watch.sh\nevery: 1m\nttlMin: 120\ndeliver: [local]\nparams:\n  - { name: target, description: what to watch, required: true }\nbackground: []\n",
+  },
+};
+
 export const pipelinesConfig: RegistryConfig = {
   tab: "pipelines",
   kind: "pipelines",

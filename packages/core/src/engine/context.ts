@@ -24,6 +24,7 @@ import type { Ports } from "@arise/sdk";
 import { type StepBindings, resolveBinding } from "./binding.js";
 import type { KindRegistry } from "./kind-registry.js";
 import { type Vars, flatten, renderString, stringify } from "./template.js";
+import { watchHint } from "./watch-hint.js";
 
 export interface PollSpec {
   questId: string;
@@ -181,6 +182,8 @@ export class QuestOps {
     const named = typeof stored === "string" ? stored : undefined;
     const own = write ? (q.session_id ?? undefined) : undefined;
     const sessionId = key === undefined ? own : named;
+    const binding = resolveBinding(this.d, bot, opts.step);
+    const hint = watchHint(this.d.watchers, this.questId);
     const res = await ports.runtime.runAgent({
       questId: this.questId,
       directory: this.dir(),
@@ -189,7 +192,7 @@ export class QuestOps {
       prompt,
       sessionId,
       ...(opts.step === undefined ? {} : { step: opts.step.id }),
-      binding: resolveBinding(this.d, bot, opts.step),
+      binding: hint === "" ? binding : { ...binding, system: [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n") },
     });
     if (key !== undefined) store.setFact(this.questId, key, res.sessionId);
     else if (write) life.setSession(this.questId, res.sessionId);

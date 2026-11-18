@@ -52,6 +52,59 @@ export interface CronRunView {
   events: number;
 }
 
+export interface WatchRunView {
+  id: string;
+  status: string;
+  startedAt: number;
+  finishedAt: number | null;
+  detail: string;
+  events: number;
+}
+
+export interface WatchView {
+  id: string;
+  short: string;
+  watcherId: string;
+  params: Record<string, string>;
+  origin: string;
+  questId: string | null;
+  sessionId: string | null;
+  everyMs: number;
+  expiresAt: number | null;
+  status: string;
+  stopReason: string | null;
+  lastError: string | null;
+  runs: number;
+  nextRunAt: number | null;
+  lastRun: WatchRunView | null;
+}
+
+export interface WatcherDefView {
+  id: string;
+  source: string;
+  enabled: boolean;
+  problems: string[];
+  value: {
+    description: string;
+    every: string;
+    ttlMin: number;
+    deliver: string[];
+    params: { name: string; description: string; required: boolean; default?: string }[];
+    background: { params: Record<string, string>; every?: string }[];
+  };
+}
+
+export interface WatchAddBody {
+  watcher: string;
+  params: Record<string, string>;
+  ttlMin?: number;
+  every?: string;
+  quest?: string;
+  session?: string;
+  deliver?: string[];
+  origin?: string;
+}
+
 export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface ClientOptions {
@@ -116,6 +169,27 @@ export class AriseClient {
   }
   cronRuns(ref: string, limit = 20) {
     return this.call<{ key: string; runs: CronRunView[] }>("GET", `/cron/${encodeURIComponent(ref)}/runs?limit=${String(limit)}`);
+  }
+  watcherDefs() {
+    return this.call<{ items: WatcherDefView[] }>("GET", "/watchers");
+  }
+  watches(status?: string) {
+    return this.call<{ items: WatchView[] }>("GET", status === undefined ? "/watches" : `/watches?status=${status}`);
+  }
+  addWatch(body: WatchAddBody) {
+    return this.call<{ created: boolean; watch: WatchView }>("POST", "/watches", body);
+  }
+  removeWatch(id: string) {
+    return this.call("DELETE", `/watches/${encodeURIComponent(id)}`);
+  }
+  resetWatch(id: string) {
+    return this.call("POST", `/watches/${encodeURIComponent(id)}/reset`);
+  }
+  runWatch(id: string) {
+    return this.call<{ runId: string; run: WatchRunView | null }>("POST", `/watches/${encodeURIComponent(id)}/run`);
+  }
+  watchRuns(id: string, limit = 20) {
+    return this.call<{ id: string; runs: WatchRunView[] }>("GET", `/watches/${encodeURIComponent(id)}/runs?limit=${String(limit)}`);
   }
   models() {
     return this.call<ModelsView>("GET", "/models");

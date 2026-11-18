@@ -40,6 +40,7 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 | `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs) |
 | `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                     |
 | `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events         |
+| `watchers/`    | `<id>.yaml` script monitors, always on or started on demand with parameters |
 | `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers          |
 | `pipelines/`   | `<id>.yaml` pipeline DAGs                                                   |
 | `logs/`        | daemon and engine logs                                                      |

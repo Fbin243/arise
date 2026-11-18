@@ -70,6 +70,7 @@ export interface ActivityLine {
 export interface RuntimePort {
   runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
   abort(sessionId: string): Promise<void>;
+  send?(sessionId: string, text: string): Promise<void>;
 }
 
 export type TranscriptEntry =

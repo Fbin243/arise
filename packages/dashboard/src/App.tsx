@@ -15,6 +15,7 @@ import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./useRoute";
+import { WatchersPage } from "./pages/WatchersPage";
 import { WebhooksPage } from "./pages/WebhooksPage";
 
 function Page({ route }: { route: Route }) {
@@ -37,6 +38,8 @@ function Page({ route }: { route: Route }) {
       return <WebhooksPage route={route} />;
     case "notifiers":
       return <NotifiersPage route={route} />;
+    case "watchers":
+      return <WatchersPage route={route} />;
     case "integrations":
       return <IntegrationsPage />;
     case "sessions":

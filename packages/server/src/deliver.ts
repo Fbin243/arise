@@ -5,7 +5,7 @@ import type { Engine } from "./engine.js";
 import { isNotifierDisabled, runNotifier } from "./notifier-scripts.js";
 
 export interface DeliverItem {
-  area: "cron" | "hooks";
+  area: "cron" | "hooks" | "watch";
   source: string;
   title: string;
   text: string;

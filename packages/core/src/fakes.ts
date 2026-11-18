@@ -39,6 +39,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
   const prompts: { agent: string; prompt: string }[] = [];
   const notes: NotifyEvent[] = [];
   const scriptCalls: ScriptRunArgs[] = [];
+  const sent: { sessionId: string; text: string }[] = [];
   const commitQueue = [...(opts.commitCounts ?? [])];
   const needsInput = new Set(opts.needsInputAgents ?? []);
   const worktrees: WorktreeEntry[] = [...(opts.worktrees ?? [])];
@@ -67,6 +68,9 @@ export function makeFakePorts(opts: FakeOptions = {}) {
         return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
       },
       async abort() {},
+      async send(sessionId, text) {
+        sent.push({ sessionId, text });
+      },
     },
     workspace: {
       async create() {
@@ -119,5 +123,5 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     },
   };
-  return { ports, calls, prompts, notes, scriptCalls, needsInput, worktrees, dirty };
+  return { ports, calls, prompts, notes, scriptCalls, sent, needsInput, worktrees, dirty };
 }

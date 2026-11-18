@@ -153,6 +153,25 @@ INSERT INTO quest_facts(quest_id, key, value, updated_at) SELECT quest_id, 'veri
   `
 ALTER TABLE cron_state ADD COLUMN state TEXT;
 `,
+  `
+CREATE TABLE watch_instances (
+  id TEXT PRIMARY KEY, key TEXT UNIQUE, watcher_id TEXT NOT NULL, params TEXT NOT NULL DEFAULT '{}', origin TEXT NOT NULL,
+  quest_id TEXT, session_id TEXT, deliver TEXT, every_ms INTEGER NOT NULL, expires_at INTEGER, state TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'active', stop_reason TEXT, last_run_at INTEGER, last_error TEXT,
+  runs INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE INDEX watch_instances_quest ON watch_instances(quest_id);
+CREATE TABLE watch_runs (
+  id TEXT PRIMARY KEY, instance_id TEXT NOT NULL, status TEXT NOT NULL, started_at INTEGER NOT NULL,
+  finished_at INTEGER, detail TEXT NOT NULL DEFAULT '', events INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX watch_runs_instance ON watch_runs(instance_id, started_at);
+CREATE TRIGGER cdc_watch_instances_insert AFTER INSERT ON watch_instances BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_instances', NEW.id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_watch_instances_update AFTER UPDATE ON watch_instances BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_instances', NEW.id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_watch_instances_delete AFTER DELETE ON watch_instances BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_instances', OLD.id, 'delete', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_watch_runs_insert AFTER INSERT ON watch_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_runs', NEW.instance_id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+CREATE TRIGGER cdc_watch_runs_update AFTER UPDATE ON watch_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_runs', NEW.instance_id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
+`,
 ];
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AriseClient } from "@arise/cli";
 import { RegistryClient, registerRegistryTools } from "./registry-tools.js";
+import { registerWatchTools } from "./watch-tools.js";
 import {
   actOnQuest,
   listModels,
@@ -104,6 +105,7 @@ export function createServer(client: AriseClient, registry: RegistryClient = new
   registerReads(server, client);
   registerQuestWrites(server, client);
   registerControls(server, client);
+  registerWatchTools(server, client, respond);
   registerRegistryTools(server, registry, respond);
   return server;
 }
