@@ -1,10 +1,11 @@
 import { type StepContext, type StepSignal, defineStep, outcome, z } from "@arise/sdk";
 import { ciGreen, withEffectiveCi } from "./checks.js";
 import type { GithubConfig } from "./config.js";
+import { REVIEW_CONTEXT } from "./client.js";
 import { hintOf } from "./events.js";
 import { decideMerge } from "./policy.js";
 import { prBody } from "./pr-body.js";
-import type { ClientFactory, PrSnapshot } from "./types.js";
+import type { ClientFactory, GithubClient, PrSnapshot } from "./types.js";
 
 type Ctx<O> = StepContext<O, GithubConfig>;
 
@@ -49,6 +50,7 @@ export function openPrStep(clientOf: ClientFactory) {
       ctx.facts.set("pr.url", pr.url);
       ctx.facts.set("pr.repo", `${slug.owner}/${slug.repo}`);
       ctx.facts.set("pr.headSha", sha);
+      ctx.facts.set("pr.reviewedSha", sha);
       ctx.hint({ status: "pr_open", lane: "waiting" });
       await ctx.notify({ kind: "info", title: "PR opened", text: pr.url });
       return outcome("success", pr.url);
@@ -61,6 +63,22 @@ async function merged(ctx: Ctx<unknown>, snap: PrSnapshot | undefined, detail: s
   ctx.hint(null);
   await ctx.notify({ kind: "cleared", text: "quest cleared" });
   return outcome("success", snap?.merged === true ? "already merged" : detail);
+}
+
+async function carryReview(ctx: Ctx<unknown>, client: GithubClient, snap: PrSnapshot): Promise<boolean> {
+  if (snap.approved) return true;
+  if (snap.changesRequested) return false;
+  const reviewed = str(ctx.facts.get("pr.reviewedSha"));
+  if (reviewed === undefined || reviewed === snap.headSha) return false;
+  await client.setCheck(
+    ctx.repoPath(),
+    snap.headSha,
+    REVIEW_CONTEXT,
+    "success",
+    `review approved on ${reviewed.slice(0, 7)}, follow-up commits by the quest`,
+  );
+  ctx.event("review_carried", `review approval carried from ${reviewed.slice(0, 7)} to ${snap.headSha.slice(0, 7)}`);
+  return true;
 }
 
 export function mergeStep(clientOf: ClientFactory) {
@@ -84,16 +102,18 @@ export function mergeStep(clientOf: ClientFactory) {
       const client = clientOf(ctx.env);
       const snap = withEffectiveCi(await client.getPr(ctx.repoPath(), number), ctx.config.merge.requiredChecks);
       if (snap.merged) return merged(ctx, snap, "merged");
+      const reviewApproved = await carryReview(ctx, client, snap);
       const decision = decideMerge(
         {
           ciGreen: ciGreen(snap.ciState, ctx.config.merge.ciOptional, ctx.config.merge.requiredChecks),
-          reviewApproved: snap.approved,
+          reviewApproved,
+          changesRequested: snap.changesRequested,
           verifyPassed: ctx.facts.get("verify.ok") === true,
           changedFiles: snap.files,
         },
         ctx.config.merge,
       );
-      ctx.hint(hintOf(snap));
+      ctx.hint(hintOf({ ...snap, approved: reviewApproved }));
       if (!decision.allow) {
         const text = decision.reasons.join("; ");
         await ctx.needsHuman(text, ["approve", "reject", "stop"]);

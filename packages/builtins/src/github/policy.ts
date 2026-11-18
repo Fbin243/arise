@@ -4,6 +4,7 @@ import type { GithubConfig } from "./config.js";
 export interface MergeInput {
   ciGreen: boolean;
   reviewApproved: boolean;
+  changesRequested?: boolean;
   verifyPassed: boolean;
   changedFiles: { path: string; additions: number; deletions: number }[];
 }
@@ -15,6 +16,7 @@ export function decideMerge(input: MergeInput, cfg: GithubConfig["merge"]): Merg
   if (!cfg.auto) reasons.push("auto-merge disabled");
   if (!input.ciGreen) reasons.push("ci not green");
   if (cfg.requireReview && !input.reviewApproved) reasons.push("review not approved");
+  if (input.changesRequested === true) reasons.push("changes requested");
   if (cfg.requireVerify && !input.verifyPassed) reasons.push("verify failed");
   const lines = input.changedFiles.reduce((n, f) => n + f.additions + f.deletions, 0);
   if (lines > cfg.maxDiffLines) reasons.push(`diff ${lines} > ${cfg.maxDiffLines} lines`);

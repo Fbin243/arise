@@ -28,6 +28,9 @@ describe("merge policy", () => {
     expect(decideMerge({ ...ok, changedFiles: [{ path: ".github/workflows/x.yml", additions: 1, deletions: 0 }] }, cfg).allow).toBe(false);
     expect(decideMerge({ ...ok, changedFiles: [{ path: "a.ts", additions: 500, deletions: 0 }] }, cfg).allow).toBe(false);
   });
+  it("blocks while changes are requested", () => {
+    expect(decideMerge({ ...ok, changesRequested: true }, cfg)).toEqual({ allow: false, reasons: ["changes requested"] });
+  });
   it("honours requireReview, requireVerify and auto", () => {
     expect(decideMerge({ ...ok, reviewApproved: false }, cfg).allow).toBe(false);
     expect(decideMerge({ ...ok, reviewApproved: false }, { ...cfg, requireReview: false }).allow).toBe(true);

@@ -47,6 +47,31 @@ describe("code-quest end to end", () => {
     expect(h.gh.calls).not.toContain("merge");
   });
 
+  it("carries the review approval to commits pushed by the quest after the PR opened", async () => {
+    const h = await makeHarness();
+    const id = await h.questId();
+    h.gh.calls.length = 0;
+    h.gh.pr.approved = false;
+    h.gh.pr.headSha = "sha2";
+    h.gh.pr.ciState = "success";
+    await h.pollNow();
+    expect(h.gh.calls).toContain("check");
+    expect(h.status(id).merge).toBe("success");
+    expect(h.engine.store.events(id).some((e) => e.kind === "review_carried")).toBe(true);
+  });
+
+  it("does not carry approval while changes are requested and parks for a human", async () => {
+    const h = await makeHarness();
+    const id = await h.questId();
+    h.gh.pr.approved = false;
+    h.gh.pr.changesRequested = true;
+    h.gh.pr.headSha = "sha2";
+    h.gh.pr.ciState = "success";
+    await h.pollNow();
+    expect(h.gh.calls).not.toContain("merge");
+    expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
+  });
+
   it("loops back to the implementer when verification fails", async () => {
     const h = await makeHarness({ shellResults: [false, true] });
     const id = await h.questId();
