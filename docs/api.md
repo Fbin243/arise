@@ -178,7 +178,7 @@ Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_event
 
 ## Registries
 
-Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`, `watchers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; add `?entries=1` to either to get the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses. Every kind supports the same routes.
+Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; add `?entries=1` to either to get the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses. Every kind supports the same routes.
 
 ### Entry shape (`EntryView`)
 
