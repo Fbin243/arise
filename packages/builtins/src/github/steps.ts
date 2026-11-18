@@ -68,8 +68,8 @@ async function merged(ctx: Ctx<unknown>, snap: PrSnapshot | undefined, detail: s
 async function carryReview(ctx: Ctx<unknown>, client: GithubClient, snap: PrSnapshot): Promise<boolean> {
   if (snap.approved) return true;
   if (snap.changesRequested) return false;
-  const reviewed = str(ctx.facts.get("pr.reviewedSha"));
-  if (reviewed === undefined || reviewed === snap.headSha) return false;
+  const reviewed = str(ctx.facts.get("pr.reviewedSha")) ?? "unknown";
+  if (reviewed === snap.headSha) return false;
   await client.setCheck(
     ctx.repoPath(),
     snap.headSha,
