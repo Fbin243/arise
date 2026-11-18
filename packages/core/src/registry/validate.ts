@@ -114,7 +114,7 @@ function checkScript(where: string, s: Step, problems: string[]): void {
 }
 
 function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
-  if (s.watchers !== undefined) problems.push(`${where}: watchers were replaced by wait.until / wait.poll; see docs/integrations.md`);
+  if (s.watchers !== undefined) problems.push(`${where}: watchers were replaced by wait.until / wait.poll; see docs/plan.md`);
   if (s.kind === "pipeline") {
     problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
     return;
