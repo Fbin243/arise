@@ -6,6 +6,7 @@ const edgeStyle: Record<DagEdge["kind"], { stroke: string; dash: string | undefi
   needs: { stroke: "var(--color-accent)", dash: undefined, marker: "url(#arrow-needs)" },
   fail: { stroke: "var(--color-bad)", dash: "4 4", marker: "url(#arrow-fail)" },
   changes: { stroke: "var(--color-warn)", dash: "4 4", marker: "url(#arrow-changes)" },
+  timeout: { stroke: "var(--color-warn)", dash: "2 3", marker: "url(#arrow-changes)" },
 };
 
 const markers: { id: string; color: string }[] = [
@@ -18,6 +19,7 @@ const legend: { label: string; line: string; text: string }[] = [
   { label: "needs", line: "border-accent", text: "text-accent" },
   { label: "fail loop", line: "border-dashed border-bad", text: "text-bad" },
   { label: "changes loop", line: "border-dashed border-warn", text: "text-warn" },
+  { label: "timeout loop", line: "border-dotted border-warn", text: "text-warn" },
 ];
 
 const corner = 10;

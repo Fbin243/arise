@@ -21,6 +21,8 @@ export interface Quest {
   status: string;
   lane: Lane;
   needsHumanReason: string | null;
+  pause?: T.QuestPause | null;
+  progress?: { id: string; status: T.StepStatus }[];
   fixLoops: number;
   costUsd: number;
   facts: Record<string, unknown>;
@@ -171,6 +173,14 @@ export const api = {
   feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
   resumeQuest: (id: string, text: string) => call("POST", `/quests/${id}/resume`, { text }),
+  restartQuest: (id: string) => call("POST", `/quests/${id}/retry`, { fromStart: true }),
+  interrupt: (id: string) => call<{ interrupted: boolean }>("POST", `/quests/${id}/interrupt`, {}),
+  retryStep: (id: string, step: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/retry`, {}),
+  skipStep: (id: string, step: string, reason: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/skip`, { reason }),
+  gotoStep: (id: string, step: string, text: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/goto`, { text }),
+  editFacts: (id: string, facts: Record<string, unknown>) =>
+    call<{ changed: string[] }>("PUT", `/quests/${id}/facts`, { facts, replace: true }),
+  doctor: () => call<T.DoctorReport>("GET", "/health/doctor"),
   steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
   stopAll: () => call("POST", "/stop"),
   resume: () => call("POST", "/resume"),

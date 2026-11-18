@@ -63,11 +63,12 @@ function untilEvents(s: PipelineDef["steps"][number]): string[] {
 
 export function pipelineGraph(p: PipelineDef) {
   const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, waits: untilEvents(s) }));
-  const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[] = [];
+  const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" | "timeout" }[] = [];
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
     if (s.on.fail) edges.push({ from: s.id, to: s.on.fail.goto, kind: "fail" });
     if (s.on.changes) edges.push({ from: s.id, to: s.on.changes.goto, kind: "changes" });
+    if (s.on.timeout) edges.push({ from: s.id, to: s.on.timeout.goto, kind: "timeout" });
   }
   return { nodes, edges };
 }

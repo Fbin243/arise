@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
+import { HealthIndicator } from "./components/DoctorPanel";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { scopeLabel } from "./components/RegistryEditor";
 import { NAV, navTabOf } from "./nav";
@@ -105,17 +106,6 @@ function ScopeBanner() {
   );
 }
 
-function SystemState({ stopped, known }: { stopped: boolean; known: boolean }) {
-  const text = stopped ? "Halted" : "Online";
-  const tone = stopped ? "bg-bad" : "bg-ok";
-  return (
-    <span className={`${label} flex items-center gap-2 max-sm:hidden`} title="Daemon state">
-      <span aria-hidden="true" className={`size-1.5 ${known ? tone : "bg-line-2"}`} />
-      System {known ? text : "…"}
-    </span>
-  );
-}
-
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
@@ -161,7 +151,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </button>
           <ScopeBar />
           <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
-            <SystemState stopped={stopped} known={health.data !== undefined} />
+            <HealthIndicator stopped={stopped} known={health.data !== undefined} />
             <button type="button" className={`${ghostButton} max-sm:px-2`} onClick={() => setAccountsOpen(true)}>
               Models
             </button>

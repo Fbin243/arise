@@ -2,6 +2,12 @@ import { PAUSE_KEY, type QuestRow, displayOf, parsePause } from "@arise/core";
 import type { Engine } from "./engine.js";
 import { planView } from "./plan-view.js";
 
+function progressOf(engine: Engine, q: QuestRow) {
+  const def = engine.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
+  const rows = new Map(engine.store.steps(q.id).map((r) => [r.step_id, r.status]));
+  return (def?.steps ?? []).map((s) => ({ id: s.id, status: rows.get(s.id) ?? "pending" }));
+}
+
 export function questView(engine: Engine, q: QuestRow) {
   const { store } = engine;
   const display = displayOf(store, q.id, engine.stepFacts(q));
@@ -19,6 +25,7 @@ export function questView(engine: Engine, q: QuestRow) {
     lane: display.lane,
     needsHumanReason: q.needs_human_reason,
     pause: parsePause(store.fact(q.id, PAUSE_KEY)) ?? null,
+    progress: progressOf(engine, q),
     fixLoops: q.fix_loops,
     costUsd: store.costOfQuest(q.id),
     facts,

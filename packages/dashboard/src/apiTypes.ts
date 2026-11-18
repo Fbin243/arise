@@ -95,7 +95,7 @@ export interface PipelineTest {
   ok: boolean;
   problems: string[];
   nodes: { id: string; kind: string; stage: string; bot: string | null; waits: string[] }[];
-  edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[];
+  edges: { from: string; to: string; kind: "needs" | "fail" | "changes" | "timeout" }[];
 }
 
 export interface CronTest {
@@ -165,6 +165,8 @@ export interface WatchInstanceView {
   watcherKnown: boolean;
   nextRunAt: number | null;
   lastRun: WatchRun | null;
+  health: WatchHealth;
+  unhealthyAt: number | null;
 }
 
 export interface WatchAddInput {
@@ -310,14 +312,46 @@ export interface SessionView {
   lastAt: number;
 }
 
+export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
+
 export interface QuestStep {
   id: string;
   kind: string | null;
   stage: string;
   bot: string | null;
   needs: string[];
-  status: "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";
+  on: { fail?: string; changes?: string; timeout?: string };
+  status: StepStatus;
   attempts: number;
   detail: string | null;
-  updatedAt: number;
+  updatedAt: number | null;
+  enteredAt: number | null;
+  loops: { fail: number; changes: number; timeout: number };
+  retries: number;
+  resumes: number;
+  timeoutMin: number | null;
+  maxWaitMin: number | null;
+}
+
+export interface QuestPause {
+  reason: "retry" | "quota";
+  step: string;
+  detail: string;
+  until: number | null;
+  at: number;
+}
+
+export type CheckStatus = "ok" | "warn" | "fail";
+
+export interface DoctorReport {
+  status: CheckStatus;
+  at: number;
+  checks: { id: string; label: string; status: CheckStatus; detail: string }[];
+}
+
+export interface WatchHealth {
+  state: "ok" | "idle" | "stale" | "failing" | "failed";
+  unhealthy: boolean;
+  lastOkAt: number | null;
+  detail: string;
 }
