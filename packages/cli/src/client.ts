@@ -228,7 +228,7 @@ export class AriseClient {
     return this.call<QuestView[]>("GET", "/quests");
   }
   quest(id: string) {
-    return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[] }>("GET", `/quests/${id}`);
+    return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[]; steps: StepView[] }>("GET", `/quests/${id}`);
   }
   start(repo: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) {
     return this.call<{ id: string }>("POST", "/quests", {
@@ -256,8 +256,26 @@ export class AriseClient {
   stopQuest(id: string) {
     return this.call("POST", `/quests/${id}/stop`);
   }
-  retry(id: string) {
-    return this.call("POST", `/quests/${id}/retry`);
+  retry(id: string, fromStart = false) {
+    return this.call("POST", `/quests/${id}/retry`, fromStart ? { fromStart: true } : {});
+  }
+  retryStep(id: string, step: string) {
+    return this.call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/retry`);
+  }
+  skipStep(id: string, step: string, reason: string) {
+    return this.call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/skip`, { reason });
+  }
+  gotoStep(id: string, step: string, text?: string) {
+    return this.call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/goto`, text === undefined ? {} : { text });
+  }
+  editFacts(id: string, facts: Record<string, unknown>, replace: boolean) {
+    return this.call<{ changed: string[] }>("PUT", `/quests/${id}/facts`, { facts, replace });
+  }
+  interrupt(id: string, reason?: string) {
+    return this.call<{ interrupted: boolean }>("POST", `/quests/${id}/interrupt`, reason === undefined ? {} : { reason });
+  }
+  doctor() {
+    return this.call<DoctorReport>("GET", "/health/doctor");
   }
   steer(id: string, text: string) {
     return this.call("POST", `/quests/${id}/steer`, { text });
@@ -268,6 +286,36 @@ export class AriseClient {
   resume() {
     return this.call("POST", "/resume");
   }
+}
+
+export interface StepView {
+  id: string;
+  kind: string | null;
+  status: string;
+  attempts: number;
+  detail: string | null;
+  retries: number;
+  resumes: number;
+}
+
+export interface DoctorReport {
+  status: "ok" | "warn" | "fail";
+  at: number;
+  checks: { id: string; label: string; status: "ok" | "warn" | "fail"; detail: string }[];
+}
+
+export function formatDoctor(r: DoctorReport): string[] {
+  const mark = { ok: "ok  ", warn: "warn", fail: "FAIL" };
+  const lines = r.checks.map((c) => `${mark[c.status]}  ${c.label.padEnd(24)} ${c.detail}`);
+  return [...lines, "", `overall: ${r.status}`];
+}
+
+export function formatStep(s: StepView): string {
+  const extra = [s.retries > 0 ? `retries ${String(s.retries)}` : "", s.resumes > 0 ? `resumes ${String(s.resumes)}` : ""]
+    .filter((x) => x !== "")
+    .join(" ");
+  const detail = s.detail === null || s.detail === "" ? "" : `  ${s.detail.replace(/\s+/g, " ").slice(0, 80)}`;
+  return `  ${s.id.padEnd(16)} ${s.status.padEnd(8)} x${String(s.attempts)} ${extra}${detail}`;
 }
 
 export interface WorktreeView {
@@ -296,6 +344,7 @@ export interface QuestView {
   lane: string;
   costUsd: number;
   needsHumanReason: string | null;
+  pause?: { reason: string; step: string; detail: string; until: number | null } | null;
   facts: Record<string, unknown>;
 }
 
