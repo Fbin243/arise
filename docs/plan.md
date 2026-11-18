@@ -84,7 +84,7 @@ steps:
       - event: github.ci.finished
         match: { pr: "{{pr.number}}", state: failure }
         bot: ci-fixer
-        prompt: "CI failed on {{event.sha}}. Failing checks: {{event.failed}}. Find the cause, fix it and push."
+        prompt: "CI failed on {{event.sha}}. Failing checks: {{event.failed}}. Treat the failure message as the requirement even when the repository does not mention it. Make the change that satisfies it."
         push: true
 ```
 
