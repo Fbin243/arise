@@ -122,16 +122,16 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
 
 All return `{ "ok": true }` unless noted.
 
-| Route                           | Body                 | Effect                               |
-| ------------------------------- | -------------------- | ------------------------------------ |
-| `POST /api/quests/:id/approve`  | none                 | approve plan, approval gate or merge |
-| `POST /api/quests/:id/reject`   | none                 | stop as rejected                     |
-| `POST /api/quests/:id/answer`   | `{ "text": string }` | answer planning questions            |
-| `POST /api/quests/:id/feedback` | `{ "text": string }` | ask for a plan revision              |
-| `POST /api/quests/:id/resume`   | `{ "text": string }` | resume a blocked quest with guidance |
-| `POST /api/quests/:id/steer`    | `{ "text": string }` | nudge the resume step's bot          |
-| `POST /api/quests/:id/stop`     | none                 | terminate                            |
-| `POST /api/quests/:id/retry`    | none                 | re-run from the start                |
+| Route                           | Body                 | Effect                                                                        |
+| ------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `POST /api/quests/:id/approve`  | none                 | approve plan, approval gate or merge                                          |
+| `POST /api/quests/:id/reject`   | none                 | stop as rejected                                                              |
+| `POST /api/quests/:id/answer`   | `{ "text": string }` | answer planning questions                                                     |
+| `POST /api/quests/:id/feedback` | `{ "text": string }` | ask for a plan revision                                                       |
+| `POST /api/quests/:id/resume`   | `{ "text": string }` | resume a blocked quest with guidance                                          |
+| `POST /api/quests/:id/steer`    | `{ "text": string }` | feedback to a waiting approval gate or plan; else nudge the resume step's bot |
+| `POST /api/quests/:id/stop`     | none                 | terminate                                                                     |
+| `POST /api/quests/:id/retry`    | none                 | re-run from the start                                                         |
 
 ### `GET /api/quests/:id/activity`
 

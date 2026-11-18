@@ -73,6 +73,7 @@ export class Engine {
   baseSet: IntegrationSet;
   baseRegistries: Registries;
   baseProblems: string[] = [];
+  repoAddedHook: (path: string) => Promise<void> = () => Promise.resolve();
 
   constructor(private readonly o: EngineOptions) {
     this.store = new Store(o.dbPath);
@@ -94,6 +95,10 @@ export class Engine {
       active: (i) => findWatcher(this, i.watcherId, i.questId)?.entry.enabled === true,
     });
     this.reloadBase();
+  }
+
+  repoAdded(path: string): Promise<void> {
+    return this.repoAddedHook(path);
   }
 
   get ports(): Ports {
@@ -359,6 +364,12 @@ export class Engine {
   async steer(questId: string, text: string): Promise<void> {
     if (this.store.mustQuest(questId).needs_human) {
       this.resume(questId, text);
+      return;
+    }
+    const rt = this.runtimeOf(questId);
+    const gate = await rt.pipeline.signal(questId, { kind: "feedback", text });
+    if (gate.ok) {
+      if (gate.rerun) rt.dispatcher.enqueue(questId);
       return;
     }
     this.bus.emit("quest.steer", { quest: questId, text }, { key: `steer:${questId}:${this.store.id()}`, source: "user" });

@@ -218,8 +218,19 @@ export class QuestOps {
       .catch(() => undefined);
   }
 
+  limits(): AriseConfig["limits"] {
+    const own = this.d.pipelines.get(this.quest().pipeline)?.value.limits ?? {};
+    const { config } = this.d;
+    return {
+      ...config.limits,
+      ...(own.maxFixLoops === undefined ? {} : { maxFixLoops: own.maxFixLoops }),
+      ...(own.maxMinutes === undefined ? {} : { maxMinutes: own.maxMinutes }),
+      ...(own.maxCostPerQuestUsd === undefined ? {} : { maxCostPerQuestUsd: own.maxCostPerQuestUsd }),
+    };
+  }
+
   private guard(): string | null {
-    const { store, config } = this.d;
+    const { store } = this.d;
     const q = this.quest();
     const v = checkBudget(
       {
@@ -229,7 +240,7 @@ export class QuestOps {
         fixLoops: q.fix_loops,
         stopFilePresent: this.d.stopFileExists(),
       },
-      config.limits,
+      this.limits(),
     );
     return v.ok ? null : v.reason;
   }
@@ -242,8 +253,12 @@ export class QuestOps {
     return true;
   }
 
-  async bumpLoop(max: number, exhausted: string): Promise<boolean> {
-    const loops = this.d.life.bumpFixLoop(this.questId);
+  async bumpLoop(max: number, exhausted: string, scope?: string): Promise<boolean> {
+    const total = this.d.life.bumpFixLoop(this.questId);
+    const key = scope === undefined ? undefined : `loops.${scope}`;
+    const own = key === undefined ? 0 : Number(this.d.store.fact(this.questId, key) ?? 0) + 1;
+    if (key !== undefined) this.d.store.setFact(this.questId, key, own);
+    const loops = key === undefined ? total : own;
     if (loops <= max) return true;
     await this.block(exhausted);
     return false;

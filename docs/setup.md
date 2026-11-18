@@ -46,6 +46,8 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 | `logs/`        | daemon and engine logs                                                      |
 | `denylist.txt` | names that must never appear in the arise repo (mode 600), see below        |
 
+`workspace.baseBranch` in `config.yaml` names the branch quest worktrees start from (default `main`). `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
+
 The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/`, `models.json` and the `STOP` file.
 
 ### Project overrides

@@ -40,6 +40,35 @@ describe("git workspace", () => {
     expect((await ws.headSha(dir)).length).toBe(40);
   });
 
+  it("resolves the base branch from origin/HEAD when it is auto", async () => {
+    const { root, repo } = await initRepo();
+    await execa("git", ["remote", "set-head", "origin", "main"], { cwd: repo });
+    await execa("git", ["branch", "-m", "main", "trunk"], { cwd: repo });
+    await execa("git", ["push", "origin", "trunk"], { cwd: repo });
+    await execa("git", ["--git-dir", join(root, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk"]);
+    await execa("git", ["fetch", "origin"], { cwd: repo });
+    await execa("git", ["remote", "set-head", "origin", "--auto"], { cwd: repo });
+    const ws = createGitWorkspace(join(root, "wt"));
+    const dir = await ws.create(repo, "arise/auto", "auto");
+    expect(await ws.commitsAhead(dir, "auto")).toBe(0);
+    writeFileSync(join(dir, "d.txt"), "four\n");
+    await ws.commitAll(dir, "add d");
+    expect(await ws.commitsAhead(dir, "auto")).toBe(1);
+    expect((await ws.diffStat(dir, "auto")).map((f) => f.path)).toEqual(["d.txt"]);
+    await expect(ws.push(dir, "trunk")).rejects.toThrow("refusing");
+  });
+
+  it("commits as the configured git identity and falls back to arise", async () => {
+    const { root, repo } = await initRepo();
+    const ws = createGitWorkspace(join(root, "wt"));
+    const dir = await ws.create(repo, "arise/who", "main");
+    await execa("git", ["config", "user.name", "Dev One"], { cwd: repo });
+    await execa("git", ["config", "user.email", "dev@example.test"], { cwd: repo });
+    writeFileSync(join(dir, "w.txt"), "w\n");
+    await ws.commitAll(dir, "as dev");
+    expect((await execa("git", ["log", "-1", "--format=%an <%ae>"], { cwd: dir })).stdout).toBe("Dev One <dev@example.test>");
+  });
+
   it("counts commits ahead of base", async () => {
     const { root, repo } = await initRepo();
     const ws = createGitWorkspace(join(root, "wt"));

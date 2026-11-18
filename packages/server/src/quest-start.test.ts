@@ -1,0 +1,87 @@
+import { describe, expect, it } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ScriptRunArgs } from "@arise/core";
+import { setup } from "./test-support.js";
+
+interface Body {
+  watch: { id: string };
+  run: { status: string; detail: string };
+}
+
+const WATCHER = ["id: finder", "run: find.sh", "every: 30s"].join("\n");
+
+function harness(output: (n: number) => unknown) {
+  const calls: ScriptRunArgs[] = [];
+  const s = setup(
+    {
+      script: (a) => {
+        calls.push(a);
+        return { stdout: JSON.stringify(output(calls.length)) };
+      },
+    },
+    undefined,
+    { "watchers/finder.yaml": WATCHER },
+  );
+  const api = async (method: string, path: string, body?: unknown) => {
+    const res = await s.app.request(`/api${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return (await res.json()) as Body;
+  };
+  const tick = async (id: string) => {
+    const r = await api("POST", `/watches/${id}/run`);
+    await s.engine.watches.idle();
+    await s.rt.dispatcher.idle();
+    return r;
+  };
+  return { ...s, calls, api, tick };
+}
+
+describe("watch start requests", () => {
+  it("starts a quest on a registered repo and skips the same dedupe key", async () => {
+    const s = harness(() => ({
+      start: [{ pipeline: "simple", repo: "proj", prompt: "ticket T-1: do it", facts: { "jira.key": "T-1" }, dedupeKey: "T-1" }],
+    }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    const first = await s.tick(id);
+    expect(first.run.detail).toContain("started on proj");
+    const quests = s.engine.store.quests();
+    expect(quests).toHaveLength(1);
+    expect(quests[0]?.title).toBe("ticket T-1: do it");
+    expect(s.engine.store.facts(quests[0]?.id ?? "")["jira.key"]).toBe("T-1");
+    const second = await s.tick(id);
+    expect(second.run.detail).toBe("silent");
+    expect(s.engine.store.quests()).toHaveLength(1);
+    expect(s.engine.store.busEvents(["quest.start"], 0)).toHaveLength(1);
+  });
+
+  it("registers an unknown absolute repository path that holds a git checkout", async () => {
+    const other = join(tmpdir(), `arise-other-${Date.now()}`, "other-repo");
+    mkdirSync(join(other, ".git"), { recursive: true });
+    const s = harness(() => ({ start: [{ pipeline: "simple", repo: other, prompt: "go", dedupeKey: "a" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    const r = await s.tick(id);
+    expect(r.run.detail).toContain("started on other-repo");
+    expect([...s.engine.repos.values()].map((x) => x.path)).toContain(other);
+  });
+
+  it("reports an unresolvable repository without starting anything", async () => {
+    const s = harness(() => ({ start: [{ pipeline: "simple", repo: "/nowhere/at/all", prompt: "x", dedupeKey: "k" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    const r = await s.tick(id);
+    expect(r.run.detail).toContain("failed: unknown repository /nowhere/at/all");
+    expect(s.engine.store.quests()).toHaveLength(0);
+    expect(s.engine.store.busEvents(["quest.start"], 0)).toHaveLength(0);
+  });
+
+  it("ignores malformed entries", async () => {
+    const s = harness(() => ({ start: [{ pipeline: "simple" }, "x", { repo: "proj", prompt: "p" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    expect((await s.tick(id)).run.detail).toBe("silent");
+    expect(s.engine.store.quests()).toHaveLength(0);
+  });
+});

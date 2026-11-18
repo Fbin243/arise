@@ -163,6 +163,12 @@ export async function startDaemon(): Promise<DaemonHandle> {
   integrations.bindHost(() => host);
 
   const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(import.meta.dir, "../../dashboard/dist");
+  const announceRepo = (path: string): Promise<void> => {
+    const repo = [...engine.repos.values()].find((r) => r.path === path);
+    if (repo !== undefined) for (const fn of [...hostBus.repoListeners]) fn({ id: repo.id, path: repo.path, name: repo.name });
+    return Promise.resolve();
+  };
+  engine.repoAddedHook = announceRepo;
   const app = createApp({
     engine,
     accounts,
@@ -176,11 +182,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     log: fileLog,
     onRegistryChange: () => log.info("registries reloaded"),
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
-    onRepoAdded: (path) => {
-      const repo = [...engine.repos.values()].find((r) => r.path === path);
-      if (repo !== undefined) for (const fn of [...hostBus.repoListeners]) fn({ id: repo.id, path: repo.path, name: repo.name });
-      return Promise.resolve();
-    },
+    onRepoAdded: announceRepo,
   });
 
   const server = Bun.serve({ fetch: app.fetch, port, hostname: "127.0.0.1", idleTimeout: 0 });

@@ -12,6 +12,7 @@ import {
 } from "@arise/core";
 import { deliver } from "./deliver.js";
 import type { Engine } from "./engine.js";
+import { startQuests } from "./quest-start.js";
 import { findWatcher } from "./watch-defs.js";
 
 function errorText(e: unknown): string {
@@ -131,10 +132,11 @@ export function createWatchExecutor(engine: Engine): (inst: WatchInstance) => Pr
     const text = typeof value.notify === "string" ? value.notify.trim() : "";
     const sent = text === "" ? [] : await route(engine, def, inst, text);
     const rejected = problems.length === 0 ? [] : [`events rejected: ${problems.join("; ")}`];
+    const starts = await startQuests(engine, `watch:${inst.id}`, value.start);
     const state = stateOf(value);
-    const silent = emitted === 0 && text === "";
+    const silent = emitted === 0 && text === "" && starts.lines.length === 0;
     return {
-      detail: [silent ? "silent" : `events ${String(emitted)}`, ...sent, ...rejected].join("\n"),
+      detail: [silent ? "silent" : `events ${String(emitted)}`, ...starts.lines, ...sent, ...rejected].join("\n"),
       events: emitted,
       state,
       done: value.done === true,

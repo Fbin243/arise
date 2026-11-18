@@ -1,4 +1,4 @@
-import type { SignalResult, StepInput, StepOutcome, StepSignal } from "@arise/sdk";
+import { type SignalResult, type StepInput, type StepOutcome, type StepSignal, outcome } from "@arise/sdk";
 import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
 import { type EngineDeps, type PollRegistry, QuestOps } from "./engine/context.js";
@@ -34,6 +34,8 @@ export interface SignalOutcome {
 }
 
 type Inputs = Map<string, StepInput>;
+
+const SKIPPED = "skipped:";
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -242,6 +244,11 @@ export class Pipeline {
       store.setFact(ops.questId, "rerun", true);
       return { ok: true, rerun: true };
     }
+    if (res.status === "changes") {
+      const inputs: Inputs = new Map();
+      if (await this.settle(ops, def, step, outcome("changes", res.detail ?? ""), inputs)) await this.loop(ops, def, inputs);
+      return { ok: true, rerun: false };
+    }
     if (res.status === "success") {
       store.setStep(ops.questId, step.id, "success", res.detail ?? "approved");
       await this.loop(ops, def, new Map());
@@ -274,6 +281,11 @@ export class Pipeline {
         this.finishIfDone(ops, def);
         return;
       }
+      const skipped = this.untriggered(ops.questId, def, batch, inputs);
+      if (skipped.length > 0) {
+        for (const step of skipped) this.d.store.setStep(ops.questId, step.id, "success", `${SKIPPED} nothing to redo`);
+        continue;
+      }
       this.d.life.setStage(ops.questId, lead.stage ?? lead.id);
       for (const step of batch) this.d.store.setStep(ops.questId, step.id, "running");
       const outs = await Promise.all(
@@ -293,13 +305,23 @@ export class Pipeline {
     }
   }
 
+  private untriggered(questId: string, def: PipelineDef, batch: Step[], inputs: Inputs): Step[] {
+    const rows = new Map(this.d.store.steps(questId).map((r) => [r.step_id, r]));
+    const byId = new Map(def.steps.map((x) => [x.id, x]));
+    const ran = (id: string): boolean => {
+      const row = rows.get(id);
+      return byId.get(id)?.with.onlyOnLoop === true && row?.status === "success" && !(row.detail ?? "").startsWith(SKIPPED);
+    };
+    return batch.filter((x) => x.with.onlyOnLoop === true && !inputs.has(x.id) && !x.needs.some(ran));
+  }
+
   private finishIfDone(ops: QuestOps, def: PipelineDef): void {
     const status = this.statuses(ops.questId);
     if (def.steps.every((s) => status.get(s.id) === "success")) this.d.life.complete(ops.questId);
   }
 
   private async settle(ops: QuestOps, def: PipelineDef, step: Step, out: StepOutcome, inputs: Inputs): Promise<boolean> {
-    const { store, life, config } = this.d;
+    const { store, life } = this.d;
     const id = ops.questId;
     const detail = out.detail.slice(0, 4000);
     switch (out.kind) {
@@ -321,7 +343,12 @@ export class Pipeline {
           await ops.block(`${step.id} ${out.kind}: ${detail.slice(0, 500)}`);
           return false;
         }
-        const ok = await ops.bumpLoop(rule.maxLoops ?? config.limits.maxFixLoops, rule.exhausted ?? `${step.id} loop limit exceeded`);
+        const own = rule.maxLoops !== undefined;
+        const ok = await ops.bumpLoop(
+          rule.maxLoops ?? ops.limits().maxFixLoops,
+          rule.exhausted ?? `${step.id} loop limit exceeded`,
+          own ? `${step.id}.${out.kind}` : undefined,
+        );
         if (!ok) return false;
         this.reset(id, dependentsOf(def, rule.goto));
         inputs.set(rule.goto, { prompt: await ops.render(rule.prompt, { detail: out.detail }), commit: rule.commit });

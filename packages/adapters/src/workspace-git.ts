@@ -7,9 +7,23 @@ async function git(cwd: string, args: string[], reject = true) {
   return execa("git", args, { cwd, reject });
 }
 
+export const AUTO_BASE = "auto";
+
+async function resolveBase(dir: string, base: string): Promise<string> {
+  if (base !== AUTO_BASE) return base;
+  const head = await git(dir, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], false);
+  if (head.exitCode === 0 && head.stdout.startsWith("origin/")) return head.stdout.slice("origin/".length);
+  for (const candidate of ["main", "master"]) {
+    const found = await git(dir, ["rev-parse", "--verify", "--quiet", `origin/${candidate}`], false);
+    if (found.exitCode === 0) return candidate;
+  }
+  return "main";
+}
+
 async function baseRef(dir: string, base: string): Promise<string> {
-  const r = await git(dir, ["rev-parse", "--verify", "--quiet", `origin/${base}`], false);
-  return r.exitCode === 0 ? `origin/${base}` : base;
+  const name = await resolveBase(dir, base);
+  const r = await git(dir, ["rev-parse", "--verify", "--quiet", `origin/${name}`], false);
+  return r.exitCode === 0 ? `origin/${name}` : name;
 }
 
 async function dirty(dir: string): Promise<boolean> {
@@ -44,7 +58,8 @@ export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<
       });
     },
     isDirty: dirty,
-    async create(repoPath, branch, base) {
+    async create(repoPath, branch, requested) {
+      const base = await resolveBase(repoPath, requested);
       const dir = join(root, basename(repoPath), branch.replace(/[^a-zA-Z0-9._-]+/g, "_"));
       await mkdir(join(root, basename(repoPath)), { recursive: true });
       await git(repoPath, ["fetch", "origin", base], false);
@@ -57,7 +72,10 @@ export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<
       await git(dir, ["add", "-A"]);
       const staged = await git(dir, ["diff", "--cached", "--quiet"], false);
       if (staged.exitCode === 0) return false;
-      await git(dir, ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "commit", "-m", message]);
+      const name = (await git(dir, ["config", "--get", "user.name"], false)).stdout.trim();
+      const email = (await git(dir, ["config", "--get", "user.email"], false)).stdout.trim();
+      const identity = name !== "" && email !== "" ? [] : ["-c", "user.name=arise", "-c", "user.email=arise@localhost"];
+      await git(dir, [...identity, "commit", "-m", message]);
       return true;
     },
     async diffStat(dir, base): Promise<ChangedFile[]> {
@@ -76,7 +94,8 @@ export function createGitWorkspace(root: string): WorkspacePort & { baseOf: Map<
       const r = await git(dir, ["diff", `${ref}...HEAD`]);
       return r.stdout.slice(0, 200_000);
     },
-    async rebase(dir, base) {
+    async rebase(dir, requested) {
+      const base = await resolveBase(dir, requested);
       await git(dir, ["fetch", "origin", base], false);
       const ref = await baseRef(dir, base);
       const r = await git(dir, ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "rebase", ref], false);
