@@ -137,8 +137,13 @@ Migrations stay append-only. The generic migration adds `quest_facts`, `events`,
 
 Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers, Watchers (Work); Bots, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Notifiers lists the last delivery result of each notifier script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Watchers tab lists instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled definition (parameters, TTL, interval, optional quest or OpenCode session) and the definition editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` notifiers, `g h` watchers.
 
+## Recovery
+
+A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin` and `idleMin` guards (aborting the agent session or killing the script, `on.timeout` loop rule), the quest `maxMinutes` enforced while a step runs, a generic error classifier with backoff retries and quota pauses (`fallbackModels`, scripts answer `retry` or exit 75), resume from the stored step checkpoint after a daemon restart, retry/skip/goto/edit-facts/interrupt controls, `maxWaitMin` and `remindMin`, watcher health events, a five-minute watchdog and `arise doctor`. It lives in `packages/core/src/recovery` plus the engine hooks in `pipeline.ts`, `engine/settle.ts` and `dispatcher.ts`; the server adds `watchdog.ts`, `doctor.ts` and the control routes.
+
 ## Behaviour changes versus v3
 
+- Retry (`arise retry`, Re-arise) continues from the step that failed instead of restarting the pipeline (`--from-start` restarts); a daemon restart resumes an interrupted step instead of blocking the quest.
 - User extensions are gone. `~/.arise/extensions/<id>/index.ts` and `<project>/.arise/extensions/` are not loaded; `examples/extensions/` is deleted; `arise extension` became `arise integration` (list, enable, disable); `GET /api/extensions` became `GET /api/integrations`; the Extensions tab became Integrations. The built-ins moved from `extensions/` to `packages/builtins`, and the config section `extensions.<id>` is now `integrations.<id>` (the old name is still read).
 - Cron `action: probe` is removed (probes are internal to the built-ins). Use `kind: script`.
 - Webhook deliveries answer `202 accepted` and finish in the background instead of answering `200 events n, actions n`; `POST /api/webhooks/:id/test` stays synchronous.
@@ -156,7 +161,7 @@ Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers, Watchers (Work); Bots, Skill
 ## Deferred
 
 - A private company integration (explicitly out of scope).
-- Sub-pipelines, per-step `retry`/`timeoutMin`, `when`, `gate`, `budget`.
+- Sub-pipelines, `when`, `gate`, `budget`.
 - Sandboxing, per-script permissions or resource limits beyond the timeout and the output cap.
 - Per-event kind filters for script steps that re-run on every bus event while waiting (they re-run on each poll tick and on any event; keep scripts idempotent).
 

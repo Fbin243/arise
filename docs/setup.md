@@ -148,6 +148,10 @@ docker compose up -d
 
 Mount repositories under `./workspaces` and register them with `arise repo add /workspaces/<name>`.
 
+## Recovery and health
+
+Step timeouts, automatic retries, quota pauses, resume after a daemon restart, wait deadlines, the watchdog and `arise doctor` are described in `docs/recovery.md`. Tune them with `limits.stepTimeoutMin`, `limits.stepIdleMin` and the `recovery` section of `config.yaml`. After upgrading the daemon, restart it: quests that were mid-step resume on their own from that step.
+
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.

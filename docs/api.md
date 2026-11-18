@@ -29,6 +29,10 @@ Write guard: any target path inside the arise source tree is refused with `403`.
 
 `{ "ok": true, "stop": boolean }` — `stop` is true while the STOP file exists.
 
+### `GET /api/health/doctor`
+
+`{ "status": "ok|warn|fail", "at": number, "checks": [{ "id", "label", "status": "ok|warn|fail", "detail" }] }` with checks `daemon`, `database`, `disk`, `runtime`, `stuck`, `waiting`, `watchers`, `registry`, `stop`. `?cached=1` returns the last watchdog report when there is one. `POST /api/health/doctor/scan` runs the watchdog now (`{ "ok": true, "findings", "advanced", "watchers", "doctor" }`). See `docs/recovery.md`.
+
 ### `POST /api/stop` / `POST /api/resume`
 
 Write or remove the STOP file. Response `{ "ok": true }`.
@@ -60,6 +64,8 @@ Array of `QuestView`:
   "status": "cleared|terminated|needs_input|awaiting_approval|waiting|working|idle|<built-in status hint>",
   "lane": "needs_you|working|waiting|ready|cleared",
   "needsHumanReason": "string|null",
+  "pause": { "reason": "retry|quota", "step": "build", "detail": "string", "until": 0, "at": 0 },
+  "progress": [{ "id": "build", "status": "pending|running|success|fail|changes|wait|halted|timeout" }],
   "facts": { "plan.state": "approval", "pr.number": 1 },
   "plan": {
     "state": "asking|answered|approval|revising|approved",
@@ -77,7 +83,7 @@ Array of `QuestView`:
 }
 ```
 
-`status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
+`pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
 
 ### `POST /api/quests`
 
@@ -109,29 +115,41 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
   "stage": "ci_wait",
   "bot": "string|null",
   "needs": ["pr"],
-  "status": "pending|running|success|fail|changes|wait|halted",
+  "on": { "fail": "build", "changes": "build", "timeout": "build" },
+  "status": "pending|running|success|fail|changes|wait|halted|timeout",
   "attempts": 1,
   "detail": "string|null",
-  "updatedAt": 0
+  "updatedAt": 0,
+  "enteredAt": 0,
+  "loops": { "fail": 0, "changes": 0, "timeout": 0 },
+  "retries": 0,
+  "resumes": 0,
+  "timeoutMin": 90,
+  "maxWaitMin": null
 }
 ```
 
-`kind` is `null` for orphan rows.
+`kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
 
 ### Quest actions
 
 All return `{ "ok": true }` unless noted.
 
-| Route                           | Body                 | Effect                                                                        |
-| ------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| `POST /api/quests/:id/approve`  | none                 | approve plan, approval gate or merge                                          |
-| `POST /api/quests/:id/reject`   | none                 | stop as rejected                                                              |
-| `POST /api/quests/:id/answer`   | `{ "text": string }` | answer planning questions                                                     |
-| `POST /api/quests/:id/feedback` | `{ "text": string }` | ask for a plan revision                                                       |
-| `POST /api/quests/:id/resume`   | `{ "text": string }` | resume a blocked quest with guidance                                          |
-| `POST /api/quests/:id/steer`    | `{ "text": string }` | feedback to a waiting approval gate or plan; else nudge the resume step's bot |
-| `POST /api/quests/:id/stop`     | none                 | terminate                                                                     |
-| `POST /api/quests/:id/retry`    | none                 | re-run from the start                                                         |
+| Route                                    | Body                                    | Effect                                                                                                                           |
+| ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/quests/:id/approve`           | none                                    | approve plan, approval gate or merge                                                                                             |
+| `POST /api/quests/:id/reject`            | none                                    | stop as rejected                                                                                                                 |
+| `POST /api/quests/:id/answer`            | `{ "text": string }`                    | answer planning questions                                                                                                        |
+| `POST /api/quests/:id/feedback`          | `{ "text": string }`                    | ask for a plan revision                                                                                                          |
+| `POST /api/quests/:id/resume`            | `{ "text": string }`                    | resume a blocked quest with guidance                                                                                             |
+| `POST /api/quests/:id/steer`             | `{ "text": string }`                    | feedback to a waiting approval gate or plan; else nudge the resume step's bot                                                    |
+| `POST /api/quests/:id/stop`              | none                                    | terminate                                                                                                                        |
+| `POST /api/quests/:id/retry`             | `{ "fromStart"?: true }`                | continue from the failed, timed out or interrupted step; `fromStart` re-runs the whole pipeline; also resumes a paused quest now |
+| `POST /api/quests/:id/steps/:step/retry` | none                                    | reset the step and continue from it                                                                                              |
+| `POST /api/quests/:id/steps/:step/skip`  | `{ "reason"?: string }`                 | mark the step successful (`skipped: <reason>`) and continue                                                                      |
+| `POST /api/quests/:id/steps/:step/goto`  | `{ "text"?: string }`                   | reset the step and its dependents, continue from it with the text as guidance                                                    |
+| `PUT /api/quests/:id/facts`              | `{ "facts": object, "replace"?: true }` | merge facts (`null` deletes); with `replace` remove the others → `{ "ok", "changed": ["+new", "-gone", "edited"] }`              |
+| `POST /api/quests/:id/interrupt`         | `{ "reason"?: string }`                 | abort the running step (it ends as a timeout) → `{ "ok", "interrupted": boolean }`                                               |
 
 ### `GET /api/quests/:id/activity`
 
@@ -268,6 +286,7 @@ bots:
     access: read-only|worktree-write,
     system,
     aliases: [],
+    fallbackModels: [],
     skills: [],
     tools: [],
     mcps: [],
@@ -330,12 +349,13 @@ Step:
     tools: [],
     mcps: [],
     run?, args: [], env: {}, timeoutSec?, every?,   (kind: script only)
+    timeoutMin?, idleMin?, maxWaitMin?, remindMin?, retry?: { max?, backoffSec? },
     until?: EventRef | [EventRef],
     failOn?: EventRef | [EventRef],
     poll?: { every, probe, with },
     react: [ { event, match, bot, prompt, commit?, push? } ],
     with: {},
-    on: { fail?: LoopRule, changes?: LoopRule },
+    on: { fail?: LoopRule, changes?: LoopRule, timeout?: LoopRule },
   }
 LoopRule: { goto, prompt, commit?, maxLoops?, exhausted? }
 EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field": "value or {{template}}" } }
@@ -376,7 +396,7 @@ Watcher definitions are registry entries (`/api/watchers`, shape `{ id, descript
 - `POST /api/watches` body `{ "watcher": string, "params"?: { [name]: string }, "ttlMin"?: number, "every"?: "30s", "quest"?: questId|prefix, "session"?: openCodeSessionId, "deliver"?: string[], "origin"?: "agent"|"user" }` → `{ "ok", "created": boolean, "watch": WatchView }`. `400` for unknown or missing parameters, a bad interval (minimum 5s) or both `quest` and `session`; `404` for an unknown watcher or quest; `409` for a disabled watcher or an ended quest. The same watcher, parameters and binding again refreshes the TTL and interval (`created: false`).
 - `GET /api/watches/:id` (a unique id prefix works), `DELETE /api/watches/:id` (on-demand: deleted; background: paused as `stopped`), `POST /api/watches/:id/run` (run once now, waits up to 3 s → `{ "ok", "runId", "run" }`), `POST /api/watches/:id/resume` body `{ "ttlMin"?: number }` (reactivate a finished instance), `POST /api/watches/:id/reset` (clear the stored state so the next run records a fresh baseline).
 - `GET /api/watches/:id/runs?limit=` → `{ "id", "runs": [{ "id", "status": "running|success|silent|done|fail", "startedAt", "finishedAt", "detail", "events" }] }`.
-- `WatchView = { id, short, watcherId, params, origin: "background|agent|user", questId, questTitle, sessionId, deliver: string[]|null, everyMs, expiresAt: number|null, state, status, stopReason, lastRunAt, lastError, runs, failures, createdAt, updatedAt, running, watcherKnown, nextRunAt, lastRun }`.
+- `WatchView = { id, short, watcherId, params, origin: "background|agent|user", questId, questTitle, sessionId, deliver: string[]|null, everyMs, expiresAt: number|null, state, status, stopReason, lastRunAt, lastError, runs, failures, unhealthyAt, createdAt, updatedAt, running, watcherKnown, nextRunAt, lastRun, health: { state: "ok|idle|stale|failing|failed", unhealthy, lastOkAt, detail } }`.
 
 ## Webhooks API
 

@@ -11,6 +11,15 @@ limits:
   maxMinutes: 60
   maxCostPerQuestUsd: 5
   maxCostPerDayUsd: 20
+  stepTimeoutMin: 90
+  stepIdleMin: 30
+recovery:
+  maxAutoResume: 2
+  retry:
+    max: 3
+    backoffSec: [30, 120, 480]
+  quotaCooldownMin: 30
+  remindMin: 60
 summarizer:
   model: anthropic/claude-haiku-5-5
 notify:

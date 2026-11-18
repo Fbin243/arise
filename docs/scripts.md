@@ -63,7 +63,7 @@ arise reads stdout:
 2. parses as a JSON object: a structured result (fields depend on the surface).
 3. anything else: plain text.
 
-A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for notifiers); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
+A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Exit code `75` (`EX_TEMPFAIL`) marks a step failure as transient (retried with backoff). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for notifiers); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
 
 ## Step: `kind: script`
 
@@ -79,7 +79,7 @@ steps:
       JENKINS_TOKEN: "${JENKINS_TOKEN}"
     timeoutSec: 60
     every: 30s # how often to re-run while it returns "wait" (default 60s)
-    on: { fail: { goto: deploy, maxLoops: 2 }, changes: { goto: fix } }
+    on: { fail: { goto: deploy, maxLoops: 2 }, changes: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
 ```
 
 stdin:
@@ -111,7 +111,7 @@ stdout (JSON object, every field optional):
 }
 ```
 
-- `outcome`: `success` (default), `fail`, `changes` or `wait`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none.
+- `outcome`: `success` (default), `fail`, `changes`, `wait` or `retry`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
 - `notify`: sent as an info notification to Telegram, the log and every notifier.
@@ -119,6 +119,8 @@ stdout (JSON object, every field optional):
 Plain text means `success` with the text as the detail. Silent output means `success` with no detail.
 
 **Waiting.** When the script returns `wait`, the step stays in the waiting state and arise registers a poll for the quest: every `every` (and whenever an event arrives) the script is run again with `entering: false` until it returns anything other than `wait`. The poll is removed when the step finishes, fails or the quest stops. A script that is re-run must be idempotent: keep what it learned in `facts`.
+
+**Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries it fails like any `fail`. For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
 
 `kind: shell` is unchanged (`with.run`, a command line run in the worktree).
 
