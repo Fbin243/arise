@@ -190,6 +190,15 @@ describe("watch execution", () => {
     expect(late.status).toBe(409);
   });
 
+  it("resets the stored state on request", async () => {
+    const s = harness(() => '{"state":{"n":1},"notify":"x"}');
+    const id = (await s.api("POST", "/watches", { watcher: "pods", params: { ns: "dev" } })).json.watch.id;
+    await runNow(s, id);
+    expect(s.engine.watches.records.must(id).state).toEqual({ n: 1 });
+    expect((await s.api("POST", `/watches/${id}/reset`)).status).toBe(200);
+    expect(s.engine.watches.records.must(id).state).toEqual({});
+  });
+
   it("records a failed run when the script exits non-zero", async () => {
     const s = harness(() => "");
     const original = s.engine.ports.script.run.bind(s.engine.ports.script);

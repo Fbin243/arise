@@ -182,6 +182,9 @@ export class AriseClient {
   removeWatch(id: string) {
     return this.call("DELETE", `/watches/${encodeURIComponent(id)}`);
   }
+  resetWatch(id: string) {
+    return this.call("POST", `/watches/${encodeURIComponent(id)}/reset`);
+  }
   runWatch(id: string) {
     return this.call<{ runId: string; run: WatchRunView | null }>("POST", `/watches/${encodeURIComponent(id)}/run`);
   }

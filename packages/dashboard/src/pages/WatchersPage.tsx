@@ -83,6 +83,14 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
     onError: fail,
   });
   const stop = useMutation({ mutationFn: () => api.removeWatch(w.id), onSuccess: refresh, onError: fail });
+  const reset = useMutation({
+    mutationFn: () => api.resetWatch(w.id),
+    onSuccess: () => {
+      toast.push("ok", "State cleared; the next run records a fresh baseline");
+      refresh();
+    },
+    onError: fail,
+  });
   const resume = useMutation({ mutationFn: () => api.resumeWatch(w.id), onSuccess: refresh, onError: fail });
   const now = Date.now();
   const active = w.status === "active";
@@ -109,6 +117,9 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
               Restart
             </button>
           )}
+          <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
+            Reset state
+          </button>
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             Runs
           </button>

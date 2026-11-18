@@ -195,13 +195,14 @@ describe("WatchService background reconcile", () => {
     svc.tick();
     await svc.idle();
     clock.now += 61_000;
+    const bg = svc.records.list().find((i) => i.origin === "background");
+    if (bg !== undefined) svc.records.setStatus(bg.id, "failed", "forced", clock.now);
     expect(svc.records.list().filter((i) => i.status === "failed")).toHaveLength(2);
     const summary = svc.reconcile([spec]);
     expect(summary.revived).toBe(1);
     const instances = svc.records.list();
     expect(instances.find((i) => i.origin === "background")?.status).toBe("active");
     expect(instances.find((i) => i.origin === "agent")?.status).toBe("failed");
-    const bg = instances.find((i) => i.origin === "background");
     svc.stop(bg?.id ?? "", "stopped by user");
     svc.reconcile([spec]);
     expect(svc.records.byKey(backgroundKey("w", { ns: "a" }))?.status).toBe("stopped");
@@ -212,6 +213,19 @@ describe("WatchService background reconcile", () => {
     svc.reconcile([spec]);
     expect(svc.reconcile([], false)).toEqual({ created: 0, removed: 0, revived: 0 });
     expect(svc.records.list()).toHaveLength(1);
+  });
+
+  it("keeps retrying failing background instances instead of failing them", async () => {
+    const { svc, clock } = harness(async () => {
+      throw new Error("down");
+    }, 2);
+    svc.reconcile([spec]);
+    for (let i = 0; i < 4; i++) {
+      svc.tick();
+      await svc.idle();
+      clock.now += 61_000;
+    }
+    expect(svc.records.list()[0]).toMatchObject({ status: "active", failures: 4, lastError: "down" });
   });
 
   it("never expires background instances", async () => {

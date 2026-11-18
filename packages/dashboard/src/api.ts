@@ -196,6 +196,7 @@ export const api = {
     call<{ created: boolean; watch: T.WatchInstanceView }>("POST", "/watches", { ...body, origin: "user" }),
   removeWatch: (id: string) => call<{ ok: boolean }>("DELETE", `/watches/${encodeURIComponent(id)}`),
   runWatch: (id: string) => call<{ ok: boolean; runId: string; run: T.WatchRun | null }>("POST", `/watches/${encodeURIComponent(id)}/run`),
+  resetWatch: (id: string) => call<{ ok: boolean }>("POST", `/watches/${encodeURIComponent(id)}/reset`, {}),
   resumeWatch: (id: string) => call<{ ok: boolean }>("POST", `/watches/${encodeURIComponent(id)}/resume`, {}),
   watchRuns: (id: string) => call<{ id: string; runs: T.WatchRun[] }>("GET", `/watches/${encodeURIComponent(id)}/runs?limit=20`),
   webhooks: () => call<{ items: T.WebhookView[] }>("GET", "/webhooks"),

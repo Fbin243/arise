@@ -86,6 +86,11 @@ export function mountWatches(api: Hono, engine: Engine): void {
     const resumed = engine.watches.resume(found.id, Date.now() + ttl * 60_000);
     return c.json({ ok: true, watch: watchView(engine, resumed) });
   });
+  api.post("/watches/:id/reset", (c) => {
+    const found = find(engine, c.req.param("id"));
+    engine.watches.records.resetState(found.id, Date.now());
+    return c.json({ ok: true, watch: watchView(engine, engine.watches.records.must(found.id)) });
+  });
   api.get("/watches/:id/runs", (c) => {
     const found = find(engine, c.req.param("id"));
     const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 500);

@@ -233,7 +233,7 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 - `events` go to the event bus (`custom.*`), so `wait.until` steps can react to them.
 - `notify` (or plain text output) is delivered, see below. Empty output or `[SILENT]` records a `silent` run.
 - `done: true` stops the instance after this run (a deploy finished, pods healthy).
-- A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set the instance to `failed`; a later success resets the count.
+- A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set an on-demand instance to `failed` (background instances keep retrying and only show `last_error`); a later success resets the count.
 
 **Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which a pipeline `react` rule hands to the quest's agent (the built-in `code-quest` already does). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime, so a plain OpenCode agent hears about its deploy or MR; bound instances do not also write the local file unless `--deliver local` is given.
 
@@ -243,7 +243,7 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 
 `watchers:` on a pipeline step is still rejected (the message points here). A quest that must react to a watch starts one bound to itself and uses `react` on `quest.steer`, or a `wait.until` on the events the script emits.
 
-CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
+CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 
 ## Webhook route
 

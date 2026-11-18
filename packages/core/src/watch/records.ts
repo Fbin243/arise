@@ -237,6 +237,10 @@ export class WatchStore {
     this.store.db.prepare("UPDATE watch_instances SET every_ms = ?, updated_at = ? WHERE id = ?").run(everyMs, at, id);
   }
 
+  resetState(id: string, at: number): void {
+    this.store.db.prepare("UPDATE watch_instances SET state = '{}', updated_at = ? WHERE id = ?").run(at, id);
+  }
+
   begin(id: string, at: number): void {
     this.store.db.prepare("UPDATE watch_instances SET last_run_at = ?, updated_at = ? WHERE id = ?").run(at, at, id);
   }

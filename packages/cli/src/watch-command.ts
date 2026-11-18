@@ -87,6 +87,14 @@ export function watchCommand(client: AriseClient) {
           console.log("ok");
         },
       }),
+      reset: defineCommand({
+        meta: { name: "reset", description: "Clear the stored state of a watch so its next run records a fresh baseline" },
+        args: idArg,
+        async run({ args }) {
+          await client.resetWatch(args.id);
+          console.log("ok");
+        },
+      }),
       run: defineCommand({
         meta: { name: "run", description: "Run a watch once now" },
         args: idArg,

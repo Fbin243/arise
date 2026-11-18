@@ -168,7 +168,8 @@ export class WatchService {
       detail = e instanceof Error ? e.message : String(e);
       this.o.onError?.(instance, e);
       const failures = this.records.failure(instance.id, detail, this.now());
-      if (failures >= this.maxFailures) this.records.setStatus(instance.id, "failed", `${failures} consecutive failures`, this.now());
+      if (failures >= this.maxFailures && instance.origin !== "background")
+        this.records.setStatus(instance.id, "failed", `${failures} consecutive failures`, this.now());
     }
     this.running.delete(instance.id);
     this.records.finishRun(runId, status, detail, events, this.now());
