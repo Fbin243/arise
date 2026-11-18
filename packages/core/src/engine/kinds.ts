@@ -1,4 +1,4 @@
-import { type StepOutcome, outcome } from "@arise/sdk";
+import { type SignalResult, type StepOutcome, type StepSignal, outcome } from "@arise/sdk";
 import { required } from "../required.js";
 import type { RunContext, StepKind } from "./context.js";
 import { runScriptStep } from "./script-step.js";
@@ -40,6 +40,11 @@ async function runApproval(ctx: RunContext): Promise<StepOutcome> {
   return outcome("wait", "awaiting approval");
 }
 
+async function signalApproval(ctx: RunContext, signal: StepSignal): Promise<SignalResult> {
+  if (signal.kind !== "feedback" || ctx.step.on.changes === undefined) return { handled: false };
+  return { handled: true, status: "changes", detail: signal.text };
+}
+
 async function runNotify(ctx: RunContext): Promise<StepOutcome> {
   const { ops, step } = ctx;
   const text = await ops.render(stringOf(step.with.text, step.id));
@@ -58,7 +63,7 @@ export const KINDS: Record<string, StepKind> = {
   },
   shell: { id: "shell", parallelSafe: never, run: runShell },
   wait: { id: "wait", parallelSafe: never, run: runWait },
-  approval: { id: "approval", parallelSafe: never, run: runApproval },
+  approval: { id: "approval", parallelSafe: never, run: runApproval, signal: signalApproval },
   script: { id: "script", parallelSafe: never, run: runScriptStep },
   notify: { id: "notify", parallelSafe: always, run: runNotify },
 };

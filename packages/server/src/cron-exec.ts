@@ -13,6 +13,7 @@ import {
 } from "@arise/core";
 import { runAgentTask } from "./agent-task.js";
 import { deliver } from "./deliver.js";
+import { startQuests } from "./quest-start.js";
 import type { Engine, RepoRuntime } from "./engine.js";
 
 function repoFor(engine: Engine, job: JobSpec, ref: string | undefined): RepoRuntime | undefined {
@@ -136,7 +137,8 @@ async function runScriptJob(engine: Engine, job: JobSpec, trigger: RunTrigger, a
   const text = typeof value.notify === "string" ? value.notify.trim() : "";
   const sent = text === "" ? [] : await deliver(engine, job.deliver, { ...item, text });
   const rejected = problems.length === 0 ? [] : [`events rejected: ${problems.join("; ")}`];
-  return { detail: [`events ${emitted}`, ...sent, ...rejected].join("\n"), events: emitted };
+  const starts = await startQuests(engine, `cron:${job.key}`, value.start);
+  return { detail: [`events ${emitted}`, ...starts.lines, ...sent, ...rejected].join("\n"), events: emitted };
 }
 
 export function createCronExecutor(engine: Engine): (job: JobSpec, trigger: RunTrigger) => Promise<ExecResult> {

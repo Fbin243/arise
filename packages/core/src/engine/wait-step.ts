@@ -42,7 +42,7 @@ async function pollOnce(ops: QuestOps, step: Step, vars: Vars): Promise<void> {
 }
 
 async function runReaction(ops: QuestOps, rule: ReactRule, event: BusEvent): Promise<StepOutcome> {
-  if (!(await ops.bumpLoop(ops.d.config.limits.maxFixLoops, "fix loop limit exceeded"))) return outcome("halt");
+  if (!(await ops.bumpLoop(ops.limits().maxFixLoops, "fix loop limit exceeded"))) return outcome("halt");
   if (await ops.bail()) return outcome("halt");
   const prompt = await ops.render(rule.prompt, ops.eventVars(event.payload));
   await ops.agent(rule.bot, prompt);

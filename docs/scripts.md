@@ -122,6 +122,31 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 `kind: shell` is unchanged (`with.run`, a command line run in the worktree).
 
+**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in the fact `loops.<step>.<fail|changes>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
+
+**Loop-only steps.** A step with `with: { onlyOnLoop: true }` (any kind) is skipped as `success` ("skipped: nothing to redo") unless a loop rule sent the quest to it, or a step it needs that is also loop-only actually ran. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate that need it.
+
+## Pipeline limits and approval gates
+
+A pipeline may raise (or lower) the quest budget for itself instead of changing the global `limits` of `config.yaml`:
+
+```yaml
+id: long-flow
+limits: { maxFixLoops: 30, maxMinutes: 20160, maxCostPerQuestUsd: 40 }
+```
+
+`maxFixLoops`, `maxMinutes` (wall clock since the quest started, waiting included) and `maxCostPerQuestUsd` override the config values for quests of that pipeline; `maxCostPerDayUsd` stays global.
+
+An `approval` step normally waits for approve or reject. Give it `on.changes` and feedback becomes a third answer: text sent with `arise steer`, `POST /api/quests/:id/feedback` or the dashboard steer box while the gate waits is treated as "changes requested" and the quest loops back like any `changes` outcome.
+
+```yaml
+- id: confirm
+  kind: approval
+  needs: [draft]
+  with: { text: "Publish {{title}}?" }
+  on: { changes: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
+```
+
 ## Cron job: `action: { kind: script }`
 
 ```yaml
@@ -227,7 +252,9 @@ stdin:
 
 `origin` is `background`, `agent` or `user`. Parameters are also exported as `ARISE_PARAM_<NAME>`; required ones are enforced and defaults filled in before the script starts.
 
-stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notify": "text", "done": true }`, all optional.
+stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notify": "text", "done": true, "start": [...] }`, all optional.
+
+- `start` starts quests, see "Starting quests from a script" below.
 
 - `state` replaces the stored state of this instance (omit it to keep it, `null` clears it). Keep what you already reported there so the watcher stays quiet when nothing changed.
 - `events` go to the event bus (`custom.*`), so `wait.until` steps can react to them.
@@ -244,6 +271,30 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 `watchers:` on a pipeline step is still rejected (the message points here). A quest that must react to a watch starts one bound to itself and uses `react` on `quest.steer`, or a `wait.until` on the events the script emits.
 
 CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
+
+## Starting quests from a script
+
+A watcher run or a cron script run can start quests by returning `start`:
+
+```json
+{
+  "start": [
+    {
+      "pipeline": "my-flow",
+      "repo": "/abs/path/to/repo",
+      "prompt": "text of the task, first line becomes the title",
+      "facts": { "ticket.key": "T-1" },
+      "dedupeKey": "T-1"
+    }
+  ]
+}
+```
+
+- `repo` is a repo id, name or absolute path. An absolute path of a git checkout that arise does not know yet is registered first. An unresolvable repo is reported in the run detail and starts nothing.
+- `dedupeKey` makes the request idempotent: the first start records the event `quest.start` with key `<pipeline>:<dedupeKey>`, and later requests with the same key are skipped silently. Without it every request starts a quest.
+- Entries without `pipeline`, `repo` or `prompt` are ignored. The run detail lists each started quest.
+
+Webhooks keep their own `pipeline` action; transforms do not start quests.
 
 ## Webhook route
 

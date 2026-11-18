@@ -120,9 +120,16 @@ export const StepSchema = z.object({
   on: z.object({ fail: LoopRuleSchema.optional(), changes: LoopRuleSchema.optional() }).default({}),
 });
 
+export const PipelineLimitsSchema = z.object({
+  maxFixLoops: z.number().int().nonnegative().optional(),
+  maxMinutes: z.number().positive().optional(),
+  maxCostPerQuestUsd: z.number().positive().optional(),
+});
+
 export const PipelineSchema = z.object({
   id: z.string(),
   description: z.string().default(""),
+  limits: PipelineLimitsSchema.optional(),
   steps: z.array(StepSchema).min(1),
   enabled: z.boolean().default(true),
 });
@@ -138,6 +145,7 @@ export type LoopRule = z.infer<typeof LoopRuleSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type StepKindId = string;
 export type PipelineDef = z.infer<typeof PipelineSchema>;
+export type PipelineLimits = z.infer<typeof PipelineLimitsSchema>;
 
 const RepoRefSchema = z.string().optional();
 

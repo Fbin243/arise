@@ -106,7 +106,7 @@ export type StepSignal = { kind: "approve" } | { kind: "accept" } | { kind: "ans
 export interface SignalResult {
   handled: boolean;
   error?: string;
-  status?: "success";
+  status?: "success" | "changes";
   detail?: string;
   rerun?: boolean;
 }

@@ -42,7 +42,7 @@ export function sdkContext(ctx: RunContext, ext: LoadedIntegration): StepContext
     entering: ctx.entering,
     ports: d.ports,
     facts: ops.facts(),
-    limits: { maxFixLoops: d.config.limits.maxFixLoops },
+    limits: { maxFixLoops: ops.limits().maxFixLoops },
     baseBranch: ops.baseBranch(),
     env: d.env,
     dir: () => ops.dir(),
