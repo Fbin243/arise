@@ -124,6 +124,15 @@ function checkScript(where: string, s: Step, problems: string[]): void {
     problems.push(`${where}: every "${s.every}" is not a duration like 60s or 5m`);
 }
 
+function checkRecovery(where: string, s: Step, problems: string[]): void {
+  if (s.kind === "approval" && s.maxWaitMin !== undefined)
+    problems.push(`${where}: approval steps use remindMin (a reminder), not maxWaitMin`);
+  if (s.kind !== "approval" && s.remindMin !== undefined) problems.push(`${where}: remindMin only applies to approval steps`);
+  if (!["wait", "script"].includes(s.kind) && s.maxWaitMin !== undefined && s.kind !== "approval") {
+    problems.push(`${where}: maxWaitMin only applies to wait and script steps`);
+  }
+}
+
 function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
   if (s.watchers !== undefined) {
     problems.push(
@@ -154,12 +163,13 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
     checkRefs(where, "mcp", s.mcps, r.mcps, problems);
     checkWait(where, s, kinds, problems);
     checkScript(where, s, problems);
+    checkRecovery(where, s, problems);
     for (const rule of s.react) checkBotRef(`${where} react`, rule.bot, r, aliases, problems);
   }
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     for (const n of s.needs) if (!ids.has(n)) problems.push(`${where}: needs unknown step "${n}"`);
-    for (const rule of [s.on.fail, s.on.changes]) {
+    for (const rule of [s.on.fail, s.on.changes, s.on.timeout]) {
       if (rule && !ids.has(rule.goto)) problems.push(`${where}: goto unknown step "${rule.goto}"`);
     }
   }

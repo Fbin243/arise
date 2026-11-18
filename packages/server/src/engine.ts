@@ -14,7 +14,6 @@ import {
   WatchService,
   type StepFacts,
   type StepSignal,
-  displayOf,
   loadRegistriesUnchecked,
   applyAgentOverrides,
   DEFAULTS_DIR,
@@ -35,7 +34,7 @@ import { createCronExecutor } from "./cron-exec.js";
 import { cronJobs } from "./cron-jobs.js";
 import { backgroundSpecs, findWatcher } from "./watch-defs.js";
 import { createWatchExecutor } from "./watch-exec.js";
-import { planView } from "./plan-view.js";
+import { questDetail, questView } from "./quest-view.js";
 import { questSteps } from "./quest-steps.js";
 import type { IntegrationHost } from "./integration-host.js";
 import { HookState } from "./webhook-state.js";
@@ -58,6 +57,8 @@ export interface EngineOptions {
   home?: string;
   integrations?: IntegrationHost;
   namer?: (prompt: string) => Promise<string | null>;
+  tickMs?: number;
+  random?: () => number;
 }
 
 export class Engine {
@@ -130,7 +131,7 @@ export class Engine {
   }
 
   private validateEvent(name: string, payload: Record<string, unknown>): string | null {
-    if (name.startsWith("quest.") || name.startsWith("custom.")) return null;
+    if (name.startsWith("quest.") || name.startsWith("custom.") || name.startsWith("arise.")) return null;
     const sets = [this.baseSet, ...[...this.repos.values()].map((r) => r.set)];
     for (const set of sets) {
       const entry = set.event(name);
@@ -193,8 +194,10 @@ export class Engine {
       ports: this.o.ports,
       config,
       stopFileExists: () => existsSync(this.o.stopFile),
+      ...(this.o.tickMs === undefined ? {} : { watchdogTickMs: this.o.tickMs }),
+      ...(this.o.random === undefined ? {} : { random: this.o.random }),
     });
-    const dispatcher = new Dispatcher(this.store, this.life, pipeline, { maxConcurrent: config.limits.maxConcurrent });
+    const dispatcher = new Dispatcher(this.store, this.life, pipeline, { maxConcurrent: config.limits.maxConcurrent, repoId: id });
     const rt: RepoRuntime = { id, path, name: basename(path), config, pipeline, dispatcher, set, problems };
     this.repos.set(id, rt);
     return rt;
@@ -357,8 +360,16 @@ export class Engine {
     return plan;
   }
 
-  reArise(questId: string): void {
-    this.runtimeOf(questId).dispatcher.reArise(questId);
+  reArise(questId: string, opts: { fromStart?: boolean } = {}): void {
+    this.runtimeOf(questId).dispatcher.reArise(questId, opts);
+  }
+
+  controls(questId: string) {
+    return this.runtimeOf(questId).dispatcher.controls;
+  }
+
+  startTimers(): void {
+    for (const rt of this.repos.values()) rt.dispatcher.startTimer();
   }
 
   async steer(questId: string, text: string): Promise<void> {
@@ -380,33 +391,11 @@ export class Engine {
   }
 
   stepFacts(q: QuestRow): StepFacts {
-    const def = this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
-    return stepFactsOf(def?.steps ?? [], this.store.steps(q.id));
+    return stepFactsOf(this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value.steps ?? [], this.store.steps(q.id));
   }
 
   view(q: QuestRow) {
-    const facts = this.stepFacts(q);
-    const display = displayOf(this.store, q.id, facts);
-    return {
-      id: q.id,
-      repoId: q.repo_id,
-      title: q.title,
-      branch: q.branch,
-      worktree: q.worktree,
-      slug: q.slug,
-      stage: q.stage,
-      activity: q.activity,
-      status: display.status,
-      lane: display.lane,
-      needsHumanReason: q.needs_human_reason,
-      fixLoops: q.fix_loops,
-      costUsd: this.store.costOfQuest(q.id),
-      facts: this.store.facts(q.id),
-      plan: planView(this.store.facts(q.id)),
-      createdAt: q.created_at,
-      startedAt: q.started_at,
-      updatedAt: q.updated_at,
-    };
+    return questView(this, q);
   }
 
   list() {
@@ -414,20 +403,7 @@ export class Engine {
   }
 
   detail(questId: string) {
-    const q = this.store.quest(questId);
-    if (!q) return null;
-    const costs = this.store.db
-      .prepare("SELECT agent, SUM(usd) AS usd, SUM(tokens) AS tokens, COUNT(*) AS runs FROM costs WHERE quest_id = ? GROUP BY agent")
-      .all(questId);
-    return {
-      ...this.view(q),
-      prompt: q.prompt,
-      sessionId: q.session_id,
-      pipeline: q.pipeline,
-      events: this.store.events(questId),
-      costs,
-      steps: this.steps(questId),
-    };
+    return questDetail(this, questId);
   }
 
   steps(questId: string) {
@@ -435,6 +411,7 @@ export class Engine {
   }
 
   close(): void {
+    for (const rt of this.repos.values()) rt.dispatcher.stopTimer();
     this.watches.stopTimer();
     this.hooks.close();
     this.store.close();

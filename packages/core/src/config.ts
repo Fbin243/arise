@@ -25,6 +25,24 @@ export const ConfigSchema = z.object({
       maxMinutes: z.number().positive().default(60),
       maxCostPerQuestUsd: z.number().positive().default(5),
       maxCostPerDayUsd: z.number().positive().default(20),
+      stepTimeoutMin: z.number().nonnegative().default(90),
+      stepIdleMin: z.number().nonnegative().default(30),
+    })
+    .default({}),
+  recovery: z
+    .object({
+      maxAutoResume: z.number().int().nonnegative().default(2),
+      retry: z
+        .object({
+          max: z.number().int().nonnegative().default(3),
+          backoffSec: z.array(z.number().positive()).min(1).default([30, 120, 480]),
+        })
+        .default({}),
+      quotaCooldownMin: z.number().nonnegative().default(30),
+      maxQuotaPauses: z.number().int().nonnegative().default(6),
+      remindMin: z.number().nonnegative().default(60),
+      watcherStaleFactor: z.number().positive().default(3),
+      watchdogMin: z.number().positive().default(5),
     })
     .default({}),
   notify: z.object({ locale: z.string().default("vi") }).default({}),

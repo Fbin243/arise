@@ -39,6 +39,7 @@ import { setupAccounts } from "./accounts.js";
 import type { AgentInfo } from "./model-overrides.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
 import { FileLog } from "./logger.js";
+import { Watchdog } from "./watchdog.js";
 
 export interface DaemonHandle {
   engine: Engine;
@@ -169,8 +170,12 @@ export async function startDaemon(): Promise<DaemonHandle> {
     return Promise.resolve();
   };
   engine.repoAddedHook = announceRepo;
+  const doctor = { stopFile, startedAt: Date.now(), exists: existsSync };
+  const watchdog = new Watchdog(engine, doctor);
   const app = createApp({
     engine,
+    watchdog,
+    doctor,
     accounts,
     cdc,
     activity,
@@ -197,6 +202,8 @@ export async function startDaemon(): Promise<DaemonHandle> {
   await engine.recover();
   engine.cron.start();
   engine.watches.start();
+  engine.startTimers();
+  watchdog.start();
 
   return {
     engine,
@@ -204,6 +211,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     tunnelUrl: tunnel?.url,
     async stop() {
       engine.cron.stop();
+      watchdog.stop();
       cdc.stop();
       tunnel?.stop();
       await integrations.stopAll();

@@ -4,7 +4,7 @@ import type { NotifierPort, NotifyEvent, Ports } from "./ports.js";
 
 export const API_VERSION = 1;
 
-export type OutcomeKind = "success" | "fail" | "changes" | "wait" | "halt";
+export type OutcomeKind = "success" | "fail" | "changes" | "wait" | "halt" | "timeout" | "retry" | "pause";
 
 export interface StepOutcome {
   kind: OutcomeKind;

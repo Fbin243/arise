@@ -1,4 +1,5 @@
 import type { Store } from "../store.js";
+import { type WatchHealth, backoffFactor, evaluateHealth } from "./health.js";
 import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, WatchStore, backgroundKey } from "./records.js";
 
 export interface WatchOutcome {
@@ -21,6 +22,12 @@ export interface WatchOptions {
   now?: () => number;
   maxFailures?: number;
   onError?: (instance: WatchInstance, e: unknown) => void;
+}
+
+export interface HealthChange {
+  instance: WatchInstance;
+  health: WatchHealth;
+  change: "unhealthy" | "recovered";
 }
 
 export interface ReconcileSummary {
@@ -180,7 +187,35 @@ export class WatchService {
   }
 
   private due(i: WatchInstance, at: number): boolean {
-    return i.lastRunAt === null || at - i.lastRunAt >= i.everyMs;
+    const every = i.origin === "background" ? i.everyMs * backoffFactor(i.failures) : i.everyMs;
+    return i.lastRunAt === null || at - i.lastRunAt >= every;
+  }
+
+  isActive(i: WatchInstance): boolean {
+    return this.o.active(i);
+  }
+
+  health(i: WatchInstance, at: number = this.now(), staleFactor = 3): WatchHealth {
+    return evaluateHealth(i, this.records.lastOkAt(i.id), at, staleFactor, this.o.active(i));
+  }
+
+  checkHealth(staleFactor: number, at: number = this.now()): HealthChange[] {
+    const changes: HealthChange[] = [];
+    for (const i of this.records.list()) {
+      if (i.origin === "background" && i.status === "failed" && at - i.updatedAt >= i.everyMs * backoffFactor(i.failures)) {
+        this.records.reactivate(i.id, at, null);
+        continue;
+      }
+      const health = this.health(i, at, staleFactor);
+      if (health.unhealthy && i.unhealthyAt === null) {
+        this.records.setUnhealthy(i.id, at);
+        changes.push({ instance: i, health, change: "unhealthy" });
+      } else if (!health.unhealthy && i.unhealthyAt !== null) {
+        this.records.setUnhealthy(i.id, null);
+        if (health.state === "ok") changes.push({ instance: i, health, change: "recovered" });
+      }
+    }
+    return changes;
   }
 
   tick(at: number = this.now()): string[] {

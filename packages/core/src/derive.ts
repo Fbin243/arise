@@ -11,6 +11,7 @@ export interface QuestFacts {
   waiting?: boolean;
   activity: Activity;
   hint?: StatusHint;
+  pause?: "retry" | "quota";
 }
 
 export type DisplayStatus = string;
@@ -34,6 +35,7 @@ export function deriveDisplay(f: QuestFacts): Display {
   if (f.completed) return CLEARED;
   if (f.terminated) return { status: "terminated", lane: "cleared" };
   if (f.stepsComplete) return CLEARED;
+  if (f.pause !== undefined && !f.needsHuman) return { status: f.pause === "retry" ? "retrying" : "paused", lane: "waiting" };
   if (f.hint?.lane === "needs_you") return f.hint;
   if (f.approvalWait) return { status: "awaiting_approval", lane: "needs_you" };
   if (f.needsHuman || f.activity === "waiting_input" || f.activity === "blocked") return { status: "needs_input", lane: "needs_you" };

@@ -1,0 +1,55 @@
+import type { AriseConfig } from "../config.js";
+import type { Step } from "../registry/schemas.js";
+
+export interface ResolvedRetry {
+  max: number;
+  backoffSec: number[];
+}
+
+export interface StepTimeouts {
+  timeoutMs: number;
+  idleMs: number;
+}
+
+const MINUTE = 60_000;
+
+export function retryPolicy(step: Step, config: AriseConfig): ResolvedRetry {
+  const base = config.recovery.retry;
+  return { max: step.retry?.max ?? base.max, backoffSec: step.retry?.backoffSec ?? base.backoffSec };
+}
+
+export function backoffMs(policy: ResolvedRetry, attempt: number, random: () => number = Math.random): number {
+  const last = policy.backoffSec[policy.backoffSec.length - 1] ?? 30;
+  const base = policy.backoffSec[attempt - 1] ?? last;
+  return Math.round(base * 1000 * (0.8 + 0.4 * random()));
+}
+
+export function stepTimeouts(step: Step, config: AriseConfig): StepTimeouts {
+  return {
+    timeoutMs: (step.timeoutMin ?? config.limits.stepTimeoutMin) * MINUTE,
+    idleMs: (step.idleMin ?? config.limits.stepIdleMin) * MINUTE,
+  };
+}
+
+export const PAUSE_KEY = "pause";
+
+export interface PauseInfo {
+  reason: "retry" | "quota";
+  step: string;
+  detail: string;
+  until: number | null;
+  at: number;
+}
+
+export function parsePause(v: unknown): PauseInfo | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const r = v as Record<string, unknown>;
+  if (r.reason !== "retry" && r.reason !== "quota") return undefined;
+  return {
+    reason: r.reason,
+    step: typeof r.step === "string" ? r.step : "",
+    detail: typeof r.detail === "string" ? r.detail : "",
+    until: typeof r.until === "number" ? r.until : null,
+    at: typeof r.at === "number" ? r.at : 0,
+  };
+}

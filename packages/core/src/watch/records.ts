@@ -24,6 +24,7 @@ export interface WatchInstance {
   lastError: string | null;
   runs: number;
   failures: number;
+  unhealthyAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -68,6 +69,7 @@ interface InstanceRow {
   last_error: string | null;
   runs: number;
   failures: number;
+  unhealthy_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -126,6 +128,7 @@ function toInstance(r: InstanceRow): WatchInstance {
     lastError: r.last_error,
     runs: r.runs,
     failures: r.failures,
+    unhealthyAt: r.unhealthy_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -260,6 +263,17 @@ export class WatchStore {
       .prepare("UPDATE watch_instances SET runs = runs + 1, failures = failures + 1, last_error = ?, updated_at = ? WHERE id = ?")
       .run(error.slice(0, 1000), at, id);
     return this.must(id).failures;
+  }
+
+  lastOkAt(id: string): number | null {
+    const row = this.store.db
+      .prepare("SELECT MAX(started_at) AS t FROM watch_runs WHERE instance_id = ? AND status IN ('success', 'silent', 'done')")
+      .get(id) as { t: number | null } | undefined;
+    return row?.t ?? null;
+  }
+
+  setUnhealthy(id: string, at: number | null): void {
+    this.store.db.prepare("UPDATE watch_instances SET unhealthy_at = ? WHERE id = ?").run(at, id);
   }
 
   remove(id: string): void {

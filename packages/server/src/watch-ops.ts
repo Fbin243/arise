@@ -68,5 +68,6 @@ export function watchView(engine: Engine, i: WatchInstance) {
     running: engine.watches.isRunning(i.id),
     nextRunAt,
     lastRun: last ?? null,
+    health: engine.watches.health(i, Date.now(), engine.baseConfig.recovery.watcherStaleFactor),
   };
 }

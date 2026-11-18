@@ -225,7 +225,13 @@ describe("WatchService background reconcile", () => {
       await svc.idle();
       clock.now += 61_000;
     }
-    expect(svc.records.list()[0]).toMatchObject({ status: "active", failures: 4, lastError: "down" });
+    expect(svc.records.list()[0]).toMatchObject({ status: "active", failures: 3, lastError: "down" });
+    for (let i = 0; i < 3; i++) {
+      svc.tick();
+      await svc.idle();
+      clock.now += 61_000;
+    }
+    expect(svc.records.list()[0]).toMatchObject({ status: "active", failures: 4 });
   });
 
   it("never expires background instances", async () => {

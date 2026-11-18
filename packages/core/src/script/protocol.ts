@@ -5,6 +5,7 @@ import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptPort, type ScriptRunResult
 export const SILENT = "[SILENT]";
 export const MAX_OUTPUT_BYTES = 1_000_000;
 export const DEFAULT_TIMEOUT_SEC = 300;
+export const EX_TEMPFAIL = 75;
 
 export interface ScriptSpec {
   run: string;
@@ -20,13 +21,14 @@ export interface ScriptScope {
   home: string | null;
   key(name: string): string | undefined;
   extraEnv?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 export type ScriptOutput =
   | { kind: "silent" }
   | { kind: "text"; text: string }
   | { kind: "json"; value: Record<string, unknown> }
-  | { kind: "failed"; detail: string };
+  | { kind: "failed"; detail: string; timedOut?: boolean; transient?: boolean };
 
 export function scriptDirs(entryPath: string | undefined, home: string | null): string[] {
   const dirs: string[] = [];
@@ -69,10 +71,17 @@ function tail(text: string, max = 2000): string {
 }
 
 export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
-  if (r.timedOut) return { kind: "failed", detail: `timed out after ${timeoutSec}s${r.stderr.trim() === "" ? "" : `: ${tail(r.stderr)}`}` };
+  if (r.timedOut) {
+    return {
+      kind: "failed",
+      timedOut: true,
+      detail: `timed out after ${timeoutSec}s${r.stderr.trim() === "" ? "" : `: ${tail(r.stderr)}`}`,
+    };
+  }
   if (r.exitCode !== 0) {
     const text = r.stderr.trim() === "" ? r.stdout : r.stderr;
-    return { kind: "failed", detail: `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}` };
+    const detail = `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}`;
+    return { kind: "failed", detail, ...(r.exitCode === EX_TEMPFAIL ? { transient: true } : {}) };
   }
   const out = r.stdout.trim();
   if (out === "" || out === SILENT) return { kind: "silent" };
@@ -117,6 +126,7 @@ export async function runScript(
       input: JSON.stringify({ protocol: SCRIPT_PROTOCOL, kind: scope.kind, ...fields }),
       timeoutSec: spec.timeoutSec,
       maxOutputBytes: MAX_OUTPUT_BYTES,
+      ...(scope.signal === undefined ? {} : { signal: scope.signal }),
     })
     .catch((e: unknown) => ({ spawnError: e instanceof Error ? e.message : String(e) }));
   if ("spawnError" in result) return { kind: "failed", detail: `could not start ${spec.run}: ${result.spawnError}` };

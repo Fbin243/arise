@@ -11,6 +11,7 @@ export interface ScriptRunArgs {
   input: string;
   timeoutSec: number;
   maxOutputBytes?: number;
+  signal?: AbortSignal;
 }
 
 export interface ScriptRunResult {

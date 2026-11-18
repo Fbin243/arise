@@ -172,9 +172,12 @@ CREATE TRIGGER cdc_watch_instances_delete AFTER DELETE ON watch_instances BEGIN 
 CREATE TRIGGER cdc_watch_runs_insert AFTER INSERT ON watch_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_runs', NEW.instance_id, 'insert', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
 CREATE TRIGGER cdc_watch_runs_update AFTER UPDATE ON watch_runs BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('watch_runs', NEW.instance_id, 'update', CAST(strftime('%s','now') AS INTEGER) * 1000); END;
 `,
+  `
+ALTER TABLE watch_instances ADD COLUMN unhealthy_at INTEGER; ALTER TABLE quest_steps ADD COLUMN entered_at INTEGER;
+`,
 ];
 
-export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted";
+export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
 
 export interface QuestStepRow {
   quest_id: string;
@@ -183,6 +186,7 @@ export interface QuestStepRow {
   attempts: number;
   detail: string | null;
   updated_at: number;
+  entered_at: number | null;
 }
 
 export interface QuestRow {
@@ -360,11 +364,12 @@ export class Store {
   setStep(questId: string, stepId: string, status: StepStatus, detail: string | null = null): void {
     this.db
       .prepare(
-        `INSERT INTO quest_steps(quest_id, step_id, status, attempts, detail, updated_at) VALUES (?,?,?,?,?,?)
+        `INSERT INTO quest_steps(quest_id, step_id, status, attempts, detail, updated_at, entered_at) VALUES (?,?,?,?,?,?,?)
          ON CONFLICT(quest_id, step_id) DO UPDATE SET status = excluded.status, detail = excluded.detail,
-           attempts = quest_steps.attempts + (CASE WHEN excluded.status = 'running' THEN 1 ELSE 0 END), updated_at = excluded.updated_at`,
+           attempts = quest_steps.attempts + (CASE WHEN excluded.status = 'running' THEN 1 ELSE 0 END), updated_at = excluded.updated_at,
+           entered_at = CASE WHEN excluded.status = 'running' THEN excluded.updated_at ELSE quest_steps.entered_at END`,
       )
-      .run(questId, stepId, status, status === "running" ? 1 : 0, detail, Date.now());
+      .run(questId, stepId, status, status === "running" ? 1 : 0, detail, Date.now(), status === "running" ? Date.now() : null);
   }
 
   changesSince(seq: number): { seq: number; entity: string; entity_id: string; op: string; ts: number }[] {

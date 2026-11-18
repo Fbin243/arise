@@ -12,6 +12,7 @@ export const BotSchema = z.object({
   access: z.enum(ACCESS).default("read-only"),
   system: z.string().default(""),
   aliases: z.array(z.string()).default([]),
+  fallbackModels: z.array(z.string()).default([]),
   skills: z.array(z.string()).default([]),
   tools: z.array(z.string()).default([]),
   mcps: z.array(z.string()).default([]),
@@ -92,6 +93,11 @@ export const ReactSchema = EventRefSchema.extend({
   push: z.boolean().default(false),
 });
 
+export const RetrySchema = z.object({
+  max: z.number().int().nonnegative().optional(),
+  backoffSec: z.array(z.number().positive()).min(1).optional(),
+});
+
 export const StepSchema = z.object({
   id: z.string(),
   kind: z.string().min(1),
@@ -115,9 +121,14 @@ export const StepSchema = z.object({
   args: z.array(z.string()).default([]),
   env: z.record(z.string()).default({}),
   timeoutSec: z.number().positive().optional(),
+  timeoutMin: z.number().nonnegative().optional(),
+  idleMin: z.number().nonnegative().optional(),
+  maxWaitMin: z.number().positive().optional(),
+  remindMin: z.number().positive().optional(),
+  retry: RetrySchema.optional(),
   every: z.string().optional(),
   with: z.record(z.unknown()).default({}),
-  on: z.object({ fail: LoopRuleSchema.optional(), changes: LoopRuleSchema.optional() }).default({}),
+  on: z.object({ fail: LoopRuleSchema.optional(), changes: LoopRuleSchema.optional(), timeout: LoopRuleSchema.optional() }).default({}),
 });
 
 export const PipelineLimitsSchema = z.object({
@@ -142,6 +153,7 @@ export type EventRef = z.infer<typeof EventRefSchema>;
 export type Poll = z.infer<typeof PollSchema>;
 export type ReactRule = z.infer<typeof ReactSchema>;
 export type LoopRule = z.infer<typeof LoopRuleSchema>;
+export type RetryPolicy = z.infer<typeof RetrySchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type StepKindId = string;
 export type PipelineDef = z.infer<typeof PipelineSchema>;

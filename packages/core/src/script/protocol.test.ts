@@ -27,7 +27,12 @@ describe("script output", () => {
   it("fails on a non-zero exit with the stderr tail and on a timeout", () => {
     expect(parseOutput(ok("out", { exitCode: 3, stderr: "boom\n" }), 10)).toEqual({ kind: "failed", detail: "exit 3: boom" });
     expect(parseOutput(ok("only stdout", { exitCode: 1 }), 10)).toEqual({ kind: "failed", detail: "exit 1: only stdout" });
-    expect(parseOutput(ok("", { exitCode: null, timedOut: true }), 7)).toEqual({ kind: "failed", detail: "timed out after 7s" });
+    expect(parseOutput(ok("", { exitCode: null, timedOut: true }), 7)).toEqual({
+      kind: "failed",
+      detail: "timed out after 7s",
+      timedOut: true,
+    });
+    expect(parseOutput(ok("", { exitCode: 75, stderr: "busy" }), 10)).toEqual({ kind: "failed", detail: "exit 75: busy", transient: true });
     const long = parseOutput(ok("", { exitCode: 1, stderr: "x".repeat(5000) }), 10);
     expect(long.kind === "failed" && long.detail.length < 2100).toBe(true);
   });

@@ -47,19 +47,35 @@ interface Owner {
   agent: string;
 }
 
-function watchActivity(host: Host, owners: Map<string, Owner>, emit: (line: ActivityLine) => void): void {
+function sessionOf(event: { data?: unknown }): string | undefined {
+  const data = event.data;
+  if (typeof data !== "object" || data === null) return undefined;
+  const id = (data as { sessionID?: unknown }).sessionID;
+  return typeof id === "string" ? id : undefined;
+}
+
+function watchActivity(
+  host: Host,
+  owners: Map<string, Owner>,
+  touched: Map<string, number>,
+  emit: ((line: ActivityLine) => void) | undefined,
+): void {
   const state = createActivityState();
   void (async () => {
     const stream = host.event.subscribe({ types: [...ACTIVITY_EVENT_TYPES] });
     for await (const event of stream) {
       if (event.type === "server.connected") continue;
+      const id = sessionOf(event);
+      if (id !== undefined) touched.set(id, Date.now());
       const mapped = toActivity(event, state);
-      if (mapped === null) continue;
+      if (mapped === null || emit === undefined) continue;
       const owner = owners.get(mapped.sessionID);
       if (owner !== undefined && mapped.text.trim() !== "") emit({ ...owner, kind: mapped.kind, text: mapped.text, ts: mapped.ts });
     }
   })().catch(() => undefined);
 }
+
+const PING_TIMEOUT_MS = 5000;
 
 const WAIT_RETRIES = 20;
 
@@ -79,9 +95,10 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
   const lastCost = new Map<string, number>();
   const lastTokens = new Map<string, number>();
   const owners = new Map<string, Owner>();
+  const touched = new Map<string, number>();
   const transcripts = createOpenCodeTranscript(host);
   const attachMcps = createMcpAttacher(host);
-  if (opts.onActivity) watchActivity(host, owners, opts.onActivity);
+  watchActivity(host, owners, touched, opts.onActivity);
 
   async function runAgent(a: AgentRunArgs): Promise<AgentRunResult> {
     const model = splitModel(a.model);
@@ -104,6 +121,8 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
         })
       ).id;
     owners.set(sessionID, { questId: a.questId, agent: a.agent });
+    touched.set(sessionID, Date.now());
+    a.onSession?.(sessionID);
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
     const guarded = a.binding.access === "read-only";
     const before = guarded ? await porcelain(a.directory) : "";
@@ -169,6 +188,13 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     transcript: (questId, known) => transcripts.transcript(questId, known),
     async send(sessionId, text) {
       await host.sessions.prompt({ sessionID: sessionId, text });
+    },
+    activityAt: (sessionId) => touched.get(sessionId),
+    async ping() {
+      const limit = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("opencode did not answer within 5s")), PING_TIMEOUT_MS).unref(),
+      );
+      await Promise.race([host.sessions.list({ limit: 1 }), limit]);
     },
     async abort(sessionId) {
       await host.sessions.interrupt({ sessionID: sessionId });
