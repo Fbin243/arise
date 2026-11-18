@@ -143,7 +143,10 @@ function mountCron(api: Hono, d: ExtRouteDeps): void {
     if (job === undefined) throw new HttpError(404, `unknown cron job ${ref}`);
     return job;
   };
-  api.get("/cron", (c) => c.json(cronView(d)));
+  api.get("/cron", (c, next) => {
+    if (c.req.query("entries") === "1") return next();
+    return c.json(cronView(d));
+  });
   api.post("/cron/:id/run", async (c) => {
     const job = find(c.req.param("id"));
     const { runId, done } = d.engine.cron.trigger(job, "manual");
@@ -215,7 +218,10 @@ function webhookViews(d: ExtRouteDeps) {
 }
 
 function mountWebhooks(api: Hono, d: ExtRouteDeps): void {
-  api.get("/webhooks", (c) => c.json({ items: webhookViews(d) }));
+  api.get("/webhooks", (c, next) => {
+    if (c.req.query("entries") === "1") return next();
+    return c.json({ items: webhookViews(d) });
+  });
   api.get("/webhooks/:id/deliveries", (c) => {
     if (resolveWebhook(d.engine, c.req.param("id")) === undefined) throw new HttpError(404, "unknown webhook");
     const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 500);
