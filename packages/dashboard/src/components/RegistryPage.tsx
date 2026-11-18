@@ -63,8 +63,8 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
     <div className="flex flex-col gap-4">
       <PageTitle title={config.title} actions={actions} />
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
-      {list.data && <ProblemList problems={list.data.problems} />}
-      {list.data && <WarningList warnings={list.data.warnings} />}
+      {list.data && <ProblemList problems={list.data.problems ?? []} />}
+      {list.data && <WarningList warnings={list.data.warnings ?? []} />}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <RegistryList
           title={config.title}
