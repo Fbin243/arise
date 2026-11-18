@@ -18,6 +18,7 @@ export function createFakeGithub(files?: ChangedFile[]): FakeGithub {
     url: "https://example.test/pr/1",
     draft: false,
     ciState: "pending",
+    checks: [],
     changesRequested: false,
     conflict: false,
     approved: true,

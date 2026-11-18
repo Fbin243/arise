@@ -6,6 +6,8 @@ import { eventsFromSnapshot, hintOf } from "../packages/builtins/src/github/even
 import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
 import { GithubConfigSchema } from "../packages/builtins/src/github/config.js";
 import { createFakeGithub } from "./harness.js";
+import { ciGreen, effectiveCi, runState, suiteFailures, summarize, withEffectiveCi } from "../packages/builtins/src/github/checks.js";
+import { PR_BODY_LIMIT, prBody } from "../packages/builtins/src/github/pr-body.js";
 
 const cfg = GithubConfigSchema.parse({}).merge;
 const ok = { ciGreen: true, reviewApproved: true, verifyPassed: true, changedFiles: [{ path: "src/a.ts", additions: 10, deletions: 2 }] };
@@ -105,5 +107,76 @@ describe("webhook delivery completes a waiting quest", () => {
     expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
     const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
     expect(dup.outcome).toBe("duplicate");
+  });
+});
+
+describe("check evaluation", () => {
+  const checks = (...c: [string, "pending" | "success" | "failure"][]) => c.map(([name, state]) => ({ name, state }));
+  it("treats unsuccessful conclusions as failures", () => {
+    for (const conclusion of ["failure", "startup_failure", "action_required", "timed_out", "cancelled", null]) {
+      expect(runState({ name: "x", status: "completed", conclusion })).toBe("failure");
+    }
+    for (const conclusion of ["success", "neutral", "skipped"]) {
+      expect(runState({ name: "x", status: "completed", conclusion })).toBe("success");
+    }
+    expect(runState({ name: "x", status: "in_progress", conclusion: null })).toBe("pending");
+  });
+  it("turns failed suites without runs into failures", () => {
+    const failed = suiteFailures([
+      { status: "completed", conclusion: "startup_failure", app: "github-actions" },
+      { status: "completed", conclusion: "success", app: "other" },
+      { status: "queued", conclusion: null, app: "third" },
+    ]);
+    expect(failed).toEqual([{ name: "suite:github-actions", state: "failure" }]);
+    expect(summarize(failed.map((f) => f.state))).toBe("failure");
+  });
+  it("without required checks every check counts", () => {
+    const snap = { ciState: "success" as const, checks: checks(["a", "success"]) };
+    expect(effectiveCi(snap, [])).toBe("success");
+    expect(effectiveCi({ ciState: "none", checks: [] }, [])).toBe("none");
+  });
+  it("a missing required check is pending, even when others are green", () => {
+    const snap = { ciState: "success" as const, checks: checks(["lint", "success"]) };
+    expect(effectiveCi(snap, ["lint", "test"])).toBe("pending");
+    expect(effectiveCi({ ciState: "none", checks: [] }, ["test"])).toBe("pending");
+  });
+  it("required checks decide: success, failure, pending", () => {
+    const all = { ciState: "success" as const, checks: checks(["lint", "success"], ["test", "success"]) };
+    expect(effectiveCi(all, ["lint", "test"])).toBe("success");
+    const failed = { ciState: "failure" as const, checks: checks(["lint", "success"], ["test", "failure"]) };
+    expect(effectiveCi(failed, ["lint", "test"])).toBe("failure");
+    const running = { ciState: "pending" as const, checks: checks(["lint", "success"], ["test", "pending"]) };
+    expect(effectiveCi(running, ["lint", "test"])).toBe("pending");
+  });
+  it("ignores non-required failures when required checks are set", () => {
+    const snap = { ciState: "failure" as const, checks: checks(["lint", "success"], ["flaky", "failure"]) };
+    expect(effectiveCi(snap, ["lint"])).toBe("success");
+  });
+  it("ciOptional only applies when no required checks are configured", () => {
+    expect(ciGreen("none", true, [])).toBe(true);
+    expect(ciGreen("none", false, [])).toBe(false);
+    expect(ciGreen("none", true, ["test"])).toBe(false);
+    expect(ciGreen("pending", true, [])).toBe(false);
+  });
+  it("withEffectiveCi feeds events", () => {
+    const base = createFakeGithub().pr;
+    const snap = withEffectiveCi({ ...base, ciState: "success", checks: checks(["lint", "success"]) }, ["lint", "test"]);
+    expect(eventsFromSnapshot("o/p", snap, true)).toEqual([]);
+    const failing = withEffectiveCi({ ...base, ciState: "failure", checks: checks(["test", "failure"]) }, ["test"]);
+    expect(eventsFromSnapshot("o/p", failing, false)[0]?.payload).toMatchObject({ state: "failure" });
+  });
+});
+
+describe("pull request body", () => {
+  it("keeps a short plan whole and appends the quest id", () => {
+    expect(prBody("Add x", "1. do a\n2. do b", "q-1")).toBe("Add x\n\n1. do a\n2. do b\n\nQuest q-1");
+  });
+  it("caps long plans on a paragraph boundary", () => {
+    const plan = Array.from({ length: 200 }, (_, i) => `step ${i} ${"x".repeat(40)}`).join("\n\n");
+    const body = prBody("T", plan, "q-2");
+    expect(body.length).toBeLessThan(PR_BODY_LIMIT + 100);
+    expect(body.endsWith("\n\n...\n\nQuest q-2")).toBe(true);
+    expect(body).toContain("step 0 ");
+    expect(body).not.toContain("step 150 ");
   });
 });

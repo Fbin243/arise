@@ -38,5 +38,6 @@ integrations:
         - ".github/**"
         - ".env*"
         - "**/migrations/**"
+      requiredChecks: []
     postMerge:
       revertOnDeployFailure: true

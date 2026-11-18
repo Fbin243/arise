@@ -1,7 +1,9 @@
 import { type StepContext, type StepSignal, defineStep, outcome, z } from "@arise/sdk";
+import { ciGreen, withEffectiveCi } from "./checks.js";
 import type { GithubConfig } from "./config.js";
 import { hintOf } from "./events.js";
 import { decideMerge } from "./policy.js";
+import { prBody } from "./pr-body.js";
 import type { ClientFactory, PrSnapshot } from "./types.js";
 
 type Ctx<O> = StepContext<O, GithubConfig>;
@@ -39,7 +41,7 @@ export function openPrStep(clientOf: ClientFactory) {
         branch,
         base: ctx.baseBranch,
         title: q.title,
-        body: `Quest ${q.id}\n\n${plan.slice(0, 60000)}`,
+        body: prBody(q.title, plan, q.id),
       });
       const sha = await ctx.ports.workspace.headSha(ctx.dir());
       await client.setCheck(ctx.repoPath(), sha, ctx.options.check, "success", "review approved");
@@ -80,10 +82,15 @@ export function mergeStep(clientOf: ClientFactory) {
         return outcome("halt");
       }
       const client = clientOf(ctx.env);
-      const snap = await client.getPr(ctx.repoPath(), number);
+      const snap = withEffectiveCi(await client.getPr(ctx.repoPath(), number), ctx.config.merge.requiredChecks);
       if (snap.merged) return merged(ctx, snap, "merged");
       const decision = decideMerge(
-        { ciGreen: true, reviewApproved: snap.approved, verifyPassed: ctx.facts.get("verify.ok") === true, changedFiles: snap.files },
+        {
+          ciGreen: ciGreen(snap.ciState, ctx.config.merge.ciOptional, ctx.config.merge.requiredChecks),
+          reviewApproved: snap.approved,
+          verifyPassed: ctx.facts.get("verify.ok") === true,
+          changedFiles: snap.files,
+        },
         ctx.config.merge,
       );
       ctx.hint(hintOf(snap));

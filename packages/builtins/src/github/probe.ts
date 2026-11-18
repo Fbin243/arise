@@ -1,4 +1,5 @@
 import { defineProbe, z } from "@arise/sdk";
+import { withEffectiveCi } from "./checks.js";
 import type { GithubConfig } from "./config.js";
 import { eventsFromSnapshot, hintOf } from "./events.js";
 import type { ClientFactory } from "./types.js";
@@ -14,7 +15,7 @@ export function prStatusProbe(clientOf: ClientFactory) {
     async run(ctx) {
       if (ctx.repoPath === undefined) throw new Error("github.pr-status needs a repository");
       const client = clientOf(ctx.env);
-      const snap = await client.getPr(ctx.repoPath, ctx.options.pr);
+      const snap = withEffectiveCi(await client.getPr(ctx.repoPath, ctx.options.pr), ctx.config.merge.requiredChecks);
       const slug = await client.slugOf(ctx.repoPath);
       const repo = `${slug.owner}/${slug.repo}`;
       if (ctx.quest !== undefined) {

@@ -20,6 +20,33 @@ describe("code-quest end to end", () => {
     expect(h.engine.cron.tempJobs()).toEqual([]);
   });
 
+  it("keeps waiting while a required check is missing, merges once it succeeds", async () => {
+    const h = await makeHarness({ config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [lint, test]\n` });
+    const id = await h.questId();
+    h.gh.pr.ciState = "success";
+    h.gh.pr.checks = [{ name: "lint", state: "success" }];
+    await h.pollNow();
+    expect(h.status(id).ci).toBe("wait");
+    expect(h.gh.calls).not.toContain("merge");
+    h.gh.pr.checks = [
+      { name: "lint", state: "success" },
+      { name: "test", state: "success" },
+    ];
+    await h.pollNow();
+    expect(h.status(id).merge).toBe("success");
+    expect(h.gh.calls).toContain("merge");
+  });
+
+  it("sends the ci-fixer when a required check fails", async () => {
+    const h = await makeHarness({ config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [test]\n` });
+    await h.questId();
+    h.gh.pr.ciState = "success";
+    h.gh.pr.checks = [{ name: "test", state: "failure" }];
+    await h.pollNow();
+    expect(h.fake.calls.filter((c) => c === "agent:ci-fixer")).toHaveLength(1);
+    expect(h.gh.calls).not.toContain("merge");
+  });
+
   it("loops back to the implementer when verification fails", async () => {
     const h = await makeHarness({ shellResults: [false, true] });
     const id = await h.questId();

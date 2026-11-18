@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { EmittedEvent, WebhookParseContext, WebhookProvider, WebhookRequest } from "@arise/sdk";
+import { withEffectiveCi } from "./checks.js";
 import type { GithubConfig } from "./config.js";
 import { eventsFromSnapshot } from "./events.js";
 import type { ClientFactory } from "./types.js";
@@ -80,7 +81,7 @@ export function githubHooks(clientOf: ClientFactory): WebhookProvider<GithubConf
       const events: EmittedEvent[] = deploymentEvent(full, p);
       const client = clientOf(ctx.env);
       for (const n of prNumbers(event, p)) {
-        const snap = await client.getPr(repoPath, n);
+        const snap = withEffectiveCi(await client.getPr(repoPath, n), ctx.config.merge.requiredChecks);
         events.push(...eventsFromSnapshot(full, snap, ctx.config.merge.ciOptional));
       }
       return { ...base, events };

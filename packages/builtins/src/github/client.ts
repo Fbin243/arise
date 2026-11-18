@@ -3,7 +3,8 @@ import { execa } from "execa";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChangedFile, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
+import { type CheckSuiteLike, runState, statusState, suiteFailures, summarize } from "./checks.js";
+import type { ChangedFile, CheckInfo, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
 
 export const REVIEW_CONTEXT = "arise/review";
 
@@ -18,27 +19,12 @@ const HOOK_EVENTS = [
   "issues",
 ];
 
-type Signal = "pending" | "success" | "failure";
-
 export function parseRemote(url: string): GithubSlug {
   const m = /github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url.trim());
   const owner = m?.[1];
   const repo = m?.[2];
   if (owner === undefined || repo === undefined) throw new Error(`not a GitHub remote: ${url}`);
   return { owner, repo };
-}
-
-function statusSignal(state: string): Signal {
-  if (state === "success") return "success";
-  if (state === "pending") return "pending";
-  return "failure";
-}
-
-function summarizeSignals(signals: Signal[]): "none" | Signal {
-  if (signals.length === 0) return "none";
-  if (signals.includes("failure")) return "failure";
-  if (signals.includes("pending")) return "pending";
-  return "success";
 }
 
 export function createOctokitClient(token: string): GithubClient {
@@ -67,26 +53,31 @@ export function createOctokitClient(token: string): GithubClient {
       const s = await slugOf(repoPath);
       const pr = (await octokit.pulls.get({ ...s, pull_number: number })).data;
       const sha = pr.head.sha;
-      const [checks, status, reviews, files] = await Promise.all([
+      const [checks, suites, status, reviews, files] = await Promise.all([
         octokit.checks.listForRef({ ...s, ref: sha, per_page: 100 }),
+        octokit.checks.listSuitesForRef({ ...s, ref: sha, per_page: 100 }),
         octokit.repos.getCombinedStatusForRef({ ...s, ref: sha }),
         octokit.pulls.listReviews({ ...s, pull_number: number, per_page: 100 }),
         octokit.paginate(octokit.pulls.listFiles, { ...s, pull_number: number, per_page: 100 }),
       ]);
-      const signals: Signal[] = [];
+      const infos: CheckInfo[] = [];
       for (const c of checks.data.check_runs) {
         if (c.name === REVIEW_CONTEXT) continue;
-        if (c.status !== "completed") signals.push("pending");
-        else if (["success", "neutral", "skipped"].includes(c.conclusion ?? "")) signals.push("success");
-        else signals.push("failure");
+        infos.push({ name: c.name, state: runState(c) });
       }
+      const suiteLikes: CheckSuiteLike[] = suites.data.check_suites.map((x) => ({
+        status: x.status,
+        conclusion: x.conclusion,
+        app: x.app?.slug ?? "unknown",
+      }));
+      infos.push(...suiteFailures(suiteLikes));
       let reviewOk = false;
       for (const st of status.data.statuses) {
         if (st.context === REVIEW_CONTEXT) {
           reviewOk = st.state === "success";
           continue;
         }
-        signals.push(statusSignal(st.state));
+        infos.push({ name: st.context, state: statusState(st.state) });
       }
       const latest = new Map<string, string>();
       for (const r of reviews.data) if (r.user && r.state !== "COMMENTED") latest.set(r.user.login, r.state);
@@ -98,7 +89,8 @@ export function createOctokitClient(token: string): GithubClient {
         number,
         url: pr.html_url,
         draft: pr.draft ?? false,
-        ciState: summarizeSignals(signals),
+        ciState: summarize(infos.map((i) => i.state)),
+        checks: infos,
         changesRequested,
         conflict: pr.mergeable === false || pr.mergeable_state === "dirty",
         approved,

@@ -4,11 +4,19 @@ export interface ChangedFile {
   deletions: number;
 }
 
+export type CheckState = "pending" | "success" | "failure";
+
+export interface CheckInfo {
+  name: string;
+  state: CheckState;
+}
+
 export interface PrSnapshot {
   number: number;
   url: string;
   draft: boolean;
-  ciState: "pending" | "success" | "failure" | "none";
+  ciState: CheckState | "none";
+  checks: CheckInfo[];
   changesRequested: boolean;
   conflict: boolean;
   approved: boolean;
