@@ -9,6 +9,7 @@ export type CheckState = "pending" | "success" | "failure";
 export interface CheckInfo {
   name: string;
   state: CheckState;
+  detail?: string;
 }
 
 export interface PrSnapshot {

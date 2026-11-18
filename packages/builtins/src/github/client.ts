@@ -3,8 +3,8 @@ import { execa } from "execa";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CheckSuiteLike, runState, statusState, suiteFailures, summarize } from "./checks.js";
-import type { ChangedFile, CheckInfo, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
+import { collectChecks, summarize } from "./checks.js";
+import type { ChangedFile, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
 
 export const REVIEW_CONTEXT = "arise/review";
 
@@ -60,25 +60,14 @@ export function createOctokitClient(token: string): GithubClient {
         octokit.pulls.listReviews({ ...s, pull_number: number, per_page: 100 }),
         octokit.paginate(octokit.pulls.listFiles, { ...s, pull_number: number, per_page: 100 }),
       ]);
-      const infos: CheckInfo[] = [];
-      for (const c of checks.data.check_runs) {
-        if (c.name === REVIEW_CONTEXT) continue;
-        infos.push({ name: c.name, state: runState(c) });
-      }
-      const suiteLikes: CheckSuiteLike[] = suites.data.check_suites.map((x) => ({
-        status: x.status,
-        conclusion: x.conclusion,
-        app: x.app?.slug ?? "unknown",
-      }));
-      infos.push(...suiteFailures(suiteLikes));
-      let reviewOk = false;
-      for (const st of status.data.statuses) {
-        if (st.context === REVIEW_CONTEXT) {
-          reviewOk = st.state === "success";
-          continue;
-        }
-        infos.push({ name: st.context, state: statusState(st.state) });
-      }
+      const collected = collectChecks(
+        checks.data.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, title: c.output?.title })),
+        suites.data.check_suites.map((x) => ({ status: x.status, conclusion: x.conclusion, app: x.app?.slug ?? "unknown" })),
+        status.data.statuses.map((x) => ({ context: x.context, state: x.state, description: x.description })),
+        REVIEW_CONTEXT,
+      );
+      const infos = collected.checks;
+      const reviewOk = collected.reviewOk;
       const latest = new Map<string, string>();
       for (const r of reviews.data) if (r.user && r.state !== "COMMENTED") latest.set(r.user.login, r.state);
       const states = [...latest.values()];

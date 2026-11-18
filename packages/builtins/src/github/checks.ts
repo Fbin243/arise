@@ -7,6 +7,7 @@ export interface CheckRunLike {
   name: string;
   status: string;
   conclusion: string | null;
+  title?: string | null;
 }
 
 export interface CheckSuiteLike {
@@ -62,5 +63,54 @@ export function ciGreen(state: PrSnapshot["ciState"], ciOptional: boolean, requi
 }
 
 export function withEffectiveCi(snap: PrSnapshot, required: string[]): PrSnapshot {
-  return { ...snap, ciState: effectiveCi(snap, required) };
+  const checks = required.length === 0 ? snap.checks : snap.checks.filter((c) => required.includes(c.name));
+  return { ...snap, ciState: effectiveCi(snap, required), checks };
+}
+
+export function failedSummary(snap: Pick<PrSnapshot, "checks">): string {
+  return snap.checks
+    .filter((c) => c.state === "failure")
+    .map((c) => (c.detail === undefined || c.detail === "" ? c.name : `${c.name} (${c.detail})`))
+    .join("; ");
+}
+
+export function detailOf(conclusion: string | null, text: string | null | undefined): string {
+  const t = (text ?? "").trim();
+  const c = conclusion ?? "";
+  if (t === "") return c;
+  return c === "" ? t : `${c}: ${t}`;
+}
+
+export interface StatusLike {
+  context: string;
+  state: string;
+  description: string | null;
+}
+
+function withDetail(name: string, state: CheckState, detail: string | undefined): CheckInfo {
+  return state === "failure" && detail !== undefined && detail !== "" ? { name, state, detail } : { name, state };
+}
+
+export function collectChecks(
+  runs: CheckRunLike[],
+  suites: CheckSuiteLike[],
+  statuses: StatusLike[],
+  reviewContext: string,
+): { checks: CheckInfo[]; reviewOk: boolean } {
+  const checks: CheckInfo[] = [];
+  for (const r of runs) {
+    if (r.name === reviewContext) continue;
+    const state = runState(r);
+    checks.push(withDetail(r.name, state, detailOf(r.conclusion, r.title)));
+  }
+  checks.push(...suiteFailures(suites));
+  let reviewOk = false;
+  for (const st of statuses) {
+    if (st.context === reviewContext) {
+      reviewOk = st.state === "success";
+      continue;
+    }
+    checks.push(withDetail(st.context, statusState(st.state), st.description ?? undefined));
+  }
+  return { checks, reviewOk };
 }

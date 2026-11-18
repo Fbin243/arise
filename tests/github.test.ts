@@ -6,7 +6,17 @@ import { eventsFromSnapshot, hintOf } from "../packages/builtins/src/github/even
 import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
 import { GithubConfigSchema } from "../packages/builtins/src/github/config.js";
 import { createFakeGithub } from "./harness.js";
-import { ciGreen, effectiveCi, runState, suiteFailures, summarize, withEffectiveCi } from "../packages/builtins/src/github/checks.js";
+import {
+  ciGreen,
+  collectChecks,
+  detailOf,
+  effectiveCi,
+  failedSummary,
+  runState,
+  suiteFailures,
+  summarize,
+  withEffectiveCi,
+} from "../packages/builtins/src/github/checks.js";
 import { PR_BODY_LIMIT, prBody } from "../packages/builtins/src/github/pr-body.js";
 
 const cfg = GithubConfigSchema.parse({}).merge;
@@ -157,6 +167,52 @@ describe("check evaluation", () => {
     expect(ciGreen("none", false, [])).toBe(false);
     expect(ciGreen("none", true, ["test"])).toBe(false);
     expect(ciGreen("pending", true, [])).toBe(false);
+  });
+  it("failure events list the failing checks with details", () => {
+    const base = createFakeGithub().pr;
+    const snap = {
+      ...base,
+      ciState: "failure" as const,
+      checks: [
+        { name: "lint", state: "success" as const },
+        { name: "ci/sim", state: "failure" as const, detail: "CHANGELOG.md has no entry for: negate" },
+        { name: "build", state: "failure" as const },
+      ],
+    };
+    expect(failedSummary(snap)).toBe("ci/sim (CHANGELOG.md has no entry for: negate); build");
+    expect(eventsFromSnapshot("o/p", snap, false)[0]?.payload).toMatchObject({
+      failed: "ci/sim (CHANGELOG.md has no entry for: negate); build",
+    });
+    expect(withEffectiveCi(snap, ["build"]).checks.map((c) => c.name)).toEqual(["build"]);
+    expect(detailOf("failure", " boom ")).toBe("failure: boom");
+    expect(detailOf("timed_out", null)).toBe("timed_out");
+    expect(detailOf(null, "x")).toBe("x");
+  });
+  it("collects runs, failed suites and statuses and splits out the review status", () => {
+    const got = collectChecks(
+      [
+        { name: "build", status: "completed", conclusion: "success" },
+        { name: "arise/review", status: "completed", conclusion: "success" },
+        { name: "test", status: "completed", conclusion: "failure", title: "2 failed" },
+        { name: "slow", status: "queued", conclusion: null },
+      ],
+      [{ status: "completed", conclusion: "startup_failure", app: "github-actions" }],
+      [
+        { context: "arise/review", state: "success", description: null },
+        { context: "ci/sim", state: "failure", description: "no changelog" },
+        { context: "ci/other", state: "success", description: null },
+      ],
+      "arise/review",
+    );
+    expect(got.reviewOk).toBe(true);
+    expect(got.checks).toEqual([
+      { name: "build", state: "success" },
+      { name: "test", state: "failure", detail: "failure: 2 failed" },
+      { name: "slow", state: "pending" },
+      { name: "suite:github-actions", state: "failure" },
+      { name: "ci/sim", state: "failure", detail: "no changelog" },
+      { name: "ci/other", state: "success" },
+    ]);
   });
   it("withEffectiveCi feeds events", () => {
     const base = createFakeGithub().pr;
