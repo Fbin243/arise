@@ -1,6 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
-import { parse } from "yaml";
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import {
   ConfigSchema,
   integrationSettings,
@@ -12,6 +11,7 @@ import {
   Lifecycle,
   Pipeline,
   Store,
+  WatchService,
   type StepFacts,
   type StepSignal,
   displayOf,
@@ -30,8 +30,11 @@ import {
   type WorktreeListItem,
   type WorktreeSwitchPlan,
 } from "@arise/core";
+import { loadRepoConfig, readYamlFile, userConfigPath } from "./config-files.js";
 import { createCronExecutor } from "./cron-exec.js";
 import { cronJobs } from "./cron-jobs.js";
+import { backgroundSpecs, findWatcher } from "./watch-defs.js";
+import { createWatchExecutor } from "./watch-exec.js";
 import { planView } from "./plan-view.js";
 import { questSteps } from "./quest-steps.js";
 import type { IntegrationHost } from "./integration-host.js";
@@ -57,43 +60,12 @@ export interface EngineOptions {
   namer?: (prompt: string) => Promise<string | null>;
 }
 
-function isPlain(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-export function deepMerge(base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...base };
-  for (const [k, v] of Object.entries(over)) {
-    const prev = out[k];
-    out[k] = isPlain(prev) && isPlain(v) ? deepMerge(prev, v) : v;
-  }
-  return out;
-}
-
-export function readYamlFile(file: string): Record<string, unknown> {
-  if (!existsSync(file)) return {};
-  const doc: unknown = parse(readFileSync(file, "utf8"));
-  return isPlain(doc) ? doc : {};
-}
-
-export function userConfigPath(home: string): string {
-  return join(home, "config.yaml");
-}
-
-export function projectConfigPath(repoPath: string): string {
-  return join(repoPath, ".arise", "config.yaml");
-}
-
-export function loadRepoConfig(path: string, home?: string): AriseConfig {
-  const user = home === undefined ? {} : readYamlFile(userConfigPath(home));
-  return ConfigSchema.parse(deepMerge(user, readYamlFile(projectConfigPath(path))));
-}
-
 export class Engine {
   readonly store: Store;
   readonly life: Lifecycle;
   readonly bus: EventBus;
   readonly cron: CronService;
+  readonly watches: WatchService;
   readonly repos = new Map<string, RepoRuntime>();
   readonly hooks = new HookState();
   readonly notifierResults = new Map<string, { at: number; ok: boolean; detail: string }>();
@@ -116,6 +88,10 @@ export class Engine {
     this.cron = new CronService(this.store, {
       list: () => cronJobs(this),
       execute: createCronExecutor(this),
+    });
+    this.watches = new WatchService(this.store, {
+      execute: createWatchExecutor(this),
+      active: (i) => findWatcher(this, i.watcherId, i.questId)?.entry.enabled === true,
     });
     this.reloadBase();
   }
@@ -188,6 +164,8 @@ export class Engine {
         problems.push(`${rt.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    const broken = [...this.baseProblems, ...[...this.repos.values()].flatMap((rt) => rt.problems)].some((p) => p.includes("watcher"));
+    this.watches.reconcile(backgroundSpecs(this), !broken);
     return problems;
   }
 
@@ -333,6 +311,7 @@ export class Engine {
     if (!q) throw new Error(`unknown quest ${questId}`);
     if (q.session_id) await this.o.ports.runtime.abort(q.session_id).catch(() => undefined);
     this.cron.dropQuest(questId);
+    this.watches.stopQuest(questId, "quest stopped");
     this.life.terminate(questId, reason);
   }
 
@@ -445,6 +424,7 @@ export class Engine {
   }
 
   close(): void {
+    this.watches.stopTimer();
     this.hooks.close();
     this.store.close();
   }

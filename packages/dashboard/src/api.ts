@@ -191,6 +191,13 @@ export const api = {
   cron: () => call<{ items: T.CronView[] }>("GET", "/cron"),
   runCron: (key: string) => call<{ ok: boolean; runId: string; run: T.CronRun | null }>("POST", `/cron/${encodeURIComponent(key)}/run`),
   cronRuns: (key: string) => call<{ key: string; runs: T.CronRun[] }>("GET", `/cron/${encodeURIComponent(key)}/runs?limit=20`),
+  watches: () => call<{ items: T.WatchInstanceView[] }>("GET", "/watches"),
+  addWatch: (body: T.WatchAddInput) =>
+    call<{ created: boolean; watch: T.WatchInstanceView }>("POST", "/watches", { ...body, origin: "user" }),
+  removeWatch: (id: string) => call<{ ok: boolean }>("DELETE", `/watches/${encodeURIComponent(id)}`),
+  runWatch: (id: string) => call<{ ok: boolean; runId: string; run: T.WatchRun | null }>("POST", `/watches/${encodeURIComponent(id)}/run`),
+  resumeWatch: (id: string) => call<{ ok: boolean }>("POST", `/watches/${encodeURIComponent(id)}/resume`, {}),
+  watchRuns: (id: string) => call<{ id: string; runs: T.WatchRun[] }>("GET", `/watches/${encodeURIComponent(id)}/runs?limit=20`),
   webhooks: () => call<{ items: T.WebhookView[] }>("GET", "/webhooks"),
   deliveries: (id: string) => call<{ deliveries: T.DeliveryView[] }>("GET", `/webhooks/${encodeURIComponent(id)}/deliveries?limit=20`),
   testWebhook: (id: string, payload: unknown) =>

@@ -1,6 +1,6 @@
 export const SCRIPT_PROTOCOL = 1;
 
-export const SCRIPT_KINDS = ["step", "cron", "webhook", "notify"] as const;
+export const SCRIPT_KINDS = ["step", "cron", "webhook", "notify", "watch"] as const;
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 
 export interface ScriptRunArgs {

@@ -4,7 +4,18 @@ import { parseDuration, parseSchedule } from "../cron/schedule.js";
 import type { KindSets } from "../integrations/set.js";
 import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
 import { BUILTIN_TARGETS, NOTIFY_KINDS } from "@arise/sdk";
-import { type Bot, BotSchema, type CronJob, type EventRef, type Notifier, type PipelineDef, type Step, type Webhook } from "./schemas.js";
+import { resolveEvery, resolveParams } from "../watch/params.js";
+import {
+  type Bot,
+  BotSchema,
+  type CronJob,
+  type EventRef,
+  type Notifier,
+  type PipelineDef,
+  type Step,
+  type Watcher,
+  type Webhook,
+} from "./schemas.js";
 
 export type { KindSets };
 
@@ -114,7 +125,11 @@ function checkScript(where: string, s: Step, problems: string[]): void {
 }
 
 function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
-  if (s.watchers !== undefined) problems.push(`${where}: watchers were replaced by wait.until / wait.poll; see docs/plan.md`);
+  if (s.watchers !== undefined) {
+    problems.push(
+      `${where}: watchers: on steps is not supported; start one bound to the quest (arise watch add --quest) or use wait.until / wait.poll; see docs/scripts.md`,
+    );
+  }
   if (s.kind === "pipeline") {
     problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
     return;
@@ -203,6 +218,23 @@ export function validateNotifier(n: Notifier): string[] {
   return unknown.map((e) => `${where}: unknown event kind "${e}"`);
 }
 
+export function validateWatcher(w: Watcher, r: Registries): string[] {
+  const where = `watcher ${w.id}`;
+  const problems: string[] = [];
+  const every = resolveEvery(w.every);
+  if (!every.ok) problems.push(`${where}: ${every.error}`);
+  const names = w.params.map((p) => p.name);
+  for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) problems.push(`${where}: duplicate param "${n}"`);
+  w.background.forEach((b, i) => {
+    const resolved = resolveParams(w, b.params);
+    if (!resolved.ok) problems.push(`${where}: background[${String(i)}]: ${resolved.error}`);
+    const own = b.every === undefined ? undefined : resolveEvery(b.every);
+    if (own !== undefined && !own.ok) problems.push(`${where}: background[${String(i)}]: ${own.error}`);
+  });
+  checkDeliver(where, w.deliver, r, problems);
+  return problems;
+}
+
 function checkWebhookAction(
   where: string,
   a: Webhook["actions"][number],
@@ -256,6 +288,7 @@ export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
   for (const e of r.notifiers.values()) if (e.enabled) problems.push(...validateNotifier(e.value));
+  for (const e of r.watchers.values()) if (e.enabled) problems.push(...validateWatcher(e.value, r));
   return problems;
 }
 

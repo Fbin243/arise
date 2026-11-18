@@ -8,6 +8,7 @@ You extend arise with YAML and scripts. You never write code that arise loads. A
 | Cron job          | `action: { kind: script }` in `cron/<id>.yaml` | on schedule, "Run now", or a webhook `cron` action  |
 | Webhook transform | `transform:` in `webhooks/<id>.yaml`           | a delivery passes verification and filters          |
 | Notifier          | `notifiers/<id>.yaml`                          | arise notifies about a quest or a delivery          |
+| Watcher           | `watchers/<id>.yaml`                           | on an interval, always on or started on demand      |
 
 GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
 
@@ -32,21 +33,23 @@ arise writes exactly one JSON object to stdin and closes it:
 { "protocol": 1, "kind": "step", "...": "fields of the surface" }
 ```
 
-`kind` is `step`, `cron`, `webhook` or `notify`. Ignore fields you do not know; new fields may appear within protocol 1.
+`kind` is `step`, `cron`, `webhook`, `notify` or `watch`. Ignore fields you do not know; new fields may appear within protocol 1.
 
 ### Environment
 
 The script inherits the daemon environment plus:
 
-| Variable                          | Value                                                                      |
-| --------------------------------- | -------------------------------------------------------------------------- |
-| `ARISE_PROTOCOL`                  | `1`                                                                        |
-| `ARISE_KIND`                      | `step`, `cron`, `webhook` or `notify`                                      |
-| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                         |
-| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                 |
-| `ARISE_JOB_ID`                    | cron only                                                                  |
-| `ARISE_HOOK_ID`                   | webhook transforms only                                                    |
-| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}` |
+| Variable                          | Value                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `ARISE_PROTOCOL`                  | `1`                                                                                             |
+| `ARISE_KIND`                      | `step`, `cron`, `webhook`, `notify` or `watch`                                                  |
+| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                                              |
+| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                                      |
+| `ARISE_JOB_ID`                    | cron only                                                                                       |
+| `ARISE_HOOK_ID`                   | webhook transforms only                                                                         |
+| `ARISE_PARAM_<NAME>`              | watchers only: every parameter, name upper-cased                                                |
+| `ARISE_WATCH_ID`, `ARISE_WATCHER` | watchers only: the instance id and the watcher id (plus `ARISE_QUEST_ID` when bound to a quest) |
+| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}`                      |
 
 `${KEY_NAME}` is replaced with the value of that key (Keys page, `~/.arise/.env`). A missing key fails the run with a clear message before the script starts, so secrets never live in YAML. Other `$VAR` text is left alone.
 
@@ -185,6 +188,62 @@ action: { kind: pipeline, pipeline: shell-checks, repo: my-repo, prompt: "nightl
 - any notifier id from `notifiers/`
 
 Delivery failures are written in the run detail and do not fail the run.
+
+## Watcher: `watchers/<id>.yaml`
+
+A watcher is a script monitor. The definition says how to run it and which parameters it takes; **instances** run it on an interval. An instance is either **background** (declared in the YAML under `background:`, always on, never expires) or **on demand** (started with `arise watch add`, the dashboard, the `arise_watch_add` MCP tool or `POST /api/watches`, with parameters and a TTL, optionally bound to a quest or an OpenCode session).
+
+```yaml
+id: k8s-pods
+description: Report pods in a namespace that are crash looping or not ready.
+run: k8s-pods.py
+args: ["--namespace", "{{namespace}}"] # {{param}} placeholders are replaced
+env: { KUBECONFIG: "${KUBECONFIG_PATH}" }
+timeoutSec: 60 # default 60
+every: 1m # default interval, at least 5s
+ttlMin: 120 # default TTL of an on-demand instance
+deliver: [local] # default delivery of unbound instances
+params:
+  - { name: namespace, description: Namespace to inspect, required: true }
+  - { name: level, default: ERROR }
+background: # always-on instances; empty means on demand only
+  - { params: { namespace: prod }, every: 2m }
+enabled: true
+```
+
+stdin:
+
+```json
+{
+  "protocol": 1,
+  "kind": "watch",
+  "watcher": "k8s-pods",
+  "params": { "namespace": "dev", "level": "ERROR" },
+  "state": { "seen": {} },
+  "now": "2026-11-18T09:00:00.000Z",
+  "instance": { "id": "…", "origin": "agent", "questId": null, "sessionId": "ses_…", "expiresAt": 1795000000000 }
+}
+```
+
+`origin` is `background`, `agent` or `user`. Parameters are also exported as `ARISE_PARAM_<NAME>`; required ones are enforced and defaults filled in before the script starts.
+
+stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notify": "text", "done": true }`, all optional.
+
+- `state` replaces the stored state of this instance (omit it to keep it, `null` clears it). Keep what you already reported there so the watcher stays quiet when nothing changed.
+- `events` go to the event bus (`custom.*`), so `wait.until` steps can react to them.
+- `notify` (or plain text output) is delivered, see below. Empty output or `[SILENT]` records a `silent` run.
+- `done: true` stops the instance after this run (a deploy finished, pods healthy).
+- A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set the instance to `failed`; a later success resets the count.
+
+**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which a pipeline `react` rule hands to the quest's agent (the built-in `code-quest` already does). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime, so a plain OpenCode agent hears about its deploy or MR; bound instances do not also write the local file unless `--deliver local` is given.
+
+**Lifecycle.** On-demand instances expire after the TTL (`expired`), stop when their quest completes or is stopped (`stopped`, `quest ended`) and are deleted by `arise watch rm`. Background instances are reconciled from the YAML at startup and after every registry change (idempotent, keyed by watcher and parameters; entries removed from the YAML are dropped); `rm` only pauses them (`stopped`) and they come back as `active` after you restart them from the dashboard. Starting the same watcher with the same parameters and binding again refreshes the existing instance instead of creating a duplicate. Finished on-demand instances are purged after a week.
+
+**Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
+
+`watchers:` on a pipeline step is still rejected (the message points here). A quest that must react to a watch starts one bound to itself and uses `react` on `quest.steer`, or a `wait.until` on the events the script emits.
+
+CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 
 ## Webhook route
 
@@ -365,12 +424,13 @@ Run it the way arise would, without a quest, job or delivery:
 ```sh
 echo '{"state":{"restarts":{}}}' > input.json
 arise script test k8s-crashloop.py --kind cron --input input.json
+arise script test k8s-pods.py --kind watch --input input.json
 arise script test deploy.sh --kind step --arg my-service --arg prod --env JENKINS_URL=https://jenkins.example.com
 ```
 
 `--arg` and `--env KEY=VALUE` can be repeated; they map to `args` and `env` of `POST /api/scripts/test`. Write `--arg=-x` for an argument that starts with a dash.
 
-It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks and Notifiers pages also have Validate buttons (they check that the script can be found) and the Notifiers page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
+It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks, Notifiers and Watchers pages also have Validate buttons (they check that the script can be found) and the Notifiers page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
 
 ## Migrating from extensions
 

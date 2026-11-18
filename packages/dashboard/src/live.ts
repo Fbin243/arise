@@ -8,6 +8,7 @@ export function useLiveUpdates(): void {
     const refresh = () => {
       void qc.invalidateQueries({ queryKey: ["quests"] });
       void qc.invalidateQueries({ queryKey: ["quest"] });
+      void qc.invalidateQueries({ queryKey: ["watches"] });
     };
     es.addEventListener("change", refresh);
     return () => es.close();

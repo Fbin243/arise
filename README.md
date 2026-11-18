@@ -1,10 +1,10 @@
 # arise
 
-Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks and notifiers. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in.
+Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks, watchers and notifiers. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in.
 
-You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform or a notifier. See `docs/scripts.md`.
+You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform, a watcher or a notifier. See `docs/scripts.md`.
 
-Your own bots, skills, tools, MCPs, pipelines, cron jobs, webhooks, notifiers, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo.
+Your own bots, skills, tools, MCPs, pipelines, cron jobs, webhooks, watchers, notifiers, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo.
 
 - `packages/sdk` `@arise/sdk`: internal contract between core and the built-ins (ports, host types, the script protocol constants)
 - `packages/core` DAG engine, quests, store, event bus, registries, cron scheduler, script protocol, webhook helpers

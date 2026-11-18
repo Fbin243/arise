@@ -27,3 +27,7 @@ export * from "./engine/template.js";
 export * from "./webhook.js";
 export * from "./script/protocol.js";
 export * from "./engine/script-step.js";
+export * from "./watch/records.js";
+export * from "./watch/params.js";
+export * from "./watch/service.js";
+export * from "./engine/watch-hint.js";

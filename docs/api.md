@@ -174,11 +174,11 @@ Errors: `404` unknown quest, `503` transcript unavailable, `502` upstream failur
 
 ### `GET /api/events` (SSE)
 
-Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|events|cron_runs|webhook_deliveries", "entity_id", "op": "insert|update", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
+Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|events|cron_runs|webhook_deliveries|watch_instances|watch_runs", "entity_id", "op": "insert|update|delete", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
 
 ## Registries
 
-Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; add `?entries=1` to either to get the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses. Every kind supports the same routes.
+Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`, `watchers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; add `?entries=1` to either to get the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses. Every kind supports the same routes.
 
 ### Entry shape (`EntryView`)
 
@@ -249,6 +249,7 @@ Body depends on kind; every response includes `problems` (entry problems).
 | cron      | none                                                                                                      | `{ "ok", "problems", "nextRuns": number[] }`                                                                                                                                 |
 | webhooks  | none                                                                                                      | `{ "ok", "problems" }` (also reports a `transform` script that cannot be found)                                                                                              |
 | notifiers | `{ "send"?: boolean }`                                                                                    | `{ "ok", "problems" }`; with `send` a test notification is delivered through the script                                                                                      |
+| watchers  | `{ "run"?: boolean, "params"?: { [name]: string } }`                                                      | `{ "ok", "problems" }`; with `run` the script runs once with those parameters and empty state (no instance, no delivery) and `result` shows how its output is read           |
 
 ### `POST /api/pipelines/:id/run`
 
@@ -366,6 +367,16 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 - `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, Schedules accept a cron expression, `every 30m|2h|1d`, `in 30m` (one run, counted from when the job was created or its schedule edited), an ISO timestamp (one run), `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00` and `hourly`. Actions: `pipeline`, `agent` (`bot`, `prompt`, `model`, `skills`, `workdir`, `repo`) and `script` (`run`, `args`, `env`, `timeoutSec`, `repo`). `deliver` lists `local`, `telegram` and notifier ids (default `[local]`).
 - `CronRun = { "id", "jobKey", "jobId", "trigger": "scheduled|manual|webhook|quest", "status": "running|success|fail|skipped", "startedAt", "finishedAt", "detail", "events" }`.
 - Create, edit, enable/disable and delete through the registry routes under `/api/cron/:id` (`PUT`, `PATCH { enabled }`, `DELETE`).
+
+## Watches API
+
+Watcher definitions are registry entries (`/api/watchers`, shape `{ id, description, run, args, env, timeoutSec, params: [{ name, description, required, default? }], every, ttlMin, deliver, background: [{ params, every? }], enabled }`). Instances:
+
+- `GET /api/watches?status=&quest=&watcher=` → `{ "items": [WatchView] }` (`status` is `active|stopped|expired|failed`).
+- `POST /api/watches` body `{ "watcher": string, "params"?: { [name]: string }, "ttlMin"?: number, "every"?: "30s", "quest"?: questId|prefix, "session"?: openCodeSessionId, "deliver"?: string[], "origin"?: "agent"|"user" }` → `{ "ok", "created": boolean, "watch": WatchView }`. `400` for unknown or missing parameters, a bad interval (minimum 5s) or both `quest` and `session`; `404` for an unknown watcher or quest; `409` for a disabled watcher or an ended quest. The same watcher, parameters and binding again refreshes the TTL and interval (`created: false`).
+- `GET /api/watches/:id` (a unique id prefix works), `DELETE /api/watches/:id` (on-demand: deleted; background: paused as `stopped`), `POST /api/watches/:id/run` (run once now, waits up to 3 s → `{ "ok", "runId", "run" }`), `POST /api/watches/:id/resume` body `{ "ttlMin"?: number }` (reactivate a finished instance).
+- `GET /api/watches/:id/runs?limit=` → `{ "id", "runs": [{ "id", "status": "running|success|silent|done|fail", "startedAt", "finishedAt", "detail", "events" }] }`.
+- `WatchView = { id, short, watcherId, params, origin: "background|agent|user", questId, questTitle, sessionId, deliver: string[]|null, everyMs, expiresAt: number|null, state, status, stopReason, lastRunAt, lastError, runs, failures, createdAt, updatedAt, running, watcherKnown, nextRunAt, lastRun }`.
 
 ## Webhooks API
 

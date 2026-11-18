@@ -136,9 +136,9 @@ describe("wait, cron and webhook validation", () => {
   const check = (files: Record<string, string>) =>
     problemsOf(() => loadRegistries(standardLayers(tree({ ...BOTS, ...files }), null), {}, kinds));
 
-  it("rejects the removed watchers key with a migration message", () => {
+  it("rejects the watchers step key and points at quest-bound watches", () => {
     const p = check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });
-    expect(p.join("\n")).toContain("watchers were replaced by wait.until / wait.poll");
+    expect(p.join("\n")).toContain("watchers: on steps is not supported; start one bound to the quest");
   });
 
   it("requires until on wait steps and rejects wait fields elsewhere", () => {

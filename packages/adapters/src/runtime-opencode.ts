@@ -167,6 +167,9 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     complete,
     runAgent,
     transcript: (questId, known) => transcripts.transcript(questId, known),
+    async send(sessionId, text) {
+      await host.sessions.prompt({ sessionID: sessionId, text });
+    },
     async abort(sessionId) {
       await host.sessions.interrupt({ sessionID: sessionId });
     },

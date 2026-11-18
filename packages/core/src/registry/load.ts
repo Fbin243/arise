@@ -142,6 +142,7 @@ export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registri
     cron: build("cron", layers, problems),
     webhooks: build("webhooks", layers, problems),
     notifiers: build("notifiers", layers, problems),
+    watchers: build("watchers", layers, problems),
   };
   return { registries, problems };
 }

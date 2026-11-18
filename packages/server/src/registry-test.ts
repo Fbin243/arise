@@ -7,8 +7,13 @@ import {
   type Tool,
   type CronJob,
   type Notifier,
+  type Watcher,
   type Webhook,
   KindRegistry,
+  paramEnv,
+  resolveParams,
+  runScript,
+  validateWatcher,
   bindingIds,
   parseSchedule,
   nextRuns,
@@ -96,7 +101,7 @@ function scriptMissing(engine: Engine, path: string, run: string | undefined): s
   return found ? [] : [`script "${run}" not found (looked in ${scriptDirs(path, engine.home).join(", ") || "no script dirs"} and PATH)`];
 }
 
-function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
+function scriptOf(value: CronJob | Webhook | Notifier | Watcher): string | undefined {
   if ("action" in value) return value.action.kind === "script" ? value.action.run : undefined;
   if ("run" in value) return value.run;
   const t = value.transform;
@@ -146,6 +151,27 @@ export async function testEntry(
       const w = e.value as Webhook;
       const all = [...validateWebhook(w, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(w))];
       return { ok: all.length === 0, problems: all };
+    }
+    case "watchers": {
+      const w = e.value as Watcher;
+      const all = [...validateWatcher(w, snap.registries), ...scriptMissing(engine, e.path, w.run)];
+      if (all.length > 0 || body.run !== true) return { ok: all.length === 0, problems: all };
+      const params = resolveParams(w, stringMap(body.params));
+      if (!params.ok) return { ok: false, problems: [params.error] };
+      const out = await runScript(
+        engine.ports.script,
+        { run: w.run, args: w.args, env: w.env, timeoutSec: w.timeoutSec },
+        {
+          kind: "watch",
+          dirs: scriptDirs(e.path, engine.home),
+          cwd: engine.home ?? process.cwd(),
+          home: engine.home,
+          key: (name) => process.env[name],
+          extraEnv: paramEnv(params.params),
+        },
+        { watcher: w.id, params: params.params, state: {}, now: new Date().toISOString(), instance: null },
+      );
+      return { ok: out.kind !== "failed", problems: [], result: out };
     }
     case "notifiers": {
       const n = e.value as Notifier;

@@ -240,13 +240,39 @@ export const NotifierSchema = ScriptFieldsSchema.extend({
   enabled: z.boolean().default(true),
 });
 
+export const WatcherParamSchema = z.object({
+  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/),
+  description: z.string().default(""),
+  required: z.boolean().default(false),
+  default: z.string().optional(),
+});
+
+export const WatcherBackgroundSchema = z.object({
+  params: z.record(z.string()).default({}),
+  every: z.string().optional(),
+});
+
+export const WatcherSchema = ScriptFieldsSchema.extend({
+  id: z.string(),
+  description: z.string().default(""),
+  timeoutSec: z.number().positive().default(60),
+  params: z.array(WatcherParamSchema).default([]),
+  every: z.string().default("1m"),
+  ttlMin: z.number().positive().default(120),
+  deliver: z.array(z.string()).default(["local"]),
+  background: z.array(WatcherBackgroundSchema).default([]),
+  enabled: z.boolean().default(true),
+});
+
+export type Watcher = z.infer<typeof WatcherSchema>;
+export type WatcherParam = z.infer<typeof WatcherParamSchema>;
 export type CronJob = z.infer<typeof CronSchema>;
 export type CronAction = z.infer<typeof CronActionSchema>;
 export type Webhook = z.infer<typeof WebhookSchema>;
 export type Notifier = z.infer<typeof NotifierSchema>;
 export type WebhookAction = z.infer<typeof WebhookActionSchema>;
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
+export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers", "watchers"] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
 export interface RegistryValues {
@@ -258,6 +284,7 @@ export interface RegistryValues {
   cron: CronJob;
   webhooks: Webhook;
   notifiers: Notifier;
+  watchers: Watcher;
 }
 
 export const SCHEMAS = {
@@ -269,4 +296,5 @@ export const SCHEMAS = {
   cron: CronSchema,
   webhooks: WebhookSchema,
   notifiers: NotifierSchema,
+  watchers: WatcherSchema,
 } as const;

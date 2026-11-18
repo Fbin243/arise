@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { ConfigSchema } from "@arise/core";
-import { type Engine, loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "./engine.js";
+import { loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "./config-files.js";
+import type { Engine } from "./engine.js";
 import { parseEnv } from "./paths.js";
 import { HttpError, type Target, assertWritable } from "./registry-store.js";
 

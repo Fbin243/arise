@@ -1,0 +1,171 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, problemsOf } from "../api";
+import type { WatchInstanceView, WatchRun } from "../apiTypes";
+import { Badge, type BadgeTone } from "../components/Badge";
+import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { RegistryPage } from "../components/RegistryPage";
+import { useToast } from "../components/Toast";
+import { WatchStartForm } from "../components/WatchStartForm";
+import { timeAgo } from "../lanes";
+import type { Route } from "../router";
+import { formatSchedule } from "../time";
+import { button, dangerButton, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
+import { watchersConfig } from "./registryConfigs";
+
+const statusTone: Record<string, BadgeTone> = { active: "ok", stopped: "neutral", expired: "warn", failed: "bad" };
+const runTone: Record<string, BadgeTone> = { success: "ok", silent: "neutral", done: "accent", fail: "bad", running: "warn" };
+
+function every(ms: number): string {
+  if (ms % 60_000 === 0) return `${String(ms / 60_000)}m`;
+  return `${String(Math.round(ms / 1000))}s`;
+}
+
+function left(w: WatchInstanceView, now: number): string {
+  if (w.expiresAt === null) return "always on";
+  const minutes = Math.max(0, Math.round((w.expiresAt - now) / 60_000));
+  return `${String(minutes)}m left`;
+}
+
+function bound(w: WatchInstanceView): string {
+  if (w.questId !== null) return `quest ${w.questId.slice(0, 8)}${w.questTitle === null ? "" : ` · ${w.questTitle}`}`;
+  if (w.sessionId !== null) return `session ${w.sessionId}`;
+  return "not bound";
+}
+
+function Runs({ id }: { id: string }) {
+  const query = useQuery({ queryKey: ["watches", "runs", id], queryFn: () => api.watchRuns(id), refetchInterval: 10000 });
+  if (query.isPending) return <Skeleton rows={2} />;
+  const runs: WatchRun[] = query.data?.runs ?? [];
+  if (runs.length === 0) return <p className="px-3 py-2 text-sm text-muted">No runs yet.</p>;
+  return (
+    <div className={tableBox}>
+      <table className={table}>
+        <thead>
+          <tr>
+            <th className={th}>Started</th>
+            <th className={th}>Status</th>
+            <th className={`${th} text-right`}>Events</th>
+            <th className={th}>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id}>
+              <td className={td}>{formatSchedule(r.startedAt)}</td>
+              <td className={td}>
+                <Badge tone={runTone[r.status] ?? "neutral"}>{r.status}</Badge>
+              </td>
+              <td className={`${td} ${num} text-right`}>{r.events}</td>
+              <td className={`${td} max-w-xl truncate`} title={r.detail}>
+                {r.detail}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function InstanceCard({ w }: { w: WatchInstanceView }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["watches"] });
+  const fail = (err: Error) => toast.push("error", problemsOf(err).join("; "));
+  const run = useMutation({
+    mutationFn: () => api.runWatch(w.id),
+    onSuccess: (r) => {
+      toast.push("ok", r.run === null ? "Run started" : `Run ${r.run.status}`);
+      refresh();
+    },
+    onError: fail,
+  });
+  const stop = useMutation({ mutationFn: () => api.removeWatch(w.id), onSuccess: refresh, onError: fail });
+  const resume = useMutation({ mutationFn: () => api.resumeWatch(w.id), onSuccess: refresh, onError: fail });
+  const now = Date.now();
+  const active = w.status === "active";
+  const params = Object.entries(w.params)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("  ");
+  return (
+    <li className={`${surface} flex flex-col gap-2 p-4`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{w.watcherId}</span>
+        <Badge tone={statusTone[w.status] ?? "neutral"}>{w.status}</Badge>
+        <Badge tone="info">{w.origin}</Badge>
+        {w.running && <Badge tone="warn">running</Badge>}
+        {!w.watcherKnown && <Badge tone="bad">definition missing</Badge>}
+        <span className="font-mono text-xs text-dim">{w.short}</span>
+        <span className="ml-auto flex gap-2">
+          {active && (
+            <button type="button" className={button} disabled={run.isPending || w.running} onClick={() => run.mutate()}>
+              Run now
+            </button>
+          )}
+          {!active && (
+            <button type="button" className={ghostButton} disabled={resume.isPending} onClick={() => resume.mutate()}>
+              Restart
+            </button>
+          )}
+          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+            Runs
+          </button>
+          <button type="button" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>
+            {w.origin === "background" && active ? "Pause" : "Stop"}
+          </button>
+        </span>
+      </div>
+      <p className="font-mono text-sm text-muted">{params === "" ? "no parameters" : params}</p>
+      <p className="font-mono text-xs text-muted">
+        every {every(w.everyMs)} · {left(w, now)} · {bound(w)}
+      </p>
+      <p className="font-mono text-xs text-dim">
+        {w.runs} runs · last {w.lastRun === null ? "never" : `${w.lastRun.status} ${timeAgo(w.lastRun.startedAt, now)}`}
+        {w.stopReason === null ? "" : ` · ${w.stopReason}`}
+      </p>
+      {w.lastError !== null && <p className="text-xs wrap-anywhere text-bad">{w.lastError}</p>}
+      {open && <Runs id={w.id} />}
+    </li>
+  );
+}
+
+function Instances() {
+  const [all, setAll] = useState(false);
+  const query = useQuery({ queryKey: ["watches"], queryFn: api.watches, refetchInterval: 10000 });
+  const items = (query.data?.items ?? []).filter((w) => all || w.status === "active");
+  return (
+    <section className="mb-6">
+      <div className="mb-2.5 flex items-center gap-3">
+        <h2 className={label}>Watches</h2>
+        <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
+          {all ? "Hide finished" : "Show finished"}
+        </button>
+      </div>
+      {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
+      {query.isPending && <Skeleton rows={2} />}
+      {query.data && items.length === 0 && (
+        <EmptyState
+          title="No active watches"
+          hint="Start one below, with arise watch add, or let an agent start one for its quest or session."
+        />
+      )}
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {items.map((w) => (
+          <InstanceCard key={w.id} w={w} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function WatchersPage({ route }: { route: Route }) {
+  return (
+    <div>
+      <Instances />
+      <WatchStartForm />
+      <RegistryPage config={watchersConfig} selected={route.id} />
+    </div>
+  );
+}

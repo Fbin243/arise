@@ -16,6 +16,7 @@ import { HttpError } from "./registry-store.js";
 import { mountOps } from "./routes-ops.js";
 import { mountRegistries } from "./routes-registry.js";
 import { mountScripts } from "./routes-scripts.js";
+import { mountWatches } from "./routes-watch.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => ({}));
@@ -219,6 +220,7 @@ export function createApp(d: HttpDeps): Hono {
   });
   mountRegistries(api, { engine: d.engine, onChange: d.onRegistryChange });
   mountScripts(api, d.engine);
+  mountWatches(api, d.engine);
   mountOps(api, { engine: d.engine, log: d.log, onChange: d.onRegistryChange });
 
   app.route("/api", api);

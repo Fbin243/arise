@@ -25,7 +25,8 @@ import {
 } from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
-import { Engine, readYamlFile, userConfigPath } from "./engine.js";
+import { readYamlFile, userConfigPath } from "./config-files.js";
+import { Engine } from "./engine.js";
 import { IntegrationHost } from "./integration-host.js";
 import { createApp } from "./http.js";
 import { completionNamer } from "./namer.js";
@@ -193,6 +194,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
   await engine.reconcileIntegrations();
   await engine.recover();
   engine.cron.start();
+  engine.watches.start();
 
   return {
     engine,
