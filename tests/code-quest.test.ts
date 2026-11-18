@@ -72,6 +72,23 @@ describe("code-quest end to end", () => {
     expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
   });
 
+  it("a retry after a denied merge completes the wait on the unchanged green CI", async () => {
+    const h = await makeHarness();
+    const id = await h.questId();
+    h.gh.pr.ciState = "success";
+    h.gh.pr.approved = false;
+    h.gh.pr.changesRequested = true;
+    await h.pollNow();
+    expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
+    h.gh.pr.approved = true;
+    h.gh.pr.changesRequested = false;
+    h.engine.reArise(id);
+    await h.settle();
+    await h.pollNow();
+    expect(h.status(id).merge).toBe("success");
+    expect(h.gh.calls).toContain("merge");
+  });
+
   it("loops back to the implementer when verification fails", async () => {
     const h = await makeHarness({ shellResults: [false, true] });
     const id = await h.questId();

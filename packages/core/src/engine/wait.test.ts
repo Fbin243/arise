@@ -172,6 +172,17 @@ describe("wait step with events and polling", () => {
     expect(() => t.bus.emit("fx.ready", {})).toThrow("event fx.ready: id: Required");
   });
 
+  it("a duplicate emit refreshes the stored event time without a new event", async () => {
+    const t = setup();
+    t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" });
+    const first = t.store.busEvents(["fx.ready"], 0)[0]?.createdAt ?? 0;
+    await new Promise((r) => setTimeout(r, 5));
+    expect(t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" })).toBeUndefined();
+    const again = t.store.busEvents(["fx.ready"], 0);
+    expect(again).toHaveLength(1);
+    expect(again[0]?.createdAt ?? 0).toBeGreaterThan(first);
+  });
+
   it("dedupes events with the same key", () => {
     const t = setup();
     expect(t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" })).toBeDefined();

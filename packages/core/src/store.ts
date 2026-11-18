@@ -390,7 +390,10 @@ export class Store {
     const r = this.db
       .prepare("INSERT OR IGNORE INTO events(id, name, key, payload, source, created_at) VALUES (?,?,?,?,?,?)")
       .run(id, e.name, e.key ?? null, JSON.stringify(e.payload), e.source, createdAt);
-    if (r.changes === 0) return undefined;
+    if (r.changes === 0) {
+      if (e.key !== undefined) this.db.prepare("UPDATE events SET created_at = ? WHERE name = ? AND key = ?").run(createdAt, e.name, e.key);
+      return undefined;
+    }
     return { id, name: e.name, key: e.key ?? null, payload: e.payload, source: e.source, createdAt };
   }
 

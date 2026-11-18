@@ -48,6 +48,7 @@ async function runTemp(engine: Engine, job: JobSpec, temp: { questId: string; st
     repoPath: rt.path,
     source: `poll:${temp.questId}:${temp.stepId}`,
   });
+  if (run.events.length > 0 && run.emitted === 0) await rt.dispatcher.advance(temp.questId);
   return { detail: `${poll.probe}: ${run.events.length} signals, ${run.emitted} new events`, events: run.emitted };
 }
 
