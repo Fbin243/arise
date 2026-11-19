@@ -1,3 +1,5 @@
+import { updateSettings } from "./settingsStore";
+
 const ITEM = "[data-nav-item]";
 const OPEN = "[data-nav-open]";
 const MAIN = "#main";
@@ -57,4 +59,36 @@ export function pageStep(label: "Next page" | "Previous page"): void {
 
 export function focusMain(): void {
   window.setTimeout(() => document.getElementById("main")?.focus({ preventScroll: true }), 60);
+}
+
+const CONTROLS = "button, a[href], input, select, textarea, [tabindex='0'], [data-nav-item]";
+
+function controls(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(`${MAIN} :is(${CONTROLS})`)].filter(
+    (el) => visible(el) && !el.matches(":disabled") && el.getAttribute("tabindex") !== "-1" && !el.closest("[inert]"),
+  );
+}
+
+export function moveControl(delta: number): void {
+  const list = controls();
+  const active = document.activeElement;
+  const at = active instanceof HTMLElement ? list.findIndex((el) => el === active || el.contains(active)) : -1;
+  const next = list[stepNav(list.length, at, delta)];
+  if (next === undefined) return;
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: "nearest" });
+}
+
+export function focusSidebar(): void {
+  const open = (): void => {
+    const links = [...document.querySelectorAll<HTMLElement>("nav[aria-label='Main'] a")].filter(visible);
+    const target = links.find((a) => a.getAttribute("aria-current") === "page") ?? links[0];
+    target?.focus();
+  };
+  if (document.querySelector("nav[aria-label='Main']")?.closest("aside")?.classList.contains("hidden")) {
+    updateSettings({ sidebarCollapsed: false });
+    window.setTimeout(open, 60);
+    return;
+  }
+  open();
 }

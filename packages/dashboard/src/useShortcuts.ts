@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { focusMain, focusSearch, moveItem, openItem, pageStep } from "./listNav";
+import { focusMain, focusSearch, moveControl, focusSidebar, moveItem, openItem, pageStep } from "./listNav";
 import type { PaletteCommand } from "./palette";
 import { navigate, parseHash, type Tab } from "./router";
 import { useSettings, getSettings, updateSettings } from "./settingsStore";
@@ -97,6 +97,15 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "list.prev":
       moveItem(-1);
+      return;
+    case "control.next":
+      moveControl(1);
+      return;
+    case "control.prev":
+      moveControl(-1);
+      return;
+    case "focusSidebar":
+      focusSidebar();
       return;
     case "list.open":
       openItem();
