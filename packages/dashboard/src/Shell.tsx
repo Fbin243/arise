@@ -30,6 +30,23 @@ function Sidebar({ route }: { route: Route }) {
   return (
     <nav
       aria-label="Main"
+      onKeyDown={(e) => {
+        const links = [...e.currentTarget.querySelectorAll<HTMLAnchorElement>("a")];
+        const at = links.findIndex((l) => l === document.activeElement);
+        if (at < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const steps: Record<string, number> = {
+          ArrowDown: at + 1,
+          ArrowRight: at + 1,
+          ArrowUp: at - 1,
+          ArrowLeft: at - 1,
+          Home: 0,
+          End: links.length - 1,
+        };
+        const target = links[steps[e.key] ?? -1];
+        if (!target) return;
+        e.preventDefault();
+        target.focus();
+      }}
       className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
     >
       {NAV.map((group) => (

@@ -11,13 +11,20 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const bindings = effectiveBindings(settings.shortcuts);
   useEffect(() => {
     const el = ref.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (el && !el.open) el.showModal();
-    return () => el?.close();
+    el?.focus();
+    return () => {
+      el?.close();
+      opener?.focus();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       data-shortcut-help="true"
+      tabIndex={-1}
+      aria-labelledby="shortcut-help-title"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -28,10 +35,12 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
         e.stopPropagation();
         onClose();
       }}
-      className="frame m-auto w-[min(34rem,calc(100%-2rem))] animate-enter overflow-visible border border-accent/50 bg-bg-2 p-5 text-fg backdrop:bg-bg/80"
+      className="frame m-auto outline-none w-[min(34rem,calc(100%-2rem))] animate-enter overflow-visible border border-accent/50 bg-bg-2 p-5 text-fg backdrop:bg-bg/80"
     >
       <div className="flex max-h-[calc(100dvh-5rem)] flex-col gap-3">
-        <h2 className="font-display text-xl font-semibold tracking-[0.03em]">Keyboard shortcuts</h2>
+        <h2 id="shortcut-help-title" className="font-display text-xl font-semibold tracking-[0.03em]">
+          Keyboard shortcuts
+        </h2>
         {!settings.shortcutsEnabled && <p className="text-md text-warn">Shortcuts are switched off in Settings.</p>}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
           {ACTION_GROUPS.map((group) => (
