@@ -2,7 +2,7 @@ import type { Lane, TranscriptEntry } from "./api";
 import type { Tone } from "./lanes";
 
 const motion = "transition-[border-color,background-color,color] duration-150 ease-sys";
-const control = `min-h-9 border px-3 py-1.5 text-md outline-none ${motion}`;
+const control = `min-h-9 min-w-0 border px-3 py-1.5 text-md outline-none ${motion}`;
 const focus = "focus:border-accent";
 const clickable = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-55";
 const caps = "font-display text-xs font-semibold tracking-[0.12em] uppercase";
@@ -31,7 +31,7 @@ export const sectionTitle = `${label} mt-6 mb-2.5 flex items-center gap-2 border
 export const actions = "my-3 flex flex-wrap items-center gap-2";
 export const backdrop = "fixed inset-0 z-9 cursor-default bg-bg/75";
 export const panel =
-  "fixed inset-y-0 right-0 z-10 flex w-[min(37.5rem,100%)] animate-drawer flex-col overflow-y-auto border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 *:shrink-0";
+  "fixed inset-y-0 right-0 z-10 flex w-[min(37.5rem,100%)] animate-drawer flex-col overflow-x-hidden overflow-y-auto border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 *:shrink-0";
 export const panelHeader = "sticky top-0 z-1 -mx-5 mb-1 flex items-start justify-between gap-3 border-b border-line bg-bg-2 px-5 pt-4 pb-3";
 export const panelTitle = "mt-1.5 font-display text-2xl leading-tight font-semibold";
 export const terminal = "overflow-y-auto border border-line bg-bg px-3 py-2 font-mono text-xs";

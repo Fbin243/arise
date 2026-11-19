@@ -41,10 +41,10 @@ function Timeline({ data }: { data: QuestDetail }) {
         const prev = i > 0 ? data.events.at(i - 1) : undefined;
         return (
           <li key={e.id} className={`${timelineItem} ${timelineDot[toneOf(e.kind)]}`}>
-            <div className="flex items-baseline gap-2.5 text-md">
-              <span className="font-mono font-medium">{e.kind}</span>
-              <time className="font-mono text-2xs text-muted">{formatTime(e.ts)}</time>
-              {prev && <span className="font-mono text-2xs text-dim">+{formatDuration(e.ts - prev.ts)}</span>}
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-md">
+              <span className="min-w-0 font-mono font-medium wrap-anywhere">{e.kind}</span>
+              <time className="font-mono text-2xs whitespace-nowrap text-muted">{formatTime(e.ts)}</time>
+              {prev && <span className="font-mono text-2xs whitespace-nowrap text-dim">+{formatDuration(e.ts - prev.ts)}</span>}
             </div>
             {e.detail !== "" && (
               <pre className="mt-1.5 max-h-40 overflow-auto border border-line bg-bg px-2.5 py-2 text-xs whitespace-pre-wrap wrap-anywhere text-code">
