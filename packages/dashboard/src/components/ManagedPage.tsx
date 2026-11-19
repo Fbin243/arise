@@ -15,7 +15,7 @@ function Back({ config }: { config: RegistryConfig }) {
 
 export function EditButton({ config, id }: { config: RegistryConfig; id: string }) {
   return (
-    <button type="button" className={ghostButton} aria-label={`Edit ${id}`} onClick={() => navigate(config.tab, id)}>
+    <button type="button" data-nav-open="" className={ghostButton} aria-label={`Edit ${id}`} onClick={() => navigate(config.tab, id)}>
       Edit
     </button>
   );

@@ -10,7 +10,10 @@ import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settingsStore";
-import { useShortcuts } from "./useShortcuts";
+import { go, runCommand, useShortcuts } from "./useShortcuts";
+import { CommandPalette } from "./components/CommandPalette";
+import { WhichKey } from "./components/WhichKey";
+import type { PaletteEntry } from "./palette";
 import { dangerButton, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
 
 function Mark() {
@@ -122,9 +125,19 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const { sidebarCollapsed } = useSettings();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
-  useShortcuts(toggleHelp, closeHelp);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openModels = useCallback(() => setAccountsOpen(true), []);
+  const hint = useShortcuts({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
+  const pick = (entry: PaletteEntry) => {
+    if (entry.target.kind === "tab") {
+      go(entry.target.tab, entry.target.id);
+      return;
+    }
+    runCommand(entry.target.command, { onHelp: toggleHelp, onModels: openModels });
+  };
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
   const toggle = useMutation({
     mutationFn: () => (health.data?.stop ? api.resume() : api.stopAll()),
@@ -163,6 +176,15 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <ScopeBar />
           <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />
+            <button
+              type="button"
+              className={`${ghostButton} max-sm:px-2`}
+              aria-label="Open command palette"
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={openPalette}
+            >
+              Search
+            </button>
             <button type="button" className={`${ghostButton} max-sm:px-2`} onClick={() => setAccountsOpen(true)}>
               Models
             </button>
@@ -176,6 +198,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           {children}
         </main>
       </div>
+      {hint !== null && <WhichKey hint={hint} />}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} onPick={pick} />}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {accountsOpen && <AccountsPanel onClose={() => setAccountsOpen(false)} />}
     </div>

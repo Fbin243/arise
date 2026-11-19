@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Dropdown } from "./Dropdown";
 import { iconButton, tab, tabOff, tabOn, tabs } from "../ui";
 
@@ -27,19 +27,18 @@ export function Segmented<T extends string>({
   labels?: Record<T, string>;
   onChange: (v: T) => void;
 }) {
+  const name = useId();
   return (
     <fieldset className={`m-0 p-0 ${tabs}`}>
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
-        <button
+        <label
           key={o}
-          type="button"
-          aria-pressed={o === value}
-          onClick={() => onChange(o)}
-          className={`${tab} ${o === value ? tabOn : tabOff}`}
+          className={`${tab} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${o === value ? tabOn : tabOff}`}
         >
+          <input type="radio" name={name} value={o} checked={o === value} onChange={() => onChange(o)} className="sr-only" />
           {labels?.[o] ?? o}
-        </button>
+        </label>
       ))}
     </fieldset>
   );

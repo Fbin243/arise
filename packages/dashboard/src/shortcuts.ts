@@ -1,6 +1,6 @@
 import type { Tab } from "./router";
 
-export type ActionGroup = "Navigate" | "Interface";
+export type ActionGroup = "Navigate" | "Lists" | "Interface";
 
 interface ActionDef {
   id: string;
@@ -8,6 +8,7 @@ interface ActionDef {
   group: ActionGroup;
   binding: string;
   tab: Tab | null;
+  global?: boolean;
 }
 
 const defs = [
@@ -27,6 +28,16 @@ const defs = [
   { id: "go.config", label: "Go to Config", group: "Navigate", binding: "g c", tab: "config" },
   { id: "go.keys", label: "Go to Keys", group: "Navigate", binding: "g k", tab: "keys" },
   { id: "go.settings", label: "Go to Settings", group: "Navigate", binding: "g o", tab: "settings" },
+  { id: "palette", label: "Open command palette", group: "Interface", binding: "ctrl+k", tab: null, global: true },
+  { id: "palette.cmd", label: "Open command palette (Cmd)", group: "Interface", binding: "meta+k", tab: null, global: true },
+  { id: "models", label: "Open models and providers", group: "Interface", binding: "m", tab: null },
+  { id: "search", label: "Focus search", group: "Lists", binding: "/", tab: null },
+  { id: "list.next", label: "Next item", group: "Lists", binding: "j", tab: null },
+  { id: "list.prev", label: "Previous item", group: "Lists", binding: "k", tab: null },
+  { id: "list.open", label: "Open item", group: "Lists", binding: "o", tab: null },
+  { id: "page.next", label: "Next page", group: "Lists", binding: "shift+ArrowRight", tab: null },
+  { id: "page.prev", label: "Previous page", group: "Lists", binding: "shift+ArrowLeft", tab: null },
+  { id: "back", label: "Back to list", group: "Lists", binding: "u", tab: null },
   { id: "focusPrompt", label: "Focus quest prompt", group: "Interface", binding: "n", tab: null },
   { id: "help", label: "Show keyboard shortcuts", group: "Interface", binding: "?", tab: null },
   { id: "toggleSidebar", label: "Toggle sidebar", group: "Interface", binding: "[", tab: null },
@@ -41,17 +52,18 @@ export interface ShortcutAction {
   group: ActionGroup;
   binding: string;
   tab: Tab | null;
+  global?: boolean;
 }
 
 export const ACTIONS: readonly ShortcutAction[] = defs;
 export const ACTION_IDS: readonly ActionId[] = defs.map((d) => d.id);
-export const ACTION_GROUPS: readonly ActionGroup[] = ["Navigate", "Interface"];
+export const ACTION_GROUPS: readonly ActionGroup[] = ["Navigate", "Lists", "Interface"];
 
 export type Bindings = Record<ActionId, string | null>;
 export type ShortcutOverrides = Partial<Record<ActionId, string | null>>;
 
 export const MAX_SEQUENCE = 3;
-export const SEQUENCE_TIMEOUT_MS = 1000;
+export const SEQUENCE_TIMEOUT_MS = 2000;
 
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Dead", "Unidentified", "Process"]);
 const PREFIXES = ["ctrl+", "alt+", "meta+", "shift+"] as const;
@@ -214,11 +226,28 @@ export interface KeyContext {
   repeat: boolean;
   composing: boolean;
   modalOpen: boolean;
+  global?: boolean;
 }
 
 export function shouldHandle(ctx: KeyContext): boolean {
   if (ctx.chord === null || ctx.repeat || ctx.composing || ctx.modalOpen) return false;
-  return !isTypingTarget(ctx.target) || ctx.chord === "Escape";
+  return !isTypingTarget(ctx.target) || ctx.chord === "Escape" || ctx.global === true;
+}
+
+export function isGlobalChord(chord: string | null, bindings: Bindings): boolean {
+  if (chord === null) return false;
+  return ACTIONS.some((a) => a.global === true && bindings[a.id] === chord);
+}
+
+export function continuations(buffer: string[], bindings: Bindings): { chord: string; label: string }[] {
+  const out: { chord: string; label: string }[] = [];
+  for (const action of ACTIONS) {
+    const binding = bindings[action.id];
+    if (binding === null) continue;
+    const seq = sequenceOf(binding);
+    if (seq.length > buffer.length && overlaps(seq, buffer)) out.push({ chord: seq.slice(buffer.length).join(" "), label: action.label });
+  }
+  return out;
 }
 
 export function closesHelp(id: ActionId): boolean {

@@ -1,11 +1,43 @@
-import { useEffect, useRef } from "react";
-import { navigate } from "./router";
+import { useEffect, useRef, useState } from "react";
+import { focusMain, focusSearch, moveItem, openItem, pageStep } from "./listNav";
+import type { PaletteCommand } from "./palette";
+import { navigate, parseHash, type Tab } from "./router";
 import { useSettings, getSettings, updateSettings } from "./settingsStore";
-import { actionOf, advance, chordOf, closesHelp, effectiveBindings, IDLE, shouldHandle, type ActionId, type MatchState } from "./shortcuts";
+import {
+  actionOf,
+  advance,
+  chordOf,
+  closesHelp,
+  continuations,
+  effectiveBindings,
+  IDLE,
+  isGlobalChord,
+  SEQUENCE_TIMEOUT_MS,
+  shouldHandle,
+  type ActionId,
+  type MatchState,
+} from "./shortcuts";
 
 const PROMPT_SELECTOR = "[data-shortcut-target='quest-prompt']";
 
-function focusPrompt(): void {
+export interface ShortcutHandlers {
+  onHelp: () => void;
+  onCloseHelp: () => void;
+  onPalette: () => void;
+  onModels: () => void;
+}
+
+export interface Hint {
+  chord: string;
+  label: string;
+}
+
+export function go(tab: Tab, id: string | null = null): void {
+  navigate(tab, id);
+  focusMain();
+}
+
+export function focusPrompt(): void {
   const existing = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
   if (existing) {
     existing.focus();
@@ -26,16 +58,81 @@ function closeTopmost(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
-function run(id: ActionId, onHelp: () => void): void {
+function back(): void {
+  const route = parseHash(window.location.hash);
+  if (route.id !== null) go(route.tab);
+}
+
+function run(id: ActionId, handlers: ShortcutHandlers): void {
   const action = actionOf(id);
   if (action.tab !== null) {
-    navigate(action.tab);
+    go(action.tab);
     return;
   }
-  if (id === "focusPrompt") focusPrompt();
-  else if (id === "help") onHelp();
-  else if (id === "toggleSidebar") updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed });
-  else if (id === "close") closeTopmost();
+  switch (id) {
+    case "focusPrompt":
+      focusPrompt();
+      return;
+    case "help":
+      handlers.onHelp();
+      return;
+    case "toggleSidebar":
+      updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed });
+      return;
+    case "close":
+      closeTopmost();
+      return;
+    case "palette":
+    case "palette.cmd":
+      handlers.onPalette();
+      return;
+    case "models":
+      handlers.onModels();
+      return;
+    case "search":
+      focusSearch();
+      return;
+    case "list.next":
+      moveItem(1);
+      return;
+    case "list.prev":
+      moveItem(-1);
+      return;
+    case "list.open":
+      openItem();
+      return;
+    case "page.next":
+      pageStep("Next page");
+      return;
+    case "page.prev":
+      pageStep("Previous page");
+      return;
+    case "back":
+      back();
+      return;
+    default:
+      return;
+  }
+}
+
+export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandlers, "onHelp" | "onModels">): void {
+  switch (command) {
+    case "newQuest":
+      focusPrompt();
+      return;
+    case "models":
+      handlers.onModels();
+      return;
+    case "sidebar":
+      updateSettings({ sidebarCollapsed: !getSettings().sidebarCollapsed });
+      return;
+    case "help":
+      handlers.onHelp();
+      return;
+    case "customise":
+      go("settings");
+      return;
+  }
 }
 
 function captured(target: EventTarget | null): boolean {
@@ -46,31 +143,52 @@ function otherModalOpen(): boolean {
   return document.querySelector("dialog[open]:not([data-shortcut-help])") !== null;
 }
 
-export function useShortcuts(onHelp: () => void, onCloseHelp: () => void): void {
+export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
   const settings = useSettings();
   const state = useRef<MatchState>(IDLE);
+  const timer = useRef<number | null>(null);
+  const [hint, setHint] = useState<Hint[] | null>(null);
   const { shortcutsEnabled, shortcuts } = settings;
+  const { onHelp, onCloseHelp, onPalette, onModels } = handlers;
   useEffect(() => {
     if (!shortcutsEnabled) return undefined;
     const bindings = effectiveBindings(shortcuts);
+    const clear = () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = null;
+      setHint(null);
+    };
     const onKey = (event: KeyboardEvent) => {
       const chord = chordOf(event);
       const target = event.target instanceof HTMLElement ? event.target : null;
       const modalOpen = otherModalOpen();
-      if (captured(event.target) || !shouldHandle({ target, chord, repeat: event.repeat, composing: event.isComposing, modalOpen })) return;
+      const global = isGlobalChord(chord, bindings);
+      if (captured(event.target) || !shouldHandle({ target, chord, repeat: event.repeat, composing: event.isComposing, modalOpen, global }))
+        return;
       if (chord === null) return;
       const result = advance(state.current, chord, bindings, Date.now());
       state.current = result.state;
-      if (result.action === null && !result.pending) return;
+      if (result.action === null && !result.pending) {
+        clear();
+        return;
+      }
       event.preventDefault();
-      if (result.action === null) return;
+      if (result.action === null) {
+        clear();
+        setHint(continuations(result.state.buffer, bindings));
+        timer.current = window.setTimeout(clear, SEQUENCE_TIMEOUT_MS);
+        return;
+      }
+      clear();
       if (closesHelp(result.action)) onCloseHelp();
-      run(result.action, onHelp);
+      run(result.action, { onHelp, onCloseHelp, onPalette, onModels });
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       state.current = IDLE;
+      clear();
     };
-  }, [shortcutsEnabled, shortcuts, onHelp, onCloseHelp]);
+  }, [shortcutsEnabled, shortcuts, onHelp, onCloseHelp, onPalette, onModels]);
+  return hint;
 }

@@ -96,7 +96,7 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
   return (
-    <li className={`${surface} flex flex-col gap-2 p-4`}>
+    <li data-nav-item="" className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{w.watcherId}</span>
         <Badge tone={statusTone[w.status] ?? "neutral"}>{w.status}</Badge>
@@ -122,7 +122,7 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
           <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
             Reset state
           </button>
-          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" data-nav-open="" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             Runs
           </button>
           <button type="button" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>

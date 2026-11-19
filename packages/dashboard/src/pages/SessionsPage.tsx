@@ -64,6 +64,7 @@ export function SessionsPage() {
             <li key={s.sessionId}>
               <button
                 type="button"
+                data-nav-item=""
                 onClick={() => setOpen(s)}
                 className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-l-2 border-transparent px-4 py-3 text-left transition-colors duration-150 hover:border-accent hover:bg-panel-2"
               >

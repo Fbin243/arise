@@ -2,11 +2,13 @@ import { describe, expect, it } from "bun:test";
 import {
   ACTIONS,
   advance,
+  continuations,
   chordOf,
   conflictOf,
   defaultBindings,
   effectiveBindings,
   IDLE,
+  isGlobalChord,
   isTypingTarget,
   isValidChord,
   isValidSequence,
@@ -168,5 +170,20 @@ describe("typing guard", () => {
     expect(shouldHandle({ ...base, composing: true })).toBe(false);
     expect(shouldHandle({ ...base, modalOpen: true })).toBe(false);
     expect(shouldHandle({ ...base, chord: null })).toBe(false);
+  });
+});
+
+describe("global and hint helpers", () => {
+  it("global chords work in inputs", () => {
+    const base = { target: { tagName: "INPUT" }, repeat: false, composing: false, modalOpen: false };
+    expect(shouldHandle({ ...base, chord: "ctrl+k", global: true })).toBe(true);
+    expect(shouldHandle({ ...base, chord: "j" })).toBe(false);
+  });
+  it("lists continuations of a prefix", () => {
+    const labels = continuations(["g"], defaultBindings()).map((c) => c.chord);
+    expect(labels).toContain("q");
+    expect(labels).toContain("o");
+    expect(isGlobalChord("ctrl+k", defaultBindings())).toBe(true);
+    expect(isGlobalChord("j", defaultBindings())).toBe(false);
   });
 });

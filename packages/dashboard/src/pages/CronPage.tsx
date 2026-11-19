@@ -115,7 +115,7 @@ function JobCard({ job }: { job: CronView }) {
   const temp = job.temp !== null;
   const now = Date.now();
   return (
-    <li className={`${surface} flex flex-col gap-2 p-4`}>
+    <li data-nav-item="" className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{job.id}</span>
         <Badge tone="info">{job.action.kind}</Badge>
@@ -144,7 +144,7 @@ function JobCard({ job }: { job: CronView }) {
             </button>
           )}
           {!temp && (
-            <button type="button" className={ghostButton} onClick={() => navigate("cron", job.id)}>
+            <button type="button" data-nav-open="" className={ghostButton} onClick={() => navigate("cron", job.id)}>
               Edit
             </button>
           )}
