@@ -6,13 +6,13 @@ import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { Segmented } from "../components/Page";
-import { RegistryPage } from "../components/RegistryPage";
+import { EditButton, ManagedPage } from "../components/ManagedPage";
 import { matchesQuery } from "../filter";
 import { WebhookTestPanel } from "../components/TestPanels";
 import { parseJson } from "../json";
 import type { Route } from "../router";
 import { formatSchedule } from "../time";
-import { button, field, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
+import { button, field, ghostButton, num, surface, table, tableBox, td, th } from "../ui";
 import { webhooksConfig } from "./registryConfigs";
 
 const config = { ...webhooksConfig, below: (e: Parameters<typeof WebhookTestPanel>[0]["entry"]) => <WebhookTestPanel entry={e} /> };
@@ -120,9 +120,12 @@ function HookCard({ hook }: { hook: WebhookView }) {
         {hook.secretEnv !== null && (
           <Badge tone={hook.secretSet ? "ok" : "warn"}>{hook.secretSet ? `${hook.secretEnv} set` : `${hook.secretEnv} missing`}</Badge>
         )}
-        <button type="button" className={`${ghostButton} ml-auto`} aria-expanded={open} onClick={() => setOpen(!open)}>
-          Deliveries
-        </button>
+        <div className="ml-auto flex gap-2">
+          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+            Deliveries
+          </button>
+          <EditButton config={config} id={hook.id} />
+        </div>
       </div>
       <p className="font-mono text-sm wrap-anywhere text-muted">POST {hook.url ?? hook.route}</p>
       {hook.description !== "" && <p className="text-sm text-muted">{hook.description}</p>}
@@ -171,8 +174,7 @@ function Hooks() {
       hookStates[state](h) && matchesQuery(text, h.id, h.url, h.route, h.description, h.verify, h.deliver.join(" "), h.problems.join(" ")),
   );
   return (
-    <section className="mb-6 flex flex-col gap-3">
-      <h2 className={label}>Routes</h2>
+    <section className="flex flex-col gap-3" aria-label="Webhook routes">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={3} />}
       {items.length > 0 && (
@@ -200,9 +202,8 @@ function Hooks() {
 
 export function WebhooksPage({ route }: { route: Route }) {
   return (
-    <div>
+    <ManagedPage config={config} route={route}>
       <Hooks />
-      <RegistryPage config={config} selected={route.id} />
-    </div>
+    </ManagedPage>
   );
 }
