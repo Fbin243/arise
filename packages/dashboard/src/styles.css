@@ -190,6 +190,16 @@
     outline: 1px solid var(--color-accent);
     outline-offset: -1px;
   }
+  :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled) {
+    cursor: pointer;
+  }
+  :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled):hover {
+    filter: brightness(1.18);
+  }
+  :is(button, [role="button"], summary, [role="tab"], label:has(> input[type="radio"])):not(:disabled):active {
+    filter: brightness(0.88);
+    transform: translateY(1px);
+  }
   [data-nav-item]:focus-visible {
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }

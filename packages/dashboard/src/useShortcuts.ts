@@ -61,6 +61,16 @@ export function focusPrompt(): void {
 }
 
 function closeTopmost(): void {
+  const focused = document.activeElement;
+  if (
+    focused instanceof HTMLInputElement ||
+    focused instanceof HTMLTextAreaElement ||
+    focused instanceof HTMLSelectElement ||
+    (focused instanceof HTMLElement && focused.isContentEditable)
+  ) {
+    focused.blur();
+    return;
+  }
   if (document.querySelector("dialog[data-shortcut-help][open]") !== null) return;
   const closers = document.querySelectorAll<HTMLElement>("[aria-label^='Close ']");
   const last = closers.item(closers.length - 1);
