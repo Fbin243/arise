@@ -34,7 +34,7 @@ export function Segmented<T extends string>({
       {options.map((o) => (
         <label
           key={o}
-          className={`${tab} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${o === value ? tabOn : tabOff}`}
+          className={`${tab} cursor-pointer has-focus-visible:outline-1 has-focus-visible:-outline-offset-1 has-focus-visible:outline-accent ${o === value ? tabOn : tabOff}`}
         >
           <input type="radio" name={name} value={o} checked={o === value} onChange={() => onChange(o)} className="sr-only" />
           {labels?.[o] ?? o}

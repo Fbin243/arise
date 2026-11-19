@@ -40,7 +40,7 @@ export const table = "w-full border-collapse border border-line bg-panel text-md
 export const th = `${label} border-b border-line-2 px-3 py-2 text-left`;
 export const td = "border-b border-line px-3 py-1.75";
 export const tabs = "inline-flex w-fit max-w-full min-w-0 overflow-x-auto border border-edge bg-panel";
-export const tab = `min-h-8.5 shrink-0 cursor-pointer border-r border-edge px-3 py-1 whitespace-nowrap focus-visible:outline-offset-[-3px] last:border-r-0 ${caps} ${motion}`;
+export const tab = `min-h-8.5 shrink-0 cursor-pointer border-r border-edge px-3 py-1 whitespace-nowrap last:border-r-0 ${caps} ${motion}`;
 export const tabOn = "bg-accent/12 text-accent";
 export const tabOff = "text-muted hover:bg-panel-2 hover:text-fg";
 

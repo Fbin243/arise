@@ -6,6 +6,7 @@ import { AccountsPanel } from "./AccountsPanel";
 import { HealthIndicator } from "./components/DoctorPanel";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { scopeLabel } from "./components/RegistryEditor";
+import { enterPage, stepSidebar } from "./listNav";
 import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
@@ -27,47 +28,58 @@ function Mark() {
 
 function Sidebar({ route }: { route: Route }) {
   const active = navTabOf(route.tab);
+  const [inside, setInside] = useState(false);
+  const known = NAV.some((g) => g.items.some((i) => i.tab === active));
   return (
-    <nav
-      aria-label="Main"
-      onKeyDown={(e) => {
-        const links: Element[] = [...e.currentTarget.querySelectorAll("a")];
-        const at = links.indexOf(document.activeElement ?? e.currentTarget);
-        if (at < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        const steps: Record<string, number> = {
-          ArrowDown: at + 1,
-          ArrowRight: at + 1,
-          ArrowUp: at - 1,
-          ArrowLeft: at - 1,
-          Home: 0,
-          End: links.length - 1,
-        };
-        const target = links[steps[e.key] ?? -1];
-        if (!(target instanceof HTMLElement)) return;
-        e.preventDefault();
-        target.focus();
-      }}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
-    >
-      {NAV.map((group) => (
-        <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
-          <div className={`${label} px-3 pb-2 text-3xs text-dim max-md:hidden`}>{group.label}</div>
-          {group.items.map((item) => {
-            const on = item.tab === active;
-            return (
-              <a
-                key={item.tab}
-                href={buildHash(item.tab)}
-                aria-current={on ? "page" : undefined}
-                className={`flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-md whitespace-nowrap no-underline transition-colors duration-150 hover:no-underline max-md:border-b-2 max-md:border-l-0 max-md:px-2.5 ${on ? "border-accent bg-accent/8 font-medium text-accent" : "border-transparent text-muted hover:bg-panel hover:text-fg"}`}
-              >
-                {item.label}
-              </a>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
+    <>
+      <nav
+        aria-label="Main"
+        onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          const horizontal = getComputedStyle(e.currentTarget).flexDirection === "row";
+          const next = horizontal ? "ArrowRight" : "ArrowDown";
+          const prev = horizontal ? "ArrowLeft" : "ArrowUp";
+          if (e.key === next) stepSidebar(1);
+          else if (e.key === prev) stepSidebar(-1);
+          else if (e.key === "Home") stepSidebar("first");
+          else if (e.key === "End") stepSidebar("last");
+          else if (e.key === "Enter" || (!horizontal && e.key === "ArrowRight")) enterPage();
+          else return;
+          e.preventDefault();
+        }}
+        onFocus={() => setInside(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
+        }}
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
+      >
+        {NAV.map((group) => (
+          <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
+            <div className={`${label} px-3 pb-2 text-3xs text-dim max-md:hidden`}>{group.label}</div>
+            {group.items.map((item) => {
+              const on = item.tab === active;
+              const first = !known && group === NAV[0] && item === group.items[0];
+              return (
+                <a
+                  key={item.tab}
+                  tabIndex={on || first ? 0 : -1}
+                  href={buildHash(item.tab)}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-md whitespace-nowrap no-underline transition-colors duration-150 hover:no-underline max-md:border-b-2 max-md:border-l-0 max-md:px-2.5 ${on ? "border-accent bg-accent/8 font-medium text-accent" : "border-transparent text-muted hover:bg-panel hover:text-fg focus-visible:bg-accent/15"}`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      {inside && (
+        <p className="m-0 shrink-0 border-t border-line px-4 py-2 text-xs text-muted max-md:hidden">
+          j/k move · Enter or l open page · Ctrl+B back
+        </p>
+      )}
+    </>
   );
 }
 

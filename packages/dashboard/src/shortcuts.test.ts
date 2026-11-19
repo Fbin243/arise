@@ -111,7 +111,7 @@ describe("sequence matching", () => {
 
   it("expires a pending prefix after the timeout", () => {
     const first = press(IDLE, "g", bindings, 0);
-    const late = press(first.state, "l", bindings, 5000);
+    const late = press(first.state, "z", bindings, 5000);
     expect(late.action).toBeNull();
     expect(late.pending).toBe(false);
   });
@@ -135,7 +135,7 @@ describe("sequence matching", () => {
     expect(press(IDLE, "?", custom, 0).action).toBeNull();
     expect(press(IDLE, "ctrl+l", custom, 0).action).toBe("go.logs");
     const g = press(IDLE, "g", custom, 0);
-    expect(press(g.state, "l", custom, 10).action).toBeNull();
+    expect(press(g.state, "z", custom, 10).action).toBeNull();
   });
 });
 

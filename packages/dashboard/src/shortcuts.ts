@@ -42,7 +42,9 @@ const defs = [
   { id: "back", label: "Back to list", group: "Lists", binding: "u", tab: null },
   { id: "focusPrompt", label: "Focus quest prompt", group: "Interface", binding: "n", tab: null },
   { id: "help", label: "Show keyboard shortcuts", group: "Interface", binding: "?", tab: null },
-  { id: "focusSidebar", label: "Focus sidebar", group: "Interface", binding: "ctrl+b", tab: null },
+  { id: "focusSidebar", label: "Switch between sidebar and page", group: "Interface", binding: "ctrl+b", tab: null },
+  { id: "sidebar.enter", label: "Enter page from sidebar", group: "Interface", binding: "l", tab: null },
+  { id: "sidebar.leave", label: "Back to sidebar", group: "Interface", binding: "h", tab: null },
   { id: "toggleSidebar", label: "Toggle sidebar", group: "Interface", binding: "[", tab: null },
   { id: "close", label: "Close drawer or dialog", group: "Interface", binding: "Escape", tab: null },
 ] as const satisfies readonly ActionDef[];

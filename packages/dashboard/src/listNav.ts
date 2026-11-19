@@ -28,7 +28,58 @@ function isNative(el: HTMLElement): boolean {
   return el instanceof HTMLButtonElement || el instanceof HTMLAnchorElement;
 }
 
+const SIDEBAR = "nav[aria-label='Main']";
+const SIDEBAR_DELAY_MS = 150;
+let sidebarTimer: number | undefined;
+
+function sidebarLinks(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(`${SIDEBAR} a`)].filter(visible);
+}
+
+export function inSidebar(): boolean {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active.closest(SIDEBAR) !== null;
+}
+
+export function stepSidebar(to: number | "first" | "last"): void {
+  const links = sidebarLinks();
+  const active = document.activeElement;
+  const at = active === null ? -1 : (links as Element[]).indexOf(active);
+  const jumps: Record<string, number> = { first: 0, last: links.length - 1 };
+  const index = typeof to === "number" ? stepNav(links.length, at, to) : (jumps[to] ?? 0);
+  const target = links[index];
+  if (target === undefined) return;
+  target.focus();
+  window.clearTimeout(sidebarTimer);
+  const href = target.getAttribute("href");
+  if (href === null || target.getAttribute("aria-current") === "page") return;
+  sidebarTimer = window.setTimeout(() => {
+    window.location.hash = href;
+  }, SIDEBAR_DELAY_MS);
+}
+
+export function enterPage(): void {
+  window.clearTimeout(sidebarTimer);
+  window.setTimeout(() => {
+    const first = items()[0];
+    if (first === undefined) {
+      focusMainNow();
+      return;
+    }
+    if (!isNative(first) && !first.hasAttribute("tabindex")) first.setAttribute("tabindex", "-1");
+    first.focus({ preventScroll: true });
+  }, SIDEBAR_DELAY_MS + 20);
+}
+
+function focusMainNow(): void {
+  document.getElementById("main")?.focus({ preventScroll: true });
+}
+
 export function moveItem(delta: number): void {
+  if (inSidebar()) {
+    stepSidebar(delta);
+    return;
+  }
   const list = items();
   const next = list[stepNav(list.length, currentItem(list), delta)];
   if (next === undefined) return;
@@ -77,6 +128,14 @@ export function moveControl(delta: number): void {
   if (next === undefined) return;
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
+}
+
+export function toggleSidebarFocus(): void {
+  if (inSidebar()) {
+    enterPage();
+    return;
+  }
+  focusSidebar();
 }
 
 export function focusSidebar(): void {
