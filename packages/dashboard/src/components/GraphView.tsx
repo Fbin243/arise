@@ -16,10 +16,14 @@ function nodeOf(target: EventTarget): string | null {
   return target instanceof Element ? (target.closest("[data-node]")?.getAttribute("data-node") ?? null) : null;
 }
 
+const DRAG_SLOP = 4;
+
 interface Drag {
   id: number;
   x: number;
   y: number;
+  sx: number;
+  sy: number;
 }
 
 export function GraphView({ layout, label, render }: Props) {
@@ -80,12 +84,20 @@ export function GraphView({ layout, label, render }: Props) {
         setHot((h) => (h === id ? null : id));
         return;
       }
-      if (!moved.current) setHot(null);
+      setHot(null);
+    };
+    const swallow = (e: MouseEvent) => {
+      if (!moved.current || e.detail === 0) return;
+      moved.current = false;
+      e.stopImmediatePropagation();
+      e.preventDefault();
     };
     el.addEventListener("focusin", focus);
+    el.addEventListener("click", swallow, true);
     el.addEventListener("click", pick);
     return () => {
       el.removeEventListener("focusin", focus);
+      el.removeEventListener("click", swallow, true);
       el.removeEventListener("click", pick);
     };
   }, [nodes, reveal]);
@@ -97,19 +109,23 @@ export function GraphView({ layout, label, render }: Props) {
   };
 
   const onDown = (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || (e.target instanceof Element && e.target.closest("button, a"))) return;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest("a"))) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
     moved.current = false;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setPanning(true);
   };
 
   const onMove = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (d === null || d.id !== e.pointerId) return;
+    if (!moved.current) {
+      if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < DRAG_SLOP) return;
+      moved.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      window.getSelection()?.removeAllRanges();
+      setPanning(true);
+    }
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    if (Math.abs(dx) + Math.abs(dy) > 2) moved.current = true;
     drag.current = { ...d, x: e.clientX, y: e.clientY };
     setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
   };
@@ -127,7 +143,7 @@ export function GraphView({ layout, label, render }: Props) {
       <div
         ref={box as React.RefObject<HTMLDivElement>}
         role="presentation"
-        className={`absolute inset-0 touch-pan-y overflow-hidden ${panning ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`absolute inset-0 touch-pan-y overflow-hidden select-none ${panning ? "cursor-grabbing" : "cursor-grab"}`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
