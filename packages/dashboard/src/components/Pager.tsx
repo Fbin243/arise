@@ -75,8 +75,14 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
         />
         <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
           <li>
-            <button type="button" className={ghostButton} disabled={slice.page <= 1} onClick={() => onPage(slice.page - 1)}>
-              Previous
+            <button
+              type="button"
+              className={pageButton}
+              aria-label="Previous page"
+              disabled={slice.page <= 1}
+              onClick={() => onPage(slice.page - 1)}
+            >
+              <span aria-hidden="true">←</span>
             </button>
           </li>
           {tokens.map((t) =>
@@ -99,8 +105,14 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
             ),
           )}
           <li>
-            <button type="button" className={ghostButton} disabled={slice.page >= slice.pages} onClick={() => onPage(slice.page + 1)}>
-              Next
+            <button
+              type="button"
+              className={pageButton}
+              aria-label="Next page"
+              disabled={slice.page >= slice.pages}
+              onClick={() => onPage(slice.page + 1)}
+            >
+              <span aria-hidden="true">→</span>
             </button>
           </li>
         </ul>
