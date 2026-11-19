@@ -1,13 +1,28 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, type Lane } from "../api";
+import { matchesQuery } from "../filter";
+import { LANES } from "../lanes";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
-import { PageTitle } from "../components/Page";
-import { backdrop, label } from "../ui";
+import { FilterBar } from "../components/FilterBar";
+import { PageTitle, Segmented } from "../components/Page";
+import { backdrop, ghostButton, label } from "../ui";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
+
+type LaneFilter = Lane | "all";
+const LANE_FILTERS: readonly LaneFilter[] = ["all", ...LANES.map((l) => l.id)];
+const LANE_LABELS: Record<LaneFilter, string> = {
+  all: "All",
+  needs_you: "Penalty zone",
+  working: "Hunting",
+  waiting: "Waiting",
+  ready: "Ready",
+  cleared: "Cleared",
+};
 
 function Stat({ name, value, alert = false }: { name: string; value: string; alert?: boolean }) {
   return (
@@ -23,8 +38,13 @@ function Stat({ name, value, alert = false }: { name: string; value: string; ale
 export function QuestsPage({ route }: { route: Route }) {
   const { scope } = useScope();
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
+  const [query, setQuery] = useState("");
+  const [lane, setLane] = useState<LaneFilter>("all");
   const all = quests.data ?? [];
-  const list = scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo);
+  const scoped = scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo);
+  const list = scoped.filter(
+    (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason),
+  );
   const total = list.reduce((s, q) => s + q.costUsd, 0);
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
@@ -42,7 +62,36 @@ export function QuestsPage({ route }: { route: Route }) {
       />
       <NewQuest />
       {quests.error && <ErrorState message={quests.error.message} onRetry={() => void quests.refetch()} />}
-      {quests.data && list.length === 0 && <EmptyState title="No quests yet" />}
+      {scoped.length > 0 && (
+        <FilterBar
+          query={query}
+          onQuery={setQuery}
+          label="Search quests"
+          placeholder="Search title, id, branch, status…"
+          shown={list.length}
+          total={scoped.length}
+        >
+          <Segmented label="Lane" value={lane} options={LANE_FILTERS} labels={LANE_LABELS} onChange={setLane} />
+        </FilterBar>
+      )}
+      {quests.data && scoped.length === 0 && <EmptyState title="No quests yet" />}
+      {scoped.length > 0 && list.length === 0 && (
+        <EmptyState
+          title="No matching quests"
+          action={
+            <button
+              type="button"
+              className={ghostButton}
+              onClick={() => {
+                setQuery("");
+                setLane("all");
+              }}
+            >
+              Clear filters
+            </button>
+          }
+        />
+      )}
       <Board quests={list} onOpen={(id) => navigate("quests", id)} open={route.id} />
       {route.id && (
         <>

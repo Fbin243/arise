@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
+import { FilterBar } from "../components/FilterBar";
 import { PageTitle } from "../components/Page";
+import { matchesQuery } from "../filter";
 import { useToast } from "../components/Toast";
 import { dangerButton, field, fieldLabel, primaryButton, surface, sysWindow } from "../ui";
 
@@ -18,6 +20,7 @@ export function KeysPage() {
   const toast = useToast();
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
+  const [text, setText] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const query = useQuery({ queryKey: ["keys"], queryFn: api.keys });
@@ -43,6 +46,7 @@ export function KeysPage() {
       toast.push("error", problemsOf(err).join("; "));
     },
   });
+  const keys = (query.data ?? []).filter((k) => matchesQuery(text, k.name));
   const valid = validKeyName(name.trim()) && value !== "" && !value.includes("\n");
   return (
     <div className="flex flex-col gap-5">
@@ -83,8 +87,19 @@ export function KeysPage() {
       {query.isPending && <Skeleton rows={3} />}
       {query.data?.length === 0 && <EmptyState title="No keys stored" />}
       {query.data && query.data.length > 0 && (
+        <FilterBar
+          query={text}
+          onQuery={setText}
+          label="Search keys"
+          placeholder="Search key names…"
+          shown={keys.length}
+          total={query.data.length}
+        />
+      )}
+      {query.data && query.data.length > 0 && keys.length === 0 && <EmptyState title="No matching keys" />}
+      {keys.length > 0 && (
         <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
-          {query.data.map((k) => (
+          {keys.map((k) => (
             <li key={k.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
               <span className="min-w-0 flex-1 font-mono font-semibold wrap-anywhere max-sm:basis-full">{k.name}</span>
               <span className="font-mono text-sm text-muted">{k.redacted}</span>

@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { LogEntry, LogLevel } from "../apiTypes";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { FilterBar } from "../components/FilterBar";
 import { PageTitle, Segmented } from "../components/Page";
+import { matchesQuery } from "../filter";
 import { asString, isRecord } from "../json";
 import { formatTime } from "../time";
 import { terminal } from "../ui";
@@ -65,7 +67,9 @@ export function LogsPage() {
   const [level, setLevel] = useState<LogLevel>("info");
   const [live, setLive] = useState(true);
   const query = useQuery({ queryKey: ["logs", level], queryFn: () => api.logs(level, 300), refetchOnWindowFocus: false });
-  const entries = useTail(level, live, query.data?.entries);
+  const tail = useTail(level, live, query.data?.entries);
+  const [text, setText] = useState("");
+  const entries = tail.filter((e) => matchesQuery(text, e.msg, JSON.stringify(e.fields)));
   const end = useRef<HTMLDivElement>(null);
   const count = entries.length;
   useEffect(() => {
@@ -90,7 +94,18 @@ export function LogsPage() {
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={6} />}
-      {query.data && entries.length === 0 && <EmptyState title="No log entries" />}
+      {tail.length > 0 && (
+        <FilterBar
+          query={text}
+          onQuery={setText}
+          label="Search logs"
+          placeholder="Search message or fields…"
+          shown={entries.length}
+          total={tail.length}
+        />
+      )}
+      {query.data && tail.length === 0 && <EmptyState title="No log entries" />}
+      {tail.length > 0 && entries.length === 0 && <EmptyState title="No matching log entries" />}
       {entries.length > 0 && (
         <div className={`${terminal} max-h-[calc(100dvh-16rem)] min-h-80 px-3 py-2.5`} role="log" aria-live="off">
           {entries.map((e, i) => (

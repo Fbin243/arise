@@ -1,8 +1,20 @@
 import { useState, type ReactNode } from "react";
 import type { EntryView } from "../apiTypes";
 import { field, primaryButton } from "../ui";
+import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
+import { Segmented } from "./Page";
+
+type EntryFilter = "all" | "enabled" | "disabled" | "problems";
+const ENTRY_FILTERS: readonly EntryFilter[] = ["all", "enabled", "disabled", "problems"];
+const ENTRY_LABELS: Record<EntryFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled", problems: "Problems" };
+const entryStates: Record<EntryFilter, (e: EntryView) => boolean> = {
+  all: () => true,
+  enabled: (e) => e.enabled,
+  disabled: (e) => !e.enabled,
+  problems: (e) => e.problems.length > 0,
+};
 
 interface Props {
   title: string;
@@ -18,23 +30,37 @@ interface Props {
 
 export function RegistryList({ title, noun, items, loading, selected, describe, mark, onSelect, onNew }: Props) {
   const [query, setQuery] = useState("");
-  const shown = (items ?? []).filter((e) => e.id.toLowerCase().includes(query.toLowerCase()));
+  const [state, setState] = useState<EntryFilter>("all");
+  const all = items ?? [];
+  const shown = all.filter((e) => entryStates[state](e) && matchesQuery(query, e.id, describe?.(e), e.source));
+  const unfiltered = query.trim() === "" && state === "all";
   return (
     <section className="flex min-h-0 flex-col gap-3" aria-label={`${title} list`}>
       <div className="flex gap-2">
         <input
+          type="search"
           className={`${field} min-w-0 flex-1`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Filter ${noun}s`}
-          aria-label={`Filter ${noun}s`}
+          placeholder={`Search ${noun}s`}
+          aria-label={`Search ${noun}s`}
+          autoComplete="off"
+          spellCheck={false}
         />
         <button type="button" className={`${primaryButton} shrink-0`} onClick={onNew}>
           New {noun}
         </button>
       </div>
+      {all.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented label={`${title} state`} value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
+          <span role="status" className="font-mono text-xs text-muted">
+            {unfiltered ? `${String(all.length)} total` : `${String(shown.length)} of ${String(all.length)}`}
+          </span>
+        </div>
+      )}
       {loading && <Skeleton />}
-      {!loading && shown.length === 0 && <EmptyState title={query === "" ? `No ${noun}s yet` : "No matches"} />}
+      {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
       {shown.length > 0 && (
         <ul className="m-0 flex list-none flex-col border-t border-line p-0">
           {shown.map((e) => {

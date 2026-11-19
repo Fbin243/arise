@@ -7,7 +7,9 @@ import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { useToast } from "../components/Toast";
 import { RegistryDetail } from "../components/RegistryPage";
 import { RegistryEditor } from "../components/RegistryEditor";
-import { PageTitle } from "../components/Page";
+import { FilterBar } from "../components/FilterBar";
+import { PageTitle, Segmented } from "../components/Page";
+import { matchesQuery } from "../filter";
 import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
 import { formatSchedule } from "../time";
@@ -178,16 +180,53 @@ function JobCard({ job }: { job: CronView }) {
   );
 }
 
+type JobFilter = "all" | "enabled" | "paused" | "templates" | "problems";
+const JOB_FILTERS: readonly JobFilter[] = ["all", "enabled", "paused", "templates", "problems"];
+const JOB_LABELS: Record<JobFilter, string> = {
+  all: "All",
+  enabled: "Enabled",
+  paused: "Paused",
+  templates: "Watch templates",
+  problems: "Problems",
+};
+const jobStates: Record<JobFilter, (j: CronView) => boolean> = {
+  all: () => true,
+  enabled: (j) => j.enabled,
+  paused: (j) => !j.enabled,
+  templates: (j) => j.template,
+  problems: (j) => j.problems.length > 0,
+};
+
 function Jobs() {
   const query = useQuery({ queryKey: ["cron"], queryFn: api.cron, refetchInterval: 15000 });
+  const [text, setText] = useState("");
+  const [state, setState] = useState<JobFilter>("all");
   const items = query.data?.items ?? [];
+  const shown = items.filter(
+    (j) =>
+      jobStates[state](j) &&
+      matchesQuery(text, j.id, j.action.kind, actionLabel(j), j.schedule, j.repoName, j.deliver.join(" "), j.problems.join(" ")),
+  );
   return (
     <div className="flex flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={3} />}
+      {items.length > 0 && (
+        <FilterBar
+          query={text}
+          onQuery={setText}
+          label="Search jobs"
+          placeholder="Search id, action, schedule, repo…"
+          shown={shown.length}
+          total={items.length}
+        >
+          <Segmented label="Job state" value={state} options={JOB_FILTERS} labels={JOB_LABELS} onChange={setState} />
+        </FilterBar>
+      )}
       {query.data && items.length === 0 && <EmptyState title="No cron jobs" hint="Create one with New job." />}
+      {items.length > 0 && shown.length === 0 && <EmptyState title="No matching jobs" hint="Change the search or the state filter." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {items.map((j) => (
+        {shown.map((j) => (
           <JobCard key={j.key} job={j} />
         ))}
       </ul>

@@ -4,7 +4,10 @@ import { api, problemsOf } from "../api";
 import type { DeliveryView, WebhookView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
+import { FilterBar } from "../components/FilterBar";
+import { Segmented } from "../components/Page";
 import { RegistryPage } from "../components/RegistryPage";
+import { matchesQuery } from "../filter";
 import { WebhookTestPanel } from "../components/TestPanels";
 import { parseJson } from "../json";
 import type { Route } from "../router";
@@ -148,17 +151,46 @@ function HookCard({ hook }: { hook: WebhookView }) {
   );
 }
 
+type HookFilter = "all" | "enabled" | "disabled" | "problems";
+const HOOK_FILTERS: readonly HookFilter[] = ["all", "enabled", "disabled", "problems"];
+const HOOK_LABELS: Record<HookFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled", problems: "Problems" };
+const hookStates: Record<HookFilter, (h: WebhookView) => boolean> = {
+  all: () => true,
+  enabled: (h) => h.enabled,
+  disabled: (h) => !h.enabled,
+  problems: (h) => h.problems.length > 0,
+};
+
 function Hooks() {
   const query = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks, refetchInterval: 15000 });
+  const [text, setText] = useState("");
+  const [state, setState] = useState<HookFilter>("all");
   const items = query.data?.items ?? [];
+  const shown = items.filter(
+    (h) =>
+      hookStates[state](h) && matchesQuery(text, h.id, h.url, h.route, h.description, h.verify, h.deliver.join(" "), h.problems.join(" ")),
+  );
   return (
-    <section className="mb-6">
-      <h2 className={`${label} mb-2.5`}>Routes</h2>
+    <section className="mb-6 flex flex-col gap-3">
+      <h2 className={label}>Routes</h2>
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={3} />}
+      {items.length > 0 && (
+        <FilterBar
+          query={text}
+          onQuery={setText}
+          label="Search routes"
+          placeholder="Search id, URL, description…"
+          shown={shown.length}
+          total={items.length}
+        >
+          <Segmented label="Route state" value={state} options={HOOK_FILTERS} labels={HOOK_LABELS} onChange={setState} />
+        </FilterBar>
+      )}
       {query.data && items.length === 0 && <EmptyState title="No webhooks" />}
+      {items.length > 0 && shown.length === 0 && <EmptyState title="No matching routes" hint="Change the search or the state filter." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {items.map((h) => (
+        {shown.map((h) => (
           <HookCard key={h.id} hook={h} />
         ))}
       </ul>
