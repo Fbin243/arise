@@ -90,8 +90,8 @@ function closeTopmost(): void {
 
 function back(): void {
   const route = parseHash(window.location.hash);
-  if (route.id !== null && !onListItem() && focusItemById(route.id)) return;
   if (backTarget()) return;
+  if (route.id !== null && !onListItem() && focusItemById(route.id)) return;
   if (route.id !== null && !onListItem()) navigate(route.tab);
   else focusSidebar();
 }

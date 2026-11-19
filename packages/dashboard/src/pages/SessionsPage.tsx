@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Pager, usePaging } from "../components/Pager";
 import { formatDuration, timeAgo } from "../lanes";
 import { useScope } from "../scope";
+import { useDrawerFocus } from "../useDrawerFocus";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import { backdrop, field, panel, panelHeader, panelTitle, surface } from "../ui";
 import { CloseButton, PageTitle } from "../components/Page";
@@ -42,6 +43,7 @@ export function SessionsPage() {
   const { scope } = useScope();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<SessionView | null>(null);
+  useDrawerFocus(open !== null);
   const query = useQuery({ queryKey: ["sessions", q, scope.repo], queryFn: () => api.sessions(q, scope.repo) });
   const now = Date.now();
   const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`);

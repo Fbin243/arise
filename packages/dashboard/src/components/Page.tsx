@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
 
 export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className={iconButton} onClick={onClick} aria-label={label}>
+    <button type="button" data-back="" className={iconButton} onClick={onClick} aria-label={label}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
         <path d="M1 1 L11 11 M11 1 L1 11" stroke="currentColor" strokeWidth="1.5" />
       </svg>

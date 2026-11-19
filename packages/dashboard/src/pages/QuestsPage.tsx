@@ -5,6 +5,7 @@ import { matchesQuery } from "../filter";
 import { LANES } from "../lanes";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
+import { useDrawerFocus } from "../useDrawerFocus";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageTitle } from "../components/Page";
@@ -37,6 +38,7 @@ function Stat({ name, value, alert = false }: { name: string; value: string; ale
 }
 
 export function QuestsPage({ route }: { route: Route }) {
+  useDrawerFocus(route.id !== null);
   const { scope } = useScope();
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
   const [query, setQuery] = useState("");

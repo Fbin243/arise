@@ -138,8 +138,17 @@ export function restoreItem(tab: string, tries = RESTORE_TRIES): void {
   const list = items();
   const target = list.find((el) => el.getAttribute("data-nav-item") === wanted);
   if (target === undefined) {
-    if (tries > 0) window.setTimeout(() => restoreItem(tab, tries - 1), RESTORE_DELAY_MS);
-    else focusMain();
+    if (tries > 0) {
+      window.setTimeout(() => restoreItem(tab, tries - 1), RESTORE_DELAY_MS);
+      return;
+    }
+    const first = list[0];
+    if (first === undefined) {
+      focusMain();
+      return;
+    }
+    if (!isNative(first) && !first.hasAttribute("tabindex")) first.setAttribute("tabindex", "-1");
+    first.focus({ preventScroll: true });
     return;
   }
   if (!isNative(target) && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
