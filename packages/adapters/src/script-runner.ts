@@ -69,6 +69,12 @@ export function createScriptRunner(): ScriptPort {
         proc.kill("SIGTERM");
         setTimeout(() => proc.kill("SIGKILL"), KILL_GRACE_MS).unref();
       }, a.timeoutSec * 1000);
+      const abort = (): void => {
+        proc.kill("SIGTERM");
+        setTimeout(() => proc.kill("SIGKILL"), KILL_GRACE_MS).unref();
+      };
+      if (a.signal?.aborted === true) abort();
+      a.signal?.addEventListener("abort", abort, { once: true });
       const out = collect(proc.stdout, max);
       const err = collect(proc.stderr, max);
       const sent = (async () => {
@@ -78,6 +84,7 @@ export function createScriptRunner(): ScriptPort {
       const code = await proc.exited;
       await sent;
       clearTimeout(timer);
+      a.signal?.removeEventListener("abort", abort);
       await Promise.race([Promise.all([out.done, err.done]), new Promise((r) => setTimeout(r, DRAIN_GRACE_MS))]);
       return {
         exitCode: timedOut ? null : code,

@@ -58,9 +58,10 @@
   --color-panel-2: #0f1722;
   --color-line: #172433;
   --color-line-2: #24384d;
+  --color-edge: #53708a;
   --color-fg: #dbe7f2;
   --color-muted: #8499ad;
-  --color-dim: #5d7184;
+  --color-dim: #7289a0;
   --color-code: #a9bccd;
   --color-accent: #5cc8f5;
   --color-accent-hi: #8fdcfb;
@@ -77,8 +78,8 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-*: initial;
-  --text-3xs: 0.65625rem;
-  --text-2xs: 0.71875rem;
+  --text-3xs: 0.75rem;
+  --text-2xs: 0.75rem;
   --text-xs: 0.75rem;
   --text-sm: 0.78125rem;
   --text-md: 0.8125rem;
@@ -186,7 +187,7 @@
     text-decoration: underline;
   }
   :focus-visible {
-    outline: 1px solid var(--color-accent);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
   code,
@@ -203,9 +204,10 @@
     --color-panel-2: #0f1722;
     --color-line: #172433;
     --color-line-2: #24384d;
+    --color-edge: #53708a;
     --color-fg: #dbe7f2;
     --color-muted: #8499ad;
-    --color-dim: #5d7184;
+    --color-dim: #7289a0;
     --color-code: #a9bccd;
     --color-accent: #5cc8f5;
     --color-accent-hi: #8fdcfb;
@@ -222,9 +224,10 @@
     --color-panel-2: #151025;
     --color-line: #231a38;
     --color-line-2: #382a58;
+    --color-edge: #6c609e;
     --color-fg: #e4dcf5;
     --color-muted: #9a8cb8;
-    --color-dim: #7266a0;
+    --color-dim: #8c80b8;
     --color-code: #c1b5dc;
     --color-accent: #9b6dff;
     --color-accent-hi: #b99aff;
@@ -241,9 +244,10 @@
     --color-panel-2: #1c150d;
     --color-line: #2c2114;
     --color-line-2: #46341c;
+    --color-edge: #80704f;
     --color-fg: #f1e6d6;
     --color-muted: #b09a7d;
-    --color-dim: #86745c;
+    --color-dim: #9a8868;
     --color-code: #d1bfa3;
     --color-accent: #f5a524;
     --color-accent-hi: #ffc062;
@@ -260,9 +264,10 @@
     --color-panel-2: #0f201a;
     --color-line: #17302a;
     --color-line-2: #24493f;
+    --color-edge: #55806f;
     --color-fg: #d8efe6;
     --color-muted: #86ab9c;
-    --color-dim: #5f8274;
+    --color-dim: #76998a;
     --color-code: #a8cbbd;
     --color-accent: #34d399;
     --color-accent-hi: #6ee7b7;
@@ -279,6 +284,7 @@
     --color-panel-2: #e9edf2;
     --color-line: #c9d2dc;
     --color-line-2: #8a99a9;
+    --color-edge: #76879a;
     --color-fg: #0b1620;
     --color-muted: #3e5062;
     --color-dim: #55687a;

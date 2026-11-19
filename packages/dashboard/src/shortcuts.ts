@@ -21,7 +21,6 @@ const defs = [
   { id: "go.cron", label: "Go to Cron", group: "Navigate", binding: "g j", tab: "cron" },
   { id: "go.webhooks", label: "Go to Webhooks", group: "Navigate", binding: "g w", tab: "webhooks" },
   { id: "go.notifiers", label: "Go to Notifiers", group: "Navigate", binding: "g n", tab: "notifiers" },
-  { id: "go.watchers", label: "Go to Watchers", group: "Navigate", binding: "g h", tab: "watchers" },
   { id: "go.sessions", label: "Go to Sessions", group: "Navigate", binding: "g e", tab: "sessions" },
   { id: "go.analytics", label: "Go to Analytics", group: "Navigate", binding: "g a", tab: "analytics" },
   { id: "go.logs", label: "Go to Logs", group: "Navigate", binding: "g l", tab: "logs" },

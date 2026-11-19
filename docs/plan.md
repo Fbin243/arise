@@ -22,22 +22,22 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 
 ## Vocabulary
 
-| Term             | Meaning                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Quest            | one unit of work run through a pipeline                                                                                         |
-| Pipeline         | named DAG of steps                                                                                                              |
-| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`) |
-| Bot              | an agent definition: role, model, prompt, access, defaults                                                                      |
-| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                             |
-| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world               |
-| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                      |
-| Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                  |
-| Watcher          | `watchers/<id>.yaml`: a script monitor with parameters; instances run in the background or on demand (TTL, quest or session)    |
-| Probe            | built-in code that inspects something once and returns events; run by `wait.poll` (GitHub PR status). Internal                  |
-| Webhook          | inbound route `POST /hooks/<id>` with signature, filters, transform script, actions and delivery                                |
-| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier           |
-| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                         |
-| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                              |
+| Term             | Meaning                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quest            | one unit of work run through a pipeline                                                                                                     |
+| Pipeline         | named DAG of steps                                                                                                                          |
+| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`)             |
+| Bot              | an agent definition: role, model, prompt, access, defaults                                                                                  |
+| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                                         |
+| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world                           |
+| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                                  |
+| Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                              |
+| Watch template   | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`: a script monitor; instances run in the background or on demand (TTL, quest or session) |
+| Probe            | built-in code that inspects something once and returns events; run by `wait.poll` (GitHub PR status). Internal                              |
+| Webhook          | inbound route `POST /hooks/<id>` with signature, filters, transform script, actions and delivery                                            |
+| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier                       |
+| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                                     |
+| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                          |
 
 "Trigger", "plugin" and user "extension" no longer exist. The v2 per-step `watchers:` key is still rejected; the message points at quest-bound watches (`arise watch add --quest`) and `wait.until` / `wait.poll`. Watchers came back as standalone script monitors (below), not as a pipeline step key.
 
@@ -66,7 +66,7 @@ Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `co
 
 One runner for every surface (`packages/core/src/script/protocol.ts`, full spec in `docs/scripts.md`). arise writes `{ "protocol": 1, "kind": "step|cron|webhook|notify", ...surface fields }` to stdin and sets `ARISE_PROTOCOL`, `ARISE_KIND`, `ARISE_HOME` plus the YAML `env:` (values may reference Keys as `${KEY}`). Stdout that is empty or exactly `[SILENT]` means nothing; a JSON object is a structured result; anything else is plain text. A non-zero exit or a timeout is a failure whose detail is the stderr tail. Relative script paths resolve against `<layer>/scripts/` of the YAML's layer, then `~/.arise/scripts/`.
 
-Surfaces: watcher `watchers/<id>.yaml` (kind `watch`), step `kind: script` (outcomes `success|fail|changes|wait`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and notifiers (`notifiers/<id>.yaml`).
+Surfaces: watch template `cron/<id>.yaml` (kind `watch` for its instances), step `kind: script` (outcomes `success|fail|changes|wait`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and notifiers (`notifiers/<id>.yaml`).
 
 ### Pipeline model
 
@@ -99,11 +99,11 @@ steps:
 
 `cron/<id>.yaml`: `schedule`, `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, `deliver` and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (bot, prompt, skills, model pin, workdir) or `script` (run, args, env, timeoutSec). Schedule forms: cron expression, `every 30m|2h|1d`, `in 30m` (one run counted from creation or last edit of the schedule), ISO timestamp (one run) and `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`, `hourly`. `enabled` toggles scheduled running only; "run now" always works. State lives in `cron_state` (next run, script state), history in `cron_runs` (`trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`). An overlapping trigger under `concurrency: skip` is `skipped`; missed runs are replayed once only with `catchUp`. `deliver` targets: `local` (`~/.arise/cron/output/<job>/<ts>.md`), `telegram` and notifier ids. Temporary quest jobs (`quest:<quest>:<step>`) poll waiting steps (a built-in probe, or a re-run of a waiting script step) and have no toggle.
 
-### Watchers
+### Watch templates and instances
 
 A watcher or cron script may also return `start: [{ pipeline, repo, prompt, facts, dedupeKey }]`; the server starts those quests (registering a known-path git checkout first) and skips a `dedupeKey` it has already started (event `quest.start`).
 
-`watchers/<id>.yaml` (layers defaults, built-ins, `~/.arise`, `<project>/.arise` like every registry): `run`, `args` (`{{param}}` placeholders), `env`, `timeoutSec`, `params: [{ name, description, required, default }]`, `every` (min 5s), `ttlMin`, `deliver`, `background: [{ params, every? }]` and `enabled`. The definition is only a recipe; work is done by **instances** in `watch_instances` (with `watch_runs` history and CDC rows): `origin` `background` (reconciled from the YAML at startup and after each registry change, keyed by watcher plus parameters, never expire, `rm` pauses them), `agent` or `user` (on demand: parameters, TTL, optional `quest_id` or `session_id`). `WatchService` (core) ticks every 5 s, runs due active instances one at a time each, expires them at the TTL, stops quest-bound ones when the quest completes or stops, honours `done: true` from the script and marks an on-demand instance `failed` after five consecutive failed runs (background instances keep retrying and keep `last_error`). The server executes the script through the shared protocol (`kind: watch`), emits `custom.*` events on the bus and routes `notify`: the `deliver` targets (unbound only by default), a `watch` timeline event plus `quest.steer` for a quest-bound instance (the existing nudge path: `react` on `quest.steer`), and a prompt sent through `RuntimePort.send` into the bound OpenCode session for a session-bound one (an OpenCode session using skills registers `arise watch add --here` and the events come back into that same session). Agents hear about watchers through a generated `## Watchers` system section and the `arise_watch_*` MCP tools. Details and the CLI are in `docs/scripts.md`; the HTTP routes are `/api/watchers` (registry) and `/api/watches`.
+`cron/<id>.yaml` with a script `action` plus `params: [{ name, description, required, default }]`, `ttlMin` and `instances: [{ params, every? }]` (the cadence is `schedule: every <duration>`, min 5s; legacy `watchers/<id>.yaml` is still read and converted). A job with any of these is a template that the cron scheduler never runs itself. The definition is only a recipe; work is done by **instances** in `watch_instances` (history in `cron_runs` under `watch:<instanceId>`): `origin` `background` (reconciled from `instances` at startup and after each registry change, keyed by watcher plus parameters, never expire, `rm` pauses them), `agent` or `user` (on demand: parameters, TTL, optional `quest_id` or `session_id`). `WatchService` (core) ticks every 5 s, runs due active instances one at a time each, expires them at the TTL, stops quest-bound ones when the quest completes or stops, honours `done: true` from the script and marks an on-demand instance `failed` after five consecutive failed runs (background instances keep retrying and keep `last_error`). The server executes the script through the shared protocol (`kind: watch`), emits `custom.*` events on the bus and routes `notify`: the `deliver` targets (unbound only by default), a `watch` timeline event plus `quest.steer` for a quest-bound instance (the existing nudge path: `react` on `quest.steer`), and a prompt sent through `RuntimePort.send` into the bound OpenCode session for a session-bound one (an OpenCode session using skills registers `arise watch add --here` and the events come back into that same session). Agents hear about watchers through a generated `## Watchers` system section and the `arise_watch_*` MCP tools. Details and the CLI are in `docs/scripts.md`; the HTTP routes are `/api/watchers` (startable templates) and `/api/watches`.
 
 ### Webhooks
 
@@ -135,10 +135,15 @@ Migrations stay append-only. The generic migration adds `quest_facts`, `events`,
 
 ## Dashboard
 
-Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers, Watchers (Work); Bots, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Notifiers lists the last delivery result of each notifier script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Watchers tab lists instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled definition (parameters, TTL, interval, optional quest or OpenCode session) and the definition editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` notifiers, `g h` watchers.
+Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers (Work); Bots, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs (watch templates marked, without Run now) with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Notifiers lists the last delivery result of each notifier script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Cron tab also lists watch instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled template (parameters, TTL, interval, optional quest or OpenCode session); templates are edited in the cron editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` notifiers.
+
+## Recovery
+
+A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin` and `idleMin` guards (aborting the agent session or killing the script, `on.timeout` loop rule), the quest `maxMinutes` enforced while a step runs, a generic error classifier with backoff retries and quota pauses (`fallbackModels`, scripts answer `retry` or exit 75), resume from the stored step checkpoint after a daemon restart, retry/skip/goto/edit-facts/interrupt controls, `maxWaitMin` and `remindMin`, watcher health events, a five-minute watchdog and `arise doctor`. It lives in `packages/core/src/recovery` plus the engine hooks in `pipeline.ts`, `engine/settle.ts` and `dispatcher.ts`; the server adds `watchdog.ts`, `doctor.ts` and the control routes.
 
 ## Behaviour changes versus v3
 
+- Retry (`arise retry`, Re-arise) continues from the step that failed instead of restarting the pipeline (`--from-start` restarts); a daemon restart resumes an interrupted step instead of blocking the quest.
 - User extensions are gone. `~/.arise/extensions/<id>/index.ts` and `<project>/.arise/extensions/` are not loaded; `examples/extensions/` is deleted; `arise extension` became `arise integration` (list, enable, disable); `GET /api/extensions` became `GET /api/integrations`; the Extensions tab became Integrations. The built-ins moved from `extensions/` to `packages/builtins`, and the config section `extensions.<id>` is now `integrations.<id>` (the old name is still read).
 - Cron `action: probe` is removed (probes are internal to the built-ins). Use `kind: script`.
 - Webhook deliveries answer `202 accepted` and finish in the background instead of answering `200 events n, actions n`; `POST /api/webhooks/:id/test` stays synchronous.
@@ -156,7 +161,7 @@ Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers, Watchers (Work); Bots, Skill
 ## Deferred
 
 - A private company integration (explicitly out of scope).
-- Sub-pipelines, per-step `retry`/`timeoutMin`, `when`, `gate`, `budget`.
+- Sub-pipelines, `when`, `gate`, `budget`.
 - Sandboxing, per-script permissions or resource limits beyond the timeout and the output cap.
 - Per-event kind filters for script steps that re-run on every bus event while waiting (they re-run on each poll tick and on any event; keep scripts idempotent).
 

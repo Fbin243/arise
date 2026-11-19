@@ -9,7 +9,7 @@ export interface DagNodeInput {
 export interface DagEdgeInput {
   from: string;
   to: string;
-  kind: "needs" | "fail" | "changes";
+  kind: "needs" | "fail" | "changes" | "timeout";
 }
 
 export interface DagNode extends DagNodeInput {
@@ -63,6 +63,12 @@ function forwardPath(from: DagNode, to: DagNode): string {
 }
 
 function backPath(from: DagNode, to: DagNode, depth: number): string {
+  if (from.id === to.id) {
+    const sx = from.x + NODE_W / 2;
+    const sy = from.y + NODE_H;
+    const drop = 26 + depth * 10;
+    return `M ${sx - 14} ${sy} C ${sx - 40} ${sy + drop}, ${sx + 40} ${sy + drop}, ${sx + 14} ${sy}`;
+  }
   const x1 = from.x + NODE_W / 2;
   const y1 = from.y + NODE_H;
   const x2 = to.x + NODE_W / 2;

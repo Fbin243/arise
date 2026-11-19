@@ -14,6 +14,9 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { FileLog } from "./logger.js";
 import { HttpError } from "./registry-store.js";
 import { mountOps } from "./routes-ops.js";
+import { mountRecovery } from "./routes-recovery.js";
+import type { DoctorContext } from "./doctor.js";
+import type { Watchdog } from "./watchdog.js";
 import { mountRegistries } from "./routes-registry.js";
 import { mountScripts } from "./routes-scripts.js";
 import { mountWatches } from "./routes-watch.js";
@@ -42,6 +45,8 @@ export interface HttpDeps {
   onRepoAdded?: (path: string) => Promise<void>;
   log?: FileLog;
   onRegistryChange?: () => void;
+  watchdog?: Watchdog;
+  doctor?: DoctorContext;
 }
 
 function mountEvents(api: Hono, d: HttpDeps): void {
@@ -190,8 +195,8 @@ export function createApp(d: HttpDeps): Hono {
     await d.engine.stop(c.req.param("id"));
     return c.json({ ok: true });
   });
-  api.post("/quests/:id/retry", (c) => {
-    d.engine.reArise(c.req.param("id"));
+  api.post("/quests/:id/retry", async (c) => {
+    d.engine.reArise(c.req.param("id"), { fromStart: (await readBody(c)).fromStart === true });
     return c.json({ ok: true });
   });
   api.post("/quests/:id/steer", async (c) => {
@@ -219,6 +224,11 @@ export function createApp(d: HttpDeps): Hono {
     onChange: d.onRegistryChange,
   });
   mountRegistries(api, { engine: d.engine, onChange: d.onRegistryChange });
+  mountRecovery(api, {
+    engine: d.engine,
+    doctor: d.doctor ?? { stopFile: d.stopFile, startedAt: Date.now(), exists: existsSync },
+    ...(d.watchdog === undefined ? {} : { watchdog: d.watchdog }),
+  });
   mountScripts(api, d.engine);
   mountWatches(api, d.engine);
   mountOps(api, { engine: d.engine, log: d.log, onChange: d.onRegistryChange });

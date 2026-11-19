@@ -1,9 +1,29 @@
 import { useEffect, useState } from "react";
 import { prOf, type Quest } from "../api";
+import type { StepStatus } from "../apiTypes";
+import { progressStates, type StepTone } from "../progress";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
 import { cardEdge, chip, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
-export function Stepper({ stage }: { stage: string }) {
+const progressTone: Record<StepTone, string> = {
+  ok: "bg-ok",
+  bad: "bg-bad",
+  warn: "bg-warn",
+  accent: "animate-pulse bg-accent",
+  idle: "bg-line-2",
+};
+
+export function Stepper({ stage, progress }: { stage: string; progress?: { id: string; status: StepStatus }[] | undefined }) {
+  if (progress !== undefined && progress.length > 0) {
+    const tones = progressStates(progress);
+    return (
+      <div className="my-2 flex gap-0.75" role="img" aria-label={`Pipeline progress, ${stage}`}>
+        {progress.map((st, i) => (
+          <span key={st.id} className={`h-1 flex-1 ${progressTone[tones[i] ?? "idle"]}`} title={`${st.id}: ${st.status}`} />
+        ))}
+      </div>
+    );
+  }
   const at = stageIndex(stage);
   const current = STAGES[at]?.label;
   return (
@@ -46,7 +66,7 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
           {q.branch}
         </div>
       )}
-      <Stepper stage={q.stage} />
+      <Stepper stage={q.stage} progress={q.progress} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className={pill(q.status)}>{statusLabel(q.status)}</span>
         {pr && <span className={chip}>PR #{pr.number}</span>}

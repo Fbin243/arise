@@ -48,6 +48,8 @@ export interface AgentRunArgs {
   sessionId?: string;
   step?: string;
   binding: AgentBinding;
+  onSession?: (sessionId: string) => void;
+  fallback?: boolean;
 }
 
 export interface AgentRunResult {
@@ -71,6 +73,8 @@ export interface RuntimePort {
   runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
   abort(sessionId: string): Promise<void>;
   send?(sessionId: string, text: string): Promise<void>;
+  activityAt?(sessionId: string): number | undefined;
+  ping?(): Promise<void>;
 }
 
 export type TranscriptEntry =

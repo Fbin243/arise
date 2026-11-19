@@ -12,7 +12,7 @@ export async function setupAccounts(
   const accounts = createAccountsHost(await createOpenCodeAccounts(), overrides, agents);
   const wrapped: OpenCodeRuntime = {
     ...runtime,
-    runAgent: (a) => runtime.runAgent({ ...a, model: overrides.get(a.agent) ?? a.model }),
+    runAgent: (a) => runtime.runAgent({ ...a, model: a.fallback === true ? a.model : (overrides.get(a.agent) ?? a.model) }),
   };
   return { accounts, runtime: wrapped };
 }

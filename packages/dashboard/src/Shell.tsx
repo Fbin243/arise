@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
+import { HealthIndicator } from "./components/DoctorPanel";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { scopeLabel } from "./components/RegistryEditor";
 import { NAV, navTabOf } from "./nav";
@@ -25,7 +26,7 @@ function Sidebar({ route }: { route: Route }) {
   return (
     <nav
       aria-label="Main"
-      className="flex flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
     >
       {NAV.map((group) => (
         <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
@@ -105,17 +106,6 @@ function ScopeBanner() {
   );
 }
 
-function SystemState({ stopped, known }: { stopped: boolean; known: boolean }) {
-  const text = stopped ? "Halted" : "Online";
-  const tone = stopped ? "bg-bad" : "bg-ok";
-  return (
-    <span className={`${label} flex items-center gap-2 max-sm:hidden`} title="Daemon state">
-      <span aria-hidden="true" className={`size-1.5 ${known ? tone : "bg-line-2"}`} />
-      System {known ? text : "…"}
-    </span>
-  );
-}
-
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
@@ -134,12 +124,19 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     <div
       className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
     >
+      <button
+        type="button"
+        onClick={() => document.getElementById("main")?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-accent focus:bg-panel focus:px-3 focus:py-2 focus:text-fg"
+      >
+        Skip to content
+      </button>
       <aside
-        className={`sticky top-0 z-5 h-dvh border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
+        className={`sticky top-0 z-5 flex h-dvh flex-col border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
       >
         <a
           href={buildHash("quests")}
-          className="flex h-15 items-center gap-3 border-b border-line px-5 text-fg no-underline hover:no-underline max-md:h-13 max-md:border-b-0 max-md:px-3.5"
+          className="flex h-15 shrink-0 items-center gap-3 border-b border-line px-5 text-fg no-underline hover:no-underline max-md:h-13 max-md:border-b-0 max-md:px-3.5"
         >
           <Mark />
           <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
@@ -161,7 +158,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </button>
           <ScopeBar />
           <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
-            <SystemState stopped={stopped} known={health.data !== undefined} />
+            <HealthIndicator stopped={stopped} known={health.data !== undefined} />
             <button type="button" className={`${ghostButton} max-sm:px-2`} onClick={() => setAccountsOpen(true)}>
               Models
             </button>
@@ -171,7 +168,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           </span>
         </header>
         <ScopeBanner />
-        <main className="mx-auto w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5">{children}</main>
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
+          {children}
+        </main>
       </div>
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {accountsOpen && (

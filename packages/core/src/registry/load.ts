@@ -76,6 +76,15 @@ function rawFiles(kind: RegistryKind, layer: Layer): { id: string; path: string;
         };
       });
   }
+  const own = yamlFiles(kind, root, (raw) => raw);
+  return kind === "cron" ? [...own, ...yamlFiles(kind, join(layer.dir, "watchers"), legacyWatcher)] : own;
+}
+
+function yamlFiles(
+  kind: RegistryKind,
+  root: string,
+  adapt: (raw: Record<string, unknown>) => Record<string, unknown>,
+): { id: string; path: string; read: () => Record<string, unknown> }[] {
   return listDir(root)
     .filter((f) => [".yaml", ".yml"].includes(extname(f)))
     .map((f) => {
@@ -88,10 +97,28 @@ function rawFiles(kind: RegistryKind, layer: Layer): { id: string; path: string;
           const raw = readYaml(path);
           const md = join(root, `${id}.md`);
           if (kind === "bots" && existsSync(md)) return { ...raw, system: readFileSync(md, "utf8").trim() };
-          return raw;
+          return adapt(raw);
         },
       };
     });
+}
+
+function legacyWatcher(raw: Record<string, unknown>): Record<string, unknown> {
+  const { run, args, env, timeoutSec, every, background, ...rest } = raw;
+  const action = {
+    kind: "script",
+    run,
+    ...(args === undefined ? {} : { args }),
+    ...(env === undefined ? {} : { env }),
+    timeoutSec: timeoutSec ?? 60,
+  };
+  return {
+    ...rest,
+    action,
+    schedule: `every ${typeof every === "string" ? every : "1m"}`,
+    ttlMin: rest.ttlMin ?? 120,
+    ...(background === undefined ? {} : { instances: background }),
+  };
 }
 
 function normalize(kind: RegistryKind, raw: Record<string, unknown>): Record<string, unknown> {
@@ -142,7 +169,6 @@ export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registri
     cron: build("cron", layers, problems),
     webhooks: build("webhooks", layers, problems),
     notifiers: build("notifiers", layers, problems),
-    watchers: build("watchers", layers, problems),
   };
   return { registries, problems };
 }

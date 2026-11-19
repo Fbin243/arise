@@ -1,12 +1,14 @@
 id: k8s-pods
 description: Report pods in a namespace that are crash looping, failing or not ready.
-run: k8s-pods.py
-args: ["--namespace", "{{namespace}}"]
-every: 1m
+schedule: every 1m
+action:
+  kind: script
+  run: k8s-pods.py
+  args: ["--namespace", "{{namespace}}"]
+  timeoutSec: 60
 ttlMin: 120
-timeoutSec: 60
 deliver: [local]
 params:
   - { name: namespace, description: Kubernetes namespace to inspect, required: true }
   - { name: workload, description: Only pods whose name starts with this prefix }
-background: []
+instances: []

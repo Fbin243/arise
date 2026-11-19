@@ -4,18 +4,8 @@ import { parseDuration, parseSchedule } from "../cron/schedule.js";
 import type { KindSets } from "../integrations/set.js";
 import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
 import { BUILTIN_TARGETS, NOTIFY_KINDS } from "@arise/sdk";
-import { resolveEvery, resolveParams } from "../watch/params.js";
-import {
-  type Bot,
-  BotSchema,
-  type CronJob,
-  type EventRef,
-  type Notifier,
-  type PipelineDef,
-  type Step,
-  type Watcher,
-  type Webhook,
-} from "./schemas.js";
+import { isTemplate, templateProblems } from "../watch/params.js";
+import { type Bot, BotSchema, type CronJob, type EventRef, type Notifier, type PipelineDef, type Step, type Webhook } from "./schemas.js";
 
 export type { KindSets };
 
@@ -124,6 +114,15 @@ function checkScript(where: string, s: Step, problems: string[]): void {
     problems.push(`${where}: every "${s.every}" is not a duration like 60s or 5m`);
 }
 
+function checkRecovery(where: string, s: Step, problems: string[]): void {
+  if (s.kind === "approval" && s.maxWaitMin !== undefined)
+    problems.push(`${where}: approval steps use remindMin (a reminder), not maxWaitMin`);
+  if (s.kind !== "approval" && s.remindMin !== undefined) problems.push(`${where}: remindMin only applies to approval steps`);
+  if (!["wait", "script"].includes(s.kind) && s.maxWaitMin !== undefined && s.kind !== "approval") {
+    problems.push(`${where}: maxWaitMin only applies to wait and script steps`);
+  }
+}
+
 function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
   if (s.watchers !== undefined) {
     problems.push(
@@ -154,12 +153,13 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
     checkRefs(where, "mcp", s.mcps, r.mcps, problems);
     checkWait(where, s, kinds, problems);
     checkScript(where, s, problems);
+    checkRecovery(where, s, problems);
     for (const rule of s.react) checkBotRef(`${where} react`, rule.bot, r, aliases, problems);
   }
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     for (const n of s.needs) if (!ids.has(n)) problems.push(`${where}: needs unknown step "${n}"`);
-    for (const rule of [s.on.fail, s.on.changes]) {
+    for (const rule of [s.on.fail, s.on.changes, s.on.timeout]) {
       if (rule && !ids.has(rule.goto)) problems.push(`${where}: goto unknown step "${rule.goto}"`);
     }
   }
@@ -208,6 +208,7 @@ export function validateCron(c: CronJob, r: Registries, _kinds?: KindSets): stri
     checkBotRef(where, a.bot, r, aliasMap(r.bots), problems);
     checkRefs(where, "skill", a.skills, r.skills, problems);
   }
+  problems.push(...templateProblems(c));
   checkDeliver(where, c.deliver, r, problems);
   return problems;
 }
@@ -216,23 +217,6 @@ export function validateNotifier(n: Notifier): string[] {
   const where = `notifier ${n.id}`;
   const unknown = n.events.filter((e) => !(NOTIFY_KINDS as readonly string[]).includes(e));
   return unknown.map((e) => `${where}: unknown event kind "${e}"`);
-}
-
-export function validateWatcher(w: Watcher, r: Registries): string[] {
-  const where = `watcher ${w.id}`;
-  const problems: string[] = [];
-  const every = resolveEvery(w.every);
-  if (!every.ok) problems.push(`${where}: ${every.error}`);
-  const names = w.params.map((p) => p.name);
-  for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) problems.push(`${where}: duplicate param "${n}"`);
-  w.background.forEach((b, i) => {
-    const resolved = resolveParams(w, b.params);
-    if (!resolved.ok) problems.push(`${where}: background[${String(i)}]: ${resolved.error}`);
-    const own = b.every === undefined ? undefined : resolveEvery(b.every);
-    if (own !== undefined && !own.ok) problems.push(`${where}: background[${String(i)}]: ${own.error}`);
-  });
-  checkDeliver(where, w.deliver, r, problems);
-  return problems;
 }
 
 function checkWebhookAction(
@@ -244,7 +228,12 @@ function checkWebhookAction(
 ): void {
   if ("emit" in a && kinds !== undefined && !eventKnown(a.emit, kinds)) problems.push(`${where}: ${kinds.explain("event", a.emit)}`);
   if ("pipeline" in a) checkPipelineRef(where, a.pipeline, r, problems);
-  if ("cron" in a && !r.cron.has(a.cron)) problems.push(`${where}: unknown cron job "${a.cron}"`);
+  if ("cron" in a) {
+    const target = r.cron.get(a.cron);
+    if (target === undefined) problems.push(`${where}: unknown cron job "${a.cron}"`);
+    else if (isTemplate(target.value))
+      problems.push(`${where}: cron job "${a.cron}" runs as watch instances and cannot be triggered directly`);
+  }
   if ("agent" in a) {
     checkBotRef(where, a.agent, r, aliasMap(r.bots), problems);
     checkRefs(where, "skill", a.skills, r.skills, problems);
@@ -288,7 +277,6 @@ export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
   for (const e of r.notifiers.values()) if (e.enabled) problems.push(...validateNotifier(e.value));
-  for (const e of r.watchers.values()) if (e.enabled) problems.push(...validateWatcher(e.value, r));
   return problems;
 }
 

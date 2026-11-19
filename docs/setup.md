@@ -29,22 +29,22 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
-| Path           | Content                                                                     |
-| -------------- | --------------------------------------------------------------------------- |
-| `config.yaml`  | global config: limits, workspace, notify, `integrations.<id>` settings      |
-| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API   |
-| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt         |
-| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                          |
-| `tools/`       | `<id>.yaml` shell or script tools                                           |
-| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only    |
-| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs) |
-| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                     |
-| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events         |
-| `watchers/`    | `<id>.yaml` script monitors, always on or started on demand with parameters |
-| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers          |
-| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                   |
-| `logs/`        | daemon and engine logs                                                      |
-| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below        |
+| Path           | Content                                                                           |
+| -------------- | --------------------------------------------------------------------------------- |
+| `config.yaml`  | global config: limits, workspace, notify, `integrations.<id>` settings            |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API         |
+| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt               |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                |
+| `tools/`       | `<id>.yaml` shell or script tools                                                 |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only          |
+| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs)       |
+| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                           |
+| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events               |
+| `watchers/`    | legacy `<id>.yaml` script monitors; read as cron watch templates (prefer `cron/`) |
+| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers                |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                         |
+| `logs/`        | daemon and engine logs                                                            |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below              |
 
 `workspace.baseBranch` in `config.yaml` names the branch quest worktrees start from (default `main`). `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
 
@@ -115,7 +115,7 @@ Inbound webhooks are registry entries (`webhooks/<id>.yaml`) served at `POST /ho
 
 ## Cron
 
-Cron jobs (`cron/<id>.yaml`) replace watchers and schedule triggers. `enabled` switches scheduled running; "Run now" (dashboard, `arise cron run <id>`) always works. A job without `schedule` runs only manually or from a webhook. Schedules are cron expressions, `every 2h`, `in 30m`, an ISO timestamp or natural forms like `daily at 09:00` and `weekdays at 09:00`. Actions are `pipeline`, `agent` (with a `model` pin and `skills`) and `script`; output goes to `deliver` targets (`local`, `telegram`, notifier ids). An overlapping run is recorded as `skipped` (`concurrency: skip`); runs missed while the daemon was down are not replayed unless `catchUp: true`. History is kept per job (`arise cron history <id>`). See `examples/arise/cron/`.
+Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttlMin` or `instances` is a watch template (see `docs/scripts.md`). `enabled` switches scheduled running; "Run now" (dashboard, `arise cron run <id>`) always works. A job without `schedule` runs only manually or from a webhook. Schedules are cron expressions, `every 2h`, `in 30m`, an ISO timestamp or natural forms like `daily at 09:00` and `weekdays at 09:00`. Actions are `pipeline`, `agent` (with a `model` pin and `skills`) and `script`; output goes to `deliver` targets (`local`, `telegram`, notifier ids). An overlapping run is recorded as `skipped` (`concurrency: skip`); runs missed while the daemon was down are not replayed unless `catchUp: true`. History is kept per job (`arise cron history <id>`). See `examples/arise/cron/`.
 
 ## Models
 
@@ -147,6 +147,10 @@ docker compose up -d
 ```
 
 Mount repositories under `./workspaces` and register them with `arise repo add /workspaces/<name>`.
+
+## Recovery and health
+
+Step timeouts, automatic retries, quota pauses, resume after a daemon restart, wait deadlines, the watchdog and `arise doctor` are described in `docs/recovery.md`. Tune them with `limits.stepTimeoutMin`, `limits.stepIdleMin` and the `recovery` section of `config.yaml`. After upgrading the daemon, restart it: quests that were mid-step resume on their own from that step.
 
 ## Emergency stop
 

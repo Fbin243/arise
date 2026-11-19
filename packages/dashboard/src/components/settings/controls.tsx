@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { field, hint, label, surface } from "../../ui";
+import { type ReactNode, useState } from "react";
+import { clampTo, parseEntry, stepBy } from "../../stepper";
+import { button, field, ghostButton, hint, label, surface } from "../../ui";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -33,23 +34,29 @@ export function Toggle({ checked, name, onChange }: { checked: boolean; name: st
       aria-checked={checked}
       aria-label={name}
       onClick={() => onChange(!checked)}
-      className="inline-flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0"
+      className="inline-flex min-h-9 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0"
     >
       <span
         aria-hidden="true"
-        className={`relative inline-block h-5 w-10 border ${checked ? "border-accent bg-accent/15" : "border-line-2 bg-bg"}`}
+        className={`relative inline-block h-6 w-11 shrink-0 border transition-colors duration-150 ${checked ? "border-accent bg-accent" : "border-edge bg-panel-2"}`}
       >
-        <span className={`absolute top-0.5 size-3.5 ${checked ? "right-0.5 bg-accent" : "left-0.5 bg-dim"}`} />
+        <span
+          className={`absolute top-0.5 size-4.5 transition-[left] duration-150 ${checked ? "left-5.5 bg-accent-ink" : "left-0.5 bg-muted"}`}
+        />
+      </span>
+      <span aria-hidden="true" className={`w-7 text-left text-xs font-semibold ${checked ? "text-accent" : "text-muted"}`}>
+        {checked ? "On" : "Off"}
       </span>
     </button>
   );
 }
 
-export function Slider({
+export function Stepper({
   value,
   min,
   max,
-  step = 1,
+  step,
+  fallback,
   name,
   unit,
   onChange,
@@ -57,25 +64,85 @@ export function Slider({
   value: number;
   min: number;
   max: number;
-  step?: number;
+  step: number;
+  fallback: number;
   name: string;
   unit: string;
   onChange: (value: number) => void;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => {
+    setDraft(null);
+    const parsed = parseEntry(text);
+    if (parsed !== null) onChange(clampTo(parsed, min, max));
+  };
+  const move = (direction: 1 | -1) => onChange(stepBy(value, direction, min, max, step));
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <input
-        type="range"
-        className="min-w-32 flex-1 accent-accent"
-        aria-label={name}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-      <span className="w-14 shrink-0 text-right font-mono text-md text-fg">
-        {value}
+    <div className="flex flex-wrap items-center gap-2">
+      <fieldset className="m-0 inline-flex min-w-0 items-stretch border-0 p-0">
+        <legend className="sr-only">{name}</legend>
+        <button
+          type="button"
+          className={`${button} min-w-9 px-0`}
+          aria-label={`Decrease ${name}`}
+          disabled={value <= min}
+          onClick={() => move(-1)}
+        >
+          −
+        </button>
+        <input
+          type="text"
+          inputMode="numeric"
+          role="spinbutton"
+          aria-label={name}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
+          aria-valuetext={`${value}${unit}`}
+          className={`${field} w-20 border-x-0 text-center font-mono`}
+          value={draft ?? String(value)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setDraft(null);
+              move(1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setDraft(null);
+              move(-1);
+            } else if (e.key === "Home") {
+              e.preventDefault();
+              setDraft(null);
+              onChange(min);
+            } else if (e.key === "End") {
+              e.preventDefault();
+              setDraft(null);
+              onChange(max);
+            } else if (e.key === "Enter") {
+              commit(e.currentTarget.value);
+            } else if (e.key === "Escape") {
+              setDraft(null);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={`${button} min-w-9 px-0`}
+          aria-label={`Increase ${name}`}
+          disabled={value >= max}
+          onClick={() => move(1)}
+        >
+          +
+        </button>
+      </fieldset>
+      <span className="text-md text-muted">{unit}</span>
+      <button type="button" className={ghostButton} disabled={value === fallback} onClick={() => onChange(fallback)}>
+        Reset
+      </button>
+      <span className={hint}>
+        {min}–{max}
         {unit}
       </span>
     </div>

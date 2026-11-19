@@ -7,13 +7,12 @@ import {
   type Tool,
   type CronJob,
   type Notifier,
-  type Watcher,
   type Webhook,
   KindRegistry,
   paramEnv,
   resolveParams,
+  isTemplate,
   runScript,
-  validateWatcher,
   bindingIds,
   parseSchedule,
   nextRuns,
@@ -32,6 +31,7 @@ import { runNotifier } from "./notifier-scripts.js";
 import { probeMcp } from "./mcp-probe.js";
 import { HttpError, entriesOf, snapshot, problemsFor } from "./registry-store.js";
 import { runTool } from "./tool-run.js";
+import { type WatchDef, watchDef } from "./watch-defs.js";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -63,11 +63,12 @@ function untilEvents(s: PipelineDef["steps"][number]): string[] {
 
 export function pipelineGraph(p: PipelineDef) {
   const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, waits: untilEvents(s) }));
-  const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" }[] = [];
+  const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" | "timeout" }[] = [];
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
     if (s.on.fail) edges.push({ from: s.id, to: s.on.fail.goto, kind: "fail" });
     if (s.on.changes) edges.push({ from: s.id, to: s.on.changes.goto, kind: "changes" });
+    if (s.on.timeout) edges.push({ from: s.id, to: s.on.timeout.goto, kind: "timeout" });
   }
   return { nodes, edges };
 }
@@ -101,7 +102,26 @@ function scriptMissing(engine: Engine, path: string, run: string | undefined): s
   return found ? [] : [`script "${run}" not found (looked in ${scriptDirs(path, engine.home).join(", ") || "no script dirs"} and PATH)`];
 }
 
-function scriptOf(value: CronJob | Webhook | Notifier | Watcher): string | undefined {
+async function runWatchProbe(engine: Engine, path: string, w: WatchDef, given: Record<string, string>) {
+  const params = resolveParams(w, given);
+  if (!params.ok) return { ok: false, problems: [params.error] };
+  const out = await runScript(
+    engine.ports.script,
+    { run: w.run, args: w.args, env: w.env, timeoutSec: w.timeoutSec },
+    {
+      kind: "watch",
+      dirs: scriptDirs(path, engine.home),
+      cwd: engine.home ?? process.cwd(),
+      home: engine.home,
+      key: (name) => process.env[name],
+      extraEnv: paramEnv(params.params),
+    },
+    { watcher: w.id, params: params.params, state: {}, now: new Date().toISOString(), instance: null },
+  );
+  return { ok: out.kind !== "failed", problems: [], result: out };
+}
+
+function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
   if ("action" in value) return value.action.kind === "script" ? value.action.run : undefined;
   if ("run" in value) return value.run;
   const t = value.transform;
@@ -145,33 +165,14 @@ export async function testEntry(
       const c = e.value as CronJob;
       const all = [...validateCron(c, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(c))];
       const parsed = c.schedule === undefined ? undefined : parseSchedule(c.schedule, c.timezone);
+      const def = isTemplate(c) ? watchDef(c) : undefined;
+      if (def !== undefined && all.length === 0 && body.run === true) return runWatchProbe(engine, e.path, def, stringMap(body.params));
       return { ok: all.length === 0, problems: all, nextRuns: parsed?.ok ? nextRuns(parsed.schedule, 5, Date.now()) : [] };
     }
     case "webhooks": {
       const w = e.value as Webhook;
       const all = [...validateWebhook(w, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(w))];
       return { ok: all.length === 0, problems: all };
-    }
-    case "watchers": {
-      const w = e.value as Watcher;
-      const all = [...validateWatcher(w, snap.registries), ...scriptMissing(engine, e.path, w.run)];
-      if (all.length > 0 || body.run !== true) return { ok: all.length === 0, problems: all };
-      const params = resolveParams(w, stringMap(body.params));
-      if (!params.ok) return { ok: false, problems: [params.error] };
-      const out = await runScript(
-        engine.ports.script,
-        { run: w.run, args: w.args, env: w.env, timeoutSec: w.timeoutSec },
-        {
-          kind: "watch",
-          dirs: scriptDirs(e.path, engine.home),
-          cwd: engine.home ?? process.cwd(),
-          home: engine.home,
-          key: (name) => process.env[name],
-          extraEnv: paramEnv(params.params),
-        },
-        { watcher: w.id, params: params.params, state: {}, now: new Date().toISOString(), instance: null },
-      );
-      return { ok: out.kind !== "failed", problems: [], result: out };
     }
     case "notifiers": {
       const n = e.value as Notifier;

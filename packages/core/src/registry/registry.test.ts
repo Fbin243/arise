@@ -202,7 +202,7 @@ describe("examples", () => {
     ];
     const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
     expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "deploy-and-wait", "docs-review", "release-gate", "shell-checks"]);
-    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "nightly-checks"]);
+    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "k8s-pods", "nightly-checks"]);
     expect(r.cron.get("nightly-checks")?.value.schedule).toBe("0 3 * * *");
     expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr"]);
     expect(r.webhooks.get("github")?.value.actions).toHaveLength(1);

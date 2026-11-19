@@ -29,9 +29,8 @@ interface Body {
 const WATCHER = [
   "id: pods",
   "description: pods in a namespace",
-  "run: pods.sh",
-  "args: ['--ns', '{{ns}}']",
-  "every: 30s",
+  "schedule: every 30s",
+  "action: { kind: script, run: pods.sh, args: ['--ns', '{{ns}}'] }",
   "ttlMin: 10",
   "params:",
   "  - { name: ns, required: true }",
@@ -48,7 +47,7 @@ function harness(output: (a: ScriptRunArgs, n: number) => string, extra: Record<
       },
     },
     undefined,
-    { "watchers/pods.yaml": WATCHER, ...extra },
+    { "cron/pods.yaml": WATCHER, ...extra },
   );
   const api = async (method: string, path: string, body?: unknown) => {
     const res = await s.app.request(`/api${path}`, {
@@ -212,10 +211,10 @@ describe("watch execution", () => {
 });
 
 describe("background watchers", () => {
-  const bg = `${WATCHER}\nbackground:\n  - { params: { ns: a } }\n  - { params: { ns: b }, every: 2m }\n`;
+  const bg = `${WATCHER}\ninstances:\n  - { params: { ns: a } }\n  - { params: { ns: b }, every: 2m }\n`;
 
   it("reconciles instances from the YAML on reload and keeps them idempotent", () => {
-    const s = harness(() => "", { "watchers/pods.yaml": bg });
+    const s = harness(() => "", { "cron/pods.yaml": bg });
     s.engine.reloadAll();
     s.engine.reloadAll();
     const list = s.engine.watches.records.list();
@@ -227,14 +226,39 @@ describe("background watchers", () => {
   });
 
   it("drops instances when the background entry is removed and skips disabled watchers", async () => {
-    const s = harness(() => "", { "watchers/pods.yaml": bg });
+    const s = harness(() => "", { "cron/pods.yaml": bg });
     s.engine.reloadAll();
-    const put = await s.api("PUT", "/watchers/pods", {
-      value: { id: "pods", run: "pods.sh", params: [{ name: "ns" }], background: [{ params: { ns: "a" } }] },
+    const put = await s.api("PUT", "/cron/pods", {
+      value: { id: "pods", action: { kind: "script", run: "pods.sh" }, params: [{ name: "ns" }], instances: [{ params: { ns: "a" } }] },
     });
     expect(put.status).toBe(200);
     expect(s.engine.watches.records.list()).toHaveLength(1);
-    await s.api("PATCH", "/watchers/pods", { enabled: false });
+    await s.api("PATCH", "/cron/pods", { enabled: false });
     expect(s.engine.watches.tick()).toHaveLength(0);
+  });
+});
+
+describe("unified cron templates", () => {
+  const legacy = ["id: legacy", "run: legacy.sh", "every: 45s", "ttlMin: 7", "params:", "  - { name: ns, required: true }"].join("\n");
+
+  it("reads a legacy watchers file as a cron template and refuses to run it directly", async () => {
+    const s = harness(() => "", { "watchers/legacy.yaml": legacy });
+    s.engine.reloadAll();
+    const defs = await s.api("GET", "/watchers");
+    expect(defs.json.items.map((i) => i.id).sort()).toEqual(["legacy", "pods"]);
+    const run = await s.api("POST", "/cron/legacy/run");
+    expect(run.status).toBe(409);
+    const add = await s.api("POST", "/watches", { watcher: "legacy", params: { ns: "a" } });
+    expect(add.status).toBe(200);
+    await s.engine.watches.idle();
+  });
+
+  it("keeps watch history in cron_runs", async () => {
+    const s = harness(() => "");
+    const r = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "a" } });
+    await s.api("POST", `/watches/${r.json.watch.id}/run`);
+    await s.engine.watches.idle();
+    const rows = s.engine.store.db.prepare("SELECT job_key FROM cron_runs WHERE job_key = ?").all(`watch:${r.json.watch.id}`);
+    expect(rows.length).toBeGreaterThan(0);
   });
 });

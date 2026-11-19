@@ -108,6 +108,21 @@ export const cronConfig: RegistryConfig = {
       rows: 10,
       hint: "kind: script { run, args, env, timeoutSec } | agent { bot, prompt, model, skills } | pipeline { pipeline, repo, prompt }",
     },
+    {
+      key: "params",
+      label: "watch parameters",
+      kind: "json",
+      rows: 5,
+      hint: "Script jobs only: [{ name, description, required, default }]. With params, ttlMin or instances the job runs as watch instances, started with arise watch add; schedule is then only 'every <duration>'",
+    },
+    { key: "ttlMin", label: "watch ttl (minutes)", kind: "number", hint: "Default expiry of an on-demand watch (120)" },
+    {
+      key: "instances",
+      label: "always-on instances",
+      kind: "json",
+      rows: 4,
+      hint: "[{ params: {...}, every }]; empty means on demand only",
+    },
   ],
   template: {
     value: {
@@ -183,47 +198,6 @@ export const notifiersConfig: RegistryConfig = {
   template: {
     value: { description: "", run: "my-notify.py", args: [], env: {}, timeoutSec: 30, events: [] },
     raw: `description: Send events to my chat tool\nrun: my-notify.py\nargs: []\nenv:\n  WEBHOOK_URL: '\${MY_WEBHOOK_URL}'\ntimeoutSec: 30\nevents: [needs_human, failed, cleared]\n`,
-  },
-};
-
-export const watchersConfig: RegistryConfig = {
-  tab: "watchers",
-  kind: "watchers",
-  title: "Watcher definitions",
-  noun: "watcher",
-  describe: (e) => `${asString(e.value.run)} · every ${asString(e.value.every)}`,
-  fields: [
-    { key: "description", label: "description", kind: "text", wide: true },
-    { key: "run", label: "script", kind: "text", mono: true, placeholder: "my-watch.sh" },
-    { key: "args", label: "args", kind: "list", hint: "{{param}} placeholders are replaced" },
-    { key: "env", label: "env", kind: "map", hint: `VAR=value, values may use \${KEY}` },
-    { key: "timeoutSec", label: "timeout (s)", kind: "number" },
-    { key: "every", label: "poll every", kind: "text", mono: true, placeholder: "1m" },
-    { key: "ttlMin", label: "default ttl (minutes)", kind: "number" },
-    { key: "deliver", label: "deliver to", kind: "list", hint: "local, telegram or a notifier id" },
-    { key: "params", label: "parameters", kind: "json", rows: 6, hint: "[{ name, description, required, default }]" },
-    {
-      key: "background",
-      label: "always-on instances",
-      kind: "json",
-      rows: 5,
-      hint: "[{ params: {...}, every }]; empty means on demand only",
-    },
-  ],
-  template: {
-    value: {
-      description: "",
-      run: "my-watch.sh",
-      args: [],
-      env: {},
-      timeoutSec: 60,
-      every: "1m",
-      ttlMin: 120,
-      deliver: ["local"],
-      params: [{ name: "target", description: "what to watch", required: true }],
-      background: [],
-    },
-    raw: "description: Watch something\nrun: my-watch.sh\nevery: 1m\nttlMin: 120\ndeliver: [local]\nparams:\n  - { name: target, description: what to watch, required: true }\nbackground: []\n",
   },
 };
 

@@ -2,16 +2,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatchInstanceView, WatchRun } from "../apiTypes";
-import { Badge, type BadgeTone } from "../components/Badge";
-import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
-import { RegistryPage } from "../components/RegistryPage";
-import { useToast } from "../components/Toast";
-import { WatchStartForm } from "../components/WatchStartForm";
+import { Badge, type BadgeTone } from "./Badge";
+import { EmptyState, ErrorState, Skeleton } from "./EmptyState";
+import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
-import type { Route } from "../router";
+import { healthLook } from "../watchHealth";
 import { formatSchedule } from "../time";
 import { button, dangerButton, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
-import { watchersConfig } from "./registryConfigs";
 
 const statusTone: Record<string, BadgeTone> = { active: "ok", stopped: "neutral", expired: "warn", failed: "bad" };
 const runTone: Record<string, BadgeTone> = { success: "ok", silent: "neutral", done: "accent", fail: "bad", running: "warn" };
@@ -103,6 +100,10 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{w.watcherId}</span>
         <Badge tone={statusTone[w.status] ?? "neutral"}>{w.status}</Badge>
         <Badge tone="info">{w.origin}</Badge>
+        <span className={`inline-flex items-center gap-1.5 font-mono text-2xs ${healthLook(w).text}`} title={w.health.detail}>
+          <span aria-hidden="true" className={`size-1.5 ${healthLook(w).dot}`} />
+          {healthLook(w).label}
+        </span>
         {w.running && <Badge tone="warn">running</Badge>}
         {!w.watcherKnown && <Badge tone="bad">definition missing</Badge>}
         <span className="font-mono text-xs text-dim">{w.short}</span>
@@ -136,20 +137,21 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
         {w.runs} runs · last {w.lastRun === null ? "never" : `${w.lastRun.status} ${timeAgo(w.lastRun.startedAt, now)}`}
         {w.stopReason === null ? "" : ` · ${w.stopReason}`}
       </p>
-      {w.lastError !== null && <p className="text-xs wrap-anywhere text-bad">{w.lastError}</p>}
+      {w.health.unhealthy && <p className={`text-xs wrap-anywhere ${healthLook(w).text}`}>{w.health.detail}</p>}
+      {w.lastError !== null && !w.health.unhealthy && <p className="text-xs wrap-anywhere text-bad">{w.lastError}</p>}
       {open && <Runs id={w.id} />}
     </li>
   );
 }
 
-function Instances() {
+export function WatchInstances() {
   const [all, setAll] = useState(false);
   const query = useQuery({ queryKey: ["watches"], queryFn: api.watches, refetchInterval: 10000 });
   const items = (query.data?.items ?? []).filter((w) => all || w.status === "active");
   return (
     <section className="mb-6">
       <div className="mb-2.5 flex items-center gap-3">
-        <h2 className={label}>Watches</h2>
+        <h2 className={label}>Watch instances</h2>
         <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? "Hide finished" : "Show finished"}
         </button>
@@ -159,7 +161,7 @@ function Instances() {
       {query.data && items.length === 0 && (
         <EmptyState
           title="No active watches"
-          hint="Start one below, with arise watch add, or let an agent start one for its quest or session."
+          hint="Start one below, with arise watch add, or let an agent start one for its quest or session. Templates are cron jobs with parameters."
         />
       )}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -168,15 +170,5 @@ function Instances() {
         ))}
       </ul>
     </section>
-  );
-}
-
-export function WatchersPage({ route }: { route: Route }) {
-  return (
-    <div>
-      <Instances />
-      <WatchStartForm />
-      <RegistryPage config={watchersConfig} selected={route.id} />
-    </div>
   );
 }

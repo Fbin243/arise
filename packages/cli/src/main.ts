@@ -2,7 +2,17 @@
 import { defineCommand, runMain } from "citty";
 import { resolve } from "node:path";
 import { scriptCommand } from "./script-command.js";
-import { AriseClient, formatCron, formatCronRun, formatIntegration, formatQuestLine, formatWorktree } from "./client.js";
+import {
+  AriseClient,
+  formatCron,
+  formatCronRun,
+  formatDoctor,
+  formatIntegration,
+  formatQuestLine,
+  formatStep,
+  formatWorktree,
+} from "./client.js";
+import { recoveryCommands } from "./recovery-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
 import { watchCommand } from "./watch-command.js";
@@ -66,6 +76,13 @@ const show = defineCommand({
     console.log(formatQuestLine(q));
     const asking = q.facts["plan.state"] === "asking" ? q.facts["plan.questions"] : undefined;
     if (typeof asking === "string") console.log(`\nQuestions:\n${asking}`);
+    if (q.pause) {
+      const when = q.pause.until === null ? "until resumed" : `until ${new Date(q.pause.until).toISOString()}`;
+      console.log(`\nPaused (${q.pause.reason}) ${when}: ${q.pause.detail}`);
+    }
+    console.log("\nSteps:");
+    q.steps.forEach((x) => console.log(formatStep(x)));
+    console.log("");
     const plan = q.facts["plan.text"];
     if (q.facts["plan.state"] === "approval" && typeof plan === "string") console.log(`\nPlan:\n${plan}`);
     q.events.forEach((e) => console.log(`${new Date(e.ts).toISOString()}  ${e.kind.padEnd(14)} ${e.detail}`));
@@ -248,6 +265,15 @@ const daemon = defineCommand({
   },
 });
 
+const doctor = defineCommand({
+  meta: { name: "doctor", description: "Check the daemon, database, agent runtime, quests and watchers" },
+  async run() {
+    const report = await client.doctor();
+    formatDoctor(report).forEach((l) => console.log(l));
+    if (report.status === "fail") process.exitCode = 1;
+  },
+});
+
 const version = defineCommand({
   meta: { name: "version", description: "Print the arise CLI version" },
   run() {
@@ -259,6 +285,7 @@ const main = defineCommand({
   meta: { name: "arise", version: cliVersion(), description: "Autonomous quest orchestrator" },
   subCommands: {
     daemon,
+    doctor,
     version,
     quest,
     status,
@@ -280,7 +307,7 @@ const main = defineCommand({
     login: loginCommand(client),
     approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),
     reject: action("reject", "Reject a quest", (id) => client.reject(id)),
-    retry: action("retry", "Re-arise a quest", (id) => client.retry(id)),
+    ...recoveryCommands(client, resolveId),
     resume: defineCommand({
       meta: { name: "resume", description: "Remove the global STOP" },
       async run() {

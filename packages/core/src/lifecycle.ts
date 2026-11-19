@@ -1,3 +1,4 @@
+import { PAUSE_KEY, parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
 import type { StepFacts } from "./step-facts.js";
 import type { QuestRow, Store } from "./store.js";
@@ -126,8 +127,10 @@ export class Lifecycle {
   }
 }
 
-export function factsOf(q: QuestRow, hint: unknown, steps?: StepFacts): QuestFacts {
+export function factsOf(q: QuestRow, hint: unknown, steps?: StepFacts, pause?: unknown): QuestFacts {
+  const paused = parsePause(pause);
   return {
+    ...(paused === undefined ? {} : { pause: paused.reason }),
     ...steps,
     terminated: Boolean(q.terminated),
     completed: Boolean(q.completed),
@@ -139,5 +142,5 @@ export function factsOf(q: QuestRow, hint: unknown, steps?: StepFacts): QuestFac
 
 export function displayOf(store: Store, questId: string, steps?: StepFacts): Display {
   const q = store.mustQuest(questId);
-  return deriveDisplay(factsOf(q, store.fact(questId, "hint"), steps));
+  return deriveDisplay(factsOf(q, store.fact(questId, "hint"), steps, store.fact(questId, PAUSE_KEY)));
 }

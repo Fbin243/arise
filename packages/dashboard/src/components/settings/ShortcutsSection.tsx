@@ -37,14 +37,12 @@ function ActionRow({ action }: { action: ShortcutAction }) {
   };
   return (
     <Row name={action.label} note={override === undefined ? undefined : `Default: ${action.binding}`}>
+      <Toggle name={`Enable ${action.label}`} checked={current !== null} onChange={toggle} />
       {current === null ? (
-        <button type="button" className={ghostButton} onClick={() => toggle(true)}>
-          Enable
-        </button>
+        <span className="min-h-9 min-w-40 content-center text-md text-muted">Disabled</span>
       ) : (
         <ShortcutRecorder binding={current} name={action.label} onCommit={commit} />
       )}
-      {current !== null && <Toggle name={`Enable ${action.label}`} checked onChange={() => toggle(false)} />}
       <button
         type="button"
         className={ghostButton}

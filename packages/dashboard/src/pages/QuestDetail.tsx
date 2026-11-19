@@ -6,9 +6,11 @@ import { formatTime } from "../time";
 import { LivePanel } from "../LivePanel";
 import { TranscriptPanel } from "../TranscriptPanel";
 import { PlanPanel } from "../PlanPanel";
-import { StepsTimeline } from "./StepsTimeline";
 import { CloseButton } from "../components/Page";
-import { Stepper, useNow } from "./QuestBoard";
+import { useNow } from "./QuestBoard";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FactsPanel } from "../components/FactsPanel";
+import { QuestProgress } from "../components/QuestProgress";
 import {
   actions,
   button,
@@ -60,6 +62,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [guidance, setGuidance] = useState("");
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const now = useNow();
   const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
   const act = useMutation({
@@ -70,6 +73,13 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     mutationFn: (t: string) => api.steer(id, t),
     onSuccess: () => {
       setText("");
+      void qc.invalidateQueries();
+    },
+  });
+  const restart = useMutation({
+    mutationFn: () => api.restartQuest(id),
+    onSuccess: () => {
+      setConfirmRestart(false);
       void qc.invalidateQueries();
     },
   });
@@ -91,6 +101,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const awaitingApproval = data.status === "awaiting_approval";
   const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
   const needsGuidance = blocked && pr === null;
+  const paused = data.pause !== null && data.pause !== undefined;
   const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
   return (
     <aside className={panel} aria-label="Quest">
@@ -101,7 +112,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
         <CloseButton label="Close quest" onClick={onClose} />
       </header>
-      <Stepper stage={data.stage} />
+      <QuestProgress data={data} now={now} />
       <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
         <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
         <span>${data.costUsd.toFixed(2)}</span>
@@ -114,9 +125,14 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             {planState === "approval" ? "Approve plan" : "Approve"}
           </button>
         )}
-        {blocked && (
+        {(blocked || paused) && (
           <button type="button" className={button} onClick={() => act.mutate("retry")}>
-            Re-arise
+            {paused ? "Resume now" : "Re-arise"}
+          </button>
+        )}
+        {(blocked || paused) && (
+          <button type="button" className={ghostButton} onClick={() => setConfirmRestart(true)}>
+            Restart from beginning
           </button>
         )}
         <button type="button" className={ghostButton} onClick={() => act.mutate("reject")}>
@@ -158,7 +174,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       <TranscriptPanel key={data.id} questId={data.id} />
       <PlanPanel data={data} />
       <Costs data={data} />
-      <StepsTimeline steps={data.steps} />
+      <FactsPanel questId={data.id} facts={data.facts} />
       <h3 className={sectionTitle}>Events</h3>
       <Timeline data={data} />
       <form
@@ -179,6 +195,18 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           Send
         </button>
       </form>
+      {confirmRestart && (
+        <ConfirmDialog
+          title="Restart from the beginning?"
+          confirmLabel="Restart"
+          danger
+          disabled={restart.isPending}
+          onConfirm={() => restart.mutate()}
+          onCancel={() => setConfirmRestart(false)}
+        >
+          <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+        </ConfirmDialog>
+      )}
     </aside>
   );
 }
