@@ -159,23 +159,27 @@ export function useWatches() {
 }
 
 export function TemplateInstances({ watcherId }: { watcherId: string }) {
+  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const query = useWatches();
   const mine = (query.data?.items ?? []).filter((w) => w.watcherId === watcherId);
+  const activeCount = mine.filter((w) => w.status === "active").length;
   const items = mine.filter((w) => all || w.status === "active");
-  const finished = mine.length - mine.filter((w) => w.status === "active").length;
+  const finished = mine.length - activeCount;
   if (query.error) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <span className={label}>Instances ({items.length})</span>
-        {finished > 0 && (
+        <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "▾" : "▸"} Instances ({activeCount} running)
+        </button>
+        {open && finished > 0 && (
           <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
             {all ? "Hide finished" : `Show finished (${String(finished)})`}
           </button>
         )}
       </div>
-      {items.length === 0 ? <p className="text-sm text-muted">No active instances.</p> : <InstanceItems items={items} />}
+      {open && (items.length === 0 ? <p className="text-sm text-muted">No active instances.</p> : <InstanceItems items={items} />)}
     </div>
   );
 }
