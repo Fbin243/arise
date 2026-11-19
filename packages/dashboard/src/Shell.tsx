@@ -31,8 +31,8 @@ function Sidebar({ route }: { route: Route }) {
     <nav
       aria-label="Main"
       onKeyDown={(e) => {
-        const links = [...e.currentTarget.querySelectorAll<HTMLAnchorElement>("a")];
-        const at = links.findIndex((l) => l === document.activeElement);
+        const links: Element[] = [...e.currentTarget.querySelectorAll("a")];
+        const at = links.indexOf(document.activeElement ?? e.currentTarget);
         if (at < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const steps: Record<string, number> = {
           ArrowDown: at + 1,
@@ -43,7 +43,7 @@ function Sidebar({ route }: { route: Route }) {
           End: links.length - 1,
         };
         const target = links[steps[e.key] ?? -1];
-        if (!target) return;
+        if (!(target instanceof HTMLElement)) return;
         e.preventDefault();
         target.focus();
       }}
