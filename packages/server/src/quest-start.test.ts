@@ -59,6 +59,32 @@ describe("watch start requests", () => {
     expect(s.engine.store.busEvents(["quest.start"], 0)).toHaveLength(1);
   });
 
+  it("starts the same dedupe key again once the earlier quest is terminal", async () => {
+    const s = harness(() => ({ start: [{ pipeline: "simple", repo: "proj", prompt: "ticket T-2", dedupeKey: "T-2" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    await s.tick(id);
+    const first = s.engine.store.quests()[0]?.id ?? "";
+    s.engine.store.db.prepare("UPDATE quests SET terminated = 1, stage = 'failed' WHERE id = ?").run(first);
+    expect((await s.tick(id)).run.detail).toContain("started on proj");
+    expect(s.engine.store.quests()).toHaveLength(2);
+    expect((await s.tick(id)).run.detail).toBe("silent");
+    expect(s.engine.store.quests()).toHaveLength(2);
+    expect(s.engine.store.busEvents(["quest.start"], 0)).toHaveLength(1);
+  });
+
+  it("keeps skipping while a routed child quest is still active", async () => {
+    const s = harness(() => ({ start: [{ pipeline: "simple", repo: "proj", prompt: "ticket T-3", dedupeKey: "T-3" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    await s.tick(id);
+    const parent = s.engine.store.quests()[0]?.id ?? "";
+    const rt = [...s.engine.repos.values()][0];
+    const child = await s.engine.quest(rt?.id ?? "", "child", { pipeline: "simple", facts: { "intake.parent": parent } });
+    s.engine.store.db.prepare("UPDATE quests SET completed = 1, stage = 'done' WHERE id = ?").run(parent);
+    expect((await s.tick(id)).run.detail).toBe("silent");
+    s.engine.store.db.prepare("UPDATE quests SET terminated = 1 WHERE id = ?").run(child);
+    expect((await s.tick(id)).run.detail).toContain("started on proj");
+  });
+
   it("registers an unknown absolute repository path that holds a git checkout", async () => {
     const other = join(tmpdir(), `arise-other-${Date.now()}`, "other-repo");
     mkdirSync(join(other, ".git"), { recursive: true });

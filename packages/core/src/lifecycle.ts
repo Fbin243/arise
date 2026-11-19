@@ -71,6 +71,13 @@ export class Lifecycle {
     this.event(questId, "worktree_switched", `${q.worktree ?? "none"} -> ${worktree}`);
   }
 
+  switchRepo(questId: string, repoId: string, worktree: string): void {
+    const q = this.store.mustQuest(questId);
+    this.touch(questId, { repo_id: repoId, worktree, session_id: null });
+    this.store.removeFactsLike(questId, "session.");
+    this.event(questId, "repo_switched", `${q.repo_id} -> ${repoId}`);
+  }
+
   pauseClock(questId: string): void {
     this.touch(questId, { wait_since: Date.now(), activity: "waiting_input" });
   }
@@ -96,7 +103,7 @@ export class Lifecycle {
       .replace(/^-|-$/g, "")
       .slice(0, 24);
     if (!clean) return false;
-    this.touch(questId, { slug: clean, branch: `arise/${clean}` });
+    this.touch(questId, { slug: clean, branch: `arise/${clean}-${questId.slice(0, 8)}` });
     return true;
   }
 
@@ -121,6 +128,7 @@ export class Lifecycle {
   }
 
   terminate(questId: string, reason: string): void {
+    for (const s of this.store.steps(questId)) if (s.status === "running") this.store.setStep(questId, s.step_id, "halted", reason);
     this.touch(questId, { terminated: 1, stage: "failed", activity: "exited" });
     this.event(questId, "terminated", reason);
   }

@@ -43,6 +43,22 @@ describe("checkBudget", () => {
   it("daily cap", () => expect(checkBudget({ ...s, dayCostUsd: 20 }, l).ok).toBe(false));
 });
 
+describe("lifecycle.rename", () => {
+  it("gives quests with the same slug different branches", () => {
+    const store = new Store();
+    const life = new Lifecycle(store);
+    const repo = store.addRepo("/tmp/repo", "repo");
+    const a = life.createQuest(repo, "do it", "p");
+    const b = life.createQuest(repo, "do it again", "p");
+    expect(life.rename(a, "Fix Ticket API")).toBe(true);
+    expect(life.rename(b, "Fix Ticket API")).toBe(true);
+    expect(store.mustQuest(a).branch).toBe(`arise/fix-ticket-api-${a.slice(0, 8)}`);
+    expect(store.mustQuest(b).branch).toBe(`arise/fix-ticket-api-${b.slice(0, 8)}`);
+    expect(store.mustQuest(a).branch).not.toBe(store.mustQuest(b).branch);
+    expect(store.mustQuest(a).slug).toBe("fix-ticket-api");
+  });
+});
+
 describe("lifecycle.switchWorktree", () => {
   it("repoints the quest, clears sessions and records an event", () => {
     const store = new Store();

@@ -31,8 +31,28 @@ function dedupeKey(req: StartRequest): string | undefined {
   return req.dedupeKey === undefined ? undefined : `${req.pipeline ?? "default"}:${req.dedupeKey}`;
 }
 
+function questId(payload: Record<string, unknown>): string | undefined {
+  return typeof payload.quest === "string" ? payload.quest : undefined;
+}
+
+function chainActive(engine: Engine, id: string, seen: Set<string>): boolean {
+  if (seen.has(id)) return false;
+  seen.add(id);
+  const row = engine.store.quest(id);
+  if (row === undefined) return false;
+  if (row.terminated === 0 && row.completed === 0) return true;
+  return engine.store.childQuestIds(id).some((child) => chainActive(engine, child, seen));
+}
+
 function alreadyStarted(engine: Engine, key: string): boolean {
-  return engine.store.busEvents([START_EVENT], 0).some((e) => e.key === key);
+  const prior = engine.store.busEvents([START_EVENT], 0).filter((e) => e.key === key);
+  if (prior.length === 0) return false;
+  const active = prior.some((e) => {
+    const id = questId(e.payload);
+    return id !== undefined && chainActive(engine, id, new Set());
+  });
+  if (!active) engine.store.removeEvent(START_EVENT, key);
+  return active;
 }
 
 async function startOne(engine: Engine, source: string, req: StartRequest): Promise<string | undefined> {

@@ -247,6 +247,17 @@ export class Store {
     return { id, name: e.name, key: e.key ?? null, payload: e.payload, source: e.source, createdAt };
   }
 
+  removeEvent(name: string, key: string): void {
+    this.db.prepare("DELETE FROM events WHERE name = ? AND key = ?").run(name, key);
+  }
+
+  childQuestIds(parentId: string): string[] {
+    const rows = this.db
+      .prepare("SELECT quest_id FROM quest_facts WHERE key = 'intake.parent' AND value = ?")
+      .all(JSON.stringify(parentId)) as { quest_id: string }[];
+    return rows.map((r) => r.quest_id);
+  }
+
   busEvents(names: string[], since: number): BusEvent[] {
     if (names.length === 0) return [];
     const marks = names.map(() => "?").join(",");
