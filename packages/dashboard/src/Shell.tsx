@@ -76,7 +76,7 @@ function Sidebar({ route }: { route: Route }) {
       </nav>
       {inside && (
         <p className="m-0 shrink-0 border-t border-line px-4 py-2 text-xs text-muted max-md:hidden">
-          j/k move · Enter or l open page · Ctrl+B back
+          j/k open page · Enter or l into page · Ctrl+B back
         </p>
       )}
     </>

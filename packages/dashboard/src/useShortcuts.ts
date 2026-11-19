@@ -5,6 +5,7 @@ import {
   moveControl,
   enterPage,
   focusSidebar,
+  historyStep,
   inSidebar,
   moveItem,
   toggleSidebarFocus,
@@ -123,6 +124,12 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "sidebar.leave":
       if (!inSidebar()) focusSidebar();
+      return;
+    case "history.back":
+      historyStep(-1);
+      return;
+    case "history.forward":
+      historyStep(1);
       return;
     case "list.open":
       openItem();

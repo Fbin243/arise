@@ -39,6 +39,8 @@ const defs = [
   { id: "list.open", label: "Open item", group: "Lists", binding: "o", tab: null },
   { id: "page.next", label: "Next page", group: "Lists", binding: "shift+ArrowRight", tab: null },
   { id: "page.prev", label: "Previous page", group: "Lists", binding: "shift+ArrowLeft", tab: null },
+  { id: "history.back", label: "Previous page visited", group: "Navigate", binding: "shift+h", tab: null },
+  { id: "history.forward", label: "Next page visited", group: "Navigate", binding: "shift+l", tab: null },
   { id: "back", label: "Back to list", group: "Lists", binding: "u", tab: null },
   { id: "focusPrompt", label: "Focus quest prompt", group: "Interface", binding: "n", tab: null },
   { id: "help", label: "Show keyboard shortcuts", group: "Interface", binding: "?", tab: null },

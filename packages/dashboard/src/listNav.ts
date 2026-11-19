@@ -29,8 +29,9 @@ function isNative(el: HTMLElement): boolean {
 }
 
 const SIDEBAR = "nav[aria-label='Main']";
-const SIDEBAR_DELAY_MS = 150;
-let sidebarTimer: number | undefined;
+const SIDEBAR_BURST_MS = 1200;
+const PAGE_DELAY_MS = 60;
+let lastStep = 0;
 
 function sidebarLinks(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(`${SIDEBAR} a`)].filter(visible);
@@ -50,16 +51,15 @@ export function stepSidebar(to: number | "first" | "last"): void {
   const target = links[index];
   if (target === undefined) return;
   target.focus();
-  window.clearTimeout(sidebarTimer);
   const href = target.getAttribute("href");
   if (href === null || target.getAttribute("aria-current") === "page") return;
-  sidebarTimer = window.setTimeout(() => {
-    window.location.hash = href;
-  }, SIDEBAR_DELAY_MS);
+  const now = Date.now();
+  if (now - lastStep < SIDEBAR_BURST_MS) window.location.replace(href);
+  else window.location.hash = href;
+  lastStep = now;
 }
 
 export function enterPage(): void {
-  window.clearTimeout(sidebarTimer);
   window.setTimeout(() => {
     const first = items()[0];
     if (first === undefined) {
@@ -68,7 +68,7 @@ export function enterPage(): void {
     }
     if (!isNative(first) && !first.hasAttribute("tabindex")) first.setAttribute("tabindex", "-1");
     first.focus({ preventScroll: true });
-  }, SIDEBAR_DELAY_MS + 20);
+  }, PAGE_DELAY_MS);
 }
 
 function focusMainNow(): void {
@@ -150,4 +150,8 @@ export function focusSidebar(): void {
     return;
   }
   open();
+}
+
+export function historyStep(delta: 1 | -1): void {
+  window.history.go(delta);
 }
