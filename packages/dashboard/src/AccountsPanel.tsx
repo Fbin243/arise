@@ -24,40 +24,46 @@ type ProviderFilter = "all" | "connected" | "not_connected";
 const PROVIDER_FILTERS: readonly ProviderFilter[] = ["all", "connected", "not_connected"];
 const PROVIDER_LABELS: Record<ProviderFilter, string> = { all: "All", connected: "Connected", not_connected: "Not connected" };
 
-function ModelRow({ agent, role, model, overridden }: { agent: string; role: string; model: string; overridden: boolean }) {
-  const qc = useQueryClient();
-  const toast = useToast();
+function ModelRow({
+  agent,
+  role,
+  model,
+  overridden,
+  draft,
+  onDraft,
+}: {
+  agent: string;
+  role: string;
+  model: string;
+  overridden: boolean;
+  draft: string | undefined;
+  onDraft: (agent: string, next: string) => void;
+}) {
   const models = useQuery({ queryKey: ["models"], queryFn: api.models });
-  const change = useMutation({
-    mutationFn: (next: string) => api.setModel(agent, next),
-    onSuccess: (_d, next) => {
-      void qc.invalidateQueries({ queryKey: ["models"] });
-      toast.push("ok", `${agent} now uses ${next}`);
-    },
-  });
+  const shown = draft ?? model;
   const available = models.data?.available ?? [];
   const groups = groupModels(available.map((m) => m.ref));
   return (
     <div className={row}>
       <div className="flex items-center gap-2">
-        <RankBadge model={model} />
+        <RankBadge model={shown} />
         <span className="font-medium">{agent}</span>
         {role !== agent && <span className={muted}>{role}</span>}
-        {overridden && <span className={`${chip} ml-auto`}>override</span>}
+        {draft !== undefined && <span className={`${chip} ml-auto`}>unsaved</span>}
+        {draft === undefined && overridden && <span className={`${chip} ml-auto`}>override</span>}
       </div>
       <Dropdown
         className="w-full"
         label={`${agent} model`}
-        value={model}
+        value={shown}
         options={[
-          ...(available.some((m) => m.ref === model) ? [] : [{ value: model, label: model }]),
+          ...(available.some((m) => m.ref === shown) ? [] : [{ value: shown, label: shown }]),
           ...groups.flatMap(([provider, refs]) =>
             refs.map((ref) => ({ value: ref, label: ref.slice(provider.length + 1), group: provider })),
           ),
         ]}
-        onChange={(v) => change.mutate(v)}
+        onChange={(v) => onDraft(agent, v)}
       />
-      {change.error && <div className={errorText}>{change.error.message}</div>}
     </div>
   );
 }
@@ -176,6 +182,25 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
       toast.push("ok", "Agent models reset to config");
     },
   });
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const pending = Object.keys(drafts).length;
+  const saveAll = useMutation({
+    mutationFn: async () => {
+      for (const [agent, next] of Object.entries(drafts)) await api.setModel(agent, next);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["models"] });
+      toast.push("ok", `${String(pending)} agent model${pending === 1 ? "" : "s"} saved`);
+      setDrafts({});
+    },
+  });
+  const setDraft = (agent: string, next: string) => {
+    const current = models.data?.settings.find((x) => x.agent === agent)?.model;
+    setDrafts((d) => {
+      const rest = Object.fromEntries(Object.entries(d).filter(([key]) => key !== agent));
+      return next === current ? rest : { ...rest, [agent]: next };
+    });
+  };
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
@@ -234,12 +259,21 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
           )}
           {models.data && models.data.settings.length > 0 && agents.length === 0 && <EmptyState title="No matching agents" />}
           {agentPaging.rows.map((s) => (
-            <ModelRow key={s.agent} {...s} />
+            <ModelRow key={s.agent} {...s} draft={drafts[s.agent]} onDraft={setDraft} />
           ))}
           <Pager {...agentPaging.pager} />
-          <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
-            Reset all to config
-          </button>
+          <div className="sticky bottom-0 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-bg-2 py-3">
+            <button type="button" className={primaryButton} disabled={pending === 0 || saveAll.isPending} onClick={() => saveAll.mutate()}>
+              {pending === 0 ? "Save changes" : `Save changes (${String(pending)})`}
+            </button>
+            <button type="button" className={ghostButton} disabled={pending === 0} onClick={() => setDrafts({})}>
+              Discard
+            </button>
+            <button type="button" className={`${ghostButton} ml-auto`} disabled={reset.isPending} onClick={() => reset.mutate()}>
+              Reset all to config
+            </button>
+          </div>
+          {saveAll.error && <div className={errorText}>{saveAll.error.message}</div>}
           {reset.error && <div className={errorText}>{reset.error.message}</div>}
         </>
       )}
