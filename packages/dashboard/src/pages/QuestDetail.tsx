@@ -10,6 +10,7 @@ import { CloseButton } from "../components/Page";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FactsPanel } from "../components/FactsPanel";
+import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
 import {
   actions,
@@ -24,7 +25,6 @@ import {
   pill,
   primaryButton,
   reason,
-  sectionTitle,
   statusLabel,
   td,
   th,
@@ -108,7 +108,9 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       <header className={panelHeader}>
         <div className="min-w-0">
           <span className={pill(data.status)}>{statusLabel(data.status)}</span>
-          <h2 className={`${panelTitle} wrap-anywhere`}>{data.title}</h2>
+          <h2 className={`${panelTitle} line-clamp-3 wrap-anywhere`} title={data.title}>
+            {data.title}
+          </h2>
         </div>
         <CloseButton label="Close quest" onClick={onClose} />
       </header>
@@ -175,8 +177,9 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       <PlanPanel data={data} />
       <Costs data={data} />
       <FactsPanel questId={data.id} facts={data.facts} />
-      <h3 className={sectionTitle}>Events</h3>
-      <Timeline data={data} />
+      <Collapsible title="Events">
+        <Timeline data={data} />
+      </Collapsible>
       <form
         className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
         onSubmit={(ev) => {
@@ -214,8 +217,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
 function Costs({ data }: { data: QuestDetail }) {
   if (!data.costs.length) return null;
   return (
-    <>
-      <h3 className={sectionTitle}>Costs</h3>
+    <Collapsible title="Costs">
       <div className={tableBox}>
         <table className={table}>
           <thead>
@@ -238,6 +240,6 @@ function Costs({ data }: { data: QuestDetail }) {
           </tbody>
         </table>
       </div>
-    </>
+    </Collapsible>
   );
 }

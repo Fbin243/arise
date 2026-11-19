@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type TranscriptEntry, type TranscriptSession } from "./api";
+import { Collapsible } from "./components/Collapsible";
 import { formatDateTime } from "./time";
 import { isTruncated, sessionLabel, statusMark } from "./transcript";
 import {
   ghostButton,
-  sectionTitle,
   toolStatusTone,
   transcriptBox,
   transcriptEmpty,
@@ -103,7 +103,7 @@ function Body({ sessions }: { sessions: TranscriptSession[] }) {
 }
 
 export function TranscriptPanel({ questId }: { questId: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["transcript", questId],
     queryFn: () => api.transcript(questId),
@@ -112,23 +112,21 @@ export function TranscriptPanel({ questId }: { questId: string }) {
     refetchOnWindowFocus: false,
   });
   return (
-    <>
-      <h3 className={`${sectionTitle} flex items-center justify-between`}>
-        <span>Transcript</span>
-        <span className="flex gap-1.5 tracking-normal normal-case">
-          {open && (
-            <button type="button" className={ghostButton} disabled={isFetching} onClick={() => void refetch()}>
-              Refresh
-            </button>
-          )}
-          <button type="button" className={ghostButton} onClick={() => setOpen((v) => !v)}>
-            {open ? "Hide" : "Show"}
+    <Collapsible
+      title="Transcript"
+      open={open}
+      onToggle={setOpen}
+      actions={
+        open && (
+          <button type="button" className={ghostButton} disabled={isFetching} onClick={() => void refetch()}>
+            Refresh
           </button>
-        </span>
-      </h3>
-      {open && error && <div className="py-1.5 text-bad">{error.message}</div>}
-      {open && !error && !data && <div className={transcriptEmpty}>Loading transcript...</div>}
-      {open && !error && data && <Body sessions={data.sessions} />}
-    </>
+        )
+      }
+    >
+      {error && <div className="py-1.5 text-bad">{error.message}</div>}
+      {!error && !data && <div className={transcriptEmpty}>Loading transcript...</div>}
+      {!error && data && <Body sessions={data.sessions} />}
+    </Collapsible>
   );
 }

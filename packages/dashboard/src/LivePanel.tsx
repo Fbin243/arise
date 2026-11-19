@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { liveAgent, liveLine, livePanel, liveText, liveTone, sectionTitle } from "./ui";
+import { Collapsible } from "./components/Collapsible";
+import { liveAgent, liveLine, livePanel, liveText, liveTone } from "./ui";
 
 export interface ActivityLine {
   questId: string;
@@ -42,12 +43,15 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
   if (lines.length === 0 && !running) return null;
   const agent = lines[lines.length - 1]?.agent ?? "agent";
   return (
-    <>
-      <h3 className={sectionTitle}>
-        <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
-        Live feed
-      </h3>
-      <div className={livePanel}>
+    <Collapsible
+      title={
+        <>
+          <span aria-hidden="true" className={running ? "size-1.5 shrink-0 animate-pulse bg-ok" : "size-1.5 shrink-0 bg-line-2"} />
+          Live feed
+        </>
+      }
+    >
+      <div className={livePanel} role="log" aria-live="off" aria-label="Live feed">
         {lines.length === 0 && <div className="text-dim">Waiting for agent activity…</div>}
         {lines.map((l, i) => (
           <div key={`${String(l.ts)}-${String(i)}`} className={liveLine}>
@@ -70,6 +74,6 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
         )}
         <div ref={end} />
       </div>
-    </>
+    </Collapsible>
   );
 }

@@ -47,13 +47,22 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
   const limit = limitNote(step, now, formatDuration);
   const locked = finished || running;
   return (
-    <section className="mt-3 border border-line bg-panel p-3" aria-label={`Step ${step.id}`}>
-      <div className="flex flex-wrap items-center gap-2 text-md">
+    <details className="group mt-3 border border-line bg-panel p-3" open aria-label={`Step ${step.id}`}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-md select-none [&::-webkit-details-marker]:hidden">
+        <svg
+          aria-hidden="true"
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          className="shrink-0 transition-transform duration-150 group-open:rotate-90"
+        >
+          <path d="M3 1 L8 5 L3 9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
         <span className="font-medium">{step.id}</span>
         <Badge tone={tone[step.status]}>{step.status}</Badge>
         {step.kind && <span className="font-mono text-2xs text-muted">{step.kind}</span>}
         {step.bot && <Badge tone="accent">{step.bot}</Badge>}
-      </div>
+      </summary>
       <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono text-2xs text-muted">
         <dt className={muted}>attempts</dt>
         <dd>{step.attempts}</dd>
@@ -142,6 +151,6 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
           </button>
         </form>
       )}
-    </section>
+    </details>
   );
 }

@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { parseFacts } from "../facts";
 import { useToast } from "./Toast";
-import { button, field, ghostButton, hint, reason, sectionTitle } from "../ui";
+import { Collapsible } from "./Collapsible";
+import { button, field, ghostButton, hint, reason } from "../ui";
 
 export function FactsPanel({ questId, facts }: { questId: string; facts: Record<string, unknown> }) {
   const qc = useQueryClient();
@@ -21,12 +22,12 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
     onError: (err: Error) => toast.push("error", problemsOf(err).join("; ")),
   });
   return (
-    <>
-      <h3 className={sectionTitle}>
-        Facts
+    <Collapsible
+      title="Facts"
+      actions={
         <button
           type="button"
-          className={`${ghostButton} ml-auto min-h-7 px-2 py-0.5`}
+          className={`${ghostButton} min-h-7 px-2 py-0.5`}
           aria-expanded={open}
           onClick={() => {
             setText(JSON.stringify(facts, null, 2));
@@ -35,7 +36,8 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
         >
           {open ? "Close" : "Edit"}
         </button>
-      </h3>
+      }
+    >
       {!open && <p className={hint}>{Object.keys(facts).length} facts. Edit them as JSON to unstick a quest.</p>}
       {open && (
         <form
@@ -59,6 +61,6 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
           </button>
         </form>
       )}
-    </>
+    </Collapsible>
   );
 }
