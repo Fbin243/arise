@@ -51,10 +51,10 @@ export function RankBadge({ model }: { model: string | null | undefined }) {
   return (
     <span
       title={title}
-      className={`inline-flex h-5 w-9 shrink-0 items-center justify-center gap-1 border font-display text-2xs leading-none font-bold ${tone}`}
+      className={`notch inline-grid size-5 shrink-0 place-items-center border font-display text-2xs leading-none font-bold ${tone}`}
     >
-      <span className="sr-only">{rank === null ? "Unrated" : "Rank"}</span>
-      <span aria-hidden={rank === null ? "true" : undefined}>{rank ?? "?"}</span>
+      <span className="sr-only">{rank === null ? "Unrated " : "Rank "}</span>
+      {rank ?? "?"}
     </span>
   );
 }
