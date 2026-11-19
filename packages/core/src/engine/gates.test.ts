@@ -101,10 +101,13 @@ describe("start requests", () => {
       startsOf([
         { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, dedupeKey: "k" },
         { pipeline: "p", repo: "r", prompt: "  " },
-        { pipeline: "p", prompt: "x" },
+        { prompt: "x" },
         "no",
       ]),
-    ).toEqual([{ pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, dedupeKey: "k" }]);
+    ).toEqual([
+      { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, dedupeKey: "k" },
+      { prompt: "x", facts: {} },
+    ]);
     expect(startsOf(undefined)).toEqual([]);
   });
 });

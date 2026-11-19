@@ -295,9 +295,10 @@ A watcher run or a cron script run can start quests by returning `start`:
 }
 ```
 
-- `repo` is a repo id, name or absolute path. An absolute path of a git checkout that arise does not know yet is registered first. An unresolvable repo is reported in the run detail and starts nothing.
-- `dedupeKey` makes the request idempotent: the first start records the event `quest.start` with key `<pipeline>:<dedupeKey>`, and later requests with the same key are skipped silently. Without it every request starts a quest.
-- Entries without `pipeline`, `repo` or `prompt` are ignored. The run detail lists each started quest.
+- Only `prompt` is required. Without `pipeline` the request goes to the default pipeline (the built-in `intake` orchestrator), which runs autonomously for script requests: it routes on its own and only asks when no route makes sense. Put everything the orchestrator needs to decide (ticket text, links, repository hints) in `prompt` and `facts`.
+- `repo` is a repo id, name or absolute path. An absolute path of a git checkout that arise does not know yet is registered first. An unresolvable repo is reported in the run detail and starts nothing. Without `repo` the quest starts on the workspace repository (`~/.arise/workspace`, or `ARISE_WORKSPACE`), created and registered at daemon start.
+- `dedupeKey` makes the request idempotent: the first start records the event `quest.start` with key `<pipeline or default>:<dedupeKey>`, and later requests with the same key are skipped silently. Without it every request starts a quest.
+- Entries without `prompt` are ignored. The run detail lists each started quest.
 
 Webhooks keep their own `pipeline` action; transforms do not start quests.
 

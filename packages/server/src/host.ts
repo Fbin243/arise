@@ -12,6 +12,7 @@ import {
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import type { Engine } from "./engine.js";
+import { defaultRepo } from "./workspace-repo.js";
 
 function money(usd: number): string {
   return `$${usd.toFixed(2)}`;
@@ -77,8 +78,7 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
   return {
     async quest(prompt, opts) {
       const repos = [...engine.repos.values()];
-      const [first] = repos;
-      const target = opts.repo === undefined ? first : repos.find((r) => r.name === opts.repo);
+      const target = opts.repo === undefined ? defaultRepo(engine) : repos.find((r) => r.name === opts.repo || r.path === opts.repo);
       if (target === undefined) {
         if (opts.repo === undefined) throw new Error("no repo registered");
         const known = repos.length === 0 ? "none" : repos.map((r) => r.name).join(", ");

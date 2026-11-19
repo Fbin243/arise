@@ -167,8 +167,8 @@ export const api = {
   quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
   repos: () => call<Repo[]>("GET", "/repos"),
   health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
-  start: (repo: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) =>
-    call<{ id: string }>("POST", "/quests", { repo, prompt, ...opts }),
+  start: (repo: string | undefined, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) =>
+    call<{ id: string }>("POST", "/quests", { ...(repo === undefined ? {} : { repo }), prompt, ...opts }),
   answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
   feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),

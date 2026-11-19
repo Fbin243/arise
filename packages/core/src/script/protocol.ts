@@ -157,8 +157,8 @@ export function eventsOf(v: unknown): ScriptEvent[] {
 }
 
 export interface StartRequest {
-  pipeline: string;
-  repo: string;
+  pipeline?: string;
+  repo?: string;
   prompt: string;
   facts: Record<string, unknown>;
   dedupeKey?: string;
@@ -169,11 +169,10 @@ export function startsOf(v: unknown): StartRequest[] {
   const out: StartRequest[] = [];
   for (const item of v) {
     const r = recordOf(item);
-    if (typeof r.pipeline !== "string" || r.pipeline === "" || typeof r.repo !== "string" || r.repo === "") continue;
     if (typeof r.prompt !== "string" || r.prompt.trim() === "") continue;
     out.push({
-      pipeline: r.pipeline,
-      repo: r.repo,
+      ...(typeof r.pipeline === "string" && r.pipeline !== "" ? { pipeline: r.pipeline } : {}),
+      ...(typeof r.repo === "string" && r.repo !== "" ? { repo: r.repo } : {}),
       prompt: r.prompt,
       facts: recordOf(r.facts),
       ...(typeof r.dedupeKey === "string" && r.dedupeKey !== "" ? { dedupeKey: r.dedupeKey } : {}),

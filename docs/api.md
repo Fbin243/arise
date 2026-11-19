@@ -87,7 +87,7 @@ Array of `QuestView`:
 
 ### `POST /api/quests`
 
-Body `{ "repo": string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`). `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of an enabled built-in (`code-quest` with the code integration); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
+Body `{ "repo"?: string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`; the orchestrator reads `intake.mode`: `interactive|autonomous`). `repo` defaults to the workspace repository. `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of the first enabled built-in (`intake`: the orchestrator clarifies the request and starts a child quest on the pipeline and repository it picks, `general` when nothing specific fits); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
 
 ### `GET /api/quests/:id`
 

@@ -16,13 +16,13 @@ export function NewQuest() {
   const pipelines = useQuery({ queryKey: ["registry", "list", "pipelines", null], queryFn: () => api.registryList("pipelines", null) });
   const [prompt, setPrompt] = useState("");
   const { scope } = useScope();
-  const [pick, setRepo] = useState("");
+  const [pick, setRepo] = useState<string | null>(null);
   const [pipeline, setPipeline] = useState("");
-  const repo = pick === "" ? defaultRepo(scope.repo, repos.data) : pick;
+  const repo = pick ?? defaultRepo(scope.repo, repos.data);
   const [planMode, setPlanMode] = useState("auto");
   const start = useMutation({
     mutationFn: () =>
-      api.start(repo === "" ? (repos.data?.[0]?.name ?? "") : repo, prompt, {
+      api.start(repo === "" ? undefined : repo, prompt, {
         ...(pipeline === "" ? {} : { pipeline }),
         ...(planMode === "auto" ? {} : { facts: { "plan.mode": planMode } }),
       }),
@@ -43,7 +43,7 @@ export function NewQuest() {
         className={`${field} min-h-11 w-full text-lg`}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="Describe the quest the agents should clear"
+        placeholder="Describe the work; the orchestrator clarifies it and picks the pipeline"
         aria-label="Quest prompt"
         data-shortcut-target="quest-prompt"
       />
@@ -51,14 +51,14 @@ export function NewQuest() {
         <Dropdown
           label="Repository"
           value={repo}
-          options={(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))}
+          options={[{ value: "", label: "orchestrator decides" }, ...(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))]}
           onChange={setRepo}
         />
         <Dropdown
           label="Pipeline"
           value={pipeline}
           options={[
-            { value: "", label: "default pipeline" },
+            { value: "", label: "orchestrator picks" },
             ...(pipelines.data?.items ?? []).filter((p) => p.enabled).map((p) => ({ value: p.id, label: p.id })),
           ]}
           onChange={setPipeline}

@@ -1,6 +1,6 @@
 # arise
 
-Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks, watchers and notifiers. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in.
+Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own bot, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks, watchers and notifiers. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in. You hand work over with a prompt only: the built-in orchestrator (`intake`, the default pipeline) clarifies the request, then starts the quest on the pipeline and repository that fit, or on the `general` pipeline when nothing specific does.
 
 You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform, a watcher or a notifier. See `docs/scripts.md`.
 

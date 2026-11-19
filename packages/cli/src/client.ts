@@ -230,9 +230,9 @@ export class AriseClient {
   quest(id: string) {
     return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[]; steps: StepView[] }>("GET", `/quests/${id}`);
   }
-  start(repo: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) {
+  start(repo: string | undefined, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) {
     return this.call<{ id: string }>("POST", "/quests", {
-      repo,
+      ...(repo === undefined ? {} : { repo }),
       prompt,
       ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
       ...(opts.facts === undefined ? {} : { facts: opts.facts }),

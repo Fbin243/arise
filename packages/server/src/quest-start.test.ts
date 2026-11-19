@@ -78,8 +78,17 @@ describe("watch start requests", () => {
     expect(s.engine.store.busEvents(["quest.start"], 0)).toHaveLength(0);
   });
 
+  it("hands entries without a pipeline to the default pipeline in autonomous mode", async () => {
+    const s = harness(() => ({ start: [{ prompt: "look into it", dedupeKey: "k" }] }));
+    const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
+    expect((await s.tick(id)).run.detail).toContain("started on proj");
+    const quest = s.engine.store.quests()[0];
+    expect(quest?.pipeline).toBe("simple");
+    expect(s.engine.store.facts(quest?.id ?? "")["intake.mode"]).toBe("autonomous");
+  });
+
   it("ignores malformed entries", async () => {
-    const s = harness(() => ({ start: [{ pipeline: "simple" }, "x", { repo: "proj", prompt: "p" }] }));
+    const s = harness(() => ({ start: [{ pipeline: "simple" }, "x", { repo: "proj", prompt: "  " }] }));
     const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
     expect((await s.tick(id)).run.detail).toBe("silent");
     expect(s.engine.store.quests()).toHaveLength(0);

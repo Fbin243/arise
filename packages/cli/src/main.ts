@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { defineCommand, runMain } from "citty";
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { scriptCommand } from "./script-command.js";
 import {
   AriseClient,
@@ -29,6 +30,11 @@ async function resolveId(prefix: string): Promise<string> {
   return hit.id;
 }
 
+function currentRepo(): string | undefined {
+  const cwd = resolve(process.cwd());
+  return existsSync(join(cwd, ".git")) ? cwd : undefined;
+}
+
 function pickPlanMode(grill: boolean | undefined, direct: boolean | undefined): string | undefined {
   if (grill === true) return "grill";
   if (direct === true) return "direct";
@@ -39,13 +45,17 @@ const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
     prompt: { type: "positional", required: true, description: "what to build" },
-    repo: { type: "string", alias: "r", description: "repo name or path (default: current directory)" },
-    pipeline: { type: "string", alias: "p", description: "pipeline id (default: the configured default)" },
+    repo: {
+      type: "string",
+      alias: "r",
+      description: "repo name or path (default: the current git repository, else the orchestrator decides)",
+    },
+    pipeline: { type: "string", alias: "p", description: "pipeline id (default: the orchestrator picks one)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
   },
   async run({ args }) {
-    const repo = (args.repo as string | undefined) ?? resolve(process.cwd());
+    const repo = (args.repo as string | undefined) ?? currentRepo();
     const planMode = pickPlanMode(args.grill, args.direct);
     const pipeline = args.pipeline as string | undefined;
     const { id } = await client.start(repo, args.prompt, {

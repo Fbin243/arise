@@ -92,7 +92,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     await settle();
   };
   const questId = async (prompt = "add a feature", facts?: Record<string, unknown>) => {
-    const id = await engine.quest(rt.name, prompt, facts === undefined ? {} : { facts });
+    const id = await engine.quest(rt.name, prompt, { pipeline: "code-quest", ...(facts === undefined ? {} : { facts }) });
     await settle();
     return id;
   };

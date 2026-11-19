@@ -49,6 +49,8 @@ export function sdkContext(ctx: RunContext, ext: LoadedIntegration): StepContext
     repoPath: () => ops.repoPath(),
     render: (template, extra) => ops.render(template, extra),
     bot: (ref) => ops.botInfo(ref),
+    pipelines: () => [...d.pipelines.values()].filter((e) => e.enabled).map((e) => ({ id: e.id, description: e.value.description })),
+    repos: () => d.store.repos(),
     agent: (bot, prompt, opts) => ops.agent(bot, prompt, { ...(opts?.session === undefined ? {} : { session: opts.session }), step }),
     commit: async (message) => d.ports.workspace.commitAll(ops.dir(), await ops.render(message)),
     diff: () => ops.diff(),

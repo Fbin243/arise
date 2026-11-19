@@ -36,7 +36,12 @@ export async function questLogs(client: AriseClient, prefix: string): Promise<st
   return lines.length === 0 ? "no activity yet" : lines.map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text}`).join("\n");
 }
 
-export async function startQuest(client: AriseClient, prompt: string, repo: string, planMode?: "grill" | "direct"): Promise<string> {
+export async function startQuest(
+  client: AriseClient,
+  prompt: string,
+  repo: string | undefined,
+  planMode?: "grill" | "direct",
+): Promise<string> {
   const { id } = await client.start(repo, prompt, planMode === undefined ? {} : { facts: { "plan.mode": planMode } });
   return `quest ${id.slice(0, 8)} accepted`;
 }

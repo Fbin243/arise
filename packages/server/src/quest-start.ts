@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { type StartRequest, startsOf } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
+import { defaultRepo } from "./workspace-repo.js";
 
 export const START_EVENT = "quest.start";
 
@@ -27,7 +28,7 @@ async function repoOf(engine: Engine, ref: string): Promise<RepoRuntime> {
 }
 
 function dedupeKey(req: StartRequest): string | undefined {
-  return req.dedupeKey === undefined ? undefined : `${req.pipeline}:${req.dedupeKey}`;
+  return req.dedupeKey === undefined ? undefined : `${req.pipeline ?? "default"}:${req.dedupeKey}`;
 }
 
 function alreadyStarted(engine: Engine, key: string): boolean {
@@ -37,9 +38,14 @@ function alreadyStarted(engine: Engine, key: string): boolean {
 async function startOne(engine: Engine, source: string, req: StartRequest): Promise<string | undefined> {
   const key = dedupeKey(req);
   if (key !== undefined && alreadyStarted(engine, key)) return undefined;
-  const rt = await repoOf(engine, req.repo);
-  const id = await engine.quest(rt.id, req.prompt, { pipeline: req.pipeline, facts: req.facts });
-  engine.bus.emit(START_EVENT, { quest: id, pipeline: req.pipeline, repo: rt.name }, { source, ...(key === undefined ? {} : { key }) });
+  const rt = req.repo === undefined ? defaultRepo(engine) : await repoOf(engine, req.repo);
+  const facts = req.pipeline === undefined ? { "intake.mode": "autonomous", ...req.facts } : req.facts;
+  const id = await engine.quest(rt.id, req.prompt, { ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }), facts });
+  engine.bus.emit(
+    START_EVENT,
+    { quest: id, pipeline: engine.store.mustQuest(id).pipeline, repo: rt.name },
+    { source, ...(key === undefined ? {} : { key }) },
+  );
   return `quest ${id.slice(0, 8)} started on ${rt.name}`;
 }
 
@@ -53,7 +59,7 @@ export async function startQuests(engine: Engine, source: string, raw: unknown):
       started++;
       lines.push(line);
     } catch (e) {
-      lines.push(`start ${req.dedupeKey ?? req.pipeline} failed: ${message(e)}`);
+      lines.push(`start ${req.dedupeKey ?? req.pipeline ?? "request"} failed: ${message(e)}`);
     }
   }
   return { lines, started };

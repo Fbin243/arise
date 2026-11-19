@@ -79,6 +79,13 @@ describe("arise mcp", () => {
     expect(calls.at(-1)?.body).toBe(JSON.stringify({ repo: "r", prompt: "do it", facts: { "plan.mode": "grill" } }));
   });
 
+  it("starts quests without a repo", async () => {
+    const calls: Call[] = [];
+    const client = await connect(calls);
+    await client.callTool({ name: "arise_start_quest", arguments: { prompt: "do it" } });
+    expect(calls.at(-1)?.body).toBe(JSON.stringify({ prompt: "do it" }));
+  });
+
   it("reports unknown quests as tool errors", async () => {
     const client = await connect([]);
     const result = await client.callTool({ name: "arise_stop", arguments: { id: "ffff" } });

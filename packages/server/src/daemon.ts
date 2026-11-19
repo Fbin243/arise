@@ -27,6 +27,7 @@ import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { readYamlFile, userConfigPath } from "./config-files.js";
 import { Engine } from "./engine.js";
+import { ensureWorkspace } from "./workspace-repo.js";
 import { IntegrationHost } from "./integration-host.js";
 import { createApp } from "./http.js";
 import { completionNamer } from "./namer.js";
@@ -144,6 +145,11 @@ export async function startDaemon(): Promise<DaemonHandle> {
   });
   engineRef.current = engine;
   engine.loadRepos();
+  try {
+    ensureWorkspace(engine, home);
+  } catch (e) {
+    log.warn({ err: errMessage(e) }, "workspace repository unavailable");
+  }
   for (const problem of engine.reloadAll()) log.warn({ problem }, "registry problem");
   for (const warning of warnRegistries(engine.baseRegistries)) log.warn({ warning }, "registry warning");
 

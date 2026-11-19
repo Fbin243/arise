@@ -65,6 +65,11 @@ export interface StepInput {
   commit?: string;
 }
 
+export interface PipelineInfo {
+  id: string;
+  description: string;
+}
+
 export interface AgentOptions {
   session?: string;
 }
@@ -85,6 +90,8 @@ export interface StepContext<O = unknown, C = unknown> {
   repoPath(): string;
   render(template: string, extra?: Record<string, string>): Promise<string>;
   bot(ref: string): BotInfo | undefined;
+  pipelines(): PipelineInfo[];
+  repos(): HostRepo[];
   agent(botRef: string, prompt: string, opts?: AgentOptions): Promise<string>;
   commit(message: string): Promise<boolean>;
   diff(): Promise<string>;

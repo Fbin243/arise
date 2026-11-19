@@ -18,6 +18,7 @@ import { mountRecovery } from "./routes-recovery.js";
 import type { DoctorContext } from "./doctor.js";
 import type { Watchdog } from "./watchdog.js";
 import { mountRegistries } from "./routes-registry.js";
+import { defaultRepo } from "./workspace-repo.js";
 import { mountScripts } from "./routes-scripts.js";
 import { mountWatches } from "./routes-watch.js";
 
@@ -154,7 +155,7 @@ export function createApp(d: HttpDeps): Hono {
       typeof body.facts === "object" && body.facts !== null && !Array.isArray(body.facts)
         ? (body.facts as Record<string, unknown>)
         : undefined;
-    const id = await d.engine.quest(repo, prompt, {
+    const id = await d.engine.quest(repo === "" ? defaultRepo(d.engine).id : repo, prompt, {
       ...(pipeline === "" ? {} : { pipeline }),
       ...(facts === undefined ? {} : { facts }),
     });
