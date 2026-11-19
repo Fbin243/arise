@@ -1,6 +1,6 @@
 import type { RegistryKind } from "./apiTypes";
 
-export type FieldKind = "text" | "number" | "textarea" | "select" | "bool" | "list" | "map" | "json" | "refs" | "ref";
+export type FieldKind = "text" | "number" | "textarea" | "select" | "bool" | "list" | "map" | "json" | "refs" | "ref" | "model";
 
 export interface FieldSpec {
   key: string;

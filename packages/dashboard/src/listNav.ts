@@ -1,5 +1,23 @@
 import { updateSettings } from "./settingsStore";
 
+const PREVIEW_KEY = "arise.preview";
+
+export function previewing(): boolean {
+  try {
+    return window.localStorage.getItem(PREVIEW_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function togglePreview(): void {
+  try {
+    window.localStorage.setItem(PREVIEW_KEY, previewing() ? "off" : "on");
+  } catch {
+    return;
+  }
+}
+
 const ITEM = "[data-nav-item]";
 const OPEN = "[data-nav-open]";
 const MAIN = "#main";
@@ -64,6 +82,7 @@ export function stepSidebar(to: number | "first" | "last"): void {
   if (target === undefined) return;
   target.focus();
   const href = target.getAttribute("href");
+  if (!previewing()) return;
   if (href === null || target.getAttribute("aria-current") === "page") return;
   const now = Date.now();
   if (now - lastStep < SIDEBAR_BURST_MS) window.location.replace(href);
@@ -72,6 +91,8 @@ export function stepSidebar(to: number | "first" | "last"): void {
 }
 
 export function enterPage(): void {
+  const active = document.activeElement;
+  if (!previewing() && active instanceof HTMLAnchorElement && active.closest(SIDEBAR) !== null) active.click();
   window.setTimeout(() => {
     const first = items()[0];
     if (first === undefined) {
@@ -109,6 +130,7 @@ export function moveItem(delta: number): void {
   if (!isNative(next) && !next.hasAttribute("tabindex")) next.setAttribute("tabindex", "-1");
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
+  if (previewing() && next.hasAttribute("data-nav-preview")) openItem();
 }
 
 const memory = new Map<string, string>();
@@ -174,6 +196,20 @@ export function openItem(): void {
   if (item === undefined) return;
   const target = isNative(item) ? item : item.querySelector<HTMLElement>(OPEN);
   target?.click();
+}
+
+const DELETE = "[data-delete]";
+
+function enabled(el: HTMLElement): boolean {
+  return !(el instanceof HTMLButtonElement && el.disabled);
+}
+
+export function deleteItem(): void {
+  const list = items();
+  const item = list[currentItem(list)];
+  const own = item?.querySelector<HTMLElement>(DELETE);
+  const target = own ?? scoped(DELETE).find((el) => el.closest(ITEM) === null && visible(el));
+  if (target !== undefined && enabled(target)) target.click();
 }
 
 export function focusSearch(): void {

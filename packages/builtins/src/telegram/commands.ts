@@ -39,7 +39,6 @@ export const COMMAND_MENU: readonly { command: string; description: string }[] =
   { command: "resume", description: "Clear the global stop" },
   { command: "repos", description: "List registered repos" },
   { command: "models", description: "List available models" },
-  { command: "model", description: "Show or change agent models" },
   { command: "login", description: "Log in to a provider" },
 ];
 
@@ -69,14 +68,6 @@ function parseQuestArgs(rest: string): TelegramCommand {
   const prompt = tokens.slice(index).join(" ");
   if (prompt === "") return { kind: "invalid", usage: "/quest [--grill|--direct] [--repo name] <prompt>" };
   return { kind: "quest", prompt, ...(repo === undefined ? {} : { repo }), ...(planMode === undefined ? {} : { planMode }) };
-}
-
-function parseModelArgs(rest: string): TelegramCommand {
-  const [agent, model] = rest.split(/\s+/).filter((t) => t !== "");
-  if (agent === undefined) return { kind: "model" };
-  if (agent === "reset") return { kind: "modelReset" };
-  if (model === undefined) return { kind: "invalid", usage: "/model <agent|all> <provider/model>" };
-  return { kind: "model", agent, model };
 }
 
 function parseLoginArgs(rest: string): TelegramCommand {
@@ -113,7 +104,6 @@ const PLAIN = new Map<string, TelegramCommand>([
 
 const WITH_ARGS = new Map<string, (rest: string) => TelegramCommand>([
   ["quest", parseQuestArgs],
-  ["model", parseModelArgs],
   ["login", parseLoginArgs],
   ["worktree", parseWorktreeArgs],
 ]);

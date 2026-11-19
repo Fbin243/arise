@@ -50,7 +50,7 @@ function originFacts(ctx: Ctx): Record<string, unknown> {
 
 function verify(ctx: Ctx, reply: IntakeReply): Decision {
   if (reply.kind !== "route") return reply;
-  const error = checkRoute(reply.route, ctx.pipelines(), ctx.repos(), ctx.quest().pipeline);
+  const error = checkRoute(reply.route, ctx.pipelines(), ctx.quest().pipeline);
   return error === null ? reply : { kind: "invalid", error };
 }
 
@@ -74,7 +74,7 @@ function ask(ctx: Ctx, body: string): void {
 }
 
 function routeText(route: Route): string {
-  return `routed to ${route.pipeline}${route.repo === "" ? "" : ` on ${route.repo}`}`;
+  return `routed to ${route.pipeline}`;
 }
 
 function dispatch(ctx: Ctx, route: Route): string {
@@ -99,10 +99,8 @@ async function run(ctx: Ctx) {
     mode: modeOf(ctx),
     request: ctx.quest().prompt,
     pipelines: ctx.pipelines(),
-    repos: ctx.repos(),
     self: ctx.quest().pipeline,
     general: ctx.options.general,
-    origin: ctx.quest().repoPath,
   });
   let reply = await decide(ctx, input ?? request);
   if (await ctx.bail()) return outcome("halt");

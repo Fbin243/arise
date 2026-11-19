@@ -20,18 +20,10 @@ describe("origin", () => {
 });
 
 describe("api", () => {
-  it("lists and overrides models", async () => {
+  it("lists available models", async () => {
     const { app } = setup();
-    const post = (body: unknown) =>
-      app.request("/api/models", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    expect((await post({ agent: "planner", model: "openai/none" })).status).toBe(500);
-    expect((await post({ agent: "nobody", model: "anthropic/claude-haiku-5-5" })).status).toBe(500);
-    expect((await post({ agent: "all", model: "anthropic/claude-haiku-5-5" })).status).toBe(200);
-    const view = (await (await app.request("/api/models")).json()) as { settings: { model: string; overridden: boolean }[] };
-    expect(view.settings[0]).toMatchObject({ model: "anthropic/claude-haiku-5-5", overridden: true });
-    await app.request("/api/models/reset", { method: "POST" });
-    const after = (await (await app.request("/api/models")).json()) as { settings: { model: string; overridden: boolean }[] };
-    expect(after.settings[0]).toMatchObject({ model: "anthropic/claude-opus-5-5", overridden: false });
+    const view = (await (await app.request("/api/models")).json()) as { available: { ref: string }[] };
+    expect(view.available.length).toBeGreaterThan(0);
   });
 
   it("rejects foreign origins", async () => {

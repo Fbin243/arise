@@ -39,7 +39,7 @@ export interface TelegramNotifier extends NotifierPort {
   stop(): Promise<void>;
 }
 
-type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "model" | "modelReset" | "login" | "worktrees" | "worktree" }>;
+type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "login" | "worktrees" | "worktree" }>;
 
 async function run(command: ControlCommand, control: HostControl, locale: string): Promise<string> {
   switch (command.kind) {
@@ -222,7 +222,7 @@ interface Incoming {
 async function onCommand(session: Session, locale: string, incoming: Incoming, command: TelegramCommand): Promise<void> {
   const origin = { isPrivate: incoming.isPrivate, messageId: incoming.messageId };
   const fail = (err: unknown): Promise<void> => incoming.reply(errorText(err));
-  if (command.kind === "models" || command.kind === "model" || command.kind === "modelReset" || command.kind === "login") {
+  if (command.kind === "models" || command.kind === "login") {
     await session.accounts.command(command, origin).catch(fail);
   } else if (command.kind === "logs") {
     await sendLog(session, command.id).catch(fail);

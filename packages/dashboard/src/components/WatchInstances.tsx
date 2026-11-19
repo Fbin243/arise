@@ -26,7 +26,7 @@ function left(w: WatchInstanceView, now: number): string {
 }
 
 function bound(w: WatchInstanceView): string {
-  if (w.questId !== null) return `quest ${w.questId.slice(0, 8)}${w.questTitle === null ? "" : ` · ${w.questTitle}`}`;
+  if (w.questId !== null) return `quest ${w.questId}${w.questTitle === null ? "" : ` · ${w.questTitle}`}`;
   if (w.sessionId !== null) return `session ${w.sessionId}`;
   return "not bound";
 }
@@ -125,7 +125,7 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
           <button type="button" data-nav-open="" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             Runs
           </button>
-          <button type="button" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>
+          <button type="button" data-delete="" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>
             {w.origin === "background" && active ? "Pause" : "Stop"}
           </button>
         </span>

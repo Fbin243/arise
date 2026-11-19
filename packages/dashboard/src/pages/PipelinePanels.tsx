@@ -9,9 +9,13 @@ import { Panel } from "../components/TestPanels";
 import { useToast } from "../components/Toast";
 import { navigate } from "../router";
 import { useScope } from "../scope";
+import { findStep } from "../yamlSteps";
 import { field, primaryButton } from "../ui";
 
-export function PipelineGraph({ entry }: { entry: EntryDetail }) {
+export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onReveal: (id: string) => void }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const raw = Object.entries(entry.files).find(([f]) => /\.ya?ml$/.test(f))?.[1] ?? "";
+  const step = selected === null ? null : findStep(raw, selected);
   const { scope } = useScope();
   const query = useQuery({
     queryKey: ["registry", "test", "pipelines", entry.id, scope.repo, entry.path],
@@ -30,7 +34,24 @@ export function PipelineGraph({ entry }: { entry: EntryDetail }) {
             {query.data.ok ? "Valid pipeline" : "Pipeline has problems"}
           </div>
           <ProblemList problems={query.data.problems} />
-          <DagView graph={query.data} />
+          <DagView
+            graph={query.data}
+            selected={selected}
+            onSelect={(id) => {
+              setSelected(id);
+              onReveal(id);
+            }}
+          />
+          {selected !== null && (
+            <div className="mt-3 flex flex-col gap-1.5">
+              <div className="font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase">Step {selected}</div>
+              {step === null ? (
+                <p className="text-sm text-muted">No YAML block found for this step.</p>
+              ) : (
+                <pre className="max-h-72 overflow-auto bg-panel-2 p-3 font-mono text-xs whitespace-pre-wrap">{step.text}</pre>
+              )}
+            </div>
+          )}
         </>
       )}
     </Panel>

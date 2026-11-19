@@ -13,6 +13,15 @@ export function statusMark(status: ToolStatus): string {
   }
 }
 
+export type ToolCategory = "tool" | "skill" | "mcp" | "agent";
+
+export function toolCategory(name: string): ToolCategory {
+  if (name === "skill") return "skill";
+  if (name === "task") return "agent";
+  if (/^[a-z0-9-]+_[a-z0-9_-]+$/i.test(name) && !name.startsWith("todo")) return "mcp";
+  return "tool";
+}
+
 export function formatCost(cost: number): string {
   return `$${cost.toFixed(2)}`;
 }

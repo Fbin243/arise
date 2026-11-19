@@ -27,7 +27,7 @@ const mcps: RegistryConfig = { ...mcpsConfig, below: (e) => <McpTestPanel entry=
 const tools: RegistryConfig = { ...toolsConfig, below: (e) => <ToolTestPanel entry={e} /> };
 const pipelines: RegistryConfig = {
   ...pipelinesConfig,
-  above: (e) => <PipelineGraph entry={e} />,
+  above: (e, ctx) => <PipelineGraph entry={e} onReveal={ctx.revealStep} />,
   below: (e) => <RunPipeline entry={e} />,
 };
 

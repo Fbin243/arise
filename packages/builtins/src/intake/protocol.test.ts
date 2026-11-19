@@ -6,7 +6,6 @@ const pipelines = [
   { id: "general", description: "anything" },
   { id: "feature", description: "code changes" },
 ];
-const repos = [{ id: "1", name: "app", path: "/src/app" }];
 
 describe("intake protocol", () => {
   it("parses questions", () => {
@@ -14,8 +13,8 @@ describe("intake protocol", () => {
   });
 
   it("parses a route", () => {
-    const reply = parseIntakeReply('ROUTE: {"pipeline":"feature","repo":"app","title":"t","prompt":"do it"}');
-    expect(reply).toEqual({ kind: "route", route: { pipeline: "feature", repo: "app", title: "t", prompt: "do it" } });
+    const reply = parseIntakeReply('ROUTE: {"pipeline":"feature","title":"t","prompt":"do it"}');
+    expect(reply).toEqual({ kind: "route", route: { pipeline: "feature", title: "t", prompt: "do it" } });
   });
 
   it("rejects replies without a marker or json", () => {
@@ -25,12 +24,10 @@ describe("intake protocol", () => {
   });
 
   it("checks routes against the catalog", () => {
-    const route = { pipeline: "feature", repo: "", title: "t", prompt: "p" };
-    expect(checkRoute(route, pipelines, repos, "intake")).toBeNull();
-    expect(checkRoute({ ...route, repo: "/src/app" }, pipelines, repos, "intake")).toBeNull();
-    expect(checkRoute({ ...route, pipeline: "intake" }, pipelines, repos, "intake")).toContain("intake itself");
-    expect(checkRoute({ ...route, pipeline: "nope" }, pipelines, repos, "intake")).toContain("unknown pipeline");
-    expect(checkRoute({ ...route, repo: "other" }, pipelines, repos, "intake")).toContain("unknown repository");
+    const route = { pipeline: "feature", title: "t", prompt: "p" };
+    expect(checkRoute(route, pipelines, "intake")).toBeNull();
+    expect(checkRoute({ ...route, pipeline: "intake" }, pipelines, "intake")).toContain("intake itself");
+    expect(checkRoute({ ...route, pipeline: "nope" }, pipelines, "intake")).toContain("unknown pipeline");
   });
 
   it("lists the catalog in the prompt", () => {
@@ -38,13 +35,11 @@ describe("intake protocol", () => {
       mode: "autonomous",
       request: "fix login",
       pipelines,
-      repos,
       self: "intake",
       general: "general",
-      origin: "/src/app",
     });
     expect(text).toContain("feature");
-    expect(text).toContain("app: /src/app");
+    expect(text).not.toContain("Repositories");
     expect(text).toContain("fix login");
     expect(text).not.toContain("- intake");
   });

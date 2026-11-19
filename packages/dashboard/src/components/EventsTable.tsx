@@ -54,7 +54,7 @@ const columns = [
     cell: (c) => {
       const detail = c.getValue();
       if (detail === "") return <span className="text-dim">–</span>;
-      return <pre className="m-0 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code">{detail}</pre>;
+      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code">{detail}</pre>;
     },
   }),
 ];

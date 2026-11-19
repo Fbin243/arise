@@ -30,6 +30,13 @@ async function fromJson(ctx: RunContext, value: Record<string, unknown>): Promis
   const kind = typeof value.outcome === "string" ? value.outcome : "success";
   if (!OUTCOMES.has(kind)) return outcome("fail", `script returned unknown outcome "${kind}" (use success, fail, changes, wait or retry)`);
   applyFacts(ctx, recordOf(value.facts));
+  if (typeof value.repo === "string" && value.repo.trim() !== "") {
+    try {
+      await ctx.ops.useRepo(value.repo.trim());
+    } catch (e) {
+      return outcome("fail", `cannot switch repository: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const problems = emitEvents(ctx, value.events);
   if (typeof value.notify === "string" && value.notify.trim() !== "") await ctx.ops.notify({ kind: "info", text: value.notify });
   const detail = typeof value.detail === "string" ? value.detail : "";

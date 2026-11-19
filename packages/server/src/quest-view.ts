@@ -3,9 +3,10 @@ import type { Engine } from "./engine.js";
 import { planView } from "./plan-view.js";
 
 function progressOf(engine: Engine, q: QuestRow) {
-  const def = engine.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
-  const rows = new Map(engine.store.steps(q.id).map((r) => [r.step_id, r.status]));
-  return (def?.steps ?? []).map((s) => ({ id: s.id, status: rows.get(s.id) ?? "pending" }));
+  return engine
+    .steps(q.id)
+    .filter((s) => s.kind !== null)
+    .map((s) => ({ id: s.id, status: s.status }));
 }
 
 export function questView(engine: Engine, q: QuestRow) {
@@ -42,8 +43,16 @@ export function questDetail(engine: Engine, questId: string) {
   const costs = engine.store.db
     .prepare("SELECT agent, SUM(usd) AS usd, SUM(tokens) AS tokens, COUNT(*) AS runs FROM costs WHERE quest_id = ? GROUP BY agent")
     .all(questId);
+  const named = Object.entries(engine.store.facts(questId)).flatMap(([k, v]) =>
+    k.startsWith("session.") && typeof v === "string" ? [v] : [],
+  );
+  const costed = engine.store.db
+    .prepare("SELECT DISTINCT session_id AS id FROM costs WHERE quest_id = ? AND session_id IS NOT NULL")
+    .all(questId) as { id: string }[];
+  const sessions = [...new Set([q.session_id, ...named, ...costed.map((r) => r.id)].filter((x): x is string => x !== null))];
   return {
     ...questView(engine, q),
+    sessions,
     prompt: q.prompt,
     sessionId: q.session_id,
     pipeline: q.pipeline,

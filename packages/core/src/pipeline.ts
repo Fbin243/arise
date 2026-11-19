@@ -30,6 +30,7 @@ export interface PipelineDeps {
   home?: string | null;
   random?: () => number;
   watchdogTickMs?: number;
+  useRepo?: (path: string) => Promise<string>;
 }
 
 const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };

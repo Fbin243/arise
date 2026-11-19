@@ -1,8 +1,12 @@
-import type { Step } from "@arise/core";
+import type { QuestRow, Step, StepStatus } from "@arise/core";
 import type { Engine } from "./engine.js";
 
 function numberOf(v: unknown): number {
   return typeof v === "number" ? v : 0;
+}
+
+function settledStatus(q: Pick<QuestRow, "terminated">, status: StepStatus): StepStatus {
+  return q.terminated !== 0 && status === "running" ? "halted" : status;
 }
 
 function gotos(step: Step): Record<string, string> {
@@ -29,7 +33,7 @@ export function questSteps(engine: Engine, questId: string) {
       bot: s.bot ?? null,
       needs: s.needs,
       on: gotos(s),
-      status: r?.status ?? "pending",
+      status: settledStatus(q, r?.status ?? "pending"),
       attempts: r?.attempts ?? 0,
       detail: r?.detail ?? null,
       updatedAt: r?.updated_at ?? null,
@@ -52,7 +56,7 @@ export function questSteps(engine: Engine, questId: string) {
     bot: null,
     needs: [],
     on: {},
-    status: r.status,
+    status: settledStatus(q, r.status),
     attempts: r.attempts,
     detail: r.detail,
     updatedAt: r.updated_at,

@@ -14,7 +14,7 @@ export const HELP_VI = [
   "/stop [id|all] - dừng",
   "/resume - bỏ dừng toàn cục",
   "/repos - danh sách repo",
-  "/models - model khả dụng; /model - xem/đổi model từng agent (/model <agent|all> <provider/model>, /model reset)",
+  "/models - model khả dụng",
   "/login [provider] [key] - đăng nhập provider (chỉ chat riêng)",
   "Trả lời trực tiếp tin nhắn [id] cũng được.",
 ].join("\n");
@@ -35,7 +35,7 @@ export const HELP_EN = [
   "/stop [id|all] - stop",
   "/resume - clear the global stop",
   "/repos - list repos",
-  "/models - available models; /model - show/change each agent model (/model <agent|all> <provider/model>, /model reset)",
+  "/models - available models",
   "/login [provider] [key] - log in to a provider (private chat only)",
   "Replying to a [id] message also works.",
 ].join("\n");

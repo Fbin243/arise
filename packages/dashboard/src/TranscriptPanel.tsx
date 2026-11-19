@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type TranscriptEntry, type TranscriptSession } from "./api";
 import { Collapsible } from "./components/Collapsible";
 import { formatDateTime } from "./time";
-import { isTruncated, sessionLabel, statusMark } from "./transcript";
+import { isTruncated, sessionLabel, statusMark, toolCategory } from "./transcript";
 import {
   ghostButton,
+  toolNameTone,
   toolStatusTone,
+  transcriptBadge,
   transcriptBox,
   transcriptEmpty,
   transcriptEntry,
@@ -38,8 +40,10 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
       );
     case "reasoning":
       return (
-        <details className={tone}>
-          <summary className={transcriptSummary}>reasoning</summary>
+        <details className={tone} open>
+          <summary className={transcriptSummary}>
+            <span className={transcriptBadge.thought}>thought</span>
+          </summary>
           <pre className={transcriptPre}>{entry.text}</pre>
           <Truncated entry={entry} />
         </details>
@@ -47,18 +51,21 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
     case "prompt":
       return (
         <details className={tone}>
-          <summary className={transcriptSummary}>prompt</summary>
+          <summary className={transcriptSummary}>
+            <span className={transcriptBadge.prompt}>prompt</span>
+          </summary>
           <pre className={`${transcriptPre} text-muted`}>{entry.text}</pre>
           <Truncated entry={entry} />
         </details>
       );
     case "tool": {
       const status = toolStatusTone[entry.status];
+      const category = toolCategory(entry.name);
       return (
         <details className={tone}>
           <summary className={`${transcriptSummary} flex items-baseline gap-2`}>
-            <span className="border border-ok/40 px-1 text-3xs text-ok uppercase">tool</span>
-            <span className={status.name}>{entry.name}</span>
+            <span className={transcriptBadge[category]}>{category}</span>
+            <span className={entry.status === "error" ? status.name : toolNameTone[category]}>{entry.name}</span>
             <span className="min-w-0 flex-1 truncate text-muted">{entry.summary}</span>
             <span className={status.mark}>{statusMark(entry.status)}</span>
           </summary>
@@ -83,6 +90,7 @@ export function TranscriptSessionView({ session }: { session: TranscriptSession 
   return (
     <details className="not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-1" open>
       <summary className="cursor-pointer py-1 text-accent">{sessionLabel(session, formatTime)}</summary>
+      <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>
       {session.entries.length === 0 && <div className={transcriptEmpty}>No entries</div>}
       {session.entries.map((e, i) => (
         <Entry key={`${session.sessionId}-${String(e.ts)}-${String(i)}`} entry={e} />

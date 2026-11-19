@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Collapsible } from "./components/Collapsible";
 import { subscribe } from "./sse";
 import { liveAgent, liveLine, livePanel, liveText, liveTone } from "./ui";
@@ -36,13 +36,6 @@ function useActivity(questId: string): ActivityLine[] {
 
 export function LivePanel({ questId, running }: { questId: string; running: boolean }) {
   const lines = useActivity(questId);
-  const box = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
-  const size = lines.length + (running ? 1 : 0);
-  useEffect(() => {
-    const el = box.current;
-    if (el && pinned.current && size >= 0) el.scrollTop = el.scrollHeight;
-  }, [size]);
   if (lines.length === 0 && !running) return null;
   const agent = lines[lines.length - 1]?.agent ?? "agent";
   return (
@@ -54,17 +47,7 @@ export function LivePanel({ questId, running }: { questId: string; running: bool
         </>
       }
     >
-      <div
-        ref={box}
-        className={livePanel}
-        role="log"
-        aria-live="off"
-        aria-label="Live feed"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-        }}
-      >
+      <div className={livePanel} role="log" aria-live="off" aria-label="Live feed">
         {lines.length === 0 && <div className="text-dim">Waiting for agent activity…</div>}
         {lines.map((l, i) => (
           <div key={`${String(l.ts)}-${String(i)}`} className={liveLine}>

@@ -1,11 +1,7 @@
 import type { InlineKeyboard } from "grammy";
 import type { AccountsHost, LoginMethod, ModelEntry } from "@arise/sdk";
 
-export type AccountsCommand =
-  | { kind: "models" }
-  | { kind: "model"; agent?: string; model?: string }
-  | { kind: "modelReset" }
-  | { kind: "login"; provider?: string; key?: string };
+export type AccountsCommand = { kind: "models" } | { kind: "login"; provider?: string; key?: string };
 
 export interface Origin {
   isPrivate: boolean;
@@ -29,15 +25,9 @@ export interface Options {
 }
 
 export const OAUTH_WAIT_MS = 5 * 60 * 1000;
-export const MAX_MODEL_BUTTONS = 60;
 
 export const STRINGS = {
   en: {
-    pickAgent: "Choose an agent to change:",
-    allAgents: "All agents",
-    reset: "Reset to config",
-    pickProvider: "Choose a provider:",
-    pickModel: "Choose a model:",
     pickLogin: "Providers (✅ connected). Choose one to log in:",
     otherProviders: "Any other provider: /login <provider> <api key>",
     privateOnly: "Login is only allowed in a private chat with the bot.",
@@ -53,11 +43,6 @@ export const STRINGS = {
     expired: "expired",
   },
   vi: {
-    pickAgent: "Chọn agent muốn đổi:",
-    allAgents: "Tất cả agent",
-    reset: "Về mặc định",
-    pickProvider: "Chọn provider:",
-    pickModel: "Chọn model:",
     pickLogin: "Các provider (✅ đã kết nối). Chọn một cái để đăng nhập:",
     otherProviders: "Provider khác: /login <provider> <api key>",
     privateOnly: "Chỉ đăng nhập được trong chat riêng với bot.",

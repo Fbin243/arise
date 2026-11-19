@@ -25,12 +25,6 @@ function fakeAccounts(calls: string[]): AccountsHost {
       calls.push(`code:${p}:${a}:${c ?? ""}`);
       return Promise.resolve();
     },
-    modelSettings: () => [{ agent: "bellion", role: "planner", model: "anthropic/claude-opus-5-5", overridden: false }],
-    setModel: (agent, model) => {
-      calls.push(`set:${agent}:${model}`);
-      return Promise.resolve(`${agent} -> ${model}`);
-    },
-    resetModels: () => "cleared",
   };
 }
 
@@ -56,23 +50,11 @@ function setup() {
 describe("account commands", () => {
   it("parses model and login commands", () => {
     expect(parseTelegramCommand("/models")).toEqual({ kind: "models" });
-    expect(parseTelegramCommand("/model")).toEqual({ kind: "model" });
-    expect(parseTelegramCommand("/model reset")).toEqual({ kind: "modelReset" });
-    expect(parseTelegramCommand("/model all openai/gpt-x")).toEqual({ kind: "model", agent: "all", model: "openai/gpt-x" });
-    expect(parseTelegramCommand("/model bellion")).toMatchObject({ kind: "invalid" });
     expect(parseTelegramCommand("/login openai sk-1")).toEqual({ kind: "login", provider: "openai", key: "sk-1" });
   });
 });
 
 describe("accounts ui", () => {
-  it("changes a model through the button flow", async () => {
-    const { ui, calls } = setup();
-    expect(await ui.callback(["ma", "bellion"], true)).toBe("bellion");
-    await ui.callback(["mv", "bellion", "1"], true);
-    expect(await ui.callback(["mm", "bellion", "1", "0"], true)).toBe("openai/gpt-x");
-    expect(calls).toEqual(["set:bellion:openai/gpt-x"]);
-  });
-
   it("stores an API key sent as a message and deletes it", async () => {
     const { ui, calls, removed } = setup();
     await ui.callback(["lp", "1"], true);

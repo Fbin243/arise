@@ -194,12 +194,6 @@ export class AriseClient {
   models() {
     return this.call<ModelsView>("GET", "/models");
   }
-  setModel(agent: string, model: string) {
-    return this.call<{ message: string }>("POST", "/models", { agent, model });
-  }
-  resetModels() {
-    return this.call<{ message: string }>("POST", "/models/reset");
-  }
   providers() {
     return this.call<ProviderView[]>("GET", "/providers");
   }
@@ -382,7 +376,6 @@ export function formatCronRun(r: CronRunView): string {
 }
 
 export interface ModelsView {
-  settings: { agent: string; role: string; model: string; overridden: boolean }[];
   available: { ref: string; provider: string; name: string }[];
 }
 

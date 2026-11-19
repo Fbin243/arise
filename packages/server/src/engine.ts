@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import {
   ConfigSchema,
   integrationSettings,
@@ -194,6 +194,7 @@ export class Engine {
       ports: this.o.ports,
       config,
       stopFileExists: () => existsSync(this.o.stopFile),
+      useRepo: (target) => this.adoptRepo(target),
       ...(this.o.tickMs === undefined ? {} : { watchdogTickMs: this.o.tickMs }),
       ...(this.o.random === undefined ? {} : { random: this.o.random }),
     });
@@ -201,6 +202,16 @@ export class Engine {
     const rt: RepoRuntime = { id, path, name: basename(path), config, pipeline, dispatcher, set, problems };
     this.repos.set(id, rt);
     return rt;
+  }
+
+  async adoptRepo(path: string): Promise<string> {
+    const known = this.repoByPath(path);
+    if (known !== undefined) return known.id;
+    if (!isAbsolute(path) || !existsSync(join(path, ".git"))) throw new Error(`not a git repository: ${path}`);
+    const rt = this.addRepo(path);
+    await this.reconcileIntegrations();
+    await this.repoAdded(path);
+    return rt.id;
   }
 
   addRepo(path: string): RepoRuntime {
@@ -321,6 +332,7 @@ export class Engine {
     this.cron.dropQuest(questId);
     this.watches.stopQuest(questId, "quest stopped");
     this.life.terminate(questId, reason);
+    for (const rt of this.repos.values()) rt.pipeline.interrupt(questId, reason);
   }
 
   private worktreesInUse(q: QuestRow): Map<string, string> {

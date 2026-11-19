@@ -48,7 +48,7 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 `workspace.baseBranch` in `config.yaml` names the branch quest worktrees start from (default `main`). `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
 
-The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/`, `models.json` and the `STOP` file.
+The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` and the `STOP` file.
 
 ### Project overrides
 
@@ -119,7 +119,7 @@ Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttl
 
 ## Models
 
-`arise model [--available]`, `arise model <bot|all> <provider/model>`, `arise model reset`. Overrides are stored in `~/.arise/models.json` and apply from the next agent run.
+`arise model` lists the models you can use. A bot's model is the `model` field of the bot (Bots page, `bots/<id>.yaml` or `agents:` in `config.yaml`) and applies from the next agent run.
 
 ## Integrations
 
@@ -160,7 +160,7 @@ Step timeouts, automatic retries, quota pauses, resume after a daemon restart, w
 
 Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists them all.
 
-- `arise-daemon`: the daemon.
+- `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/main.ts` to restart automatically on source changes.
 - `arise-script:<file>`: a script run by a watcher, cron job, webhook, notifier or pipeline step.
 - `arise-tool:<command>`: a tool run from the registry.
 - `arise-mcp:<command>`: an MCP connection test.

@@ -15,6 +15,7 @@ import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
+import { useLockPageScroll } from "../useLockPageScroll";
 import {
   actions,
   button,
@@ -42,7 +43,14 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const [guidance, setGuidance] = useState("");
   const [confirmRestart, setConfirmRestart] = useState(false);
   const now = useNow();
+  useLockPageScroll();
   const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
+  const transcript = useQuery({
+    queryKey: ["transcript", id],
+    queryFn: () => api.transcript(id),
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
   const act = useMutation({
     mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a),
     onSuccess: () => qc.invalidateQueries(),
@@ -70,12 +78,13 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   });
   if (!data)
     return (
-      <aside className={panelFull} aria-label="Quest">
+      <aside className={panelFull} aria-label="Quest" data-scroll-panel>
         <div className={panelBody}>
           <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
         </div>
       </aside>
     );
+  const sessionIds = [...new Set([...data.sessions, ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
   const pr = prOf(data);
   const planState = data.plan?.state;
   const awaitingApproval = data.status === "awaiting_approval";
@@ -84,7 +93,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const paused = data.pause !== null && data.pause !== undefined;
   const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
   return (
-    <aside className={panelFull} aria-label="Quest">
+    <aside className={panelFull} aria-label="Quest" data-scroll-panel>
       <div className={panelBody}>
         <header className={panelHeader}>
           <div className="min-w-0">
@@ -99,6 +108,12 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
           <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
           <span>${data.costUsd.toFixed(2)}</span>
+          <span className="select-all wrap-anywhere">quest {data.id}</span>
+          {sessionIds.map((sid) => (
+            <span key={sid} className="select-all wrap-anywhere">
+              session {sid}
+            </span>
+          ))}
           {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
         </p>
         {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
@@ -155,20 +170,14 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         <Collapsible title="Details">
           <DetailLinks facts={data.facts} />
-          <div className="max-h-[32rem] overflow-y-auto border border-line bg-bg px-4 py-3">
+          <div className="border border-line bg-bg px-4 py-3">
             <Markdown text={data.prompt} />
           </div>
         </Collapsible>
         <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
         <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
-        <PlanPanel data={data} />
-        <Costs data={data} />
-        <FactsPanel questId={data.id} facts={data.facts} />
-        <Collapsible title="Events">
-          <EventsTable events={data.events} />
-        </Collapsible>
         <form
-          className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
+          className="my-3 flex gap-2"
           onSubmit={(ev) => {
             ev.preventDefault();
             if (text.trim()) steer.mutate(text);
@@ -185,6 +194,12 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             Send
           </button>
         </form>
+        <PlanPanel data={data} />
+        <Costs data={data} />
+        <FactsPanel questId={data.id} facts={data.facts} />
+        <Collapsible title="Events">
+          <EventsTable events={data.events} />
+        </Collapsible>
         {confirmRestart && (
           <ConfirmDialog
             title="Restart from the beginning?"

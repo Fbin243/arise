@@ -49,7 +49,10 @@ export function startHints(): void {
     layer.appendChild(tag);
     return tag;
   });
+  layer.setAttribute("popover", "manual");
+  layer.style.cssText += ";background:transparent;border:0;padding:0;margin:0;width:100vw;height:100vh;overflow:visible";
   document.body.appendChild(layer);
+  if (typeof layer.showPopover === "function") layer.showPopover();
   let typed = "";
   const finish = (): void => {
     document.removeEventListener("keydown", onKey, true);
@@ -57,6 +60,10 @@ export function startHints(): void {
     active = false;
   };
   const onKey = (e: KeyboardEvent): void => {
+    if (e.ctrlKey && e.key.toLowerCase() === "c") {
+      finish();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     if (e.key === "Escape") {

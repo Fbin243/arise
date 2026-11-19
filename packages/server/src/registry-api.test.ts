@@ -8,7 +8,6 @@ import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
 import { createApp } from "./http.js";
 import { FileLog } from "./logger.js";
-import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
 import { ARISE_ROOT, insideAriseTree } from "./registry-store.js";
 import { IntegrationHost } from "./integration-host.js";
 
@@ -34,7 +33,7 @@ async function setup() {
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({
     engine,
-    accounts: createAccountsHost(accounts, new ModelOverrides(join(dir, "models.json")), () => ({})),
+    accounts: accounts,
     cdc: new ChangeBroadcaster(engine.store),
     activity: new ActivityHub(),
     allowedOrigins: [],

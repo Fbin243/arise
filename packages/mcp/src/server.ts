@@ -12,7 +12,6 @@ import {
   questLogs,
   resume,
   sayToQuest,
-  setModel,
   showQuest,
   startQuest,
   stopAll,
@@ -48,7 +47,9 @@ function registerReads(server: McpServer, client: AriseClient): void {
     { description: "Live agent activity (tool calls and text) of a quest", inputSchema: idShape },
     ({ id }) => respond(() => questLogs(client, id)),
   );
-  server.registerTool("arise_models", { description: "Model assigned to each arise agent" }, () => respond(() => listModels(client)));
+  server.registerTool("arise_models", { description: "Models available to arise agents (provider/model)" }, () =>
+    respond(() => listModels(client)),
+  );
   server.registerTool("arise_worktrees", { description: "Worktrees available for a quest", inputSchema: idShape }, ({ id }) =>
     respond(() => listWorktrees(client, id)),
   );
@@ -90,14 +91,6 @@ function registerQuestWrites(server: McpServer, client: AriseClient): void {
 function registerControls(server: McpServer, client: AriseClient): void {
   server.registerTool("arise_stop_all", { description: "Emergency stop: halt every quest" }, () => respond(() => stopAll(client)));
   server.registerTool("arise_resume", { description: "Clear the emergency stop" }, () => respond(() => resume(client)));
-  server.registerTool(
-    "arise_set_model",
-    {
-      description: "Change the model of an agent or 'all' (provider/model). Ask the user to confirm before calling.",
-      inputSchema: { agent: z.string().min(1), model: z.string().min(1) },
-    },
-    ({ agent, model }) => respond(() => setModel(client, agent, model)),
-  );
 }
 
 export function createServer(client: AriseClient, registry: RegistryClient = new RegistryClient()): McpServer {

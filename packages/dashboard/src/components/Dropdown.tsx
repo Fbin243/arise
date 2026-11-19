@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { matchIndex, placeMenu, stepIndex, type Placement } from "../dropdown";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { filterIndexes, matchIndex, placeMenu, SEARCH_MIN, stepIndex, type Placement } from "../dropdown";
 import { field } from "../ui";
 
 export interface DropdownOption {
@@ -21,9 +31,11 @@ interface Segment {
   items: { option: DropdownOption; index: number }[];
 }
 
-function segments(options: readonly DropdownOption[]): Segment[] {
+function segments(options: readonly DropdownOption[], visible: readonly number[]): Segment[] {
   const out: Segment[] = [];
-  options.forEach((option, index) => {
+  visible.forEach((index) => {
+    const option = options[index];
+    if (option === undefined) return;
     const group = option.group ?? null;
     const last = out[out.length - 1];
     if (last !== undefined && last.group === group) last.items.push({ option, index });
@@ -49,19 +61,30 @@ const TYPEAHEAD_MS = 700;
 export function Dropdown({ value, options, label, onChange, className = "" }: Props) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", timer: 0 });
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [place, setPlace] = useState<Placement | null>(null);
   const selected = options.findIndex((o) => o.value === value);
   const current = options[selected];
+  const searchable = options.length >= SEARCH_MIN;
+  const visible = filterIndexes(options, query);
+  const move = (key: string) => {
+    const at = visible.indexOf(active);
+    const next = stepIndex(key, Math.max(at, 0), visible.length);
+    const target = visible[next];
+    if (target !== undefined) setActive(target);
+  };
 
   const show = useCallback((at: number) => {
     const rect = trigger.current?.getBoundingClientRect();
     if (rect === undefined) return;
     setPlace(placeMenu(rect, window.innerHeight));
     setActive(Math.max(at, 0));
+    setQuery("");
     setOpen(true);
   }, []);
   const close = useCallback(() => setOpen(false), []);
@@ -95,6 +118,10 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
   }, [open, close]);
 
   useEffect(() => {
+    if (open && searchable) searchBox.current?.focus();
+  }, [open, searchable]);
+
+  useEffect(() => {
     if (open) document.getElementById(`${id}-${String(active)}`)?.scrollIntoView({ block: "nearest" });
   }, [open, active, id]);
 
@@ -114,6 +141,35 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
     else onChange(options[found]?.value ?? value);
   };
 
+  const onQuery = (next: string) => {
+    setQuery(next);
+    const first = filterIndexes(options, next)[0];
+    if (first !== undefined) setActive(first);
+  };
+
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      move(e.key);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (visible.includes(active)) pick(active);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  const leave = (e: FocusEvent<HTMLElement>) => {
+    const next = e.relatedTarget;
+    if (next instanceof Node && (menu.current?.contains(next) === true || trigger.current?.contains(next) === true)) return;
+    close();
+  };
+
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const nav = ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key);
     if (!open) {
@@ -121,7 +177,13 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
         e.preventDefault();
         show(selected);
       } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        search(e.key);
+        if (searchable) {
+          e.preventDefault();
+          show(selected);
+          onQuery(e.key);
+        } else {
+          search(e.key);
+        }
       }
       return;
     }
@@ -157,7 +219,7 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
         className={`${field} flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left`}
         onClick={() => (open ? setOpen(false) : show(selected))}
         onKeyDown={onKey}
-        onBlur={close}
+        onBlur={leave}
       >
         <span className="min-w-0 truncate">{current?.label ?? value}</span>
         <svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6" className="shrink-0 text-muted">
@@ -174,7 +236,22 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
           style={style}
           className="z-60 overflow-y-auto border border-edge bg-panel py-1 text-fg shadow-lg"
         >
-          {segments(options).map((seg) => (
+          {searchable && (
+            <input
+              ref={searchBox}
+              type="search"
+              value={query}
+              aria-label={`Search ${label}`}
+              placeholder="Search…"
+              autoComplete="off"
+              onChange={(e) => onQuery(e.target.value)}
+              onKeyDown={onSearchKey}
+              onBlur={leave}
+              className={`${field} sticky top-0 z-10 mx-2 mb-1 w-[calc(100%-1rem)]`}
+            />
+          )}
+          {visible.length === 0 && <div className="px-3 py-2 text-md text-muted">No matches</div>}
+          {segments(options, visible).map((seg) => (
             <Group key={seg.group ?? "none"} id={`${id}-g-${seg.group ?? ""}`} name={seg.group}>
               {seg.items.map(({ option, index }) => (
                 <div

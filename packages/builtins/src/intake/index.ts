@@ -18,12 +18,10 @@ export type DispatchHost = Pick<Host, "quest" | "questEvent" | "notify">;
 export async function dispatchQuest(host: DispatchHost, event: BusEvent): Promise<void> {
   const p = event.payload;
   const parent = str(p.quest);
-  const repo = str(p.repo);
   try {
     const text = await host.quest(str(p.prompt), {
       pipeline: str(p.pipeline),
       facts: recordOf(p.facts),
-      ...(repo === "" ? {} : { repo }),
     });
     host.questEvent(parent, "intake_dispatched", text);
   } catch (e) {
@@ -56,7 +54,6 @@ export const integration = defineIntegration({
       .object({
         quest: z.string(),
         pipeline: z.string(),
-        repo: z.string(),
         title: z.string(),
         prompt: z.string(),
         facts: z.record(z.unknown()),

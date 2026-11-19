@@ -25,6 +25,18 @@ export function matchIndex(labels: readonly string[], from: number, query: strin
   return -1;
 }
 
+export const SEARCH_MIN = 8;
+
+export function filterIndexes(items: readonly { label: string; group?: string | undefined }[], query: string): number[] {
+  const needle = query.trim().toLowerCase();
+  const all = items.map((_, i) => i);
+  if (needle === "") return all;
+  return all.filter((i) => {
+    const item = items[i];
+    return item !== undefined && `${item.group ?? ""} ${item.label}`.toLowerCase().includes(needle);
+  });
+}
+
 export interface Placement {
   top?: number;
   bottom?: number;

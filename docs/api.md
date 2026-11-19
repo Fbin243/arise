@@ -479,9 +479,7 @@ Older quests contribute their stored session ids with `runs: 0`. Load the conten
 
 ## Models and providers
 
-- `GET /api/models` → `{ "settings": [{ "agent", "role", "model", "overridden" }], "available": [{ "ref", "provider", "name" }] }`
-- `POST /api/models` body `{ "agent": string|"all", "model": "provider/model" }` → `{ "message" }`
-- `POST /api/models/reset` → `{ "message" }`
+- `GET /api/models` → `{ "available": [{ "ref", "provider", "name" }] }`
 - `GET /api/providers` → `[{ "id", "name", "connected", "methods": [{ "id", "kind": "key|oauth", "label" }] }]`
 - `POST /api/providers/:id/key` body `{ "key" }` → `{ "ok": true }`
 - `POST /api/providers/:id/oauth` body `{ "methodId" }` → `{ "attemptId", "url", "instructions", "needsCode" }`

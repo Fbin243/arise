@@ -7,7 +7,7 @@ import { navigate, type Tab } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState, ProblemList, Skeleton, WarningList } from "./EmptyState";
 import { PageTitle } from "./Page";
-import { RegistryEditor, type Template } from "./RegistryEditor";
+import { RegistryEditor, type EditorContext, type Template } from "./RegistryEditor";
 import { RegistryList, type Facet } from "./RegistryList";
 
 export interface RegistryConfig {
@@ -20,7 +20,7 @@ export interface RegistryConfig {
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
   facet?: Facet;
-  above?: (entry: EntryDetail) => ReactNode;
+  above?: (entry: EntryDetail, ctx: EditorContext) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
 }
 

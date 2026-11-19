@@ -73,12 +73,8 @@ export async function listRepos(client: AriseClient): Promise<string> {
 }
 
 export async function listModels(client: AriseClient): Promise<string> {
-  const { settings } = await client.models();
-  return settings.map((s) => `${s.agent} (${s.role}): ${s.model}${s.overridden ? " [override]" : ""}`).join("\n");
-}
-
-export async function setModel(client: AriseClient, agent: string, model: string): Promise<string> {
-  return (await client.setModel(agent, model)).message;
+  const { available } = await client.models();
+  return available.map((m) => `${m.ref}  ${m.name}`).join("\n");
 }
 
 export async function listWorktrees(client: AriseClient, prefix: string): Promise<string> {

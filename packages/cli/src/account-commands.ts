@@ -33,26 +33,10 @@ async function loginOauth(client: AriseClient, provider: string, methodId: strin
 
 export function modelCommand(client: AriseClient) {
   return defineCommand({
-    meta: { name: "model", description: "Show or change the model of each agent" },
-    args: {
-      agent: { type: "positional", required: false, description: "agent name, all, or reset" },
-      model: { type: "positional", required: false, description: "provider/model" },
-      available: { type: "boolean", description: "list models you can use" },
-    },
-    async run({ args }) {
-      const agent = args.agent as string | undefined;
-      const model = args.model as string | undefined;
-      if (agent === "reset") {
-        console.log((await client.resetModels()).message);
-        return;
-      }
-      if (agent !== undefined && model !== undefined) {
-        console.log((await client.setModel(agent, model)).message);
-        return;
-      }
+    meta: { name: "model", description: "List the models you can use" },
+    async run() {
       const view = await client.models();
-      if (args.available) view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
-      else view.settings.forEach((s) => console.log(`${s.overridden ? "*" : " "} ${s.agent.padEnd(10)} ${s.role.padEnd(12)} ${s.model}`));
+      view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
     },
   });
 }

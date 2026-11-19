@@ -12,7 +12,7 @@ export const botsConfig: RegistryConfig = {
   fields: [
     { key: "name", label: "display name", kind: "text" },
     { key: "role", label: "role", kind: "text" },
-    { key: "model", label: "model", kind: "text", mono: true, placeholder: "provider/model" },
+    { key: "model", label: "model", kind: "model", placeholder: "provider/model" },
     { key: "access", label: "access", kind: "select", options: access },
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "system", label: "system prompt", kind: "textarea", rows: 10, mono: true },

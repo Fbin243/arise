@@ -25,7 +25,10 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
         <div className="min-w-0">
           <Badge tone="accent">{session.bot ?? "session"}</Badge>
           <h2 className={panelTitle}>{session.questTitle}</h2>
-          <p className="font-mono text-xs break-all text-dim">{session.sessionId}</p>
+          <p className="font-mono text-xs break-all text-dim select-all">session {session.sessionId}</p>
+          <p className="font-mono text-xs break-all text-dim">
+            <span className="select-all">quest {session.questId}</span> <a href={`#/quests/${session.questId}`}>open</a>
+          </p>
         </div>
         <CloseButton label="Close transcript" onClick={onClose} />
       </header>

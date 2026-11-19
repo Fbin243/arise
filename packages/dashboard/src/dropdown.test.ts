@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { matchIndex, placeMenu, stepIndex } from "./dropdown";
+import { describe, expect, it, test } from "bun:test";
+import { filterIndexes, matchIndex, placeMenu, stepIndex } from "./dropdown";
 
 describe("stepIndex", () => {
   test("moves and clamps", () => {
@@ -43,5 +43,21 @@ describe("placeMenu", () => {
     expect(p.bottom).toBe(64);
     expect(p.top).toBeUndefined();
     expect(p.maxHeight).toBe(288);
+  });
+});
+
+describe("filterIndexes", () => {
+  const items = [
+    { label: "opus", group: "anthropic" },
+    { label: "gpt-x", group: "openai" },
+    { label: "sonnet", group: "anthropic" },
+  ];
+  it("returns everything for an empty query", () => {
+    expect(filterIndexes(items, " ")).toEqual([0, 1, 2]);
+  });
+  it("matches label or group, case-insensitive", () => {
+    expect(filterIndexes(items, "GPT")).toEqual([1]);
+    expect(filterIndexes(items, "anthropic")).toEqual([0, 2]);
+    expect(filterIndexes(items, "zzz")).toEqual([]);
   });
 });

@@ -38,17 +38,4 @@ export interface AccountsPort {
   completeOauth(provider: string, attemptId: string, code?: string): Promise<void>;
 }
 
-export interface ModelSetting {
-  agent: string;
-  role: string;
-  model: string;
-  overridden: boolean;
-}
-
-export interface AccountsHost extends AccountsPort {
-  modelSettings(): ModelSetting[];
-  setModel(agent: string, model: string): Promise<string>;
-  resetModels(): string;
-}
-
-export const ALL_AGENTS = "all";
+export type AccountsHost = AccountsPort;

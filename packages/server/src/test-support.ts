@@ -7,7 +7,6 @@ import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
 import { createApp } from "./http.js";
 import { defaultOrigins } from "./origin.js";
-import { createAccountsHost, ModelOverrides } from "./model-overrides.js";
 
 const fakeAccounts: AccountsPort = {
   models: () => Promise.resolve([{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }]),
@@ -46,9 +45,7 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
   const cdc = new ChangeBroadcaster(engine.store);
   const app = createApp({
     engine,
-    accounts: createAccountsHost(fakeAccounts, new ModelOverrides(join(dir, "models.json")), () => ({
-      planner: { role: "planner", model: "anthropic/claude-opus-5-5" },
-    })),
+    accounts: fakeAccounts,
     cdc,
     activity: new ActivityHub(),
     allowedOrigins: defaultOrigins(7777),

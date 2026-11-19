@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { findStep } from "../yamlSteps";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, RegistryKind, Scope } from "../apiTypes";
@@ -17,13 +18,17 @@ export interface Template {
   raw: string;
 }
 
+export interface EditorContext {
+  revealStep: (id: string) => void;
+}
+
 interface Props {
   kind: RegistryKind;
   noun: string;
   entry: EntryDetail | null;
   fields: FieldSpec[] | null;
   template: Template;
-  above?: (entry: EntryDetail) => ReactNode;
+  above?: (entry: EntryDetail, ctx: EditorContext) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
   onSaved: (id: string) => void;
   onDeleted: () => void;
@@ -91,6 +96,26 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
   const [duplicating, setDuplicating] = useState(false);
   const [copyId, setCopyId] = useState("");
   const { save, problems, setProblems } = useSave(kind, onSaved);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const ctx: EditorContext = {
+    revealStep: (stepId) => {
+      setMode("raw");
+      setPending(stepId);
+    },
+  };
+  useEffect(() => {
+    const el = area.current;
+    if (pending === null || mode !== "raw" || el === null) return;
+    setPending(null);
+    const found = findStep(raw, pending);
+    if (found === null) return;
+    const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
+    el.scrollIntoView({ block: "nearest" });
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(found.start, found.end);
+    el.scrollTop = Math.max(0, found.line * lineHeight - lineHeight * 2);
+  }, [pending, mode, raw]);
   const id = entry ? entry.id : newId.trim();
   const change = (key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value)));
   const submit = () => {
@@ -161,6 +186,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
               </button>
               <button
                 type="button"
+                data-delete=""
                 className={dangerButton}
                 disabled={builtin}
                 title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined}
@@ -186,12 +212,13 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       )}
       {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
       {entry && <WarningList warnings={entry.warnings} />}
-      {entry && above?.(entry)}
+      {entry && above?.(entry, ctx)}
       {mode === "form" && fields !== null && <Body spec={fields} draft={draft} onChange={change} />}
       {mode === "raw" && (
         <label className="flex flex-col gap-1.5">
           <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>
           <textarea
+            ref={area}
             className={`${field} min-h-80 w-full resize-y font-mono text-sm`}
             spellCheck={false}
             rows={18}

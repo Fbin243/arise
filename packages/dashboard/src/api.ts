@@ -51,6 +51,7 @@ export interface QuestDetail extends Quest {
   prompt: string;
   worktree: string | null;
   sessionId: string | null;
+  sessions: string[];
   events: { id: string; kind: string; detail: string; ts: number }[];
   costs: { agent: string; usd: number; tokens: number; runs: number }[];
   pipeline: string;
@@ -110,7 +111,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export interface ModelsView {
-  settings: { agent: string; role: string; model: string; overridden: boolean }[];
   available: { ref: string; provider: string; name: string }[];
 }
 
@@ -156,8 +156,6 @@ export interface TranscriptSession {
 export const api = {
   transcript: (id: string) => call<{ sessions: TranscriptSession[] }>("GET", `/quests/${id}/transcript`),
   models: () => call<ModelsView>("GET", "/models"),
-  setModel: (agent: string, model: string) => call<{ message: string }>("POST", "/models", { agent, model }),
-  resetModels: () => call<{ message: string }>("POST", "/models/reset"),
   providers: () => call<Provider[]>("GET", "/providers"),
   connectKey: (id: string, key: string) => call("POST", `/providers/${id}/key`, { key }),
   startOauth: (id: string, methodId: string) => call<OauthAttempt>("POST", `/providers/${id}/oauth`, { methodId }),

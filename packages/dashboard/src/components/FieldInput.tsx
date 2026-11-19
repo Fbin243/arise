@@ -66,6 +66,36 @@ function RefSelect({ spec, value, onChange }: Props) {
   );
 }
 
+export function groupModels(refs: string[]): [string, string[]][] {
+  const out = new Map<string, string[]>();
+  for (const ref of refs) {
+    const provider = ref.includes("/") ? ref.slice(0, ref.indexOf("/")) : "other";
+    out.set(provider, [...(out.get(provider) ?? []), ref]);
+  }
+  return [...out.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
+function ModelSelect({ spec, value, onChange }: Props) {
+  const { data } = useQuery({ queryKey: ["models"], queryFn: api.models });
+  const current = asString(value);
+  const available = (data?.available ?? []).map((m) => m.ref);
+  const groups = groupModels(available);
+  return (
+    <Dropdown
+      label={spec.label}
+      className="w-full"
+      value={current}
+      options={[
+        ...(current === "" || available.includes(current) ? [] : [{ value: current, label: current }]),
+        ...groups.flatMap(([provider, refs]) =>
+          refs.map((ref) => ({ value: ref, label: ref.slice(provider.length + 1), group: provider })),
+        ),
+      ]}
+      onChange={onChange}
+    />
+  );
+}
+
 function JsonField({ spec, value, onChange }: Props) {
   const [text, setText] = useState(() => (value === undefined ? "" : JSON.stringify(value, null, 2)));
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +136,8 @@ function Control(props: Props) {
           onChange={(e) => onChange(e.target.value)}
         />
       );
+    case "model":
+      return <ModelSelect {...props} />;
     case "number":
       return (
         <input

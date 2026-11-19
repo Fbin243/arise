@@ -7,22 +7,13 @@ import {
   composeNotifiers,
   createGitWorkspace,
   createLogNotifier,
+  createOpenCodeAccounts,
   createOpenCodeRuntime,
   createScriptRunner,
   createShellRunner,
   resolveGithubToken,
 } from "@arise/adapters";
-import {
-  ConfigSchema,
-  DEFAULTS_DIR,
-  integrationSettings,
-  type NotifierPort,
-  type Ports,
-  loadRegistriesUnchecked,
-  parseConfig,
-  standardLayers,
-  warnRegistries,
-} from "@arise/core";
+import { ConfigSchema, integrationSettings, type NotifierPort, type Ports, parseConfig, warnRegistries } from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { readYamlFile, userConfigPath } from "./config-files.js";
@@ -36,8 +27,6 @@ import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
 import { createScriptNotifier } from "./notifier-scripts.js";
 import { createStaticHandler } from "./static.js";
 import { createHost, createHostBus } from "./host.js";
-import { setupAccounts } from "./accounts.js";
-import type { AgentInfo } from "./model-overrides.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
 import { FileLog } from "./logger.js";
 import { Watchdog } from "./watchdog.js";
@@ -99,26 +88,15 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const baseSet = integrations.setFor(integrationSettings(ConfigSchema.parse(readYamlFile(userConfigPath(home)))));
   const overrides = integrations.overrides(baseSet);
   const engineRef: { current: Engine | undefined } = { current: undefined };
-  const baseBots = loadRegistriesUnchecked(standardLayers(home, null, DEFAULTS_DIR, baseSet.layers())).registries.bots;
-  const botRegistries = () => [...[...(engineRef.current?.repos.values() ?? [])].map((rt) => rt.pipeline.registries.bots), baseBots];
 
   const activity = new ActivityHub();
-  const baseRuntime = await createOpenCodeRuntime({
+  const runtime = await createOpenCodeRuntime({
     onActivity: (line) => {
       activity.push(line);
     },
   });
 
-  const { accounts, runtime } = await setupAccounts(
-    home,
-    () => {
-      const merged: Record<string, AgentInfo> = {};
-      for (const reg of botRegistries().reverse())
-        for (const [id, e] of reg) if (e.enabled) merged[id] = { role: e.value.role, model: e.value.model };
-      return merged;
-    },
-    baseRuntime,
-  );
+  const accounts = await createOpenCodeAccounts();
 
   const worktreeRoot = process.env.ARISE_WORKTREE_ROOT ?? join(home, "worktrees");
   mkdirSync(worktreeRoot, { recursive: true });
@@ -189,7 +167,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     stopFile,
     integrations,
     publicUrl: () => hostBus.publicUrl,
-    transcript: baseRuntime,
+    transcript: runtime,
     log: fileLog,
     onRegistryChange: () => log.info("registries reloaded"),
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,

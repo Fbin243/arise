@@ -54,6 +54,7 @@ export interface EngineDeps extends Registries {
   home: string | null;
   random: () => number;
   stopFileExists: () => boolean;
+  useRepo?: (path: string) => Promise<string>;
 }
 
 export interface RunContext {
@@ -116,6 +117,18 @@ export class QuestOps {
 
   repoPath(): string {
     return this.d.store.mustRepo(this.quest().repo_id).path;
+  }
+
+  async useRepo(path: string): Promise<void> {
+    const { store, life, ports } = this.d;
+    if (this.d.useRepo === undefined) throw new Error("this engine cannot switch repositories");
+    const id = await this.d.useRepo(path);
+    const q = this.quest();
+    if (id === q.repo_id) return;
+    const repo = store.mustRepo(id);
+    const dir = await ports.workspace.create(repo.path, required(q.branch, "branch"), this.baseBranch());
+    life.switchRepo(this.questId, id, dir);
+    if (q.worktree !== null) await ports.workspace.remove(q.worktree).catch(() => undefined);
   }
 
   baseBranch(): string {

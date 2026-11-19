@@ -12,15 +12,7 @@ function text(record: Record<string, unknown>, key: string): string {
 }
 
 export function mountAccounts(api: Hono, accounts: AccountsHost): void {
-  api.get("/models", async (c) => c.json({ settings: accounts.modelSettings(), available: await accounts.models() }));
-  api.post("/models", async (c) => {
-    const b = await body(c);
-    const agent = text(b, "agent");
-    const model = text(b, "model");
-    if (agent === "" || model === "") return c.json({ error: "agent and model required" }, 400);
-    return c.json({ message: await accounts.setModel(agent, model) });
-  });
-  api.post("/models/reset", (c) => c.json({ message: accounts.resetModels() }));
+  api.get("/models", async (c) => c.json({ available: await accounts.models() }));
   api.get("/providers", async (c) => c.json(await accounts.providers()));
   api.post("/providers/:id/key", async (c) => {
     const key = text(await body(c), "key");

@@ -3,7 +3,7 @@ import { dispatchQuest } from "../packages/builtins/src/intake/index.js";
 import { DISPATCH_EVENT } from "../packages/builtins/src/intake/route-step.js";
 import { type HarnessOptions, makeHarness } from "./harness.js";
 
-const ROUTE = 'ROUTE: {"pipeline":"general","repo":"","title":"tidy docs","prompt":"tidy the docs folder"}';
+const ROUTE = 'ROUTE: {"pipeline":"general","title":"tidy docs","prompt":"tidy the docs folder"}';
 
 async function intakeHarness(opts: HarnessOptions) {
   const h = await makeHarness(opts);
@@ -54,7 +54,7 @@ describe("intake orchestrator", () => {
   });
 
   it("fails the intake when the orchestrator names an unknown pipeline", async () => {
-    const bad = 'ROUTE: {"pipeline":"nope","repo":"","title":"t","prompt":"p"}';
+    const bad = 'ROUTE: {"pipeline":"nope","title":"t","prompt":"p"}';
     const h = await intakeHarness({ replies: { orchestrator: [bad, bad, bad] } });
     const id = await h.engine.quest(h.rt.name, "x", { pipeline: "intake" });
     await h.settle();

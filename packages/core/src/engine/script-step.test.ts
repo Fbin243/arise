@@ -31,7 +31,7 @@ interface Reply {
   timedOut?: boolean;
 }
 
-function setup(replies: Reply[], yaml = PIPELINE) {
+function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Promise<string>) {
   const queue = [...replies];
   const calls: ScriptRunArgs[] = [];
   const fake = makeFakePorts({
@@ -59,6 +59,7 @@ function setup(replies: Reply[], yaml = PIPELINE) {
     polls: cron,
     env: (n) => (n === "TOKEN" ? "tok" : undefined),
     home,
+    ...(useRepo === undefined ? {} : { useRepo }),
   });
   const questId = life.createQuest(store.addRepo("/repo", "repo"), "ship it", "p");
   const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
@@ -101,6 +102,31 @@ describe("script step", () => {
     expect(t.store.busEvents(["custom.built"], 0).map((e) => e.payload)).toEqual([{ id: 7 }]);
     expect(t.fake.notes.some((n) => n.text === "build 7 done")).toBe(true);
     expect(t.detail("build")).toContain("events rejected");
+  });
+
+  it("moves the quest to the repository a script names", async () => {
+    let target = "";
+    const t = setup([{ stdout: '{"outcome":"success","repo":"/other"}' }], PIPELINE, async (path) => {
+      target = path;
+      return t.store.addRepo(path, "other");
+    });
+    t.store.setFact(t.questId, "session.plan", "old");
+    await t.pipeline.run(t.questId);
+    const q = t.store.mustQuest(t.questId);
+    expect(target).toBe("/other");
+    expect(q.repo_id).toBe(t.store.repos().find((r) => r.path === "/other")?.id ?? "");
+    expect(q.session_id).toBeNull();
+    expect(t.store.fact(t.questId, "session.plan")).toBeUndefined();
+    expect(t.status().build).toBe("success");
+  });
+
+  it("fails the step when the repository cannot be used", async () => {
+    const t = setup([{ stdout: '{"repo":"/nowhere"}' }], PIPELINE, async () => {
+      throw new Error("not a git repository");
+    });
+    await t.pipeline.run(t.questId);
+    expect(t.status().build).toBe("fail");
+    expect(t.detail("build")).toContain("cannot switch repository: not a git repository");
   });
 
   it("stays silent on empty output and [SILENT]", async () => {

@@ -114,6 +114,7 @@ stdout (JSON object, every field optional):
 
 - `outcome`: `success` (default), `fail`, `changes`, `wait` or `retry`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
+- `repo`: absolute path of a git repository. The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
 - `notify`: sent as an info notification to Telegram, the log and every notifier.
 

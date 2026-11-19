@@ -91,6 +91,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
                 <button
                   type="button"
                   data-nav-item={e.id}
+                  data-nav-preview=""
                   aria-current={active ? "true" : undefined}
                   onClick={() => onSelect(e.id)}
                   className={`flex w-full cursor-pointer flex-col gap-1 border-b border-l-2 border-b-line px-3 py-2.5 text-left transition-colors duration-150 ${active ? "border-l-accent bg-accent/8" : "border-l-transparent hover:bg-panel"} ${e.enabled ? "" : "opacity-55"}`}

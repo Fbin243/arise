@@ -59,7 +59,7 @@ describe("arise mcp", () => {
         "arise_answer",
         "arise_approve",
         "arise_stop_all",
-        "arise_set_model",
+        "arise_models",
       ]),
     );
   });
