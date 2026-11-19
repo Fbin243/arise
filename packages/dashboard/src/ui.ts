@@ -102,10 +102,10 @@ export const errorText = "text-md text-bad";
 export const row = "mb-2 grid gap-2 border border-line bg-panel p-3";
 export const inline = "flex items-center gap-2";
 
-export const livePanel = `${terminal} max-h-65`;
-export const liveLine = "flex gap-2 py-0.5";
-export const liveAgent = "min-w-14 text-accent";
-export const liveText = "wrap-anywhere whitespace-pre-wrap";
+export const livePanel = "border border-line bg-bg px-3 py-2 font-mono text-xs";
+export const liveLine = "flex items-baseline gap-3 py-0.5";
+export const liveAgent = "w-24 shrink-0 text-right wrap-anywhere text-accent";
+export const liveText = "min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap";
 
 export const liveTone: Record<"tool" | "text" | "reasoning" | "result" | "step" | "error", string> = {
   tool: "text-ok",
@@ -116,14 +116,13 @@ export const liveTone: Record<"tool" | "text" | "reasoning" | "result" | "step" 
   error: "text-bad",
 };
 
-export const transcriptBox = `${terminal} max-h-130`;
+export const transcriptBox = "border border-line bg-bg px-3 py-2 font-mono text-xs";
 export const transcriptEntry = "py-0.75";
 export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-wrap";
 export const transcriptSummary = "cursor-pointer";
 export const transcriptEmpty = "py-1.5 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
-export const transcriptToolPre =
-  "my-1 max-h-75 overflow-auto border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
+export const transcriptToolPre = "my-1 border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
 export const transcriptEntryTone: Record<TranscriptEntry["kind"], string> = {
   text: "text-fg",
@@ -131,6 +130,24 @@ export const transcriptEntryTone: Record<TranscriptEntry["kind"], string> = {
   prompt: "text-dim",
   tool: "",
   error: "text-bad",
+};
+
+const badge = "border px-1 text-3xs uppercase";
+
+export const transcriptBadge: Record<"tool" | "skill" | "mcp" | "agent" | "thought" | "prompt", string> = {
+  tool: `${badge} border-ok/40 text-ok`,
+  skill: `${badge} border-accent/50 text-accent`,
+  mcp: `${badge} border-warn/50 text-warn`,
+  agent: `${badge} border-fg/40 text-fg`,
+  thought: `${badge} border-muted/40 text-muted`,
+  prompt: `${badge} border-line text-dim`,
+};
+
+export const toolNameTone: Record<"tool" | "skill" | "mcp" | "agent", string> = {
+  tool: "text-ok",
+  skill: "text-accent",
+  mcp: "text-warn",
+  agent: "text-fg",
 };
 
 export const toolStatusTone: Record<"completed" | "error" | "running", { name: string; mark: string }> = {
@@ -142,5 +159,5 @@ export const toolStatusTone: Record<"completed" | "error" | "running", { name: s
 export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;
 export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
 export const planTitle = "mb-3 font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
-export const planPre = "max-h-80 overflow-auto border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
+export const planPre = "border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
 export const questionSet = "mb-2.5 border border-line bg-bg-2 px-3 py-2.5";

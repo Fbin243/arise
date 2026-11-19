@@ -9,6 +9,7 @@ import {
   effectiveBindings,
   IDLE,
   isGlobalChord,
+  isRepeatableChord,
   isTypingTarget,
   isValidChord,
   isValidSequence,
@@ -170,6 +171,17 @@ describe("typing guard", () => {
     expect(shouldHandle({ ...base, composing: true })).toBe(false);
     expect(shouldHandle({ ...base, modalOpen: true })).toBe(false);
     expect(shouldHandle({ ...base, chord: null })).toBe(false);
+  });
+
+  it("lets repeatable chords fire while the key is held", () => {
+    const base = { target: { tagName: "BODY" }, chord: "ctrl+d", repeat: true, composing: false, modalOpen: false };
+    expect(shouldHandle(base)).toBe(false);
+    expect(shouldHandle({ ...base, repeatable: true })).toBe(true);
+    expect(shouldHandle({ ...base, repeatable: true, composing: true })).toBe(false);
+    expect(isRepeatableChord("ctrl+d", effectiveBindings({}))).toBe(true);
+    expect(isRepeatableChord("ctrl+u", effectiveBindings({}))).toBe(true);
+    expect(isRepeatableChord("n", effectiveBindings({}))).toBe(false);
+    expect(isRepeatableChord(null, effectiveBindings({}))).toBe(false);
   });
 });
 

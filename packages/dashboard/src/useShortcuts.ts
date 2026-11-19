@@ -11,7 +11,9 @@ import {
   focusItemById,
   onListItem,
   toggleSidebarFocus,
+  deleteItem,
   openItem,
+  togglePreview,
   pageStep,
 } from "./listNav";
 import { handleEditKey } from "./editMode";
@@ -28,6 +30,7 @@ import {
   effectiveBindings,
   IDLE,
   isGlobalChord,
+  isRepeatableChord,
   SEQUENCE_TIMEOUT_MS,
   shouldHandle,
   type ActionId,
@@ -141,6 +144,12 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
     case "hints":
       startHints();
       return;
+    case "scroll.down":
+      scrollPage(1);
+      return;
+    case "scroll.up":
+      scrollPage(-1);
+      return;
     case "sidebar.leave":
       if (inSidebar() || otherModalOpen()) return;
       back();
@@ -151,8 +160,14 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
     case "history.forward":
       historyStep(1);
       return;
+    case "preview":
+      togglePreview();
+      return;
     case "list.open":
       openItem();
+      return;
+    case "delete":
+      deleteItem();
       return;
     case "page.next":
       pageStep("Next page");
@@ -166,6 +181,14 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
     default:
       return;
   }
+}
+
+function scrollPage(direction: 1 | -1): void {
+  const open = document.querySelector("dialog[open]") ?? document.querySelector("[data-scroll-panel]");
+  const panel = open instanceof HTMLElement && open.scrollHeight > open.clientHeight ? open : null;
+  const top = ((panel?.clientHeight ?? window.innerHeight) / 2) * direction;
+  if (panel) panel.scrollBy({ top });
+  else window.scrollBy({ top });
 }
 
 export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandlers, "onHelp" | "onModels">): void {
@@ -203,6 +226,7 @@ function acceptedBindings(event: KeyboardEvent, chord: string | null, bindings: 
     composing: event.isComposing,
     modalOpen: modalOpen && !scopedChord(chord, active),
     global: isGlobalChord(chord, active),
+    repeatable: isRepeatableChord(chord, active),
   });
   return handled && !captured(event.target) ? active : null;
 }
@@ -217,6 +241,8 @@ const MODAL_ACTIONS: readonly ActionId[] = [
   "sidebar.enter",
   "sidebar.leave",
   "hints",
+  "scroll.down",
+  "scroll.up",
   "search",
   "page.next",
   "page.prev",

@@ -39,10 +39,14 @@ const defs = [
   { id: "page.prev", label: "Previous page", group: "Lists", binding: "shift+ArrowLeft", tab: null },
   { id: "history.back", label: "Previous page visited", group: "Navigate", binding: "shift+h", tab: null },
   { id: "history.forward", label: "Next page visited", group: "Navigate", binding: "shift+l", tab: null },
+  { id: "preview", label: "Toggle preview on navigate", group: "Lists", binding: "p", tab: null },
+  { id: "delete", label: "Delete focused item or open entry", group: "Lists", binding: "meta+Backspace", tab: null },
   { id: "back", label: "Back to list", group: "Lists", binding: "u", tab: null },
   { id: "focusPrompt", label: "Focus quest prompt", group: "Interface", binding: "n", tab: null },
   { id: "help", label: "Show keyboard shortcuts", group: "Interface", binding: "?", tab: null },
   { id: "focusSidebar", label: "Switch between sidebar and page", group: "Interface", binding: "ctrl+b", tab: null },
+  { id: "scroll.down", label: "Scroll page down", group: "Lists", binding: "ctrl+d", tab: null },
+  { id: "scroll.up", label: "Scroll page up", group: "Lists", binding: "ctrl+u", tab: null },
   { id: "hints", label: "Press a button by letter", group: "Lists", binding: "f", tab: null },
   { id: "sidebar.enter", label: "Open item or enter page", group: "Interface", binding: "l", tab: null },
   { id: "sidebar.leave", label: "Back to list or sidebar", group: "Interface", binding: "h", tab: null },
@@ -235,10 +239,19 @@ export interface KeyContext {
   composing: boolean;
   modalOpen: boolean;
   global?: boolean;
+  repeatable?: boolean;
+}
+
+const REPEATABLE_ACTIONS: readonly ActionId[] = ["scroll.down", "scroll.up"];
+
+export function isRepeatableChord(chord: string | null, bindings: Bindings): boolean {
+  if (chord === null) return false;
+  return REPEATABLE_ACTIONS.some((id) => bindings[id] === chord);
 }
 
 export function shouldHandle(ctx: KeyContext): boolean {
-  if (ctx.chord === null || ctx.repeat || ctx.composing || ctx.modalOpen) return false;
+  if (ctx.chord === null || ctx.composing || ctx.modalOpen) return false;
+  if (ctx.repeat && ctx.repeatable !== true) return false;
   return !isTypingTarget(ctx.target) || ctx.chord === "Escape" || ctx.global === true;
 }
 
