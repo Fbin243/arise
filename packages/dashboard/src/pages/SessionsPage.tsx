@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { SessionView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { Pager, usePaging } from "../components/Pager";
 import { formatDuration, timeAgo } from "../lanes";
 import { useScope } from "../scope";
 import { TranscriptSessionView } from "../TranscriptPanel";
@@ -43,6 +44,7 @@ export function SessionsPage() {
   const [open, setOpen] = useState<SessionView | null>(null);
   const query = useQuery({ queryKey: ["sessions", q, scope.repo], queryFn: () => api.sessions(q, scope.repo) });
   const now = Date.now();
+  const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`);
   return (
     <div>
       <PageTitle title="Sessions" />
@@ -58,7 +60,7 @@ export function SessionsPage() {
       {query.data?.length === 0 && <EmptyState title="No sessions" />}
       {query.data && query.data.length > 0 && (
         <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
-          {query.data.map((s) => (
+          {paging.rows.map((s) => (
             <li key={s.sessionId}>
               <button
                 type="button"
@@ -83,6 +85,7 @@ export function SessionsPage() {
           ))}
         </ul>
       )}
+      <Pager {...paging.pager} />
       {open && (
         <>
           <button type="button" aria-label="Close transcript" className={backdrop} onClick={() => setOpen(null)} />

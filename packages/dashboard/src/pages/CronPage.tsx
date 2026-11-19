@@ -8,6 +8,7 @@ import { useToast } from "../components/Toast";
 import { RegistryDetail } from "../components/RegistryPage";
 import { RegistryEditor } from "../components/RegistryEditor";
 import { FilterBar } from "../components/FilterBar";
+import { Pager, usePaging } from "../components/Pager";
 import { FilterSelect, PageTitle } from "../components/Page";
 import { matchesQuery } from "../filter";
 import { timeAgo } from "../lanes";
@@ -205,6 +206,7 @@ function Jobs() {
       jobStates[state](j) &&
       matchesQuery(text, j.id, j.action.kind, actionLabel(j), j.schedule, j.repoName, j.deliver.join(" "), j.problems.join(" ")),
   );
+  const paging = usePaging(shown, "Jobs", `${text}|${state}`);
   return (
     <div className="flex flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
@@ -224,10 +226,11 @@ function Jobs() {
       {query.data && items.length === 0 && <EmptyState title="No cron jobs" hint="Create one with New job." />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching jobs" hint="Change the search or the state filter." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {shown.map((j) => (
+        {paging.rows.map((j) => (
           <JobCard key={j.key} job={j} />
         ))}
       </ul>
+      <Pager {...paging.pager} />
       <OrphanInstances known={items.map((j) => j.id)} />
     </div>
   );

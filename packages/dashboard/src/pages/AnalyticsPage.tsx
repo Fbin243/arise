@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { AnalyticsRow, GroupBy } from "../apiTypes";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterSelect, PageTitle } from "../components/Page";
+import { Pager, usePaging } from "../components/Pager";
 import { useScope } from "../scope";
 import { label, surface, sysWindow, table, tableBox, td, th } from "../ui";
 
@@ -78,6 +79,7 @@ export function AnalyticsPage() {
     queryKey: ["analytics", groupBy, days, scope.repo],
     queryFn: () => api.analytics(groupBy, Number(days), scope.repo),
   });
+  const paging = usePaging(query.data?.rows ?? [], "Analytics", `${groupBy}|${days}|${scope.repo ?? ""}`);
   return (
     <div className="flex flex-col gap-5">
       <PageTitle
@@ -112,7 +114,7 @@ export function AnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {query.data.rows.map((r) => (
+                  {paging.rows.map((r) => (
                     <tr key={r.key} className="hover:bg-panel-2">
                       <td className={`${td} font-mono wrap-anywhere`}>{r.key}</td>
                       <td className={`${td} text-right font-mono`}>{r.runs}</td>
@@ -124,6 +126,7 @@ export function AnalyticsPage() {
               </table>
             </div>
           )}
+          <Pager {...paging.pager} />
         </>
       )}
     </div>

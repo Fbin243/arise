@@ -5,6 +5,7 @@ import { api, type OauthAttempt, type Provider } from "./api";
 import { RankBadge } from "./components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "./components/EmptyState";
 import { FilterBar } from "./components/FilterBar";
+import { Pager, usePaging } from "./components/Pager";
 import { matchesQuery } from "./filter";
 import { CloseButton, FilterSelect, Segmented } from "./components/Page";
 import { useToast } from "./components/Toast";
@@ -187,6 +188,8 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
   const provs = (providers.data ?? []).filter(
     (p) => matchesQuery(text, p.name, p.id) && (pf === "all" || p.connected === (pf === "connected")),
   );
+  const agentPaging = usePaging(agents, "Agents", text);
+  const providerPaging = usePaging(provs, "Providers", `${text}|${pf}`);
   return (
     <dialog
       ref={ref}
@@ -230,9 +233,10 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
             </div>
           )}
           {models.data && models.data.settings.length > 0 && agents.length === 0 && <EmptyState title="No matching agents" />}
-          {agents.map((s) => (
+          {agentPaging.rows.map((s) => (
             <ModelRow key={s.agent} {...s} />
           ))}
+          <Pager {...agentPaging.pager} />
           <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
             Reset all to config
           </button>
@@ -261,9 +265,10 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
             </div>
           )}
           {providers.data && providers.data.length > 0 && provs.length === 0 && <EmptyState title="No matching providers" />}
-          {provs.map((p) => (
+          {providerPaging.rows.map((p) => (
             <ProviderRow key={p.id} provider={p} />
           ))}
+          <Pager {...providerPaging.pager} />
         </>
       )}
     </dialog>

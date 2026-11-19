@@ -4,6 +4,7 @@ import { field, primaryButton } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
+import { Pager, usePaging } from "./Pager";
 import { FilterSelect } from "./Page";
 
 type EntryFilter = "all" | "enabled" | "disabled";
@@ -44,6 +45,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
     (e) => entryStates[state](e) && (group === "all" || facet?.of(e) === group) && matchesQuery(query, e.id, describe?.(e), e.source),
   );
   const unfiltered = query.trim() === "" && state === "all" && group === "all";
+  const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`);
   return (
     <section className="flex min-h-0 flex-col gap-3" aria-label={`${title} list`}>
       <div className="flex gap-2">
@@ -82,7 +84,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
       {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
       {shown.length > 0 && (
         <ul className="m-0 flex list-none flex-col border-t border-line p-0">
-          {shown.map((e) => {
+          {paging.rows.map((e) => {
             const active = e.id === selected;
             return (
               <li key={e.id}>
@@ -112,6 +114,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           })}
         </ul>
       )}
+      <Pager {...paging.pager} />
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageTitle } from "../components/Page";
+import { Pager, usePaging } from "../components/Pager";
 import { backdrop, ghostButton, label } from "../ui";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
@@ -45,6 +46,7 @@ export function QuestsPage({ route }: { route: Route }) {
   const list = scoped.filter(
     (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason),
   );
+  const paging = usePaging(list, "Quests", `${query}|${lane}|${scope.repo ?? ""}`);
   const total = list.reduce((s, q) => s + q.costUsd, 0);
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
@@ -92,7 +94,8 @@ export function QuestsPage({ route }: { route: Route }) {
           }
         />
       )}
-      <Board quests={list} onOpen={(id) => navigate("quests", id)} open={route.id} />
+      <Board quests={paging.rows} onOpen={(id) => navigate("quests", id)} open={route.id} />
+      <Pager {...paging.pager} />
       {route.id && (
         <>
           <button type="button" aria-label="Close quest" className={backdrop} onClick={() => navigate("quests")} />

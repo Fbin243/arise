@@ -1,0 +1,110 @@
+import { useMemo, useState } from "react";
+import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, sliceOf } from "../paging";
+import { ghostButton, hint } from "../ui";
+import { Dropdown } from "./Dropdown";
+
+const SIZE_KEY = "arise.pageSize";
+
+function loadSize(): number {
+  try {
+    const n = Number(window.localStorage.getItem(SIZE_KEY));
+    return PAGE_SIZES.includes(n) ? n : DEFAULT_PAGE_SIZE;
+  } catch {
+    return DEFAULT_PAGE_SIZE;
+  }
+}
+
+function saveSize(size: number): void {
+  try {
+    window.localStorage.setItem(SIZE_KEY, String(size));
+  } catch {
+    return;
+  }
+}
+
+export interface Paging<T> {
+  rows: T[];
+  pager: PagerProps;
+}
+
+export interface PagerProps {
+  label: string;
+  page: number;
+  size: number;
+  total: number;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
+}
+
+export function usePaging<T>(items: readonly T[], label: string, resetKey = ""): Paging<T> {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(loadSize);
+  const [seen, setSeen] = useState(resetKey);
+  if (seen !== resetKey) {
+    setSeen(resetKey);
+    setPage(1);
+  }
+  const current = clampPage(page, items.length, size);
+  const rows = useMemo(() => pageItems(items, current, size), [items, current, size]);
+  const onSize = (next: number) => {
+    saveSize(next);
+    setSize(next);
+    setPage(1);
+  };
+  return { rows, pager: { label, page: current, size, total: items.length, onPage: setPage, onSize } };
+}
+
+const pageButton = `${ghostButton} min-w-9 justify-center px-2 tabular-nums`;
+
+export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) {
+  if (total <= DEFAULT_PAGE_SIZE) return null;
+  const slice = sliceOf(page, total, size);
+  const tokens = pageTokens(slice.page, slice.pages);
+  return (
+    <nav aria-label={`${label} pagination`} className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p role="status" className={hint}>
+        {`${String(slice.from)}–${String(slice.to)} of ${String(slice.total)}`}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Dropdown
+          label="Rows per page"
+          value={String(size)}
+          options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${String(n)} / page` }))}
+          onChange={(v) => onSize(Number(v))}
+          className="w-32"
+        />
+        <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
+          <li>
+            <button type="button" className={ghostButton} disabled={slice.page <= 1} onClick={() => onPage(slice.page - 1)}>
+              Previous
+            </button>
+          </li>
+          {tokens.map((t) =>
+            typeof t === "number" ? (
+              <li key={t}>
+                <button
+                  type="button"
+                  className={`${pageButton} ${t === slice.page ? "border-accent text-accent" : ""}`}
+                  aria-label={`Page ${String(t)}`}
+                  aria-current={t === slice.page ? "page" : undefined}
+                  onClick={() => onPage(t)}
+                >
+                  {t}
+                </button>
+              </li>
+            ) : (
+              <li key={t} aria-hidden="true" className="px-1 text-dim">
+                …
+              </li>
+            ),
+          )}
+          <li>
+            <button type="button" className={ghostButton} disabled={slice.page >= slice.pages} onClick={() => onPage(slice.page + 1)}>
+              Next
+            </button>
+          </li>
+        </ul>
+      </div>
+    </nav>
+  );
+}

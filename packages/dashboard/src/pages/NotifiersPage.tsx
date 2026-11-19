@@ -5,6 +5,7 @@ import type { EntryView } from "../apiTypes";
 import { Badge, EnabledBadge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
+import { Pager, usePaging } from "../components/Pager";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
 import { NotifierTestPanel } from "../components/TestPanels";
 import { matchesQuery } from "../filter";
@@ -26,6 +27,7 @@ function Notifiers() {
   const items = list.data?.items ?? [];
   const shown = items.filter((e) => matchesQuery(text, e.id, describe(e), e.source));
   const now = Date.now();
+  const paging = usePaging(shown, "Notifiers", text);
   return (
     <section className="flex flex-col gap-3" aria-label="Notifiers">
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
@@ -43,7 +45,7 @@ function Notifiers() {
       {list.data && items.length === 0 && <EmptyState title="No notifiers" hint="Create one with New notifier." />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching notifiers" hint="Change the search." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {shown.map((e) => {
+        {paging.rows.map((e) => {
           const r = results.data?.[e.id];
           return (
             <li key={e.id} className={`${surface} flex flex-col gap-2 p-4`}>
@@ -76,6 +78,7 @@ function Notifiers() {
           );
         })}
       </ul>
+      <Pager {...paging.pager} />
     </section>
   );
 }

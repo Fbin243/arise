@@ -4,6 +4,7 @@ import { api, problemsOf } from "../api";
 import type { WatchInstanceView, WatchRun } from "../apiTypes";
 import { Badge, type BadgeTone } from "./Badge";
 import { ErrorState, Skeleton } from "./EmptyState";
+import { Pager, usePaging } from "./Pager";
 import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
 import { healthLook } from "../watchHealth";
@@ -145,12 +146,16 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
 }
 
 function InstanceItems({ items }: { items: WatchInstanceView[] }) {
+  const paging = usePaging(items, "Instances");
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {items.map((w) => (
-        <InstanceCard key={w.id} w={w} />
-      ))}
-    </ul>
+    <>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {paging.rows.map((w) => (
+          <InstanceCard key={w.id} w={w} />
+        ))}
+      </ul>
+      <Pager {...paging.pager} />
+    </>
   );
 }
 

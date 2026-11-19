@@ -5,6 +5,7 @@ import type { DeliveryView, WebhookView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
+import { Pager, usePaging } from "../components/Pager";
 import { FilterSelect } from "../components/Page";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
 import { matchesQuery } from "../filter";
@@ -172,6 +173,7 @@ function Hooks() {
     (h) =>
       hookStates[state](h) && matchesQuery(text, h.id, h.url, h.route, h.description, h.verify, h.deliver.join(" "), h.problems.join(" ")),
   );
+  const paging = usePaging(shown, "Webhook routes", `${text}|${state}`);
   return (
     <section className="flex flex-col gap-3" aria-label="Webhook routes">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
@@ -191,10 +193,11 @@ function Hooks() {
       {query.data && items.length === 0 && <EmptyState title="No webhooks" />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching routes" hint="Change the search or the state filter." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {shown.map((h) => (
+        {paging.rows.map((h) => (
           <HookCard key={h.id} hook={h} />
         ))}
       </ul>
+      <Pager {...paging.pager} />
     </section>
   );
 }
