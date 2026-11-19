@@ -173,10 +173,6 @@
   --xy-controls-button-color-hover: var(--color-fg);
   --xy-controls-button-border-color: var(--color-edge);
   --xy-controls-box-shadow: none;
-  --xy-minimap-background-color: var(--color-panel);
-  --xy-minimap-mask-background-color: color-mix(in oklab, var(--color-bg) 70%, transparent);
-  --xy-minimap-node-background-color: var(--color-line-2);
-  --xy-minimap-node-stroke-color: transparent;
   --xy-attribution-background-color: transparent;
 }
 
@@ -186,10 +182,6 @@
 
 .arise-flow .react-flow__controls-button svg {
   fill: currentColor;
-}
-
-.arise-flow .react-flow__minimap {
-  border: 1px solid var(--color-edge);
 }
 
 .arise-flow .react-flow__handle {

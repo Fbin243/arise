@@ -1,17 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import { fitTargets, layoutDag, NODE_H, NODE_W, type DagNodeInput } from "./dag";
+import { layoutDag, NODE_H, NODE_W, type DagNodeInput } from "./dag";
 
 const node = (id: string): DagNodeInput => ({ id, kind: "agent", stage: id, bot: null, waits: [] });
 
 describe("layoutDag", () => {
-  it("returns an empty layout for no nodes", () => {
-    const out = layoutDag([], []);
+  it("returns an empty layout for no nodes", async () => {
+    const out = await layoutDag([], []);
     expect(out.nodes).toEqual([]);
     expect(out.edges).toEqual([]);
   });
 
-  it("places a chain in successive layers", () => {
-    const out = layoutDag(
+  it("places a chain in successive layers", async () => {
+    const out = await layoutDag(
       [node("a"), node("b"), node("c")],
       [
         { from: "a", to: "b", kind: "needs" },
@@ -24,8 +24,8 @@ describe("layoutDag", () => {
     expect(out.width).toBeGreaterThan(3 * NODE_W);
   });
 
-  it("stacks parallel steps in the same layer", () => {
-    const out = layoutDag(
+  it("stacks parallel steps in the same layer", async () => {
+    const out = await layoutDag(
       [node("a"), node("b"), node("c"), node("d")],
       [
         { from: "a", to: "b", kind: "needs" },
@@ -42,8 +42,8 @@ describe("layoutDag", () => {
     expect(out.nodes.find((n) => n.id === "d")?.layer).toBe(2);
   });
 
-  it("routes loop edges as back edges without changing layers", () => {
-    const out = layoutDag(
+  it("routes loop edges as back edges without changing layers", async () => {
+    const out = await layoutDag(
       [node("a"), node("b")],
       [
         { from: "a", to: "b", kind: "needs" },
@@ -55,8 +55,8 @@ describe("layoutDag", () => {
     expect(loop?.back).toBe(true);
   });
 
-  it("drops edges that point at unknown nodes and survives needs cycles", () => {
-    const out = layoutDag(
+  it("drops edges that point at unknown nodes and survives needs cycles", async () => {
+    const out = await layoutDag(
       [node("a"), node("b")],
       [
         { from: "a", to: "zzz", kind: "needs" },
@@ -68,8 +68,8 @@ describe("layoutDag", () => {
     expect(out.nodes).toHaveLength(2);
   });
 
-  it("draws a loop on a step that points back at itself", () => {
-    const out = layoutDag([node("a")], [{ from: "a", to: "a", kind: "timeout" }]);
+  it("draws a loop on a step that points back at itself", async () => {
+    const out = await layoutDag([node("a")], [{ from: "a", to: "a", kind: "timeout" }]);
     expect(out.edges).toHaveLength(1);
     expect(out.edges[0]?.back).toBe(true);
     expect(Number.isNaN(out.nodes[0]?.x)).toBe(false);
@@ -77,7 +77,7 @@ describe("layoutDag", () => {
   });
 });
 
-describe("fitTargets", () => {
+describe("wrapping", () => {
   const chain = (n: number) => {
     const ids = Array.from({ length: n }, (_, i) => `s${i}`);
     return layoutDag(
@@ -86,15 +86,17 @@ describe("fitTargets", () => {
     );
   };
 
-  it("fits the whole graph when it is narrow", () => {
-    expect(fitTargets(chain(3), null)).toBeUndefined();
+  it("keeps a short chain on one row", async () => {
+    const out = await chain(3);
+    expect(new Set(out.nodes.map((n) => n.y)).size).toBe(1);
+    expect(out.edges.every((e) => !e.wrap)).toBe(true);
   });
 
-  it("fits the first steps of a wide graph", () => {
-    expect(fitTargets(chain(12), null)?.map((n) => n.id)).toEqual(["s0", "s1", "s2", "s3", "s4"]);
-  });
-
-  it("fits the steps around the focused step", () => {
-    expect(fitTargets(chain(12), "s8")?.map((n) => n.id)).toEqual(["s6", "s7", "s8", "s9", "s10"]);
+  it("wraps a long chain onto several rows", async () => {
+    const out = await chain(14);
+    expect(out.width / out.height).toBeLessThan(6);
+    expect(new Set(out.nodes.map((n) => n.y)).size).toBeGreaterThan(1);
+    expect(out.edges.some((e) => e.wrap)).toBe(true);
+    expect(out.edges.every((e) => !e.back)).toBe(true);
   });
 });

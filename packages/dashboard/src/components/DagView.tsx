@@ -1,6 +1,6 @@
-import { useMemo } from "react";
 import type { PipelineTest } from "../apiTypes";
-import { type DagNode, layoutDag } from "../dag";
+import type { DagNode } from "../dag";
+import { useDagLayout } from "../useDagLayout";
 import { FlowGraph } from "./FlowGraph";
 
 const legend: { label: string; line: string; text: string }[] = [
@@ -26,7 +26,9 @@ function StepBox({ node }: { node: DagNode }) {
 const render = (n: DagNode) => <StepBox node={n} />;
 
 export function DagView({ graph }: { graph: Pick<PipelineTest, "nodes" | "edges"> }) {
-  const layout = useMemo(() => layoutDag(graph.nodes, graph.edges), [graph]);
+  const { layout, ready, error } = useDagLayout(graph.nodes, graph.edges);
+  if (error !== null) return <p className="text-sm text-bad">Could not lay out the graph: {error}</p>;
+  if (!ready) return <p className="text-sm text-muted">Laying out graph…</p>;
   if (layout.nodes.length === 0) return <p className="text-sm text-muted">No steps to draw.</p>;
   return (
     <div>

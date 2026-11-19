@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from "react";
 import type { QuestStep } from "../apiTypes";
-import { type DagNode, layoutDag } from "../dag";
+import type { DagNode } from "../dag";
 import { formatDuration } from "../lanes";
 import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";
+import { useDagLayout } from "../useDagLayout";
 import { FlowGraph } from "./FlowGraph";
 
 const toneBorder: Record<StepTone, string> = {
@@ -30,10 +31,8 @@ interface Props {
 
 export function QuestDag({ steps, now, selected, onSelect }: Props) {
   const byId = useMemo(() => new Map(steps.map((s) => [s.id, s])), [steps]);
-  const layout = useMemo(() => {
-    const g = questGraph(steps);
-    return layoutDag(g.nodes, g.edges);
-  }, [steps]);
+  const graph = useMemo(() => questGraph(steps), [steps]);
+  const { layout } = useDagLayout(graph.nodes, graph.edges);
   const render = useCallback(
     (n: DagNode) => {
       const step = byId.get(n.id);
@@ -60,5 +59,5 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
     [byId, selected, onSelect, now],
   );
   if (layout.nodes.length === 0) return null;
-  return <FlowGraph layout={layout} label="Quest progress graph" render={render} focus={selected} />;
+  return <FlowGraph layout={layout} label="Quest progress graph" render={render} />;
 }

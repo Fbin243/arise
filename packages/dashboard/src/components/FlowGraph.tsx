@@ -6,14 +6,13 @@ import {
   type Edge,
   Handle,
   MarkerType,
-  MiniMap,
   type Node,
   type NodeProps,
   Position,
   ReactFlow,
 } from "@xyflow/react";
 import { type ReactNode, useMemo } from "react";
-import { type DagEdge, type DagLayout, type DagNode, fitTargets, isWide, NODE_H, NODE_W } from "../dag";
+import { type DagEdge, type DagLayout, type DagNode, NODE_H, NODE_W } from "../dag";
 
 type StepNode = Node<{ content: ReactNode }, "step">;
 
@@ -38,6 +37,8 @@ function StepCard({ data }: NodeProps<StepNode>) {
       <Handle type="source" position={Position.Right} id="out" isConnectable={false} />
       <Handle type="source" position={Position.Bottom} id="loop-out" isConnectable={false} />
       <Handle type="target" position={Position.Bottom} id="loop-in" isConnectable={false} />
+      <Handle type="source" position={Position.Bottom} id="down" isConnectable={false} />
+      <Handle type="target" position={Position.Top} id="up" isConnectable={false} />
       {data.content}
     </>
   );
@@ -45,14 +46,21 @@ function StepCard({ data }: NodeProps<StepNode>) {
 
 const nodeTypes = { step: StepCard };
 
+function handlesOf(e: DagEdge): [string, string] {
+  if (e.back) return ["loop-out", "loop-in"];
+  if (e.wrap) return ["down", "up"];
+  return ["out", "in"];
+}
+
 function toEdge(e: DagEdge): Edge {
   const color = edgeColor[e.kind];
+  const [sourceHandle, targetHandle] = handlesOf(e);
   return {
     id: `${e.from}-${e.to}-${e.kind}`,
     source: e.from,
     target: e.to,
-    sourceHandle: e.back ? "loop-out" : "out",
-    targetHandle: e.back ? "loop-in" : "in",
+    sourceHandle,
+    targetHandle,
     type: "smoothstep",
     selectable: false,
     focusable: false,
@@ -65,10 +73,9 @@ interface Props {
   layout: DagLayout;
   label: string;
   render: (node: DagNode) => ReactNode;
-  focus?: string | null;
 }
 
-export function FlowGraph({ layout, label, render, focus = null }: Props) {
+export function FlowGraph({ layout, label, render }: Props) {
   const nodes = useMemo<StepNode[]>(
     () =>
       layout.nodes.map((n) => ({
@@ -86,16 +93,16 @@ export function FlowGraph({ layout, label, render, focus = null }: Props) {
     [layout, render],
   );
   const edges = useMemo(() => layout.edges.map(toEdge), [layout]);
-  const targets = useMemo(() => fitTargets(layout, focus), [layout, focus]);
-  const height = Math.min(Math.max(layout.height + 48, 300), 640);
+  const height = Math.min(Math.max(layout.height + 32, 240), 720);
   return (
     <section aria-label={label} className="arise-flow border border-line bg-bg" style={{ height }}>
       <ReactFlow
+        key={`${layout.width}x${layout.height}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1, nodes: targets }}
+        fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
         minZoom={0.2}
         maxZoom={2.5}
         nodesDraggable={false}
@@ -111,9 +118,6 @@ export function FlowGraph({ layout, label, render, focus = null }: Props) {
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} position="top-right" />
-        {isWide(layout) && (
-          <MiniMap pannable zoomable position="bottom-right" style={{ width: 160, height: 96 }} ariaLabel={`${label} minimap`} />
-        )}
       </ReactFlow>
     </section>
   );
