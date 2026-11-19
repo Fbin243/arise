@@ -8,7 +8,7 @@ import { useToast } from "../components/Toast";
 import { RegistryDetail } from "../components/RegistryPage";
 import { RegistryEditor } from "../components/RegistryEditor";
 import { FilterBar } from "../components/FilterBar";
-import { PageTitle, Segmented } from "../components/Page";
+import { FilterSelect, PageTitle } from "../components/Page";
 import { matchesQuery } from "../filter";
 import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
@@ -220,7 +220,7 @@ function Jobs() {
           shown={shown.length}
           total={items.length}
         >
-          <Segmented label="Job state" value={state} options={JOB_FILTERS} labels={JOB_LABELS} onChange={setState} />
+          <FilterSelect label="State" value={state} options={JOB_FILTERS} labels={JOB_LABELS} onChange={setState} />
         </FilterBar>
       )}
       {query.data && items.length === 0 && <EmptyState title="No cron jobs" hint="Create one with New job." />}

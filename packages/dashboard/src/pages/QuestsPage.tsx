@@ -7,7 +7,7 @@ import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
-import { PageTitle, Segmented } from "../components/Page";
+import { FilterSelect, PageTitle } from "../components/Page";
 import { backdrop, ghostButton, label } from "../ui";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
@@ -71,7 +71,7 @@ export function QuestsPage({ route }: { route: Route }) {
           shown={list.length}
           total={scoped.length}
         >
-          <Segmented label="Lane" value={lane} options={LANE_FILTERS} labels={LANE_LABELS} onChange={setLane} />
+          <FilterSelect label="Lane" value={lane} options={LANE_FILTERS} labels={LANE_LABELS} onChange={setLane} />
         </FilterBar>
       )}
       {quests.data && scoped.length === 0 && <EmptyState title="No quests yet" />}

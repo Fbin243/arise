@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { iconButton, tab, tabOff, tabOn, tabs } from "../ui";
+import { field, iconButton, tab, tabOff, tabOn, tabs } from "../ui";
 
 export function PageTitle({ title, blurb, actions }: { title: string; blurb?: string; actions?: ReactNode }) {
   return (
@@ -51,5 +51,39 @@ export function CloseButton({ label, onClick }: { label: string; onClick: () => 
         <path d="M1 1 L11 11 M11 1 L1 11" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     </button>
+  );
+}
+
+export function FilterSelect<T extends string>({
+  value,
+  options,
+  label,
+  labels,
+  onChange,
+}: {
+  value: T;
+  options: readonly T[];
+  label: string;
+  labels?: Record<T, string>;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-muted">
+      <span className="shrink-0">{label}</span>
+      <select
+        className={`${field} w-auto max-w-full`}
+        value={value}
+        onChange={(e) => {
+          const next = options.find((o) => o === e.target.value);
+          if (next !== undefined) onChange(next);
+        }}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {labels?.[o] ?? o}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -4,7 +4,7 @@ import { api } from "../api";
 import type { LogEntry, LogLevel } from "../apiTypes";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
-import { PageTitle, Segmented } from "../components/Page";
+import { FilterSelect, PageTitle, Segmented } from "../components/Page";
 import { matchesQuery } from "../filter";
 import { asString, isRecord } from "../json";
 import { formatTime } from "../time";
@@ -82,7 +82,7 @@ export function LogsPage() {
         blurb={query.data?.path}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Segmented label="Minimum level" value={level} options={LEVELS} onChange={setLevel} />
+            <FilterSelect label="Min level" value={level} options={LEVELS} onChange={setLevel} />
             <Segmented
               label="Live tail"
               value={live ? "live" : "paused"}

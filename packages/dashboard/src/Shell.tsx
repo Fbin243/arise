@@ -106,6 +106,22 @@ function ScopeBanner() {
   );
 }
 
+function SidebarToggle({ collapsed }: { collapsed: boolean }) {
+  return (
+    <button
+      type="button"
+      className={iconButton}
+      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      aria-expanded={!collapsed}
+      onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
+    >
+      <svg aria-hidden="true" width="14" height="12" viewBox="0 0 14 12">
+        <path d="M0 1 H14 M0 6 H14 M0 11 H14" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </button>
+  );
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
@@ -134,28 +150,21 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       <aside
         className={`sticky top-0 z-5 flex h-dvh flex-col border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
       >
-        <a
-          href={buildHash("quests")}
-          className="flex h-15 shrink-0 items-center gap-3 border-b border-line px-5 text-fg no-underline hover:no-underline max-md:h-13 max-md:border-b-0 max-md:px-3.5"
-        >
-          <Mark />
-          <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
-        </a>
+        <div className="flex h-15 shrink-0 items-center justify-between border-b border-line pr-3 max-md:h-13 max-md:border-b-0">
+          <a
+            href={buildHash("quests")}
+            className="flex h-full items-center gap-3 px-5 text-fg no-underline hover:no-underline max-md:px-3.5"
+          >
+            <Mark />
+            <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
+          </a>
+          <SidebarToggle collapsed={false} />
+        </div>
         <Sidebar route={route} />
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
-          <button
-            type="button"
-            className={iconButton}
-            aria-label="Toggle sidebar"
-            aria-expanded={!sidebarCollapsed}
-            onClick={() => updateSettings({ sidebarCollapsed: !sidebarCollapsed })}
-          >
-            <svg aria-hidden="true" width="14" height="12" viewBox="0 0 14 12">
-              <path d="M0 1 H14 M0 6 H14 M0 11 H14" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
+          {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
           <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />

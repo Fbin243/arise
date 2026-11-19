@@ -5,7 +5,7 @@ import { RankBadge } from "./components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "./components/EmptyState";
 import { FilterBar } from "./components/FilterBar";
 import { matchesQuery } from "./filter";
-import { CloseButton, Segmented } from "./components/Page";
+import { CloseButton, FilterSelect, Segmented } from "./components/Page";
 import { useToast } from "./components/Toast";
 import { button, chip, chipOk, errorText, field, ghostButton, inline, muted, panelHeader, panelTitle, primaryButton, row } from "./ui";
 
@@ -260,7 +260,7 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
                 shown={provs.length}
                 total={providers.data.length}
               >
-                <Segmented label="Connection" value={pf} options={PROVIDER_FILTERS} labels={PROVIDER_LABELS} onChange={setPf} />
+                <FilterSelect label="Connection" value={pf} options={PROVIDER_FILTERS} labels={PROVIDER_LABELS} onChange={setPf} />
               </FilterBar>
             </div>
           )}

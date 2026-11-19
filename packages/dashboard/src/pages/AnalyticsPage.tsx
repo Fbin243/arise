@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { AnalyticsRow, GroupBy } from "../apiTypes";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
-import { PageTitle, Segmented } from "../components/Page";
+import { FilterSelect, PageTitle } from "../components/Page";
 import { useScope } from "../scope";
 import { label, surface, sysWindow, table, tableBox, td, th } from "../ui";
 
@@ -84,8 +84,8 @@ export function AnalyticsPage() {
         title="Analytics"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Segmented label="Group by" value={groupBy} options={GROUPS} onChange={setGroupBy} />
-            <Segmented label="Range in days" value={days} options={RANGES} onChange={setDays} />
+            <FilterSelect label="Group by" value={groupBy} options={GROUPS} onChange={setGroupBy} />
+            <FilterSelect label="Range (days)" value={days} options={RANGES} onChange={setDays} />
           </div>
         }
       />

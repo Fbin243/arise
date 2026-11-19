@@ -5,7 +5,7 @@ import type { DeliveryView, WebhookView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
-import { Segmented } from "../components/Page";
+import { FilterSelect } from "../components/Page";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
 import { matchesQuery } from "../filter";
 import { WebhookTestPanel } from "../components/TestPanels";
@@ -186,7 +186,7 @@ function Hooks() {
           shown={shown.length}
           total={items.length}
         >
-          <Segmented label="Route state" value={state} options={HOOK_FILTERS} labels={HOOK_LABELS} onChange={setState} />
+          <FilterSelect label="State" value={state} options={HOOK_FILTERS} labels={HOOK_LABELS} onChange={setState} />
         </FilterBar>
       )}
       {query.data && items.length === 0 && <EmptyState title="No webhooks" />}

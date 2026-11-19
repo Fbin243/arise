@@ -4,7 +4,7 @@ import { field, primaryButton } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
-import { Segmented } from "./Page";
+import { FilterSelect } from "./Page";
 
 type EntryFilter = "all" | "enabled" | "disabled" | "problems";
 const ENTRY_FILTERS: readonly EntryFilter[] = ["all", "enabled", "disabled", "problems"];
@@ -64,9 +64,9 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
       </div>
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented label={`${title} state`} value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
+          <FilterSelect label="State" value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
           {facet && (
-            <Segmented
+            <FilterSelect
               label={facet.label}
               value={group}
               options={["all", ...facet.values]}
