@@ -56,7 +56,7 @@ export interface TranscriptHost {
   message: {
     list(input: {
       sessionID: string;
-      order: "asc";
+      order?: "asc";
       limit: number;
       cursor?: string | undefined;
     }): Promise<Page & { data: readonly unknown[] }>;
@@ -248,7 +248,9 @@ export async function listMessages(host: TranscriptHost, sessionID: string, max 
   const messages: RawMessage[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const res = await host.message.list({ sessionID, order: "asc", limit: MESSAGE_PAGE, cursor });
+    const res = await host.message.list(
+      cursor === undefined ? { sessionID, order: "asc", limit: MESSAGE_PAGE } : { sessionID, limit: MESSAGE_PAGE, cursor },
+    );
     messages.push(...res.data.filter(isRawMessage));
     cursor = res.cursor.next ?? undefined;
     if (messages.length >= max) {

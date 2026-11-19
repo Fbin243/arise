@@ -172,8 +172,8 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           {resume.error && <span className={reason}>{resume.error.message}</span>}
         </form>
       )}
-      <LivePanel key={data.id} questId={data.id} running={data.activity === "active"} />
-      <TranscriptPanel key={data.id} questId={data.id} />
+      <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
+      <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
       <PlanPanel data={data} />
       <Costs data={data} />
       <FactsPanel questId={data.id} facts={data.facts} />

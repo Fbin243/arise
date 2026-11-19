@@ -143,6 +143,9 @@ describe("transcript discovery", () => {
       },
       message: {
         list(input) {
+          if (input.cursor !== undefined && input.order !== undefined) {
+            return Promise.reject(new Error("Cursor cannot be combined with order"));
+          }
           const chunks = messages[input.sessionID] ?? [];
           const index = input.cursor === undefined ? 0 : Number(input.cursor);
           const next = index + 1 < chunks.length ? String(index + 1) : null;
