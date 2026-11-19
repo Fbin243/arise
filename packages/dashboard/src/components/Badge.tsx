@@ -51,7 +51,7 @@ export function RankBadge({ model }: { model: string | null | undefined }) {
   return (
     <span
       title={title}
-      className={`notch inline-grid size-5 shrink-0 place-items-center border font-display text-2xs leading-none font-bold ${tone}`}
+      className={`notch inline-grid size-6 shrink-0 place-items-center border font-display text-xs leading-none font-bold ${tone}`}
     >
       <span className="sr-only">{rank === null ? "Unrated " : "Rank "}</span>
       {rank ?? "?"}
