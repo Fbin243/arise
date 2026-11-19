@@ -8,6 +8,8 @@ import {
   inSidebar,
   moveVertical,
   backTarget,
+  focusItemById,
+  onListItem,
   toggleSidebarFocus,
   openItem,
   pageStep,
@@ -87,9 +89,11 @@ function closeTopmost(): void {
 }
 
 function back(): void {
-  if (backTarget()) return;
   const route = parseHash(window.location.hash);
-  if (route.id !== null) go(route.tab);
+  if (route.id !== null && !onListItem() && focusItemById(route.id)) return;
+  if (backTarget()) return;
+  if (route.id !== null && !onListItem()) navigate(route.tab);
+  else focusSidebar();
 }
 
 function run(id: ActionId, handlers: ShortcutHandlers): void {
@@ -139,9 +143,7 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "sidebar.leave":
       if (inSidebar() || otherModalOpen()) return;
-      if (backTarget()) return;
-      if (parseHash(window.location.hash).id !== null) back();
-      else focusSidebar();
+      back();
       return;
     case "history.back":
       historyStep(-1);

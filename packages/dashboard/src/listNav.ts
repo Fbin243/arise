@@ -131,16 +131,32 @@ export function recallItem(tab: string): string | null {
 
 export function restoreItem(tab: string, tries = RESTORE_TRIES): void {
   const wanted = recallItem(tab);
-  if (wanted === null) return;
+  if (wanted === null) {
+    focusMain();
+    return;
+  }
   const list = items();
   const target = list.find((el) => el.getAttribute("data-nav-item") === wanted);
   if (target === undefined) {
     if (tries > 0) window.setTimeout(() => restoreItem(tab, tries - 1), RESTORE_DELAY_MS);
+    else focusMain();
     return;
   }
   if (!isNative(target) && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "nearest" });
+}
+
+export function focusItemById(id: string): boolean {
+  const target = items().find((el) => el.getAttribute("data-nav-item") === id);
+  if (target === undefined) return false;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+export function onListItem(): boolean {
+  return currentItem(items()) >= 0;
 }
 
 export function openItem(): void {
