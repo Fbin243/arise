@@ -75,12 +75,109 @@ function focusMainNow(): void {
   document.getElementById("main")?.focus({ preventScroll: true });
 }
 
+export type Direction = "left" | "right" | "up" | "down";
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function pickDirection(boxes: readonly Box[], from: number, direction: Direction): number {
+  const origin = boxes[from];
+  if (origin === undefined) return -1;
+  const ox = origin.left + origin.width / 2;
+  const oy = origin.top + origin.height / 2;
+  let best = -1;
+  let bestScore = Number.POSITIVE_INFINITY;
+  boxes.forEach((box, index) => {
+    if (index === from) return;
+    const dx = box.left + box.width / 2 - ox;
+    const dy = box.top + box.height / 2 - oy;
+    const sameRow = Math.abs(dy) < Math.max(origin.height, box.height) / 2;
+    const scores: Record<Direction, number> = {
+      right: dx > 1 && sameRow ? dx + Math.abs(dy) * 3 : Number.POSITIVE_INFINITY,
+      left: dx < -1 && sameRow ? -dx + Math.abs(dy) * 3 : Number.POSITIVE_INFINITY,
+      down: dy > 1 && !sameRow ? dy + Math.abs(dx) * 2 : Number.POSITIVE_INFINITY,
+      up: dy < -1 && !sameRow ? -dy + Math.abs(dx) * 2 : Number.POSITIVE_INFINITY,
+    };
+    const score = scores[direction];
+    if (score < bestScore) {
+      bestScore = score;
+      best = index;
+    }
+  });
+  return best;
+}
+
+function spatialControls(): HTMLElement[] {
+  return controls().filter((el) => !el.hasAttribute("data-nav-item") || isNative(el));
+}
+
+function focusEl(el: HTMLElement): void {
+  if (!isNative(el) && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: "nearest" });
+}
+
+function onItemItself(): boolean {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && items().includes(active);
+}
+
+export function moveSpatial(direction: Direction): boolean {
+  const list = spatialControls();
+  const active = document.activeElement;
+  const at = active instanceof HTMLElement ? list.findIndex((el) => el === active || el.contains(active)) : -1;
+  if (at < 0) return false;
+  const target =
+    list[
+      pickDirection(
+        list.map((el) => el.getBoundingClientRect()),
+        at,
+        direction,
+      )
+    ];
+  if (target === undefined) return false;
+  focusEl(target);
+  return true;
+}
+
+export function moveVertical(delta: number): void {
+  if (inSidebar()) {
+    stepSidebar(delta);
+    return;
+  }
+  if (onItemItself() || moveSpatial(delta > 0 ? "down" : "up")) {
+    if (onItemItself()) moveItem(delta);
+    return;
+  }
+  moveItem(delta);
+}
+
+export function moveHorizontal(direction: "left" | "right"): boolean {
+  if (inSidebar() || onItemItself()) return false;
+  return moveSpatial(direction);
+}
+
+export function backTarget(): boolean {
+  const button = document.querySelector<HTMLElement>(`${MAIN} [data-back]`);
+  if (button === null) return false;
+  button.click();
+  return true;
+}
+
 export function moveItem(delta: number): void {
   if (inSidebar()) {
     stepSidebar(delta);
     return;
   }
   const list = items();
+  if (list.length === 0) {
+    moveControl(delta);
+    return;
+  }
   const next = list[stepNav(list.length, currentItem(list), delta)];
   if (next === undefined) return;
   if (!isNative(next) && !next.hasAttribute("tabindex")) next.setAttribute("tabindex", "-1");

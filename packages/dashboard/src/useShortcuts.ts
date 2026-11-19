@@ -7,7 +7,9 @@ import {
   focusSidebar,
   historyStep,
   inSidebar,
-  moveItem,
+  moveHorizontal,
+  moveVertical,
+  backTarget,
   toggleSidebarFocus,
   openItem,
   pageStep,
@@ -82,6 +84,7 @@ function closeTopmost(): void {
 }
 
 function back(): void {
+  if (backTarget()) return;
   const route = parseHash(window.location.hash);
   if (route.id !== null) go(route.tab);
 }
@@ -116,10 +119,10 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       focusSearch();
       return;
     case "list.next":
-      moveItem(1);
+      moveVertical(1);
       return;
     case "list.prev":
-      moveItem(-1);
+      moveVertical(-1);
       return;
     case "control.next":
       moveControl(1);
@@ -132,13 +135,14 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "sidebar.enter":
       if (inSidebar()) enterPage();
-      else openItem();
+      else if (!moveHorizontal("right")) openItem();
       return;
     case "hints":
       startHints();
       return;
     case "sidebar.leave":
-      if (inSidebar()) return;
+      if (inSidebar() || moveHorizontal("left")) return;
+      if (backTarget()) return;
       if (parseHash(window.location.hash).id !== null) back();
       else focusSidebar();
       return;

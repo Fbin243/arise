@@ -236,9 +236,9 @@ function Jobs() {
   );
 }
 
-function Back() {
+function Back({ onBack }: { onBack: () => void }) {
   return (
-    <button type="button" className={ghostButton} onClick={() => navigate("cron")}>
+    <button type="button" data-back="" className={ghostButton} onClick={onBack}>
       Back to jobs
     </button>
   );
@@ -249,7 +249,7 @@ export function CronPage({ route }: { route: Route }) {
   if (creating) {
     return (
       <div>
-        <PageTitle title="New cron job" actions={<Back />} />
+        <PageTitle title="New cron job" actions={<Back onBack={() => setCreating(false)} />} />
         <RegistryEditor
           key="new"
           kind={config.kind}
@@ -269,7 +269,7 @@ export function CronPage({ route }: { route: Route }) {
   if (route.id !== null) {
     return (
       <div>
-        <PageTitle title={route.id} actions={<Back />} />
+        <PageTitle title={route.id} actions={<Back onBack={() => navigate("cron")} />} />
         <RegistryDetail config={config} id={route.id} onDeleted={() => navigate("cron")} />
       </div>
     );

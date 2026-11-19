@@ -5,9 +5,9 @@ import { PageTitle } from "./Page";
 import { RegistryEditor } from "./RegistryEditor";
 import { RegistryDetail, type RegistryConfig } from "./RegistryPage";
 
-function Back({ config }: { config: RegistryConfig }) {
+function Back({ config, onBack }: { config: RegistryConfig; onBack: () => void }) {
   return (
-    <button type="button" className={ghostButton} onClick={() => navigate(config.tab)}>
+    <button type="button" data-back="" className={ghostButton} onClick={onBack}>
       Back to {config.title.toLowerCase()}
     </button>
   );
@@ -26,7 +26,7 @@ export function ManagedPage({ config, route, children }: { config: RegistryConfi
   if (creating) {
     return (
       <div>
-        <PageTitle title={`New ${config.noun}`} actions={<Back config={config} />} />
+        <PageTitle title={`New ${config.noun}`} actions={<Back config={config} onBack={() => setCreating(false)} />} />
         <RegistryEditor
           key="new"
           kind={config.kind}
@@ -46,7 +46,7 @@ export function ManagedPage({ config, route, children }: { config: RegistryConfi
   if (route.id !== null) {
     return (
       <div>
-        <PageTitle title={route.id} actions={<Back config={config} />} />
+        <PageTitle title={route.id} actions={<Back config={config} onBack={() => navigate(config.tab)} />} />
         <RegistryDetail config={config} id={route.id} onDeleted={() => navigate(config.tab)} />
       </div>
     );
