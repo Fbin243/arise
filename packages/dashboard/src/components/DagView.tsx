@@ -1,7 +1,7 @@
 import type { PipelineTest } from "../apiTypes";
 import type { DagNode } from "../dag";
 import { useDagLayout } from "../useDagLayout";
-import { FlowGraph } from "./FlowGraph";
+import { GraphView } from "./GraphView";
 
 const legend: { label: string; line: string; text: string }[] = [
   { label: "needs", line: "border-accent", text: "text-accent" },
@@ -32,7 +32,7 @@ export function DagView({ graph }: { graph: Pick<PipelineTest, "nodes" | "edges"
   if (layout.nodes.length === 0) return <p className="text-sm text-muted">No steps to draw.</p>;
   return (
     <div>
-      <FlowGraph layout={layout} label="Pipeline graph" render={render} />
+      <GraphView layout={layout} label="Pipeline graph" render={render} />
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 border border-t-0 border-line px-3 py-2 font-mono text-2xs">
         {legend.map((l) => (
           <li key={l.label} className={`flex items-center gap-2 ${l.text}`}>

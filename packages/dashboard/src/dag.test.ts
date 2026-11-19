@@ -89,14 +89,34 @@ describe("wrapping", () => {
   it("keeps a short chain on one row", async () => {
     const out = await chain(3);
     expect(new Set(out.nodes.map((n) => n.y)).size).toBe(1);
-    expect(out.edges.every((e) => !e.wrap)).toBe(true);
+    expect(out.edges.every((e) => e.points.length >= 2)).toBe(true);
   });
 
   it("wraps a long chain onto several rows", async () => {
     const out = await chain(14);
     expect(out.width / out.height).toBeLessThan(6);
     expect(new Set(out.nodes.map((n) => n.y)).size).toBeGreaterThan(1);
-    expect(out.edges.some((e) => e.wrap)).toBe(true);
+    expect(out.edges.every((e) => e.points.length >= 2)).toBe(true);
     expect(out.edges.every((e) => !e.back)).toBe(true);
+  });
+});
+
+describe("edge routing", () => {
+  it("gives every edge, loops included, a routed polyline", async () => {
+    const out = await layoutDag(
+      [node("a"), node("b"), node("c")],
+      [
+        { from: "a", to: "b", kind: "needs" },
+        { from: "b", to: "c", kind: "needs" },
+        { from: "c", to: "a", kind: "fail" },
+        { from: "c", to: "b", kind: "changes" },
+      ],
+    );
+    expect(out.edges).toHaveLength(4);
+    for (const e of out.edges) {
+      expect(e.points.length).toBeGreaterThanOrEqual(2);
+      expect(e.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+    }
+    expect(new Set(out.edges.map((e) => e.id)).size).toBe(4);
   });
 });

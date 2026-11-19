@@ -4,7 +4,7 @@ import type { DagNode } from "../dag";
 import { formatDuration } from "../lanes";
 import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";
 import { useDagLayout } from "../useDagLayout";
-import { FlowGraph } from "./FlowGraph";
+import { GraphView } from "./GraphView";
 
 const toneBorder: Record<StepTone, string> = {
   ok: "border-ok/60 before:bg-ok",
@@ -45,7 +45,7 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
           aria-pressed={on}
           aria-label={`${n.id}: ${step.status}`}
           onClick={() => onSelect(n.id)}
-          className={`nodrag nopan relative flex size-full cursor-pointer flex-col justify-center gap-0.5 overflow-hidden border py-1 pr-2 pl-3.5 text-left before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:content-[''] ${toneBorder[tone]} ${on ? "bg-panel-2 outline outline-1 outline-offset-1 outline-fg/40" : "bg-panel hover:bg-panel-2"}`}
+          className={`relative flex size-full cursor-pointer flex-col justify-center gap-0.5 overflow-hidden border py-1 pr-2 pl-3.5 text-left before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:content-[''] ${toneBorder[tone]} ${on ? "bg-panel-2 outline outline-1 outline-offset-1 outline-fg/40" : "bg-panel hover:bg-panel-2"}`}
         >
           <span className="truncate font-display text-md leading-tight font-semibold">{n.id}</span>
           <span className="truncate font-mono text-2xs text-muted">
@@ -59,5 +59,5 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
     [byId, selected, onSelect, now],
   );
   if (layout.nodes.length === 0) return null;
-  return <FlowGraph layout={layout} label="Quest progress graph" render={render} />;
+  return <GraphView layout={layout} label="Quest progress graph" render={render} />;
 }
