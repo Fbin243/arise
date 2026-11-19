@@ -10,7 +10,7 @@ import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settingsStore";
 import { useShortcuts } from "./useShortcuts";
-import { backdrop, dangerButton, field, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
+import { dangerButton, field, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
 
 function Mark() {
   return (
@@ -173,12 +173,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </main>
       </div>
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
-      {accountsOpen && (
-        <>
-          <button type="button" aria-label="Close models" className={backdrop} onClick={() => setAccountsOpen(false)} />
-          <AccountsPanel onClose={() => setAccountsOpen(false)} />
-        </>
-      )}
+      {accountsOpen && <AccountsPanel onClose={() => setAccountsOpen(false)} />}
     </div>
   );
 }

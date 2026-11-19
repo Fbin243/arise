@@ -1,31 +1,22 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type OauthAttempt, type Provider } from "./api";
 import { RankBadge } from "./components/Badge";
-import { CloseButton } from "./components/Page";
-import {
-  button,
-  chip,
-  chipOk,
-  errorText,
-  field,
-  ghostButton,
-  inline,
-  muted,
-  panel,
-  panelHeader,
-  panelTitle,
-  primaryButton,
-  row,
-  sectionTitle,
-} from "./ui";
+import { EmptyState, ErrorState, Skeleton } from "./components/EmptyState";
+import { CloseButton, Segmented } from "./components/Page";
+import { useToast } from "./components/Toast";
+import { button, chip, chipOk, errorText, field, ghostButton, inline, muted, panelHeader, panelTitle, primaryButton, row } from "./ui";
 
 function ModelRow({ agent, role, model, overridden }: { agent: string; role: string; model: string; overridden: boolean }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const models = useQuery({ queryKey: ["models"], queryFn: api.models });
   const change = useMutation({
     mutationFn: (next: string) => api.setModel(agent, next),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["models"] }),
+    onSuccess: (_d, next) => {
+      void qc.invalidateQueries({ queryKey: ["models"] });
+      toast.push("ok", `${agent} now uses ${next}`);
+    },
   });
   const available = models.data?.available ?? [];
   return (
@@ -66,7 +57,14 @@ function ProviderRow({ provider }: { provider: Provider }) {
     void qc.invalidateQueries({ queryKey: ["providers"] });
     void qc.invalidateQueries({ queryKey: ["models"] });
   };
-  const saveKey = useMutation({ mutationFn: () => api.connectKey(provider.id, key), onSuccess: refresh });
+  const toast = useToast();
+  const saveKey = useMutation({
+    mutationFn: () => api.connectKey(provider.id, key),
+    onSuccess: () => {
+      refresh();
+      toast.push("ok", `${provider.name} key saved`);
+    },
+  });
   const oauth = provider.methods.find((m) => m.kind === "oauth");
   const start = useMutation({
     mutationFn: () => api.startOauth(provider.id, oauth?.id ?? ""),
@@ -102,7 +100,7 @@ function ProviderRow({ provider }: { provider: Provider }) {
             className={`${field} min-w-0 flex-1`}
             type="password"
             autoComplete="off"
-            placeholder="API key"
+            placeholder={provider.connected ? "Replace API key" : "API key"}
             aria-label={`${provider.name} API key`}
             value={key}
             onChange={(e) => setKey(e.target.value)}
@@ -149,26 +147,75 @@ function ProviderRow({ provider }: { provider: Provider }) {
 
 export function AccountsPanel({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const toast = useToast();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [view, setView] = useState<"models" | "providers">("models");
   const models = useQuery({ queryKey: ["models"], queryFn: api.models });
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
-  const reset = useMutation({ mutationFn: api.resetModels, onSuccess: () => qc.invalidateQueries({ queryKey: ["models"] }) });
+  const reset = useMutation({
+    mutationFn: api.resetModels,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["models"] });
+      toast.push("ok", "Agent models reset to config");
+    },
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+    return () => el?.close();
+  }, []);
+  const connected = (providers.data ?? []).filter((p) => p.connected).length;
   return (
-    <aside className={panel}>
+    <dialog
+      ref={ref}
+      aria-labelledby="accounts-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-none w-[min(37.5rem,100%)] max-w-none animate-drawer overflow-y-auto border-0 border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 text-fg backdrop:bg-bg/75"
+    >
       <header className={panelHeader}>
-        <h2 className={`${panelTitle} mt-0 min-w-0`}>Models and providers</h2>
+        <h2 id="accounts-title" className={`${panelTitle} mt-0 min-w-0`}>
+          Models and providers
+        </h2>
         <CloseButton label="Close models" onClick={onClose} />
       </header>
-      <h3 className={sectionTitle}>Agent models</h3>
-      {(models.data?.settings ?? []).map((s) => (
-        <ModelRow key={s.agent} {...s} />
-      ))}
-      <button type="button" className={ghostButton} onClick={() => reset.mutate()}>
-        Reset to config
-      </button>
-      <h3 className={sectionTitle}>Providers</h3>
-      {(providers.data ?? []).map((p) => (
-        <ProviderRow key={p.id} provider={p} />
-      ))}
-    </aside>
+      <div className="mt-3 mb-2">
+        <Segmented
+          label="Section"
+          value={view}
+          onChange={setView}
+          options={["models", "providers"] as const}
+          labels={{ models: "Agent models", providers: `Providers (${String(connected)} connected)` }}
+        />
+      </div>
+      {view === "models" && (
+        <>
+          {models.isPending && <Skeleton rows={3} />}
+          {models.error && <ErrorState message={models.error.message} onRetry={() => void models.refetch()} />}
+          {models.data && models.data.settings.length === 0 && <EmptyState title="No agents" hint="No agent has a model configured yet." />}
+          {(models.data?.settings ?? []).map((s) => (
+            <ModelRow key={s.agent} {...s} />
+          ))}
+          <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
+            Reset all to config
+          </button>
+          {reset.error && <div className={errorText}>{reset.error.message}</div>}
+        </>
+      )}
+      {view === "providers" && (
+        <>
+          {providers.isPending && <Skeleton rows={3} />}
+          {providers.error && <ErrorState message={providers.error.message} onRetry={() => void providers.refetch()} />}
+          {providers.data && providers.data.length === 0 && (
+            <EmptyState title="No providers" hint="The runtime reports no providers to connect." />
+          )}
+          {(providers.data ?? []).map((p) => (
+            <ProviderRow key={p.id} provider={p} />
+          ))}
+        </>
+      )}
+    </dialog>
   );
 }
