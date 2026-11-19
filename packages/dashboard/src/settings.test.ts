@@ -74,7 +74,7 @@ describe("settings load and save", () => {
 describe("settings validation", () => {
   it("rejects non-integers and out-of-range numbers", () => {
     expect(parseSettings({ fontSize: 14.5 }).problems).toEqual(["fontSize: invalid value"]);
-    expect(parseSettings({ fontSize: 11 }).problems).toHaveLength(1);
+    expect(parseSettings({ fontSize: 9 }).problems).toHaveLength(1);
     expect(parseSettings({ laneWidth: 500 }).problems).toHaveLength(1);
     expect(parseSettings({ fontSize: 20 }).problems).toHaveLength(0);
   });

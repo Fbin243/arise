@@ -11,7 +11,7 @@
         const auto = light ? "light" : "system";
         const theme = saved.theme === "auto" ? auto : saved.theme;
         if (typeof theme === "string") document.documentElement.setAttribute("data-theme", theme);
-        const size = typeof saved.fontSize === "number" ? saved.fontSize : 12;
+        const size = typeof saved.fontSize === "number" ? saved.fontSize : 10;
         document.documentElement.style.fontSize = `${(size * 16) / 14}px`;
       } catch {
         document.documentElement.removeAttribute("data-theme");
