@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Collapsible } from "./components/Collapsible";
+import { subscribe } from "./sse";
 import { liveAgent, liveLine, livePanel, liveText, liveTone } from "./ui";
 
 export interface ActivityLine {
@@ -21,14 +22,13 @@ function useActivity(questId: string): ActivityLine[] {
       .then((initial) => {
         if (alive) setLines((cur) => [...initial, ...cur].slice(-KEEP));
       });
-    const es = new EventSource("/api/events");
-    es.addEventListener("activity", (ev) => {
-      const line = JSON.parse((ev as MessageEvent<string>).data) as ActivityLine;
+    const off = subscribe("activity", (data) => {
+      const line = JSON.parse(data) as ActivityLine;
       if (line.questId === questId) setLines((cur) => [...cur, line].slice(-KEEP));
     });
     return () => {
       alive = false;
-      es.close();
+      off();
     };
   }, [questId]);
   return lines;
