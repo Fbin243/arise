@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import { Dropdown } from "./components/Dropdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
@@ -10,7 +11,7 @@ import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settingsStore";
 import { useShortcuts } from "./useShortcuts";
-import { dangerButton, field, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
+import { dangerButton, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
 
 function Mark() {
   return (
@@ -56,19 +57,13 @@ function ScopeBar() {
   const name = repos.data?.find((r) => r.id === scope.repo || r.name === scope.repo)?.name ?? scope.repo;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <select
-        className={`${field} max-w-60 min-w-0`}
+      <Dropdown
+        className="max-w-60"
+        label="Project"
         value={scope.repo ?? ""}
-        onChange={(e) => setRepo(e.target.value === "" ? null : e.target.value)}
-        aria-label="Project"
-      >
-        <option value="">All projects</option>
-        {(repos.data ?? []).map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
+        options={[{ value: "", label: "All projects" }, ...(repos.data ?? []).map((r) => ({ value: r.id, label: r.name }))]}
+        onChange={(v) => setRepo(v === "" ? null : v)}
+      />
       {scope.repo !== null && (
         <fieldset className={`m-0 p-0 ${tabs}`}>
           <legend className="sr-only">Write scope</legend>

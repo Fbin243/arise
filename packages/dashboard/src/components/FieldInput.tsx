@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { FieldSpec } from "../fields";
 import { asNumber, asString, asStringMap, asStrings, listToText, mapToText, parseJson, textToList, textToMap } from "../json";
 import { useScope } from "../scope";
+import { Dropdown } from "./Dropdown";
 import { field, fieldLabel, hint } from "../ui";
 
 interface Props {
@@ -55,14 +56,13 @@ function RefSelect({ spec, value, onChange }: Props) {
   const current = asString(value);
   const all = current === "" || options.includes(current) ? options : [current, ...options];
   return (
-    <select className={fieldClass} value={current} onChange={(e) => onChange(e.target.value)} aria-label={spec.label}>
-      <option value="">none</option>
-      {all.map((id) => (
-        <option key={id} value={id}>
-          {id}
-        </option>
-      ))}
-    </select>
+    <Dropdown
+      label={spec.label}
+      className="w-full"
+      value={current}
+      options={[{ value: "", label: "none" }, ...all.map((id) => ({ value: id, label: id }))]}
+      onChange={onChange}
+    />
   );
 }
 
@@ -128,30 +128,30 @@ function Control(props: Props) {
       );
     case "select":
       return (
-        <select
-          className={fieldClass}
+        <Dropdown
+          label={spec.label}
+          className="w-full"
           value={asString(value)}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
-        >
-          <option value="">{spec.placeholder ? `default (${spec.placeholder})` : "unset"}</option>
-          {(spec.options ?? []).map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: spec.placeholder ? `default (${spec.placeholder})` : "unset" },
+            ...(spec.options ?? []).map((o) => ({ value: o, label: o })),
+          ]}
+          onChange={(v) => onChange(v === "" ? undefined : v)}
+        />
       );
     case "bool":
       return (
-        <select
-          className={fieldClass}
+        <Dropdown
+          label={spec.label}
+          className="w-full"
           value={typeof value === "boolean" ? String(value) : ""}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value === "true")}
-        >
-          <option value="">{spec.placeholder ? `default (${spec.placeholder})` : "unset"}</option>
-          <option value="true">true</option>
-          <option value="false">false</option>
-        </select>
+          options={[
+            { value: "", label: spec.placeholder ? `default (${spec.placeholder})` : "unset" },
+            { value: "true", label: "true" },
+            { value: "false", label: "false" },
+          ]}
+          onChange={(v) => onChange(v === "" ? undefined : v === "true")}
+        />
       );
     case "list":
       return (

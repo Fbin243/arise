@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { field, iconButton, tab, tabOff, tabOn, tabs } from "../ui";
+import { Dropdown } from "./Dropdown";
+import { iconButton, tab, tabOff, tabOn, tabs } from "../ui";
 
 export function PageTitle({ title, blurb, actions }: { title: string; blurb?: string; actions?: ReactNode }) {
   return (
@@ -68,22 +69,19 @@ export function FilterSelect<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-muted">
-      <span className="shrink-0">{label}</span>
-      <select
-        className={`${field} w-auto max-w-full`}
+    <div className="flex items-center gap-2 text-xs text-muted">
+      <span aria-hidden="true" className="shrink-0">
+        {label}
+      </span>
+      <Dropdown
+        label={label}
         value={value}
-        onChange={(e) => {
-          const next = options.find((o) => o === e.target.value);
+        options={options.map((o) => ({ value: o, label: labels?.[o] ?? o }))}
+        onChange={(v) => {
+          const next = options.find((o) => o === v);
           if (next !== undefined) onChange(next);
         }}
-      >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {labels?.[o] ?? o}
-          </option>
-        ))}
-      </select>
-    </label>
+      />
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Dropdown } from "./components/Dropdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type OauthAttempt, type Provider } from "./api";
 import { RankBadge } from "./components/Badge";
@@ -43,23 +44,18 @@ function ModelRow({ agent, role, model, overridden }: { agent: string; role: str
         {role !== agent && <span className={muted}>{role}</span>}
         {overridden && <span className={`${chip} ml-auto`}>override</span>}
       </div>
-      <select
-        className={`${field} w-full min-w-0`}
+      <Dropdown
+        className="w-full"
+        label={`${agent} model`}
         value={model}
-        aria-label={`${agent} model`}
-        onChange={(e) => change.mutate(e.target.value)}
-      >
-        {!available.some((m) => m.ref === model) && <option value={model}>{model}</option>}
-        {groups.map(([provider, refs]) => (
-          <optgroup key={provider} label={provider}>
-            {refs.map((ref) => (
-              <option key={ref} value={ref}>
-                {ref.slice(provider.length + 1)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+        options={[
+          ...(available.some((m) => m.ref === model) ? [] : [{ value: model, label: model }]),
+          ...groups.flatMap(([provider, refs]) =>
+            refs.map((ref) => ({ value: ref, label: ref.slice(provider.length + 1), group: provider })),
+          ),
+        ]}
+        onChange={(v) => change.mutate(v)}
+      />
       {change.error && <div className={errorText}>{change.error.message}</div>}
     </div>
   );

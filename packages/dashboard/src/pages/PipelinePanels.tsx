@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, PipelineTest } from "../apiTypes";
@@ -60,13 +61,12 @@ export function RunPipeline({ entry }: { entry: EntryDetail }) {
           if (prompt.trim() !== "" && target !== "") run.mutate();
         }}
       >
-        <select className={field} value={target} onChange={(e) => setRepo(e.target.value)} aria-label="Repository">
-          {(repos.data ?? []).map((r) => (
-            <option key={r.id} value={r.name}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          label="Repository"
+          value={target}
+          options={(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))}
+          onChange={setRepo}
+        />
         <input
           className={`${field} min-w-60 flex-1`}
           value={prompt}

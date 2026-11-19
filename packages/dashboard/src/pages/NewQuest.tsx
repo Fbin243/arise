@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Repo } from "../api";
 import { useScope } from "../scope";
@@ -47,38 +48,31 @@ export function NewQuest() {
         data-shortcut-target="quest-prompt"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <select className={`${field} max-w-full min-w-0`} value={repo} aria-label="Repository" onChange={(e) => setRepo(e.target.value)}>
-          {repos.data?.map((r) => (
-            <option key={r.id} value={r.name}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={`${field} max-w-full min-w-0`}
+        <Dropdown
+          label="Repository"
+          value={repo}
+          options={(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))}
+          onChange={setRepo}
+        />
+        <Dropdown
+          label="Pipeline"
           value={pipeline}
-          onChange={(e) => setPipeline(e.target.value)}
-          aria-label="Pipeline"
-        >
-          <option value="">default pipeline</option>
-          {(pipelines.data?.items ?? [])
-            .filter((p) => p.enabled)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.id}
-              </option>
-            ))}
-        </select>
-        <select
-          className={`${field} max-w-full min-w-0`}
+          options={[
+            { value: "", label: "default pipeline" },
+            ...(pipelines.data?.items ?? []).filter((p) => p.enabled).map((p) => ({ value: p.id, label: p.id })),
+          ]}
+          onChange={setPipeline}
+        />
+        <Dropdown
+          label="Plan mode"
           value={planMode}
-          aria-label="Plan mode"
-          onChange={(e) => setPlanMode(e.target.value)}
-        >
-          <option value="auto">auto plan</option>
-          <option value="grill">grill me</option>
-          <option value="direct">direct</option>
-        </select>
+          options={[
+            { value: "auto", label: "auto plan" },
+            { value: "grill", label: "grill me" },
+            { value: "direct", label: "direct" },
+          ]}
+          onChange={setPlanMode}
+        />
         <button type="submit" className={`${primaryButton} ml-auto max-sm:w-full`} disabled={start.isPending}>
           {start.isPending ? "Issuing…" : "Issue quest"}
         </button>

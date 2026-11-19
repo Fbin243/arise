@@ -154,14 +154,13 @@ function HookCard({ hook }: { hook: WebhookView }) {
   );
 }
 
-type HookFilter = "all" | "enabled" | "disabled" | "problems";
-const HOOK_FILTERS: readonly HookFilter[] = ["all", "enabled", "disabled", "problems"];
-const HOOK_LABELS: Record<HookFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled", problems: "Problems" };
+type HookFilter = "all" | "enabled" | "disabled";
+const HOOK_FILTERS: readonly HookFilter[] = ["all", "enabled", "disabled"];
+const HOOK_LABELS: Record<HookFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled" };
 const hookStates: Record<HookFilter, (h: WebhookView) => boolean> = {
   all: () => true,
   enabled: (h) => h.enabled,
   disabled: (h) => !h.enabled,
-  problems: (h) => h.problems.length > 0,
 };
 
 function Hooks() {

@@ -6,14 +6,13 @@ import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
 import { FilterSelect } from "./Page";
 
-type EntryFilter = "all" | "enabled" | "disabled" | "problems";
-const ENTRY_FILTERS: readonly EntryFilter[] = ["all", "enabled", "disabled", "problems"];
-const ENTRY_LABELS: Record<EntryFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled", problems: "Problems" };
+type EntryFilter = "all" | "enabled" | "disabled";
+const ENTRY_FILTERS: readonly EntryFilter[] = ["all", "enabled", "disabled"];
+const ENTRY_LABELS: Record<EntryFilter, string> = { all: "All", enabled: "Enabled", disabled: "Disabled" };
 const entryStates: Record<EntryFilter, (e: EntryView) => boolean> = {
   all: () => true,
   enabled: (e) => e.enabled,
   disabled: (e) => !e.enabled,
-  problems: (e) => e.problems.length > 0,
 };
 
 interface Props {

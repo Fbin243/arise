@@ -1,3 +1,4 @@
+import { Dropdown } from "../Dropdown";
 import { type ReactNode, useState } from "react";
 import { clampTo, parseEntry, stepBy } from "../../stepper";
 import { button, field, ghostButton, hint, label, surface } from "../../ui";
@@ -161,20 +162,15 @@ export function Select<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <select
-      className={`${field} max-w-full`}
-      aria-label={name}
+    <Dropdown
+      className="max-w-full"
+      label={name}
       value={value}
-      onChange={(e) => {
-        const next = options.find((o) => o.value === e.target.value);
+      options={options}
+      onChange={(v) => {
+        const next = options.find((o) => o.value === v);
         if (next) onChange(next.value);
       }}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }

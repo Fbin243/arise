@@ -180,21 +180,19 @@ function JobCard({ job }: { job: CronView }) {
   );
 }
 
-type JobFilter = "all" | "enabled" | "paused" | "templates" | "problems";
-const JOB_FILTERS: readonly JobFilter[] = ["all", "enabled", "paused", "templates", "problems"];
+type JobFilter = "all" | "enabled" | "paused" | "templates";
+const JOB_FILTERS: readonly JobFilter[] = ["all", "enabled", "paused", "templates"];
 const JOB_LABELS: Record<JobFilter, string> = {
   all: "All",
   enabled: "Enabled",
   paused: "Paused",
   templates: "Watch templates",
-  problems: "Problems",
 };
 const jobStates: Record<JobFilter, (j: CronView) => boolean> = {
   all: () => true,
   enabled: (j) => j.enabled,
   paused: (j) => !j.enabled,
   templates: (j) => j.template,
-  problems: (j) => j.problems.length > 0,
 };
 
 function Jobs() {
