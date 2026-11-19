@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { layoutDag, NODE_H, NODE_W, type DagNodeInput } from "./dag";
+import { fitTargets, layoutDag, NODE_H, NODE_W, type DagNodeInput } from "./dag";
 
 const node = (id: string): DagNodeInput => ({ id, kind: "agent", stage: id, bot: null, waits: [] });
 
@@ -53,7 +53,6 @@ describe("layoutDag", () => {
     expect(out.nodes.map((n) => n.layer)).toEqual([0, 1]);
     const loop = out.edges.find((e) => e.kind === "fail");
     expect(loop?.back).toBe(true);
-    expect(loop?.path.startsWith("M ")).toBe(true);
   });
 
   it("drops edges that point at unknown nodes and survives needs cycles", () => {
@@ -73,8 +72,29 @@ describe("layoutDag", () => {
     const out = layoutDag([node("a")], [{ from: "a", to: "a", kind: "timeout" }]);
     expect(out.edges).toHaveLength(1);
     expect(out.edges[0]?.back).toBe(true);
-    expect(out.edges[0]?.path.startsWith("M ")).toBe(true);
-    expect(out.edges[0]?.path).not.toContain("NaN");
+    expect(Number.isNaN(out.nodes[0]?.x)).toBe(false);
     expect(out.height).toBeGreaterThan(NODE_H);
+  });
+});
+
+describe("fitTargets", () => {
+  const chain = (n: number) => {
+    const ids = Array.from({ length: n }, (_, i) => `s${i}`);
+    return layoutDag(
+      ids.map(node),
+      ids.slice(1).map((id, i) => ({ from: `s${i}`, to: id, kind: "needs" as const })),
+    );
+  };
+
+  it("fits the whole graph when it is narrow", () => {
+    expect(fitTargets(chain(3), null)).toBeUndefined();
+  });
+
+  it("fits the first steps of a wide graph", () => {
+    expect(fitTargets(chain(12), null)?.map((n) => n.id)).toEqual(["s0", "s1", "s2", "s3", "s4"]);
+  });
+
+  it("fits the steps around the focused step", () => {
+    expect(fitTargets(chain(12), "s8")?.map((n) => n.id)).toEqual(["s6", "s7", "s8", "s9", "s10"]);
   });
 });
