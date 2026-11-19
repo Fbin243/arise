@@ -30,6 +30,7 @@ import {
   SEQUENCE_TIMEOUT_MS,
   shouldHandle,
   type ActionId,
+  type Bindings,
   type MatchState,
 } from "./shortcuts";
 
@@ -141,7 +142,7 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       startHints();
       return;
     case "sidebar.leave":
-      if (inSidebar() || moveHorizontal("left")) return;
+      if (inSidebar() || moveHorizontal("left") || otherModalOpen()) return;
       if (backTarget()) return;
       if (parseHash(window.location.hash).id !== null) back();
       else focusSidebar();
@@ -193,6 +194,29 @@ function captured(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest("[data-capture='true']") !== null;
 }
 
+const MODAL_ACTIONS: readonly ActionId[] = [
+  "list.next",
+  "list.prev",
+  "control.next",
+  "control.prev",
+  "sidebar.enter",
+  "sidebar.leave",
+  "hints",
+  "search",
+  "page.next",
+  "page.prev",
+];
+
+function scopedBindings(bindings: Bindings): Bindings {
+  const next = { ...bindings };
+  for (const id of Object.keys(next) as ActionId[]) if (!MODAL_ACTIONS.includes(id)) next[id] = null;
+  return next;
+}
+
+function scopedChord(chord: string | null, bindings: Bindings): boolean {
+  return chord !== null && MODAL_ACTIONS.some((id) => bindings[id]?.split(" ")[0] === chord);
+}
+
 function otherModalOpen(): boolean {
   return document.querySelector("dialog[open]:not([data-shortcut-help])") !== null;
 }
@@ -216,11 +240,22 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
       const chord = chordOf(event);
       const target = event.target instanceof HTMLElement ? event.target : null;
       const modalOpen = otherModalOpen();
-      const global = isGlobalChord(chord, bindings);
-      if (captured(event.target) || !shouldHandle({ target, chord, repeat: event.repeat, composing: event.isComposing, modalOpen, global }))
+      const active = modalOpen ? scopedBindings(bindings) : bindings;
+      const global = isGlobalChord(chord, active);
+      if (
+        captured(event.target) ||
+        !shouldHandle({
+          target,
+          chord,
+          repeat: event.repeat,
+          composing: event.isComposing,
+          modalOpen: modalOpen && !scopedChord(chord, active),
+          global,
+        })
+      )
         return;
       if (chord === null) return;
-      const result = advance(state.current, chord, bindings, Date.now());
+      const result = advance(state.current, chord, active, Date.now());
       state.current = result.state;
       if (result.action === null && !result.pending) {
         clear();
@@ -229,7 +264,7 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
       event.preventDefault();
       if (result.action === null) {
         clear();
-        setHint(continuations(result.state.buffer, bindings));
+        setHint(continuations(result.state.buffer, active));
         timer.current = window.setTimeout(clear, SEQUENCE_TIMEOUT_MS);
         return;
       }

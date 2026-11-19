@@ -1,3 +1,4 @@
+import { scopeOf } from "./listNav";
 const ALPHABET = "asdfghjklqwertyuiopzxcvbnm";
 const SELECTOR = "button, a[href], input, select, textarea, summary, [role='button'], [role='tab'], [tabindex='0'], [data-nav-item]";
 
@@ -33,7 +34,7 @@ let active = false;
 
 export function startHints(): void {
   if (active) return;
-  const targets = [...document.querySelectorAll<HTMLElement>(SELECTOR)].filter(onScreen);
+  const targets = [...scopeOf().querySelectorAll<HTMLElement>(SELECTOR)].filter(onScreen);
   if (targets.length === 0) return;
   active = true;
   const labels = hintLabels(targets.length);

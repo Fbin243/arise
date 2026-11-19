@@ -3,6 +3,18 @@ import { updateSettings } from "./settingsStore";
 const ITEM = "[data-nav-item]";
 const OPEN = "[data-nav-open]";
 const MAIN = "#main";
+const DIALOG = "dialog[open]:not([data-shortcut-help]):not([aria-label='Command palette'])";
+
+export function scopeOf(): HTMLElement | Document {
+  const dialogs = document.querySelectorAll<HTMLElement>(DIALOG);
+  return dialogs.item(dialogs.length - 1) ?? document;
+}
+
+function scoped(selector: string): HTMLElement[] {
+  const root = scopeOf();
+  if (root instanceof Document) return [...document.querySelectorAll<HTMLElement>(`${MAIN} ${selector}`)];
+  return [...root.querySelectorAll<HTMLElement>(selector)];
+}
 
 export function stepNav(count: number, current: number, delta: number): number {
   if (count <= 0) return -1;
@@ -15,7 +27,7 @@ function visible(el: HTMLElement): boolean {
 }
 
 function items(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(`${MAIN} ${ITEM}`)].filter(visible);
+  return scoped(ITEM).filter(visible);
 }
 
 function currentItem(list: HTMLElement[]): number {
@@ -162,7 +174,7 @@ export function moveHorizontal(direction: "left" | "right"): boolean {
 }
 
 export function backTarget(): boolean {
-  const button = document.querySelector<HTMLElement>(`${MAIN} [data-back]`);
+  const button = scoped("[data-back]")[0] ?? null;
   if (button === null) return false;
   button.click();
   return true;
@@ -194,15 +206,15 @@ export function openItem(): void {
 }
 
 export function focusSearch(): void {
-  const input = document.querySelector<HTMLInputElement>(`${MAIN} input[type='search']`);
-  if (input === null) return;
+  const input = scoped("input[type='search']")[0];
+  if (!(input instanceof HTMLInputElement)) return;
   input.focus();
   input.select();
 }
 
 export function pageStep(label: "Next page" | "Previous page"): void {
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>(`${MAIN} button[aria-label='${label}']`)];
-  buttons.find((b) => !b.disabled && visible(b))?.click();
+  const buttons = scoped(`button[aria-label='${label}']`);
+  buttons.find((b) => !b.matches(":disabled") && visible(b))?.click();
 }
 
 export function focusMain(): void {
@@ -212,7 +224,7 @@ export function focusMain(): void {
 const CONTROLS = "button, a[href], input, select, textarea, [tabindex='0'], [data-nav-item]";
 
 function controls(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(`${MAIN} :is(${CONTROLS})`)].filter(
+  return scoped(`:is(${CONTROLS})`).filter(
     (el) => visible(el) && !el.matches(":disabled") && el.getAttribute("tabindex") !== "-1" && !el.closest("[inert]"),
   );
 }
