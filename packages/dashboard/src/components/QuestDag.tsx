@@ -5,6 +5,8 @@ import { formatDuration } from "../lanes";
 import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";
 import { useDagLayout } from "../useDagLayout";
 import { GraphView } from "./GraphView";
+import { GraphLegend } from "./GraphLegend";
+import { edgeKindsOf } from "../graphStyle";
 
 const toneBorder: Record<StepTone, string> = {
   ok: "border-ok/60 before:bg-ok",
@@ -58,6 +60,12 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
     },
     [byId, selected, onSelect, now],
   );
+  const tones = useMemo(() => [...new Set(steps.filter((s) => s.kind !== null).map((s) => STEP_TONE[s.status]))], [steps]);
   if (layout.nodes.length === 0) return null;
-  return <GraphView layout={layout} label="Quest progress graph" render={render} />;
+  return (
+    <div>
+      <GraphLegend edges={edgeKindsOf(layout)} tones={tones} />
+      <GraphView layout={layout} label="Quest pipeline graph" render={render} />
+    </div>
+  );
 }

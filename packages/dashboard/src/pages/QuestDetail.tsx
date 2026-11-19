@@ -13,6 +13,8 @@ import { FactsPanel } from "../components/FactsPanel";
 import { EventsTable } from "../components/EventsTable";
 import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
+import { Markdown } from "../components/Markdown";
+import { factLinks } from "../links";
 import {
   actions,
   button,
@@ -152,9 +154,10 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           </form>
         )}
         <Collapsible title="Details">
-          <p className="m-0 max-h-80 overflow-y-auto border border-line bg-bg px-3 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere">
-            {data.prompt}
-          </p>
+          <DetailLinks facts={data.facts} />
+          <div className="max-h-[32rem] overflow-y-auto border border-line bg-bg px-4 py-3">
+            <Markdown text={data.prompt} />
+          </div>
         </Collapsible>
         <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
         <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
@@ -196,6 +199,30 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </div>
     </aside>
+  );
+}
+
+function DetailLinks({ facts }: { facts: Record<string, unknown> }) {
+  const links = factLinks(facts);
+  if (links.length === 0) return null;
+  return (
+    <ul aria-label="Links" className="m-0 mb-2 flex list-none flex-wrap gap-2 p-0">
+      {links.map((l) => (
+        <li key={l.key}>
+          <a
+            href={l.href}
+            target="_blank"
+            rel="noreferrer noopener"
+            title={l.href}
+            className="inline-flex min-h-8 items-center gap-1.5 border border-edge bg-panel px-2.5 text-sm text-accent hover:text-accent-hi"
+          >
+            {l.label}
+            <span aria-hidden="true">↗</span>
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -2,20 +2,7 @@ import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useS
 import { type DagEdge, type DagLayout, type DagNode, NODE_H, NODE_W } from "../dag";
 import { fitView, pathOf, revealView, ZOOM_STEP, zoomAt, type View } from "../zoom";
 import { button } from "../ui";
-
-const edgeColor: Record<DagEdge["kind"], string> = {
-  needs: "var(--color-accent)",
-  fail: "var(--color-bad)",
-  changes: "var(--color-warn)",
-  timeout: "var(--color-warn)",
-};
-
-const edgeDash: Record<DagEdge["kind"], string | undefined> = {
-  needs: undefined,
-  fail: "6 4",
-  changes: "6 4",
-  timeout: "2 4",
-};
+import { edgeColor, edgeDash } from "../graphStyle";
 
 const KINDS: DagEdge["kind"][] = ["needs", "fail", "changes", "timeout"];
 

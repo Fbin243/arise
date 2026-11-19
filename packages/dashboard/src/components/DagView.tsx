@@ -2,13 +2,8 @@ import type { PipelineTest } from "../apiTypes";
 import type { DagNode } from "../dag";
 import { useDagLayout } from "../useDagLayout";
 import { GraphView } from "./GraphView";
-
-const legend: { label: string; line: string; text: string }[] = [
-  { label: "needs", line: "border-accent", text: "text-accent" },
-  { label: "fail loop", line: "border-dashed border-bad", text: "text-bad" },
-  { label: "changes loop", line: "border-dashed border-warn", text: "text-warn" },
-  { label: "timeout loop", line: "border-dotted border-warn", text: "text-warn" },
-];
+import { GraphLegend } from "./GraphLegend";
+import { edgeKindsOf } from "../graphStyle";
 
 function StepBox({ node }: { node: DagNode }) {
   return (
@@ -32,15 +27,8 @@ export function DagView({ graph }: { graph: Pick<PipelineTest, "nodes" | "edges"
   if (layout.nodes.length === 0) return <p className="text-sm text-muted">No steps to draw.</p>;
   return (
     <div>
+      <GraphLegend edges={edgeKindsOf(layout)} />
       <GraphView layout={layout} label="Pipeline graph" render={render} />
-      <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 border border-t-0 border-line px-3 py-2 font-mono text-2xs">
-        {legend.map((l) => (
-          <li key={l.label} className={`flex items-center gap-2 ${l.text}`}>
-            <span aria-hidden="true" className={`w-5 border-t ${l.line}`} />
-            {l.label}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

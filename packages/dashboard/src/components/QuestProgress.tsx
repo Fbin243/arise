@@ -15,7 +15,7 @@ export function QuestProgress({ data, now }: { data: QuestDetail; now: number })
   const focus = known.find((s) => s.id === picked) ?? currentStep(known);
   const finished = data.stage === "done" || data.stage === "failed";
   return (
-    <Collapsible title="Progress">
+    <Collapsible title="Pipeline">
       {data.pause && <p className={`${reason} mb-3 border-warn bg-warn/8 text-warn`}>{pauseNote(data.pause, now, formatDuration)}</p>}
       <QuestDag steps={data.steps} now={now} selected={focus?.id ?? null} onSelect={setPicked} />
       {focus && <StepPanel questId={data.id} step={focus} now={now} running={data.activity === "active"} finished={finished} />}
