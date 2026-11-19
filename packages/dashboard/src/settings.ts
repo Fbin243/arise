@@ -21,7 +21,7 @@ export const DENSITIES = ["compact", "comfortable"] as const;
 export const MOTIONS = ["system", "reduce", "full"] as const;
 export const TIME_FORMATS = ["auto", "12h", "24h"] as const;
 
-export const FONT_SIZE = { min: 12, max: 20, fallback: 14 } as const;
+export const FONT_SIZE = { min: 12, max: 20, fallback: 13 } as const;
 export const LANE_WIDTH = { min: 160, max: 360, fallback: 200 } as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
