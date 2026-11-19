@@ -213,6 +213,10 @@ export function createApp(d: HttpDeps): Hono {
     writeFileSync(d.stopFile, String(Date.now()));
     return c.json({ ok: true });
   });
+  api.post("/restart", (c) => {
+    setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
+    return c.json({ ok: true });
+  });
   api.post("/resume", (c) => {
     rmSync(d.stopFile, { force: true });
     return c.json({ ok: true });

@@ -183,6 +183,7 @@ export const api = {
   doctor: () => call<T.DoctorReport>("GET", "/health/doctor"),
   steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
   stopAll: () => call("POST", "/stop"),
+  restartServer: () => call("POST", "/restart"),
   resume: () => call("POST", "/resume"),
   registryList: (kind: T.RegistryKind, repo: string | null) =>
     call<T.RegistryListView>("GET", `/${kind}${repoQuery(repo)}${repo === null ? "?" : "&"}entries=1`),

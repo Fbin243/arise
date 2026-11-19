@@ -221,7 +221,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
       cdc.stop();
       tunnel?.stop();
       await integrations.stopAll();
-      await server.stop();
+      await server.stop(true);
       await runtime.close();
       engine.close();
     },

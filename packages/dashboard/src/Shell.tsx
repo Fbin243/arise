@@ -14,6 +14,7 @@ import { updateSettings, useSettings } from "./settingsStore";
 import { useListMemory } from "./useListMemory";
 import { go, runCommand, useShortcuts } from "./useShortcuts";
 import { CommandPalette } from "./components/CommandPalette";
+import { RestartButton } from "./components/RestartButton";
 import { WhichKey } from "./components/WhichKey";
 import type { PaletteEntry } from "./palette";
 import { dangerButton, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
@@ -222,6 +223,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <button type="button" className={`${stopped ? dangerButton : ghostButton} max-sm:px-2`} onClick={() => toggle.mutate()}>
               {stopped ? "Resume" : "Stop all"}
             </button>
+            <RestartButton />
           </span>
         </header>
         <ScopeBanner />
