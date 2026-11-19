@@ -5,13 +5,15 @@ import type { CronRun, CronView } from "../apiTypes";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { useToast } from "../components/Toast";
-import { RegistryPage } from "../components/RegistryPage";
+import { RegistryDetail } from "../components/RegistryPage";
+import { RegistryEditor } from "../components/RegistryEditor";
+import { PageTitle } from "../components/Page";
 import { timeAgo } from "../lanes";
-import type { Route } from "../router";
+import { navigate, type Route } from "../router";
 import { formatSchedule } from "../time";
-import { button, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
+import { button, ghostButton, num, primaryButton, surface, table, tableBox, td, th } from "../ui";
 import { CronTestPanel } from "../components/TestPanels";
-import { WatchInstances } from "../components/WatchInstances";
+import { OrphanInstances, TemplateInstances } from "../components/WatchInstances";
 import { WatchStartForm } from "../components/WatchStartForm";
 import { cronConfig } from "./registryConfigs";
 
@@ -77,10 +79,16 @@ function actionLabel(job: CronView): string {
   return a.kind;
 }
 
+function enabledLabel(job: CronView): string {
+  if (!job.enabled) return "paused";
+  return job.template ? "enabled" : "scheduled";
+}
+
 function JobCard({ job }: { job: CronView }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["cron"] });
   const run = useMutation({
     mutationFn: () => api.runCron(job.key),
@@ -108,11 +116,7 @@ function JobCard({ job }: { job: CronView }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{job.id}</span>
         <Badge tone="info">{job.action.kind}</Badge>
-        {temp ? (
-          <Badge tone="warn">quest poll</Badge>
-        ) : (
-          <Badge tone={job.enabled ? "ok" : "neutral"}>{job.enabled ? "scheduled" : "paused"}</Badge>
-        )}
+        {temp ? <Badge tone="warn">quest poll</Badge> : <Badge tone={job.enabled ? "ok" : "neutral"}>{enabledLabel(job)}</Badge>}
         {job.repoName !== null && <Badge tone="ok">{job.repoName}</Badge>}
         {job.template && <Badge tone="info">watch template</Badge>}
         {job.running && <Badge tone="warn">running</Badge>}
@@ -122,14 +126,25 @@ function JobCard({ job }: { job: CronView }) {
               {job.enabled ? "Disable" : "Enable"}
             </button>
           )}
-          {!job.template && (
+          {job.template ? (
+            <button type="button" className={button} aria-expanded={starting} onClick={() => setStarting(!starting)}>
+              Start watch
+            </button>
+          ) : (
             <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
               Run now
             </button>
           )}
-          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            History
-          </button>
+          {!job.template && (
+            <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+              History
+            </button>
+          )}
+          {!temp && (
+            <button type="button" className={ghostButton} onClick={() => navigate("cron", job.id)}>
+              Edit
+            </button>
+          )}
         </span>
       </div>
       <p className="font-mono text-sm text-muted">
@@ -157,6 +172,8 @@ function JobCard({ job }: { job: CronView }) {
         </p>
       ))}
       {open && <History job={job} />}
+      {starting && <WatchStartForm watcherId={job.id} onDone={() => setStarting(false)} />}
+      {job.template && <TemplateInstances watcherId={job.id} />}
     </li>
   );
 }
@@ -165,27 +182,69 @@ function Jobs() {
   const query = useQuery({ queryKey: ["cron"], queryFn: api.cron, refetchInterval: 15000 });
   const items = query.data?.items ?? [];
   return (
-    <section className="mb-6">
-      <h2 className={`${label} mb-2.5`}>Jobs</h2>
+    <div className="flex flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <Skeleton rows={3} />}
-      {query.data && items.length === 0 && <EmptyState title="No cron jobs" />}
+      {query.data && items.length === 0 && <EmptyState title="No cron jobs" hint="Create one with New job." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {items.map((j) => (
           <JobCard key={j.key} job={j} />
         ))}
       </ul>
-    </section>
+      <OrphanInstances known={items.map((j) => j.id)} />
+    </div>
+  );
+}
+
+function Back() {
+  return (
+    <button type="button" className={ghostButton} onClick={() => navigate("cron")}>
+      Back to jobs
+    </button>
   );
 }
 
 export function CronPage({ route }: { route: Route }) {
+  const [creating, setCreating] = useState(false);
+  if (creating) {
+    return (
+      <div>
+        <PageTitle title="New cron job" actions={<Back />} />
+        <RegistryEditor
+          key="new"
+          kind={config.kind}
+          noun={config.noun}
+          entry={null}
+          fields={config.fields}
+          template={config.template}
+          onSaved={(id) => {
+            setCreating(false);
+            navigate("cron", id);
+          }}
+          onDeleted={() => setCreating(false)}
+        />
+      </div>
+    );
+  }
+  if (route.id !== null) {
+    return (
+      <div>
+        <PageTitle title={route.id} actions={<Back />} />
+        <RegistryDetail config={config} id={route.id} onDeleted={() => navigate("cron")} />
+      </div>
+    );
+  }
   return (
     <div>
+      <PageTitle
+        title="Cron"
+        actions={
+          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
+            New job
+          </button>
+        }
+      />
       <Jobs />
-      <WatchInstances />
-      <WatchStartForm />
-      <RegistryPage config={config} selected={route.id} />
     </div>
   );
 }

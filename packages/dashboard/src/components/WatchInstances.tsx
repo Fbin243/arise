@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatchInstanceView, WatchRun } from "../apiTypes";
 import { Badge, type BadgeTone } from "./Badge";
-import { EmptyState, ErrorState, Skeleton } from "./EmptyState";
+import { ErrorState, Skeleton } from "./EmptyState";
 import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
 import { healthLook } from "../watchHealth";
@@ -144,31 +144,50 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
   );
 }
 
-export function WatchInstances() {
-  const [all, setAll] = useState(false);
-  const query = useQuery({ queryKey: ["watches"], queryFn: api.watches, refetchInterval: 10000 });
-  const items = (query.data?.items ?? []).filter((w) => all || w.status === "active");
+function InstanceItems({ items }: { items: WatchInstanceView[] }) {
   return (
-    <section className="mb-6">
-      <div className="mb-2.5 flex items-center gap-3">
-        <h2 className={label}>Watch instances</h2>
-        <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
-          {all ? "Hide finished" : "Show finished"}
-        </button>
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {items.map((w) => (
+        <InstanceCard key={w.id} w={w} />
+      ))}
+    </ul>
+  );
+}
+
+export function useWatches() {
+  return useQuery({ queryKey: ["watches"], queryFn: api.watches, refetchInterval: 10000 });
+}
+
+export function TemplateInstances({ watcherId }: { watcherId: string }) {
+  const [all, setAll] = useState(false);
+  const query = useWatches();
+  const mine = (query.data?.items ?? []).filter((w) => w.watcherId === watcherId);
+  const items = mine.filter((w) => all || w.status === "active");
+  const finished = mine.length - mine.filter((w) => w.status === "active").length;
+  if (query.error) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <span className={label}>Instances ({items.length})</span>
+        {finished > 0 && (
+          <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
+            {all ? "Hide finished" : `Show finished (${String(finished)})`}
+          </button>
+        )}
       </div>
-      {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={2} />}
-      {query.data && items.length === 0 && (
-        <EmptyState
-          title="No active watches"
-          hint="Start one below, with arise watch add, or let an agent start one for its quest or session. Templates are cron jobs with parameters."
-        />
-      )}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {items.map((w) => (
-          <InstanceCard key={w.id} w={w} />
-        ))}
-      </ul>
+      {items.length === 0 ? <p className="text-sm text-muted">No active instances.</p> : <InstanceItems items={items} />}
+    </div>
+  );
+}
+
+export function OrphanInstances({ known }: { known: string[] }) {
+  const query = useWatches();
+  const items = (query.data?.items ?? []).filter((w) => w.status === "active" && !known.includes(w.watcherId));
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={label}>Instances without a template</h2>
+      <InstanceItems items={items} />
     </section>
   );
 }

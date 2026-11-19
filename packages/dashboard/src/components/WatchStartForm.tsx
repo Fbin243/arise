@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatcherDefView } from "../apiTypes";
 import { asRecord, asString, isRecord } from "../json";
-import { useScope } from "../scope";
-import { button, field, fieldLabel, label, surface } from "../ui";
+import { button, field, fieldLabel, ghostButton } from "../ui";
 import { useToast } from "./Toast";
 
 interface ParamSpec {
@@ -51,28 +50,22 @@ function pickParams(specs: ParamSpec[], values: Record<string, string>): Record<
   return out;
 }
 
-export function WatchStartForm() {
-  const { scope } = useScope();
+export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const defs = useQuery({
-    queryKey: ["watchers", scope.repo],
-    queryFn: api.watcherDefs,
-  });
-  const usable = (defs.data?.items ?? []).filter((e) => e.enabled);
-  const [picked, setPicked] = useState("");
+  const defs = useQuery({ queryKey: ["watchers"], queryFn: api.watcherDefs });
+  const current = (defs.data?.items ?? []).find((e) => e.id === watcherId);
   const [values, setValues] = useState<Record<string, string>>({});
   const [ttl, setTtl] = useState("");
   const [every, setEvery] = useState("");
   const [quest, setQuest] = useState("");
   const [session, setSession] = useState("");
-  const current = usable.find((e) => e.id === picked) ?? usable[0];
   const specs = current === undefined ? [] : paramsOf(current);
   const start = useMutation({
     mutationFn: () => {
       const ttlMin = Number(ttl);
       return api.addWatch({
-        watcher: current?.id ?? "",
+        watcher: watcherId,
         params: pickParams(specs, values),
         ...(ttl !== "" && ttlMin > 0 ? { ttlMin } : {}),
         ...(every.trim() === "" ? {} : { every: every.trim() }),
@@ -83,45 +76,23 @@ export function WatchStartForm() {
     onSuccess: (r) => {
       toast.push("ok", r.created ? `Watch ${r.watch.short} started` : `Watch ${r.watch.short} refreshed`);
       void qc.invalidateQueries({ queryKey: ["watches"] });
+      onDone();
     },
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
-  if (usable.length === 0) return null;
+  if (current === undefined) return null;
   return (
-    <section className={`${surface} mb-6 flex flex-col gap-3 p-4`}>
-      <h2 className={label}>Start a watch</h2>
+    <div className="flex flex-col gap-3 border-t border-line pt-3">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
-        <label className="flex flex-col gap-1">
-          <span className={fieldLabel}>watcher</span>
-          <select
-            className={`${field} font-mono`}
-            value={current?.id ?? ""}
-            onChange={(e) => {
-              setPicked(e.target.value);
-              setValues({});
-            }}
-          >
-            {usable.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.id}
-              </option>
-            ))}
-          </select>
-        </label>
         {specs.map((s) => (
-          <ParamField
-            key={`${current?.id ?? ""}:${s.name}`}
-            spec={s}
-            value={values[s.name] ?? ""}
-            onChange={(v) => setValues({ ...values, [s.name]: v })}
-          />
+          <ParamField key={s.name} spec={s} value={values[s.name] ?? ""} onChange={(v) => setValues({ ...values, [s.name]: v })} />
         ))}
         <label className="flex flex-col gap-1">
           <span className={fieldLabel}>ttl (minutes)</span>
           <input
             className={`${field} font-mono`}
             value={ttl}
-            placeholder={String(asRecord(current?.value).ttlMin ?? 120)}
+            placeholder={String(asRecord(current.value).ttlMin ?? 120)}
             onChange={(e) => setTtl(e.target.value)}
           />
         </label>
@@ -130,7 +101,7 @@ export function WatchStartForm() {
           <input
             className={`${field} font-mono`}
             value={every}
-            placeholder={asString(asRecord(current?.value).every, "1m")}
+            placeholder={asString(asRecord(current.value).every, "1m")}
             onChange={(e) => setEvery(e.target.value)}
           />
         </label>
@@ -143,11 +114,14 @@ export function WatchStartForm() {
           <input className={`${field} font-mono`} value={session} placeholder="ses_..." onChange={(e) => setSession(e.target.value)} />
         </label>
       </div>
-      <div>
-        <button type="button" className={button} disabled={start.isPending || current === undefined} onClick={() => start.mutate()}>
+      <div className="flex gap-2">
+        <button type="button" className={button} disabled={start.isPending} onClick={() => start.mutate()}>
           Start watch
         </button>
+        <button type="button" className={ghostButton} onClick={onDone}>
+          Cancel
+        </button>
       </div>
-    </section>
+    </div>
   );
 }

@@ -23,7 +23,7 @@ export interface RegistryConfig {
   below?: (entry: EntryDetail) => ReactNode;
 }
 
-function Detail({ config, id, onDeleted }: { config: RegistryConfig; id: string; onDeleted: () => void }) {
+export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConfig; id: string; onDeleted: () => void }) {
   const { scope } = useScope();
   const query = useQuery({
     queryKey: ["registry", "get", config.kind, id, scope.repo],
@@ -96,7 +96,9 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
               onDeleted={() => setCreating(false)}
             />
           )}
-          {!showNew && selected !== null && <Detail key={selected} config={config} id={selected} onDeleted={() => navigate(config.tab)} />}
+          {!showNew && selected !== null && (
+            <RegistryDetail key={selected} config={config} id={selected} onDeleted={() => navigate(config.tab)} />
+          )}
           {!showNew && selected === null && (list.data?.items.length ?? 0) > 0 && <EmptyState title={`No ${config.noun} selected`} />}
         </div>
       </div>
