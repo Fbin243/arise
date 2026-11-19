@@ -13,6 +13,7 @@ import {
   pageStep,
 } from "./listNav";
 import type { PaletteCommand } from "./palette";
+import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
 import { useSettings, getSettings, updateSettings } from "./settingsStore";
 import {
@@ -121,9 +122,15 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "sidebar.enter":
       if (inSidebar()) enterPage();
+      else openItem();
+      return;
+    case "hints":
+      startHints();
       return;
     case "sidebar.leave":
-      if (!inSidebar()) focusSidebar();
+      if (inSidebar()) return;
+      if (parseHash(window.location.hash).id !== null) back();
+      else focusSidebar();
       return;
     case "history.back":
       historyStep(-1);
