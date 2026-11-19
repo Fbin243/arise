@@ -179,6 +179,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     >
       <button
         type="button"
+        data-skip
         onClick={() => document.getElementById("main")?.focus()}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-accent focus:bg-panel focus:px-3 focus:py-2 focus:text-fg"
       >

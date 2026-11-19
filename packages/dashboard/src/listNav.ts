@@ -125,7 +125,13 @@ export function pickDirection(boxes: readonly Box[], from: number, direction: Di
 }
 
 function spatialControls(): HTMLElement[] {
-  return controls().filter((el) => !el.hasAttribute("data-nav-item") || isNative(el));
+  const all = controls();
+  const cards = all.filter((el) => el.hasAttribute("data-nav-item") && !isNative(el));
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && cards.includes(active)) {
+    return all.filter((el) => cards.includes(el) || !cards.some((card) => card.contains(el)));
+  }
+  return all.filter((el) => !cards.includes(el));
 }
 
 function focusEl(el: HTMLElement): void {
@@ -134,24 +140,17 @@ function focusEl(el: HTMLElement): void {
   el.scrollIntoView({ block: "nearest" });
 }
 
-function onItemItself(): boolean {
-  const active = document.activeElement;
-  return active instanceof HTMLElement && items().includes(active);
-}
-
 export function moveSpatial(direction: Direction): boolean {
   const list = spatialControls();
   const active = document.activeElement;
   const at = active instanceof HTMLElement ? list.findIndex((el) => el === active || el.contains(active)) : -1;
-  if (at < 0) return false;
-  const target =
-    list[
-      pickDirection(
-        list.map((el) => el.getBoundingClientRect()),
-        at,
-        direction,
-      )
-    ];
+  if (at < 0) {
+    const first = list[0];
+    if (first === undefined) return false;
+    focusEl(first);
+    return true;
+  }
+  const target = list[pickDirection(list.map(boxOf), at, direction)];
   if (target === undefined) return false;
   focusEl(target);
   return true;
@@ -162,15 +161,11 @@ export function moveVertical(delta: number): void {
     stepSidebar(delta);
     return;
   }
-  if (onItemItself() || moveSpatial(delta > 0 ? "down" : "up")) {
-    if (onItemItself()) moveItem(delta);
-    return;
-  }
-  moveItem(delta);
+  if (!moveSpatial(delta > 0 ? "down" : "up")) moveItem(delta);
 }
 
 export function moveHorizontal(direction: "left" | "right"): boolean {
-  if (inSidebar() || onItemItself()) return false;
+  if (inSidebar()) return false;
   return moveSpatial(direction);
 }
 
@@ -224,10 +219,21 @@ export function focusMain(): void {
 
 const CONTROLS = "button, a[href], input, select, textarea, [tabindex='0'], [data-nav-item]";
 
+function reachable(el: HTMLElement): boolean {
+  return visible(el) && !el.matches(":disabled") && el.getAttribute("tabindex") !== "-1" && !el.closest("[inert]");
+}
+
 function controls(): HTMLElement[] {
-  return scoped(`:is(${CONTROLS})`).filter(
-    (el) => visible(el) && !el.matches(":disabled") && el.getAttribute("tabindex") !== "-1" && !el.closest("[inert]"),
+  const root = scopeOf();
+  if (!(root instanceof Document)) return [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter(reachable);
+  return [...document.querySelectorAll<HTMLElement>(CONTROLS)].filter(
+    (el) => reachable(el) && el.closest(SIDEBAR) === null && !el.hasAttribute("data-skip"),
   );
+}
+
+function boxOf(el: HTMLElement): DOMRect {
+  const label = el instanceof HTMLInputElement && el.type === "radio" ? el.closest("label") : null;
+  return (label ?? el).getBoundingClientRect();
 }
 
 export function moveControl(delta: number): void {
