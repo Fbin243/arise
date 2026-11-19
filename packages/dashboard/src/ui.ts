@@ -1,5 +1,4 @@
 import type { Lane, TranscriptEntry } from "./api";
-import type { Tone } from "./lanes";
 
 const motion = "transition-[border-color,background-color,color] duration-150 ease-sys";
 const control = `min-h-9 min-w-0 border px-3 py-1.5 text-md outline-none ${motion}`;
@@ -75,16 +74,6 @@ export const stepTone: Record<"done" | "current" | "todo", string> = {
   current: "animate-pulse bg-accent",
   todo: "bg-line-2",
 };
-
-export const timelineDot: Record<Tone, string> = {
-  agent: "before:bg-accent",
-  ok: "before:bg-ok",
-  bad: "before:bg-bad",
-  plain: "before:bg-line-2",
-};
-
-export const timelineItem =
-  "relative ml-1 border-l border-line-2 pb-3.5 pl-4.5 before:absolute before:top-1.5 before:-left-[4.5px] before:size-2 before:rotate-45";
 
 const pillTones: [string[], string][] = [
   [["working", "idle"], "border-accent/50 text-accent"],

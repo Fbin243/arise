@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
-import { formatDuration, toneOf } from "../lanes";
+import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
-import { formatTime } from "../time";
 import { LivePanel } from "../LivePanel";
 import { TranscriptPanel } from "../TranscriptPanel";
 import { PlanPanel } from "../PlanPanel";
@@ -11,6 +10,7 @@ import { CloseButton } from "../components/Page";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FactsPanel } from "../components/FactsPanel";
+import { EventsTable } from "../components/EventsTable";
 import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
 import {
@@ -32,33 +32,7 @@ import {
   th,
   table,
   tableBox,
-  timelineDot,
-  timelineItem,
 } from "../ui";
-
-function Timeline({ data }: { data: QuestDetail }) {
-  return (
-    <ol className="m-0 list-none p-0">
-      {data.events.map((e, i) => {
-        const prev = i > 0 ? data.events.at(i - 1) : undefined;
-        return (
-          <li key={e.id} className={`${timelineItem} ${timelineDot[toneOf(e.kind)]}`}>
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-md">
-              <span className="min-w-0 font-mono font-medium wrap-anywhere">{e.kind}</span>
-              <time className="font-mono text-2xs whitespace-nowrap text-muted">{formatTime(e.ts)}</time>
-              {prev && <span className="font-mono text-2xs whitespace-nowrap text-dim">+{formatDuration(e.ts - prev.ts)}</span>}
-            </div>
-            {e.detail !== "" && (
-              <pre className="mt-1.5 max-h-40 overflow-auto border border-line bg-bg px-2.5 py-2 text-xs whitespace-pre-wrap wrap-anywhere text-code">
-                {e.detail}
-              </pre>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
@@ -188,7 +162,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         <Costs data={data} />
         <FactsPanel questId={data.id} facts={data.facts} />
         <Collapsible title="Events">
-          <Timeline data={data} />
+          <EventsTable events={data.events} />
         </Collapsible>
         <form
           className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
