@@ -1,3 +1,4 @@
+import { focusEditing } from "./editMode";
 import { updateSettings } from "./settingsStore";
 
 const ITEM = "[data-nav-item]";
@@ -208,7 +209,7 @@ export function openItem(): void {
 export function focusSearch(): void {
   const input = scoped("input[type='search']")[0];
   if (!(input instanceof HTMLInputElement)) return;
-  input.focus();
+  focusEditing(input);
   input.select();
 }
 

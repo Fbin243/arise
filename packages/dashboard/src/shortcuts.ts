@@ -219,12 +219,14 @@ export function advance(
 export interface KeyTarget {
   tagName?: string;
   isContentEditable?: boolean;
+  readOnly?: boolean;
 }
 
 export function isTypingTarget(target: KeyTarget | null): boolean {
   if (target === null) return false;
   if (target.isContentEditable === true) return true;
   const tag = (target.tagName ?? "").toUpperCase();
+  if (target.readOnly === true && (tag === "INPUT" || tag === "TEXTAREA")) return false;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 

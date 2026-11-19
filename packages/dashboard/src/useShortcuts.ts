@@ -14,6 +14,7 @@ import {
   openItem,
   pageStep,
 } from "./listNav";
+import { focusEditing, handleEditKey, installEditMode } from "./editMode";
 import type { PaletteCommand } from "./palette";
 import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
@@ -56,11 +57,14 @@ export function go(tab: Tab, id: string | null = null): void {
 export function focusPrompt(): void {
   const existing = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
   if (existing) {
-    existing.focus();
+    focusEditing(existing);
     return;
   }
   navigate("quests");
-  window.setTimeout(() => document.querySelector<HTMLElement>(PROMPT_SELECTOR)?.focus(), 80);
+  window.setTimeout(() => {
+    const found = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
+    if (found) focusEditing(found);
+  }, 80);
 }
 
 function closeTopmost(): void {
@@ -190,6 +194,25 @@ export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandl
   }
 }
 
+function consumedByField(event: KeyboardEvent, chord: string | null): boolean {
+  return !event.isComposing && handleEditKey(event, chord);
+}
+
+function acceptedBindings(event: KeyboardEvent, chord: string | null, bindings: Bindings): Bindings | null {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  const modalOpen = otherModalOpen();
+  const active = modalOpen ? scopedBindings(bindings) : bindings;
+  const handled = shouldHandle({
+    target,
+    chord,
+    repeat: event.repeat,
+    composing: event.isComposing,
+    modalOpen: modalOpen && !scopedChord(chord, active),
+    global: isGlobalChord(chord, active),
+  });
+  return handled && !captured(event.target) ? active : null;
+}
+
 function captured(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest("[data-capture='true']") !== null;
 }
@@ -236,25 +259,12 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
       timer.current = null;
       setHint(null);
     };
+    const uninstall = installEditMode();
     const onKey = (event: KeyboardEvent) => {
       const chord = chordOf(event);
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const modalOpen = otherModalOpen();
-      const active = modalOpen ? scopedBindings(bindings) : bindings;
-      const global = isGlobalChord(chord, active);
-      if (
-        captured(event.target) ||
-        !shouldHandle({
-          target,
-          chord,
-          repeat: event.repeat,
-          composing: event.isComposing,
-          modalOpen: modalOpen && !scopedChord(chord, active),
-          global,
-        })
-      )
-        return;
-      if (chord === null) return;
+      if (consumedByField(event, chord)) return;
+      const active = acceptedBindings(event, chord, bindings);
+      if (active === null || chord === null) return;
       const result = advance(state.current, chord, active, Date.now());
       state.current = result.state;
       if (result.action === null && !result.pending) {
@@ -275,6 +285,7 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      uninstall();
       state.current = IDLE;
       clear();
     };

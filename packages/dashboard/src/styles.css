@@ -203,6 +203,10 @@
   [data-nav-item]:focus-visible {
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
+  [data-nav-mode="navigate"]:focus-visible {
+    outline-style: dashed;
+    cursor: default;
+  }
   html {
     scroll-padding-top: 4.5rem;
   }
