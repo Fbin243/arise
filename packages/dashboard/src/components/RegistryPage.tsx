@@ -8,7 +8,7 @@ import { useScope } from "../scope";
 import { EmptyState, ErrorState, ProblemList, Skeleton, WarningList } from "./EmptyState";
 import { PageTitle } from "./Page";
 import { RegistryEditor, type Template } from "./RegistryEditor";
-import { RegistryList } from "./RegistryList";
+import { RegistryList, type Facet } from "./RegistryList";
 
 export interface RegistryConfig {
   tab: Tab;
@@ -19,6 +19,7 @@ export interface RegistryConfig {
   template: Template;
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
+  facet?: Facet;
   above?: (entry: EntryDetail) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
 }
@@ -74,6 +75,7 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
           selected={showNew ? null : selected}
           describe={config.describe}
           mark={config.mark}
+          facet={config.facet}
           onSelect={select}
           onNew={() => {
             setCreating(true);

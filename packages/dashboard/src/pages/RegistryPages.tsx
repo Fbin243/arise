@@ -1,5 +1,7 @@
 import { RankBadge } from "../components/Badge";
+import type { Facet } from "../components/RegistryList";
 import { RegistryPage } from "../components/RegistryPage";
+import { rankOf } from "../rank";
 import { asString } from "../json";
 import { BotTestPanel, McpTestPanel, SkillTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
@@ -7,9 +9,17 @@ import { PipelineGraph, RunPipeline } from "./PipelinePanels";
 import { botsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registryConfigs";
 import type { RegistryConfig } from "../components/RegistryPage";
 
+const rankFacet: Facet = {
+  label: "Rank",
+  values: ["S", "A", "B", "C", "?"],
+  names: { S: "S", A: "A", B: "B", C: "C", "?": "Unrated" },
+  of: (e) => rankOf(asString(e.value.model)) ?? "?",
+};
+
 const bots: RegistryConfig = {
   ...botsConfig,
   mark: (e) => <RankBadge model={asString(e.value.model)} />,
+  facet: rankFacet,
   below: (e) => <BotTestPanel entry={e} />,
 };
 const skills: RegistryConfig = { ...skillsConfig, below: (e) => <SkillTestPanel entry={e} /> };

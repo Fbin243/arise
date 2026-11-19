@@ -3,9 +3,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type OauthAttempt, type Provider } from "./api";
 import { RankBadge } from "./components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "./components/EmptyState";
+import { FilterBar } from "./components/FilterBar";
+import { matchesQuery } from "./filter";
 import { CloseButton, Segmented } from "./components/Page";
 import { useToast } from "./components/Toast";
 import { button, chip, chipOk, errorText, field, ghostButton, inline, muted, panelHeader, panelTitle, primaryButton, row } from "./ui";
+
+export function groupModels(refs: string[]): [string, string[]][] {
+  const out = new Map<string, string[]>();
+  for (const ref of refs) {
+    const provider = ref.includes("/") ? ref.slice(0, ref.indexOf("/")) : "other";
+    out.set(provider, [...(out.get(provider) ?? []), ref]);
+  }
+  return [...out.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
+type ProviderFilter = "all" | "connected" | "not_connected";
+const PROVIDER_FILTERS: readonly ProviderFilter[] = ["all", "connected", "not_connected"];
+const PROVIDER_LABELS: Record<ProviderFilter, string> = { all: "All", connected: "Connected", not_connected: "Not connected" };
 
 function ModelRow({ agent, role, model, overridden }: { agent: string; role: string; model: string; overridden: boolean }) {
   const qc = useQueryClient();
@@ -19,6 +34,7 @@ function ModelRow({ agent, role, model, overridden }: { agent: string; role: str
     },
   });
   const available = models.data?.available ?? [];
+  const groups = groupModels(available.map((m) => m.ref));
   return (
     <div className={row}>
       <div className="flex items-center gap-2">
@@ -34,10 +50,14 @@ function ModelRow({ agent, role, model, overridden }: { agent: string; role: str
         onChange={(e) => change.mutate(e.target.value)}
       >
         {!available.some((m) => m.ref === model) && <option value={model}>{model}</option>}
-        {available.map((m) => (
-          <option key={m.ref} value={m.ref}>
-            {m.ref}
-          </option>
+        {groups.map(([provider, refs]) => (
+          <optgroup key={provider} label={provider}>
+            {refs.map((ref) => (
+              <option key={ref} value={ref}>
+                {ref.slice(provider.length + 1)}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
       {change.error && <div className={errorText}>{change.error.message}</div>}
@@ -164,7 +184,13 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
     if (el && !el.open) el.showModal();
     return () => el?.close();
   }, []);
+  const [text, setText] = useState("");
+  const [pf, setPf] = useState<ProviderFilter>("all");
   const connected = (providers.data ?? []).filter((p) => p.connected).length;
+  const agents = (models.data?.settings ?? []).filter((s) => matchesQuery(text, s.agent, s.role, s.model));
+  const provs = (providers.data ?? []).filter(
+    (p) => matchesQuery(text, p.name, p.id) && (pf === "all" || p.connected === (pf === "connected")),
+  );
   return (
     <dialog
       ref={ref}
@@ -195,7 +221,20 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
           {models.isPending && <Skeleton rows={3} />}
           {models.error && <ErrorState message={models.error.message} onRetry={() => void models.refetch()} />}
           {models.data && models.data.settings.length === 0 && <EmptyState title="No agents" hint="No agent has a model configured yet." />}
-          {(models.data?.settings ?? []).map((s) => (
+          {models.data && models.data.settings.length > 0 && (
+            <div className="mb-2">
+              <FilterBar
+                query={text}
+                onQuery={setText}
+                label="Search agents"
+                placeholder="Search agent, role, model…"
+                shown={agents.length}
+                total={models.data.settings.length}
+              />
+            </div>
+          )}
+          {models.data && models.data.settings.length > 0 && agents.length === 0 && <EmptyState title="No matching agents" />}
+          {agents.map((s) => (
             <ModelRow key={s.agent} {...s} />
           ))}
           <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
@@ -211,7 +250,22 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
           {providers.data && providers.data.length === 0 && (
             <EmptyState title="No providers" hint="The runtime reports no providers to connect." />
           )}
-          {(providers.data ?? []).map((p) => (
+          {providers.data && providers.data.length > 0 && (
+            <div className="mb-2">
+              <FilterBar
+                query={text}
+                onQuery={setText}
+                label="Search providers"
+                placeholder="Search providers…"
+                shown={provs.length}
+                total={providers.data.length}
+              >
+                <Segmented label="Connection" value={pf} options={PROVIDER_FILTERS} labels={PROVIDER_LABELS} onChange={setPf} />
+              </FilterBar>
+            </div>
+          )}
+          {providers.data && providers.data.length > 0 && provs.length === 0 && <EmptyState title="No matching providers" />}
+          {provs.map((p) => (
             <ProviderRow key={p.id} provider={p} />
           ))}
         </>

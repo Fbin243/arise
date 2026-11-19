@@ -24,16 +24,27 @@ interface Props {
   selected: string | null;
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
+  facet?: Facet;
   onSelect: (id: string) => void;
   onNew: () => void;
 }
 
-export function RegistryList({ title, noun, items, loading, selected, describe, mark, onSelect, onNew }: Props) {
+export interface Facet {
+  label: string;
+  values: readonly string[];
+  names: Record<string, string>;
+  of: (entry: EntryView) => string;
+}
+
+export function RegistryList({ title, noun, items, loading, selected, describe, mark, facet, onSelect, onNew }: Props) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<EntryFilter>("all");
   const all = items ?? [];
-  const shown = all.filter((e) => entryStates[state](e) && matchesQuery(query, e.id, describe?.(e), e.source));
-  const unfiltered = query.trim() === "" && state === "all";
+  const [group, setGroup] = useState("all");
+  const shown = all.filter(
+    (e) => entryStates[state](e) && (group === "all" || facet?.of(e) === group) && matchesQuery(query, e.id, describe?.(e), e.source),
+  );
+  const unfiltered = query.trim() === "" && state === "all" && group === "all";
   return (
     <section className="flex min-h-0 flex-col gap-3" aria-label={`${title} list`}>
       <div className="flex gap-2">
@@ -54,6 +65,15 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label={`${title} state`} value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
+          {facet && (
+            <Segmented
+              label={facet.label}
+              value={group}
+              options={["all", ...facet.values]}
+              labels={{ all: `Any ${facet.label.toLowerCase()}`, ...facet.names }}
+              onChange={setGroup}
+            />
+          )}
           <span role="status" className="font-mono text-xs text-muted">
             {unfiltered ? `${String(all.length)} total` : `${String(shown.length)} of ${String(all.length)}`}
           </span>

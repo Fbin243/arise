@@ -44,14 +44,17 @@ const rankTone: Record<Rank, string> = {
 
 export function RankBadge({ model }: { model: string | null | undefined }) {
   const rank = rankOf(model);
-  if (rank === null) return null;
+  const tone = rank === null ? "border-dashed border-line-2 text-muted" : rankTone[rank];
+  const name = model ? model : "no model set";
+  const title =
+    rank === null ? `Unrated: ${name}. Rank is estimated from the model name.` : `${rank}-rank, estimated from the model name: ${name}`;
   return (
     <span
-      title={`${rank}-rank model`}
-      className={`notch inline-grid size-5 shrink-0 place-items-center border font-display text-2xs leading-none font-bold ${rankTone[rank]}`}
+      title={title}
+      className={`inline-flex h-5 w-9 shrink-0 items-center justify-center gap-1 border font-display text-2xs leading-none font-bold ${tone}`}
     >
-      <span className="sr-only">Rank </span>
-      {rank}
+      <span className="sr-only">{rank === null ? "Unrated" : "Rank"}</span>
+      <span aria-hidden={rank === null ? "true" : undefined}>{rank ?? "?"}</span>
     </span>
   );
 }
