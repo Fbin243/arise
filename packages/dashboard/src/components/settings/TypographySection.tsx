@@ -1,7 +1,7 @@
 import { Segmented } from "../Page";
 import { FONT_SIZE, LEADINGS, type MonoFont, type UiFont } from "../../settings";
 import { updateSettings, useSettings } from "../../settingsStore";
-import { Row, Section, Select, Slider, Toggle } from "./controls";
+import { Row, Section, Select, Stepper, Toggle } from "./controls";
 
 const UI_FONT_OPTIONS: readonly { value: UiFont; label: string }[] = [
   { value: "display", label: "Chakra Petch + IBM Plex Sans" },
@@ -31,11 +31,13 @@ export function TypographySection() {
         />
       </Row>
       <Row name="Font size">
-        <Slider
+        <Stepper
           name="Font size"
           value={settings.fontSize}
           min={FONT_SIZE.min}
           max={FONT_SIZE.max}
+          step={1}
+          fallback={FONT_SIZE.fallback}
           unit="px"
           onChange={(fontSize) => updateSettings({ fontSize })}
         />

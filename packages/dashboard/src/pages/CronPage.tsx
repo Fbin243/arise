@@ -11,11 +11,20 @@ import type { Route } from "../router";
 import { formatSchedule } from "../time";
 import { button, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
 import { CronTestPanel } from "../components/TestPanels";
+import { WatchInstances } from "../components/WatchInstances";
+import { WatchStartForm } from "../components/WatchStartForm";
 import { cronConfig } from "./registryConfigs";
 
 const config = { ...cronConfig, below: (e: Parameters<typeof CronTestPanel>[0]["entry"]) => <CronTestPanel entry={e} /> };
 
-const statusTone: Record<string, "ok" | "bad" | "warn" | "neutral"> = { success: "ok", fail: "bad", running: "warn", skipped: "neutral" };
+const statusTone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
+  success: "ok",
+  fail: "bad",
+  running: "warn",
+  skipped: "neutral",
+  silent: "neutral",
+  done: "ok",
+};
 
 function RunRow({ run }: { run: CronRun }) {
   return (
@@ -105,6 +114,7 @@ function JobCard({ job }: { job: CronView }) {
           <Badge tone={job.enabled ? "ok" : "neutral"}>{job.enabled ? "scheduled" : "paused"}</Badge>
         )}
         {job.repoName !== null && <Badge tone="ok">{job.repoName}</Badge>}
+        {job.template && <Badge tone="info">watch template</Badge>}
         {job.running && <Badge tone="warn">running</Badge>}
         <span className="ml-auto flex gap-2">
           {!temp && (
@@ -112,16 +122,18 @@ function JobCard({ job }: { job: CronView }) {
               {job.enabled ? "Disable" : "Enable"}
             </button>
           )}
-          <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-            Run now
-          </button>
+          {!job.template && (
+            <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
+              Run now
+            </button>
+          )}
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             History
           </button>
         </span>
       </div>
       <p className="font-mono text-sm text-muted">
-        {job.schedule ?? "manual / webhook only"}
+        {job.template ? `watch template · poll ${job.schedule ?? "every 1m"}` : (job.schedule ?? "manual / webhook only")}
         {job.timezone === null ? "" : ` · ${job.timezone}`} · overlap {job.concurrency}
         {job.catchUp ? " · catch up" : ""}
       </p>
@@ -171,6 +183,8 @@ export function CronPage({ route }: { route: Route }) {
   return (
     <div>
       <Jobs />
+      <WatchInstances />
+      <WatchStartForm />
       <RegistryPage config={config} selected={route.id} />
     </div>
   );

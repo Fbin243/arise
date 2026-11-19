@@ -4,15 +4,15 @@ import type { Tone } from "./lanes";
 const motion = "transition-[border-color,background-color,color] duration-150 ease-sys";
 const control = `min-h-9 border px-3 py-1.5 text-md outline-none ${motion}`;
 const focus = "focus:border-accent";
-const clickable = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-40";
+const clickable = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-55";
 const caps = "font-display text-xs font-semibold tracking-[0.12em] uppercase";
 
-export const field = `${control} ${focus} border-line-2 bg-bg text-fg placeholder:text-dim`;
-export const button = `${control} ${clickable} ${caps} border-line-2 bg-panel-2 text-fg enabled:hover:border-accent enabled:hover:text-accent`;
-export const ghostButton = `${control} ${clickable} ${caps} border-line bg-transparent text-muted enabled:hover:border-line-2 enabled:hover:text-fg`;
+export const field = `${control} ${focus} border-edge bg-bg text-fg placeholder:text-dim`;
+export const button = `${control} ${clickable} ${caps} border-edge bg-panel-2 text-fg enabled:hover:border-accent enabled:hover:text-accent`;
+export const ghostButton = `${control} ${clickable} ${caps} border-edge bg-transparent text-muted enabled:hover:border-fg enabled:hover:text-fg`;
 export const dangerButton = `${control} ${clickable} ${caps} border-bad/50 bg-transparent text-bad enabled:hover:border-bad enabled:hover:bg-bad/10`;
 export const primaryButton = `${control} ${clickable} ${caps} border-accent bg-accent text-accent-ink enabled:hover:border-accent-hi enabled:hover:bg-accent-hi`;
-export const iconButton = `inline-grid size-9 shrink-0 place-items-center border ${motion} ${clickable} border-line text-muted hover:border-line-2 hover:text-fg`;
+export const iconButton = `inline-grid size-9 shrink-0 place-items-center border ${motion} ${clickable} border-edge text-muted hover:border-fg hover:text-fg`;
 
 export const surface = "border border-line bg-panel";
 export const sysWindow = "frame border border-line-2 bg-panel";
@@ -39,8 +39,8 @@ export const tableBox = "overflow-x-auto";
 export const table = "w-full border-collapse border border-line bg-panel text-md";
 export const th = `${label} border-b border-line-2 px-3 py-2 text-left`;
 export const td = "border-b border-line px-3 py-1.75";
-export const tabs = "inline-flex w-fit max-w-full min-w-0 overflow-x-auto border border-line bg-panel";
-export const tab = `min-h-8.5 shrink-0 cursor-pointer border-r border-line px-3 py-1 whitespace-nowrap focus-visible:outline-offset-[-3px] last:border-r-0 ${caps} ${motion}`;
+export const tabs = "inline-flex w-fit max-w-full min-w-0 overflow-x-auto border border-edge bg-panel";
+export const tab = `min-h-8.5 shrink-0 cursor-pointer border-r border-edge px-3 py-1 whitespace-nowrap focus-visible:outline-offset-[-3px] last:border-r-0 ${caps} ${motion}`;
 export const tabOn = "bg-accent/12 text-accent";
 export const tabOff = "text-muted hover:bg-panel-2 hover:text-fg";
 
@@ -148,7 +148,7 @@ export const toolStatusTone: Record<"completed" | "error" | "running", { name: s
   running: { name: "text-ok", mark: "text-warn" },
 };
 
-export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-line-2 bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-40`;
+export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;
 export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
 export const planTitle = "mb-3 font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
 export const planPre = "max-h-80 overflow-auto border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";

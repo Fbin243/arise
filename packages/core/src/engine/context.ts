@@ -230,7 +230,7 @@ export class QuestOps {
     const own = write ? (q.session_id ?? undefined) : undefined;
     const sessionId = key === undefined ? own : named;
     const binding = resolveBinding(this.d, bot, opts.step);
-    const hint = watchHint(this.d.watchers, this.questId);
+    const hint = watchHint(this.d.cron, this.questId);
     if (sessionId !== undefined) run.sessions.add(sessionId);
     const full = hint === "" ? binding : { ...binding, system: [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n") };
     const { res, used } = await this.attempt(bot, { prompt, sessionId, step: opts.step?.id, binding: full }, run);

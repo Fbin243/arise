@@ -47,7 +47,7 @@ export function watchCommand(client: AriseClient) {
       add: defineCommand({
         meta: { name: "add", description: "Start an on-demand watch of a watcher with parameters and a TTL" },
         args: {
-          watcher: { type: "positional", required: true, description: "watcher id (see the Watchers page)" },
+          watcher: { type: "positional", required: true, description: "watcher id (see arise watch watchers)" },
           param: { type: "string", description: "KEY=VALUE parameter; repeatable" },
           ttl: { type: "string", description: "minutes until the watch expires (default: the watcher's ttlMin)" },
           every: { type: "string", description: "poll interval such as 30s or 2m (default: the watcher's)" },

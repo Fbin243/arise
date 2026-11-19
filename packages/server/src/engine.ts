@@ -170,7 +170,7 @@ export class Engine {
         problems.push(`${rt.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    const broken = [...this.baseProblems, ...[...this.repos.values()].flatMap((rt) => rt.problems)].some((p) => p.includes("watcher"));
+    const broken = [...this.baseProblems, ...[...this.repos.values()].flatMap((rt) => rt.problems)].some((p) => p.includes("cron "));
     this.watches.reconcile(backgroundSpecs(this), !broken);
     return problems;
   }

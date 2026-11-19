@@ -76,7 +76,7 @@ interface InstanceRow {
 
 interface RunRow {
   id: string;
-  instance_id: string;
+  job_key: string;
   status: WatchRunStatus;
   started_at: number;
   finished_at: number | null;
@@ -85,6 +85,11 @@ interface RunRow {
 }
 
 const KEEP_RUNS = 100;
+const WATCH_KEY_PREFIX = "watch:";
+
+function runKey(instanceId: string): string {
+  return `${WATCH_KEY_PREFIX}${instanceId}`;
+}
 
 function record(text: string): Record<string, unknown> {
   try {
@@ -137,7 +142,7 @@ function toInstance(r: InstanceRow): WatchInstance {
 function toRun(r: RunRow): WatchRun {
   return {
     id: r.id,
-    instanceId: r.instance_id,
+    instanceId: r.job_key.slice(WATCH_KEY_PREFIX.length),
     status: r.status,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
@@ -267,8 +272,8 @@ export class WatchStore {
 
   lastOkAt(id: string): number | null {
     const row = this.store.db
-      .prepare("SELECT MAX(started_at) AS t FROM watch_runs WHERE instance_id = ? AND status IN ('success', 'silent', 'done')")
-      .get(id) as { t: number | null } | undefined;
+      .prepare("SELECT MAX(started_at) AS t FROM cron_runs WHERE job_key = ? AND status IN ('success', 'silent', 'done')")
+      .get(runKey(id)) as { t: number | null } | undefined;
     return row?.t ?? null;
   }
 
@@ -277,38 +282,38 @@ export class WatchStore {
   }
 
   remove(id: string): void {
-    this.store.db.prepare("DELETE FROM watch_runs WHERE instance_id = ?").run(id);
+    this.store.db.prepare("DELETE FROM cron_runs WHERE job_key = ?").run(runKey(id));
     this.store.db.prepare("DELETE FROM watch_instances WHERE id = ?").run(id);
   }
 
-  addRun(instanceId: string, at: number): string {
+  addRun(instance: { id: string; watcherId: string }, at: number): string {
     const id = this.store.id();
     this.store.db
-      .prepare("INSERT INTO watch_runs(id, instance_id, status, started_at, detail) VALUES (?,?,?,?,?)")
-      .run(id, instanceId, "running", at, "");
+      .prepare("INSERT INTO cron_runs(id, job_key, job_id, trigger, status, started_at, detail) VALUES (?,?,?,?,?,?,?)")
+      .run(id, runKey(instance.id), instance.watcherId, "scheduled", "running", at, "");
     return id;
   }
 
   finishRun(id: string, status: WatchRunStatus, detail: string, events: number, at: number): void {
     this.store.db
-      .prepare("UPDATE watch_runs SET status = ?, finished_at = ?, detail = ?, events = ? WHERE id = ?")
+      .prepare("UPDATE cron_runs SET status = ?, finished_at = ?, detail = ?, events = ? WHERE id = ?")
       .run(status, at, detail.slice(0, 4000), events, id);
   }
 
   runs(instanceId: string, limit = 50): WatchRun[] {
     const rows = this.store.db
-      .prepare("SELECT * FROM watch_runs WHERE instance_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?")
-      .all(instanceId, limit) as RunRow[];
+      .prepare("SELECT * FROM cron_runs WHERE job_key = ? ORDER BY started_at DESC, rowid DESC LIMIT ?")
+      .all(runKey(instanceId), limit) as RunRow[];
     return rows.map(toRun);
   }
 
   prune(instanceId: string): void {
     this.store.db
       .prepare(
-        `DELETE FROM watch_runs WHERE instance_id = ? AND rowid NOT IN
-         (SELECT rowid FROM watch_runs WHERE instance_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)`,
+        `DELETE FROM cron_runs WHERE job_key = ? AND rowid NOT IN
+         (SELECT rowid FROM cron_runs WHERE job_key = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)`,
       )
-      .run(instanceId, instanceId, KEEP_RUNS);
+      .run(runKey(instanceId), runKey(instanceId), KEEP_RUNS);
   }
 
   purgeStale(before: number): number {

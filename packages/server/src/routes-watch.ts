@@ -3,6 +3,7 @@ import { WATCH_ORIGINS, type WatchInstance, type WatchOrigin, type WatchStatus }
 import type { Engine } from "./engine.js";
 import { HttpError } from "./registry-store.js";
 import { jsonBody } from "./routes-registry.js";
+import { watcherEntries } from "./watch-defs.js";
 import { addWatch, watchView } from "./watch-ops.js";
 
 const STATUSES: readonly WatchStatus[] = ["active", "stopped", "expired", "failed"];
@@ -34,6 +35,26 @@ function find(engine: Engine, ref: string): WatchInstance {
 }
 
 export function mountWatches(api: Hono, engine: Engine): void {
+  api.get("/watchers", (c) => {
+    const items = watcherEntries(engine).map(({ entry, def, repoId, repoName, problems }) => ({
+      id: def.id,
+      source: entry.source,
+      enabled: entry.enabled,
+      repoId,
+      repoName,
+      problems,
+      value: {
+        id: def.id,
+        description: def.description,
+        every: def.every,
+        ttlMin: def.ttlMin,
+        deliver: def.deliver,
+        params: def.params,
+        background: def.background,
+      },
+    }));
+    return c.json({ items });
+  });
   api.get("/watches", (c) => {
     const status = statusOf(c.req.query("status"));
     const questId = optionalString(c.req.query("quest"));

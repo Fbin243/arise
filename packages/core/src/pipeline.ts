@@ -91,8 +91,8 @@ export class Pipeline {
   }
 
   get registries(): Registries {
-    const { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers, watchers } = this.d;
-    return { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers, watchers };
+    const { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers } = this.d;
+    return { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers };
   }
 
   private statuses(questId: string): Map<string, StepStatus> {

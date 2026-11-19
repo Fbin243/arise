@@ -35,7 +35,7 @@ export function addWatch(engine: Engine, req: WatchRequest): { instance: WatchIn
   const found = findWatcher(engine, req.watcher, questId);
   if (found === undefined) throw new HttpError(404, `unknown watcher ${req.watcher}`);
   if (!found.entry.enabled) throw new HttpError(409, `watcher ${req.watcher} is disabled`);
-  const def = found.entry.value;
+  const def = found.def;
   const params = resolveParams(def, req.params);
   if (!params.ok) throw new HttpError(400, params.error);
   const every = resolveEvery(req.every ?? def.every);

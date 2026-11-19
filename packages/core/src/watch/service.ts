@@ -147,7 +147,7 @@ export class WatchService {
 
   trigger(instance: WatchInstance): { runId: string; done: Promise<WatchRun> } {
     const at = this.now();
-    const runId = this.records.addRun(instance.id, at);
+    const runId = this.records.addRun(instance, at);
     this.records.begin(instance.id, at);
     this.running.add(instance.id);
     const done = this.finish(instance, runId);

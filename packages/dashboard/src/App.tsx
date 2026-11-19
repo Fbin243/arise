@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { NAV } from "./nav";
 import { ToastProvider } from "./components/Toast";
 import { useLiveUpdates } from "./live";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -15,7 +18,6 @@ import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./useRoute";
-import { WatchersPage } from "./pages/WatchersPage";
 import { WebhooksPage } from "./pages/WebhooksPage";
 
 function Page({ route }: { route: Route }) {
@@ -38,8 +40,6 @@ function Page({ route }: { route: Route }) {
       return <WebhooksPage route={route} />;
     case "notifiers":
       return <NotifiersPage route={route} />;
-    case "watchers":
-      return <WatchersPage route={route} />;
     case "integrations":
       return <IntegrationsPage />;
     case "sessions":
@@ -57,14 +57,24 @@ function Page({ route }: { route: Route }) {
   }
 }
 
+function titleOf(route: Route): string {
+  const item = NAV.flatMap((g) => g.items).find((i) => i.tab === route.tab);
+  return item ? `${item.label} · Arise` : "Arise";
+}
+
 export function App() {
   useLiveUpdates();
   const route = useRoute();
+  useEffect(() => {
+    document.title = titleOf(route);
+  }, [route]);
   return (
     <ScopeProvider>
       <ToastProvider>
         <Shell route={route}>
-          <Page route={route} />
+          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}`}>
+            <Page route={route} />
+          </ErrorBoundary>
         </Shell>
       </ToastProvider>
     </ScopeProvider>

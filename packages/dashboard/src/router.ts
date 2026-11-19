@@ -11,7 +11,6 @@ export type Tab =
   | "cron"
   | "webhooks"
   | "notifiers"
-  | "watchers"
   | "config"
   | "keys"
   | "integrations"
@@ -35,7 +34,6 @@ export const TABS: Tab[] = [
   "cron",
   "webhooks",
   "notifiers",
-  "watchers",
   "config",
   "keys",
   "integrations",
@@ -60,6 +58,7 @@ function decode(value: string): string | null {
 export function parseHash(hash: string): Route {
   const trimmed = hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   const [head = "", ...rest] = trimmed.split("/");
+  if (head === "watchers") return { tab: "cron", id: decode(rest.join("/")) };
   if (!isTab(head)) return DEFAULT_ROUTE;
   return { tab: head, id: decode(rest.join("/")) };
 }

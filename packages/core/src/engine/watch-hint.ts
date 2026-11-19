@@ -1,14 +1,15 @@
 import type { Registry } from "../registry/load.js";
-import type { Watcher } from "../registry/schemas.js";
+import type { CronJob } from "../registry/schemas.js";
+import { isTemplate, ttlOf } from "../watch/params.js";
 
-function line(w: Watcher): string {
+function line(w: CronJob): string {
   const params = w.params.map((p) => `${p.name}${p.required ? "*" : ""}${p.default === undefined ? "" : `=${p.default}`}`).join(" ");
   const about = w.description === "" ? "" : `: ${w.description}`;
-  return `- ${w.id}${about} (params: ${params === "" ? "none" : params}; expires after ${String(w.ttlMin)}m)`;
+  return `- ${w.id}${about} (params: ${params === "" ? "none" : params}; expires after ${String(ttlOf(w))}m)`;
 }
 
-export function watchHint(watchers: Registry<Watcher>, questId: string): string {
-  const usable = [...watchers.values()].filter((e) => e.enabled).map((e) => e.value);
+export function watchHint(jobs: Registry<CronJob>, questId: string): string {
+  const usable = [...jobs.values()].filter((e) => e.enabled && isTemplate(e.value)).map((e) => e.value);
   if (usable.length === 0) return "";
   return [
     "## Watchers",

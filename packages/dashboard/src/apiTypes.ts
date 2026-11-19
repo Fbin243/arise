@@ -1,6 +1,6 @@
 import type { Json } from "./json";
 
-export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "notifiers" | "watchers";
+export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "notifiers";
 export type Source = "builtin" | "user" | "project";
 export type ScopeName = "user" | "project";
 
@@ -128,12 +128,21 @@ export interface CronView {
   deliver: string[];
   action: { kind: string; run?: string; bot?: string; model?: string; pipeline?: string };
   temp: { questId: string; stepId: string } | null;
+  template: boolean;
   running: boolean;
   nextRunAt: number | null;
   upcoming: number[];
   lastRun: CronRun | null;
   problems: string[];
   warnings: string[];
+}
+
+export interface WatcherDefView {
+  id: string;
+  source: Source;
+  enabled: boolean;
+  problems: string[];
+  value: Json;
 }
 
 export interface WatchRun {

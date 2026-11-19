@@ -104,6 +104,7 @@ function cronView(d: ExtRouteDeps) {
       deliver: job.deliver,
       action: job.action,
       temp: null,
+      template: job.template,
       running: svc.isRunning(job.key),
       nextRunAt: svc.nextRunAt(job),
       upcoming: parsed?.ok ? nextRuns(parsed.schedule, 3, now) : [],
@@ -127,6 +128,7 @@ function cronView(d: ExtRouteDeps) {
     deliver: [],
     action: job.action,
     temp: job.temp ?? null,
+    template: false,
     running: svc.isRunning(job.key),
     nextRunAt: svc.nextRunAt(job),
     upcoming: [],
@@ -149,6 +151,7 @@ function mountCron(api: Hono, d: ExtRouteDeps): void {
   });
   api.post("/cron/:id/run", async (c) => {
     const job = find(c.req.param("id"));
+    if (job.template) throw new HttpError(409, `cron job ${job.id} runs as watch instances; start one with arise watch add ${job.id}`);
     const { runId, done } = d.engine.cron.trigger(job, "manual");
     const settled = await Promise.race([done, new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
     return c.json({ ok: true, runId, run: settled ?? d.engine.cron.runs(job.key, 1).find((r) => r.id === runId) ?? null });

@@ -19,6 +19,7 @@ function job(over: Partial<JobSpec> = {}): JobSpec {
     path: undefined,
     repoId: undefined,
     temp: undefined,
+    template: false,
     ...over,
   };
 }

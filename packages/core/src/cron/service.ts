@@ -4,7 +4,7 @@ import type { Store } from "../store.js";
 import { type Schedule, followUp, nextRun, parseDuration, parseSchedule } from "./schedule.js";
 
 export type RunTrigger = "scheduled" | "manual" | "webhook" | "quest";
-export type RunStatus = "running" | "success" | "fail" | "skipped";
+export type RunStatus = "running" | "success" | "fail" | "skipped" | "silent" | "done";
 
 export interface PollAction {
   kind: "poll";
@@ -25,6 +25,7 @@ export interface JobSpec {
   path: string | undefined;
   repoId: string | undefined;
   temp: { questId: string; stepId: string } | undefined;
+  template: boolean;
 }
 
 export interface RunRecord {
@@ -130,6 +131,7 @@ export class CronService implements PollRegistry {
       path: undefined,
       repoId: undefined,
       temp: { questId: spec.questId, stepId: spec.stepId },
+      template: false,
     };
     this.temps.set(key, { job, every, next: this.now() + every });
   }
@@ -184,7 +186,7 @@ export class CronService implements PollRegistry {
   nextRunAt(job: JobSpec): number | null {
     const temp = this.temps.get(job.key);
     if (temp !== undefined) return temp.next;
-    if (!job.enabled || job.scheduleText === undefined) return null;
+    if (!job.enabled || job.template || job.scheduleText === undefined) return null;
     const st = this.state(job.key);
     if (st === undefined || st.schedule !== job.scheduleText) return this.projected(job);
     return st.done === 1 ? null : st.next_run_at;
@@ -287,7 +289,7 @@ export class CronService implements PollRegistry {
 
   private dueScheduled(job: JobSpec, at: number): boolean {
     const schedule = scheduleOf(job);
-    if (!job.enabled || schedule === undefined || job.scheduleText === undefined) return false;
+    if (!job.enabled || job.template || schedule === undefined || job.scheduleText === undefined) return false;
     const st = this.state(job.key);
     if (st === undefined || st.schedule !== job.scheduleText) {
       this.saveState(job.key, job.scheduleText, nextRun(schedule, at), null, false);

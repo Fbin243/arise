@@ -1,5 +1,4 @@
 import {
-  type Watcher,
   type WatchInstance,
   type WatchOutcome,
   eventsOf,
@@ -13,18 +12,18 @@ import {
 import { deliver } from "./deliver.js";
 import type { Engine } from "./engine.js";
 import { startQuests } from "./quest-start.js";
-import { findWatcher } from "./watch-defs.js";
+import { type WatchDef, findWatcher } from "./watch-defs.js";
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function sessionText(def: Watcher, inst: WatchInstance, text: string): string {
+export function sessionText(def: WatchDef, inst: WatchInstance, text: string): string {
   const short = inst.id.slice(0, 8);
   return `[arise watch ${def.id} ${short}] ${text}\nStop this watch when it is no longer needed: arise watch rm ${short}`;
 }
 
-function toQuest(engine: Engine, def: Watcher, inst: WatchInstance, text: string): string {
+function toQuest(engine: Engine, def: WatchDef, inst: WatchInstance, text: string): string {
   const questId = inst.questId ?? "";
   const note = `[watch ${def.id}] ${text}`;
   engine.life.event(questId, "watch", note);
@@ -32,7 +31,7 @@ function toQuest(engine: Engine, def: Watcher, inst: WatchInstance, text: string
   return `queued to quest ${questId.slice(0, 8)}`;
 }
 
-async function toSession(engine: Engine, def: Watcher, inst: WatchInstance, text: string): Promise<string> {
+async function toSession(engine: Engine, def: WatchDef, inst: WatchInstance, text: string): Promise<string> {
   const runtime = engine.ports.runtime;
   if (runtime.send === undefined) throw new Error("the runtime cannot send to sessions");
   const sessionId = inst.sessionId ?? "";
@@ -48,7 +47,7 @@ async function attempt(label: string, run: () => Promise<string> | string): Prom
   }
 }
 
-export async function route(engine: Engine, def: Watcher, inst: WatchInstance, text: string): Promise<string[]> {
+export async function route(engine: Engine, def: WatchDef, inst: WatchInstance, text: string): Promise<string[]> {
   const bound = inst.questId !== null || inst.sessionId !== null;
   const targets = inst.deliver ?? (bound ? [] : def.deliver);
   const repoId = inst.questId === null ? undefined : engine.store.quest(inst.questId)?.repo_id;
@@ -88,7 +87,7 @@ export function createWatchExecutor(engine: Engine): (inst: WatchInstance) => Pr
   return async (inst) => {
     const found = findWatcher(engine, inst.watcherId, inst.questId);
     if (found === undefined) throw new Error(`unknown watcher ${inst.watcherId}`);
-    const def = found.entry.value;
+    const def = found.def;
     const resolved = resolveParams(def, inst.params);
     if (!resolved.ok) throw new Error(resolved.error);
     const vars = { ...resolved.params, watch: inst.id, watcher: def.id };

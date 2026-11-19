@@ -63,7 +63,7 @@ export function DataSection() {
               type="file"
               accept="application/json,.json"
               aria-label="Settings file"
-              className="min-w-0 max-w-full text-xs"
+              className="min-w-0 max-w-full text-xs text-muted file:mr-3 file:min-h-9 file:cursor-pointer file:border file:border-edge file:bg-panel-2 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-fg hover:file:border-accent"
               onChange={(e) => readFile(e.target.files?.[0])}
             />
             <button type="button" className={primaryButton} disabled={text.trim() === ""} onClick={runImport}>

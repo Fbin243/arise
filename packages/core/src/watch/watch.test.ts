@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { watchHint } from "../engine/watch-hint.js";
-import { WatcherSchema } from "../registry/schemas.js";
-import { validateWatcher } from "../registry/validate.js";
-import { loadRegistriesUnchecked } from "../registry/load.js";
+import { CronSchema } from "../registry/schemas.js";
 import { Store } from "../store.js";
-import { paramEnv, resolveEvery, resolveParams } from "./params.js";
+import { paramEnv, resolveEvery, resolveParams, templateProblems } from "./params.js";
 import { backgroundKey } from "./records.js";
 import { type WatchOutcome, WatchService } from "./service.js";
 
@@ -24,12 +22,16 @@ function harness(execute: (n: number) => Promise<WatchOutcome> = async () => OK,
   return { store, svc, clock, calls: () => calls };
 }
 
+function job(fields: Record<string, unknown>) {
+  const { id, run, ...rest } = fields;
+  return CronSchema.parse({ id, action: { kind: "script", run: run ?? "x.sh" }, ...rest });
+}
+
 const base = { watcherId: "w", params: { a: "1" }, origin: "agent" as const, everyMs: 30_000 };
 
 describe("watch params", () => {
-  const def = WatcherSchema.parse({
+  const def = job({
     id: "w",
-    run: "x.sh",
     params: [{ name: "ns", required: true }, { name: "level", default: "ERROR" }, { name: "opt" }],
   });
 
@@ -48,9 +50,8 @@ describe("watch params", () => {
   });
 
   it("flags background entries that miss required params", () => {
-    const w = WatcherSchema.parse({ id: "w", run: "x.sh", params: [{ name: "ns", required: true }], background: [{ params: {} }] });
-    const problems = validateWatcher(w, loadRegistriesUnchecked([]).registries);
-    expect(problems.join()).toContain("background[0]");
+    const w = job({ id: "w", params: [{ name: "ns", required: true }], instances: [{ params: {} }] });
+    expect(templateProblems(w).join()).toContain("instances[0]");
   });
 });
 
@@ -284,7 +285,7 @@ describe("WatchService quest binding", () => {
 describe("watch hint", () => {
   it("lists enabled watchers and the quest-bound command, and is empty without any", () => {
     const entry = (id: string, enabled: boolean) => {
-      const value = WatcherSchema.parse({ id, run: "x.sh", description: "does things", params: [{ name: "ns", required: true }] });
+      const value = job({ id, description: "does things", params: [{ name: "ns", required: true }] });
       return { id, source: "user" as const, path: "", enabled, value };
     };
     const reg = new Map([

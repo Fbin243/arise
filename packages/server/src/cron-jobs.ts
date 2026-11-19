@@ -1,4 +1,4 @@
-import { type CronJob, type Entry, type JobSpec, warnRegistries } from "@arise/core";
+import { type CronJob, isTemplate, type Entry, type JobSpec, warnRegistries } from "@arise/core";
 import type { Engine } from "./engine.js";
 
 export interface CronEntry {
@@ -25,6 +25,7 @@ export function cronEntries(engine: Engine): CronEntry[] {
     path: e.path,
     repoId,
     temp: undefined,
+    template: isTemplate(e.value),
   });
   const about = (e: Entry<CronJob>, problems: string[]) => problems.filter((p) => p.startsWith(`cron ${e.id}:`));
   const baseWarnings = warnRegistries(engine.baseRegistries);

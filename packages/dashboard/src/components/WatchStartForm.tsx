@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { EntryView } from "../apiTypes";
+import type { WatcherDefView } from "../apiTypes";
 import { asRecord, asString, isRecord } from "../json";
 import { useScope } from "../scope";
 import { button, field, fieldLabel, label, surface } from "../ui";
@@ -14,7 +14,7 @@ interface ParamSpec {
   fallback: string;
 }
 
-export function paramsOf(entry: EntryView): ParamSpec[] {
+export function paramsOf(entry: WatcherDefView): ParamSpec[] {
   const raw = asRecord(entry.value).params;
   if (!Array.isArray(raw)) return [];
   return raw.filter(isRecord).map((p) => ({
@@ -56,8 +56,8 @@ export function WatchStartForm() {
   const qc = useQueryClient();
   const toast = useToast();
   const defs = useQuery({
-    queryKey: ["registry", "list", "watchers", scope.repo],
-    queryFn: () => api.registryList("watchers", scope.repo),
+    queryKey: ["watchers", scope.repo],
+    queryFn: api.watcherDefs,
   });
   const usable = (defs.data?.items ?? []).filter((e) => e.enabled);
   const [picked, setPicked] = useState("");
