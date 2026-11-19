@@ -25,6 +25,7 @@ interface Drag {
 export function GraphView({ layout, label, render }: Props) {
   const box = useRef<HTMLElement>(null);
   const drag = useRef<Drag | null>(null);
+  const moved = useRef(false);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const [hot, setHot] = useState<string | null>(null);
   const [panning, setPanning] = useState(false);
@@ -69,23 +70,23 @@ export function GraphView({ layout, label, render }: Props) {
   useEffect(() => {
     const el = box.current;
     if (el === null) return;
-    const enter = (e: Event) => setHot(nodeOf(e.target ?? el));
     const focus = (e: Event) => {
-      const id = nodeOf(e.target ?? el);
-      setHot(id);
-      const n = nodes.find((x) => x.id === id);
+      const n = nodes.find((x) => x.id === nodeOf(e.target ?? el));
       if (n !== undefined) reveal(n);
     };
-    const leave = () => setHot(null);
-    el.addEventListener("pointerover", enter);
-    el.addEventListener("pointerout", leave);
+    const pick = (e: Event) => {
+      const id = nodeOf(e.target ?? el);
+      if (id !== null) {
+        setHot((h) => (h === id ? null : id));
+        return;
+      }
+      if (!moved.current) setHot(null);
+    };
     el.addEventListener("focusin", focus);
-    el.addEventListener("focusout", leave);
+    el.addEventListener("click", pick);
     return () => {
-      el.removeEventListener("pointerover", enter);
-      el.removeEventListener("pointerout", leave);
       el.removeEventListener("focusin", focus);
-      el.removeEventListener("focusout", leave);
+      el.removeEventListener("click", pick);
     };
   }, [nodes, reveal]);
 
@@ -98,6 +99,7 @@ export function GraphView({ layout, label, render }: Props) {
   const onDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || (e.target instanceof Element && e.target.closest("button, a"))) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    moved.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
     setPanning(true);
   };
@@ -107,6 +109,7 @@ export function GraphView({ layout, label, render }: Props) {
     if (d === null || d.id !== e.pointerId) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) moved.current = true;
     drag.current = { ...d, x: e.clientX, y: e.clientY };
     setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
   };
