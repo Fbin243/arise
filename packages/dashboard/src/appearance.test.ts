@@ -8,12 +8,12 @@ describe("appearanceOf", () => {
     const result = appearanceOf(DEFAULT_SETTINGS, false);
     expect(result.attributes).toEqual({
       "data-theme": "system",
-      "data-density": "comfortable",
+      "data-density": "compact",
       "data-motion": "system",
       "data-caps": "on",
       "data-sidebar": "open",
     });
-    expect(result.properties["font-size"]).toBe("16px");
+    expect(result.properties["font-size"]).toBe(`${(12 * 16) / 14}px`);
     expect(result.properties["--font-ui"]).toBe(UI_FONT_STACKS.display.body);
     expect(result.properties["--font-heading"]).toBe(UI_FONT_STACKS.display.heading);
     expect(result.properties["--font-mono"]).toBe(MONO_FONT_STACKS.plex);
