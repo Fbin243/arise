@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
+import { shortTitle } from "../title";
 import { formatTime } from "../time";
 import { LivePanel } from "../LivePanel";
 import { TranscriptPanel } from "../TranscriptPanel";
@@ -19,7 +20,8 @@ import {
   field,
   ghostButton,
   muted,
-  panel,
+  panelBody,
+  panelFull,
   panelHeader,
   panelTitle,
   pill,
@@ -92,8 +94,10 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   });
   if (!data)
     return (
-      <aside className={panel} aria-label="Quest">
-        <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
+      <aside className={panelFull} aria-label="Quest">
+        <div className={panelBody}>
+          <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
+        </div>
       </aside>
     );
   const pr = prOf(data);
@@ -104,112 +108,119 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const paused = data.pause !== null && data.pause !== undefined;
   const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
   return (
-    <aside className={panel} aria-label="Quest">
-      <header className={panelHeader}>
-        <div className="min-w-0">
-          <span className={pill(data.status)}>{statusLabel(data.status)}</span>
-          <h2 className={`${panelTitle} line-clamp-3 wrap-anywhere`} title={data.title}>
-            {data.title}
-          </h2>
+    <aside className={panelFull} aria-label="Quest">
+      <div className={panelBody}>
+        <header className={panelHeader}>
+          <div className="min-w-0">
+            <span className={pill(data.status)}>{statusLabel(data.status)}</span>
+            <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
+              {shortTitle(data.title)}
+            </h2>
+          </div>
+          <CloseButton label="Close quest" onClick={onClose} />
+        </header>
+        <QuestProgress data={data} now={now} />
+        <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
+          <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
+          <span>${data.costUsd.toFixed(2)}</span>
+          {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
+        </p>
+        {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
+        <div className={actions}>
+          {canApprove && (
+            <button type="button" className={primaryButton} onClick={() => act.mutate("approve")}>
+              {planState === "approval" ? "Approve plan" : "Approve"}
+            </button>
+          )}
+          {(blocked || paused) && (
+            <button type="button" className={button} onClick={() => act.mutate("retry")}>
+              {paused ? "Resume now" : "Re-arise"}
+            </button>
+          )}
+          {(blocked || paused) && (
+            <button type="button" className={ghostButton} onClick={() => setConfirmRestart(true)}>
+              Restart from beginning
+            </button>
+          )}
+          <button type="button" className={ghostButton} onClick={() => act.mutate("reject")}>
+            Reject
+          </button>
+          <button type="button" className={dangerButton} onClick={() => act.mutate("stop")}>
+            Stop
+          </button>
+          {pr && (
+            <a href={pr.url} target="_blank" rel="noreferrer">
+              Open PR
+            </a>
+          )}
+          {data.sessionId && <a href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</a>}
         </div>
-        <CloseButton label="Close quest" onClick={onClose} />
-      </header>
-      <QuestProgress data={data} now={now} />
-      <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
-        <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
-        <span>${data.costUsd.toFixed(2)}</span>
-        {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
-      </p>
-      {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
-      <div className={actions}>
-        {canApprove && (
-          <button type="button" className={primaryButton} onClick={() => act.mutate("approve")}>
-            {planState === "approval" ? "Approve plan" : "Approve"}
-          </button>
+        {needsGuidance && (
+          <form
+            className="my-3.5 flex flex-col gap-2"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              if (guidance.trim()) resume.mutate(guidance);
+            }}
+          >
+            <textarea
+              className={`${field} w-full resize-y`}
+              value={guidance}
+              onChange={(e) => setGuidance(e.target.value)}
+              placeholder="Guidance for the agent"
+              aria-label="Guidance for the agent"
+              rows={3}
+            />
+            <button type="submit" className={primaryButton} disabled={resume.isPending}>
+              Resume
+            </button>
+            {resume.error && <span className={reason}>{resume.error.message}</span>}
+          </form>
         )}
-        {(blocked || paused) && (
-          <button type="button" className={button} onClick={() => act.mutate("retry")}>
-            {paused ? "Resume now" : "Re-arise"}
-          </button>
-        )}
-        {(blocked || paused) && (
-          <button type="button" className={ghostButton} onClick={() => setConfirmRestart(true)}>
-            Restart from beginning
-          </button>
-        )}
-        <button type="button" className={ghostButton} onClick={() => act.mutate("reject")}>
-          Reject
-        </button>
-        <button type="button" className={dangerButton} onClick={() => act.mutate("stop")}>
-          Stop
-        </button>
-        {pr && (
-          <a href={pr.url} target="_blank" rel="noreferrer">
-            Open PR
-          </a>
-        )}
-        {data.worktree && <a href={`opencode://open?directory=${encodeURIComponent(data.worktree)}`}>Open in OpenCode</a>}
-      </div>
-      {needsGuidance && (
+        <Collapsible title="Details">
+          <p className="m-0 max-h-80 overflow-y-auto border border-line bg-bg px-3 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere">
+            {data.prompt}
+          </p>
+        </Collapsible>
+        <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
+        <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
+        <PlanPanel data={data} />
+        <Costs data={data} />
+        <FactsPanel questId={data.id} facts={data.facts} />
+        <Collapsible title="Events">
+          <Timeline data={data} />
+        </Collapsible>
         <form
-          className="my-3.5 flex flex-col gap-2"
+          className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
           onSubmit={(ev) => {
             ev.preventDefault();
-            if (guidance.trim()) resume.mutate(guidance);
+            if (text.trim()) steer.mutate(text);
           }}
         >
-          <textarea
-            className={`${field} w-full resize-y`}
-            value={guidance}
-            onChange={(e) => setGuidance(e.target.value)}
-            placeholder="Guidance for the agent"
-            aria-label="Guidance for the agent"
-            rows={3}
+          <input
+            className={`${field} flex-1`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Steer the agent"
+            aria-label="Steer the agent"
           />
-          <button type="submit" className={primaryButton} disabled={resume.isPending}>
-            Resume
+          <button type="submit" className={primaryButton}>
+            Send
           </button>
-          {resume.error && <span className={reason}>{resume.error.message}</span>}
         </form>
-      )}
-      <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
-      <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
-      <PlanPanel data={data} />
-      <Costs data={data} />
-      <FactsPanel questId={data.id} facts={data.facts} />
-      <Collapsible title="Events">
-        <Timeline data={data} />
-      </Collapsible>
-      <form
-        className="sticky -bottom-5 -mx-5 mt-auto -mb-5 flex gap-2 border-t border-line-2 bg-bg-2 px-5 py-3"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          if (text.trim()) steer.mutate(text);
-        }}
-      >
-        <input
-          className={`${field} flex-1`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Steer the agent"
-          aria-label="Steer the agent"
-        />
-        <button type="submit" className={primaryButton}>
-          Send
-        </button>
-      </form>
-      {confirmRestart && (
-        <ConfirmDialog
-          title="Restart from the beginning?"
-          confirmLabel="Restart"
-          danger
-          disabled={restart.isPending}
-          onConfirm={() => restart.mutate()}
-          onCancel={() => setConfirmRestart(false)}
-        >
-          <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
-        </ConfirmDialog>
-      )}
+        {confirmRestart && (
+          <ConfirmDialog
+            title="Restart from the beginning?"
+            confirmLabel="Restart"
+            danger
+            disabled={restart.isPending}
+            onConfirm={() => restart.mutate()}
+            onCancel={() => setConfirmRestart(false)}
+          >
+            <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+          </ConfirmDialog>
+        )}
+      </div>
     </aside>
   );
 }

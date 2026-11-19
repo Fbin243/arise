@@ -239,3 +239,11 @@ describe("step derived status", () => {
     expect(stepFactsOf([], [])).toEqual({ approvalWait: false, stepsComplete: false, waiting: false });
   });
 });
+
+describe("titleOf", () => {
+  it("uses a short first non-empty line", async () => {
+    const { titleOf } = await import("./lifecycle.js");
+    expect(titleOf("\n  Fix login  \nmore detail")).toBe("Fix login");
+    expect(titleOf("word ".repeat(40)).length).toBeLessThanOrEqual(72);
+  });
+});

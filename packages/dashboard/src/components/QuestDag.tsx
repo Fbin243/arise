@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { QuestStep } from "../apiTypes";
 import { layoutDag, NODE_H, NODE_W, type DagEdge } from "../dag";
 import { formatDuration } from "../lanes";
+import { Zoomable } from "./Zoomable";
 import { questGraph, STEP_TONE, stepSummary, type StepTone } from "../progress";
 
 const edgeStyle: Record<DagEdge["kind"], { stroke: string; dash: string | undefined }> = {
@@ -42,8 +43,8 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
   }, [steps]);
   if (layout.nodes.length === 0) return null;
   return (
-    <div className="shrink-0 overflow-x-auto border border-line bg-bg">
-      <div className="relative min-w-full" style={{ width: layout.width, height: layout.height }}>
+    <Zoomable width={layout.width} height={layout.height} label="Quest progress graph">
+      <div className="relative" style={{ width: layout.width, height: layout.height }}>
         <svg aria-hidden="true" width={layout.width} height={layout.height} className="absolute inset-0">
           {layout.edges.map((e) => {
             const style = edgeStyle[e.kind];
@@ -86,6 +87,6 @@ export function QuestDag({ steps, now, selected, onSelect }: Props) {
           })}
         </ol>
       </div>
-    </div>
+    </Zoomable>
   );
 }

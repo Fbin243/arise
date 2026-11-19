@@ -1,3 +1,4 @@
+import { shortTitle } from "../title";
 import { useEffect, useState } from "react";
 import { prOf, type Quest } from "../api";
 import type { StepStatus } from "../apiTypes";
@@ -60,7 +61,7 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
             : "mb-1 leading-snug font-medium wrap-anywhere"
         }
       >
-        {q.title}
+        {shortTitle(q.title)}
       </div>
       {q.branch && (
         <div className="mb-2 truncate font-mono text-2xs text-dim" title={q.branch}>

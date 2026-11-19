@@ -11,13 +11,23 @@ export interface CostMeta {
   sessionId?: string;
 }
 
+const TITLE_MAX = 72;
+
+export function titleOf(prompt: string): string {
+  const line = (prompt.split("\n").find((l) => l.trim() !== "") ?? "").trim().replace(/\s+/g, " ");
+  if (line.length <= TITLE_MAX) return line;
+  const cut = line.slice(0, TITLE_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 export class Lifecycle {
   constructor(private readonly store: Store) {}
 
   createQuest(repoId: string, prompt: string, pipeline: string, facts: Record<string, unknown> = {}): string {
     const id = this.store.id();
     const now = Date.now();
-    const title = prompt.split("\n")[0] ?? "";
+    const title = titleOf(prompt);
     this.store.db
       .prepare("INSERT INTO quests(id, repo_id, title, prompt, branch, pipeline, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
       .run(id, repoId, title, prompt, `arise/${id.slice(0, 8)}`, pipeline, now, now);
