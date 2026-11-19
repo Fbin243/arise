@@ -155,3 +155,15 @@ Step timeouts, automatic retries, quota pauses, resume after a daemon restart, w
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.
+
+## Processes
+
+Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists them all.
+
+- `arise-daemon`: the daemon.
+- `arise-script:<file>`: a script run by a watcher, cron job, webhook, notifier or pipeline step.
+- `arise-tool:<command>`: a tool run from the registry.
+- `arise-mcp:<command>`: an MCP connection test.
+- `arise-tunnel`: the quick tunnel.
+
+Agent sessions are not arise processes; they live in the OpenCode service.

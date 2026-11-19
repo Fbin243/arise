@@ -1,4 +1,4 @@
-import { resolveRefs, type EnvLookup } from "@arise/adapters";
+import { procId, procName, resolveRefs, type EnvLookup } from "@arise/adapters";
 import type { Mcp } from "@arise/core";
 
 export interface ProbedTool {
@@ -61,7 +61,13 @@ function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => void): Promi
 }
 
 async function probeStdio(command: string, args: string[], env: Record<string, string>, timeoutMs: number): Promise<ProbedTool[]> {
-  const proc = Bun.spawn([command, ...args], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
+  const proc = Bun.spawn([command, ...args], {
+    argv0: procName("mcp", procId(command)),
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ...env },
+  });
   const reader = proc.stdout.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

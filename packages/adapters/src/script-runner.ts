@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/core";
+import { procId, procName } from "./proc-name.js";
 
 const DEFAULT_MAX_BYTES = 1_000_000;
 const KILL_GRACE_MS = 2000;
@@ -57,6 +58,7 @@ export function createScriptRunner(): ScriptPort {
     async run(a: ScriptRunArgs): Promise<ScriptRunResult> {
       const max = a.maxOutputBytes ?? DEFAULT_MAX_BYTES;
       const proc = Bun.spawn(commandFor(a.path, a.args), {
+        argv0: procName("script", procId(a.path)),
         cwd: a.cwd,
         env: { ...process.env, ...a.env },
         stdin: "pipe",

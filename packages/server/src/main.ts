@@ -1,5 +1,8 @@
 #!/usr/bin/env bun
+import { procName } from "@arise/adapters";
 import { startDaemon } from "./daemon.js";
+
+process.title = procName("daemon");
 
 const daemon = await startDaemon();
 const STOP_GRACE_MS = 5000;
@@ -9,7 +12,8 @@ const shutdown = (): void => {
 };
 const restart = (): void => {
   void stopped().then(() => {
-    Bun.spawn([process.argv0, ...process.argv.slice(1)], {
+    Bun.spawn([process.execPath, ...process.argv.slice(1)], {
+      argv0: procName("daemon"),
       cwd: process.cwd(),
       env: process.env,
       stdin: "ignore",

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveRefs, type EnvLookup } from "@arise/adapters";
+import { procId, procName, resolveRefs, type EnvLookup } from "@arise/adapters";
 import type { Tool } from "@arise/core";
 
 export interface ToolRun {
@@ -32,7 +32,14 @@ export async function runTool(
   let timedOut = false;
   try {
     const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...resolveRefs(t.env, lookup) };
-    const proc = Bun.spawn(argv, { cwd: dir, env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+    const proc = Bun.spawn(argv, {
+      argv0: procName("tool", procId(argv[0] ?? "")),
+      cwd: dir,
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+    });
     const timer = setTimeout(() => {
       timedOut = true;
       proc.kill();

@@ -8,3 +8,4 @@ export * from "./notifier.js";
 export * from "./accounts-opencode.js";
 export * from "./mcp-attach.js";
 export * from "./script-runner.js";
+export * from "./proc-name.js";
