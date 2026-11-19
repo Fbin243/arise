@@ -11,6 +11,7 @@ import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settingsStore";
+import { useListMemory } from "./useListMemory";
 import { go, runCommand, useShortcuts } from "./useShortcuts";
 import { CommandPalette } from "./components/CommandPalette";
 import { WhichKey } from "./components/WhichKey";
@@ -160,6 +161,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openModels = useCallback(() => setAccountsOpen(true), []);
   const hint = useShortcuts({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
+  useListMemory(route);
   const pick = (entry: PaletteEntry) => {
     if (entry.target.kind === "tab") {
       go(entry.target.tab, entry.target.id);

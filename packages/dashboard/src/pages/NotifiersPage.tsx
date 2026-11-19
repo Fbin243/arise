@@ -48,7 +48,7 @@ function Notifiers() {
         {paging.rows.map((e) => {
           const r = results.data?.[e.id];
           return (
-            <li key={e.id} data-nav-item="" className={`${surface} flex flex-col gap-2 p-4`}>
+            <li key={e.id} data-nav-item={e.id} className={`${surface} flex flex-col gap-2 p-4`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{e.id}</span>
                 <EnabledBadge enabled={e.enabled} />

@@ -2,19 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import {
   focusMain,
   focusSearch,
-  moveControl,
   enterPage,
   focusSidebar,
   historyStep,
   inSidebar,
-  moveHorizontal,
   moveVertical,
   backTarget,
   toggleSidebarFocus,
   openItem,
   pageStep,
 } from "./listNav";
-import { focusEditing, handleEditKey, installEditMode } from "./editMode";
+import { handleEditKey } from "./editMode";
 import type { PaletteCommand } from "./palette";
 import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
@@ -57,13 +55,13 @@ export function go(tab: Tab, id: string | null = null): void {
 export function focusPrompt(): void {
   const existing = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
   if (existing) {
-    focusEditing(existing);
+    existing.focus();
     return;
   }
   navigate("quests");
   window.setTimeout(() => {
     const found = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
-    if (found) focusEditing(found);
+    found?.focus();
   }, 80);
 }
 
@@ -129,24 +127,18 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
     case "list.prev":
       moveVertical(-1);
       return;
-    case "control.next":
-      moveControl(1);
-      return;
-    case "control.prev":
-      moveControl(-1);
-      return;
     case "focusSidebar":
       toggleSidebarFocus();
       return;
     case "sidebar.enter":
       if (inSidebar()) enterPage();
-      else if (!moveHorizontal("right")) openItem();
+      else openItem();
       return;
     case "hints":
       startHints();
       return;
     case "sidebar.leave":
-      if (inSidebar() || moveHorizontal("left") || otherModalOpen()) return;
+      if (inSidebar() || otherModalOpen()) return;
       if (backTarget()) return;
       if (parseHash(window.location.hash).id !== null) back();
       else focusSidebar();
@@ -220,8 +212,6 @@ function captured(target: EventTarget | null): boolean {
 const MODAL_ACTIONS: readonly ActionId[] = [
   "list.next",
   "list.prev",
-  "control.next",
-  "control.prev",
   "sidebar.enter",
   "sidebar.leave",
   "hints",
@@ -259,7 +249,6 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
       timer.current = null;
       setHint(null);
     };
-    const uninstall = installEditMode();
     const onKey = (event: KeyboardEvent) => {
       const chord = chordOf(event);
       if (consumedByField(event, chord)) return;
@@ -285,7 +274,6 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      uninstall();
       state.current = IDLE;
       clear();
     };

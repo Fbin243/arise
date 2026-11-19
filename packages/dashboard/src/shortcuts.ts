@@ -34,8 +34,6 @@ const defs = [
   { id: "search", label: "Focus search", group: "Lists", binding: "/", tab: null },
   { id: "list.next", label: "Next item", group: "Lists", binding: "j", tab: null },
   { id: "list.prev", label: "Previous item", group: "Lists", binding: "k", tab: null },
-  { id: "control.next", label: "Next control in page", group: "Lists", binding: "shift+j", tab: null },
-  { id: "control.prev", label: "Previous control in page", group: "Lists", binding: "shift+k", tab: null },
   { id: "list.open", label: "Open item", group: "Lists", binding: "o", tab: null },
   { id: "page.next", label: "Next page", group: "Lists", binding: "shift+ArrowRight", tab: null },
   { id: "page.prev", label: "Previous page", group: "Lists", binding: "shift+ArrowLeft", tab: null },

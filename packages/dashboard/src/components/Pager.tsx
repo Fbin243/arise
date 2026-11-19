@@ -4,6 +4,7 @@ import { ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
 
 const SIZE_KEY = "arise.pageSize";
+const pageMemory = new Map<string, number>();
 
 function loadSize(): number {
   try {
@@ -37,7 +38,11 @@ export interface PagerProps {
 }
 
 export function usePaging<T>(items: readonly T[], label: string, resetKey = ""): Paging<T> {
-  const [page, setPage] = useState(1);
+  const [page, setPageState] = useState(() => pageMemory.get(label) ?? 1);
+  const setPage = (next: number) => {
+    pageMemory.set(label, next);
+    setPageState(next);
+  };
   const [size, setSize] = useState(loadSize);
   const [seen, setSeen] = useState(resetKey);
   if (seen !== resetKey) {

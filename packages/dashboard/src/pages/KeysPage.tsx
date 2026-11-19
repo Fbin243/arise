@@ -102,7 +102,7 @@ export function KeysPage() {
       {keys.length > 0 && (
         <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
           {paging.rows.map((k) => (
-            <li key={k.name} data-nav-item="" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+            <li key={k.name} data-nav-item={k.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
               <span className="min-w-0 flex-1 font-mono font-semibold wrap-anywhere max-sm:basis-full">{k.name}</span>
               <span className="font-mono text-sm text-muted">{k.redacted}</span>
               <span className="w-20 text-right font-mono text-xs text-dim max-sm:ml-auto">{String(k.length)} chars</span>

@@ -96,7 +96,7 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
   return (
-    <li data-nav-item="" className={`${surface} flex flex-col gap-2 p-4`}>
+    <li data-nav-item={w.id} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{w.watcherId}</span>
         <Badge tone={statusTone[w.status] ?? "neutral"}>{w.status}</Badge>

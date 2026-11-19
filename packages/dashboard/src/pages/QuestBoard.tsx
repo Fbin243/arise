@@ -42,7 +42,7 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
   return (
     <button
       type="button"
-      data-nav-item=""
+      data-nav-item={q.id}
       className={`block w-full cursor-pointer border border-l-2 p-3 text-left transition-colors duration-150 ${edge}`}
       onClick={onOpen}
     >
