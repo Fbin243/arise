@@ -343,7 +343,7 @@ export interface QuestStep {
 }
 
 export interface QuestPause {
-  reason: "retry" | "quota";
+  reason: "retry" | "quota" | "manual";
   step: string;
   detail: string;
   until: number | null;

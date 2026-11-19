@@ -37,6 +37,20 @@ import {
   tableBox,
 } from "../ui";
 
+function PauseButton({ pending, onPause }: { pending: boolean; onPause: () => void }) {
+  return (
+    <button type="button" className={ghostButton} disabled={pending} onClick={onPause}>
+      Pause
+    </button>
+  );
+}
+
+function elapsedEnd(data: { stage: string; updatedAt: number; pause?: { reason: string; at: number } | null }, now: number): number {
+  if (data.stage === "done") return data.updatedAt;
+  if (data.pause?.reason === "manual") return data.pause.at;
+  return now;
+}
+
 export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
@@ -69,6 +83,10 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       void qc.invalidateQueries();
     },
   });
+  const pauseQuest = useMutation({
+    mutationFn: () => api.pause(id),
+    onSuccess: () => qc.invalidateQueries(),
+  });
   const resume = useMutation({
     mutationFn: (t: string) => api.resumeQuest(id, t),
     onSuccess: () => {
@@ -91,6 +109,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
   const needsGuidance = blocked && pr === null;
   const paused = data.pause !== null && data.pause !== undefined;
+  const canPause = !paused && !blocked && data.lane !== "cleared" && data.stage !== "done";
   const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
   return (
     <aside className={panelFull} aria-label="Quest" data-scroll-panel>
@@ -114,7 +133,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               session {sid}
             </span>
           ))}
-          {data.startedAt !== null && <span>{formatDuration((data.stage === "done" ? data.updatedAt : now) - data.startedAt)}</span>}
+          {data.startedAt !== null && <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>}
         </p>
         {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
         <div className={actions}>
@@ -128,6 +147,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               {paused ? "Resume now" : "Re-arise"}
             </button>
           )}
+          {canPause && <PauseButton pending={pauseQuest.isPending} onPause={() => pauseQuest.mutate()} />}
           {(blocked || paused) && (
             <button type="button" className={ghostButton} onClick={() => setConfirmRestart(true)}>
               Restart from beginning

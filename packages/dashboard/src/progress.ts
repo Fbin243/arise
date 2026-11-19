@@ -73,6 +73,7 @@ export function pauseNote(p: QuestPause, now: number, format: (ms: number) => st
     const wait = p.until === null ? "" : ` in ${format(Math.max(0, p.until - now))}`;
     return `Transient error on ${p.step}; retrying${wait}: ${p.detail}`;
   }
+  if (p.reason === "manual") return `Paused by hand${p.step === "" ? "" : ` on ${p.step}`}; the clock is stopped until you resume.`;
   const when = p.until === null ? "until you resume it" : `until ${new Date(p.until).toLocaleTimeString()}`;
   return `Paused (quota, credit or auth) on ${p.step} ${when}: ${p.detail}`;
 }

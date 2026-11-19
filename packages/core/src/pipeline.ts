@@ -7,7 +7,7 @@ import { KindRegistry } from "./engine/kind-registry.js";
 import { COUNTER_PREFIXES, type Inputs, settle } from "./engine/settle.js";
 import { type ContinueOpts, planContinue } from "./recovery/continue.js";
 import { GuardSet, guardedRun } from "./recovery/guard.js";
-import { PAUSE_KEY } from "./recovery/policy.js";
+import { PAUSE_KEY, isManualPause } from "./recovery/policy.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Ports } from "@arise/sdk";
 import { type Registries, standardLayers } from "./registry/load.js";
@@ -284,7 +284,7 @@ export class Pipeline {
 
   private stopped(ops: QuestOps): boolean {
     const q = ops.quest();
-    return Boolean(q.needs_human || q.completed || q.terminated);
+    return Boolean(q.needs_human || q.completed || q.terminated || isManualPause(this.d.store.fact(ops.questId, PAUSE_KEY)));
   }
 
   private ready(ops: QuestOps, def: PipelineDef): Step[] {

@@ -118,6 +118,35 @@ describe("step timeout", () => {
     expect(t.store.mustQuest(t.questId).needs_human_reason).toContain("stuck");
   });
 
+  it("pauses a running step by hand, freezes the clock and resumes later", async () => {
+    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: script, run: slow.sh, timeoutMin: 5 }\n" });
+    let calls = 0;
+    t.fake.ports.script.run = (a) => {
+      calls += 1;
+      if (calls > 1) return Promise.resolve({ exitCode: 0, stdout: "ok", stderr: "", timedOut: false, truncated: false });
+      return new Promise((resolve) => {
+        a.signal?.addEventListener("abort", () => resolve({ exitCode: null, stdout: "", stderr: "", timedOut: false, truncated: false }));
+      });
+    };
+    await new Promise((r) => setTimeout(r, 40));
+    t.dispatcher.controls.pause(t.questId);
+    await t.dispatcher.idle();
+    const paused = t.store.mustQuest(t.questId);
+    expect(paused.needs_human).toBe(0);
+    expect(paused.wait_since).not.toBeNull();
+    expect(t.status().job).toBe("pending");
+    expect(t.dispatcher.tick(Date.now() + 10 * 60_000)).toEqual([]);
+    const startedBefore = paused.started_at ?? 0;
+    await new Promise((r) => setTimeout(r, 30));
+    t.dispatcher.controls.unpause(t.questId);
+    await t.dispatcher.idle();
+    const done = t.store.mustQuest(t.questId);
+    expect(t.status().job).toBe("success");
+    expect(done.completed).toBe(1);
+    expect(done.wait_since).toBeNull();
+    expect(done.started_at ?? 0).toBeGreaterThan(startedBefore);
+  });
+
   it("turns a script timeout into a timeout outcome", async () => {
     const t = setup({
       pipelineYaml: "steps:\n  - { id: job, kind: script, run: slow.sh, timeoutSec: 1 }\n",

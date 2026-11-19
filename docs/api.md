@@ -64,7 +64,7 @@ Array of `QuestView`:
   "status": "cleared|terminated|needs_input|awaiting_approval|waiting|working|idle|<built-in status hint>",
   "lane": "needs_you|working|waiting|ready|cleared",
   "needsHumanReason": "string|null",
-  "pause": { "reason": "retry|quota", "step": "build", "detail": "string", "until": 0, "at": 0 },
+  "pause": { "reason": "retry|quota|manual", "step": "build", "detail": "string", "until": 0, "at": 0 },
   "progress": [{ "id": "build", "status": "pending|running|success|fail|changes|wait|halted|timeout" }],
   "facts": { "plan.state": "approval", "pr.number": 1 },
   "plan": {
@@ -135,21 +135,23 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
 
 All return `{ "ok": true }` unless noted.
 
-| Route                                    | Body                                    | Effect                                                                                                                           |
-| ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/quests/:id/approve`           | none                                    | approve plan, approval gate or merge                                                                                             |
-| `POST /api/quests/:id/reject`            | none                                    | stop as rejected                                                                                                                 |
-| `POST /api/quests/:id/answer`            | `{ "text": string }`                    | answer planning questions                                                                                                        |
-| `POST /api/quests/:id/feedback`          | `{ "text": string }`                    | ask for a plan revision                                                                                                          |
-| `POST /api/quests/:id/resume`            | `{ "text": string }`                    | resume a blocked quest with guidance                                                                                             |
-| `POST /api/quests/:id/steer`             | `{ "text": string }`                    | feedback to a waiting approval gate or plan; else nudge the resume step's bot                                                    |
-| `POST /api/quests/:id/stop`              | none                                    | terminate                                                                                                                        |
-| `POST /api/quests/:id/retry`             | `{ "fromStart"?: true }`                | continue from the failed, timed out or interrupted step; `fromStart` re-runs the whole pipeline; also resumes a paused quest now |
-| `POST /api/quests/:id/steps/:step/retry` | none                                    | reset the step and continue from it                                                                                              |
-| `POST /api/quests/:id/steps/:step/skip`  | `{ "reason"?: string }`                 | mark the step successful (`skipped: <reason>`) and continue                                                                      |
-| `POST /api/quests/:id/steps/:step/goto`  | `{ "text"?: string }`                   | reset the step and its dependents, continue from it with the text as guidance                                                    |
-| `PUT /api/quests/:id/facts`              | `{ "facts": object, "replace"?: true }` | merge facts (`null` deletes); with `replace` remove the others → `{ "ok", "changed": ["+new", "-gone", "edited"] }`              |
-| `POST /api/quests/:id/interrupt`         | `{ "reason"?: string }`                 | abort the running step (it ends as a timeout) → `{ "ok", "interrupted": boolean }`                                               |
+| Route                                    | Body                                    | Effect                                                                                                                                          |
+| ---------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/quests/:id/approve`           | none                                    | approve plan, approval gate or merge                                                                                                            |
+| `POST /api/quests/:id/reject`            | none                                    | stop as rejected                                                                                                                                |
+| `POST /api/quests/:id/answer`            | `{ "text": string }`                    | answer planning questions                                                                                                                       |
+| `POST /api/quests/:id/feedback`          | `{ "text": string }`                    | ask for a plan revision                                                                                                                         |
+| `POST /api/quests/:id/resume`            | `{ "text": string }`                    | resume a blocked quest with guidance                                                                                                            |
+| `POST /api/quests/:id/steer`             | `{ "text": string }`                    | feedback to a waiting approval gate or plan; else nudge the resume step's bot                                                                   |
+| `POST /api/quests/:id/stop`              | none                                    | terminate                                                                                                                                       |
+| `POST /api/quests/:id/retry`             | `{ "fromStart"?: true }`                | continue from the failed, timed out or interrupted step; `fromStart` re-runs the whole pipeline; also resumes a paused quest now                |
+| `POST /api/quests/:id/pause`             | `{ "reason"?: string }`                 | pause by hand: aborts the running step, freezes the quest clock (`maxMinutes` and elapsed time) and stays paused across restarts until unpaused |
+| `POST /api/quests/:id/unpause`           | `{}`                                    | resume a paused quest from the interrupted step; the paused time is not counted                                                                 |
+| `POST /api/quests/:id/steps/:step/retry` | none                                    | reset the step and continue from it                                                                                                             |
+| `POST /api/quests/:id/steps/:step/skip`  | `{ "reason"?: string }`                 | mark the step successful (`skipped: <reason>`) and continue                                                                                     |
+| `POST /api/quests/:id/steps/:step/goto`  | `{ "text"?: string }`                   | reset the step and its dependents, continue from it with the text as guidance                                                                   |
+| `PUT /api/quests/:id/facts`              | `{ "facts": object, "replace"?: true }` | merge facts (`null` deletes); with `replace` remove the others → `{ "ok", "changed": ["+new", "-gone", "edited"] }`                             |
+| `POST /api/quests/:id/interrupt`         | `{ "reason"?: string }`                 | abort the running step (it ends as a timeout) → `{ "ok", "interrupted": boolean }`                                                              |
 
 ### `GET /api/quests/:id/activity`
 

@@ -268,6 +268,12 @@ export class AriseClient {
   interrupt(id: string, reason?: string) {
     return this.call<{ interrupted: boolean }>("POST", `/quests/${id}/interrupt`, reason === undefined ? {} : { reason });
   }
+  pause(id: string, reason?: string) {
+    return this.call("POST", `/quests/${id}/pause`, reason === undefined ? {} : { reason });
+  }
+  unpause(id: string) {
+    return this.call("POST", `/quests/${id}/unpause`, {});
+  }
   doctor() {
     return this.call<DoctorReport>("GET", "/health/doctor");
   }

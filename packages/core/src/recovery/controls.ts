@@ -4,7 +4,7 @@ import type { Pipeline } from "../pipeline.js";
 import type { Step } from "../registry/schemas.js";
 import type { Store } from "../store.js";
 import type { ContinueOpts } from "./continue.js";
-import { PAUSE_KEY } from "./policy.js";
+import { PAUSE_KEY, type PauseInfo, parsePause } from "./policy.js";
 import { COUNTER_PREFIXES } from "../engine/settle.js";
 
 export interface ControlDeps {
@@ -88,6 +88,34 @@ export class QuestControls {
     }
     if (changed.length > 0) life.event(questId, "facts_edit", changed.join(", "));
     return changed;
+  }
+
+  pause(questId: string, note = "paused by hand"): void {
+    const { store, life, pipeline } = this.d;
+    const q = store.mustQuest(questId);
+    if (q.terminated || q.completed) throw new Error("quest is already finished");
+    if (q.needs_human) throw new Error("quest is blocked; retry it instead");
+    const before = parsePause(store.fact(questId, PAUSE_KEY));
+    if (before?.reason === "manual") return;
+    const running = store.steps(questId).find((s) => s.status === "running");
+    const pause: PauseInfo = {
+      reason: "manual",
+      step: running?.step_id ?? before?.step ?? "",
+      detail: note,
+      until: null,
+      at: Date.now(),
+    };
+    store.setFact(questId, PAUSE_KEY, pause);
+    if (q.wait_since === null) life.pauseClock(questId);
+    life.event(questId, "paused", note);
+    pipeline.interrupt(questId, note);
+  }
+
+  unpause(questId: string): void {
+    const q = this.d.store.mustQuest(questId);
+    if (q.terminated || q.completed) throw new Error("quest is already finished");
+    if (parsePause(this.d.store.fact(questId, PAUSE_KEY)) === undefined) throw new Error("quest is not paused");
+    this.d.resume(questId, {});
   }
 
   interrupt(questId: string, reason = "interrupted by hand"): boolean {

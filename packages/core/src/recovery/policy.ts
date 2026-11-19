@@ -34,7 +34,7 @@ export function stepTimeouts(step: Step, config: AriseConfig): StepTimeouts {
 export const PAUSE_KEY = "pause";
 
 export interface PauseInfo {
-  reason: "retry" | "quota";
+  reason: "retry" | "quota" | "manual";
   step: string;
   detail: string;
   until: number | null;
@@ -44,7 +44,7 @@ export interface PauseInfo {
 export function parsePause(v: unknown): PauseInfo | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const r = v as Record<string, unknown>;
-  if (r.reason !== "retry" && r.reason !== "quota") return undefined;
+  if (r.reason !== "retry" && r.reason !== "quota" && r.reason !== "manual") return undefined;
   return {
     reason: r.reason,
     step: typeof r.step === "string" ? r.step : "",
@@ -52,4 +52,8 @@ export function parsePause(v: unknown): PauseInfo | undefined {
     until: typeof r.until === "number" ? r.until : null,
     at: typeof r.at === "number" ? r.at : 0,
   };
+}
+
+export function isManualPause(v: unknown): boolean {
+  return parsePause(v)?.reason === "manual";
 }

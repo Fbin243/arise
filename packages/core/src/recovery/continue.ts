@@ -53,8 +53,9 @@ function gotoTarget(d: EngineDeps, questId: string, def: PipelineDef, opts: Cont
 function endPause(d: EngineDeps, questId: string, pause: PauseInfo | undefined): void {
   if (pause === undefined) return;
   d.store.removeFact(questId, PAUSE_KEY);
-  if (pause.reason === "quota") d.life.resumeClock(questId);
-  d.life.event(questId, "resumed", pause.reason === "quota" ? "quota pause ended" : "retry backoff elapsed");
+  if (pause.reason !== "retry") d.life.resumeClock(questId);
+  const ended = { quota: "quota pause ended", manual: "resumed by hand", retry: "retry backoff elapsed" };
+  d.life.event(questId, "resumed", ended[pause.reason]);
 }
 
 export function planContinue(d: EngineDeps, ops: QuestOps, def: PipelineDef, opts: ContinueOpts = {}): ContinuePlan {

@@ -11,7 +11,7 @@ export interface QuestFacts {
   waiting?: boolean;
   activity: Activity;
   hint?: StatusHint;
-  pause?: "retry" | "quota";
+  pause?: "retry" | "quota" | "manual";
 }
 
 export type DisplayStatus = string;

@@ -1,5 +1,5 @@
 import type { StepInput, StepOutcome } from "@arise/sdk";
-import { type PauseInfo, PAUSE_KEY, backoffMs, retryPolicy } from "../recovery/policy.js";
+import { type PauseInfo, PAUSE_KEY, backoffMs, isManualPause, retryPolicy } from "../recovery/policy.js";
 import type { PipelineDef, Step } from "../registry/schemas.js";
 import type { EngineDeps, QuestOps } from "./context.js";
 import { dependentsOf } from "./graph.js";
@@ -89,6 +89,11 @@ export async function settle(
   const { store, life } = d;
   const id = ops.questId;
   const detail = out.detail.slice(0, 4000);
+  if (out.kind === "timeout" && isManualPause(store.fact(id, PAUSE_KEY))) {
+    d.polls.drop(id, step.id);
+    store.setStep(id, step.id, "pending", "paused by hand");
+    return false;
+  }
   switch (out.kind) {
     case "success":
       store.setStep(id, step.id, "success", detail);

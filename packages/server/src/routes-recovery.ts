@@ -46,6 +46,15 @@ export function mountRecovery(api: Hono, d: RecoveryDeps): void {
     const changed = engine.controls(c.req.param("id")).editFacts(c.req.param("id"), facts as Record<string, unknown>, b.replace === true);
     return c.json({ ok: true, changed });
   });
+  api.post("/quests/:id/pause", async (c) => {
+    const note = text(await body(c), "reason");
+    engine.controls(c.req.param("id")).pause(c.req.param("id"), note === "" ? undefined : note);
+    return c.json({ ok: true });
+  });
+  api.post("/quests/:id/unpause", (c) => {
+    engine.controls(c.req.param("id")).unpause(c.req.param("id"));
+    return c.json({ ok: true });
+  });
   api.post("/quests/:id/interrupt", async (c) => {
     const reason = text(await body(c), "reason");
     const hit = engine.controls(c.req.param("id")).interrupt(c.req.param("id"), reason === "" ? undefined : reason);

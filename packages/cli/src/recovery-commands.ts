@@ -107,6 +107,22 @@ export function recoveryCommands(client: AriseClient, resolve: Resolve) {
         console.log(r.interrupted ? "interrupted" : "nothing was running");
       },
     }),
+    pause: defineCommand({
+      meta: { name: "pause", description: "Pause a quest: abort the running step and freeze its clock until you resume it" },
+      args: { ...questArg, reason: { type: "string", description: "recorded as the pause note" } },
+      async run({ args }) {
+        await client.pause(await resolve(String(args.id)), typeof args.reason === "string" ? args.reason : undefined);
+        console.log("paused");
+      },
+    }),
+    unpause: defineCommand({
+      meta: { name: "unpause", description: "Resume a paused quest from where it stopped" },
+      args: questArg,
+      async run({ args }) {
+        await client.unpause(await resolve(String(args.id)));
+        console.log("ok");
+      },
+    }),
     step: stepCommand(client, resolve),
     facts: factsCommand(client, resolve),
   };

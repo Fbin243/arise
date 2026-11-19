@@ -100,3 +100,7 @@ recovery:
 Step fields: `timeoutMin`, `idleMin`, `maxWaitMin`, `remindMin`, `retry: { max, backoffSec }`, `on.timeout`. Bot field: `fallbackModels`.
 
 Internal facts you may see on a quest: `pause` (`{ reason: retry|quota, step, detail, until, at }`), `retry.<step>`, `resume.<step>`, `quota.<step>`, `loops.<step>.timeout`, `remind.*`, `alert.stuck.*`.
+
+## Manual pause
+
+`arise pause <id>` (dashboard **Pause**, `POST /api/quests/:id/pause`) aborts the running step, records a `manual` pause and stops the quest clock, so the paused time never counts toward `maxMinutes`. Nothing restarts it, not the cooldown tick, the watchdog or a daemon restart. `arise unpause <id>` resumes from the interrupted step.
