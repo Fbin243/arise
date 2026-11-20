@@ -1,5 +1,5 @@
 import type { ThemeId } from "../../settings";
-import { updateSettings, useSettings } from "../../settingsStore";
+import { updateSettings, useSettings } from "../../settings-store";
 import { THEMES, themeInfo, type ThemeInfo } from "../../themes";
 import { ghostButton } from "../../ui";
 import { Row, Section } from "./controls";

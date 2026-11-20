@@ -9,7 +9,6 @@
     "@arise/sdk": "workspace:*",
     "croner": "^9.0.0",
     "kysely": "^0.29.9",
-    "minimatch": "^10.0.1",
     "yaml": "^2.6.0",
     "zod": "^3.25.0"
   },

@@ -11,9 +11,12 @@
       "preset": "recommended",
       "complexity": {
         "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 25 } },
-        "useLiteralKeys": "off"
+        "useLiteralKeys": "off",
+        "noUselessCatch": "error",
+        "noUselessReturn": "error",
+        "noUselessUndefined": "error"
       },
-      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error" },
+      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error", "noUnusedFunctionParameters": "error" },
       "style": {
         "noNonNullAssertion": "error",
         "noDefaultExport": "error",
@@ -24,7 +27,10 @@
         "useTemplate": "error",
         "useImportType": { "level": "error", "options": { "style": "auto" } },
         "useConsistentTypeDefinitions": { "level": "error", "options": { "style": "interface" } },
-        "useBlockStatements": "off"
+        "useBlockStatements": "off",
+        "noUselessElse": "error",
+        "useThrowOnlyError": "error",
+        "useFilenamingConvention": { "level": "error", "options": { "strictCase": false, "filenameCases": ["kebab-case"] } }
       },
       "suspicious": {
         "noExplicitAny": "error",
@@ -32,11 +38,18 @@
         "noDebugger": "error",
         "noDoubleEquals": "error",
         "noTemplateCurlyInString": "error",
-        "useIterableCallbackReturn": "off"
+        "useIterableCallbackReturn": "off",
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noShadow": "error",
+        "noEvolvingTypes": "error",
+        "noImportCycles": "error",
+        "useErrorMessage": "error"
       },
       "nursery": {
         "noFloatingPromises": "error",
-        "noMisusedPromises": "error"
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
       }
     }
   },

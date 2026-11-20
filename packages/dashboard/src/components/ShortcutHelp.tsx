@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSettings } from "../settingsStore";
+import { useSettings } from "../settings-store";
 import { ACTION_GROUPS, ACTIONS, effectiveBindings } from "../shortcuts";
 import { navigate } from "../router";
 import { button, field } from "../ui";

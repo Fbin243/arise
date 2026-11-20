@@ -1,0 +1,22 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "extends": ["./biome.json"],
+  "linter": {
+    "rules": {
+      "performance": { "noReExportAll": "warn", "noBarrelFile": "warn" },
+      "style": { "noExportedImports": "warn", "noProcessEnv": "warn" },
+      "suspicious": { "useAwait": "warn" },
+      "complexity": {
+        "useMaxParams": { "level": "warn", "options": { "max": 4 } },
+        "noExcessiveLinesPerFunction": { "level": "warn", "options": { "maxLines": 80 } },
+        "noExcessiveCognitiveComplexity": { "level": "warn", "options": { "maxAllowedComplexity": 15 } }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/sdk/src/index.ts"],
+      "linter": { "rules": { "performance": { "noReExportAll": "off", "noBarrelFile": "off" } } }
+    }
+  ]
+}

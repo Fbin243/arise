@@ -1,7 +1,7 @@
 import { shortTitle } from "../title";
 import { useEffect, useState } from "react";
 import { prOf, type Quest } from "../api";
-import type { StepStatus } from "../apiTypes";
+import type { StepStatus } from "../api-types";
 import { progressStates, type StepTone } from "../progress";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
 import { cardEdge, chip, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";

@@ -12,7 +12,7 @@ export interface ExtRouteDeps {
   engine: Engine;
   integrations: IntegrationHost | undefined;
   publicUrl: () => string | undefined;
-  onChange?: () => void;
+  onChange?: (() => void) | undefined;
 }
 
 function hostOf(d: ExtRouteDeps): IntegrationHost {
@@ -171,7 +171,7 @@ function verifyLabel(w: Webhook): string | null {
 
 function webhookViews(d: ExtRouteDeps) {
   const base = d.publicUrl();
-  const out = [];
+  const out: Record<string, unknown>[] = [];
   const entries = [
     ...[...d.engine.baseRegistries.webhooks.values()].map((e) => ({
       e,

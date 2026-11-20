@@ -34,7 +34,7 @@ import { Watchdog } from "./watchdog.js";
 export interface DaemonHandle {
   engine: Engine;
   port: number;
-  tunnelUrl?: string;
+  tunnelUrl?: string | undefined;
   stop(): Promise<void>;
 }
 

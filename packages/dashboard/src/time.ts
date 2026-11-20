@@ -1,5 +1,5 @@
 import type { TimeFormat } from "./settings";
-import { getSettings } from "./settingsStore";
+import { getSettings } from "./settings-store";
 
 export function timeOptions(format: TimeFormat): Intl.DateTimeFormatOptions {
   if (format === "12h") return { hour12: true };

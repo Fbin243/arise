@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { findStep } from "../yamlSteps";
+import { findStep } from "../yaml-steps";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { EntryDetail, RegistryKind, Scope } from "../apiTypes";
+import type { EntryDetail, RegistryKind, Scope } from "../api-types";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { useScope } from "../scope";

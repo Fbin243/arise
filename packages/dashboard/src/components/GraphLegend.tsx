@@ -1,5 +1,5 @@
 import type { StepTone } from "../progress";
-import { type EdgeKind, edgeColor, edgeDash, edgeLabel, TONES, toneLabel, toneSwatch } from "../graphStyle";
+import { type EdgeKind, edgeColor, edgeDash, edgeLabel, TONES, toneLabel, toneSwatch } from "../graph-style";
 
 interface Props {
   edges: EdgeKind[];

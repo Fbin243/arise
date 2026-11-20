@@ -250,7 +250,7 @@ export class QuestOps {
     else if (write) life.setSession(this.questId, res.sessionId);
     life.recordCost(this.questId, bot.id, res.costUsd, res.tokens, {
       model: res.model ?? used,
-      step: opts.step?.id,
+      ...(opts.step === undefined ? {} : { step: opts.step.id }),
       sessionId: res.sessionId,
     });
     life.event(this.questId, `agent:${bot.id}`, res.text);
@@ -273,7 +273,7 @@ export class QuestOps {
           agent: bot.id,
           model,
           prompt: job.prompt,
-          sessionId: job.sessionId,
+          ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
           ...(job.step === undefined ? {} : { step: job.step }),
           binding: job.binding,
           onSession: (id) => run.sessions.add(id),

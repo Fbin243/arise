@@ -65,7 +65,7 @@ export async function getRegistry(c: RegistryClient, kind: string, id: string, r
 
 export async function saveRegistry(
   c: RegistryClient,
-  a: { kind: string; id: string; raw: string; system?: string; scope?: string; repo?: string },
+  a: { kind: string; id: string; raw: string; system?: string | undefined; scope?: string | undefined; repo?: string | undefined },
 ): Promise<string> {
   const body = a.system === undefined ? { raw: a.raw } : { raw: a.raw, system: a.system };
   const r = (await c.call("PUT", `/${a.kind}/${encodeURIComponent(a.id)}${query(a.scope ?? "user", a.repo)}`, body)) as { paths: string[] };

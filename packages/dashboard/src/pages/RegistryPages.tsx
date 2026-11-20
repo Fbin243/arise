@@ -6,7 +6,7 @@ import { asString } from "../json";
 import { BotTestPanel, McpTestPanel, SkillTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
 import { PipelineGraph, RunPipeline } from "./PipelinePanels";
-import { botsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registryConfigs";
+import { botsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
 import type { RegistryConfig } from "../components/RegistryPage";
 
 const rankFacet: Facet = {

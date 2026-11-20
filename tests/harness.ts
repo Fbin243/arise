@@ -99,5 +99,3 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   const status = (id: string) => Object.fromEntries(engine.store.steps.list(id).map((s) => [s.step_id, s.status]));
   return { dir, home, repo, engine, rt, fake, gh, integrations, settle, pollNow, questId, status, sleep };
 }
-
-export type Harness = Awaited<ReturnType<typeof makeHarness>>;

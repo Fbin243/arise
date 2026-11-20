@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { WatcherDefView } from "../apiTypes";
+import type { WatcherDefView } from "../api-types";
 import { asRecord, asString, isRecord } from "../json";
 import { button, field, fieldLabel, ghostButton } from "../ui";
 import { useToast } from "./Toast";

@@ -15,7 +15,7 @@ import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
-import { useLockPageScroll } from "../useLockPageScroll";
+import { useLockPageScroll } from "../use-lock-page-scroll";
 import {
   actions,
   button,

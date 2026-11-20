@@ -1,0 +1,10 @@
+{
+  "adapters": 66,
+  "builtins": 68.7,
+  "cli": 43.9,
+  "core": 97.7,
+  "dashboard": 57.4,
+  "mcp": 82.8,
+  "sdk": 87.5,
+  "server": 76.4
+}

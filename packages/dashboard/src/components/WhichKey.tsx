@@ -1,4 +1,4 @@
-import type { Hint } from "../useShortcuts";
+import type { Hint } from "../use-shortcuts";
 import { KeyCombo } from "./Kbd";
 
 export function WhichKey({ hint }: { hint: Hint[] }) {

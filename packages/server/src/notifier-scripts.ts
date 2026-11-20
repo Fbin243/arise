@@ -1,12 +1,6 @@
 import { type Entry, type NotifierPort, type NotifyEvent, type Notifier, runScript, scriptDirs } from "@arise/core";
 import type { Engine } from "./engine.js";
 
-export interface NotifierResult {
-  at: number;
-  ok: boolean;
-  detail: string;
-}
-
 export interface NotifierEntry {
   entry: Entry<Notifier>;
   repoId: string | null;

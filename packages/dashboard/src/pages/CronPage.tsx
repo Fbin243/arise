@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { CronRun, CronView } from "../apiTypes";
+import type { CronRun, CronView } from "../api-types";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { useToast } from "../components/Toast";
@@ -18,7 +18,7 @@ import { button, ghostButton, num, primaryButton, surface, table, tableBox, td, 
 import { CronTestPanel } from "../components/TestPanels";
 import { OrphanInstances, TemplateInstances } from "../components/WatchInstances";
 import { WatchStartForm } from "../components/WatchStartForm";
-import { cronConfig } from "./registryConfigs";
+import { cronConfig } from "./registry-configs";
 
 const config = { ...cronConfig, below: (e: Parameters<typeof CronTestPanel>[0]["entry"]) => <CronTestPanel entry={e} /> };
 

@@ -30,7 +30,7 @@ export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 const MAX_TEXT = 3500;
 const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept", "retry"];
 
-export { parseTelegramCommand, type TelegramCommand } from "./commands.js";
+export { parseTelegramCommand } from "./commands.js";
 
 export interface TelegramNotifier extends NotifierPort {
   progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void>;

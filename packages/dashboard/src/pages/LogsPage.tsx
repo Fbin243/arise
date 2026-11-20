@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { LogEntry, LogLevel } from "../apiTypes";
+import type { LogEntry, LogLevel } from "../api-types";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageTitle, Segmented } from "../components/Page";

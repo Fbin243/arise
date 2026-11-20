@@ -15,12 +15,12 @@ import {
   openItem,
   togglePreview,
   pageStep,
-} from "./listNav";
-import { handleEditKey } from "./editMode";
+} from "./list-nav";
+import { handleEditKey } from "./edit-mode";
 import type { PaletteCommand } from "./palette";
 import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
-import { useSettings, getSettings, updateSettings } from "./settingsStore";
+import { useSettings, getSettings, updateSettings } from "./settings-store";
 import {
   actionOf,
   advance,
@@ -270,7 +270,7 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
   const { shortcutsEnabled, shortcuts } = settings;
   const { onHelp, onCloseHelp, onPalette, onModels } = handlers;
   useEffect(() => {
-    if (!shortcutsEnabled) return undefined;
+    if (!shortcutsEnabled) return;
     const bindings = effectiveBindings(shortcuts);
     const clear = () => {
       if (timer.current !== null) window.clearTimeout(timer.current);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findStep } from "./yamlSteps";
+import { findStep } from "./yaml-steps";
 
 const raw = `description: x
 steps:

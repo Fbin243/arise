@@ -1,3 +1,4 @@
+import type { StatusHint } from "@arise/sdk";
 import { parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
 import type { StepFacts } from "./step-facts.js";
@@ -162,6 +163,11 @@ export class Lifecycle {
   }
 }
 
+function hintFacts(hint: unknown): { hint?: StatusHint } {
+  const parsed = parseHint(hint);
+  return parsed === undefined ? {} : { hint: parsed };
+}
+
 export function factsOf(q: QuestRow, hint: unknown, steps?: StepFacts, pause?: unknown): QuestFacts {
   const paused = parsePause(pause);
   return {
@@ -171,7 +177,7 @@ export function factsOf(q: QuestRow, hint: unknown, steps?: StepFacts, pause?: u
     completed: Boolean(q.completed),
     needsHuman: Boolean(q.needs_human),
     activity: q.activity as Activity,
-    hint: parseHint(hint),
+    ...hintFacts(hint),
   };
 }
 

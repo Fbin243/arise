@@ -2,7 +2,7 @@ import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useS
 import { type DagEdge, type DagLayout, type DagNode, NODE_H, NODE_W } from "../dag";
 import { fitView, pathOf, revealView, ZOOM_STEP, zoomAt, type View } from "../zoom";
 import { button } from "../ui";
-import { edgeColor, edgeDash } from "../graphStyle";
+import { edgeColor, edgeDash } from "../graph-style";
 
 const KINDS: DagEdge["kind"][] = ["needs", "fail", "changes", "timeout"];
 
@@ -35,20 +35,20 @@ export function GraphView({ layout, label, render }: Props) {
   const [panning, setPanning] = useState(false);
   const height = Math.min(Math.max(layout.height + 32, 240), 900);
 
-  const fit = useCallback(() => {
+  const fitToBox = useCallback(() => {
     const el = box.current;
     if (el === null) return;
     setView(fitView(layout.width, layout.height, el.clientWidth, el.clientHeight));
   }, [layout]);
 
   useEffect(() => {
-    fit();
+    fitToBox();
     const el = box.current;
     if (el === null) return;
-    const watch = new ResizeObserver(fit);
+    const watch = new ResizeObserver(fitToBox);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [fit]);
+  }, [fitToBox]);
 
   useEffect(() => {
     const el = box.current;
@@ -196,7 +196,7 @@ export function GraphView({ layout, label, render }: Props) {
         <button type="button" aria-label="Zoom in" className={button} onClick={() => zoomBy(ZOOM_STEP)}>
           +
         </button>
-        <button type="button" className={button} onClick={fit}>
+        <button type="button" className={button} onClick={fitToBox}>
           Fit
         </button>
         <button

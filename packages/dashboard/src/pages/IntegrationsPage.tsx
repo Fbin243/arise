@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { IntegrationView } from "../apiTypes";
+import type { IntegrationView } from "../api-types";
 import { Badge, type BadgeTone } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { PageTitle } from "../components/Page";

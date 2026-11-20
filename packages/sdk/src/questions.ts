@@ -59,7 +59,7 @@ export function expandAnswers(questions: Question[], input: string): string {
     .filter((x) => x !== "");
   const matches = segments.map((x) => ANSWER_SEGMENT.exec(x));
   if (questions.length === 0 || segments.length === 0 || matches.some((m) => m === null)) return input;
-  const chosen = new Map<number, { option?: string; custom?: string }>();
+  const chosen = new Map<number, { option: string | undefined; custom: string | undefined }>();
   for (const m of matches) {
     if (m === null) continue;
     chosen.set(Number(m[1]), { option: m[3], custom: m[2] });

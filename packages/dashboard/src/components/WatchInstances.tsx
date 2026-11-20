@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { WatchInstanceView, WatchRun } from "../apiTypes";
+import type { WatchInstanceView, WatchRun } from "../api-types";
 import { Badge, type BadgeTone } from "./Badge";
 import { ErrorState, Skeleton } from "./EmptyState";
 import { Pager, usePaging } from "./Pager";
 import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
-import { healthLook } from "../watchHealth";
+import { healthLook } from "../watch-health";
 import { formatSchedule } from "../time";
 import { button, dangerButton, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
 

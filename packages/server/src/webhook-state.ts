@@ -10,7 +10,7 @@ interface Pending {
 
 export interface CoalesceOptions {
   windowSec: number;
-  maxWaitSec?: number;
+  maxWaitSec?: number | undefined;
 }
 
 const DEFAULT_MAX_WAIT_FACTOR = 10;

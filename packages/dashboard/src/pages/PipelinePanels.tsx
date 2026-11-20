@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { EntryDetail, PipelineTest } from "../apiTypes";
+import type { EntryDetail, PipelineTest } from "../api-types";
 import { DagView } from "../components/DagView";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Panel } from "../components/TestPanels";
 import { useToast } from "../components/Toast";
 import { navigate } from "../router";
 import { useScope } from "../scope";
-import { findStep } from "../yamlSteps";
+import { findStep } from "../yaml-steps";
 import { field, primaryButton } from "../ui";
 
 export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onReveal: (id: string) => void }) {

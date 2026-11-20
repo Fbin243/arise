@@ -1,4 +1,4 @@
-import { updateSettings } from "./settingsStore";
+import { updateSettings } from "./settings-store";
 
 const PREVIEW_KEY = "arise.preview";
 
@@ -13,9 +13,7 @@ export function previewing(): boolean {
 export function togglePreview(): void {
   try {
     window.localStorage.setItem(PREVIEW_KEY, previewing() ? "off" : "on");
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 const ITEM = "[data-nav-item]";

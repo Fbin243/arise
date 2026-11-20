@@ -8,6 +8,7 @@
     "strict": true,
     "noEmit": true,
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "noImplicitReturns": true,

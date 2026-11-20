@@ -18,7 +18,10 @@ export function parseTime(v: string | undefined, fallback: number): number {
   return d;
 }
 
-export function analytics(engine: Engine, q: { from?: string; to?: string; groupBy?: string; repo?: string }) {
+export function analytics(
+  engine: Engine,
+  q: { from?: string | undefined; to?: string | undefined; groupBy?: string | undefined; repo?: string | undefined },
+) {
   const to = parseTime(q.to, Date.now());
   const from = parseTime(q.from, to - 30 * 86400000);
   const groupBy = q.groupBy ?? "day";
@@ -35,7 +38,10 @@ export function analytics(engine: Engine, q: { from?: string; to?: string; group
 
 type SessionRow = CostSessionRow;
 
-export function sessions(engine: Engine, q: { q?: string; questId?: string; repo?: string; limit?: string }): SessionRow[] {
+export function sessions(
+  engine: Engine,
+  q: { q?: string | undefined; questId?: string | undefined; repo?: string | undefined; limit?: string | undefined },
+): SessionRow[] {
   const limit = Math.min(Math.max(Number(q.limit ?? 200) || 200, 1), 1000);
   const repo = q.repo === undefined || q.repo === "" ? null : engine.repoByRef(q.repo).id;
   const questId = q.questId === undefined || q.questId === "" ? null : q.questId;

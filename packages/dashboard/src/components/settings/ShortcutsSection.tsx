@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { actionOf, ACTION_GROUPS, ACTIONS, conflictOf, effectiveBindings, type ShortcutAction } from "../../shortcuts";
 import { overriddenCount } from "../../settings";
-import { setShortcut, updateSettings, useSettings } from "../../settingsStore";
+import { setShortcut, updateSettings, useSettings } from "../../settings-store";
 import { ghostButton } from "../../ui";
 import { Row, Section, Toggle } from "./controls";
 import { ShortcutRecorder } from "./ShortcutRecorder";

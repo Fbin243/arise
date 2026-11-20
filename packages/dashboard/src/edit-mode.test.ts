@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { leavesField } from "./editMode";
+import { leavesField } from "./edit-mode";
 
 describe("leavesField", () => {
   test("Ctrl+C leaves a field without selection", () => {

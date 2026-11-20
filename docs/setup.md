@@ -10,7 +10,7 @@ bun run build
 cd packages/cli && bun link
 ```
 
-Packages run from `src`; only the dashboard is built. `bun install` also installs the git pre-commit hook (`simple-git-hooks`).
+Packages run from `src`; only the dashboard is built. `bun install` also installs the git hooks (`simple-git-hooks`): pre-commit (denylist, lint, format, typecheck) and commit-msg (Conventional Commits; it warns when a `fix:` commit stages no `*.test.ts`). Run `bunx simple-git-hooks` to reinstall them after changing the hook config in `package.json`.
 
 ## Run
 
@@ -84,6 +84,15 @@ Every subfolder that contains `SKILL.md` is copied recursively. References to th
 - `arise inventory` becomes `arise skills`; `--shadow <name>` flags are removed
 
 Lines that still call dropped commands (`arise chronicle`, `arise watch`, …) are listed under `review` and left unchanged. Existing skills are skipped unless `--force` is given; `--dest <dir>` picks another destination.
+
+## Quality gate
+
+`bun run check` runs lint, format, typecheck, the ratchet, knip, the SDK API snapshot, tests with coverage, diff coverage and the dashboard build.
+
+- Ratchet: `scripts/quality-baseline.json` holds per-package violation counts and the phase at which each metric must reach 0; `scripts/phase.json` is the current phase. A count that goes up fails with `file:line`; a count that goes down prints a hint to run `bun run quality:update`, which rewrites the baselines (the check never lowers them itself). Metrics: git symbols, `as unknown as`, `.catch(() => undefined)`, file length, core and sdk files without a sibling test (`scripts/test-exempt.json` lists exemptions), the Biome rules in `biome.ratchet.json`, and `noPropertyAccessFromIndexSignature` (counted from a separate `tsc` run per project).
+- Coverage: `scripts/coverage-baseline.json` holds the line coverage per package; the floor is the baseline, never below the threshold for packages that reach it (core 80, sdk 90, others 60). `bun run coverage:diff` requires 90% line coverage on changed core and sdk lines and 70% elsewhere, measured against `git merge-base HEAD main`; it is skipped when there is no `main` ref.
+- `bun run audit` (CI only) runs `bun audit` for high severity runtime advisories.
+- `bun run mutation` runs StrykerJS with the command runner (`bun test`) on `packages/core/src/recovery/classify.ts` and `policy.ts`; it takes about a minute, reports a mutation score and is not part of `check`.
 
 ## Denylist
 

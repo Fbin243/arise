@@ -6,10 +6,10 @@ import { FieldInput } from "../components/FieldInput";
 import { PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { getPath, setPath, unsetPath, type Json } from "../json";
-import { groupFields, schemaFields } from "../schemaForm";
+import { groupFields, schemaFields } from "../schema-form";
 import { useScope } from "../scope";
 import { label, meta, primaryButton, surface } from "../ui";
-import type { ConfigView } from "../apiTypes";
+import type { ConfigView } from "../api-types";
 import type { FieldSpec } from "../fields";
 
 function Form({ view, fields }: { view: ConfigView; fields: FieldSpec[] }) {

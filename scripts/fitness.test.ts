@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { gitSymbols, metrics } from "./fitness.js";
+import { gitSymbols, nonBlankLines, pkgOf, textMetrics } from "./fitness.js";
 
 const src = (file: string, text: string) => ({ file, src: text });
+const exempt = { basenames: ["index.ts"], files: [] };
 
 describe("fitness metrics", () => {
   it("counts git identifiers and ignores array pushes", () => {
@@ -14,16 +15,42 @@ describe("fitness metrics", () => {
     expect(Object.fromEntries(counts)).toEqual({ push: 1, commitAll: 1, diff: 1, rebase: 1, branch: 1, worktree: 1 });
   });
 
-  it("counts casts, swallowed rejections and prepares outside the store", () => {
-    const found = metrics([
-      src("packages/core/src/store/db.ts", "db.prepare(a); x as never;"),
-      src("packages/core/src/lifecycle.ts", "db.prepare(a); y as never; z as unknown as T; p.catch(() => undefined);"),
-      src("packages/core/src/lifecycle.test.ts", "db.prepare(a); y as never;"),
+  it("locates casts, swallowed rejections and prepares outside the store", () => {
+    const found = textMetrics(
+      [
+        src("packages/core/src/store/db.ts", "db.prepare(a); x as never;"),
+        src("packages/core/src/lifecycle.ts", "db.prepare(a);\ny as never;\nz as unknown as T;\np.catch(() => undefined);"),
+        src("packages/core/src/lifecycle.test.ts", "db.prepare(a); y as never;"),
+      ],
+      exempt,
+    );
+    expect(found["as-never"]?.map((v) => `${v.file}:${v.line}`)).toEqual([
+      "packages/core/src/store/db.ts:1",
+      "packages/core/src/lifecycle.ts:2",
     ]);
-    const byName = Object.fromEntries(found.map((m) => [m.name, m.total]));
-    expect(byName["`as never` casts"]).toBe(2);
-    expect(byName["`as unknown as` casts"]).toBe(1);
-    expect(byName["`.catch(() => undefined)`"]).toBe(1);
-    expect(byName["db.prepare outside store"]).toBe(1);
+    expect(found["as-unknown-as"]).toEqual([{ pkg: "core", file: "packages/core/src/lifecycle.ts", line: 3 }]);
+    expect(found["catch-undefined"]?.length).toBe(1);
+    expect(found["db-prepare-outside-store"]?.length).toBe(1);
+  });
+
+  it("reports oversized core files and sources without a test", () => {
+    const big = Array.from({ length: 251 }, (_, i) => `const a${i} = ${i};`).join("\n");
+    const found = textMetrics(
+      [
+        src("packages/core/src/big.ts", big),
+        src("packages/core/src/ok.ts", "x"),
+        src("packages/core/src/ok.test.ts", "y"),
+        src("packages/cli/src/big.ts", big),
+      ],
+      exempt,
+    );
+    expect(found["file-lines"]).toEqual([{ pkg: "core", file: "packages/core/src/big.ts", line: 1 }]);
+    expect(found["missing-test"]?.map((v) => v.file)).toEqual(["packages/core/src/big.ts"]);
+  });
+
+  it("derives packages and non blank lines", () => {
+    expect(pkgOf("packages/sdk/src/a.ts")).toBe("sdk");
+    expect(pkgOf("tests/harness.ts")).toBe("tests");
+    expect(nonBlankLines("a\n\n  \nb\n")).toBe(2);
   });
 });

@@ -28,12 +28,13 @@ class Mutex {
 export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string> } = {}): ShellPort {
   const serial = new Mutex();
   const timeout = opts.timeoutMs ?? 15 * 60_000;
+  const envOptions = opts.env === undefined ? {} : { env: opts.env, extendEnv: false };
   return {
     async run(dir, commands) {
       const results: { name: string; ok: boolean }[] = [];
       const failures: string[] = [];
       for (const c of commands) {
-        const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, env: opts.env, extendEnv: !opts.env });
+        const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, ...envOptions });
         const r = await (c.serial ? serial.run(exec) : exec());
         const ok = r.exitCode === 0;
         results.push({ name: c.name, ok });

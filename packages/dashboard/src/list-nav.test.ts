@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { stepNav } from "./listNav";
+import { stepNav } from "./list-nav";
 
 describe("stepNav", () => {
   test("empty list has no target", () => {

@@ -1,5 +1,5 @@
 import { asRecord, asString, asStrings } from "./json";
-import type * as T from "./apiTypes";
+import type * as T from "./api-types";
 
 export interface PlanView {
   state: string;

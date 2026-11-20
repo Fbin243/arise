@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Source } from "../apiTypes";
+import type { Source } from "../api-types";
 import { rankOf, type Rank } from "../rank";
 
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "bad" | "info";

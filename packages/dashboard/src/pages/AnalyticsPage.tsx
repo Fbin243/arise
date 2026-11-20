@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AnalyticsRow, GroupBy } from "../apiTypes";
+import type { AnalyticsRow, GroupBy } from "../api-types";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterSelect, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";

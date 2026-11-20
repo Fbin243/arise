@@ -1,11 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { RegistryKind } from "../apiTypes";
+import type { RegistryKind } from "../api-types";
 import { stepIndex } from "../dropdown";
 import { itemEntries, staticEntries, visibleEntries, type PaletteEntry, type PaletteItem } from "../palette";
 import { useScope } from "../scope";
-import { useSettings } from "../settingsStore";
+import { useSettings } from "../settings-store";
 import { effectiveBindings } from "../shortcuts";
 import type { Tab } from "../router";
 import { KeyCombo } from "./Kbd";

@@ -123,7 +123,8 @@ export async function settle(
       );
       if (!ok) return false;
       for (const sid of dependentsOf(def, rule.goto)) store.steps.set(id, sid, "pending");
-      inputs.set(rule.goto, { prompt: await ops.render(rule.prompt, { detail: out.detail }), commit: rule.commit });
+      const prompt = await ops.render(rule.prompt, { detail: out.detail });
+      inputs.set(rule.goto, rule.commit === undefined ? { prompt } : { prompt, commit: rule.commit });
       return true;
     }
   }

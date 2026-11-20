@@ -216,8 +216,4 @@ export function makeRig(o: RigOptions = {}): Rig {
   return build(o, dir, fake, log);
 }
 
-export function stepsOf(rig: Rig, questId: string): Record<string, string> {
-  return Object.fromEntries(rig.engine.store.steps.list(questId).map((s) => [s.step_id, s.status]));
-}
-
 export { sleep };

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, CronTest, EntryDetail, McpTest, NotifierTest, SkillTest, ToolTest } from "../apiTypes";
+import type { BotTest, CronTest, EntryDetail, McpTest, NotifierTest, SkillTest, ToolTest } from "../api-types";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { formatSchedule } from "../time";
@@ -25,8 +25,8 @@ function Out({ children }: { children: ReactNode }) {
   return <pre className={`${terminal} max-h-72 whitespace-pre-wrap wrap-anywhere text-code`}>{children}</pre>;
 }
 
-function Verdict({ ok, label }: { ok: boolean; label: string }) {
-  return <Badge tone={ok ? "ok" : "bad"}>{label}</Badge>;
+function Verdict({ ok, label: text }: { ok: boolean; label: string }) {
+  return <Badge tone={ok ? "ok" : "bad"}>{text}</Badge>;
 }
 
 export function SkillTestPanel({ entry }: { entry: EntryDetail }) {

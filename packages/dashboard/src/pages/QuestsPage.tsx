@@ -5,7 +5,7 @@ import { matchesQuery } from "../filter";
 import { LANES } from "../lanes";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
-import { useDrawerFocus } from "../useDrawerFocus";
+import { useDrawerFocus } from "../use-drawer-focus";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageTitle } from "../components/Page";

@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from "react";
-import type { QuestStep } from "../apiTypes";
+import type { QuestStep } from "../api-types";
 import type { DagNode } from "../dag";
 import { formatDuration } from "../lanes";
 import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";
-import { useDagLayout } from "../useDagLayout";
+import { useDagLayout } from "../use-dag-layout";
 import { GraphView } from "./GraphView";
 import { GraphLegend } from "./GraphLegend";
-import { edgeKindsOf } from "../graphStyle";
+import { edgeKindsOf } from "../graph-style";
 
 const toneBorder: Record<StepTone, string> = {
   ok: "border-ok/60 before:bg-ok",

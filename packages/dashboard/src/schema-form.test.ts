@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { getPath, setPath, unsetPath } from "./json";
-import { groupFields, schemaFields } from "./schemaForm";
+import { groupFields, schemaFields } from "./schema-form";
 
 const schema = {
   type: "object",

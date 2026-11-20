@@ -1,4 +1,4 @@
-import { scopeOf } from "./listNav";
+import { scopeOf } from "./list-nav";
 const ALPHABET = "asdfghjklqwertyuiopzxcvbnm";
 const SELECTOR = "button, a[href], input, select, textarea, summary, [role='button'], [role='tab'], [tabindex='0'], [data-nav-item]";
 

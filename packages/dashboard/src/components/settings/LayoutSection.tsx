@@ -1,6 +1,6 @@
 import { Segmented } from "../Page";
 import { DENSITIES, LANE_WIDTH, MOTIONS, TIME_FORMATS, type Motion, type TimeFormat } from "../../settings";
-import { updateSettings, useSettings } from "../../settingsStore";
+import { updateSettings, useSettings } from "../../settings-store";
 import { Row, Section, Stepper, Toggle } from "./controls";
 
 const MOTION_LABELS: Record<Motion, string> = { system: "follow OS", reduce: "reduce", full: "full" };

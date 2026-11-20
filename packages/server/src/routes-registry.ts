@@ -6,7 +6,7 @@ import { testEntry } from "./registry-test.js";
 
 export interface RegistryRouteDeps {
   engine: Engine;
-  onChange?: () => void;
+  onChange?: (() => void) | undefined;
 }
 
 export async function jsonBody(c: Context): Promise<Record<string, unknown>> {

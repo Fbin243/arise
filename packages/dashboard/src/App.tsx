@@ -17,7 +17,7 @@ import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
-import { useRoute } from "./useRoute";
+import { useRoute } from "./use-route";
 import { WebhooksPage } from "./pages/WebhooksPage";
 
 function Page({ route }: { route: Route }) {

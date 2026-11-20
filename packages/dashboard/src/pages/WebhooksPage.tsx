@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { DeliveryView, WebhookView } from "../apiTypes";
+import type { DeliveryView, WebhookView } from "../api-types";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
@@ -14,7 +14,7 @@ import { parseJson } from "../json";
 import type { Route } from "../router";
 import { formatSchedule } from "../time";
 import { button, field, ghostButton, num, surface, table, tableBox, td, th } from "../ui";
-import { webhooksConfig } from "./registryConfigs";
+import { webhooksConfig } from "./registry-configs";
 
 const config = { ...webhooksConfig, below: (e: Parameters<typeof WebhookTestPanel>[0]["entry"]) => <WebhookTestPanel entry={e} /> };
 

@@ -50,8 +50,8 @@ function hasCycle(p: PipelineDef): boolean {
   return p.steps.some((s) => visit(s.id));
 }
 
-function checkRefs<T>(where: string, kind: string, refs: string[], reg: Registry<T>, problems: string[]): void {
-  for (const r of refs) {
+function checkRefs<T>(where: string, kind: string, names: string[], reg: Registry<T>, problems: string[]): void {
+  for (const r of names) {
     const e = reg.get(r);
     if (!e) problems.push(`${where}: unknown ${kind} "${r}"`);
     else if (!e.enabled) problems.push(`${where}: ${kind} "${r}" is disabled`);

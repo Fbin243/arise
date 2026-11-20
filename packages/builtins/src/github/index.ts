@@ -30,5 +30,3 @@ export function createGithubIntegration(clientOf: ClientFactory = lazyClientFact
     setup: (host, config) => setupGithub(host, config, clientOf),
   });
 }
-
-export const integration = createGithubIntegration();

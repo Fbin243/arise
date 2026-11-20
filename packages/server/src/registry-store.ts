@@ -6,7 +6,6 @@ import {
   type Entry,
   KindRegistry,
   type Layer,
-  REGISTRY_KINDS,
   type Registries,
   type RegistryKind,
   SCHEMAS,
@@ -43,10 +42,6 @@ const LABELS: Record<RegistryKind, string> = {
   webhooks: "webhook",
   notifiers: "notifier",
 };
-
-export function isRegistryKind(v: string): v is RegistryKind {
-  return (REGISTRY_KINDS as readonly string[]).includes(v);
-}
 
 function realish(p: string): string {
   let cur = resolve(p);

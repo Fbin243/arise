@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { importSettings, serializeSettings } from "../../settings";
-import { getSettings, replaceSettings, resetSettings } from "../../settingsStore";
+import { getSettings, replaceSettings, resetSettings } from "../../settings-store";
 import { button, dangerButton, field, ghostButton, primaryButton } from "../../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ProblemList } from "../EmptyState";

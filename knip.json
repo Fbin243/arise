@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignore": ["scripts/sdk-api.snapshot.d.ts"],
+  "workspaces": {
+    ".": { "entry": ["scripts/*.ts"], "project": ["scripts/**/*.ts"], "ignoreDependencies": ["@stryker-mutator/command-runner"] },
+    "packages/sdk": { "project": ["src/**/*.ts"] },
+    "packages/core": { "project": ["src/**/*.ts"] },
+    "packages/adapters": { "project": ["src/**/*.ts"] },
+    "packages/builtins": { "project": ["src/**/*.ts"] },
+    "packages/server": { "project": ["src/**/*.ts"] },
+    "packages/cli": { "project": ["src/**/*.ts"] },
+    "packages/mcp": { "project": ["src/**/*.ts"] },
+    "packages/dashboard": { "project": ["src/**/*.{ts,tsx}"], "ignoreDependencies": ["tailwindcss"] },
+    "tests": { "entry": ["**/*.test.ts"], "project": ["**/*.ts"] }
+  }
+}

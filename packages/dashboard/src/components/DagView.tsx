@@ -1,9 +1,9 @@
-import type { PipelineTest } from "../apiTypes";
+import type { PipelineTest } from "../api-types";
 import type { DagNode } from "../dag";
-import { useDagLayout } from "../useDagLayout";
+import { useDagLayout } from "../use-dag-layout";
 import { GraphView } from "./GraphView";
 import { GraphLegend } from "./GraphLegend";
-import { edgeKindsOf } from "../graphStyle";
+import { edgeKindsOf } from "../graph-style";
 
 interface Select {
   selected?: string | null;

@@ -9,8 +9,8 @@ import { configJsonSchema, listKeys, readConfig, setKey, writeConfig } from "./s
 
 export interface OpsRouteDeps {
   engine: Engine;
-  log?: FileLog;
-  onChange?: () => void;
+  log?: FileLog | undefined;
+  onChange?: (() => void) | undefined;
 }
 
 function homeOf(engine: Engine): string {

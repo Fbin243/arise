@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { QuestStep } from "../apiTypes";
+import type { QuestStep } from "../api-types";
 import { formatDuration } from "../lanes";
 import { limitNote } from "../progress";
 import { Badge, type BadgeTone } from "./Badge";

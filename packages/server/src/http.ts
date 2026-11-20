@@ -39,13 +39,13 @@ export interface HttpDeps {
   activity: ActivityHub;
   allowedOrigins: string[];
   stopFile: string;
-  integrations?: IntegrationHost;
+  integrations?: IntegrationHost | undefined;
   publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
-  staticHandler?: (path: string) => Promise<Response | null>;
+  staticHandler?: ((path: string) => Promise<Response | null>) | undefined;
   onRepoAdded?: (path: string) => Promise<void>;
-  log?: FileLog;
-  onRegistryChange?: () => void;
+  log?: FileLog | undefined;
+  onRegistryChange?: (() => void) | undefined;
   watchdog?: Watchdog;
   doctor?: DoctorContext;
 }

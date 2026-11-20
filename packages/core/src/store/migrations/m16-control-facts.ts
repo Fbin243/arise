@@ -42,8 +42,8 @@ function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
 }
 
-function numberOr(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function numberOr(value: unknown, orElse: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : orElse;
 }
 
 function fallback(key: string): ControlKey {
