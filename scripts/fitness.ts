@@ -20,7 +20,9 @@ const legacyFiles = [
 ];
 const arrayReceivers = new Set(["workspace", "ws"]);
 const identifier = /[A-Za-z_$][\w$]*/g;
-const catchSwallow = /\.catch\(\s*\(\)\s*=>\s*undefined\s*\)/g;
+const catchSwallow = /\.catch\(\s*\(\)\s*=>\s*(?:undefined|null|void\s+0|\{\s*\})\s*\)|catch\s*(?:\(\s*\w*\s*\))?\s*\{\s*\}/g;
+const voidParam =
+  /\(\s*(\w+)\s*(?::[^)]*)?\)\s*=>\s*(?:\{\s*void\s+\1\s*;?\s*\}|void\s+\1\b)|function\s+\w+\s*\(\s*(\w+)\s*(?::[^)]*)?\)\s*(?::[^{]+)?\{\s*void\s+\2\s*;?\s*\}/g;
 const castNever = /\bas never\b/g;
 const castUnknown = /\bas unknown as\b/g;
 const dbPrepare = /\b(?:db|raw|sqlite)\.prepare\(/g;
@@ -100,7 +102,7 @@ export function textMetrics(sources: Source[], exempt: TestExempt): Record<strin
     "git-symbols-sdk": gitSymbolViolations(sources, "sdk"),
     "as-never": matches(code, castNever),
     "as-unknown-as": matches(code, castUnknown),
-    "catch-undefined": matches(code, catchSwallow),
+    "catch-undefined": [...matches(code, catchSwallow), ...matches(code, voidParam)],
     "db-prepare-outside-store": matches(
       code.filter((s) => !storeFile.test(s.file)),
       dbPrepare,

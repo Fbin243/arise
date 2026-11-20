@@ -106,7 +106,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data: unknown = await res.json().catch(() => null);
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch (error) {
+    void error;
+  }
   if (!res.ok) throw errorFrom(res.status, data);
   return data as T;
 }

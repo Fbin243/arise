@@ -125,6 +125,7 @@ export interface AgentRunRequest {
     skills?: string[];
     tools?: string[];
     mcps?: string[];
+    outputSchema?: Record<string, unknown>;
 }
 export interface AgentRunOutput {
     text: string;
@@ -294,11 +295,19 @@ export interface AriseClient extends ClientControl {
     publicUrl(): string | undefined;
     onPublicUrl(listener: (url: string) => void): () => void;
 }
+// ---- event-stream.d.ts ----
+export interface EventStream<T> {
+    emit(item: T): void;
+    close(): void;
+    [Symbol.asyncIterator](): AsyncIterator<T>;
+}
+export declare function createEventStream<T>(): EventStream<T>;
 // ---- extensions.d.ts ----
 import { z } from "zod";
 import type { EmittedEvent } from "./integration.js";
 import type { Signal } from "./signals.js";
 import type { NotifyEvent } from "./port-types.js";
+import type { AgentRuntime } from "./runtime.js";
 export type GuardrailPoint = "beforeAgent" | "afterAgent" | "beforeStep" | "afterStep";
 export interface GuardrailInput {
     point: GuardrailPoint;
@@ -366,11 +375,15 @@ export interface Watcher<O = unknown> {
     }>;
 }
 export declare function defineWatcher<O>(watcher: Watcher<O>): Watcher;
-export interface RuntimeDefinition<R> {
+export interface RuntimeDefinition {
     id: string;
-    runtime: R;
+    runtime: AgentRuntime;
 }
-export declare function defineRuntime<R>(runtime: RuntimeDefinition<R>): RuntimeDefinition<R>;
+export declare function defineRuntime(runtime: RuntimeDefinition): RuntimeDefinition;
+// ---- ignore-failure.d.ts ----
+export declare function failureMessage(error: unknown): string;
+export declare function ignoreFailure(task: Promise<unknown>, report: (message: string) => void): Promise<void>;
+export declare function fallbackValue<T>(task: Promise<T>, value: T, report: (message: string) => void): Promise<T>;
 // ---- index.d.ts ----
 export * from "./plugin.js";
 export * from "./ports.js";
@@ -420,6 +433,7 @@ export interface WebhookParseContext<C = unknown> {
     config: C;
     env(name: string): string | undefined;
     repos(): ClientRepo[];
+    warn(message: string): void;
 }
 export interface WebhookParse {
     deliveryId?: string;
@@ -506,6 +520,8 @@ export interface AgentRunArgs {
     binding: AgentBinding;
     onSession?: (sessionId: string) => void;
     fallback?: boolean;
+    outputSchema?: Record<string, unknown>;
+    runtimeOptions?: Record<string, unknown>;
 }
 export interface AgentRunResult {
     sessionId: string;
@@ -523,7 +539,6 @@ export interface ActivityLine {
     ts: number;
 }
 export interface RuntimePort {
-    runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
     abort(sessionId: string): Promise<void>;
     send?(sessionId: string, text: string): Promise<void>;
     activityAt?(sessionId: string): number | undefined;
@@ -622,6 +637,9 @@ export interface Ports {
 // ---- ports.d.ts ----
 export * from "./port-types.js";
 export * from "./provider-auth.js";
+export * from "./runtime.js";
+export * from "./event-stream.js";
+export * from "./ignore-failure.js";
 // ---- protocol.d.ts ----
 export * from "./script.js";
 export * from "./signature.js";
@@ -673,6 +691,65 @@ export interface Question {
 }
 export declare function parseQuestions(body: string): Question[];
 export declare function expandAnswers(questions: Question[], input: string): string;
+// ---- runtime.d.ts ----
+import type { AgentBinding } from "./port-types.js";
+export interface RuntimeCapabilities {
+    structuredOutput: boolean;
+    tools: boolean;
+    mcp: boolean;
+    conversation: boolean;
+    abort: boolean;
+}
+export type AgentEvent = {
+    type: "text";
+    text: string;
+} | {
+    type: "tool_call";
+    id: string;
+    name: string;
+    input: Record<string, unknown>;
+} | {
+    type: "tool_result";
+    id: string;
+    name: string;
+    output: string;
+    ok: boolean;
+} | {
+    type: "cost";
+    usd: number;
+    tokens: number;
+} | {
+    type: "needs_input";
+    question: string;
+} | {
+    type: "error";
+    message: string;
+} | {
+    type: "done";
+    runId: string;
+};
+export interface AgentStartRequest {
+    runId: string;
+    questId: string;
+    directory: string;
+    agent: string;
+    model: string;
+    prompt: string;
+    binding: AgentBinding;
+    sessionId?: string;
+    step?: string;
+    outputSchema?: Record<string, unknown>;
+    runtimeOptions?: Record<string, unknown>;
+    onSession?: (sessionId: string) => void;
+}
+export interface AgentRuntime {
+    readonly id: string;
+    readonly capabilities: RuntimeCapabilities;
+    start(req: AgentStartRequest): AsyncIterable<AgentEvent>;
+    abort(runId: string): Promise<void>;
+}
+export declare const FULL_RUNTIME_CAPS: RuntimeCapabilities;
+export declare const LLM_RUNTIME_CAPS: RuntimeCapabilities;
 // ---- script.d.ts ----
 export declare const SCRIPT_PROTOCOL = 1;
 export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail"];

@@ -52,6 +52,7 @@ export interface WebhookParseContext<C = unknown> {
   config: C;
   env(name: string): string | undefined;
   repos(): ClientRepo[];
+  warn(message: string): void;
 }
 
 export interface WebhookParse {

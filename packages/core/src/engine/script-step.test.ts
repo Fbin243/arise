@@ -52,6 +52,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
     store,
     life,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,

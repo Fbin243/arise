@@ -7,7 +7,8 @@ import type { AgentRunArgs } from "@arise/sdk";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { renderSystem, resolveBinding } from "./binding.js";
+import { AgentSchema } from "../registry/schemas.js";
+import { bindingIds, renderSystem, resolveBinding } from "./binding.js";
 import { tree } from "../test-support.js";
 
 const HOME = {
@@ -26,8 +27,8 @@ function setup(files: Record<string, string>, pipeline: string) {
   const life = new Lifecycle(store);
   const fake = makeFakePorts();
   const runs: AgentRunArgs[] = [];
-  const run = fake.ports.runtime.runAgent.bind(fake.ports.runtime);
-  fake.ports.runtime.runAgent = (a) => {
+  const run = fake.agent.runAgent.bind(fake.agent);
+  fake.agent.runAgent = (a) => {
     runs.push(a);
     return run(a);
   };
@@ -35,6 +36,7 @@ function setup(files: Record<string, string>, pipeline: string) {
     store,
     life,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,
@@ -76,5 +78,16 @@ describe("runtime binding", () => {
     const bot = ctx.registries.agents.get("reviewer")?.value;
     if (!bot) throw new Error("no bot");
     expect(() => resolveBinding(ctx.registries, bot, { skills: ["nope"], tools: [], mcps: [] })).toThrow("unknown skill nope");
+  });
+
+  it("does not treat disabled opencode tools as arise tools", () => {
+    const agent = AgentSchema.parse({
+      id: "w",
+      model: "p/m",
+      runtimeOptions: { opencode: { tools: { bash: false, lint: true, missing: true } } },
+    });
+    expect(bindingIds(agent).tools).toEqual(["lint", "missing"]);
+    const ctx = setup({ "pipelines/p.yaml": "steps:\n  - { id: a, kind: notify }\n" }, "p");
+    expect(resolveBinding(ctx.registries, agent).tools.map((t) => t.id)).toEqual(["lint"]);
   });
 });

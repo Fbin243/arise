@@ -85,15 +85,51 @@ describe("github webhook provider", () => {
         secret: undefined,
         payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
       },
-      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: () => undefined,
+      },
     );
     expect(parsed).toMatchObject({ deliveryId: "d1", repoPath: "/repo" });
     expect(parsed.events.map((e) => e.name)).toEqual(["github.ci.finished"]);
     const none = await provider.parse(
       { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, payload: { repository: { full_name: "x/y" } } },
-      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: () => undefined,
+      },
     );
     expect(none.events).toEqual([]);
+  });
+
+  it("still maps a registered repo when slug lookup fails", async () => {
+    const gh = createFakeGithub();
+    gh.client.slugOf = () => Promise.reject(new Error("no git"));
+    gh.pr.ciState = "success";
+    const provider = githubHooks(() => gh.client);
+    const warnings: string[] = [];
+    const parsed = await provider.parse(
+      {
+        headers: { "x-github-event": "check_suite", "x-github-delivery": "d1" },
+        raw: "",
+        secret: undefined,
+        payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
+      },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: (message) => {
+          warnings.push(message);
+        },
+      },
+    );
+    expect(parsed.events).toEqual([]);
+    expect(warnings.some((message) => message.includes("no git"))).toBe(true);
   });
 });
 

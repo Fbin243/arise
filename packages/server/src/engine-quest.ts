@@ -1,4 +1,5 @@
 import { needsRepo, recordOf, validatePipeline } from "@arise/core";
+import { fallbackValue } from "@arise/sdk/ports";
 import type { Engine } from "./engine.js";
 
 export interface QuestOptions {
@@ -34,7 +35,12 @@ export async function startQuest(engine: Engine, repoRef: string | null, prompt:
     ...(opts.labels === undefined ? {} : { labels: opts.labels }),
     ...(opts.parent === undefined ? {} : { parent: opts.parent }),
   });
-  const slug = engine.namer === undefined ? null : await engine.namer(prompt).catch(() => null);
+  const slug =
+    engine.namer === undefined
+      ? null
+      : await fallbackValue(engine.namer(prompt), null, (message) => {
+          engine.life.event(id, "namer", message);
+        });
   if (slug) engine.life.rename(id, slug);
   runtime.dispatcher.enqueue(id);
   return id;

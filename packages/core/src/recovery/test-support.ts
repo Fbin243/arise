@@ -1,6 +1,6 @@
 import { parseConfig } from "../config.js";
 import { Dispatcher } from "../dispatcher.js";
-import { makeFakePorts } from "../__tests__/fakes.js";
+import { makeFakePorts, type FakeRuntime } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -24,7 +24,7 @@ const LEGACY: Record<StepState, StepStatus> = {
   cancelled: "halted",
 };
 
-export type FakeRuntime = ReturnType<typeof makeFakePorts>["ports"]["runtime"];
+export type { FakeRuntime };
 
 export interface Setup {
   pipelineYaml: string;
@@ -47,6 +47,7 @@ export function setup(s: Setup) {
     config: parseConfig(s.config ?? ""),
     stopFileExists: () => false,
     registries,
+    runtimeRegistry: fake.runtimeRegistry,
     random: () => 0.5,
     watchdogTickMs: 10,
   });
@@ -54,7 +55,7 @@ export function setup(s: Setup) {
   const questId = dispatcher.quest(store.repos.add("/repo", "repo"), "do it", "p");
   const status = () => Object.fromEntries(store.steps.list(questId).map((r) => [r.step_id, r.status]));
   const kinds = () => store.questEvents.list(questId).map((e) => e.kind);
-  const runtime: FakeRuntime = fake.ports.runtime;
+  const runtime: FakeRuntime = fake.agent;
   const restart = () => new Dispatcher(store, life, pipeline, { maxConcurrent: 2 });
   const seed = (stepId: string, state: StepState, detail: string | null = null) => {
     store.stepState.setState(questId, stepId, state);

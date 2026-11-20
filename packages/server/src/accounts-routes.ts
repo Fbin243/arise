@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
 import type { ProviderAuthPort as AccountsHost } from "@arise/sdk/ports";
+import { readJsonRecord } from "./read-json.js";
 
 async function body(c: { req: { json: () => Promise<unknown> } }): Promise<Record<string, unknown>> {
-  const value: unknown = await c.req.json().catch(() => ({}));
-  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  return await readJsonRecord(c.req.json());
 }
 
 function text(record: Record<string, unknown>, key: string): string {

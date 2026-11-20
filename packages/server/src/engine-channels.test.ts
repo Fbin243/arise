@@ -193,6 +193,10 @@ test("script notifiers and engine channels broadcast, direct channels do not", a
   });
   rebuildChannels(engine, { abort: new AbortController(), ids: new Set() });
   expect(channels.ids()).toEqual(["local", "log", "chat"]);
-  await channels.deliver([], { questId: "cron:x", kind: "info", text: "hi" }).catch(() => undefined);
+  try {
+    await channels.deliver([], { questId: "cron:x", kind: "info", text: "hi" });
+  } catch (error) {
+    void error;
+  }
   expect(sent.sort()).toEqual(["chat", "log"]);
 });

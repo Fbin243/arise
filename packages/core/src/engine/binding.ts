@@ -23,23 +23,28 @@ function pick<T>(kind: string, reg: Registry<T>, ids: string[]): T[] {
   });
 }
 
+function enabledFlags(flags: Record<string, boolean>): string[] {
+  return Object.entries(flags).flatMap(([id, on]) => (on ? [id] : []));
+}
+
 export function bindingIds(agent: Agent, step?: StepBindings): StepBindings {
   return {
     skills: mergeIds(agent.skills, step?.skills ?? []),
-    tools: mergeIds(agent.runtimeOptions.opencode.tools, step?.tools ?? []),
+    tools: mergeIds(enabledFlags(agent.runtimeOptions.opencode.tools), step?.tools ?? []),
     mcps: mergeIds(agent.mcps, step?.mcps ?? []),
   };
 }
 
 export function resolveBinding(r: BindingRegistries, agent: Agent, step?: StepBindings): AgentBinding {
   const ids = bindingIds(agent, step);
+  const toolIds = ids.tools.filter((id) => r.tools.has(id));
   const skills = ids.skills.map((id) => {
     const e = r.skills.get(id);
     if (!e) throw new Error(`unknown skill ${id}`);
     if (!e.enabled) throw new Error(`skill ${id} is disabled`);
     return { id, description: e.value.description, body: e.value.body, path: e.path };
   });
-  const tools = pick("tool", r.tools, ids.tools).map((t) => ({
+  const tools = pick("tool", r.tools, toolIds).map((t) => ({
     id: t.id,
     description: t.description,
     command: t.command,

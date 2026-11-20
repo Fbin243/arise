@@ -19,6 +19,7 @@ function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, con
     store,
     life,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channelSet: fake.channels,
     config: parseConfig(config),
     stopFileExists: () => false,

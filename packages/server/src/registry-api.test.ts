@@ -29,7 +29,14 @@ async function setup() {
   mkdirSync(home, { recursive: true });
   const fake = makeFakePorts();
   const integrations = new ModuleHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, modules: integrations });
+  const engine = new Engine({
+    dbPath: ":memory:",
+    ports: fake.ports,
+    stopFile: join(dir, "STOP"),
+    home,
+    modules: integrations,
+    runtimeRegistry: fake.runtimeRegistry,
+  });
   const rt = engine.registerRepo(repo);
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({

@@ -30,15 +30,19 @@ function setup(files: Record<string, string>) {
   const ports = {
     ...fake.ports,
     script: createScriptRunner(),
-    runtime: {
-      ...fake.ports.runtime,
-      runAgent: (a: AgentRunArgs) => {
-        agents.push(a);
-        return fake.ports.runtime.runAgent(a);
-      },
-    },
   };
-  const engine = new Engine({ dbPath: ":memory:", ports, stopFile: join(dir, "STOP"), home });
+  const runAgent = fake.agent.runAgent.bind(fake.agent);
+  fake.agent.runAgent = (a: AgentRunArgs) => {
+    agents.push(a);
+    return runAgent(a);
+  };
+  const engine = new Engine({
+    dbPath: ":memory:",
+    ports,
+    stopFile: join(dir, "STOP"),
+    home,
+    runtimeRegistry: fake.runtimeRegistry,
+  });
   engine.registerRepo(repo);
   return { engine, home, dir, agents, fake };
 }

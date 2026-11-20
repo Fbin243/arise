@@ -4,28 +4,28 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 
 ## Tổng quan
 
-| Phase | Tên                                                | Trạng thái                                     | Commit                                                      |
-| ----- | -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
-| P0    | Lưới an toàn                                       | Xong                                           | `0748298`                                                   |
-| P1    | Persistence: Repository và Unit of Work            | Xong                                           | `0e94a27`                                                   |
-| PQ    | Cổng chất lượng                                    | Xong                                           | `872a414`                                                   |
-| P2    | Máy trạng thái tường minh                          | Xong                                           | `a60feec`                                                   |
-| P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept                            | `refactor(core): introduce sdk v2 actions and capabilities` |
-| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Subagent xong, chờ parent review (chưa commit) |                                                             |
-| P5    | Agent runtime trung lập                            | Chưa làm                                       |                                                             |
-| P6    | Durable execution, event, Trigger và Watcher       | Chưa làm                                       |                                                             |
-| PC    | Định dạng cấu hình YAML                            | Chưa làm                                       |                                                             |
-| P7    | Điều khiển luồng                                   | Chưa làm                                       |                                                             |
-| P8    | Application layer và server                        | Chưa làm                                       |                                                             |
-| P9    | Observability                                      | Chưa làm                                       |                                                             |
-| P10   | Kiểm chứng 3 use case không phải code              | Chưa làm                                       |                                                             |
-| P11   | Pack                                               | Chưa làm                                       |                                                             |
+| Phase | Tên                                                | Trạng thái          | Commit                                                                       |
+| ----- | -------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------- |
+| P0    | Lưới an toàn                                       | Xong                | `0748298`                                                                    |
+| P1    | Persistence: Repository và Unit of Work            | Xong                | `0e94a27`                                                                    |
+| PQ    | Cổng chất lượng                                    | Xong                | `872a414`                                                                    |
+| P2    | Máy trạng thái tường minh                          | Xong                | `a60feec`                                                                    |
+| P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept | `refactor(core): introduce sdk v2 actions and capabilities`                  |
+| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Xong                | `refactor(core): run quests without a repository and move git into builtins` |
+| P5    | Agent runtime trung lập                            | Xong; parent accept | `refactor(runtime): introduce neutral agent runtime and runtime registry`    |
+| P6    | Durable execution, event, Trigger và Watcher       | Chưa làm            |                                                                              |
+| PC    | Định dạng cấu hình YAML                            | Chưa làm            |                                                                              |
+| P7    | Điều khiển luồng                                   | Chưa làm            |                                                                              |
+| P8    | Application layer và server                        | Chưa làm            |                                                                              |
+| P9    | Observability                                      | Chưa làm            |                                                                              |
+| P10   | Kiểm chứng 3 use case không phải code              | Chưa làm            |                                                                              |
+| P11   | Pack                                               | Chưa làm            |                                                                              |
 
 Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 → PC → P7 → P8 → P9 → P10 → P11 (xem flowchart trong `plan.md` mục 0).
 
 ## Bước tiếp theo
 
-P3 đã commit (`bcc9ca9`). P4 đã được subagent làm xong trên working tree (chưa commit, chưa push): parent review `docs/refactor/phase-4/progress.md` (mục "Mâu thuẫn plan / câu hỏi cho parent" cần quyết định), chạy `bun run check` và `bun run denylist`, rồi commit và giao P5. `phase.json` = P4.
+P5 đã commit (parent accept: check, denylist, diff --check PASS, 1220 tests). Bước tiếp: subagent mới cho P6. Chưa push. `phase.json` = P5.
 
 ## Chi tiết từng phase đã làm
 
@@ -73,11 +73,15 @@ Chi tiết: [phase-3/progress.md](phase-3/progress.md). Không apply patch lần
 
 Chi tiết: [phase-4/progress.md](phase-4/progress.md). Quest chạy không repo (scratch dir `~/.arise/workspaces/<id>/`, `workspace.keep`); git nằm trong `packages/builtins/src/git/` sau `RepoPort` nội bộ; SDK không còn port git/notifier và `Module.setup`; labels + `limits.byLabel`; event `quest.blocked|restarted|completed`; cầu v1 (`IntegrationSet`, `IntegrationHost`, `config.integrations`, `Ports.notifier`) đã xóa; `phase.json` = P4; metric P4 đều 0; 1170 tests; snapshot characterization chỉ đổi tên 13 dòng timeline.
 
+### P5. Agent runtime trung lập — Xong
+
+Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRuntime` + `RuntimeRegistry` (đã xóa `RuntimePort.runAgent` và cầu adapt). OpenCode ACL trong `runtime-opencode/` yield live event. Daemon `runtime: llm` đọc `llm.providers` (OpenAI-compatible, env name không phải secret). Tools là map `{ bash: false }` + deprecation mảng. Promise: `ignoreFailure`/`fallbackValue` với sink thật; fitness bắt cả `(param) => { void param; }`; `catch-undefined`/`use-await` = 0. 1220 tests; characterization không đổi. Check/denylist/diff --check PASS. Chưa commit.
+
 ## Phần hoãn đang mở
 
 - P3: parent đã review và accept; người dùng đã xác nhận commit và tiếp tục P4.
 - P4: parent đã review độc lập (check, denylist, diff --check PASS, 1170 tests) và accept; commit `refactor(core): run quests without a repository and move git into builtins`. Bước tiếp: subagent mới cho P5.
-- P5: producer needs_input, runtime contract, promise bị nuốt.
+- P5: parent đã review độc lập (check, denylist, diff --check PASS, 1220 tests) và accept qua 3 pass; bước tiếp: subagent mới cho P6. Producer `needs_input` qua event `NeedsInput`.
 - P6: EventMatched và durable subscriptions/cursor.
 - P8: API/dashboard step_transitions, noProcessEnv, dashboard exactOptionalPropertyTypes.
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
@@ -102,9 +106,9 @@ Chi tiết: [phase-4/progress.md](phase-4/progress.md). Quest chạy không repo
 
 - Không có.
 
-## Kiểm chứng bản bàn giao
+## Kiểm chứng bản bàn giao (P5)
 
-- Tests: 1005 pass / 0 fail / 15 snapshots (characterization không đổi chủ đích).
-- `bun run check` PASS cả subagent và kiểm tra độc lập của parent trên bản cuối: lint, format, typecheck, ratchet, knip, SDK API, coverage và build. `bun run denylist` PASS (full tree); `git diff --check` PASS. Diff coverage core+SDK 98.0%, package khác 89.8%.
-- `phase.json` = P3. `zeroAtP3` đo được 0.
-- Parent đã accept P3 sau các vòng review capability, channel lifecycle, template data-flow và script protocol. Snapshot SDK v2 được duyệt; 15 characterization snapshots không đổi. Chưa commit/push.
+- Tests: 1206 pass / 0 fail / 15 snapshots (characterization không đổi).
+- `bun run check` PASS: lint, format, typecheck, ratchet, knip, SDK API, coverage, coverage:diff, build. `bun run denylist` PASS (full tree); `git diff --check` PASS. Diff coverage core+sdk 98.8%, package khác 88.2%.
+- `phase.json` = P5. `catch-undefined` và `use-await` = 0.
+- Chưa commit/push.

@@ -18,6 +18,17 @@ test("orders layers defaults, modules, user then project", () => {
   expect(standardLayers(null, null, "/defaults")).toHaveLength(1);
 });
 
+test("loads acp runtime files from runtimes/", () => {
+  const home = tree({ "runtimes/echo.yaml": "command: echo-agent\nargs: [--acp]\n" });
+  const loaded = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));
+  expect(loaded.registries.runtimes.get("echo")?.value).toMatchObject({
+    protocol: "acp",
+    command: "echo-agent",
+    args: ["--acp"],
+    capabilities: { conversation: true, abort: true },
+  });
+});
+
 test("loads entries, lets later layers win and reports deprecated config", () => {
   const home = tree({
     "agents/a.yaml": "model: p/m\naccess: read-only\n",

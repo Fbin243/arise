@@ -47,7 +47,12 @@ function collect(stream: ReadableStream<Uint8Array> | undefined, max: number): C
       c.chunks.push(part);
       c.size += part.length;
     }
-  })().catch(() => undefined);
+  })().then(
+    () => undefined,
+    () => {
+      c.truncated = true;
+    },
+  );
   return c;
 }
 
@@ -82,7 +87,10 @@ export function createScriptRunner(): ScriptPort {
       const sent = (async () => {
         proc.stdin.write(a.input);
         await proc.stdin.end();
-      })().catch(() => undefined);
+      })().then(
+        () => undefined,
+        () => undefined,
+      );
       const code = await proc.exited;
       await sent;
       clearTimeout(timer);

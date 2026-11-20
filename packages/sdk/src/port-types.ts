@@ -42,6 +42,8 @@ export interface AgentRunArgs {
   binding: AgentBinding;
   onSession?: (sessionId: string) => void;
   fallback?: boolean;
+  outputSchema?: Record<string, unknown>;
+  runtimeOptions?: Record<string, unknown>;
 }
 
 export interface AgentRunResult {
@@ -62,7 +64,6 @@ export interface ActivityLine {
 }
 
 export interface RuntimePort {
-  runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
   abort(sessionId: string): Promise<void>;
   send?(sessionId: string, text: string): Promise<void>;
   activityAt?(sessionId: string): number | undefined;

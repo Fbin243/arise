@@ -6,6 +6,7 @@ import type { Lifecycle } from "../lifecycle.js";
 import type { Registries } from "../registry/load.js";
 import type { EnginePorts } from "../repo-port.js";
 import type { Store } from "../store/index.js";
+import type { RuntimeRegistry } from "../runtime/registry.js";
 import type { ChannelRegistry } from "./channels.js";
 import type { PollRegistry } from "./deps.js";
 
@@ -27,4 +28,5 @@ export interface QuestExecutorDeps {
   startPipeline?: (request: PipelineStart) => Promise<string>;
   triggerCron?: (id: string) => void;
   channelSet?: ChannelRegistry;
+  runtimeRegistry: RuntimeRegistry;
 }

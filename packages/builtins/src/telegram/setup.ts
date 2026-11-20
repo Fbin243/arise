@@ -1,4 +1,4 @@
-import { defineChannel, type AriseClient } from "@arise/sdk";
+import { defineChannel, ignoreFailure, type AriseClient } from "@arise/sdk";
 import type { ServiceHandle } from "../service.js";
 import { formatLiveLine } from "./live.js";
 import { createTelegramNotifier } from "./telegram.js";
@@ -18,13 +18,21 @@ export function setupTelegram(host: AriseClient): Promise<ServiceHandle> {
     locale: host.locale,
     control: host,
     accounts: host.providers,
+    warn: (message) => {
+      host.log.warn(message);
+    },
   });
   const timers = new Map<string, NodeJS.Timeout>();
   const flush = (id: string): void => {
     timers.delete(id);
     const lines = host.activity(id, 200);
     const agent = lines[lines.length - 1]?.agent ?? "";
-    void telegram.progress(id, host.timeline(id), lines.map(formatLiveLine), { working: host.working(id), agent }).catch(() => undefined);
+    void ignoreFailure(
+      telegram.progress(id, host.timeline(id), lines.map(formatLiveLine), { working: host.working(id), agent }),
+      (message) => {
+        host.log.warn(message);
+      },
+    );
   };
   const schedule = (id: string): void => {
     if (!timers.has(id))

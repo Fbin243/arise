@@ -1,3 +1,4 @@
+import { foldAgentTools } from "./agent-tools.js";
 import { STEP_BASE_KEYS } from "./schemas.js";
 
 export type Raw = Record<string, unknown>;
@@ -83,15 +84,7 @@ function normalizePipeline(raw: Raw): Normalized {
 }
 
 function normalizeAgent(raw: Raw): Normalized {
-  let value = raw;
-  const notes: string[] = [];
-  if ("tools" in value) {
-    const { tools, ...rest } = value;
-    const runtimeOptions = isRaw(rest["runtimeOptions"]) ? rest["runtimeOptions"] : {};
-    const opencode = isRaw(runtimeOptions["opencode"]) ? runtimeOptions["opencode"] : {};
-    value = { ...rest, runtimeOptions: { ...runtimeOptions, opencode: { tools, ...opencode } } };
-    notes.push(`tools is deprecated, use runtimeOptions.opencode.tools (${MIGRATE_HINT})`);
-  }
+  const { raw: value, notes } = foldAgentTools(raw);
   if (!("access" in value)) return { raw: value, notes };
   const { access, ...rest } = value;
   if (typeof access !== "string" || !/^(?:read-only|[a-z]+-write)$/.test(access))

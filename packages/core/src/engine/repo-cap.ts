@@ -1,4 +1,5 @@
 import type { RepoCap, ShellCap } from "@arise/sdk/plugin";
+import { ignoreFailure } from "@arise/sdk/ports";
 import { ConfigError } from "../fsm/errors.js";
 import type { RepoResult } from "../repo-port.js";
 import { required } from "../required.js";
@@ -67,7 +68,10 @@ export async function switchRepo(s: StepScope, path: string): Promise<void> {
   const repo = d.store.repos.must(id);
   const opened = await d.ports.repo.open({ questId, slug: q.slug, repoPath: repo.path, base: d.config.workspace.base });
   d.life.switchRepo(questId, id, opened);
-  if (q.workdir !== null) await d.ports.repo.release(q.workdir).catch(() => undefined);
+  if (q.workdir !== null)
+    await ignoreFailure(d.ports.repo.release(q.workdir), (message) => {
+      d.life.event(questId, "repo.release", message);
+    });
 }
 
 export function shellCap(s: StepScope): ShellCap {

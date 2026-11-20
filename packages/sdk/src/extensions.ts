@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EmittedEvent } from "./integration.js";
 import type { Signal } from "./signals.js";
 import type { NotifyEvent } from "./port-types.js";
+import type { AgentRuntime } from "./runtime.js";
 
 export type GuardrailPoint = "beforeAgent" | "afterAgent" | "beforeStep" | "afterStep";
 
@@ -49,11 +50,11 @@ export function defineWatcher<O>(watcher: Watcher<O>): Watcher {
   return { ...watcher, run: (input) => watcher.run({ ...input, params: watcher.options.parse(input.params) }) };
 }
 
-export interface RuntimeDefinition<R> {
+export interface RuntimeDefinition {
   id: string;
-  runtime: R;
+  runtime: AgentRuntime;
 }
 
-export function defineRuntime<R>(runtime: RuntimeDefinition<R>): RuntimeDefinition<R> {
+export function defineRuntime(runtime: RuntimeDefinition): RuntimeDefinition {
   return runtime;
 }

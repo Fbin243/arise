@@ -13,7 +13,9 @@ export function previewing(): boolean {
 export function togglePreview(): void {
   try {
     window.localStorage.setItem(PREVIEW_KEY, previewing() ? "off" : "on");
-  } catch {}
+  } catch (error) {
+    void error;
+  }
 }
 
 const ITEM = "[data-nav-item]";

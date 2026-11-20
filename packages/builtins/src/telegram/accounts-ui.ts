@@ -21,7 +21,7 @@ export function createAccountsUi(opts: Options): AccountsUi {
       if (kind === undefined) return;
       if (kind !== "lp" && kind !== "lm") return;
       if (!isPrivate) return t.privateOnly;
-      return login.callback(kind, a, b);
+      return await login.callback(kind, a, b);
     },
     text: (text, origin) => login.text(text, origin),
   };

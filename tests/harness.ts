@@ -76,7 +76,15 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, channels: [fake.channel], stopFile, home, modules: integrations });
+  const engine = new Engine({
+    dbPath: ":memory:",
+    ports: fake.ports,
+    channels: [fake.channel],
+    stopFile,
+    home,
+    modules: integrations,
+    runtimeRegistry: fake.runtimeRegistry,
+  });
   const rt = engine.addRepo(repo);
   let clock = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

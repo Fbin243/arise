@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
 import { defineChannel, defineGuardrail, defineRuntime, defineWatcher } from "./extensions.js";
+import { FULL_RUNTIME_CAPS, type AgentRuntime } from "./runtime.js";
 
 test("validates guardrail decisions and rejects hidden workflow fields", async () => {
   const guardrail = defineGuardrail({
@@ -29,7 +30,15 @@ test("preserves channel receive signals and runtime identity", async () => {
   const signals: { kind: "decide"; choice: string }[] = [];
   for await (const signal of channel.receive()) signals.push(signal);
   expect(signals).toEqual([{ kind: "decide", choice: "approve" }]);
-  expect(defineRuntime({ id: "test", runtime: { available: true } }).runtime.available).toBe(true);
+  const runtime: AgentRuntime = {
+    id: "test",
+    capabilities: FULL_RUNTIME_CAPS,
+    async *start(req) {
+      yield { type: "done", runId: req.runId };
+    },
+    async abort() {},
+  };
+  expect(defineRuntime({ id: "test", runtime }).runtime.id).toBe("test");
 });
 
 test("narrows watcher options using its declared schema", async () => {

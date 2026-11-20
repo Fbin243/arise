@@ -29,5 +29,5 @@ export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()
 }
 
 export function githubService(clientOf: ClientFactory = lazyClientFactory()): BuiltinService {
-  return (host, config) => setupGithub(host, GithubConfigSchema.parse(config), clientOf);
+  return (host, config) => Promise.resolve(setupGithub(host, GithubConfigSchema.parse(config), clientOf));
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CronSchema, NotifierSchema, WebhookSchema } from "./automation-schemas.js";
 import type { CronJob, Notifier, Webhook } from "./automation-schemas.js";
+import { RuntimeFileSchema, type RuntimeFile } from "./runtime-schema.js";
 
 export const WORKSPACE_ACCESS = ["read", "write"] as const;
 
@@ -10,7 +11,19 @@ export const AgentSchema = z.object({
   role: z.string().default(""),
   model: z.string(),
   runtime: z.string().default("opencode"),
-  runtimeOptions: z.object({ opencode: z.object({ tools: z.array(z.string()).default([]) }).default({}) }).default({}),
+  runtimeOptions: z
+    .object({
+      opencode: z
+        .object({
+          tools: z
+            .union([z.record(z.boolean()), z.array(z.string())])
+            .default({})
+            .transform((value) => (Array.isArray(value) ? Object.fromEntries(value.map((id) => [id, true] as const)) : value)),
+        })
+        .default({}),
+    })
+    .catchall(z.record(z.unknown()))
+    .default({}),
   guardrails: z.array(z.string()).default([]),
   deliver: z.array(z.string()).default([]),
   description: z.string().default(""),
@@ -170,7 +183,18 @@ export type Step = z.infer<typeof StepSchema>;
 export type PipelineDef = z.infer<typeof PipelineSchema>;
 export type PipelineLimits = z.infer<typeof PipelineLimitsSchema>;
 
-export const REGISTRY_KINDS = ["agents", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers", "channels"] as const;
+export const REGISTRY_KINDS = [
+  "agents",
+  "skills",
+  "tools",
+  "mcps",
+  "pipelines",
+  "cron",
+  "webhooks",
+  "notifiers",
+  "channels",
+  "runtimes",
+] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
 export interface RegistryValues {
@@ -183,6 +207,7 @@ export interface RegistryValues {
   webhooks: Webhook;
   notifiers: Notifier;
   channels: Notifier;
+  runtimes: RuntimeFile;
 }
 
 export const SCHEMAS = {
@@ -195,4 +220,5 @@ export const SCHEMAS = {
   webhooks: WebhookSchema,
   notifiers: NotifierSchema,
   channels: NotifierSchema,
+  runtimes: RuntimeFileSchema,
 } as const;

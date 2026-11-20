@@ -61,6 +61,26 @@ test("webhooks need a secret for signatures and a prompt for delivery-only mode"
   expect(validateWebhook(hook({ deliverOnly: true }), r).join()).toContain("deliverOnly needs a prompt");
 });
 
+test("pipelines reject structured output when the runtime cannot produce it", () => {
+  const home = tree({
+    "agents/a.yaml": "model: p/m\n",
+    "runtimes/plain.yaml": "command: plain\ncapabilities: { structuredOutput: false, conversation: true }\n",
+    "agents/b.yaml": "model: p/m\nruntime: plain\n",
+    "pipelines/p.yaml": "steps:\n  - { id: s, uses: agent, with: { agent: b, outputs: { type: object } } }\n",
+  });
+  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow("structuredOutput");
+});
+
+test("agents cannot ask a runtime for capabilities it does not have", () => {
+  const home = tree({
+    "agents/a.yaml": "model: p/m\nruntime: llm\nmcps: [docs]\n",
+    "mcps/docs.yaml": "command: docs-mcp\n",
+  });
+  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow("does not support mcp");
+  const unknown = tree({ "agents/a.yaml": "model: p/m\nruntime: ghost\n" });
+  expect(() => loadRegistries(standardLayers(unknown, null, "/nonexistent"))).toThrow('unknown runtime "ghost"');
+});
+
 test("whole registries validate and disabled notifier targets only warn", () => {
   const home = tree({
     "agents/a.yaml": "model: p/m\n",

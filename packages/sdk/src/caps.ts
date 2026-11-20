@@ -33,6 +33,7 @@ export interface AgentRunRequest {
   skills?: string[];
   tools?: string[];
   mcps?: string[];
+  outputSchema?: Record<string, unknown>;
 }
 
 export interface AgentRunOutput {

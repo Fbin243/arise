@@ -80,6 +80,7 @@ function setup(yaml = PIPELINE) {
     store,
     life,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,

@@ -3,11 +3,12 @@ import type { AgentOverride } from "../config.js";
 import { parseSchedule } from "../cron/schedule.js";
 import type { KindSets } from "../modules/set.js";
 import { isTemplate, templateProblems } from "../watch/params.js";
-import { applyAgentOverrides } from "./agents.js";
+import { agentOf, applyAgentOverrides } from "./agents.js";
 import type { CronJob, Webhook, WebhookThen } from "./automation-schemas.js";
 import { type Layer, type Registries, RegistryError, loadRegistriesUnchecked } from "./load.js";
 import { Report } from "./report.js";
 import type { PipelineDef } from "./schemas.js";
+import { capsOfRuntime, runtimeProblems } from "../runtime/capabilities.js";
 import { checkAction, checkAgentRef, checkRecovery, checkRefs, checkStepRefs, checkWait, eventKnown, strings } from "./validate-steps.js";
 
 function hasCycle(p: PipelineDef): boolean {
@@ -165,15 +166,33 @@ function checkAgents(r: Registries, problems: string[]): void {
     }
     const rep = new Report(`agent ${e.id}`, problems);
     checkRefs(rep, "skill", e.value.skills, r.skills);
-    checkRefs(rep, "tool", e.value.runtimeOptions.opencode.tools, r.tools);
     checkRefs(rep, "mcp", e.value.mcps, r.mcps);
+    problems.push(...runtimeProblems(e.value, capsOfRuntime(r, e.value.runtime)));
+  }
+}
+
+function checkStructuredOutput(p: PipelineDef, r: Registries, problems: string[]): void {
+  for (const s of p.steps) {
+    if (s.uses !== "agent" || s.with["outputs"] === undefined) continue;
+    const ref = s.with["agent"];
+    if (typeof ref !== "string") continue;
+    const agent = agentOf(r.agents, ref);
+    if (agent === undefined) continue;
+    const caps = capsOfRuntime(r, agent.runtime);
+    if (caps !== undefined && !caps.structuredOutput) {
+      problems.push(`pipeline ${p.id} step ${s.id}: runtime ${agent.runtime} does not support structuredOutput`);
+    }
   }
 }
 
 export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
   checkAgents(r, problems);
-  for (const e of r.pipelines.values()) if (e.enabled) problems.push(...validatePipeline(e.value, r, kinds));
+  for (const e of r.pipelines.values()) {
+    if (!e.enabled) continue;
+    problems.push(...validatePipeline(e.value, r, kinds));
+    checkStructuredOutput(e.value, r, problems);
+  }
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
   return problems;

@@ -1,3 +1,4 @@
+import { fallbackValue, ignoreFailure } from "@arise/sdk";
 import { InlineKeyboard } from "grammy";
 import type { LoginMethod, ProviderEntry } from "@arise/sdk";
 import { methodLabel, OAUTH_WAIT_MS, type Options, type Origin, type Strings } from "./accounts-common.js";
@@ -24,7 +25,7 @@ export function createLoginFlow(opts: Options, t: Strings): LoginFlow {
     const deadline = Date.now() + OAUTH_WAIT_MS;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, opts.pollMs ?? 3000));
-      const s = await accounts.oauthStatus(provider, attemptId).catch(() => undefined);
+      const s = await fallbackValue(accounts.oauthStatus(provider, attemptId), undefined, opts.warn);
       if (s === undefined || s.status === "pending") continue;
       if (s.status === "complete") await finishConnected(provider);
       else await send(s.status === "failed" ? `${t.oauthFailed} ${s.message ?? ""}` : t.oauthExpired);
@@ -42,7 +43,7 @@ export function createLoginFlow(opts: Options, t: Strings): LoginFlow {
     const attempt = await accounts.startOauth(provider.id, method.id);
     await send(`${t.oauthOpen}\n${attempt.url}\n${attempt.instructions}${attempt.needsCode ? `\n${t.oauthCode}` : ""}`);
     if (attempt.needsCode) pending = { kind: "code", provider: provider.id, attemptId: attempt.attemptId };
-    else void pollOauth(provider.id, attempt.attemptId).catch(() => undefined);
+    else void ignoreFailure(pollOauth(provider.id, attempt.attemptId), opts.warn);
   };
 
   const pickProvider = async (provider: ProviderEntry): Promise<void> => {
@@ -81,7 +82,7 @@ export function createLoginFlow(opts: Options, t: Strings): LoginFlow {
       await pickProvider(entry);
       return;
     }
-    await opts.remove(origin.messageId).catch(() => undefined);
+    await ignoreFailure(opts.remove(origin.messageId), opts.warn);
     await accounts.connectKey(entry.id, key);
     await send(`${t.keyStored} \`${entry.id}\``);
   };
@@ -108,7 +109,7 @@ export function createLoginFlow(opts: Options, t: Strings): LoginFlow {
       if (current === undefined || !origin.isPrivate) return false;
       pending = undefined;
       if (current.kind === "key") {
-        await opts.remove(origin.messageId).catch(() => undefined);
+        await ignoreFailure(opts.remove(origin.messageId), opts.warn);
         await accounts.connectKey(current.provider, text.trim());
         await send(`${t.keyStored} \`${current.provider}\``);
       } else {

@@ -46,7 +46,7 @@ export class QuestExecutor {
 
   constructor(deps: QuestExecutorDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, actions, bus, polls, env, home, random, watchdogTickMs, channelSet, ...rest } = deps;
+    const { registries: _, actions, bus, polls, env, home, random, watchdogTickMs, channelSet, runtimeRegistry, ...rest } = deps;
     this.tickMs = watchdogTickMs ?? 2000;
     this.d = {
       ...rest,
@@ -59,6 +59,7 @@ export class QuestExecutor {
       home: home ?? null,
       random: random ?? Math.random,
       channelSet: channelSet ?? new ChannelRegistry(),
+      runtimeRegistry: required(runtimeRegistry, "runtime registry"),
     };
   }
 
@@ -82,8 +83,8 @@ export class QuestExecutor {
   }
 
   get registries(): Registries {
-    const { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels } = this.d;
-    return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels };
+    const { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes } = this.d;
+    return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes };
   }
 
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {

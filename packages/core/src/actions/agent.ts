@@ -52,7 +52,15 @@ export const agentAction = defineAction({
     const override = ctx.input?.checkpoint;
     const message = override === undefined ? fallback : await ctx.use(kernel).render(override);
     const checkpoint = write ? message : undefined;
-    const { text } = await agents.run({ agent: info.id, prompt, skills, tools, mcps, ...(checkpoint === undefined ? {} : { checkpoint }) });
+    const { text } = await agents.run({
+      agent: info.id,
+      prompt,
+      skills,
+      tools,
+      mcps,
+      ...(checkpoint === undefined ? {} : { checkpoint }),
+      ...(ctx.with.outputs === undefined ? {} : { outputSchema: ctx.with.outputs }),
+    });
     if (await ctx.use(caps.human).bail()) return outcome("halt");
     return finishAgent(ctx, info.id, info.name, text);
   },

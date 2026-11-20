@@ -12,6 +12,8 @@ You extend arise with YAML and scripts. You never write code that arise loads. A
 | File action       | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
 | Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
 
+An ACP runtime is declared in `runtimes/<id>.yaml` (`command`, `args`, `env`, `capabilities`). Arise talks to it over stdio; it does not load TypeScript. Agents pick a runtime with `runtime: opencode` (default), `runtime: llm`, or the id of a file in `runtimes/`.
+
 GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
 
 ## Where scripts live

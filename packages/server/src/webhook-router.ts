@@ -84,7 +84,10 @@ async function verified(r: Resolved, headers: Record<string, string>, raw: strin
     if ("kind" in verify) return verifyHmac(secret, raw, headers[verify.header.toLowerCase()], verify.prefix);
     const provider = r.set.provider(verify.provider);
     if (provider?.def.verify === undefined) return false;
-    return provider.def.verify({ headers, raw, secret }).catch(() => false);
+    return await provider.def.verify({ headers, raw, secret }).then(
+      (ok) => ok,
+      () => false,
+    );
   }
   const scheme = def.signature ?? "none";
   return verifySignature({

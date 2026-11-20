@@ -1,4 +1,4 @@
-import type { NotifyEvent } from "@arise/sdk/ports";
+import { ignoreFailure, type NotifyEvent } from "@arise/sdk/ports";
 import type { EngineDeps } from "./deps.js";
 import { budgetReason, limitsOf } from "./limits.js";
 
@@ -15,7 +15,12 @@ export async function notify(d: EngineDeps, questId: string, event: Omit<NotifyE
 
 export async function needsHuman(d: EngineDeps, questId: string, reason: string, actions: NotifyEvent["actions"]): Promise<void> {
   d.life.needsHuman(questId, reason);
-  await notify(d, questId, { kind: "needs_human", text: reason, ...(actions === undefined ? {} : { actions }) }).catch(() => undefined);
+  await ignoreFailure(
+    notify(d, questId, { kind: "needs_human", text: reason, ...(actions === undefined ? {} : { actions }) }),
+    (message) => {
+      d.life.event(questId, "notify", message);
+    },
+  );
 }
 
 export async function block(d: EngineDeps, questId: string, reason: string): Promise<void> {

@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { readJsonRecord } from "./read-json.js";
 import { streamSSE } from "hono/streaming";
 import { existsSync, writeFileSync, rmSync } from "node:fs";
 import { questOptionsOf } from "./engine-quest.js";
@@ -24,8 +25,7 @@ import { mountScripts } from "./routes-scripts.js";
 import { mountWatches } from "./routes-watch.js";
 
 async function readBody(c: Context): Promise<Record<string, unknown>> {
-  const body: unknown = await c.req.json().catch(() => ({}));
-  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  return await readJsonRecord(c.req.json());
 }
 
 function field(body: Record<string, unknown>, key: string): string {
@@ -130,7 +130,7 @@ export function createApp(d: HttpDeps): Hono {
       c.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
     }
     if (c.req.method === "OPTIONS") return c.body(null, 204);
-    return next();
+    return await next();
   });
 
   api.get("/health", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }));

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { FULL_RUNTIME_CAPS, type AgentRuntime } from "@arise/sdk/ports";
 import { parseConfig } from "../config.js";
 import { Lifecycle } from "../lifecycle.js";
 import type { Agent } from "../registry/schemas.js";
+import { RuntimeRegistry } from "../runtime/registry.js";
 import { Store } from "../store/index.js";
 import type { EngineDeps } from "./deps.js";
 import { attemptModels } from "./model-fallback.js";
@@ -18,7 +20,7 @@ test("falls back to the next model after a quota error", async () => {
     role: "",
     model: "first",
     runtime: "opencode",
-    runtimeOptions: { opencode: { tools: [] } },
+    runtimeOptions: { opencode: { tools: {} } },
     guardrails: [],
     deliver: [],
     description: "",
@@ -30,20 +32,27 @@ test("falls back to the next model after a quota error", async () => {
     mcps: [],
     enabled: true,
   };
+  const fake: AgentRuntime = {
+    id: "opencode",
+    capabilities: FULL_RUNTIME_CAPS,
+    async *start(req) {
+      models.push(req.model);
+      if (req.model === "first") {
+        yield { type: "error", message: "insufficient quota" };
+        yield { type: "done", runId: req.runId };
+        return;
+      }
+      yield { type: "text", text: "ok" };
+      yield { type: "done", runId: "s" };
+    },
+    async abort() {},
+  };
   const d = {
     store,
     life,
     config: parseConfig(""),
-    ports: {
-      repo: { links: [] },
-      runtime: {
-        runAgent: async (a: { model: string }) => {
-          models.push(a.model);
-          if (a.model === "first") throw new Error("insufficient quota");
-          return { sessionId: "s", text: "ok", costUsd: 0, tokens: 0 };
-        },
-      },
-    },
+    ports: { repo: { links: [] }, runtime: { async abort() {} } },
+    runtimeRegistry: new RuntimeRegistry().register(fake),
   } as unknown as EngineDeps;
   const result = await attemptModels(d, agent, {
     questId,

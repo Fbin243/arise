@@ -61,6 +61,20 @@ export const ConfigSchema = z.object({
     .default({}),
   notify: z.object({ locale: z.string().default("vi") }).default({}),
   modules: z.record(z.record(z.unknown())).default({}),
+  llm: z
+    .object({
+      providers: z
+        .record(
+          z
+            .object({
+              baseURL: z.string().optional(),
+              apiKey: z.string().optional(),
+            })
+            .strict(),
+        )
+        .default({}),
+    })
+    .default({}),
 });
 
 export type AriseConfig = z.infer<typeof ConfigSchema>;

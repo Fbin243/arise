@@ -11,7 +11,7 @@ const writer: Agent = {
   role: "",
   model: "m",
   runtime: "opencode",
-  runtimeOptions: { opencode: { tools: [] } },
+  runtimeOptions: { opencode: { tools: {} } },
   guardrails: [],
   deliver: [],
   description: "",

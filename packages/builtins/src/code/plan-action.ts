@@ -139,9 +139,9 @@ function decision(ctx: Ctx, choice: string, note: string | undefined) {
 async function signal(ctx: Ctx, s: StepSignal) {
   switch (s.kind) {
     case "decide":
-      return decision(ctx, s.choice, s.note);
+      return await decision(ctx, s.choice, s.note);
     case "message":
-      return stateOf(ctx) === "asking" ? answer(ctx, s.text) : feedback(ctx, s.text);
+      return stateOf(ctx) === "asking" ? await answer(ctx, s.text) : await feedback(ctx, s.text);
   }
 }
 

@@ -66,7 +66,7 @@ async function runEntry(engine: Engine, found: NotifierEntry, event: NotifyEvent
 
 export async function runNotifier(engine: Engine, id: string, event: NotifyEvent, repoId?: string): Promise<string | null> {
   const found = findNotifier(engine, id, repoId);
-  return found === undefined ? `unknown notifier ${id}` : runEntry(engine, found, event);
+  return found === undefined ? `unknown notifier ${id}` : await runEntry(engine, found, event);
 }
 
 const LEGACY_KINDS: Record<string, string> = { "quest.completed": "cleared", "quest.blocked": "penalty_zone" };

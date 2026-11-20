@@ -1,4 +1,8 @@
 export type { PollSpec, PollRegistry, EngineDeps } from "./engine/deps.js";
+export { RuntimeRegistry } from "./runtime/registry.js";
+export { collectAgentRun, startRequestOf } from "./runtime/collect.js";
+export { BUILTIN_RUNTIME_CAPS, capsOfRuntime, needsOfAgent, runtimeProblems } from "./runtime/capabilities.js";
+export { RuntimeFileSchema, RuntimeCapabilitiesSchema, type RuntimeFile } from "./registry/runtime-schema.js";
 export { type Broadcast, type ChannelEntry, ChannelRegistry, consumeChannel } from "./engine/channels.js";
 export { RunningLedger } from "./engine/running-ledger.js";
 export { needsRepo } from "./engine/workspace-setup.js";

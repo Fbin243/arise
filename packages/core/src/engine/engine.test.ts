@@ -18,8 +18,8 @@ function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakeP
   const fake = makeFakePorts(opts);
   let inFlight = 0;
   let peak = 0;
-  const run = fake.ports.runtime.runAgent.bind(fake.ports.runtime);
-  fake.ports.runtime.runAgent = async (a) => {
+  const run = fake.agent.runAgent.bind(fake.agent);
+  fake.agent.runAgent = async (a) => {
     inFlight++;
     peak = Math.max(peak, inFlight);
     await new Promise((r) => setImmediate(r));
@@ -30,6 +30,7 @@ function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakeP
     store,
     life,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,

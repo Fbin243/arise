@@ -142,10 +142,10 @@ function answer(ctx: Ctx, text: string) {
 async function signal(ctx: Ctx, s: StepSignal) {
   switch (s.kind) {
     case "message":
-      return answer(ctx, s.text);
+      return await answer(ctx, s.text);
     case "decide":
-      if (s.choice === "accept") return answer(ctx, "yes all");
-      if (s.choice === "answer") return answer(ctx, s.note ?? "");
+      if (s.choice === "accept") return await answer(ctx, "yes all");
+      if (s.choice === "answer") return await answer(ctx, s.note ?? "");
       return { handled: false, error: "the orchestrator only takes answers" };
   }
 }

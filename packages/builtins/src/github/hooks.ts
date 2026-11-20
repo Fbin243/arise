@@ -1,5 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { type EmittedEvent, type WebhookParseContext, type WebhookParser, type WebhookRequest, defineWebhookParser } from "@arise/sdk";
+import {
+  fallbackValue,
+  type EmittedEvent,
+  type WebhookParseContext,
+  type WebhookParser,
+  type WebhookRequest,
+  defineWebhookParser,
+} from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
 import { type GithubConfig, GithubConfigSchema } from "./config.js";
 import { eventsFromSnapshot } from "./events.js";
@@ -21,7 +28,7 @@ export function signatureOf(secret: string, raw: string): string {
   return `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
 }
 
-export async function verifySignature(req: WebhookRequest): Promise<boolean> {
+export function verifySignature(req: WebhookRequest): boolean {
   const given = req.headers["x-hub-signature-256"];
   if (req.secret === undefined || req.secret === "" || given === undefined) return false;
   const want = Buffer.from(signatureOf(req.secret, req.raw));
@@ -63,13 +70,15 @@ export function githubHooks(clientOf: ClientFactory): WebhookParser {
   async function refresh(ctx: WebhookParseContext<GithubConfig>): Promise<void> {
     const client = clientOf(ctx.env);
     for (const repo of ctx.repos()) {
-      const s = await client.slugOf(repo.path).catch(() => undefined);
+      const s = await fallbackValue(client.slugOf(repo.path), undefined, (message) => {
+        ctx.warn(`github slug ${repo.path}: ${message}`);
+      });
       if (s !== undefined) slugs.set(`${s.owner}/${s.repo}`, repo.path);
     }
   }
   return defineWebhookParser({
     config: GithubConfigSchema,
-    verify: verifySignature,
+    verify: (req) => Promise.resolve(verifySignature(req)),
     async parse(req, ctx) {
       const p = rec(req.payload);
       const event = req.headers["x-github-event"] ?? "";

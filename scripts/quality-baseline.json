@@ -28,12 +28,7 @@
     "catch-undefined": {
       "description": "`.catch(() => undefined)`",
       "zeroAt": "P5",
-      "counts": {
-        "adapters": 3,
-        "builtins": 14,
-        "core": 4,
-        "server": 5
-      }
+      "counts": {}
     },
     "file-lines": {
       "description": "non-blank lines per file above 250 (core, server)",
@@ -68,11 +63,7 @@
     "use-await": {
       "description": "biome suspicious/useAwait",
       "zeroAt": "P5",
-      "counts": {
-        "builtins": 8,
-        "core": 1,
-        "server": 4
-      }
+      "counts": {}
     },
     "no-process-env": {
       "description": "biome style/noProcessEnv",
@@ -112,7 +103,7 @@
       "description": "biome complexity/noExcessiveCognitiveComplexity (15)",
       "zeroAt": "P8",
       "counts": {
-        "adapters": 2,
+        "adapters": 1,
         "core": 10,
         "dashboard": 9,
         "sdk": 1,

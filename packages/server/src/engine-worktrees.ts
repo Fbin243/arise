@@ -1,4 +1,5 @@
 import { type WorktreeListItem, type WorktreeSwitchPlan, planWorktreeSwitch } from "@arise/builtins";
+import { fallbackValue, ignoreFailure } from "@arise/sdk/ports";
 import type { QuestRow } from "@arise/core";
 import type { Engine } from "./engine.js";
 
@@ -23,7 +24,12 @@ export async function switchWorktree(engine: Engine, questId: string, target: st
   const rt = engine.repoRuntimeOf(questId);
   const { repo, runtime } = engine.ports;
   const listed = await repo.workdirs(rt.path);
-  const dirty = q.workdir === null ? false : await repo.dirty(q.workdir).catch(() => false);
+  const dirty =
+    q.workdir === null
+      ? false
+      : await fallbackValue(repo.dirty(q.workdir), false, (message) => {
+          engine.life.event(questId, "repo.dirty", message);
+        });
   const plan = planWorktreeSwitch({
     quest: q,
     worktrees: listed.map((w) => ({ dir: w.dir, branch: w.ref, head: w.head })),
@@ -34,7 +40,10 @@ export async function switchWorktree(engine: Engine, questId: string, target: st
     confirm,
   });
   if (plan.kind !== "switch") return plan;
-  if (plan.abort && q.session_id) await runtime.abort(q.session_id).catch(() => undefined);
+  if (plan.abort && q.session_id)
+    await ignoreFailure(runtime.abort(q.session_id), (message) => {
+      engine.life.event(questId, "runtime.abort", message);
+    });
   engine.life.switchWorkdir(questId, plan.dir, plan.branch);
   if (plan.abort) engine.life.needsHuman(questId, "worktree switched");
   return plan;

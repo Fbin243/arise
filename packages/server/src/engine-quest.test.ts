@@ -57,6 +57,7 @@ test("a pipeline that needs git refuses to start without a repo and works with o
   const engine = new Engine({
     dbPath: ":memory:",
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,

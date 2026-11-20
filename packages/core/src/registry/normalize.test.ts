@@ -11,7 +11,7 @@ test("rewrites v1 kind, bot, access, action and webhook actions", () => {
   expect(normalizeStep({ id: "s", kind: "shell", run: "ls" }).step["uses"]).toBe("script");
   expect(normalizeEntry("agents", { access: "worktree-write", tools: ["search"] }).raw).toMatchObject({
     permissions: { workspace: "write" },
-    runtimeOptions: { opencode: { tools: ["search"] } },
+    runtimeOptions: { opencode: { tools: { search: true } } },
   });
   expect(normalizeEntry("cron", { action: { kind: "pipeline", pipeline: "p" } }).raw["then"]).toEqual({
     uses: "pipeline.start",

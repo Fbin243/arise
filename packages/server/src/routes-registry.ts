@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { REGISTRY_KINDS, type RegistryKind } from "@arise/core";
+import { readJsonRecord } from "./read-json.js";
 import type { Engine } from "./engine.js";
 import { deleteEntry, getEntry, HttpError, listEntries, repoOf, saveEntry, setEnabled, targetOf } from "./registry-store.js";
 import { testEntry } from "./registry-test.js";
@@ -11,8 +12,7 @@ export interface RegistryRouteDeps {
 }
 
 export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
-  const body: unknown = await c.req.json().catch(() => ({}));
-  return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+  return await readJsonRecord(c.req.json());
 }
 
 function bodyString(body: Record<string, unknown>, key: string): string {

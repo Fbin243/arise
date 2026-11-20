@@ -18,7 +18,9 @@ function loadSize(): number {
 function saveSize(size: number): void {
   try {
     window.localStorage.setItem(SIZE_KEY, String(size));
-  } catch {}
+  } catch (error) {
+    void error;
+  }
 }
 
 export interface Paging<T> {

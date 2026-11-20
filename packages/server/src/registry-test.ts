@@ -8,6 +8,7 @@ import {
   type CronJob,
   type Notifier,
   type Webhook,
+  type RuntimeFile,
   ActionRegistry,
   paramEnv,
   resolveParams,
@@ -189,6 +190,17 @@ export async function testEntry(
         repo?.id,
       );
       return { ok: failed === null, problems: failed === null ? [] : [failed] };
+    }
+    case "runtimes": {
+      const runtime = e.value as RuntimeFile;
+      return {
+        ok: runtime.command.trim() !== "",
+        id: runtime.id,
+        command: runtime.command,
+        protocol: runtime.protocol,
+        capabilities: runtime.capabilities,
+        problems,
+      };
     }
   }
 }

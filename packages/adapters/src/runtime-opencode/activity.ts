@@ -1,4 +1,4 @@
-import type { ActivityLine } from "@arise/sdk/ports";
+import type { ActivityLine, AgentEvent } from "@arise/sdk/ports";
 
 interface Base {
   created: number;
@@ -85,6 +85,49 @@ function takeToolName(state: ActivityState, id: string): string {
   const name = state.toolNames.get(id) ?? "tool";
   state.toolNames.delete(id);
   return name;
+}
+
+export function toAgentEvent(event: ActivityEvent, state: ActivityState): AgentEvent | null {
+  switch (event.type) {
+    case "session.execution.started":
+      state.steps.delete(event.data.sessionID);
+      return null;
+    case "session.execution.failed":
+    case "session.step.failed":
+      return { type: "error", message: event.data.error.message };
+    case "session.tool.input.started":
+      state.toolNames.set(event.data.id, event.data.name);
+      return null;
+    case "session.tool.called":
+      return {
+        type: "tool_call",
+        id: event.data.id,
+        name: state.toolNames.get(event.data.id) ?? "tool",
+        input: event.data.input,
+      };
+    case "session.tool.success":
+      return {
+        type: "tool_result",
+        id: event.data.id,
+        name: takeToolName(state, event.data.id),
+        output: contentText(event.data.content),
+        ok: true,
+      };
+    case "session.tool.failed":
+      return {
+        type: "tool_result",
+        id: event.data.id,
+        name: takeToolName(state, event.data.id),
+        output: event.data.error.message,
+        ok: false,
+      };
+    case "session.text.ended":
+      return { type: "text", text: event.data.text };
+    case "session.reasoning.ended":
+    case "session.step.started":
+    case "session.retry.scheduled":
+      return null;
+  }
 }
 
 export function toActivity(event: ActivityEvent, state: ActivityState): MappedActivity | null {

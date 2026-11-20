@@ -62,8 +62,8 @@ export function createWorktreeUi(deps: WorktreeUiDeps): WorktreeUi {
     async callback(parts) {
       const [kind, id, value] = parts;
       if (id === undefined || value === undefined) return;
-      if (kind === "wt") return pick(id, Number(value));
-      return kind === "wtc" ? confirmed(id, value) : undefined;
+      if (kind === "wt") return await pick(id, Number(value));
+      return kind === "wtc" ? await confirmed(id, value) : undefined;
     },
   };
 }

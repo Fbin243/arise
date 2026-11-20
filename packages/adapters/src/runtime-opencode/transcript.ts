@@ -1,5 +1,5 @@
-import type { TranscriptEntry, TranscriptPort, TranscriptSession } from "@arise/sdk/ports";
-import { inputSummary, shorten } from "./activity-map.js";
+import { fallbackValue, type TranscriptEntry, type TranscriptPort, type TranscriptSession } from "@arise/sdk/ports";
+import { inputSummary, shorten } from "./activity.js";
 
 export const TRANSCRIPT_CAP = 20_000;
 
@@ -220,7 +220,12 @@ function agentOf(session: TranscriptSessionInfo): string {
   return colon > 0 ? title.slice(0, colon) : "unknown";
 }
 
-export async function discoverSessions(host: TranscriptHost, questId: string, known: readonly string[]): Promise<TranscriptSessionInfo[]> {
+export async function discoverSessions(
+  host: TranscriptHost,
+  questId: string,
+  known: readonly string[],
+  report: (message: string) => void,
+): Promise<TranscriptSessionInfo[]> {
   const found = new Map<string, TranscriptSessionInfo>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -233,7 +238,9 @@ export async function discoverSessions(host: TranscriptHost, questId: string, kn
   }
   for (const sessionID of known) {
     if (found.has(sessionID)) continue;
-    const session = await host.sessions.get({ sessionID }).catch(() => null);
+    const session = await fallbackValue(host.sessions.get({ sessionID }), null, (message) => {
+      report(`session ${sessionID}: ${message}`);
+    });
     if (session !== null) found.set(sessionID, session);
   }
   return [...found.values()].sort((a, b) => a.time.created - b.time.created);
@@ -281,9 +288,22 @@ async function buildSession(host: TranscriptHost, session: TranscriptSessionInfo
 export function createOpenCodeTranscript(host: TranscriptHost): TranscriptPort {
   return {
     async transcript(questId, knownSessionIds) {
-      const sessions = await discoverSessions(host, questId, knownSessionIds);
+      const problems: string[] = [];
+      const sessions = await discoverSessions(host, questId, knownSessionIds, (message) => {
+        problems.push(message);
+      });
       const out: TranscriptSession[] = [];
       for (const session of sessions) out.push(await buildSession(host, session));
+      if (problems.length > 0) {
+        out.push({
+          sessionId: "",
+          agent: "opencode",
+          title: "transcript",
+          created: 0,
+          cost: 0,
+          entries: problems.map((text) => ({ kind: "error", ts: 0, text })),
+        });
+      }
       return out;
     },
   };

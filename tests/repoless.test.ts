@@ -23,8 +23,8 @@ function rig(config: string) {
   writeFileSync(join(home, "config.yaml"), config);
   const fake = makeFakePorts();
   const written: string[] = [];
-  const runAgent = fake.ports.runtime.runAgent.bind(fake.ports.runtime);
-  fake.ports.runtime.runAgent = async (a) => {
+  const runAgent = fake.agent.runAgent.bind(fake.agent);
+  fake.agent.runAgent = async (a) => {
     writeFileSync(join(a.directory, "report.txt"), "hello from the agent\n");
     written.push(a.directory);
     return runAgent(a);
@@ -34,7 +34,14 @@ function rig(config: string) {
     checked.push(readFileSync(join(cwd, "report.txt"), "utf8"));
     return { ok: commands.length > 0, summary: "ok", results: [] };
   };
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, channels: [fake.channel], stopFile: join(dir, "STOP"), home });
+  const engine = new Engine({
+    dbPath: ":memory:",
+    ports: fake.ports,
+    channels: [fake.channel],
+    stopFile: join(dir, "STOP"),
+    home,
+    runtimeRegistry: fake.runtimeRegistry,
+  });
   return { engine, fake, home, written, checked };
 }
 

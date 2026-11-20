@@ -177,6 +177,7 @@ export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
     webhooks: build("webhooks", layers, notes),
     notifiers: build("notifiers", layers, notes),
     channels: build("channels", layers, notes),
+    runtimes: build("runtimes", layers, notes),
   };
   return { registries, ...notes };
 }

@@ -41,6 +41,27 @@ describe("fitness metrics", () => {
     ]);
     expect(found["as-unknown-as"]).toEqual([{ pkg: "core", file: "packages/core/src/lifecycle.ts", line: 3 }]);
     expect(found["catch-undefined"]?.length).toBe(1);
+    const swallows = textMetrics(
+      [
+        src("packages/core/src/a.ts", "p.catch(() => {}); q.catch(() => null); r.catch(() => void 0); try {} catch {} try {} catch (e) {}"),
+        src("packages/core/src/a.test.ts", "p.catch(() => {});"),
+      ],
+      exempt,
+    );
+    expect(swallows["catch-undefined"]?.map((v) => v.line).sort()).toEqual([1, 1, 1, 1, 1]);
+    const reporters = textMetrics(
+      [
+        src("packages/core/src/a.ts", "ignoreFailure(p, (message) => { void message; }); fallbackValue(p, 0, (err) => void err);"),
+        src("packages/core/src/b.ts", "function silent(message: string): void { void message; }"),
+        src("packages/core/src/c.ts", "ignoreFailure(p, (message) => { log.warn(message); });"),
+      ],
+      exempt,
+    );
+    expect(reporters["catch-undefined"]?.map((v) => v.file).sort()).toEqual([
+      "packages/core/src/a.ts",
+      "packages/core/src/a.ts",
+      "packages/core/src/b.ts",
+    ]);
     expect(found["db-prepare-outside-store"]?.length).toBe(1);
   });
 

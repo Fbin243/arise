@@ -1,11 +1,11 @@
 import type { Context, Hono } from "hono";
 import type { Engine } from "./engine.js";
+import { readJsonRecord } from "./read-json.js";
 import { runDoctor, type DoctorContext } from "./doctor.js";
 import type { Watchdog } from "./watchdog.js";
 
 async function body(c: Context): Promise<Record<string, unknown>> {
-  const raw: unknown = await c.req.json().catch(() => ({}));
-  return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return await readJsonRecord(c.req.json());
 }
 
 function text(b: Record<string, unknown>, key: string): string {

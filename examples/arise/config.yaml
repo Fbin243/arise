@@ -30,6 +30,11 @@ summarizer:
   model: anthropic/claude-haiku-5-5
 notify:
   locale: vi
+llm:
+  providers:
+    openai:
+      baseURL: https://api.openai.com/v1
+      apiKey: OPENAI_API_KEY
 modules:
   code:
     plan:

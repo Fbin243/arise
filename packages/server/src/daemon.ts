@@ -13,6 +13,7 @@ import {
 } from "@arise/adapters";
 import { createGitRepo, resolveGithubToken } from "@arise/builtins";
 import { type EnginePorts, parseConfig, warnRegistries } from "@arise/core";
+import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
@@ -101,16 +102,23 @@ export async function startDaemon(): Promise<DaemonHandle> {
     workdir: createScratchDirs(),
     shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
   };
+  const hold: { engine?: Engine } = {};
+  const runtimeRegistry = createRuntimeRegistry(runtime, {
+    providers: () => hold.engine?.baseConfig.llm.providers ?? {},
+    env: (name) => hold.engine?.env(name),
+  });
 
   const engine = new Engine({
     dbPath: join(home, "arise.db"),
     ports,
     stopFile,
     home,
+    runtimeRegistry,
     modules: moduleHost,
     channels: [createLogChannel((l) => log.info(l), locale)],
     namer: completionNamer(runtime.complete, defaults.summarizer.model),
   });
+  hold.engine = engine;
   engine.loadRepos();
   for (const note of engine.configNotes) log.warn({ note }, "deprecated configuration");
   try {
@@ -119,6 +127,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
   for (const problem of engine.reloadAll()) log.warn({ problem }, "registry problem");
+  registerDeclaredRuntimes(runtimeRegistry, engine.baseRegistries, (name) => engine.env(name));
   for (const warning of warnRegistries(engine.baseRegistries)) log.warn({ warning }, "registry warning");
 
   const cdc = new ChangeBroadcaster(engine.store);

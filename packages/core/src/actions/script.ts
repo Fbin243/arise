@@ -75,7 +75,7 @@ async function toOutcome(ctx: Ctx, out: ScriptOutput): Promise<ActionResult> {
     case "failed":
       return failedOutcome(out);
     case "json":
-      return fromJson(ctx, out.value);
+      return await fromJson(ctx, out.value);
   }
 }
 

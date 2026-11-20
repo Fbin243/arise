@@ -8,7 +8,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 | `plan.md`     | Kế hoạch theo phase, mô hình khái niệm v2 đã chốt, fitness function, thứ tự PR.               | Sửa khi người dùng chốt một quyết định mới                     |
 | `progress.md` | Trạng thái từng phase, commit, phần đã giao, phần hoãn, quyết định phát sinh, bước tiếp theo. | Cập nhật ở mỗi commit hoàn thành một phase hoặc một phần phase |
 
-**Handoff hiện tại:** P0 đến P4 đã commit (không re-apply `phase-3/wip.patch`). Bước tiếp: subagent mới cho P5.
+**Handoff hiện tại:** P0 đến P5 đã commit (chưa push). Không re-apply `phase-3/wip.patch`. Bước tiếp: subagent mới cho P6.
 
 ## Khi bắt đầu một session
 

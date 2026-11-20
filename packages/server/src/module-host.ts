@@ -1,6 +1,7 @@
 import { type Builtin, type ServiceHandle, builtinModules } from "@arise/builtins";
 import { type Candidate, type ModuleSet, type LoadedModule, buildSet, candidateOf } from "@arise/core";
 import type { AriseClient as Host, Channel } from "@arise/sdk/plugin";
+import { ignoreFailure } from "@arise/sdk/ports";
 
 export interface ModuleHostOptions {
   builtins?: Builtin[];
@@ -107,7 +108,9 @@ export class ModuleHost {
   async stopAll(): Promise<void> {
     for (const [key, handle] of [...this.running]) {
       this.running.delete(key);
-      await handle.stop().catch(() => undefined);
+      await ignoreFailure(handle.stop(), (text) => {
+        this.o.log?.warn(`integration stop failed: ${text}`);
+      });
     }
   }
 

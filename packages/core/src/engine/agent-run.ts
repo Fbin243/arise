@@ -25,6 +25,7 @@ const RequestSchema = z
     skills: z.array(z.string()).optional(),
     tools: z.array(z.string()).optional(),
     mcps: z.array(z.string()).optional(),
+    outputSchema: z.record(z.unknown()).optional(),
   })
   .strict();
 
@@ -70,6 +71,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       binding: { ...binding, system },
       run,
       checkpoint: parsed.checkpoint,
+      ...(parsed.outputSchema === undefined ? {} : { outputSchema: parsed.outputSchema }),
     });
     const { res } = result;
     recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });

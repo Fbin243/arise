@@ -1,4 +1,4 @@
-import { resolveBinding } from "@arise/core";
+import { collectAgentRun, resolveBinding } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
 
 export interface AgentTask {
@@ -20,7 +20,9 @@ export async function runAgentTask(engine: Engine, task: AgentTask): Promise<Age
   const registries = task.repo?.pipeline.registries ?? engine.baseRegistries;
   const bot = [...registries.agents.values()].find((b) => b.enabled && (b.id === task.bot || b.value.aliases.includes(task.bot)));
   if (bot === undefined) throw new Error(`unknown bot ${task.bot}`);
-  const res = await engine.ports.runtime.runAgent({
+  const runtime = engine.agentRuntimes().must(bot.value.runtime);
+  const res = await collectAgentRun(runtime, {
+    runId: task.id,
     questId: task.id,
     directory: task.workdir ?? task.repo?.path ?? engine.home ?? process.cwd(),
     agent: bot.id,

@@ -43,6 +43,7 @@ const LABELS: Record<RegistryKind, string> = {
   webhooks: "webhook",
   notifiers: "notifier",
   channels: "channel",
+  runtimes: "runtime",
 };
 
 function realish(p: string): string {

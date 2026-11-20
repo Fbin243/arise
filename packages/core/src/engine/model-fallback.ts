@@ -1,7 +1,8 @@
-import type { AgentBinding, AgentRunResult } from "@arise/sdk/ports";
+import type { AgentBinding, AgentRunResult, AgentRuntime } from "@arise/sdk/ports";
 import { messageOf } from "../fsm/errors.js";
 import { classifyStepError } from "../recovery/classify.js";
 import type { Agent } from "../registry/schemas.js";
+import { collectAgentRun, startRequestOf } from "../runtime/collect.js";
 import type { EngineDeps } from "./deps.js";
 import { agentCall, aroundAgent } from "./agent-links.js";
 import { questDir } from "./quest-dir.js";
@@ -15,6 +16,7 @@ export interface AgentJob {
   binding: AgentBinding;
   run: StepRun;
   checkpoint: string | undefined;
+  outputSchema?: Record<string, unknown>;
 }
 
 export interface Attempted {
@@ -22,26 +24,44 @@ export interface Attempted {
   used: string;
 }
 
+function runtimeOf(d: EngineDeps, id: string): AgentRuntime {
+  return d.runtimeRegistry.must(id);
+}
+
+function optionsOf(agent: Agent): Record<string, unknown> | undefined {
+  const bag: Record<string, unknown> = agent.runtimeOptions;
+  const value = bag[agent.runtime];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
+}
+
 export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob): Promise<Attempted> {
   const models = [agent.model, ...agent.fallbackModels];
   const directory = questDir(d, job.questId);
   const call = agentCall(agent, { ...job, directory });
+  const runtime = runtimeOf(d, agent.runtime);
+  const options = optionsOf(agent);
   for (const [i, model] of models.entries()) {
     try {
-      const res = await aroundAgent(d, call, () =>
-        d.ports.runtime.runAgent({
+      const res = await aroundAgent(d, call, () => {
+        const args = {
           questId: job.questId,
           directory,
           agent: agent.id,
           model,
           prompt: job.prompt,
-          ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
-          step: job.stepId,
           binding: job.binding,
-          onSession: (id) => job.run.sessions.add(id),
+          step: job.stepId,
+          ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
+          ...(job.outputSchema === undefined ? {} : { outputSchema: job.outputSchema }),
+          ...(options === undefined ? {} : { runtimeOptions: options }),
+          onSession: (id: string) => job.run.sessions.add(id),
           ...(i === 0 ? {} : { fallback: true }),
-        }),
-      );
+        };
+        const runId = job.sessionId ?? `${job.questId}:${job.stepId}:${model}`;
+        return collectAgentRun(runtime, startRequestOf(args, runId));
+      });
+      job.run.sessions.add(res.sessionId);
       return { res, used: model };
     } catch (e) {
       if (job.run.cancelled) throw new StepCancelled(job.run.owner);

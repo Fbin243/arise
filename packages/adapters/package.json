@@ -6,9 +6,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.121",
     "@arise/core": "workspace:*",
     "@arise/sdk": "workspace:*",
     "@opencode/client": "2.3.0",
+    "ai": "^7.0.177",
     "execa": "^9.5.0"
   },
   "exports": {

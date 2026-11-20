@@ -1,4 +1,4 @@
-import type { AriseClient } from "@arise/sdk";
+import { fallbackValue, type AriseClient } from "@arise/sdk";
 import type { ServiceHandle } from "../service.js";
 import type { GithubConfig } from "./config.js";
 import type { ClientFactory } from "./types.js";
@@ -13,7 +13,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
-export async function setupGithub(host: AriseClient, config: GithubConfig, clientOf: ClientFactory): Promise<ServiceHandle> {
+export function setupGithub(host: AriseClient, config: GithubConfig, clientOf: ClientFactory): ServiceHandle {
   const client = clientOf(host.env);
   const register = async (url: string): Promise<void> => {
     const secret = host.env("ARISE_WEBHOOK_SECRET") ?? "";
@@ -52,7 +52,9 @@ export async function setupGithub(host: AriseClient, config: GithubConfig, clien
 async function revert(host: AriseClient, client: ReturnType<ClientFactory>, full: string, reason: string): Promise<void> {
   const cutoff = Date.now() - REVERT_WINDOW_MS;
   for (const repo of host.repoList()) {
-    const slug = await client.slugOf(repo.path).catch(() => undefined);
+    const slug = await fallbackValue(client.slugOf(repo.path), undefined, (text) => {
+      host.log.warn(text);
+    });
     if (slug === undefined || `${slug.owner}/${slug.repo}` !== full) continue;
     for (const q of host.questList()) {
       const number = q.facts["pr.number"];

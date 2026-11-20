@@ -29,24 +29,37 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
-| Path           | Content                                                                           |
-| -------------- | --------------------------------------------------------------------------------- |
-| `config.yaml`  | global config: limits, workspace, notify, `modules.<id>` settings                 |
-| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API         |
-| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt               |
-| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                |
-| `tools/`       | `<id>.yaml` shell or script tools                                                 |
-| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only          |
-| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs)       |
-| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                           |
-| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events               |
-| `watchers/`    | legacy `<id>.yaml` script monitors; read as cron watch templates (prefer `cron/`) |
-| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers                |
-| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                         |
-| `logs/`        | daemon and engine logs                                                            |
-| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below              |
+| Path           | Content                                                                            |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `config.yaml`  | global config: limits, workspace, notify, `llm.providers`, `modules.<id>` settings |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API          |
+| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt                |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                 |
+| `tools/`       | `<id>.yaml` shell or script tools                                                  |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only           |
+| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs)        |
+| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                            |
+| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events                |
+| `watchers/`    | legacy `<id>.yaml` script monitors; read as cron watch templates (prefer `cron/`)  |
+| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers                 |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                          |
+| `runtimes/`    | `<id>.yaml` ACP agent runtimes (`command`, `args`, `env`, `capabilities`)          |
+| `logs/`        | daemon and engine logs                                                             |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below               |
 
 `workspace.base` in `config.yaml` names the branch quest worktrees start from (default `main`; the older `workspace.baseBranch` is still read). `workspace.keep: true` keeps the scratch directory `~/.arise/workspaces/<quest-id>/` of a quest that has no repository after it ends (default: removed). `limits.byLabel.<key>.<value>.maxConcurrent` and `.maxCostPerDayUsd` limit quests by label; quests with a repo are labelled `repo: <name>`. `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
+
+`llm.providers.<id>` configures the built-in `runtime: llm` adapter (OpenAI-compatible HTTP). `baseURL` is the API root; `apiKey` is the **name** of an environment variable in `~/.arise/.env`, never the secret itself. Example:
+
+```yaml
+llm:
+  providers:
+    openai:
+      baseURL: https://api.openai.com/v1
+      apiKey: OPENAI_API_KEY
+```
+
+An agent with `runtime: llm` and `model: openai/gpt-4o` uses that provider. A missing provider or empty env value fails the run with an error event.
 
 The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` (quests with a repo), `workspaces/` (quests without one) and the `STOP` file.
 

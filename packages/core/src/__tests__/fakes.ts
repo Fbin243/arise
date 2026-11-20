@@ -1,8 +1,19 @@
 import { mkdirSync, rmSync } from "node:fs";
 import type { Channel } from "@arise/sdk/plugin";
-import type { NotifyEvent, ScriptRunArgs, ScriptRunResult, TranscriptPort, TranscriptSession } from "@arise/sdk/ports";
+import type {
+  AgentRunArgs,
+  AgentRunResult,
+  AgentRuntime,
+  NotifyEvent,
+  ScriptRunArgs,
+  ScriptRunResult,
+  TranscriptPort,
+  TranscriptSession,
+} from "@arise/sdk/ports";
+import { FULL_RUNTIME_CAPS } from "@arise/sdk/ports";
 import { ChannelRegistry } from "../engine/channels.js";
 import type { EnginePorts, RepoDir, RepoPort } from "../repo-port.js";
+import { RuntimeRegistry } from "../runtime/registry.js";
 
 export function createFakeTranscript(sessions: TranscriptSession[] = []) {
   const calls: { questId: string; known: string[] }[] = [];
@@ -49,8 +60,8 @@ export function makeFakePorts(opts: FakeOptions = {}) {
   };
   const channels = new ChannelRegistry();
   channels.register(channel, true);
-  function scripted(agent: string): string {
-    return replies.get(agent)?.shift() ?? opts.fallback?.[agent] ?? `${agent} done`;
+  function scripted(id: string): string {
+    return replies.get(id)?.shift() ?? opts.fallback?.[id] ?? `${id} done`;
   }
   const repo: RepoPort = {
     async open(input) {
@@ -100,6 +111,46 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     ],
   };
+  const agent: FakeRuntime = {
+    id: "opencode",
+    capabilities: FULL_RUNTIME_CAPS,
+    async runAgent(a) {
+      calls.push(`agent:${a.agent}`);
+      prompts.push({ agent: a.agent, prompt: a.prompt });
+      if (opts.throwOnAgent === a.agent) throw new Error(`${a.agent} crashed`);
+      const text = scripted(a.agent);
+      return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
+    },
+    async *start(req) {
+      try {
+        const result = await agent.runAgent({
+          questId: req.questId,
+          directory: req.directory,
+          agent: req.agent,
+          model: req.model,
+          prompt: req.prompt,
+          binding: req.binding,
+          ...(req.sessionId === undefined ? {} : { sessionId: req.sessionId }),
+          ...(req.step === undefined ? {} : { step: req.step }),
+          ...(req.outputSchema === undefined ? {} : { outputSchema: req.outputSchema }),
+          ...(req.runtimeOptions === undefined ? {} : { runtimeOptions: req.runtimeOptions }),
+          ...(req.onSession === undefined ? {} : { onSession: req.onSession }),
+        });
+        if (result.text !== "") yield { type: "text", text: result.text };
+        yield { type: "cost", usd: result.costUsd, tokens: result.tokens };
+        if (result.needsInput === true) yield { type: "needs_input", question: result.text };
+        yield { type: "done", runId: result.sessionId };
+      } catch (error) {
+        yield { type: "error", message: error instanceof Error ? error.message : String(error) };
+        yield { type: "done", runId: req.runId };
+      }
+    },
+    async abort() {},
+    async send(sessionId, text) {
+      sent.push({ sessionId, text });
+    },
+  };
+  const runtimeRegistry = new RuntimeRegistry().register(agent);
   const ports: EnginePorts = {
     script: {
       async run(a) {
@@ -108,19 +159,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
         return { exitCode: 0, stdout: "", stderr: "", timedOut: false, truncated: false, ...r };
       },
     },
-    runtime: {
-      async runAgent(a) {
-        calls.push(`agent:${a.agent}`);
-        prompts.push({ agent: a.agent, prompt: a.prompt });
-        if (opts.throwOnAgent === a.agent) throw new Error(`${a.agent} crashed`);
-        const text = scripted(a.agent);
-        return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
-      },
-      async abort() {},
-      async send(sessionId, text) {
-        sent.push({ sessionId, text });
-      },
-    },
+    runtime: agent,
     repo,
     workdir: {
       async ensure(dir) {
@@ -140,5 +179,26 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       },
     },
   };
-  return { ports, calls, prompts, notes, scriptCalls, sent, needsInput, workdirs, dirty, scratch, channels, channel };
+  return {
+    ports,
+    agent,
+    runtimeRegistry,
+    calls,
+    prompts,
+    notes,
+    scriptCalls,
+    sent,
+    needsInput,
+    workdirs,
+    dirty,
+    scratch,
+    channels,
+    channel,
+  };
+}
+
+export interface FakeRuntime extends AgentRuntime {
+  runAgent(args: AgentRunArgs): Promise<AgentRunResult>;
+  send(sessionId: string, text: string): Promise<void>;
+  activityAt?(sessionId: string): number | undefined;
 }

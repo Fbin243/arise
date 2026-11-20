@@ -2,8 +2,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type FakeOptions, type QuestRow, makeFakePorts } from "@arise/core";
-import type { Channel } from "@arise/sdk/plugin";
-import type { Ports } from "@arise/sdk/ports";
 import { Engine } from "@arise/server";
 
 export const WORKER_BOT = "id: worker\nmodel: test/work\naccess: worktree-write\n";
@@ -41,10 +39,11 @@ function writeTree(root: string, files: Record<string, string>): void {
   }
 }
 
-function instrumentPorts(ports: Ports, channel: Channel, log: string[], behavior: RigOptions["agentBehavior"]): void {
-  const runAgent = ports.runtime.runAgent.bind(ports.runtime);
+function instrumentPorts(fake: ReturnType<typeof makeFakePorts>, log: string[], behavior: RigOptions["agentBehavior"]): void {
+  const ports = fake.ports;
+  const runAgent = fake.agent.runAgent.bind(fake.agent);
   let calls = 0;
-  ports.runtime.runAgent = async (a) => {
+  fake.agent.runAgent = async (a) => {
     calls += 1;
     log.push(`agent ${a.agent}: ${a.prompt}`);
     const planned = behavior?.(calls, a.agent);
@@ -79,8 +78,8 @@ function instrumentPorts(ports: Ports, channel: Channel, log: string[], behavior
     log.push(`script ${basename(a.path)} exit=${String(out.exitCode)}`);
     return out;
   };
-  const send = channel.send.bind(channel);
-  channel.send = async (e) => {
+  const send = fake.channel.send.bind(fake.channel);
+  fake.channel.send = async (e) => {
     log.push(`notify ${e.kind}: ${e.text}`);
     await send(e);
   };
@@ -165,6 +164,7 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
   const engine = new Engine({
     dbPath,
     ports: fake.ports,
+    runtimeRegistry: fake.runtimeRegistry,
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,
@@ -215,7 +215,7 @@ export function makeRig(o: RigOptions = {}): Rig {
   const { tree: _tree, config: _config, dir: _dir, persistent: _persistent, agentBehavior: _behavior, ...fakeOptions } = o;
   const fake = makeFakePorts({ fallback: { worker: "worker done" }, ...fakeOptions });
   const log: string[] = [];
-  instrumentPorts(fake.ports, fake.channel, log, o.agentBehavior);
+  instrumentPorts(fake, log, o.agentBehavior);
   return build(o, dir, fake, log);
 }
 

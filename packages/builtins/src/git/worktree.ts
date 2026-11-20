@@ -26,7 +26,12 @@ export function parseWorktrees(output: string): WorktreeEntry[] {
 
 export async function listManaged(root: string, repoPath: string): Promise<WorktreeEntry[]> {
   const own = join(root, basename(repoPath));
-  const real = await realpath(own).catch(() => own);
+  let real = own;
+  try {
+    real = await realpath(own);
+  } catch (error) {
+    void error;
+  }
   const out = await git(repoPath, ["worktree", "list", "--porcelain"]);
   return parseWorktrees(out.stdout).flatMap((entry) => {
     if (!entry.dir.startsWith(`${real}${sep}`)) return [];

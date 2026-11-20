@@ -1,4 +1,5 @@
 import { type Finding, scanQuests } from "@arise/core";
+import { ignoreFailure } from "@arise/sdk/ports";
 import { type CheckStatus, type DoctorContext, type DoctorReport, runDoctor } from "./doctor.js";
 import type { Engine } from "./engine.js";
 
@@ -31,9 +32,12 @@ export class Watchdog {
 
   private async tell(questId: string, kind: "failed" | "info" | "needs_human", title: string, text: string): Promise<void> {
     const actions = kind === "needs_human" ? (["retry", "stop"] as const) : undefined;
-    await this.engine.channels
-      .deliver([], { questId, kind, title, text, ...(actions === undefined ? {} : { actions: [...actions] }) })
-      .catch(() => undefined);
+    await ignoreFailure(
+      this.engine.channels.deliver([], { questId, kind, title, text, ...(actions === undefined ? {} : { actions: [...actions] }) }),
+      (message) => {
+        this.engine.life.event(questId, "notify", message);
+      },
+    );
   }
 
   private async finding(f: Finding, now: number): Promise<void> {
@@ -104,7 +108,9 @@ export class Watchdog {
     this.stop();
     const every = Math.max(1, this.engine.baseConfig.recovery.watchdogMin) * MINUTE;
     this.timer = setInterval(() => {
-      void this.scan().catch(() => undefined);
+      void ignoreFailure(this.scan(), (message) => {
+        this.engine.life.event("watchdog", "error", message);
+      });
     }, every);
     this.timer.unref();
   }

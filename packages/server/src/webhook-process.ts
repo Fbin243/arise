@@ -155,6 +155,9 @@ async function parsed(
         config: provider.ext.config,
         env: (name) => process.env[name],
         repos: () => [...engine.repos.values()].map((x) => ({ id: x.id, path: x.path, name: x.name })),
+        warn: (text) => {
+          errors.push(text);
+        },
       },
     );
     const next = { ...view, repo: res.repoPath ?? "" };

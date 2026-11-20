@@ -10,7 +10,7 @@ import {
   type RawToolState,
   type TranscriptHost,
   type TranscriptSessionInfo,
-} from "./transcript-opencode.js";
+} from "./transcript.js";
 
 describe("transcript mapping", () => {
   const created = 5000;
@@ -172,13 +172,17 @@ describe("transcript discovery", () => {
       { a, plan: planKnown },
       {},
     );
-    const found = await discoverSessions(host, questId, ["a", "plan", "gone"]);
+    const problems: string[] = [];
+    const found = await discoverSessions(host, questId, ["a", "plan", "gone"], (message) => {
+      problems.push(message);
+    });
     expect(found.map((s) => s.id)).toEqual(["b", "plan", "a"]);
     expect(searches).toEqual([
       { search: "12345678", cursor: undefined },
       { search: "12345678", cursor: "1" },
     ]);
     expect(fetched).toEqual(["plan", "gone"]);
+    expect(problems.some((message) => message.includes("gone") && message.includes("deleted"))).toBe(true);
   });
 
   it("pages messages until no cursor is left and builds sessions", async () => {
@@ -218,6 +222,20 @@ describe("transcript discovery", () => {
     };
     const [session] = await createOpenCodeTranscript(host).transcript(questId, []);
     expect(session?.entries.map((e) => e.kind)).toEqual(["prompt"]);
+  });
+
+  it("records a known session lookup failure on the transcript", async () => {
+    const s = info("s", 10, { questId });
+    const host: TranscriptHost = {
+      sessions: {
+        list: () => Promise.resolve({ data: [s], cursor: { next: null } }),
+        get: () => Promise.reject(new Error("deleted")),
+      },
+      message: { list: () => Promise.resolve({ data: [], cursor: { next: null } }) },
+    };
+    const sessions = await createOpenCodeTranscript(host).transcript(questId, ["gone"]);
+    const errors = sessions.flatMap((session) => session.entries.filter((e) => e.kind === "error"));
+    expect(errors.some((e) => e.kind === "error" && e.text.includes("deleted"))).toBe(true);
   });
 
   it("limits messages per session and reports it", async () => {

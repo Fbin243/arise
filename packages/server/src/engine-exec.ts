@@ -15,6 +15,7 @@ interface Loaded {
 
 function executorFor(engine: Engine, loaded: Loaded, repoPath: string | null, repoId: string | null): QuestExecutor {
   const { config, registries, set } = loaded;
+  const agentRuntimes = engine.agentRuntimes();
   return new QuestExecutor({
     registries,
     actions: new ActionRegistry(set, standardLayers(engine.home, repoPath, DEFAULTS_DIR, set.layers())),
@@ -37,6 +38,7 @@ function executorFor(engine: Engine, loaded: Loaded, repoPath: string | null, re
     startPipeline: (request) => engine.quest(startRepo(engine, request, repoId), request.prompt, startOptions(request)),
     ...(engine.tickMs === undefined ? {} : { watchdogTickMs: engine.tickMs }),
     ...(engine.random === undefined ? {} : { random: engine.random }),
+    runtimeRegistry: agentRuntimes,
   });
 }
 

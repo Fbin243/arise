@@ -144,7 +144,7 @@ async function probeHttp(url: string, headers: Record<string, string>, timeoutMs
 }
 
 export async function probeMcp(m: Mcp, lookup: EnvLookup = (n) => process.env[n], timeoutMs = 10000): Promise<ProbedTool[]> {
-  if (m.command !== undefined) return probeStdio(m.command, m.args, resolveRefs(m.env, lookup), timeoutMs);
-  if (m.url !== undefined) return probeHttp(m.url, resolveRefs(m.headers, lookup), timeoutMs);
+  if (m.command !== undefined) return await probeStdio(m.command, m.args, resolveRefs(m.env, lookup), timeoutMs);
+  if (m.url !== undefined) return await probeHttp(m.url, resolveRefs(m.headers, lookup), timeoutMs);
   throw new Error(`mcp ${m.id} needs command or url`);
 }

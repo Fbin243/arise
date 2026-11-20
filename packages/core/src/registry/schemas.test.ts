@@ -4,6 +4,17 @@ import { AgentSchema, PipelineSchema, REGISTRY_KINDS, SCHEMAS, StepSchema } from
 test("agents default to read-only workspace access on the opencode runtime", () => {
   const agent = AgentSchema.parse({ id: "a", model: "p/m" });
   expect(agent).toMatchObject({ runtime: "opencode", permissions: { workspace: "read" }, enabled: true, fallbackModels: [] });
+  expect(agent.runtimeOptions.opencode.tools).toEqual({});
+  expect(
+    AgentSchema.parse({ id: "b", model: "p/m", runtimeOptions: { opencode: { tools: { bash: false } } } }).runtimeOptions.opencode.tools,
+  ).toEqual({
+    bash: false,
+  });
+  expect(
+    AgentSchema.parse({ id: "c", model: "p/m", runtimeOptions: { opencode: { tools: ["search"] } } }).runtimeOptions.opencode.tools,
+  ).toEqual({
+    search: true,
+  });
   expect(AgentSchema.safeParse({ id: "a", model: "m", permissions: { workspace: "root" } }).success).toBe(false);
 });
 

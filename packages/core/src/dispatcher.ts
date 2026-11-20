@@ -1,4 +1,5 @@
 import type { StepSignal } from "@arise/sdk/plugin";
+import { ignoreFailure } from "@arise/sdk/ports";
 import { plainCtx } from "./fsm/apply.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { QuestExecutor } from "./quest-executor.js";
@@ -112,15 +113,15 @@ export class Dispatcher {
       if (id === undefined) return;
       this.running.add(id);
       this.ledger.add(id);
-      void this.start(id)
-        .catch(() => undefined)
-        .finally(() => {
-          this.running.delete(id);
-          if ((this.guidance.has(id) || this.continuing.has(id)) && !this.queue.includes(id)) this.queue.push(id);
-          this.ledger.remove(id);
-          this.pump();
-          if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
-        });
+      void ignoreFailure(this.start(id), (message) => {
+        this.life.event(id, "error", message);
+      }).finally(() => {
+        this.running.delete(id);
+        if ((this.guidance.has(id) || this.continuing.has(id)) && !this.queue.includes(id)) this.queue.push(id);
+        this.ledger.remove(id);
+        this.pump();
+        if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
+      });
     }
   }
 
@@ -167,7 +168,10 @@ export class Dispatcher {
     }
     const names = running.join(", ");
     this.life.event(q.id, "resume", `daemon restarted during ${names}; resuming from there`);
-    if (q.session_id !== null) await this.pipeline.engineDeps.ports.runtime.abort(q.session_id).catch(() => undefined);
+    if (q.session_id !== null)
+      await ignoreFailure(this.pipeline.engineDeps.ports.runtime.abort(q.session_id), (message) => {
+        this.life.event(q.id, "runtime.abort", message);
+      });
     this.continueQuest(q.id);
   }
 

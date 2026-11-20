@@ -21,6 +21,7 @@ export interface Options {
   locale: string;
   send: (text: string, markup?: InlineKeyboard) => Promise<void>;
   remove: (messageId: number) => Promise<void>;
+  warn: (message: string) => void;
   pollMs?: number;
 }
 

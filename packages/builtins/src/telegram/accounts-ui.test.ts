@@ -32,6 +32,7 @@ function setup() {
   const calls: string[] = [];
   const sent: string[] = [];
   const removed: number[] = [];
+  const warnings: string[] = [];
   const ui = createAccountsUi({
     accounts: fakeAccounts(calls),
     locale: "en",
@@ -43,8 +44,11 @@ function setup() {
       removed.push(id);
       return Promise.resolve();
     },
+    warn: (message) => {
+      warnings.push(message);
+    },
   });
-  return { ui, calls, sent, removed };
+  return { ui, calls, sent, removed, warnings };
 }
 
 describe("account commands", () => {
@@ -70,6 +74,50 @@ describe("accounts ui", () => {
     expect(calls).toEqual([]);
     expect(sent[0]).toContain("private");
     expect(await ui.callback(["lp", "1"], false)).toContain("private");
+  });
+
+  it("reports a failure to delete the key message", async () => {
+    const warnings: string[] = [];
+    const ui = createAccountsUi({
+      accounts: fakeAccounts([]),
+      locale: "en",
+      send: () => Promise.resolve(),
+      remove: () => Promise.reject(new Error("cant delete")),
+      warn: (message) => {
+        warnings.push(message);
+      },
+    });
+    await ui.command({ kind: "login", provider: "openai", key: "sk-x" }, { isPrivate: true, messageId: 1 });
+    expect(warnings).toContain("cant delete");
+    await ui.callback(["lp", "1"], true);
+    expect(await ui.text("sk-secret", { isPrivate: true, messageId: 9 })).toBe(true);
+    expect(warnings.filter((message) => message === "cant delete").length).toBe(2);
+  });
+
+  it("reports oauth status failures while polling", async () => {
+    const warnings: string[] = [];
+    let n = 0;
+    const ui = createAccountsUi({
+      accounts: {
+        ...fakeAccounts([]),
+        startOauth: () => Promise.resolve({ attemptId: "a1", url: "https://login.test", instructions: "", needsCode: false }),
+        oauthStatus: () => {
+          n += 1;
+          if (n === 1) return Promise.reject(new Error("status down"));
+          return Promise.resolve({ status: "complete" });
+        },
+      },
+      locale: "en",
+      send: () => Promise.resolve(),
+      remove: () => Promise.resolve(),
+      warn: (message) => {
+        warnings.push(message);
+      },
+      pollMs: 1,
+    });
+    await ui.callback(["lp", "0"], true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(warnings).toContain("status down");
   });
 
   it("completes oauth with a pasted code", async () => {

@@ -25,11 +25,15 @@ import {
   type QuestRow,
   type Registries,
   type EnginePorts,
+  type RuntimeRegistry,
   RunningLedger,
   needsRepo,
 } from "@arise/core";
+import type { EngineOptions } from "./engine-options.js";
+export type { EngineOptions } from "./engine-options.js";
 import type { WorktreeListItem, WorktreeSwitchPlan } from "@arise/builtins";
-import type { Channel, Signal } from "@arise/sdk/plugin";
+import type { Signal } from "@arise/sdk/plugin";
+import { ignoreFailure } from "@arise/sdk/ports";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "./config-files.js";
 import { createCronExecutor } from "./cron-exec.js";
 import { cronJobs } from "./cron-jobs.js";
@@ -58,18 +62,6 @@ export interface RepoRuntime extends QuestRuntime {
   id: string;
   path: string;
   name: string;
-}
-
-export interface EngineOptions {
-  dbPath: string;
-  ports: EnginePorts;
-  channels?: Channel[];
-  stopFile: string;
-  home?: string;
-  modules?: ModuleHost;
-  namer?: (prompt: string) => Promise<string | null>;
-  tickMs?: number;
-  random?: () => number;
 }
 
 export class Engine {
@@ -175,6 +167,10 @@ export class Engine {
 
   get random(): (() => number) | undefined {
     return this.o.random;
+  }
+
+  agentRuntimes(): RuntimeRegistry {
+    return this.o.runtimeRegistry;
   }
 
   private setFor(config: AriseConfig): ModuleSet {
@@ -379,7 +375,10 @@ export class Engine {
   async stop(questId: string, reason = "stopped by human"): Promise<void> {
     const q = this.store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
-    if (q.session_id) await this.o.ports.runtime.abort(q.session_id).catch(() => undefined);
+    if (q.session_id)
+      await ignoreFailure(this.o.ports.runtime.abort(q.session_id), (message) => {
+        this.life.event(questId, "runtime.abort", message);
+      });
     this.cron.dropQuest(questId);
     this.watches.stopQuest(questId, "quest stopped");
     this.life.terminate(questId, reason);
