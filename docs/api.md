@@ -83,7 +83,7 @@ Array of `QuestView`:
 }
 ```
 
-`pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
+`pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); step outputs that an integration declares in `outputs` (such as `pr.number`) are stored in `step_outputs` and still appear in `facts` and in templates, while the engine's own state (pause, hint, counters, sessions) is not part of `facts` and the keys `pause`, `hint`, `rerun`, `retry.*`, `resume.*`, `quota.*`, `loops.*`, `wait.*`, `session.*`, `remind.*` and `alert.*` are reserved; `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
 
 ### `POST /api/quests`
 
@@ -194,7 +194,7 @@ Errors: `404` unknown quest, `503` transcript unavailable, `502` upstream failur
 
 ### `GET /api/events` (SSE)
 
-Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|events|cron_runs|webhook_deliveries|watch_instances", "entity_id", "op": "insert|update|delete", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
+Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|step_state|step_outputs|quest_links|events|cron_runs|webhook_deliveries|watch_instances", "entity_id", "op": "insert|update|delete", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
 
 ## Registries
 

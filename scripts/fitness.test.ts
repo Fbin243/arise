@@ -16,7 +16,7 @@ describe("fitness metrics", () => {
 
   it("counts casts, swallowed rejections and prepares outside the store", () => {
     const found = metrics([
-      src("packages/core/src/store.ts", "db.prepare(a); x as never;"),
+      src("packages/core/src/store/db.ts", "db.prepare(a); x as never;"),
       src("packages/core/src/lifecycle.ts", "db.prepare(a); y as never; z as unknown as T; p.catch(() => undefined);"),
       src("packages/core/src/lifecycle.test.ts", "db.prepare(a); y as never;"),
     ]);

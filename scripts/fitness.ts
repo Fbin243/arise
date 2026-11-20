@@ -15,8 +15,8 @@ const identifier = /[A-Za-z_$][\w$]*/g;
 const catchSwallow = /\.catch\(\s*\(\)\s*=>\s*undefined\s*\)/g;
 const castNever = /\bas never\b/g;
 const castUnknown = /\bas unknown as\b/g;
-const dbPrepare = /\bdb\.prepare\(/g;
-const storeFiles = [/^packages\/core\/src\/store\.ts$/, /^packages\/core\/src\/store\//];
+const dbPrepare = /\b(?:db|raw|sqlite)\.prepare\(/g;
+const storeFiles = [/^packages\/core\/src\/store\//];
 
 const isTest = (file: string): boolean => /(\.test\.tsx?|test-support\.ts)$/.test(file);
 const srcOf = (sources: Source[]): Source[] => sources.filter((s) => /^packages\/[^/]+\/src\//.test(s.file) && !isTest(s.file));
@@ -82,7 +82,9 @@ export function metrics(sources: Source[]): Metric[] {
   const core = gitSymbols(inPackage(code, "core"));
   const sdk = gitSymbols(inPackage(code, "sdk"));
   const outsideStore = code.filter((s) => !storeFiles.some((re) => re.test(s.file)));
-  const prepareInTests = sources.filter((s) => isTest(s.file) && s.file.startsWith("packages/"));
+  const prepareInTests = sources.filter(
+    (s) => isTest(s.file) && s.file.startsWith("packages/") && !storeFiles.some((re) => re.test(s.file)),
+  );
   const never = perPackage(code, castNever);
   const unknown = perPackage(code, castUnknown);
   const swallow = perPackage(code, catchSwallow);
@@ -102,5 +104,8 @@ export function metrics(sources: Source[]): Metric[] {
 }
 
 export function report(sources: Source[]): string[] {
-  return ["fitness (report only, never fails the build):", ...metrics(sources).map((m) => `  ${m.name}: ${String(m.total)} (${m.detail})`)];
+  return [
+    "fitness (git symbols and casts are report only; SQL outside the store, `as never` in the store and control keys in quest_facts fail in rules):",
+    ...metrics(sources).map((m) => `  ${m.name}: ${String(m.total)} (${m.detail})`),
+  ];
 }

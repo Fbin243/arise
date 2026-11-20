@@ -4,17 +4,17 @@ import type { AriseConfig } from "./config.js";
 import { type EngineDeps, type PollRegistry, QuestOps } from "./engine/context.js";
 import { ancestorsOf, dependentsOf } from "./engine/graph.js";
 import { KindRegistry } from "./engine/kind-registry.js";
-import { COUNTER_PREFIXES, type Inputs, settle } from "./engine/settle.js";
+import { type Inputs, settle } from "./engine/settle.js";
 import { type ContinueOpts, planContinue } from "./recovery/continue.js";
 import { GuardSet, guardedRun } from "./recovery/guard.js";
-import { PAUSE_KEY, isManualPause } from "./recovery/policy.js";
+import { isManualPause } from "./recovery/policy.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { Ports } from "@arise/sdk";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
-import type { StepStatus, Store } from "./store.js";
+import type { StepStatus, Store } from "./store/index.js";
 
 export interface PipelineDeps {
   store: Store;
@@ -85,7 +85,7 @@ export class Pipeline {
   }
 
   definition(questId: string): PipelineDef {
-    const id = this.d.store.mustQuest(questId).pipeline;
+    const id = this.d.store.quests.must(questId).pipeline;
     const e = this.d.pipelines.get(id);
     if (!e?.enabled) throw new Error(`unknown pipeline ${id}`);
     return e.value;
@@ -97,30 +97,30 @@ export class Pipeline {
   }
 
   private statuses(questId: string): Map<string, StepStatus> {
-    return new Map(this.d.store.steps(questId).map((r) => [r.step_id, r.status]));
+    return new Map(this.d.store.steps.list(questId).map((r) => [r.step_id, r.status]));
   }
 
   private reset(questId: string, ids: string[]): void {
-    for (const id of ids) this.d.store.setStep(questId, id, "pending");
+    for (const id of ids) this.d.store.steps.set(questId, id, "pending");
   }
 
   private settleAncestors(questId: string, def: PipelineDef, id: string): void {
     const status = this.statuses(questId);
-    for (const a of ancestorsOf(def, id)) if (status.get(a) !== "success") this.d.store.setStep(questId, a, "success", "assumed");
+    for (const a of ancestorsOf(def, id)) if (status.get(a) !== "success") this.d.store.steps.set(questId, a, "success", "assumed");
   }
 
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {
     const { store, life, ports, config } = this.d;
     const ops = new QuestOps(this.d, questId);
     try {
-      const q = store.mustQuest(questId);
+      const q = store.quests.must(questId);
       const def = this.definition(questId);
       const first = required(def.steps[0], "step");
       if (mode === "fresh") life.setStage(questId, first.stage ?? first.id);
-      const repo = store.mustRepo(q.repo_id);
+      const repo = store.repos.must(q.repo_id);
       const dir = q.worktree ?? (await ports.workspace.create(repo.path, required(q.branch, "branch"), config.workspace.baseBranch));
       if (q.worktree === null) life.setWorkspace(questId, dir);
-      store.removeFact(questId, "rerun");
+      store.stepState.setRerun(questId, false);
       if (mode === "fresh") {
         this.restart(questId, def);
         await this.loop(ops, def, new Map());
@@ -136,8 +136,8 @@ export class Pipeline {
 
   private restart(questId: string, def: PipelineDef): void {
     const { store } = this.d;
-    store.removeFact(questId, PAUSE_KEY);
-    for (const p of COUNTER_PREFIXES) store.removeFactsLike(questId, p);
+    store.stepState.clearPause(questId);
+    store.stepState.clearAllCounters(questId);
     this.reset(
       questId,
       def.steps.map((s) => s.id),
@@ -187,8 +187,8 @@ export class Pipeline {
 
   private async advanceOnce(questId: string): Promise<void> {
     const { store } = this.d;
-    const q = store.quest(questId);
-    if (!q || q.completed || q.terminated || q.needs_human || store.fact(questId, PAUSE_KEY) !== undefined) return;
+    const q = store.quests.get(questId);
+    if (!q || q.completed || q.terminated || q.needs_human || store.stepState.pause(questId) !== undefined) return;
     const ops = new QuestOps(this.d, questId);
     try {
       const def = this.definition(questId);
@@ -209,7 +209,7 @@ export class Pipeline {
 
   private waitExpired(questId: string, step: Step): boolean {
     if (step.maxWaitMin === undefined) return false;
-    const row = this.d.store.steps(questId).find((r) => r.step_id === step.id);
+    const row = this.d.store.steps.list(questId).find((r) => r.step_id === step.id);
     const since = row?.entered_at ?? row?.updated_at ?? Date.now();
     return Date.now() - since >= step.maxWaitMin * 60_000;
   }
@@ -241,8 +241,8 @@ export class Pipeline {
     const status = this.statuses(questId);
     const gate = signal.kind === "approve" ? def.steps.find((s) => s.kind === "approval" && status.get(s.id) === "wait") : undefined;
     if (gate) {
-      if (store.mustQuest(questId).needs_human) life.resolveHuman(questId);
-      store.setStep(questId, gate.id, "success", "approved");
+      if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
+      store.steps.set(questId, gate.id, "success", "approved");
       life.event(questId, "approved", gate.id);
       await this.loop(ops, def, new Map());
       return { ok: true, rerun: false };
@@ -265,9 +265,9 @@ export class Pipeline {
 
   private async applySignal(ops: QuestOps, def: PipelineDef, step: Step, res: SignalResult): Promise<SignalOutcome> {
     const { store, life } = this.d;
-    if (store.mustQuest(ops.questId).needs_human) life.resolveHuman(ops.questId);
+    if (store.quests.must(ops.questId).needs_human) life.resolveHuman(ops.questId);
     if (res.rerun) {
-      store.setFact(ops.questId, "rerun", true);
+      store.stepState.setRerun(ops.questId, true);
       return { ok: true, rerun: true };
     }
     if (res.status === "changes") {
@@ -276,7 +276,7 @@ export class Pipeline {
       return { ok: true, rerun: false };
     }
     if (res.status === "success") {
-      store.setStep(ops.questId, step.id, "success", res.detail ?? "approved");
+      store.steps.set(ops.questId, step.id, "success", res.detail ?? "approved");
       await this.loop(ops, def, new Map());
     }
     return { ok: true, rerun: false };
@@ -284,7 +284,7 @@ export class Pipeline {
 
   private stopped(ops: QuestOps): boolean {
     const q = ops.quest();
-    return Boolean(q.needs_human || q.completed || q.terminated || isManualPause(this.d.store.fact(ops.questId, PAUSE_KEY)));
+    return Boolean(q.needs_human || q.completed || q.terminated || isManualPause(this.d.store.stepState.pause(ops.questId)));
   }
 
   private ready(ops: QuestOps, def: PipelineDef): Step[] {
@@ -315,11 +315,11 @@ export class Pipeline {
       }
       const skipped = this.untriggered(ops.questId, def, batch, inputs, force);
       if (skipped.length > 0) {
-        for (const step of skipped) this.d.store.setStep(ops.questId, step.id, "success", `${SKIPPED} nothing to redo`);
+        for (const step of skipped) this.d.store.steps.set(ops.questId, step.id, "success", `${SKIPPED} nothing to redo`);
         continue;
       }
       this.d.life.setStage(ops.questId, lead.stage ?? lead.id);
-      for (const step of batch) this.d.store.setStep(ops.questId, step.id, "running");
+      for (const step of batch) this.d.store.steps.set(ops.questId, step.id, "running");
       const outs = await Promise.all(
         batch.map((step) => {
           const input = inputs.get(step.id);
@@ -333,14 +333,14 @@ export class Pipeline {
       for (const [i, step] of batch.entries()) {
         const out = required(outs[i], "outcome");
         if (go) go = await settle(this.d, ops, def, step, out, inputs);
-        else this.d.store.setStep(ops.questId, step.id, "pending");
+        else this.d.store.steps.set(ops.questId, step.id, "pending");
       }
       if (!go) return;
     }
   }
 
   private untriggered(questId: string, def: PipelineDef, batch: Step[], inputs: Inputs, force: Set<string>): Step[] {
-    const rows = new Map(this.d.store.steps(questId).map((r) => [r.step_id, r]));
+    const rows = new Map(this.d.store.steps.list(questId).map((r) => [r.step_id, r]));
     const byId = new Map(def.steps.map((x) => [x.id, x]));
     const ran = (id: string): boolean => {
       const row = rows.get(id);

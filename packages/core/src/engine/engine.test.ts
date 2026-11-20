@@ -5,7 +5,7 @@ import { Lifecycle } from "../lifecycle.js";
 import { Pipeline, ancestorsOf, dependentsOf } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 
 function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}) {
@@ -25,8 +25,8 @@ function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakeP
     return run(a);
   };
   const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
-  const questId = life.createQuest(store.addRepo("/repo", "repo"), "do it", pipeline);
-  const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
+  const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", pipeline);
+  const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { store, life, fake, engine, questId, status, peak: () => peak };
 }
 
@@ -45,7 +45,7 @@ describe("dag engine", () => {
     expect(ctx.status()).toEqual({ a: "success", b: "success", c: "success" });
     expect(ctx.peak()).toBe(2);
     expect(ctx.fake.prompts.at(-1)).toEqual({ agent: "worker", prompt: "build do it" });
-    const q = ctx.store.mustQuest(ctx.questId);
+    const q = ctx.store.quests.must(ctx.questId);
     expect(q.completed).toBe(1);
     expect(q.stage).toBe("done");
   });
@@ -78,7 +78,7 @@ describe("dag engine", () => {
     await ctx.engine.run(ctx.questId);
     expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["build", "fix tests failed"]);
     expect(ctx.status()).toEqual({ build: "success", check: "success", lint: "fail" });
-    expect(ctx.store.mustQuest(ctx.questId).needs_human_reason).toBe("lint fail: tests failed");
+    expect(ctx.store.quests.must(ctx.questId).needs_human_reason).toBe("lint fail: tests failed");
   });
 
   it("parks on an approval gate until approved", async () => {
@@ -98,12 +98,12 @@ describe("dag engine", () => {
     expect(await ctx.engine.signal(ctx.questId, { kind: "approve" })).toEqual({ ok: true, rerun: false });
     expect(ctx.status()).toEqual({ gate: "success", tell: "success" });
     expect(ctx.fake.notes.map((n) => n.text)).toEqual(["ship do it?", "done"]);
-    expect(ctx.store.mustQuest(ctx.questId).completed).toBe(1);
+    expect(ctx.store.quests.must(ctx.questId).completed).toBe(1);
   });
 
   it("renders facts into templates", async () => {
     const ctx = setup("facts", "steps:\n  - { id: a, kind: agent, bot: scout, prompt: 'see {{note.text}} {{missing.fact|title}}' }\n");
-    ctx.store.setFact(ctx.questId, "note.text", "hello");
+    ctx.store.facts.set(ctx.questId, "note.text", "hello");
     await ctx.engine.run(ctx.questId);
     expect(ctx.fake.prompts[0]?.prompt).toBe("see hello do it");
   });

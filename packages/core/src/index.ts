@@ -4,7 +4,7 @@ export * from "./config.js";
 export * from "./derive.js";
 export * from "./step-facts.js";
 export * from "./budget.js";
-export * from "./store.js";
+export * from "./store/index.js";
 export * from "./lifecycle.js";
 export * from "./worktree-switch.js";
 export * from "./pipeline.js";

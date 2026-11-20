@@ -15,6 +15,7 @@ export function createGithubIntegration(clientOf: ClientFactory = lazyClientFact
     description: "GitHub pull requests: open, watch CI and reviews, merge with a policy, webhook events",
     configSchema: GithubConfigSchema,
     requiredEnv: ["GITHUB_TOKEN"],
+    outputs: ["pr.number", "pr.repo"],
     steps: {
       "github.open-pr": openPrStep(clientOf),
       "github.merge": mergeStep(clientOf),

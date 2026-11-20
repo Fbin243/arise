@@ -66,7 +66,7 @@ describe("api", () => {
     expect(detail.events.length).toBeGreaterThan(3);
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
-    expect(engine.view(engine.store.mustQuest(id)).lane).toBe("cleared");
+    expect(engine.view(engine.store.quests.must(id)).lane).toBe("cleared");
   });
 
   it("steering a quest emits a steer event", async () => {
@@ -85,7 +85,7 @@ describe("api", () => {
       body: JSON.stringify({ text: "left" }),
     });
     expect(r.status).toBe(200);
-    expect(engine.store.recentEvents(5)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "left" } });
+    expect(engine.store.events.recent(5)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "left" } });
   });
 
   it("stop writes STOP file and resume removes it", async () => {
@@ -117,7 +117,7 @@ describe("transcript api", () => {
     const ctx = setup({}, fake.port);
     const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
     ctx.engine.life.setWorkspace(id, "/wt/x", "run-1");
-    ctx.engine.store.setFact(id, "session.plan", "plan-1");
+    ctx.engine.store.stepState.setSession(id, "plan", "plan-1");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ sessions: [session] });
@@ -210,7 +210,7 @@ describe("worktree switching", () => {
     const r = await post(ctx.app, id, { target: "arise/three" });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, worktree: "/wt/proj/arise_three", branch: "arise/three" });
-    const q = ctx.engine.store.mustQuest(id);
+    const q = ctx.engine.store.quests.must(id);
     expect(q).toMatchObject({ worktree: "/wt/proj/arise_three", branch: "arise/three", session_id: null, needs_human: 0 });
     expect(ctx.engine.view(q).worktree).toBe("/wt/proj/arise_three");
   });
@@ -239,9 +239,9 @@ describe("worktree switching", () => {
     const first = await post(ctx.app, id, { target: "arise_three" });
     expect(first.status).toBe(409);
     expect(await first.json()).toEqual({ needsConfirm: true, reasons: ["current worktree has uncommitted changes"] });
-    expect(ctx.engine.store.mustQuest(id).worktree).toBe("/wt/proj/arise_one");
+    expect(ctx.engine.store.quests.must(id).worktree).toBe("/wt/proj/arise_one");
     expect((await post(ctx.app, id, { target: "arise_three", confirm: true })).status).toBe(200);
-    expect(ctx.engine.store.mustQuest(id).worktree).toBe("/wt/proj/arise_three");
+    expect(ctx.engine.store.quests.must(id).worktree).toBe("/wt/proj/arise_three");
   });
 
   it("aborts the agent and parks a running quest as needs human once confirmed", async () => {
@@ -257,7 +257,7 @@ describe("worktree switching", () => {
     expect(aborted).toEqual([]);
     expect((await post(ctx.app, id, { target: "arise_three", confirm: true })).status).toBe(200);
     expect(aborted).toEqual(["sess-1"]);
-    const q = ctx.engine.store.mustQuest(id);
+    const q = ctx.engine.store.quests.must(id);
     expect(q).toMatchObject({ needs_human: 1, needs_human_reason: "worktree switched", session_id: null });
   });
 
@@ -272,7 +272,7 @@ describe("worktree switching", () => {
     ctx.engine.life.setActivity(id, "active");
     await ctx.engine.switchWorktree(id, "arise_three", true);
     expect(calls).toBe(0);
-    expect(ctx.engine.store.mustQuest(id).needs_human_reason).toBe("worktree switched");
+    expect(ctx.engine.store.quests.must(id).needs_human_reason).toBe("worktree switched");
   });
 
   it("exposes control text through the host", async () => {

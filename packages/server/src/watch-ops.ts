@@ -15,7 +15,7 @@ export interface WatchRequest {
 }
 
 function questOf(engine: Engine, ref: string): string {
-  const matches = engine.store.quests().filter((q) => q.id === ref || q.id.startsWith(ref));
+  const matches = engine.store.quests.all().filter((q) => q.id === ref || q.id.startsWith(ref));
   const only = matches.length === 1 ? matches[0] : undefined;
   if (only === undefined) throw new HttpError(404, matches.length === 0 ? `unknown quest ${ref}` : `ambiguous quest ${ref}`);
   if (only.completed === 1 || only.terminated === 1) throw new HttpError(409, `quest ${ref} has already ended`);
@@ -58,7 +58,7 @@ export function addWatch(engine: Engine, req: WatchRequest): { instance: WatchIn
 
 export function watchView(engine: Engine, i: WatchInstance) {
   const last = engine.watches.records.runs(i.id, 1)[0];
-  const quest = i.questId === null ? undefined : engine.store.quest(i.questId);
+  const quest = i.questId === null ? undefined : engine.store.quests.get(i.questId);
   const nextRunAt = i.status === "active" ? (i.lastRunAt ?? Date.now()) + (i.lastRunAt === null ? 0 : i.everyMs) : null;
   return {
     ...i,

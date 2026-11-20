@@ -1,10 +1,9 @@
 import type { CronAction } from "../registry/schemas.js";
 import type { PollRegistry, PollSpec } from "../engine/context.js";
-import type { Store } from "../store.js";
+import type { CronRunRow, CronStateRow, RunStatus, RunTrigger, Store } from "../store/index.js";
 import { type Schedule, followUp, nextRun, parseDuration, parseSchedule } from "./schedule.js";
 
-export type RunTrigger = "scheduled" | "manual" | "webhook" | "quest";
-export type RunStatus = "running" | "success" | "fail" | "skipped" | "silent" | "done";
+export type { RunStatus, RunTrigger } from "../store/schema.js";
 
 export interface PollAction {
   kind: "poll";
@@ -40,27 +39,6 @@ export interface RunRecord {
   events: number;
 }
 
-interface RunRow {
-  id: string;
-  job_key: string;
-  job_id: string;
-  trigger: RunTrigger;
-  status: RunStatus;
-  started_at: number;
-  finished_at: number | null;
-  detail: string;
-  events: number;
-}
-
-interface StateRow {
-  job_key: string;
-  schedule: string | null;
-  next_run_at: number | null;
-  last_run_at: number | null;
-  done: number;
-  state: string | null;
-}
-
 export interface ExecResult {
   detail: string;
   events: number;
@@ -74,7 +52,7 @@ export interface CronOptions {
   onError?: (job: JobSpec, e: unknown) => void;
 }
 
-function toRecord(r: RunRow): RunRecord {
+function toRecord(r: CronRunRow): RunRecord {
   return {
     id: r.id,
     jobKey: r.job_key,
@@ -152,18 +130,12 @@ export class CronService implements PollRegistry {
     return [...this.o.list(), ...this.tempJobs()];
   }
 
-  private state(key: string): StateRow | undefined {
-    return this.store.db.prepare("SELECT * FROM cron_state WHERE job_key = ?").get(key) as StateRow | undefined;
+  private state(key: string): CronStateRow | undefined {
+    return this.store.cron.state(key);
   }
 
   private saveState(key: string, schedule: string | null, next: number | null, last: number | null, done: boolean): void {
-    this.store.db
-      .prepare(
-        `INSERT INTO cron_state(job_key, schedule, next_run_at, last_run_at, done) VALUES (?,?,?,?,?)
-         ON CONFLICT(job_key) DO UPDATE SET schedule = excluded.schedule, next_run_at = excluded.next_run_at,
-           last_run_at = COALESCE(excluded.last_run_at, cron_state.last_run_at), done = excluded.done`,
-      )
-      .run(key, schedule, next, last, Number(done));
+    this.store.cron.saveState(key, schedule, next, last, done);
   }
 
   scriptState(key: string): Record<string, unknown> {
@@ -178,9 +150,7 @@ export class CronService implements PollRegistry {
   }
 
   setScriptState(key: string, state: Record<string, unknown> | null): void {
-    this.store.db
-      .prepare("INSERT INTO cron_state(job_key, state) VALUES (?,?) ON CONFLICT(job_key) DO UPDATE SET state = excluded.state")
-      .run(key, state === null ? null : JSON.stringify(state));
+    this.store.cron.setScriptState(key, state === null ? null : JSON.stringify(state));
   }
 
   nextRunAt(job: JobSpec): number | null {
@@ -198,17 +168,12 @@ export class CronService implements PollRegistry {
   }
 
   lastRun(key: string): RunRecord | undefined {
-    const row = this.store.db
-      .prepare("SELECT * FROM cron_runs WHERE job_key = ? AND status != 'skipped' ORDER BY started_at DESC, rowid DESC LIMIT 1")
-      .get(key) as RunRow | undefined;
+    const row = this.store.cron.lastRun(key);
     return row === undefined ? undefined : toRecord(row);
   }
 
   runs(key: string, limit = 50): RunRecord[] {
-    const rows = this.store.db
-      .prepare("SELECT * FROM cron_runs WHERE job_key = ? ORDER BY started_at DESC, rowid DESC LIMIT ?")
-      .all(key, limit) as RunRow[];
-    return rows.map(toRecord);
+    return this.store.cron.runs(key, limit).map(toRecord);
   }
 
   isRunning(key: string): boolean {
@@ -219,9 +184,16 @@ export class CronService implements PollRegistry {
     const id = this.store.id();
     const started = this.now();
     const insert = (status: RunStatus, detail: string): void => {
-      this.store.db
-        .prepare("INSERT INTO cron_runs(id, job_key, job_id, trigger, status, started_at, finished_at, detail) VALUES (?,?,?,?,?,?,?,?)")
-        .run(id, job.key, job.id, trigger, status, started, status === "running" ? null : started, detail);
+      this.store.cron.insertRun({
+        id,
+        jobKey: job.key,
+        jobId: job.id,
+        trigger,
+        status,
+        startedAt: started,
+        finishedAt: status === "running" ? null : started,
+        detail,
+      });
     };
     if (job.concurrency === "skip" && this.isRunning(job.key)) {
       insert("skipped", "previous run still running");
@@ -250,9 +222,7 @@ export class CronService implements PollRegistry {
     }
     this.running.set(job.key, Math.max(0, (this.running.get(job.key) ?? 1) - 1));
     const finished = this.now();
-    this.store.db
-      .prepare("UPDATE cron_runs SET status = ?, finished_at = ?, detail = ?, events = ? WHERE id = ?")
-      .run(status, finished, detail.slice(0, 4000), events, id);
+    this.store.cron.finishRun(id, status, finished, detail.slice(0, 4000), events);
     if (!job.temp) this.touchLast(job.key, finished);
     return this.record(id);
   }
@@ -263,7 +233,9 @@ export class CronService implements PollRegistry {
   }
 
   private record(id: string): RunRecord {
-    return toRecord(this.store.db.prepare("SELECT * FROM cron_runs WHERE id = ?").get(id) as RunRow);
+    const row = this.store.cron.run(id);
+    if (row === undefined) throw new Error(`cron run not found: ${id}`);
+    return toRecord(row);
   }
 
   tick(at: number = this.now()): string[] {

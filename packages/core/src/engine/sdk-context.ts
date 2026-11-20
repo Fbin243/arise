@@ -1,12 +1,13 @@
 import type { QuestSnapshot, StepContext } from "@arise/sdk";
 import type { LoadedIntegration } from "../integrations/set.js";
+import { repoIdOf } from "../store/index.js";
 import type { QuestOps, RunContext } from "./context.js";
 
 function snapshot(ops: QuestOps): QuestSnapshot {
   const q = ops.quest();
   return {
     id: q.id,
-    repoId: q.repo_id,
+    repoId: repoIdOf(q),
     repoPath: ops.repoPath(),
     title: q.title,
     prompt: q.prompt,
@@ -50,7 +51,7 @@ export function sdkContext(ctx: RunContext, ext: LoadedIntegration): StepContext
     render: (template, extra) => ops.render(template, extra),
     bot: (ref) => ops.botInfo(ref),
     pipelines: () => [...d.pipelines.values()].filter((e) => e.enabled).map((e) => ({ id: e.id, description: e.value.description })),
-    repos: () => d.store.repos(),
+    repos: () => d.store.repos.all(),
     agent: (bot, prompt, opts) => ops.agent(bot, prompt, { ...(opts?.session === undefined ? {} : { session: opts.session }), step }),
     commit: async (message) => d.ports.workspace.commitAll(ops.dir(), await ops.render(message)),
     diff: () => ops.diff(),

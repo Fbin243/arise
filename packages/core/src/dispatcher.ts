@@ -3,8 +3,8 @@ import type { Lifecycle } from "./lifecycle.js";
 import type { Pipeline } from "./pipeline.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
-import { PAUSE_KEY, parsePause } from "./recovery/policy.js";
-import type { QuestRow, Store } from "./store.js";
+import { parsePause } from "./recovery/policy.js";
+import type { QuestRow, Store } from "./store/index.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
@@ -35,8 +35,8 @@ export class Dispatcher {
     });
   }
 
-  quest(repoId: string, prompt: string, pipelineId: string, facts: Record<string, unknown> = {}): string {
-    const id = this.life.createQuest(repoId, prompt, pipelineId, facts);
+  quest(repoId: string, prompt: string, pipelineId: string, facts: Record<string, unknown> = {}, parent?: string): string {
+    const id = this.life.createQuest(repoId, prompt, pipelineId, facts, parent);
     this.enqueue(id);
     return id;
   }
@@ -71,7 +71,7 @@ export class Dispatcher {
   }
 
   resume(questId: string, text: string): void {
-    const q = this.store.mustQuest(questId);
+    const q = this.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
     if (!q.needs_human && !this.guidance.has(questId)) throw new Error("quest is not blocked");
     const earlier = this.guidance.get(questId);
@@ -118,14 +118,14 @@ export class Dispatcher {
 
   async recover(): Promise<void> {
     const max = this.pipeline.engineDeps.config.recovery.maxAutoResume;
-    for (const q of this.store.quests()) {
+    for (const q of this.store.quests.all()) {
       if (!this.mine(q) || q.completed || q.terminated || q.needs_human) continue;
-      if (this.store.fact(q.id, PAUSE_KEY) !== undefined) continue;
-      if (this.store.fact(q.id, "rerun") === true || q.stage === "queued") {
+      if (this.store.stepState.pause(q.id) !== undefined) continue;
+      if (this.store.stepState.rerun(q.id) || q.stage === "queued") {
         this.enqueue(q.id);
         continue;
       }
-      const steps = this.store.steps(q.id);
+      const steps = this.store.steps.list(q.id);
       const running = steps.filter((s) => s.status === "running");
       if (running.length > 0) {
         await this.resumeInterrupted(q, running, max);
@@ -139,12 +139,12 @@ export class Dispatcher {
   }
 
   private async resumeInterrupted(q: QuestRow, running: { step_id: string }[], max: number): Promise<void> {
-    const counts = running.map((s) => Number(this.store.fact(q.id, `resume.${s.step_id}`) ?? 0) + 1);
+    const counts = running.map((s) => this.store.stepState.counter(q.id, s.step_id, "resume") + 1);
     if (counts.some((n) => n > max)) {
       this.life.needsHuman(q.id, `interrupted by daemon restart (already resumed ${String(max)} times)`);
       return;
     }
-    running.forEach((s, i) => this.store.setFact(q.id, `resume.${s.step_id}`, counts[i]));
+    running.forEach((s, i) => this.store.stepState.setCounter(q.id, s.step_id, "resume", counts[i] ?? 0));
     const names = running.map((s) => s.step_id).join(", ");
     this.life.event(q.id, "resume", `daemon restarted during ${names}; resuming from there`);
     if (q.session_id !== null) await this.pipeline.engineDeps.ports.runtime.abort(q.session_id).catch(() => undefined);
@@ -153,14 +153,10 @@ export class Dispatcher {
 
   tick(now: number = Date.now()): string[] {
     const woken: string[] = [];
-    const rows = this.store.db.prepare("SELECT quest_id, value FROM quest_facts WHERE key = ?").all(PAUSE_KEY) as {
-      quest_id: string;
-      value: string;
-    }[];
-    for (const row of rows) {
-      const q = this.store.quest(row.quest_id);
+    for (const row of this.store.stepState.pausedQuests()) {
+      const q = this.store.quests.get(row.questId);
       if (q === undefined || !this.mine(q) || q.completed || q.terminated || q.needs_human) continue;
-      const pause = parsePause(JSON.parse(row.value));
+      const pause = parsePause(row.pause);
       if (pause === undefined || pause.until === null || pause.until > now) continue;
       if (this.running.has(q.id) || this.queue.includes(q.id)) continue;
       woken.push(q.id);
@@ -182,7 +178,7 @@ export class Dispatcher {
   }
 
   async advance(questId: string): Promise<void> {
-    const q = this.store.quest(questId);
+    const q = this.store.quests.get(questId);
     if (!q || q.completed || q.terminated || this.running.has(questId)) return;
     try {
       await this.pipeline.advance(questId);

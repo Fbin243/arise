@@ -63,6 +63,10 @@ export class IntegrationHost {
     },
   };
 
+  outputKeys(): string[] {
+    return [...new Set(this.candidates.flatMap((c) => c.def?.outputs ?? []))];
+  }
+
   notifierOf(id: string): NotifierPort | undefined {
     return this.running.get(id)?.notifier;
   }

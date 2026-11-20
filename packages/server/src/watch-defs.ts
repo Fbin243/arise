@@ -75,7 +75,7 @@ export function watcherEntries(engine: Engine): WatcherEntry[] {
 
 export function findWatcher(engine: Engine, id: string, questId?: string | null): WatcherEntry | undefined {
   const all = watcherEntries(engine);
-  const repoId = questId === undefined || questId === null ? undefined : engine.store.quest(questId)?.repo_id;
+  const repoId = questId === undefined || questId === null ? undefined : (engine.store.quests.get(questId)?.repo_id ?? undefined);
   const scoped = repoId === undefined ? undefined : all.find((w) => w.entry.id === id && w.repoId === repoId);
   return scoped ?? all.find((w) => w.entry.id === id && w.repoId === null) ?? all.find((w) => w.entry.id === id);
 }

@@ -13,14 +13,6 @@ function recordOf(v: unknown): Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-function numberOf(v: unknown): number {
-  return typeof v === "number" ? v : 0;
-}
-
-function idsOf(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-}
-
 function hit(ref: EventRef, vars: Vars, event: BusEvent): boolean {
   return event.name === ref.event && matches(event.payload, recordOf(renderDeep(ref.match, vars)));
 }
@@ -57,12 +49,10 @@ export async function runWait(ctx: RunContext): Promise<StepOutcome> {
   const { store, polls } = ops.d;
   const q = ops.quest();
   if (q.completed || q.terminated) return outcome("halt");
-  const sinceKey = `wait.${step.id}.since`;
-  const handledKey = `wait.${step.id}.handled`;
-  if (entering || typeof store.fact(q.id, sinceKey) !== "number") {
-    store.setFact(q.id, sinceKey, Date.now());
+  if (entering || store.stepState.waitingSince(q.id, step.id) === undefined) {
+    store.stepState.setWaitingSince(q.id, step.id, Date.now());
   }
-  const since = numberOf(store.fact(q.id, sinceKey));
+  const since = store.stepState.waitingSince(q.id, step.id) ?? 0;
   const baseVars = ops.vars();
   if (step.poll !== undefined) {
     polls.ensure({ questId: q.id, stepId: step.id, every: step.poll.every, probe: step.poll.probe, with: step.poll.with });
@@ -74,20 +64,20 @@ export async function runWait(ctx: RunContext): Promise<StepOutcome> {
       }
     }
   }
-  const result = await evaluate(ops, step, since, handledKey);
+  const result = await evaluate(ops, step, since);
   if (result.kind !== "wait") polls.drop(q.id, step.id);
   return result;
 }
 
-async function evaluate(ops: QuestOps, step: Step, since: number, handledKey: string): Promise<StepOutcome> {
+async function evaluate(ops: QuestOps, step: Step, since: number): Promise<StepOutcome> {
   const { store } = ops.d;
   const id = ops.questId;
   const names = waitEventNames(step);
-  const handled = new Set(idsOf(store.fact(id, handledKey)));
+  const handled = new Set(store.stepState.handled(id, step.id));
   for (;;) {
     const q = ops.quest();
     if (q.completed || q.terminated) return outcome("halt");
-    const events = store.busEvents(names, 0);
+    const events = store.events.bus(names, 0);
     const vars = ops.vars();
     const fresh = events.filter((e) => e.createdAt >= since);
     const fail = fresh.find((e) => list(step.failOn).some((r) => hit(r, vars, e)));
@@ -95,7 +85,7 @@ async function evaluate(ops: QuestOps, step: Step, since: number, handledKey: st
     const reaction = reactionFor(step, events, handled, vars);
     if (reaction !== undefined) {
       handled.add(reaction.event.id);
-      store.setFact(id, handledKey, [...handled]);
+      store.stepState.setHandled(id, step.id, [...handled]);
       const out = await runReaction(ops, step, reaction.rule, reaction.event);
       if (out.kind !== "wait") return out;
       continue;

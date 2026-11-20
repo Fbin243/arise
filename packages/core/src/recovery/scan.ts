@@ -1,8 +1,8 @@
 import type { AriseConfig } from "../config.js";
 import type { Pipeline } from "../pipeline.js";
 import type { PipelineDef } from "../registry/schemas.js";
-import type { QuestRow, QuestStepRow, Store } from "../store.js";
-import { PAUSE_KEY, parsePause, stepTimeouts } from "./policy.js";
+import { QUEST_SCOPE, type QuestRow, type QuestStepRow, type Store } from "../store/index.js";
+import { parsePause, stepTimeouts } from "./policy.js";
 
 export type FindingKind = "stuck" | "blocked" | "paused" | "approval";
 
@@ -44,18 +44,18 @@ function minutes(ms: number): string {
   return String(Math.max(1, Math.round(ms / MINUTE)));
 }
 
-function due(s: Scope, questId: string, key: string, since: number, everyMs: number): boolean {
-  const last = s.dry ? undefined : s.store.fact(questId, key);
+function due(s: Scope, questId: string, scope: string, name: string, since: number, everyMs: number): boolean {
+  const last = s.dry ? undefined : s.store.stepState.mark(questId, scope, name);
   const ref = typeof last === "number" ? last : since;
   if (s.now - ref < everyMs) return false;
-  if (!s.dry) s.store.setFact(questId, key, s.now);
+  if (!s.dry) s.store.stepState.setMark(questId, scope, name, s.now);
   return true;
 }
 
 function quest(s: Scope, q: QuestRow): void {
   const remindMs = s.config.recovery.remindMin * MINUTE;
   const base = { questId: q.id, title: q.title };
-  if (q.needs_human && remindMs > 0 && due(s, q.id, "remind.blocked", q.updated_at, remindMs)) {
+  if (q.needs_human && remindMs > 0 && due(s, q.id, QUEST_SCOPE, "remind.blocked", q.updated_at, remindMs)) {
     const since = minutes(s.now - q.updated_at);
     s.out.findings.push({
       ...base,
@@ -64,8 +64,8 @@ function quest(s: Scope, q: QuestRow): void {
       detail: `waiting for you for ${since} min: ${q.needs_human_reason ?? "blocked"}`,
     });
   }
-  const pause = parsePause(s.store.fact(q.id, PAUSE_KEY));
-  if (pause?.reason === "quota" && remindMs > 0 && due(s, q.id, "remind.paused", pause.at, remindMs)) {
+  const pause = parsePause(s.store.stepState.pause(q.id));
+  if (pause?.reason === "quota" && remindMs > 0 && due(s, q.id, QUEST_SCOPE, "remind.paused", pause.at, remindMs)) {
     s.out.findings.push({
       ...base,
       kind: "paused",
@@ -80,9 +80,9 @@ function running(s: Scope, q: QuestRow, step: PipelineDef["steps"][number], row:
   const limit = Math.max(stepTimeouts(step, s.config).timeoutMs * 1.5, ZOMBIE_MS);
   const stale = s.now - row.updated_at;
   const orphan = !s.pipeline.guarded(q.id) && stale > ZOMBIE_MS;
-  const marker = `alert.stuck.${step.id}`;
-  if (!(orphan || stale > limit) || (!s.dry && s.store.fact(q.id, marker) === row.updated_at)) return;
-  if (!s.dry) s.store.setFact(q.id, marker, row.updated_at);
+  const marker = "alert.stuck";
+  if (!(orphan || stale > limit) || (!s.dry && s.store.stepState.mark(q.id, step.id, marker) === row.updated_at)) return;
+  if (!s.dry) s.store.stepState.setMark(q.id, step.id, marker, row.updated_at);
   const why = orphan ? "nothing is executing it" : "past its timeout";
   s.out.findings.push({
     kind: "stuck",
@@ -97,7 +97,7 @@ function waiting(s: Scope, q: QuestRow, step: PipelineDef["steps"][number], row:
   if (row.status !== "wait") return;
   const since = row.entered_at ?? row.updated_at;
   if (step.kind === "approval") {
-    if (step.remindMin !== undefined && due(s, q.id, `remind.${step.id}`, since, step.remindMin * MINUTE)) {
+    if (step.remindMin !== undefined && due(s, q.id, step.id, "remind", since, step.remindMin * MINUTE)) {
       s.out.findings.push({
         kind: "approval",
         questId: q.id,
@@ -120,7 +120,7 @@ export function scanQuests(a: ScanArgs): ScanResult {
     dry: a.dry === true,
     out: { findings: [], advance: [] },
   };
-  for (const q of a.store.quests()) {
+  for (const q of a.store.quests.all()) {
     if (q.completed || q.terminated || (a.repoId !== undefined && q.repo_id !== a.repoId)) continue;
     let def: PipelineDef;
     try {
@@ -129,7 +129,7 @@ export function scanQuests(a: ScanArgs): ScanResult {
       continue;
     }
     quest(s, q);
-    const rows = new Map(a.store.steps(q.id).map((r) => [r.step_id, r]));
+    const rows = new Map(a.store.steps.list(q.id).map((r) => [r.step_id, r]));
     for (const step of def.steps) {
       const row = rows.get(step.id);
       if (row === undefined) continue;

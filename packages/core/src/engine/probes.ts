@@ -1,6 +1,6 @@
 import type { EmittedEvent, ProbeContext, StatusHint } from "@arise/sdk";
 import type { EventBus } from "../bus.js";
-import type { Store } from "../store.js";
+import type { Store } from "../store/index.js";
 import type { Ports } from "@arise/sdk";
 import type { KindRegistry } from "./kind-registry.js";
 
@@ -33,14 +33,13 @@ export async function runProbe(d: ProbeDeps, probeId: string, options: Record<st
       : {
           id: questId,
           facts: {
-            get: (key: string) => d.store.fact(questId, key),
-            set: (key: string, value: unknown) => d.store.setFact(questId, key, value),
-            remove: (key: string) => d.store.removeFact(questId, key),
-            all: () => d.store.facts(questId),
+            get: (key: string) => d.store.facts.get(questId, key),
+            set: (key: string, value: unknown) => d.store.facts.set(questId, key, value),
+            remove: (key: string) => d.store.facts.remove(questId, key),
+            all: () => d.store.facts.all(questId),
           },
           hint: (hint: StatusHint | null) => {
-            if (hint === null) d.store.removeFact(questId, "hint");
-            else d.store.setFact(questId, "hint", hint);
+            d.store.stepState.setHint(questId, hint);
           },
         };
   const events = await entry.def.run({

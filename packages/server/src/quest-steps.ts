@@ -1,8 +1,16 @@
-import type { QuestRow, Step, StepStatus } from "@arise/core";
+import type { QuestRow, Step, StepStateRow, StepStatus } from "@arise/core";
 import type { Engine } from "./engine.js";
 
 function numberOf(v: unknown): number {
   return typeof v === "number" ? v : 0;
+}
+
+function loopsOf(state: StepStateRow | undefined, outcome: string): number {
+  return numberOf(recordOf(state?.data.loops)[outcome]);
+}
+
+function recordOf(v: unknown): Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {};
 }
 
 function settledStatus(q: Pick<QuestRow, "terminated">, status: StepStatus): StepStatus {
@@ -18,11 +26,11 @@ function gotos(step: Step): Record<string, string> {
 }
 
 export function questSteps(engine: Engine, questId: string) {
-  const q = engine.store.mustQuest(questId);
-  const def = engine.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
-  const config = engine.repos.get(q.repo_id)?.config;
-  const facts = engine.store.facts(questId);
-  const rows = new Map(engine.store.steps(questId).map((r) => [r.step_id, r]));
+  const q = engine.store.quests.must(questId);
+  const def = engine.runtimeFor(q)?.pipeline.registries.pipelines.get(q.pipeline)?.value;
+  const config = engine.runtimeFor(q)?.config;
+  const states = new Map(engine.store.stepState.list(questId).map((r) => [r.stepId, r]));
+  const rows = new Map(engine.store.steps.list(questId).map((r) => [r.step_id, r]));
   const known = (def?.steps ?? []).map((s) => {
     const r = rows.get(s.id);
     rows.delete(s.id);
@@ -39,12 +47,12 @@ export function questSteps(engine: Engine, questId: string) {
       updatedAt: r?.updated_at ?? null,
       enteredAt: r?.entered_at ?? null,
       loops: {
-        fail: numberOf(facts[`loops.${s.id}.fail`]),
-        changes: numberOf(facts[`loops.${s.id}.changes`]),
-        timeout: numberOf(facts[`loops.${s.id}.timeout`]),
+        fail: loopsOf(states.get(s.id), "fail"),
+        changes: loopsOf(states.get(s.id), "changes"),
+        timeout: loopsOf(states.get(s.id), "timeout"),
       },
-      retries: numberOf(facts[`retry.${s.id}`]),
-      resumes: numberOf(facts[`resume.${s.id}`]),
+      retries: states.get(s.id)?.attempts ?? 0,
+      resumes: numberOf(states.get(s.id)?.data.resumes),
       timeoutMin: s.timeoutMin ?? config?.limits.stepTimeoutMin ?? null,
       maxWaitMin: s.maxWaitMin ?? null,
     };

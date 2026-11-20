@@ -1,5 +1,5 @@
 import type { BusEvent } from "@arise/sdk";
-import type { Store } from "./store.js";
+import type { Store } from "./store/index.js";
 
 export type EventListener = (event: BusEvent) => void;
 
@@ -18,7 +18,7 @@ export class EventBus {
   emit(name: string, payload: Record<string, unknown>, opts: { key?: string; source?: string } = {}): BusEvent | undefined {
     const problem = this.validate(name, payload);
     if (problem !== null) throw new Error(`event ${name}: ${problem}`);
-    const event = this.store.addEvent({
+    const event = this.store.events.add({
       name,
       payload,
       source: opts.source ?? "core",

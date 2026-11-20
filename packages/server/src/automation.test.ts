@@ -43,10 +43,10 @@ function setup(files: Record<string, string>) {
 }
 
 const rowsOf = (engine: Engine, id: string) =>
-  engine.store.db.prepare("SELECT status, detail FROM webhook_deliveries WHERE webhook_id = ? ORDER BY received_at, rowid").all(id) as {
-    status: string;
-    detail: string;
-  }[];
+  engine.store.webhookDeliveries
+    .list(id, 1000)
+    .reverse()
+    .map((r) => ({ status: r.status, detail: r.detail }));
 
 describe("cron script jobs", () => {
   const files = {
@@ -73,7 +73,7 @@ describe("cron script jobs", () => {
     expect(first.detail).toContain("events rejected");
     await runJob(engine, "tick");
     expect(engine.cron.scriptState("tick")).toEqual({ n: 2 });
-    expect(engine.store.busEvents(["custom.tick"], 0).map((e) => e.payload)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(engine.store.events.bus(["custom.tick"], 0).map((e) => e.payload)).toEqual([{ n: 1 }, { n: 2 }]);
     const out = join(home, "cron", "output", "tick");
     const texts = readdirSync(out).map((f) => readFileSync(join(out, f), "utf8"));
     expect(texts.join("")).toContain("tick 1 of tick");
@@ -236,7 +236,9 @@ describe("webhook transform, deliver and agent actions", () => {
     });
     const r = await handleHook(engine, "t", { "x-h": "hv" }, '{"t":"abc"}', { wait: true });
     expect(r).toMatchObject({ outcome: "ok", events: 1 });
-    expect(engine.store.busEvents(["custom.t"], 0).map((e) => e.payload)).toEqual([{ title: "ABC", hdr: "hv", proto: 1, kind: "webhook" }]);
+    expect(engine.store.events.bus(["custom.t"], 0).map((e) => e.payload)).toEqual([
+      { title: "ABC", hdr: "hv", proto: 1, kind: "webhook" },
+    ]);
   });
 
   it("emits transform events and delivers its notification", async () => {
@@ -246,7 +248,7 @@ describe("webhook transform, deliver and agent actions", () => {
     });
     const r = await handleHook(engine, "t", {}, "{}", { wait: true });
     expect(r.events).toBe(1);
-    expect(engine.store.busEvents(["custom.from-transform"], 0).map((e) => e.payload)).toEqual([{ id: "t" }]);
+    expect(engine.store.events.bus(["custom.from-transform"], 0).map((e) => e.payload)).toEqual([{ id: "t" }]);
     const out = join(home, "hooks", "output", "t");
     expect(readFileSync(join(out, readdirSync(out)[0] ?? ""), "utf8")).toContain("heads up");
   });
@@ -256,7 +258,7 @@ describe("webhook transform, deliver and agent actions", () => {
       const { engine } = setup({ ...files, "webhooks/t.yaml": `transform: ${script}\nactions:\n  - { emit: custom.never }\n` });
       const r = await handleHook(engine, "t", {}, "{}", { wait: true });
       expect(r.outcome).toBe("ignored");
-      expect(engine.store.busEvents(["custom.never"], 0)).toEqual([]);
+      expect(engine.store.events.bus(["custom.never"], 0)).toEqual([]);
       expect(rowsOf(engine, "t")[0]?.status).toBe("ignored");
     }
   });
@@ -302,7 +304,7 @@ describe("webhook transform, deliver and agent actions", () => {
     await send("1");
     await send("2");
     await engine.hooks.idle();
-    const payloads = engine.store.busEvents(["custom.burst"], 0).map((e) => e.payload.pr);
+    const payloads = engine.store.events.bus(["custom.burst"], 0).map((e) => e.payload.pr);
     expect(payloads.sort()).toEqual(["1", "2"]);
     const statuses = rowsOf(engine, "c").map((r) => r.status);
     expect(statuses.filter((s) => s === "coalesced")).toHaveLength(4);
@@ -318,7 +320,7 @@ describe("webhook transform, deliver and agent actions", () => {
       await new Promise((r) => setTimeout(r, 100));
     }
     await engine.hooks.idle();
-    expect(engine.store.busEvents(["custom.burst"], 0).length).toBeGreaterThanOrEqual(1);
+    expect(engine.store.events.bus(["custom.burst"], 0).length).toBeGreaterThanOrEqual(1);
     expect(rowsOf(engine, "c").filter((r) => r.status === "ok").length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -83,8 +83,7 @@ function dispatch(ctx: Ctx, route: Route): string {
   ctx.facts.set("intake.route", route);
   ctx.facts.remove("plan.state");
   ctx.facts.remove("plan.questions");
-  const facts = { ...originFacts(ctx), "intake.parent": quest.id };
-  ctx.emit(DISPATCH_EVENT, { quest: quest.id, ...route, facts }, { key: `intake:${quest.id}` });
+  ctx.emit(DISPATCH_EVENT, { quest: quest.id, ...route, facts: originFacts(ctx) }, { key: `intake:${quest.id}` });
   const text = routeText(route);
   ctx.event("intake_routed", `${text}\n\n${route.prompt}`);
   return text;

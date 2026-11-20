@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { watchHint } from "../engine/watch-hint.js";
 import { CronSchema } from "../registry/schemas.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { paramEnv, resolveEvery, resolveParams, templateProblems } from "./params.js";
 import { backgroundKey } from "./records.js";
 import { type WatchOutcome, WatchService } from "./service.js";
@@ -247,8 +247,8 @@ describe("WatchService background reconcile", () => {
 describe("WatchService quest binding", () => {
   function withQuest() {
     const h = harness();
-    h.store.db.prepare("INSERT INTO repos(id, path, name, created_at) VALUES ('r','/r','r',1)").run();
-    h.store.db.prepare("INSERT INTO quests(id, repo_id, title, prompt, created_at, updated_at) VALUES ('q1','r','t','p',1,1)").run();
+    const repoId = h.store.repos.add("/r", "r");
+    h.store.quests.insert({ id: "q1", repoId, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 1 });
     return h;
   }
 
@@ -257,7 +257,7 @@ describe("WatchService quest binding", () => {
     svc.add({ ...base, questId: "q1" });
     expect(svc.tick()).toHaveLength(1);
     await svc.idle();
-    store.db.prepare("UPDATE quests SET completed = 1 WHERE id = 'q1'").run();
+    store.quests.patch("q1", { completed: 1 });
     expect(svc.tick()).toHaveLength(0);
     expect(svc.records.list()[0]).toMatchObject({ status: "stopped", stopReason: "quest ended" });
   });
@@ -269,7 +269,7 @@ describe("WatchService quest binding", () => {
     expect(svc.stopQuest("q1", "quest stopped")).toBe(2);
     expect(svc.records.list({ status: "active" })).toHaveLength(0);
     svc.add({ ...base, params: { a: "3" }, questId: "q1" });
-    store.db.prepare("UPDATE quests SET terminated = 1 WHERE id = 'q1'").run();
+    store.quests.patch("q1", { terminated: 1 });
     svc.tick();
     expect(svc.records.list({ status: "active" })).toHaveLength(0);
   });

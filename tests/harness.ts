@@ -96,7 +96,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     await settle();
     return id;
   };
-  const status = (id: string) => Object.fromEntries(engine.store.steps(id).map((s) => [s.step_id, s.status]));
+  const status = (id: string) => Object.fromEntries(engine.store.steps.list(id).map((s) => [s.step_id, s.status]));
   return { dir, home, repo, engine, rt, fake, gh, integrations, settle, pollNow, questId, status, sleep };
 }
 

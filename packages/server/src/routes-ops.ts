@@ -90,7 +90,7 @@ export function mountOps(api: Hono, d: OpsRouteDeps): void {
     ),
   );
   api.get("/quests/:id/steps", (c) => {
-    if (!d.engine.store.quest(c.req.param("id"))) throw new HttpError(404, "not found");
+    if (!d.engine.store.quests.get(c.req.param("id"))) throw new HttpError(404, "not found");
     return c.json(d.engine.steps(c.req.param("id")));
   });
 }

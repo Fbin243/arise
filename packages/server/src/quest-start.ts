@@ -38,20 +38,20 @@ function questId(payload: Record<string, unknown>): string | undefined {
 function chainActive(engine: Engine, id: string, seen: Set<string>): boolean {
   if (seen.has(id)) return false;
   seen.add(id);
-  const row = engine.store.quest(id);
+  const row = engine.store.quests.get(id);
   if (row === undefined) return false;
   if (row.terminated === 0 && row.completed === 0) return true;
-  return engine.store.childQuestIds(id).some((child) => chainActive(engine, child, seen));
+  return engine.store.links.children(id).some((child) => chainActive(engine, child, seen));
 }
 
 function alreadyStarted(engine: Engine, key: string): boolean {
-  const prior = engine.store.busEvents([START_EVENT], 0).filter((e) => e.key === key);
+  const prior = engine.store.events.bus([START_EVENT], 0).filter((e) => e.key === key);
   if (prior.length === 0) return false;
   const active = prior.some((e) => {
     const id = questId(e.payload);
     return id !== undefined && chainActive(engine, id, new Set());
   });
-  if (!active) engine.store.removeEvent(START_EVENT, key);
+  if (!active) engine.store.events.remove(START_EVENT, key);
   return active;
 }
 
@@ -63,7 +63,7 @@ async function startOne(engine: Engine, source: string, req: StartRequest): Prom
   const id = await engine.quest(rt.id, req.prompt, { ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }), facts });
   engine.bus.emit(
     START_EVENT,
-    { quest: id, pipeline: engine.store.mustQuest(id).pipeline, repo: rt.name },
+    { quest: id, pipeline: engine.store.quests.must(id).pipeline, repo: rt.name },
     { source, ...(key === undefined ? {} : { key }) },
   );
   return `quest ${id.slice(0, 8)} started on ${rt.name}`;

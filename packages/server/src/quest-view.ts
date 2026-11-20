@@ -1,4 +1,4 @@
-import { PAUSE_KEY, type QuestRow, displayOf, parsePause } from "@arise/core";
+import { type QuestRow, displayOf, parsePause } from "@arise/core";
 import type { Engine } from "./engine.js";
 import { planView } from "./plan-view.js";
 
@@ -12,7 +12,7 @@ function progressOf(engine: Engine, q: QuestRow) {
 export function questView(engine: Engine, q: QuestRow) {
   const { store } = engine;
   const display = displayOf(store, q.id, engine.stepFacts(q));
-  const facts = store.facts(q.id);
+  const facts = store.facts.all(q.id);
   return {
     id: q.id,
     repoId: q.repo_id,
@@ -25,10 +25,10 @@ export function questView(engine: Engine, q: QuestRow) {
     status: display.status,
     lane: display.lane,
     needsHumanReason: q.needs_human_reason,
-    pause: parsePause(store.fact(q.id, PAUSE_KEY)) ?? null,
+    pause: parsePause(store.stepState.pause(q.id)) ?? null,
     progress: progressOf(engine, q),
     fixLoops: q.fix_loops,
-    costUsd: store.costOfQuest(q.id),
+    costUsd: store.costs.ofQuest(q.id),
     facts,
     plan: planView(facts),
     createdAt: q.created_at,
@@ -38,25 +38,18 @@ export function questView(engine: Engine, q: QuestRow) {
 }
 
 export function questDetail(engine: Engine, questId: string) {
-  const q = engine.store.quest(questId);
+  const q = engine.store.quests.get(questId);
   if (!q) return null;
-  const costs = engine.store.db
-    .prepare("SELECT agent, SUM(usd) AS usd, SUM(tokens) AS tokens, COUNT(*) AS runs FROM costs WHERE quest_id = ? GROUP BY agent")
-    .all(questId);
-  const named = Object.entries(engine.store.facts(questId)).flatMap(([k, v]) =>
-    k.startsWith("session.") && typeof v === "string" ? [v] : [],
-  );
-  const costed = engine.store.db
-    .prepare("SELECT DISTINCT session_id AS id FROM costs WHERE quest_id = ? AND session_id IS NOT NULL")
-    .all(questId) as { id: string }[];
-  const sessions = [...new Set([q.session_id, ...named, ...costed.map((r) => r.id)].filter((x): x is string => x !== null))];
+  const costs = engine.store.costs.byAgent(questId);
+  const named = engine.store.stepState.sessions(questId).map((s) => s.sessionId);
+  const sessions = [...new Set([q.session_id, ...named, ...engine.store.costs.sessionIds(questId)].filter((x): x is string => x !== null))];
   return {
     ...questView(engine, q),
     sessions,
     prompt: q.prompt,
     sessionId: q.session_id,
     pipeline: q.pipeline,
-    events: engine.store.events(questId),
+    events: engine.store.questEvents.list(questId),
     costs,
     steps: engine.steps(questId),
   };

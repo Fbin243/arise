@@ -77,7 +77,7 @@ export class Engine {
   repoAddedHook: (path: string) => Promise<void> = () => Promise.resolve();
 
   constructor(private readonly o: EngineOptions) {
-    this.store = new Store(o.dbPath);
+    this.store = new Store(o.dbPath, { outputKeys: o.integrations?.outputKeys() ?? [] });
     this.life = new Lifecycle(this.store);
     this.bus = new EventBus(this.store);
     this.baseConfig = this.o.home === undefined ? ConfigSchema.parse({}) : ConfigSchema.parse(readYamlFile(userConfigPath(this.o.home)));
@@ -181,7 +181,7 @@ export class Engine {
 
   registerRepo(path: string): RepoRuntime {
     const { config, registries, set, problems } = this.loadFor(path);
-    const id = this.store.addRepo(path, basename(path));
+    const id = this.store.repos.add(path, basename(path));
     const pipeline = new Pipeline({
       registries,
       kinds: new KindRegistry(set),
@@ -219,25 +219,29 @@ export class Engine {
   }
 
   loadRepos(): void {
-    for (const r of this.store.repos()) {
+    for (const r of this.store.repos.all()) {
       if (existsSync(r.path)) this.addRepo(r.path);
     }
   }
 
   async advanceWaiting(): Promise<void> {
-    for (const id of this.store.waitingQuestIds()) {
-      const q = this.store.quest(id);
-      const rt = q === undefined ? undefined : this.repos.get(q.repo_id);
+    for (const id of this.store.steps.waitingQuestIds()) {
+      const q = this.store.quests.get(id);
+      const rt = this.runtimeFor(q);
       if (rt !== undefined) await rt.dispatcher.advance(id);
     }
   }
 
   runtimeOf(questId: string): RepoRuntime {
-    const q = this.store.quest(questId);
+    const q = this.store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
-    const rt = this.repos.get(q.repo_id);
+    const rt = this.runtimeFor(q);
     if (!rt) throw new Error(`repo not loaded for quest ${questId}`);
     return rt;
+  }
+
+  runtimeFor(q: Pick<QuestRow, "repo_id"> | undefined): RepoRuntime | undefined {
+    return q === undefined || q.repo_id === null ? undefined : this.repos.get(q.repo_id);
   }
 
   repoByRef(ref: string): RepoRuntime {
@@ -250,7 +254,11 @@ export class Engine {
     return [...this.repos.values()].find((r) => r.path === path);
   }
 
-  async quest(repoRef: string, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}): Promise<string> {
+  async quest(
+    repoRef: string,
+    prompt: string,
+    opts: { pipeline?: string; facts?: Record<string, unknown>; parent?: string } = {},
+  ): Promise<string> {
     const rt = this.repoByRef(repoRef);
     const pipeline = opts.pipeline ?? rt.config.pipeline ?? this.defaultPipeline(rt);
     if (pipeline === undefined) throw new Error("no pipeline given and no default pipeline configured");
@@ -258,7 +266,7 @@ export class Engine {
     if (!def?.enabled) throw new Error(`unknown or disabled pipeline ${pipeline}`);
     const problems = validatePipeline(def.value, rt.pipeline.registries, rt.pipeline.kinds.sets());
     if (problems.length > 0) throw new Error(`pipeline ${pipeline} is invalid:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-    const id = this.life.createQuest(rt.id, prompt, pipeline, opts.facts);
+    const id = this.life.createQuest(rt.id, prompt, pipeline, opts.facts, opts.parent);
     if (this.o.namer) {
       const slug = await this.o.namer(prompt).catch(() => null);
       if (slug) this.life.rename(id, slug);
@@ -296,7 +304,7 @@ export class Engine {
   }
 
   async reply(questPrefix: string, text: string): Promise<void> {
-    const q = this.store.quests().find((x) => x.id.startsWith(questPrefix));
+    const q = this.store.quests.all().find((x) => x.id.startsWith(questPrefix));
     if (!q) throw new Error(`unknown quest ${questPrefix}`);
     if (q.needs_human) this.resume(q.id, text);
     else await this.steerOrSignal(q.id, text);
@@ -326,7 +334,7 @@ export class Engine {
   }
 
   async stop(questId: string, reason = "stopped by human"): Promise<void> {
-    const q = this.store.quest(questId);
+    const q = this.store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
     if (q.session_id) await this.o.ports.runtime.abort(q.session_id).catch(() => undefined);
     this.cron.dropQuest(questId);
@@ -337,7 +345,7 @@ export class Engine {
 
   private worktreesInUse(q: QuestRow): Map<string, string> {
     const used = new Map<string, string>();
-    for (const other of this.store.quests()) {
+    for (const other of this.store.quests.all()) {
       const inProgress = other.terminated === 0 && other.completed === 0;
       if (other.id !== q.id && other.repo_id === q.repo_id && inProgress && other.worktree !== null) used.set(other.worktree, other.id);
     }
@@ -345,14 +353,14 @@ export class Engine {
   }
 
   async worktrees(questId: string): Promise<WorktreeListItem[]> {
-    const q = this.store.mustQuest(questId);
+    const q = this.store.quests.must(questId);
     const used = this.worktreesInUse(q);
     const list = await this.o.ports.workspace.list(this.runtimeOf(questId).path);
     return list.map((w) => ({ ...w, current: w.dir === q.worktree, usedBy: used.get(w.dir) ?? null }));
   }
 
   async switchWorktree(questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
-    const q = this.store.mustQuest(questId);
+    const q = this.store.quests.must(questId);
     const rt = this.runtimeOf(questId);
     const worktrees = await this.o.ports.workspace.list(rt.path);
     const dirty = q.worktree === null ? false : await this.o.ports.workspace.isDirty(q.worktree).catch(() => false);
@@ -385,7 +393,7 @@ export class Engine {
   }
 
   async steer(questId: string, text: string): Promise<void> {
-    if (this.store.mustQuest(questId).needs_human) {
+    if (this.store.quests.must(questId).needs_human) {
       this.resume(questId, text);
       return;
     }
@@ -403,7 +411,7 @@ export class Engine {
   }
 
   stepFacts(q: QuestRow): StepFacts {
-    return stepFactsOf(this.repos.get(q.repo_id)?.pipeline.registries.pipelines.get(q.pipeline)?.value.steps ?? [], this.store.steps(q.id));
+    return stepFactsOf(this.runtimeFor(q)?.pipeline.registries.pipelines.get(q.pipeline)?.value.steps ?? [], this.store.steps.list(q.id));
   }
 
   view(q: QuestRow) {
@@ -411,7 +419,7 @@ export class Engine {
   }
 
   list() {
-    return this.store.quests().map((q) => this.view(q));
+    return this.store.quests.all().map((q) => this.view(q));
   }
 
   detail(questId: string) {

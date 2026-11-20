@@ -27,6 +27,12 @@ const allowedImports: Record<string, string[]> = {
 const coreDomainWords =
   /\b(pull[- ]request|open-?pr|openPr|vcs|merge-policy|merge policy|github|gitlab|ci-fixer|code-quest|implementer|planner|reviewer|researcher|bellion|jima|igris|tusk|beru|telegram)\b/i;
 
+const storeDir = "packages/core/src/store/";
+const sqlAccess = /\b(?:db|raw|sqlite)\.prepare\(/g;
+const castNever = /\bas never\b/g;
+const controlWrite =
+  /\bfacts\.(?:set|remove)\(\s*(?:[^,()"'`]+,\s*)?(["'`])(?:(?:pause|hint|rerun)\1|(?:retry|resume|quota|loops|wait|session|remind|alert)\.)/g;
+
 const consumerProject = ["fbin", "playground"].join("-");
 const maxLines = 400;
 const regexPreceders = new Set(["(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%", "<", ">", "~", "^"]);
@@ -184,6 +190,19 @@ function checkCoreDomain(file: string, src: string): Violation[] {
   return out;
 }
 
+function matchesOf(file: string, src: string, pattern: RegExp, message: string): Violation[] {
+  return [...src.matchAll(pattern)].map((m) => ({ file, line: lineAt(src, m.index), message }));
+}
+
+function checkStore(file: string, src: string): Violation[] {
+  if (file.startsWith("scripts/")) return [];
+  if (file.startsWith(storeDir)) return matchesOf(file, src, castNever, "`as never` is not allowed in the store");
+  return [
+    ...matchesOf(file, src, sqlAccess, `SQL belongs in ${storeDir}`),
+    ...matchesOf(file, src, controlWrite, "control state belongs in step_state, not in quest_facts"),
+  ];
+}
+
 function checkFile(file: string, src: string): Violation[] {
   const out: Violation[] = [];
   for (const comment of findComments(src)) {
@@ -195,6 +214,7 @@ function checkFile(file: string, src: string): Violation[] {
   if (hit >= 0) out.push({ file, line: lineAt(src, hit), message: "never reference a consumer project" });
   const lines = src.split("\n").filter((l) => l.trim() !== "").length;
   if (lines > maxLines) out.push({ file, line: 1, message: `file has ${lines} non-blank lines (max ${maxLines})` });
+  out.push(...checkStore(file, src));
   const pkg = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
   if (pkg !== undefined) out.push(...checkLayering(pkg, src, file));
   if (pkg === "core") out.push(...checkCoreDomain(file, src));

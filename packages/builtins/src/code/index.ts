@@ -9,6 +9,7 @@ export const integration = defineIntegration<CodeConfig>({
   description: "Plan, verify and the code-quest pipeline with its five bots",
   configSchema: CodeConfigSchema,
   defaultPipeline: "code-quest",
+  outputs: ["plan.text"],
   steps: {
     "code.plan": planStep,
     "code.verify": verifyStep,

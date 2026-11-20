@@ -1,16 +1,9 @@
 import type { Engine } from "./engine.js";
+import { COST_GROUPS, type CostGroup, type CostGroupRow, type CostSessionRow } from "@arise/core";
 import { HttpError } from "./registry-store.js";
 
-export const GROUPS = ["day", "bot", "model", "pipeline", "step"] as const;
-export type GroupBy = (typeof GROUPS)[number];
-
-const GROUP_SQL: Record<GroupBy, string> = {
-  day: "strftime('%Y-%m-%d', c.created_at / 1000, 'unixepoch', 'localtime')",
-  bot: "c.agent",
-  model: "COALESCE(c.model, 'unknown')",
-  pipeline: "q.pipeline",
-  step: "COALESCE(c.step, 'unknown')",
-};
+export const GROUPS = COST_GROUPS;
+export type GroupBy = CostGroup;
 
 function isGroup(v: string): v is GroupBy {
   return (GROUPS as readonly string[]).includes(v);
@@ -25,27 +18,13 @@ export function parseTime(v: string | undefined, fallback: number): number {
   return d;
 }
 
-interface Row {
-  key: string;
-  usd: number;
-  tokens: number;
-  runs: number;
-}
-
 export function analytics(engine: Engine, q: { from?: string; to?: string; groupBy?: string; repo?: string }) {
   const to = parseTime(q.to, Date.now());
   const from = parseTime(q.from, to - 30 * 86400000);
   const groupBy = q.groupBy ?? "day";
   if (!isGroup(groupBy)) throw new HttpError(400, `groupBy must be one of ${GROUPS.join(", ")}`);
   const repo = q.repo === undefined || q.repo === "" ? null : engine.repoByRef(q.repo).id;
-  const rows = engine.store.db
-    .prepare(
-      `SELECT ${GROUP_SQL[groupBy]} AS key, SUM(c.usd) AS usd, SUM(c.tokens) AS tokens, COUNT(*) AS runs
-       FROM costs c JOIN quests q ON q.id = c.quest_id
-       WHERE c.created_at >= ? AND c.created_at <= ? AND (? IS NULL OR q.repo_id = ?)
-       GROUP BY key ORDER BY ${groupBy === "day" ? "key" : "usd DESC"}`,
-    )
-    .all(from, to, repo, repo) as Row[];
+  const rows: CostGroupRow[] = engine.store.costs.grouped({ from, to, groupBy, repoId: repo });
   const total = rows.reduce((a, r) => ({ usd: a.usd + r.usd, tokens: a.tokens + r.tokens, runs: a.runs + r.runs }), {
     usd: 0,
     tokens: 0,
@@ -54,42 +33,17 @@ export function analytics(engine: Engine, q: { from?: string; to?: string; group
   return { from, to, groupBy, rows, total };
 }
 
-interface SessionRow {
-  sessionId: string;
-  questId: string;
-  questTitle: string;
-  repoId: string;
-  pipeline: string;
-  step: string | null;
-  bot: string | null;
-  model: string | null;
-  runs: number;
-  usd: number;
-  tokens: number;
-  firstAt: number;
-  lastAt: number;
-}
+type SessionRow = CostSessionRow;
 
 export function sessions(engine: Engine, q: { q?: string; questId?: string; repo?: string; limit?: string }): SessionRow[] {
   const limit = Math.min(Math.max(Number(q.limit ?? 200) || 200, 1), 1000);
   const repo = q.repo === undefined || q.repo === "" ? null : engine.repoByRef(q.repo).id;
   const questId = q.questId === undefined || q.questId === "" ? null : q.questId;
-  const rows = engine.store.db
-    .prepare(
-      `SELECT c.session_id AS sessionId, c.quest_id AS questId, q.title AS questTitle, q.repo_id AS repoId, q.pipeline AS pipeline,
-              MAX(c.step) AS step, MAX(c.agent) AS bot, MAX(c.model) AS model, COUNT(*) AS runs, SUM(c.usd) AS usd,
-              SUM(c.tokens) AS tokens, MIN(c.created_at) AS firstAt, MAX(c.created_at) AS lastAt
-       FROM costs c JOIN quests q ON q.id = c.quest_id
-       WHERE c.session_id IS NOT NULL AND (? IS NULL OR q.repo_id = ?) AND (? IS NULL OR q.id = ?)
-       GROUP BY c.session_id`,
-    )
-    .all(repo, repo, questId, questId) as SessionRow[];
+  const rows = engine.store.costs.sessionRows({ repoId: repo, questId });
   const seen = new Set(rows.map((r) => r.sessionId));
-  for (const quest of engine.store.quests()) {
+  for (const quest of engine.store.quests.all()) {
     if ((repo !== null && quest.repo_id !== repo) || (questId !== null && quest.id !== questId)) continue;
-    const named = Object.entries(engine.store.facts(quest.id))
-      .filter(([k, v]) => k.startsWith("session.") && typeof v === "string")
-      .map(([k, v]): [string, string | null] => [String(v), k.slice("session.".length)]);
+    const named = engine.store.stepState.sessions(quest.id).map((s): [string, string | null] => [s.sessionId, s.name]);
     const known: [string | null, string | null][] = [[quest.session_id, null], ...named];
     for (const [sid, step] of known) {
       if (sid === null || seen.has(sid)) continue;

@@ -117,7 +117,7 @@ describe("webhook delivery completes a waiting quest", () => {
     expect(r).toMatchObject({ status: 200, outcome: "ok", events: 1 });
     await h.settle();
     expect(h.status(id).merge).toBe("success");
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
+    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("cleared");
     const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
     expect(dup.outcome).toBe("duplicate");
   });

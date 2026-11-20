@@ -86,13 +86,13 @@ function instrumentPorts(ports: Ports, log: string[], behavior: RigOptions["agen
 
 function instrumentEngine(engine: Engine, log: string[]): void {
   const { store, life } = engine;
-  const setStep = store.setStep.bind(store);
-  store.setStep = (questId, stepId, status, detail = null) => {
+  const setStep = store.steps.set.bind(store.steps);
+  store.steps.set = (questId, stepId, status, detail = null) => {
     log.push(`step ${stepId} ${status}${detail === null ? "" : ` | ${detail}`}`);
     setStep(questId, stepId, status, detail);
   };
-  const addEvent = store.addEvent.bind(store);
-  store.addEvent = (e) => {
+  const addEvent = store.events.add.bind(store.events);
+  store.events.add = (e) => {
     const made = addEvent(e);
     const key = e.key === undefined ? "" : ` key=${e.key}`;
     log.push(`bus ${e.name}${key} ${made === undefined ? "deduped" : "new"} ${JSON.stringify(e.payload)}`);
@@ -106,8 +106,7 @@ function instrumentEngine(engine: Engine, log: string[]): void {
 }
 
 function questIds(engine: Engine): string[] {
-  const rows = engine.store.db.prepare("SELECT id FROM quests ORDER BY rowid").all() as { id: string }[];
-  return rows.map((r) => r.id);
+  return engine.store.quests.ids();
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -193,8 +192,8 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
     },
     summary: () =>
       normalize(
-        engine.store
-          .quests()
+        engine.store.quests
+          .all()
           .reverse()
           .map((q) => describe(engine, q)),
         questIds(engine),
@@ -218,7 +217,7 @@ export function makeRig(o: RigOptions = {}): Rig {
 }
 
 export function stepsOf(rig: Rig, questId: string): Record<string, string> {
-  return Object.fromEntries(rig.engine.store.steps(questId).map((s) => [s.step_id, s.status]));
+  return Object.fromEntries(rig.engine.store.steps.list(questId).map((s) => [s.step_id, s.status]));
 }
 
 export { sleep };

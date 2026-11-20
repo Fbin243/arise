@@ -1,5 +1,5 @@
 import { statfsSync } from "node:fs";
-import { PAUSE_KEY, evaluateHealth, parsePause, scanQuests } from "@arise/core";
+import { evaluateHealth, parsePause, scanQuests } from "@arise/core";
 import type { Engine } from "./engine.js";
 
 export type CheckStatus = "ok" | "warn" | "fail";
@@ -36,10 +36,10 @@ function worst(checks: DoctorCheck[]): CheckStatus {
 
 function database(engine: Engine): DoctorCheck {
   try {
-    const row = engine.store.db.prepare("PRAGMA quick_check").get() as { quick_check?: string } | undefined;
-    return row?.quick_check === "ok"
+    const answer = engine.store.integrity();
+    return answer === "ok"
       ? check("database", "Database", "ok", "integrity ok")
-      : check("database", "Database", "fail", String(row?.quick_check ?? "no answer"));
+      : check("database", "Database", "fail", String(answer ?? "no answer"));
   } catch (e) {
     return check("database", "Database", "fail", e instanceof Error ? e.message : String(e));
   }
@@ -76,8 +76,7 @@ function quests(engine: Engine, now: number): DoctorCheck[] {
     const { findings } = scanQuests({ store: engine.store, config: rt.config, pipeline: rt.pipeline, repoId: rt.id, now, dry: true });
     for (const f of findings) (f.kind === "stuck" ? stuck : old).push(`${f.questId.slice(0, 8)} ${f.detail}`);
   }
-  const paused = engine.store.db.prepare("SELECT value FROM quest_facts WHERE key = ?").all(PAUSE_KEY) as { value: string }[];
-  const quota = paused.filter((r) => parsePause(JSON.parse(r.value))?.reason === "quota").length;
+  const quota = engine.store.stepState.pausedQuests().filter((r) => parsePause(r.pause)?.reason === "quota").length;
   const out: DoctorCheck[] = [];
   out.push(stuck.length > 0 ? check("stuck", "Stuck quests", "fail", stuck.join("; ")) : check("stuck", "Stuck quests", "ok", "none"));
   const waiting = [...old, ...(quota > 0 ? [`${String(quota)} paused on quota`] : [])];

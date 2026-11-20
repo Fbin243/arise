@@ -57,7 +57,7 @@ describe("characterization: triggers", () => {
     await rig.settle();
     noteRuns(rig, "nightly");
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.quests()).toHaveLength(1);
+    expect(rig.engine.store.quests.all()).toHaveLength(1);
   });
 
   it("starts a quest from a watch run and starts again once the first quest ended", async () => {
@@ -69,7 +69,7 @@ describe("characterization: triggers", () => {
     await rig.settle();
     noteWatchRuns(rig, id);
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.quests()).toHaveLength(2);
+    expect(rig.engine.store.quests.all()).toHaveLength(2);
   });
 
   it("dedupes a watch start while the first quest is still running", async () => {
@@ -87,6 +87,6 @@ describe("characterization: triggers", () => {
     await sleep(40);
     noteWatchRuns(rig, id);
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.quests()).toHaveLength(1);
+    expect(rig.engine.store.quests.all()).toHaveLength(1);
   });
 });

@@ -22,7 +22,7 @@ import { scriptDirs } from "../script/protocol.js";
 import type { Bot, PipelineDef, Poll, Step } from "../registry/schemas.js";
 import { classifyError } from "../recovery/classify.js";
 import { required } from "../required.js";
-import type { QuestRow, Store } from "../store.js";
+import type { QuestRow, Store } from "../store/index.js";
 import type { Ports } from "@arise/sdk";
 import { type StepBindings, resolveBinding } from "./binding.js";
 import type { KindRegistry } from "./kind-registry.js";
@@ -104,7 +104,7 @@ export class QuestOps {
   ) {}
 
   quest(): QuestRow {
-    return this.d.store.mustQuest(this.questId);
+    return this.d.store.quests.must(this.questId);
   }
 
   dir(): string {
@@ -116,7 +116,7 @@ export class QuestOps {
   }
 
   repoPath(): string {
-    return this.d.store.mustRepo(this.quest().repo_id).path;
+    return this.d.store.repos.must(this.quest().repo_id).path;
   }
 
   async useRepo(path: string): Promise<void> {
@@ -125,7 +125,7 @@ export class QuestOps {
     const id = await this.d.useRepo(path);
     const q = this.quest();
     if (id === q.repo_id) return;
-    const repo = store.mustRepo(id);
+    const repo = store.repos.must(id);
     const dir = await ports.workspace.create(repo.path, required(q.branch, "branch"), this.baseBranch());
     life.switchRepo(this.questId, id, dir);
     if (q.worktree !== null) await ports.workspace.remove(q.worktree).catch(() => undefined);
@@ -156,21 +156,20 @@ export class QuestOps {
     const { store } = this.d;
     const id = this.questId;
     return {
-      get: (key) => store.fact(id, key),
-      set: (key, value) => store.setFact(id, key, value),
-      remove: (key) => store.removeFact(id, key),
-      all: () => store.facts(id),
+      get: (key) => store.facts.get(id, key),
+      set: (key, value) => store.facts.set(id, key, value),
+      remove: (key) => store.facts.remove(id, key),
+      all: () => store.facts.all(id),
     };
   }
 
   hint(hint: StatusHint | null): void {
-    if (hint === null) this.d.store.removeFact(this.questId, "hint");
-    else this.d.store.setFact(this.questId, "hint", hint);
+    this.d.store.stepState.setHint(this.questId, hint);
   }
 
   vars(extra: Vars = {}): Vars {
     const q = this.quest();
-    const facts = Object.fromEntries(Object.entries(this.d.store.facts(this.questId)).map(([k, v]) => [k, stringify(v)]));
+    const facts = Object.fromEntries(Object.entries(this.d.store.facts.all(this.questId)).map(([k, v]) => [k, stringify(v)]));
     return {
       ...facts,
       "quest.id": q.id,
@@ -237,18 +236,17 @@ export class QuestOps {
     const q = this.quest();
     const write = bot.access === "worktree-write";
     life.setActivity(this.questId, "active");
-    const key = opts.session === undefined ? undefined : `session.${opts.session}`;
-    const stored = key === undefined ? undefined : store.fact(this.questId, key);
-    const named = typeof stored === "string" ? stored : undefined;
+    const name = opts.session;
+    const named = name === undefined ? undefined : store.stepState.session(this.questId, name);
     const own = write ? (q.session_id ?? undefined) : undefined;
-    const sessionId = key === undefined ? own : named;
+    const sessionId = name === undefined ? own : named;
     const binding = resolveBinding(this.d, bot, opts.step);
     const hint = watchHint(this.d.cron, this.questId);
     if (sessionId !== undefined) run.sessions.add(sessionId);
     const full = hint === "" ? binding : { ...binding, system: [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n") };
     const { res, used } = await this.attempt(bot, { prompt, sessionId, step: opts.step?.id, binding: full }, run);
     if (run.cancelled) throw new StepCancelled(run.owner);
-    if (key !== undefined) store.setFact(this.questId, key, res.sessionId);
+    if (name !== undefined) store.stepState.setSession(this.questId, name, res.sessionId);
     else if (write) life.setSession(this.questId, res.sessionId);
     life.recordCost(this.questId, bot.id, res.costUsd, res.tokens, {
       model: res.model ?? used,
@@ -319,8 +317,8 @@ export class QuestOps {
     const q = this.quest();
     const v = checkBudget(
       {
-        questCostUsd: store.costOfQuest(this.questId),
-        dayCostUsd: store.costSince(startOfDay()),
+        questCostUsd: store.costs.ofQuest(this.questId),
+        dayCostUsd: store.costs.since(startOfDay()),
         questMinutes: q.started_at !== null ? (Date.now() - q.started_at) / 60000 : 0,
         fixLoops: q.fix_loops,
         stopFilePresent: this.d.stopFileExists(),
@@ -344,12 +342,10 @@ export class QuestOps {
     return true;
   }
 
-  async bumpLoop(max: number, exhausted: string, scope?: string): Promise<boolean> {
+  async bumpLoop(max: number, exhausted: string, scope?: { step: string; outcome: string }): Promise<boolean> {
     const total = this.d.life.bumpFixLoop(this.questId);
-    const key = scope === undefined ? undefined : `loops.${scope}`;
-    const own = key === undefined ? 0 : Number(this.d.store.fact(this.questId, key) ?? 0) + 1;
-    if (key !== undefined) this.d.store.setFact(this.questId, key, own);
-    const loops = key === undefined ? total : own;
+    const own = scope === undefined ? 0 : this.d.store.stepState.bumpLoop(this.questId, scope.step, scope.outcome);
+    const loops = scope === undefined ? total : own;
     if (loops <= max) return true;
     await this.block(exhausted);
     return false;

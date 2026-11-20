@@ -6,7 +6,7 @@ import { Pipeline } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { startsOf } from "../script/protocol.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 
 function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, config = "") {
@@ -16,8 +16,8 @@ function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, con
   const life = new Lifecycle(store);
   const fake = makeFakePorts(opts);
   const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(config), stopFileExists: () => false, registries });
-  const questId = life.createQuest(store.addRepo("/repo", "repo"), "do it", "p");
-  const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
+  const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
+  const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { store, fake, engine, questId, status };
 }
 
@@ -48,10 +48,10 @@ describe("approval feedback", () => {
     const ctx = setup(GATE);
     await ctx.engine.run(ctx.questId);
     for (const text of ["a", "b", "c"]) await ctx.engine.signal(ctx.questId, { kind: "feedback", text });
-    const q = ctx.store.mustQuest(ctx.questId);
+    const q = ctx.store.quests.must(ctx.questId);
     expect(q.needs_human).toBe(1);
     expect(q.needs_human_reason).toBe("too many revisions");
-    expect(ctx.store.fact(ctx.questId, "loops.gate.changes")).toBe(3);
+    expect(ctx.store.stepState.loopCount(ctx.questId, "gate", "changes")).toBe(3);
   });
 
   it("does not handle feedback at a gate without a changes rule", async () => {
@@ -77,21 +77,21 @@ describe("pipeline limits", () => {
     const ctx = setup(LOOPING, { shellResults: [false, false, false, false, true] });
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ build: "success", check: "success" });
-    expect(ctx.store.mustQuest(ctx.questId).fix_loops).toBe(4);
-    expect(ctx.store.mustQuest(ctx.questId).needs_human).toBe(0);
+    expect(ctx.store.quests.must(ctx.questId).fix_loops).toBe(4);
+    expect(ctx.store.quests.must(ctx.questId).needs_human).toBe(0);
   });
 
   it("keeps the config cap without a pipeline override", async () => {
     const ctx = setup(LOOPING.replace("limits: { maxFixLoops: 6 }\n", ""), { shellResults: [false, false, false, false, true] });
     await ctx.engine.run(ctx.questId);
-    expect(ctx.store.mustQuest(ctx.questId).needs_human_reason).toBe("fix loop limit exceeded");
+    expect(ctx.store.quests.must(ctx.questId).needs_human_reason).toBe("fix loop limit exceeded");
   });
 
   it("stops after the per-rule count even when the pipeline cap is higher", async () => {
     const ctx = setup(LOOPING.replace("maxLoops: 5", "maxLoops: 2"), { shellResults: [false, false, false, false, true] });
     await ctx.engine.run(ctx.questId);
-    expect(ctx.store.mustQuest(ctx.questId).needs_human_reason).toBe("check loop limit exceeded");
-    expect(ctx.store.fact(ctx.questId, "loops.check.fail")).toBe(3);
+    expect(ctx.store.quests.must(ctx.questId).needs_human_reason).toBe("check loop limit exceeded");
+    expect(ctx.store.stepState.loopCount(ctx.questId, "check", "fail")).toBe(3);
   });
 });
 
@@ -131,7 +131,7 @@ describe("onlyOnLoop steps", () => {
     expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["first fix\n\nrepair tests failed"]);
     expect(ctx.fake.notes.map((n) => n.text)).toEqual(["opened", "pushed"]);
     expect(ctx.status()).toEqual({ open: "success", fix: "success", push: "success", watch: "success" });
-    expect(ctx.store.mustQuest(ctx.questId).completed).toBe(1);
+    expect(ctx.store.quests.must(ctx.questId).completed).toBe(1);
   });
 
   it("completes without ever running them when nothing fails", async () => {
@@ -139,6 +139,6 @@ describe("onlyOnLoop steps", () => {
     await ctx.engine.run(ctx.questId);
     expect(ctx.fake.prompts).toEqual([]);
     expect(ctx.fake.notes.map((n) => n.text)).toEqual(["opened"]);
-    expect(ctx.store.mustQuest(ctx.questId).completed).toBe(1);
+    expect(ctx.store.quests.must(ctx.questId).completed).toBe(1);
   });
 });

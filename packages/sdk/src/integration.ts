@@ -211,6 +211,7 @@ export interface IntegrationDefinition<C = unknown> {
   configSchema?: z.ZodType<C, z.ZodTypeDef, unknown>;
   requiredEnv?: readonly string[];
   defaultPipeline?: string;
+  outputs?: readonly string[];
   steps?: Record<string, StepDefinition<C>>;
   probes?: Record<string, ProbeDefinition<C>>;
   events?: Record<string, z.ZodTypeAny>;

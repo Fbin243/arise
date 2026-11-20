@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PAUSE_KEY } from "@arise/core";
 import { runDoctor } from "./doctor.js";
 import { setup as baseSetup } from "./test-support.js";
 import { Watchdog } from "./watchdog.js";
@@ -45,8 +44,8 @@ describe("recovery API", () => {
     expect((await s.api("POST", `/quests/${s.id}/retry`, {})).status).toBe(200);
     await s.rt.dispatcher.idle();
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(1);
-    expect(s.engine.store.mustQuest(s.id).completed).toBe(1);
-    s.engine.store.db.prepare("UPDATE quests SET completed = 0 WHERE id = ?").run(s.id);
+    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
+    s.engine.store.quests.patch(s.id, { completed: 0 });
     await s.api("POST", `/quests/${s.id}/retry`, { fromStart: true });
     await s.rt.dispatcher.idle();
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(2);
@@ -57,8 +56,8 @@ describe("recovery API", () => {
     expect((await s.api("POST", `/quests/${s.id}/steps/zzz/retry`)).status).toBeGreaterThanOrEqual(400);
     expect((await s.api("POST", `/quests/${s.id}/steps/b/skip`, { reason: "verified manually" })).status).toBe(200);
     await s.rt.dispatcher.idle();
-    expect(s.engine.store.mustQuest(s.id).completed).toBe(1);
-    const kinds = s.engine.store.events(s.id).map((e) => e.kind);
+    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
+    const kinds = s.engine.store.questEvents.list(s.id).map((e) => e.kind);
     expect(kinds).toContain("skip");
     const detail = s.engine.detail(s.id);
     expect(detail?.steps.find((x) => x.id === "b")?.detail).toBe("skipped: verified manually");
@@ -66,26 +65,26 @@ describe("recovery API", () => {
 
   it("goto resets the step and its dependents", async () => {
     const s = await failedQuest({ shellResults: [true] });
-    s.engine.store.db.prepare("UPDATE quests SET completed = 0 WHERE id = ?").run(s.id);
+    s.engine.store.quests.patch(s.id, { completed: 0 });
     expect((await s.api("POST", `/quests/${s.id}/steps/b/goto`, { text: "again" })).status).toBe(200);
     await s.rt.dispatcher.idle();
     expect(s.fake.notes.filter((n) => n.text === "three")).toHaveLength(2);
-    expect(s.engine.store.events(s.id).map((e) => e.kind)).toContain("goto");
+    expect(s.engine.store.questEvents.list(s.id).map((e) => e.kind)).toContain("goto");
   });
 
   it("edits facts as JSON", async () => {
     const s = await failedQuest();
-    s.engine.store.setFact(s.id, "old", 1);
+    s.engine.store.facts.set(s.id, "old", 1);
     const r = await s.api("PUT", `/quests/${s.id}/facts`, { facts: { old: null, fresh: "x" } });
     expect(r.json.changed).toEqual(["-old", "+fresh"]);
-    expect(s.engine.store.fact(s.id, "fresh")).toBe("x");
+    expect(s.engine.store.facts.get(s.id, "fresh")).toBe("x");
     expect((await s.api("PUT", `/quests/${s.id}/facts`, { facts: [] })).status).toBe(400);
     expect((await s.api("PUT", `/quests/nope/facts`, { facts: {} })).status).toBe(500);
   });
 
   it("refuses controls on a finished quest", async () => {
     const s = await failedQuest({ shellResults: [true] });
-    expect(s.engine.store.mustQuest(s.id).completed).toBe(1);
+    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
     const r = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
     expect(r.status).toBeGreaterThanOrEqual(400);
     expect(String(r.json.error)).toContain("already finished");
@@ -93,14 +92,14 @@ describe("recovery API", () => {
 
   it("exposes pause state and step progress in the quest detail", async () => {
     const s = await failedQuest();
-    s.engine.store.setFact(s.id, PAUSE_KEY, {
+    s.engine.store.stepState.setPause(s.id, {
       reason: "quota",
       step: "b",
       detail: "insufficient_quota",
       until: Date.now() + 60_000,
       at: Date.now(),
     });
-    s.engine.store.db.prepare("UPDATE quests SET needs_human = 0 WHERE id = ?").run(s.id);
+    s.engine.store.quests.patch(s.id, { needs_human: 0 });
     const detail = s.engine.detail(s.id);
     expect(detail?.pause).toMatchObject({ reason: "quota", step: "b" });
     expect(detail?.status).toBe("paused");
@@ -116,8 +115,8 @@ describe("watchdog and doctor", () => {
     const summary = await dog.scan(later);
     expect(summary.findings).toBe(1);
     expect(s.fake.notes.at(-1)).toMatchObject({ kind: "needs_human", questId: s.id });
-    expect(s.engine.store.recentEvents(5).some((e) => e.name === "arise.quest.reminder")).toBe(true);
-    expect(s.engine.store.events(s.id).map((e) => e.kind)).toContain("watchdog");
+    expect(s.engine.store.events.recent(5).some((e) => e.name === "arise.quest.reminder")).toBe(true);
+    expect(s.engine.store.questEvents.list(s.id).map((e) => e.kind)).toContain("watchdog");
     expect((await dog.scan(later + 60_000)).findings).toBe(0);
   });
 
@@ -137,7 +136,7 @@ describe("watchdog and doctor", () => {
     }
     const first = await dog.scan(at + 10 * 60_000);
     expect(first.watchers).toBe(1);
-    const unhealthy = s.engine.store.recentEvents(10).filter((e) => e.name === "arise.watcher.unhealthy");
+    const unhealthy = s.engine.store.events.recent(10).filter((e) => e.name === "arise.watcher.unhealthy");
     expect(unhealthy).toHaveLength(1);
     expect(s.fake.notes.filter((n) => n.title === "watcher pods")).toHaveLength(1);
     expect((await dog.scan(at + 11 * 60_000)).watchers).toBe(0);
@@ -150,7 +149,7 @@ describe("watchdog and doctor", () => {
     s.engine.watches.trigger(instance as NonNullable<typeof instance>);
     await s.engine.watches.idle();
     expect((await dog.scan(Date.now())).watchers).toBe(1);
-    expect(s.engine.store.recentEvents(10).some((e) => e.name === "arise.watcher.recovered")).toBe(true);
+    expect(s.engine.store.events.recent(10).some((e) => e.name === "arise.watcher.recovered")).toBe(true);
   });
 
   it("serves the doctor report and flags the global stop", async () => {
@@ -193,8 +192,8 @@ describe("watchdog and doctor", () => {
 
   it("flags quests that are stuck", async () => {
     const s = await failedQuest();
-    s.engine.store.db.prepare("UPDATE quests SET needs_human = 0 WHERE id = ?").run(s.id);
-    s.engine.store.setStep(s.id, "b", "running");
+    s.engine.store.quests.patch(s.id, { needs_human: 0 });
+    s.engine.store.steps.set(s.id, "b", "running");
     const report = await runDoctor(s.engine, s.doctor, Date.now() + 10 * 60_000);
     expect(report.checks.find((c) => c.id === "stuck")?.status).toBe("fail");
     expect(report.status).toBe("fail");
@@ -202,12 +201,12 @@ describe("watchdog and doctor", () => {
 
   it("resumes a quest interrupted by a restart through engine.recover", async () => {
     const s = await failedQuest({ shellResults: [true] });
-    s.engine.store.db.prepare("UPDATE quests SET completed = 0 WHERE id = ?").run(s.id);
-    s.engine.store.setStep(s.id, "b", "running");
-    s.engine.store.setStep(s.id, "c", "pending");
+    s.engine.store.quests.patch(s.id, { completed: 0 });
+    s.engine.store.steps.set(s.id, "b", "running");
+    s.engine.store.steps.set(s.id, "c", "pending");
     await s.engine.recover();
     await s.rt.dispatcher.idle();
-    expect(s.engine.store.mustQuest(s.id).completed).toBe(1);
+    expect(s.engine.store.quests.must(s.id).completed).toBe(1);
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(1);
   });
 });

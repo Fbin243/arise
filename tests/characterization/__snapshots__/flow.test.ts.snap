@@ -162,9 +162,7 @@ exports[`characterization: step flow loops back on fail and finishes once the ch
   ],
   "quests": [
     {
-      "facts": {
-        "loops.check.fail": 1,
-      },
+      "facts": {},
       "fixLoops": 1,
       "lane": "cleared",
       "needsHumanReason": null,
@@ -240,9 +238,7 @@ exports[`characterization: step flow stops looping at maxLoops and parks the que
   ],
   "quests": [
     {
-      "facts": {
-        "loops.check.fail": 3,
-      },
+      "facts": {},
       "fixLoops": 3,
       "lane": "needs_you",
       "needsHumanReason": "out of loops",
@@ -308,13 +304,7 @@ exports[`characterization: step flow waits for events, reacts to flaky and steer
   ],
   "quests": [
     {
-      "facts": {
-        "wait.ci.handled": [
-          "<id2>",
-          "<id3>",
-        ],
-        "wait.ci.since": "<ts>",
-      },
+      "facts": {},
       "fixLoops": 2,
       "lane": "cleared",
       "needsHumanReason": null,
@@ -365,9 +355,7 @@ exports[`characterization: step flow fails the wait step on a failOn event 1`] =
   ],
   "quests": [
     {
-      "facts": {
-        "wait.ci.since": "<ts>",
-      },
+      "facts": {},
       "fixLoops": 0,
       "lane": "needs_you",
       "needsHumanReason": "ci fail: custom.ci",

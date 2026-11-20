@@ -47,15 +47,15 @@ describe("lifecycle.rename", () => {
   it("gives quests with the same slug different branches", () => {
     const store = new Store();
     const life = new Lifecycle(store);
-    const repo = store.addRepo("/tmp/repo", "repo");
+    const repo = store.repos.add("/tmp/repo", "repo");
     const a = life.createQuest(repo, "do it", "p");
     const b = life.createQuest(repo, "do it again", "p");
     expect(life.rename(a, "Fix Ticket API")).toBe(true);
     expect(life.rename(b, "Fix Ticket API")).toBe(true);
-    expect(store.mustQuest(a).branch).toBe(`arise/fix-ticket-api-${a.slice(0, 8)}`);
-    expect(store.mustQuest(b).branch).toBe(`arise/fix-ticket-api-${b.slice(0, 8)}`);
-    expect(store.mustQuest(a).branch).not.toBe(store.mustQuest(b).branch);
-    expect(store.mustQuest(a).slug).toBe("fix-ticket-api");
+    expect(store.quests.must(a).branch).toBe(`arise/fix-ticket-api-${a.slice(0, 8)}`);
+    expect(store.quests.must(b).branch).toBe(`arise/fix-ticket-api-${b.slice(0, 8)}`);
+    expect(store.quests.must(a).branch).not.toBe(store.quests.must(b).branch);
+    expect(store.quests.must(a).slug).toBe("fix-ticket-api");
   });
 });
 
@@ -63,23 +63,23 @@ describe("lifecycle.switchWorktree", () => {
   it("repoints the quest, clears sessions and records an event", () => {
     const store = new Store();
     const life = new Lifecycle(store);
-    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it", "p");
+    const id = life.createQuest(store.repos.add("/tmp/repo", "repo"), "do it", "p");
     life.setWorkspace(id, "/wt/old", "s1");
-    store.setFact(id, "session.plan", "p1");
-    store.setFact(id, "pr.number", 4);
+    store.stepState.setSession(id, "plan", "p1");
+    store.facts.set(id, "pr.number", 4);
     life.switchWorktree(id, "/wt/new", "arise/other");
-    const q = store.mustQuest(id);
+    const q = store.quests.must(id);
     expect(q).toMatchObject({ worktree: "/wt/new", branch: "arise/other", session_id: null });
-    expect(store.facts(id)).toEqual({ "pr.number": 4 });
-    expect(store.events(id).at(-1)).toMatchObject({ kind: "worktree_switched", detail: "/wt/old -> /wt/new" });
+    expect(store.facts.all(id)).toEqual({ "pr.number": 4 });
+    expect(store.questEvents.list(id).at(-1)).toMatchObject({ kind: "worktree_switched", detail: "/wt/old -> /wt/new" });
   });
 
   it("records none as the old worktree for a quest that never started", () => {
     const store = new Store();
     const life = new Lifecycle(store);
-    const id = life.createQuest(store.addRepo("/tmp/repo", "repo"), "do it", "p");
+    const id = life.createQuest(store.repos.add("/tmp/repo", "repo"), "do it", "p");
     life.switchWorktree(id, "/wt/new", "arise/other");
-    expect(store.events(id).at(-1)?.detail).toBe("none -> /wt/new");
+    expect(store.questEvents.list(id).at(-1)?.detail).toBe("none -> /wt/new");
   });
 });
 

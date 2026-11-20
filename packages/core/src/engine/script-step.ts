@@ -9,8 +9,8 @@ const OUTCOMES = new Set(["success", "fail", "changes", "wait", "retry"]);
 function applyFacts(ctx: RunContext, facts: Record<string, unknown>): void {
   const { store } = ctx.ops.d;
   for (const [key, value] of Object.entries(facts)) {
-    if (value === null) store.removeFact(ctx.ops.questId, key);
-    else store.setFact(ctx.ops.questId, key, value);
+    if (value === null) store.facts.remove(ctx.ops.questId, key);
+    else store.facts.set(ctx.ops.questId, key, value);
   }
 }
 
@@ -89,10 +89,10 @@ export async function runScriptStep(ctx: RunContext): Promise<StepOutcome> {
       signal: ops.runOf(step.id).ctl.signal,
     },
     {
-      quest: { id: q.id, title: q.title, prompt: q.prompt, branch: q.branch, plan: d.store.fact(q.id, "plan.text") ?? null },
+      quest: { id: q.id, title: q.title, prompt: q.prompt, branch: q.branch, plan: d.store.facts.get(q.id, "plan.text") ?? null },
       step: { id: step.id },
       dir,
-      facts: d.store.facts(q.id),
+      facts: d.store.facts.all(q.id),
       entering: ctx.entering,
       input: ctx.input ?? null,
     },

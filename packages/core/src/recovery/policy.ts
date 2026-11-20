@@ -31,8 +31,6 @@ export function stepTimeouts(step: Step, config: AriseConfig): StepTimeouts {
   };
 }
 
-export const PAUSE_KEY = "pause";
-
 export interface PauseInfo {
   reason: "retry" | "quota" | "manual";
   step: string;

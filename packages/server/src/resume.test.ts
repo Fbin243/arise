@@ -21,7 +21,7 @@ async function blockedQuest() {
   const ctx = setup({ shellResults: [false, true] });
   const id = await ctx.engine.quest(ctx.rt.name, "add feature", { pipeline: "resumable" });
   await ctx.rt.dispatcher.idle();
-  expect(ctx.engine.store.mustQuest(id).needs_human).toBe(1);
+  expect(ctx.engine.store.quests.must(id).needs_human).toBe(1);
   return { ...ctx, id };
 }
 
@@ -31,17 +31,17 @@ describe("engine.reply", () => {
     await engine.reply(id.slice(0, 8), "write src/index.ts");
     await rt.dispatcher.idle();
     expect(fake.prompts.filter((p) => p.prompt === "User guidance: write src/index.ts")).toHaveLength(1);
-    expect(engine.store.mustQuest(id).needs_human).toBe(0);
-    expect(engine.store.mustQuest(id).completed).toBe(1);
+    expect(engine.store.quests.must(id).needs_human).toBe(0);
+    expect(engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("steers a quest that is not blocked by emitting an event", async () => {
     const ctx = setup();
     const id = await ctx.engine.quest(ctx.rt.name, "build it");
     await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.mustQuest(id).needs_human).toBe(0);
+    expect(ctx.engine.store.quests.must(id).needs_human).toBe(0);
     await ctx.engine.reply(id.slice(0, 8), "also add docs");
-    expect(ctx.engine.store.recentEvents(1)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "also add docs" } });
+    expect(ctx.engine.store.events.recent(1)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "also add docs" } });
   });
 
   it("steer resumes a blocked quest", async () => {
@@ -69,7 +69,7 @@ describe("engine.approve", () => {
     await ctx.rt.dispatcher.idle();
     await ctx.engine.approve(id);
     await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.mustQuest(id).completed).toBe(1);
+    expect(ctx.engine.store.quests.must(id).completed).toBe(1);
   });
 });
 
@@ -91,7 +91,7 @@ describe("control.quest", () => {
     await control.quest("x", { repo: "proj", pipeline: "resumable", facts: { "note.a": 1 } });
     const [q] = engine.list();
     expect(q?.facts).toEqual({ "note.a": 1 });
-    expect(engine.store.mustQuest(q?.id ?? "").pipeline).toBe("resumable");
+    expect(engine.store.quests.must(q?.id ?? "").pipeline).toBe("resumable");
   });
 });
 
@@ -105,7 +105,7 @@ describe("http resume", () => {
     expect((await post(app, `/api/quests/${id}/resume`, { text: "do the thing" })).status).toBe(200);
     await rt.dispatcher.idle();
     expect(fake.prompts.some((p) => p.prompt === "User guidance: do the thing")).toBe(true);
-    expect(engine.store.mustQuest(id).needs_human).toBe(0);
+    expect(engine.store.quests.must(id).needs_human).toBe(0);
   });
 
   it("approve on a blocked quest is a client-visible error", async () => {

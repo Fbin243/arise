@@ -56,23 +56,20 @@ export function resolveWebhook(engine: Engine, id: string): Resolved | undefined
 }
 
 function insertRow(engine: Engine, webhookId: string, r: HookResult): string {
-  const id = engine.store.id();
-  engine.store.db
-    .prepare("INSERT INTO webhook_deliveries(id, webhook_id, received_at, status, detail, events, actions) VALUES (?,?,?,?,?,?,?)")
-    .run(id, webhookId, Date.now(), r.outcome, r.body.slice(0, 500), r.events, r.actions);
-  return id;
+  return engine.store.webhookDeliveries.record(webhookId, {
+    status: r.outcome,
+    detail: r.body.slice(0, 500),
+    events: r.events,
+    actions: r.actions,
+  });
 }
 
 function updateRow(engine: Engine, rowId: string, r: Pick<HookResult, "outcome" | "body" | "events" | "actions">): void {
-  engine.store.db
-    .prepare("UPDATE webhook_deliveries SET status = ?, detail = ?, events = ?, actions = ? WHERE id = ?")
-    .run(r.outcome, r.body.slice(0, 500), r.events, r.actions, rowId);
+  engine.store.webhookDeliveries.update(rowId, { status: r.outcome, detail: r.body.slice(0, 500), events: r.events, actions: r.actions });
 }
 
 export function deliveries(engine: Engine, webhookId: string, limit = 50): DeliveryRow[] {
-  return engine.store.db
-    .prepare("SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY received_at DESC, rowid DESC LIMIT ?")
-    .all(webhookId, limit) as DeliveryRow[];
+  return engine.store.webhookDeliveries.list(webhookId, limit);
 }
 
 export function schemeOf(def: Webhook): string {
@@ -137,7 +134,8 @@ async function admit(engine: Engine, r: Resolved, id: string, headers: Record<st
   }
   const deliveryHeader = def.deliveryHeader ?? DELIVERY_HEADERS[def.signature ?? ""];
   const deliveryId = deliveryHeader === undefined ? undefined : headers[deliveryHeader.toLowerCase()];
-  if (!skip && deliveryId !== undefined && !engine.store.claimDelivery(`${id}:${deliveryId}`)) return early(200, "duplicate", "duplicate");
+  if (!skip && deliveryId !== undefined && !engine.store.deliveries.claim(`${id}:${deliveryId}`))
+    return early(200, "duplicate", "duplicate");
   const view: WebhookView = { payload: body.payload, headers, repo: "" };
   if (!filterMatches(def.filter, view)) return early(200, "filtered", "ignored");
   return { view, secret };

@@ -1,6 +1,6 @@
-import type { Store } from "../store.js";
+import type { Store, WatchRepo } from "../store/index.js";
 import { type WatchHealth, backoffFactor, evaluateHealth } from "./health.js";
-import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, WatchStore, backgroundKey } from "./records.js";
+import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, backgroundKey } from "./records.js";
 
 export interface WatchOutcome {
   detail: string;
@@ -40,7 +40,7 @@ const DEFAULT_MAX_FAILURES = 5;
 const STALE_MS = 7 * 24 * 3_600_000;
 
 export class WatchService {
-  readonly records: WatchStore;
+  readonly records: WatchRepo;
   private readonly running = new Set<string>();
   private readonly pending = new Set<Promise<unknown>>();
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -51,7 +51,7 @@ export class WatchService {
     private readonly store: Store,
     private readonly o: WatchOptions,
   ) {
-    this.records = new WatchStore(store);
+    this.records = store.watches;
     this.now = o.now ?? Date.now;
     this.maxFailures = o.maxFailures ?? DEFAULT_MAX_FAILURES;
   }
@@ -129,7 +129,7 @@ export class WatchService {
   private endReason(i: WatchInstance, at: number): { status: "expired" | "stopped"; reason: string } | undefined {
     if (i.expiresAt !== null && at >= i.expiresAt) return { status: "expired", reason: "ttl elapsed" };
     if (i.questId === null) return undefined;
-    const q = this.store.quest(i.questId);
+    const q = this.store.quests.get(i.questId);
     if (q === undefined || q.completed === 1 || q.terminated === 1) return { status: "stopped", reason: "quest ended" };
     return undefined;
   }

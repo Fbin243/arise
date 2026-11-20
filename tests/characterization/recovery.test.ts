@@ -27,7 +27,7 @@ describe("characterization: recovery", () => {
     rig.rt.dispatcher.tick(Date.now() + 1000);
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).completed).toBe(1);
+    expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("gives up after the retry budget and asks for a human", async () => {
@@ -39,7 +39,7 @@ describe("characterization: recovery", () => {
       await rig.settle();
     }
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(rig.engine.store.quests.must(id).needs_human).toBe(1);
   });
 
   it("pauses on a quota error and resumes after the cooldown", async () => {
@@ -57,7 +57,7 @@ describe("characterization: recovery", () => {
     rig.rt.dispatcher.tick(Date.now() + 31 * MINUTE);
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).completed).toBe(1);
+    expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("keeps a quota pause across a restart and resumes on the new engine", async () => {
@@ -75,23 +75,23 @@ describe("characterization: recovery", () => {
     await next.engine.recover();
     await next.settle();
     expect(next.summary()).toMatchSnapshot("after restart");
-    expect(next.engine.store.mustQuest(id).completed).toBe(0);
+    expect(next.engine.store.quests.must(id).completed).toBe(0);
     broke = false;
     next.rt.dispatcher.tick(Date.now() + 31 * MINUTE);
     await next.settle();
     expect(next.snapshot()).toMatchSnapshot();
-    expect(next.engine.store.mustQuest(id).completed).toBe(1);
+    expect(next.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("resumes a step interrupted by a restart on the new engine", async () => {
     const rig = makeRig({ tree, persistent: true, agentBehavior: (call) => (call === 1 ? "hang" : undefined) });
     const id = await rig.engine.quest(rig.rt.id, "interrupted", { pipeline: "build" });
     await sleep(60);
-    rig.engine.store.db.prepare("UPDATE quests SET session_id = 'sess-1' WHERE id = ?").run(id);
+    rig.engine.store.quests.patch(id, { session_id: "sess-1" });
     const next = rig.boot();
     await next.engine.recover();
     await next.settle();
     expect(next.snapshot()).toMatchSnapshot();
-    expect(next.engine.store.mustQuest(id).completed).toBe(1);
+    expect(next.engine.store.quests.must(id).completed).toBe(1);
   });
 });

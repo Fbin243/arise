@@ -93,12 +93,10 @@ function mountWorktrees(api: Hono, d: HttpDeps): void {
 function mountTranscript(api: Hono, d: HttpDeps): void {
   api.get("/quests/:id/transcript", async (c) => {
     const id = c.req.param("id");
-    const q = d.engine.store.quest(id);
+    const q = d.engine.store.quests.get(id);
     if (!q) return c.json({ error: "not found" }, 404);
     if (d.transcript === undefined) return c.json({ error: "transcript unavailable" }, 503);
-    const named = Object.entries(d.engine.store.facts(q.id)).flatMap(([k, v]) =>
-      k.startsWith("session.") && typeof v === "string" ? [v] : [],
-    );
+    const named = d.engine.store.stepState.sessions(q.id).map((s) => s.sessionId);
     const known = [q.session_id, ...named].filter((s): s is string => s !== null);
     try {
       return c.json({ sessions: await d.transcript.transcript(q.id, known) });
@@ -135,7 +133,7 @@ export function createApp(d: HttpDeps): Hono {
   });
 
   api.get("/health", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }));
-  api.get("/repos", (c) => c.json(d.engine.store.repos()));
+  api.get("/repos", (c) => c.json(d.engine.store.repos.all()));
   api.post("/repos", async (c) => {
     const path = field(await readBody(c), "path");
     if (path === "") return c.json({ error: "path required" }, 400);

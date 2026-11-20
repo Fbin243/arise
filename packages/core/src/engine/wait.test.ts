@@ -9,7 +9,7 @@ import { Lifecycle } from "../lifecycle.js";
 import { Pipeline } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 import { KindRegistry } from "./kind-registry.js";
 import { runProbe } from "./probes.js";
@@ -89,9 +89,9 @@ function setup(yaml = PIPELINE) {
   bus.on("*", () => {
     void pipeline.advance(questId);
   });
-  const questId = life.createQuest(store.addRepo("/repo", "repo"), "do it", "p");
-  store.setFact(questId, "item.id", "A");
-  const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
+  const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
+  store.facts.set(questId, "item.id", "A");
+  const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   const tick = async (ms: number) => {
     clock += ms;
     cron.tick(clock);
@@ -108,7 +108,7 @@ describe("wait step with events and polling", () => {
     expect(t.status()).toEqual({ w: "wait", after: "pending" });
     expect(t.cron.tempJobs().map((j) => j.key)).toEqual([`quest:${t.questId}:w`]);
     expect(t.probeCalls).toEqual(["A"]);
-    expect(t.store.fact(t.questId, "fx.seen")).toBe(true);
+    expect(t.store.facts.get(t.questId, "fx.seen")).toBe(true);
     await t.tick(30_000);
     expect(t.status().w).toBe("wait");
     t.state.value = "ok";
@@ -116,7 +116,7 @@ describe("wait step with events and polling", () => {
     expect(t.status()).toEqual({ w: "success", after: "success" });
     expect(t.cron.tempJobs()).toEqual([]);
     expect(t.cron.runs(`quest:${t.questId}:w`)[0]).toMatchObject({ trigger: "quest", status: "success", events: 1 });
-    expect(t.store.mustQuest(t.questId).completed).toBe(1);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
   });
 
   it("ignores events whose payload does not match and old events from before the step began", async () => {
@@ -156,7 +156,7 @@ describe("wait step with events and polling", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(t.status().w).toBe("fail");
     expect(t.cron.tempJobs()).toEqual([]);
-    expect(t.store.mustQuest(t.questId).needs_human).toBe(1);
+    expect(t.store.quests.must(t.questId).needs_human).toBe(1);
   });
 
   it("drops the poll job when the quest is stopped and a stale tick finds nothing to do", async () => {
@@ -175,10 +175,10 @@ describe("wait step with events and polling", () => {
   it("a duplicate emit refreshes the stored event time without a new event", async () => {
     const t = setup();
     t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" });
-    const first = t.store.busEvents(["fx.ready"], 0)[0]?.createdAt ?? 0;
+    const first = t.store.events.bus(["fx.ready"], 0)[0]?.createdAt ?? 0;
     await new Promise((r) => setTimeout(r, 5));
     expect(t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" })).toBeUndefined();
-    const again = t.store.busEvents(["fx.ready"], 0);
+    const again = t.store.events.bus(["fx.ready"], 0);
     expect(again).toHaveLength(1);
     expect(again[0]?.createdAt ?? 0).toBeGreaterThan(first);
   });
@@ -187,6 +187,6 @@ describe("wait step with events and polling", () => {
     const t = setup();
     expect(t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" })).toBeDefined();
     expect(t.bus.emit("fx.ready", { id: "A", state: "x" }, { key: "k" })).toBeUndefined();
-    expect(t.store.busEvents(["fx.ready"], 0)).toHaveLength(1);
+    expect(t.store.events.bus(["fx.ready"], 0)).toHaveLength(1);
   });
 });

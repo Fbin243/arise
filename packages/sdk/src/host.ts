@@ -8,6 +8,7 @@ export interface QuestOptions {
   repo?: string;
   pipeline?: string;
   facts?: Record<string, unknown>;
+  parent?: string;
 }
 
 export interface HostControl {
@@ -37,7 +38,7 @@ export interface HostRepo {
 
 export interface HostQuest {
   id: string;
-  repoId: string;
+  repoId: string | null;
   completed: boolean;
   terminated: boolean;
   updatedAt: number;

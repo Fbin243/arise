@@ -6,7 +6,7 @@ import { Pipeline } from "../pipeline.js";
 import type { AgentRunArgs } from "@arise/sdk";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { renderSystem, resolveBinding } from "./binding.js";
 import { tree } from "../test-support.js";
 
@@ -32,8 +32,8 @@ function setup(files: Record<string, string>, pipeline: string) {
     return run(a);
   };
   const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
-  const questId = life.createQuest(store.addRepo("/repo", "repo"), "do it", pipeline);
-  const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
+  const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", pipeline);
+  const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { registries, store, life, fake, engine, questId, runs, status };
 }
 
@@ -50,11 +50,7 @@ describe("runtime binding", () => {
     expect(b?.skills.map((s) => s.id)).toEqual(["style", "extra"]);
     expect(b?.tools.map((t) => t.id)).toEqual(["lint"]);
     expect(b?.mcps).toEqual([{ id: "docs", description: "", command: "docs-mcp", args: [], env: { TOKEN: "DOCS_TOKEN" }, headers: {} }]);
-    expect(ctx.store.db.prepare("SELECT step, model, session_id FROM costs").get()).toEqual({
-      step: "a",
-      model: "test/work",
-      session_id: `s-${ctx.questId}`,
-    });
+    expect(ctx.store.costs.list(ctx.questId)[0]).toMatchObject({ step: "a", model: "test/work", session_id: `s-${ctx.questId}` });
   });
 
   it("renders skills and tools into the system prompt deterministically", () => {

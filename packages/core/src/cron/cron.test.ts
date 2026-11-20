@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { type ExecResult, type JobSpec, CronService } from "./service.js";
 import { nextRun, nextRuns, parseDuration, parseSchedule } from "./schedule.js";
 

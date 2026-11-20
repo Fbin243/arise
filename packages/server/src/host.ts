@@ -19,7 +19,7 @@ function money(usd: number): string {
 }
 
 export function resolveQuestId(engine: Engine, prefix: string): string {
-  const hits = engine.store.quests().filter((q) => q.id.startsWith(prefix));
+  const hits = engine.store.quests.all().filter((q) => q.id.startsWith(prefix));
   const [only] = hits;
   if (only === undefined) throw new Error(`unknown quest ${prefix}`);
   if (hits.length > 1) throw new Error(`ambiguous quest id ${prefix}`);
@@ -87,6 +87,7 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
       const id = await engine.quest(target.id, prompt, {
         ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
         ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+        ...(opts.parent === undefined ? {} : { parent: opts.parent }),
       });
       return `quest ${id.slice(0, 8)} accepted`;
     },
@@ -143,10 +144,8 @@ function questIdsOf(engine: Engine, changes: { entity: string; entity_id: string
   for (const c of changes) {
     if (c.entity === "quests") ids.add(c.entity_id);
     else if (c.entity === "quest_events") {
-      const row = engine.store.db.prepare("SELECT quest_id FROM quest_events WHERE id = ?").get(c.entity_id) as
-        | { quest_id: string }
-        | undefined;
-      if (row !== undefined) ids.add(row.quest_id);
+      const questId = engine.store.questEvents.questIdOf(c.entity_id);
+      if (questId !== undefined) ids.add(questId);
     }
   }
   return [...ids];
@@ -188,10 +187,10 @@ export function createHost(opts: {
     log: opts.log,
     env: (name) => process.env[name],
     timeline: (id) => showQuest(opts.engine, id),
-    working: (id) => opts.engine.store.quest(id)?.activity === "active",
+    working: (id) => opts.engine.store.quests.get(id)?.activity === "active",
     workingQuests: () =>
-      opts.engine.store
-        .quests()
+      opts.engine.store.quests
+        .all()
         .filter((q) => q.activity === "active" && q.terminated === 0)
         .map((q) => q.id),
     activity: (id, limit) => opts.activity.recent(id, limit),
@@ -203,13 +202,13 @@ export function createHost(opts: {
       }),
     repoList: () => [...opts.engine.repos.values()].map((r) => ({ id: r.id, path: r.path, name: r.name })),
     questList: () =>
-      opts.engine.store.quests().map((q) => ({
+      opts.engine.store.quests.all().map((q) => ({
         id: q.id,
         repoId: q.repo_id,
         completed: q.completed > 0,
         terminated: q.terminated > 0,
         updatedAt: q.updated_at,
-        facts: opts.engine.store.facts(q.id),
+        facts: opts.engine.store.facts.all(q.id),
       })),
     emit: (name, payload, o) =>
       opts.engine.bus.emit(name, payload, { source: "integration", ...(o?.key === undefined ? {} : { key: o.key }) }) !== undefined,

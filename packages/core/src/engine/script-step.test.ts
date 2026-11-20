@@ -8,7 +8,7 @@ import { Lifecycle } from "../lifecycle.js";
 import { Pipeline } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 import { KindRegistry } from "./kind-registry.js";
 
@@ -61,16 +61,16 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
     home,
     ...(useRepo === undefined ? {} : { useRepo }),
   });
-  const questId = life.createQuest(store.addRepo("/repo", "repo"), "ship it", "p");
-  const status = () => Object.fromEntries(store.steps(questId).map((s) => [s.step_id, s.status]));
-  const detail = (id: string) => store.steps(questId).find((s) => s.step_id === id)?.detail;
+  const questId = life.createQuest(store.repos.add("/repo", "repo"), "ship it", "p");
+  const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
+  const detail = (id: string) => store.steps.list(questId).find((s) => s.step_id === id)?.detail;
   return { store, pipeline, fake, calls, cron, questId, status, detail, bus, home, tick: () => (clock += 31_000) };
 }
 
 describe("script step", () => {
   it("sends the quest envelope, expands keys and treats plain text as success", async () => {
     const t = setup([{ stdout: "all good\n" }]);
-    t.store.setFact(t.questId, "plan.text", "the plan");
+    t.store.facts.set(t.questId, "plan.text", "the plan");
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ build: "success", after: "success" });
     expect(t.detail("build")).toBe("all good");
@@ -83,7 +83,7 @@ describe("script step", () => {
     expect(input).toMatchObject({ protocol: 1, kind: "step", step: { id: "build" }, entering: true, input: null });
     expect(input.quest).toMatchObject({ id: t.questId, prompt: "ship it", plan: "the plan" });
     expect(input.facts["plan.text"]).toBe("the plan");
-    expect(t.store.mustQuest(t.questId).completed).toBe(1);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
   });
 
   it("applies structured results: facts, events and notifications", async () => {
@@ -95,11 +95,11 @@ describe("script step", () => {
       notify: "build 7 done",
     };
     const t = setup([{ stdout: JSON.stringify(out) }]);
-    t.store.setFact(t.questId, "plan.text", "x");
+    t.store.facts.set(t.questId, "plan.text", "x");
     await t.pipeline.run(t.questId);
-    expect(t.store.fact(t.questId, "build.id")).toBe(7);
-    expect(t.store.fact(t.questId, "plan.text")).toBeUndefined();
-    expect(t.store.busEvents(["custom.built"], 0).map((e) => e.payload)).toEqual([{ id: 7 }]);
+    expect(t.store.facts.get(t.questId, "build.id")).toBe(7);
+    expect(t.store.facts.get(t.questId, "plan.text")).toBeUndefined();
+    expect(t.store.events.bus(["custom.built"], 0).map((e) => e.payload)).toEqual([{ id: 7 }]);
     expect(t.fake.notes.some((n) => n.text === "build 7 done")).toBe(true);
     expect(t.detail("build")).toContain("events rejected");
   });
@@ -108,15 +108,15 @@ describe("script step", () => {
     let target = "";
     const t = setup([{ stdout: '{"outcome":"success","repo":"/other"}' }], PIPELINE, async (path) => {
       target = path;
-      return t.store.addRepo(path, "other");
+      return t.store.repos.add(path, "other");
     });
-    t.store.setFact(t.questId, "session.plan", "old");
+    t.store.stepState.setSession(t.questId, "plan", "old");
     await t.pipeline.run(t.questId);
-    const q = t.store.mustQuest(t.questId);
+    const q = t.store.quests.must(t.questId);
     expect(target).toBe("/other");
-    expect(q.repo_id).toBe(t.store.repos().find((r) => r.path === "/other")?.id ?? "");
+    expect(q.repo_id).toBe(t.store.repos.all().find((r) => r.path === "/other")?.id ?? "");
     expect(q.session_id).toBeNull();
-    expect(t.store.fact(t.questId, "session.plan")).toBeUndefined();
+    expect(t.store.stepState.session(t.questId, "plan")).toBeUndefined();
     expect(t.status().build).toBe("success");
   });
 
@@ -141,7 +141,7 @@ describe("script step", () => {
     await t.pipeline.run(t.questId);
     expect(t.status().build).toBe("fail");
     expect(t.detail("build")).toBe("exit 2: kaput");
-    expect(t.store.mustQuest(t.questId).needs_human).toBe(1);
+    expect(t.store.quests.must(t.questId).needs_human).toBe(1);
     const slow = setup([{ exitCode: null, timedOut: true }]);
     await slow.pipeline.run(slow.questId);
     expect(slow.detail("build")).toBe("timed out after 300s");
@@ -156,7 +156,7 @@ describe("script step", () => {
     expect(t.status()).toEqual({ build: "success", after: "success" });
     const second = JSON.parse(t.calls[1]?.input ?? "{}");
     expect(second.input).toMatchObject({ prompt: "retry: lint failed" });
-    expect(t.store.mustQuest(t.questId).fix_loops).toBe(1);
+    expect(t.store.quests.must(t.questId).fix_loops).toBe(1);
   });
 
   it("waits and is re-run by the poll until it stops returning wait", async () => {

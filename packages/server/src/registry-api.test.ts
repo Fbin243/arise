@@ -108,7 +108,7 @@ describe("registry api", () => {
     expect(test.data).toMatchObject({ ok: true, problems: [] });
     expect((test.data.edges as unknown[]).length).toBeGreaterThan(5);
     const run = await ctx.call("POST", "/pipelines/hello/run", { repo: ctx.rt.id, prompt: "say hi" });
-    expect(ctx.engine.store.mustQuest(String(run.data.id)).pipeline).toBe("hello");
+    expect(ctx.engine.store.quests.must(String(run.data.id)).pipeline).toBe("hello");
     expect(insideAriseTree(join(ARISE_ROOT, "defaults", "bots", "x.yaml"))).toBe(true);
     expect(insideAriseTree(ctx.repo)).toBe(false);
     const self = ctx.engine.registerRepo(ARISE_ROOT);
@@ -239,7 +239,7 @@ describe("cron api", () => {
     expect(run.status).toBe(200);
     expect(run.data.run).toMatchObject({ trigger: "manual", status: "success" });
     await ctx.rt.dispatcher.idle();
-    expect(ctx.engine.store.quests().map((q) => q.pipeline)).toEqual(["shell-only"]);
+    expect(ctx.engine.store.quests.all().map((q) => q.pipeline)).toEqual(["shell-only"]);
     const history = (await ctx.call("GET", "/cron/tidy/runs")).data.runs as { trigger: string; status: string; detail: string }[];
     expect(history).toHaveLength(1);
     expect(history[0]?.detail).toContain("started on proj");
@@ -326,7 +326,7 @@ describe("webhooks api and router", () => {
     expect(first.status).toBe(202);
     expect(await first.text()).toBe("accepted");
     await ctx.engine.hooks.idle();
-    expect(ctx.engine.store.busEvents(["custom.built"], 0).map((e) => e.payload)).toEqual([{ build: 7, branch: "main" }]);
+    expect(ctx.engine.store.events.bus(["custom.built"], 0).map((e) => e.payload)).toEqual([{ build: 7, branch: "main" }]);
     expect(await (await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b")).text()).toBe("duplicate");
     const ok = await ctx.send({ kind: "build", ref: "main", build: { number: 8, ok: true } }, "c");
     expect(ok.status).toBe(202);

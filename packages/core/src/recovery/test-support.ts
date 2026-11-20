@@ -5,7 +5,7 @@ import { Lifecycle } from "../lifecycle.js";
 import { Pipeline } from "../pipeline.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 
 export type FakeRuntime = ReturnType<typeof makeFakePorts>["ports"]["runtime"];
@@ -34,12 +34,12 @@ export function setup(s: Setup) {
     watchdogTickMs: 10,
   });
   const dispatcher = new Dispatcher(store, life, pipeline, { maxConcurrent: 2 });
-  const questId = dispatcher.quest(store.addRepo("/repo", "repo"), "do it", "p");
-  const status = () => Object.fromEntries(store.steps(questId).map((r) => [r.step_id, r.status]));
-  const kinds = () => store.events(questId).map((e) => e.kind);
+  const questId = dispatcher.quest(store.repos.add("/repo", "repo"), "do it", "p");
+  const status = () => Object.fromEntries(store.steps.list(questId).map((r) => [r.step_id, r.status]));
+  const kinds = () => store.questEvents.list(questId).map((e) => e.kind);
   const runtime: FakeRuntime = fake.ports.runtime;
   const restart = () => new Dispatcher(store, life, pipeline, { maxConcurrent: 2 });
-  const reopen = () => store.db.prepare("UPDATE quests SET completed = 0, needs_human = 0 WHERE id = ?").run(questId);
+  const reopen = () => store.quests.patch(questId, { completed: 0, needs_human: 0 });
   return { store, life, fake, pipeline, dispatcher, questId, status, kinds, runtime, restart, reopen };
 }
 

@@ -28,9 +28,9 @@ function varsOf(job: JobSpec, rt: RepoRuntime | undefined, at: number): Record<s
 }
 
 async function runTemp(engine: Engine, job: JobSpec, temp: { questId: string; stepId: string }): Promise<ExecResult> {
-  const q = engine.store.quest(temp.questId);
-  const rt = q === undefined ? undefined : engine.repos.get(q.repo_id);
-  const status = engine.store.steps(temp.questId).find((s) => s.step_id === temp.stepId)?.status;
+  const q = engine.store.quests.get(temp.questId);
+  const rt = engine.runtimeFor(q);
+  const status = engine.store.steps.list(temp.questId).find((s) => s.step_id === temp.stepId)?.status;
   if (q === undefined || rt === undefined || q.completed || q.terminated || status !== "wait") {
     engine.cron.drop(temp.questId, temp.stepId);
     return { detail: "step is no longer waiting; poll removed", events: 0 };

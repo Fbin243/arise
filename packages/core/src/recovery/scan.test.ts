@@ -16,7 +16,7 @@ describe("quest scan", () => {
       config: "recovery:\n  remindMin: 30\n",
     });
     await t.dispatcher.idle();
-    expect(t.store.mustQuest(t.questId).needs_human).toBe(1);
+    expect(t.store.quests.must(t.questId).needs_human).toBe(1);
     const at = Date.now();
     expect(scan(t, at + 10 * MIN).findings).toEqual([]);
     const first = scan(t, at + 31 * MIN).findings;
@@ -40,8 +40,8 @@ describe("quest scan", () => {
   it("flags a step that shows running with nothing executing it, once", async () => {
     const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: notify, with: { text: hi } }\n" });
     await t.dispatcher.idle();
-    t.store.db.prepare("UPDATE quests SET completed = 0 WHERE id = ?").run(t.questId);
-    t.store.setStep(t.questId, "job", "running");
+    t.store.quests.patch(t.questId, { completed: 0 });
+    t.store.steps.set(t.questId, "job", "running");
     const at = Date.now();
     expect(scan(t, at + MIN).findings).toEqual([]);
     const found = scan(t, at + 5 * MIN).findings;

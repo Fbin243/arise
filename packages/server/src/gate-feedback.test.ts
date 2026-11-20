@@ -20,8 +20,8 @@ describe("steering at an approval gate", () => {
     await ctx.rt.dispatcher.idle();
     await ctx.engine.steer(id, "split the change");
     expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["build ticket", "change: split the change"]);
-    expect(ctx.engine.store.busEvents(["quest.steer"], 0)).toHaveLength(0);
+    expect(ctx.engine.store.events.bus(["quest.steer"], 0)).toHaveLength(0);
     await ctx.engine.approve(id);
-    expect(ctx.engine.store.mustQuest(id).completed).toBe(1);
+    expect(ctx.engine.store.quests.must(id).completed).toBe(1);
   });
 });

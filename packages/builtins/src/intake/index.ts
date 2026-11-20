@@ -22,6 +22,7 @@ export async function dispatchQuest(host: DispatchHost, event: BusEvent): Promis
     const text = await host.quest(str(p.prompt), {
       pipeline: str(p.pipeline),
       facts: recordOf(p.facts),
+      parent,
     });
     host.questEvent(parent, "intake_dispatched", text);
   } catch (e) {

@@ -49,7 +49,7 @@ describe("characterization: step flow", () => {
     await rig.engine.approve(id);
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot("approved");
-    expect(rig.engine.store.mustQuest(id).completed).toBe(1);
+    expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("loops back on fail and finishes once the check goes green", async () => {
@@ -57,7 +57,7 @@ describe("characterization: step flow", () => {
     const id = await rig.engine.quest(rig.rt.id, "fix it", { pipeline: "loop" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).completed).toBe(1);
+    expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("stops looping at maxLoops and parks the quest for a human", async () => {
@@ -65,7 +65,7 @@ describe("characterization: step flow", () => {
     const id = await rig.engine.quest(rig.rt.id, "never green", { pipeline: "loop" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(rig.engine.store.quests.must(id).needs_human).toBe(1);
   });
 
   it("waits for events, reacts to flaky and steer events, completes on the matching event", async () => {
@@ -81,7 +81,7 @@ describe("characterization: step flow", () => {
     rig.engine.bus.emit("custom.ci", { quest: id, state: "green" }, { key: "g1" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).completed).toBe(1);
+    expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
   it("fails the wait step on a failOn event", async () => {
@@ -91,6 +91,6 @@ describe("characterization: step flow", () => {
     rig.engine.bus.emit("custom.ci", { quest: id, state: "red" }, { key: "r1" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
-    expect(rig.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(rig.engine.store.quests.must(id).needs_human).toBe(1);
   });
 });

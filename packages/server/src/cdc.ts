@@ -17,8 +17,7 @@ export class ChangeBroadcaster {
     private readonly store: Store,
     private readonly intervalMs = 500,
   ) {
-    const last = store.db.prepare("SELECT COALESCE(MAX(seq),0) AS s FROM change_log").get() as { s: number };
-    this.watermark = last.s;
+    this.watermark = store.changes.latest();
   }
 
   subscribe(fn: (c: Change[]) => void): () => void {
@@ -27,7 +26,7 @@ export class ChangeBroadcaster {
   }
 
   tick(): void {
-    const changes = this.store.changesSince(this.watermark);
+    const changes = this.store.changes.since(this.watermark);
     const last = changes.at(-1);
     if (last === undefined) return;
     this.watermark = last.seq;

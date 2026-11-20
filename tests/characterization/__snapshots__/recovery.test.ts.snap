@@ -101,9 +101,7 @@ exports[`characterization: recovery gives up after the retry budget and asks for
   ],
   "quests": [
     {
-      "facts": {
-        "retry.build": 3,
-      },
+      "facts": {},
       "fixLoops": 0,
       "lane": "needs_you",
       "needsHumanReason": "build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
@@ -182,16 +180,7 @@ exports[`characterization: recovery pauses on a quota error and resumes after th
 exports[`characterization: recovery keeps a quota pause across a restart and resumes on the new engine: after restart 1`] = `
 [
   {
-    "facts": {
-      "pause": {
-        "at": "<ts>",
-        "detail": "insufficient_quota",
-        "reason": "quota",
-        "step": "build",
-        "until": "<ts>",
-      },
-      "quota.build": 1,
-    },
+    "facts": {},
     "fixLoops": 0,
     "lane": "waiting",
     "needsHumanReason": null,

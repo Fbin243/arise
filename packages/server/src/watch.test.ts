@@ -132,7 +132,7 @@ describe("watch execution", () => {
     expect(call?.args).toEqual(["--ns", "dev"]);
     expect(call?.env).toMatchObject({ ARISE_KIND: "watch", ARISE_PARAM_NS: "dev", ARISE_PARAM_LEVEL: "error", ARISE_WATCH_ID: id });
     expect(s.engine.watches.records.must(id).state).toEqual({ n: 2 });
-    expect(s.engine.store.busEvents(["custom.pods"], 0).map((e) => e.payload)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(s.engine.store.events.bus(["custom.pods"], 0).map((e) => e.payload)).toEqual([{ n: 1 }, { n: 2 }]);
     const dir = join(s.home, "watch", "output", "pods");
     expect(existsSync(dir)).toBe(true);
     const text = readdirSync(dir)
@@ -179,10 +179,10 @@ describe("watch execution", () => {
     const added = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "dev" }, quest: questId.slice(0, 8) });
     expect(added.json.watch).toMatchObject({ questId, status: "active" });
     await runNow(s, added.json.watch.id);
-    const steer = s.engine.store.busEvents(["quest.steer"], 0);
+    const steer = s.engine.store.events.bus(["quest.steer"], 0);
     expect(steer).toHaveLength(1);
     expect(steer[0]?.payload).toEqual({ quest: questId, text: "[watch pods] pipeline failed" });
-    expect(s.engine.store.events(questId).some((e) => e.kind === "watch")).toBe(true);
+    expect(s.engine.store.questEvents.list(questId).some((e) => e.kind === "watch")).toBe(true);
     await s.engine.stop(questId);
     expect(s.engine.watches.records.must(added.json.watch.id)).toMatchObject({ status: "stopped", stopReason: "quest stopped" });
     const late = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "dev" }, quest: questId });
@@ -258,7 +258,7 @@ describe("unified cron templates", () => {
     const r = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "a" } });
     await s.api("POST", `/watches/${r.json.watch.id}/run`);
     await s.engine.watches.idle();
-    const rows = s.engine.store.db.prepare("SELECT job_key FROM cron_runs WHERE job_key = ?").all(`watch:${r.json.watch.id}`);
+    const rows = s.engine.store.cron.runs(`watch:${r.json.watch.id}`, 10);
     expect(rows.length).toBeGreaterThan(0);
   });
 });

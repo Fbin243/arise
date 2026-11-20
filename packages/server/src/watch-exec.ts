@@ -50,7 +50,7 @@ async function attempt(label: string, run: () => Promise<string> | string): Prom
 export async function route(engine: Engine, def: WatchDef, inst: WatchInstance, text: string): Promise<string[]> {
   const bound = inst.questId !== null || inst.sessionId !== null;
   const targets = inst.deliver ?? (bound ? [] : def.deliver);
-  const repoId = inst.questId === null ? undefined : engine.store.quest(inst.questId)?.repo_id;
+  const repoId = inst.questId === null ? undefined : (engine.store.quests.get(inst.questId)?.repo_id ?? undefined);
   const item = { area: "watch" as const, source: def.id, title: def.id, text, ...(repoId === undefined ? {} : { repoId }) };
   const out = targets.length === 0 ? [] : await deliver(engine, targets, item);
   if (inst.questId !== null) out.push(await attempt("quest delivery", () => toQuest(engine, def, inst, text)));
@@ -78,7 +78,7 @@ function stateOf(value: Record<string, unknown>): Record<string, unknown> | null
 }
 
 function cwdOf(engine: Engine, inst: WatchInstance): string {
-  const repoId = inst.questId === null ? undefined : engine.store.quest(inst.questId)?.repo_id;
+  const repoId = inst.questId === null ? undefined : (engine.store.quests.get(inst.questId)?.repo_id ?? undefined);
   const repo = repoId === undefined ? undefined : engine.repos.get(repoId);
   return repo?.path ?? engine.home ?? process.cwd();
 }

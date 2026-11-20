@@ -1,4 +1,17 @@
-export const MIGRATIONS: string[] = [
+import type { Database } from "bun:sqlite";
+import { moveControlFacts } from "./store/migrations/m16-control-facts.js";
+import { moveOutputFacts } from "./store/migrations/m17-output-facts.js";
+
+export type Migration = string | { sql: string; foreignKeys: false } | { run: (db: Database) => void };
+
+const QUEST_COLUMNS =
+  "id, repo_id, title, prompt, slug, branch, worktree, stage, activity, terminated, completed, needs_human, needs_human_reason, session_id, fix_loops, pushed, created_at, started_at, updated_at, wait_since, pipeline";
+
+function cdcTrigger(table: string, op: "insert" | "update", idColumn: string): string {
+  return `CREATE TRIGGER cdc_${table}_${op} AFTER ${op.toUpperCase()} ON ${table} BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('${table}', NEW.${idColumn}, '${op}', CAST(strftime('%s','now') AS INTEGER) * 1000); END;`;
+}
+
+export const MIGRATIONS: Migration[] = [
   `
 CREATE TABLE repos (
   id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL, slug TEXT, created_at INTEGER NOT NULL
@@ -176,5 +189,75 @@ INSERT INTO cron_runs(id, job_key, job_id, trigger, status, started_at, finished
   SELECT r.id, 'watch:' || r.instance_id, COALESCE(i.watcher_id, ''), 'scheduled', r.status, r.started_at, r.finished_at, r.detail, r.events
   FROM watch_runs r LEFT JOIN watch_instances i ON i.id = r.instance_id;
 DROP TABLE watch_runs;
+`,
+  `
+CREATE TABLE quest_links (
+  parent_id TEXT NOT NULL REFERENCES quests(id),
+  child_id TEXT NOT NULL REFERENCES quests(id),
+  kind TEXT NOT NULL,
+  PRIMARY KEY (parent_id, child_id, kind)
+);
+CREATE INDEX quest_links_child ON quest_links(child_id);
+INSERT OR IGNORE INTO quest_links(parent_id, child_id, kind)
+  SELECT json_extract(value, '$'), quest_id, 'spawn' FROM quest_facts
+  WHERE key = 'intake.parent' AND json_extract(value, '$') IN (SELECT id FROM quests);
+DELETE FROM quest_facts WHERE key = 'intake.parent';
+CREATE TABLE quest_labels (
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (quest_id, key)
+);
+CREATE INDEX quest_labels_key_value ON quest_labels(key, value);
+CREATE TABLE step_state (
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  step_id TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  loops INTEGER NOT NULL DEFAULT 0,
+  waiting_since INTEGER,
+  paused_until INTEGER,
+  session_id TEXT,
+  data_json TEXT NOT NULL DEFAULT '{}',
+  PRIMARY KEY (quest_id, step_id)
+);
+CREATE INDEX step_state_paused ON step_state(paused_until) WHERE paused_until IS NOT NULL;
+CREATE TABLE step_outputs (
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  step_id TEXT NOT NULL,
+  attempt INTEGER NOT NULL DEFAULT 0,
+  json TEXT NOT NULL DEFAULT '{}',
+  PRIMARY KEY (quest_id, step_id, attempt)
+);
+`,
+  { run: moveControlFacts },
+  { run: moveOutputFacts },
+  {
+    foreignKeys: false,
+    sql: `
+CREATE TABLE quests_v2 (
+  id TEXT PRIMARY KEY, repo_id TEXT REFERENCES repos(id),
+  title TEXT NOT NULL, prompt TEXT NOT NULL, slug TEXT, branch TEXT, worktree TEXT,
+  stage TEXT NOT NULL DEFAULT 'queued',
+  activity TEXT NOT NULL DEFAULT 'idle',
+  terminated INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0,
+  needs_human INTEGER NOT NULL DEFAULT 0, needs_human_reason TEXT,
+  session_id TEXT, fix_loops INTEGER NOT NULL DEFAULT 0, pushed INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL, started_at INTEGER, updated_at INTEGER NOT NULL,
+  wait_since INTEGER,
+  pipeline TEXT NOT NULL DEFAULT 'code-quest'
+);
+INSERT INTO quests_v2(${QUEST_COLUMNS}) SELECT ${QUEST_COLUMNS} FROM quests;
+DROP TABLE quests;
+ALTER TABLE quests_v2 RENAME TO quests;
+${cdcTrigger("quests", "insert", "id")}
+${cdcTrigger("quests", "update", "id")}
+`,
+  },
+  `
+${cdcTrigger("step_state", "insert", "quest_id")}
+${cdcTrigger("step_state", "update", "quest_id")}
+${cdcTrigger("step_outputs", "insert", "quest_id")}
+${cdcTrigger("step_outputs", "update", "quest_id")}
+${cdcTrigger("quest_links", "insert", "parent_id")}
 `,
 ];

@@ -33,8 +33,8 @@ export function isNotifierDisabled(engine: Engine, id: string, repoId: string | 
 }
 
 function payloadOf(engine: Engine, e: NotifyEvent): Record<string, unknown> {
-  const q = engine.store.quest(e.questId);
-  const repo = q === undefined ? undefined : engine.store.repo(q.repo_id);
+  const q = engine.store.quests.get(e.questId);
+  const repo = q === undefined || q.repo_id === null ? undefined : engine.store.repos.get(q.repo_id);
   return {
     event: {
       kind: e.kind,
@@ -79,7 +79,7 @@ export function createScriptNotifier(engine: () => Engine | undefined): Notifier
     async notify(e) {
       const eng = engine();
       if (eng === undefined) return;
-      const repoId = eng.store.quest(e.questId)?.repo_id;
+      const repoId = eng.store.quests.get(e.questId)?.repo_id;
       const targets = notifierEntries(eng).filter(
         (n) =>
           n.entry.enabled &&
