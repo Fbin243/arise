@@ -1,33 +1,14 @@
 import { BUILTIN_TARGETS } from "@arise/sdk/protocol";
-import { CORE_EVENT_PREFIX, FREE_EVENT_PREFIX } from "../bus.js";
 import type { AgentOverride } from "../config.js";
 import { parseSchedule } from "../cron/schedule.js";
-import type { KindSets } from "../integrations/set.js";
+import type { KindSets } from "../modules/set.js";
 import { isTemplate, templateProblems } from "../watch/params.js";
-import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
-import { aliasMap, applyAgentOverrides } from "./agents.js";
-import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
-import {
-  EventRefSchema,
-  PollSchema,
-  type CronJob,
-  type EventRef,
-  type PipelineDef,
-  type Step,
-  type Webhook,
-  type WebhookThen,
-} from "./schemas.js";
-
-class Report {
-  constructor(
-    readonly where: string,
-    readonly problems: string[],
-  ) {}
-
-  add(message: string): void {
-    this.problems.push(`${this.where}: ${message}`);
-  }
-}
+import { applyAgentOverrides } from "./agents.js";
+import type { CronJob, Webhook, WebhookThen } from "./automation-schemas.js";
+import { type Layer, type Registries, RegistryError, loadRegistriesUnchecked } from "./load.js";
+import { Report } from "./report.js";
+import type { PipelineDef } from "./schemas.js";
+import { checkAction, checkAgentRef, checkRecovery, checkRefs, checkStepRefs, checkWait, eventKnown, strings } from "./validate-steps.js";
 
 function hasCycle(p: PipelineDef): boolean {
   const deps = new Map(p.steps.map((s) => [s.id, s.needs]));
@@ -42,95 +23,6 @@ function hasCycle(p: PipelineDef): boolean {
     return found;
   };
   return p.steps.some((s) => visit(s.id));
-}
-
-function checkRefs<T>(rep: Report, kind: string, names: string[], reg: Registry<T>): void {
-  for (const r of names) {
-    const e = reg.get(r);
-    if (!e) rep.add(`unknown ${kind} "${r}"`);
-    else if (!e.enabled) rep.add(`${kind} "${r}" is disabled`);
-  }
-}
-
-function checkAgentRef(rep: Report, ref: string, r: Registries): void {
-  const id = aliasMap(r.agents).get(ref);
-  if (id === undefined) rep.add(`unknown agent "${ref}"`);
-  else if (!r.agents.get(id)?.enabled) rep.add(`agent "${ref}" is disabled`);
-}
-
-function eventKnown(name: string, kinds: KindSets): boolean {
-  return kinds.events.has(name) || name.startsWith(CORE_EVENT_PREFIX) || name.startsWith(FREE_EVENT_PREFIX);
-}
-
-function templated(v: unknown): boolean {
-  return JSON.stringify(v).includes("{{");
-}
-
-function strings(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-}
-
-function eventRefsOf(v: unknown): EventRef[] {
-  const list = v === undefined ? [] : [v].flat();
-  return list.flatMap((item) => {
-    const parsed = EventRefSchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
-function checkWait(rep: Report, s: Step, kinds: KindSets | undefined): void {
-  if (s.uses !== "wait" || kinds === undefined) return;
-  const parsed = WaitOptionsSchema.safeParse(s.with);
-  const until = parsed.success ? parsed.data.until : s.with["until"];
-  const failOn = parsed.success ? parsed.data.failOn : s.with["failOn"];
-  const react = parsed.success ? parsed.data.react : s.with["react"];
-  for (const ref of [...eventRefsOf(until), ...eventRefsOf(failOn), ...eventRefsOf(react)]) {
-    if (!eventKnown(ref.event, kinds)) rep.add(kinds.explain("event", ref.event));
-  }
-  const pollRaw = parsed.success ? parsed.data.poll : s.with["poll"];
-  const poll = PollSchema.safeParse(pollRaw);
-  if (!poll.success) return;
-  if (!kinds.probes.has(poll.data.probe)) rep.add(kinds.explain("probe", poll.data.probe));
-  else if (!templated(poll.data.with)) for (const p of kinds.probeOptions(poll.data.probe, poll.data.with)) rep.add(`poll.with ${p}`);
-}
-
-function checkRecovery(rep: Report, s: Step): void {
-  if (s.uses === "approval" && s.maxWaitMin !== undefined) rep.add("approval steps use remindMin (a reminder), not maxWaitMin");
-  if (s.uses !== "approval" && s.remindMin !== undefined) rep.add("remindMin only applies to approval steps");
-  if (!["wait", "script", "approval"].includes(s.uses) && s.maxWaitMin !== undefined)
-    rep.add("maxWaitMin only applies to wait and script steps");
-}
-
-function checkAction(rep: Report, s: Step, kinds: KindSets | undefined): void {
-  if (s.uses === "pipeline" || s.uses === "pipeline.call") {
-    rep.add("nested sub-pipelines are not supported; use then: { uses: pipeline.start } on a cron, webhook or trigger");
-    return;
-  }
-  if (kinds === undefined) {
-    const parsed = CORE_OPTIONS[s.uses]?.safeParse(s.with);
-    if (parsed !== undefined && !parsed.success) {
-      for (const i of parsed.error.issues) rep.add(`with ${i.path.join(".") || "(root)"}: ${i.message}`);
-    }
-    return;
-  }
-  if (!kinds.actions.has(s.uses)) {
-    rep.add(kinds.explain("action", s.uses));
-    return;
-  }
-  if (!templated(s.with)) for (const p of kinds.actionOptions(s.uses, s.with)) rep.add(`with ${p}`);
-}
-
-function checkStepRefs(rep: Report, s: Step, r: Registries): void {
-  const own = s.with["agent"];
-  if (typeof own === "string") checkAgentRef(rep, own, r);
-  const react = Array.isArray(s.with["react"]) ? s.with["react"] : [];
-  for (const rule of react) {
-    const agent = typeof rule === "object" && rule !== null ? (rule as { agent?: unknown }).agent : undefined;
-    if (typeof agent === "string") checkAgentRef(new Report(`${rep.where} react`, rep.problems), agent, r);
-  }
-  checkRefs(rep, "skill", strings(s.with["skills"]), r.skills);
-  checkRefs(rep, "tool", strings(s.with["tools"]), r.tools);
-  checkRefs(rep, "mcp", strings(s.with["mcps"]), r.mcps);
 }
 
 export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets): string[] {

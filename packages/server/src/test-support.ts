@@ -41,7 +41,7 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
   const repo = join(dir, "proj");
   mkdirSync(repo, { recursive: true });
   const fake = makeFakePorts(opts);
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home });
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, channels: [fake.channel], stopFile: join(dir, "STOP"), home });
   const rt = engine.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);
   const app = createApp({

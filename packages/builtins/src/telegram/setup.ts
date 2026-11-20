@@ -1,4 +1,5 @@
-import { defineChannel, type AriseClient, type ModuleHandle } from "@arise/sdk";
+import { defineChannel, type AriseClient } from "@arise/sdk";
+import type { ServiceHandle } from "../service.js";
 import { formatLiveLine } from "./live.js";
 import { createTelegramNotifier } from "./telegram.js";
 
@@ -10,7 +11,7 @@ function required(host: AriseClient, name: string): string {
   return value;
 }
 
-export function setupTelegram(host: AriseClient): Promise<ModuleHandle> {
+export function setupTelegram(host: AriseClient): Promise<ServiceHandle> {
   const telegram = createTelegramNotifier({
     token: required(host, "ARISE_TELEGRAM_TOKEN"),
     chatId: Number(required(host, "ARISE_TELEGRAM_CHAT_ID")),

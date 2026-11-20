@@ -12,7 +12,12 @@ export interface Violation {
   line: number;
 }
 
-const gitTerms = ["commitAll", "rebase", "worktree", "branch", "push", "diff"];
+const gitTerms = ["git", "commit", "rebase", "worktree", "branch", "push"];
+const legacyFiles = [
+  /^packages\/core\/src\/migrations\.ts$/,
+  /^packages\/core\/src\/store\/migrations\//,
+  /^packages\/core\/src\/registry\/normalize\.ts$/,
+];
 const arrayReceivers = new Set(["workspace", "ws"]);
 const identifier = /[A-Za-z_$][\w$]*/g;
 const catchSwallow = /\.catch\(\s*\(\)\s*=>\s*undefined\s*\)/g;
@@ -37,9 +42,8 @@ function words(id: string): string[] {
 }
 
 function termOf(id: string): string | undefined {
-  if (id.includes("commitAll")) return "commitAll";
   const parts = words(id);
-  return gitTerms.find((t) => t !== "commitAll" && parts.some((w) => w === t || w === `${t}s` || w === `${t}es`));
+  return gitTerms.find((t) => parts.some((w) => w === t || w === `${t}s` || w === `${t}es`));
 }
 
 function isArrayPush(src: string, index: number, id: string): boolean {
@@ -57,6 +61,7 @@ export function gitSymbols(sources: Source[]): Map<string, number> {
 }
 
 function gitSymbolHits(file: string, src: string): { term: string; violation: Violation }[] {
+  if (legacyFiles.some((pattern) => pattern.test(file))) return [];
   const out: { term: string; violation: Violation }[] = [];
   for (const match of src.matchAll(identifier)) {
     if (isArrayPush(src, match.index, match[0])) continue;

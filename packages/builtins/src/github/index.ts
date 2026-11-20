@@ -6,6 +6,7 @@ import { githubHooks } from "./hooks.js";
 import { prStatusProbe } from "./probe.js";
 import { setupGithub } from "./setup.js";
 import { mergeAction, openPrAction } from "./actions.js";
+import type { BuiltinService } from "../service.js";
 import type { ClientFactory } from "./types.js";
 
 export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()): Module {
@@ -24,6 +25,9 @@ export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()
     webhooks: {
       "github.hooks": githubHooks(clientOf),
     },
-    setup: (host, config) => setupGithub(host, GithubConfigSchema.parse(config), clientOf),
   };
+}
+
+export function githubService(clientOf: ClientFactory = lazyClientFactory()): BuiltinService {
+  return (host, config) => setupGithub(host, GithubConfigSchema.parse(config), clientOf);
 }

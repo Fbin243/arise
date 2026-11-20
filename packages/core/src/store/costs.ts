@@ -90,6 +90,18 @@ export class CostsRepo {
     return row?.s ?? 0;
   }
 
+  sinceFor(questIds: string[], at: number): number {
+    if (questIds.length === 0) return 0;
+    const row = this.db.get(
+      this.db.qb
+        .selectFrom("costs")
+        .select(sql<number>`COALESCE(SUM(usd), 0)`.as("s"))
+        .where("quest_id", "in", questIds)
+        .where("created_at", ">=", at),
+    );
+    return row?.s ?? 0;
+  }
+
   byAgent(questId: string): { agent: string; usd: number; tokens: number; runs: number }[] {
     return this.db.all(
       this.db.qb

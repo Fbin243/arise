@@ -21,6 +21,17 @@ export function limitsOf(d: EngineDeps, questId: string): AriseConfig["limits"] 
   };
 }
 
+function labelReason(d: EngineDeps, questId: string): string | null {
+  const { byLabel } = d.config.limits;
+  for (const [key, value] of Object.entries(d.store.labels.all(questId))) {
+    const max = byLabel[key]?.[value]?.maxCostPerDayUsd;
+    if (max === undefined) continue;
+    if (d.store.costs.sinceFor(d.store.labels.questsWith(key, value), startOfDay()) >= max)
+      return `label ${key}=${value} daily cost cap reached`;
+  }
+  return null;
+}
+
 export function budgetReason(d: EngineDeps, questId: string): string | null {
   const q = d.store.quests.must(questId);
   const verdict = checkBudget(
@@ -33,7 +44,7 @@ export function budgetReason(d: EngineDeps, questId: string): string | null {
     },
     limitsOf(d, questId),
   );
-  return verdict.ok ? null : verdict.reason;
+  return verdict.ok ? labelReason(d, questId) : verdict.reason;
 }
 
 export function timeExceeded(d: EngineDeps, questId: string): boolean {

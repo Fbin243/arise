@@ -3,6 +3,7 @@ import type { NotifyEvent } from "./port-types.js";
 const VI: Record<string, string> = {
   needs_human: "Cần bạn xử lý (penalty zone). Trả lời tin nhắn này để tiếp tục",
   cleared: "Quest cleared",
+  "quest.completed": "Quest cleared",
   failed: "Quest thất bại",
   info: "Thông báo",
   question: "Cần bạn trả lời (trả lời tin nhắn này hoặc bấm Chấp nhận gợi ý)",
@@ -12,6 +13,7 @@ const VI: Record<string, string> = {
 const EN: Record<string, string> = {
   needs_human: "Needs you (penalty zone). Reply to this message to resume",
   cleared: "Quest cleared",
+  "quest.completed": "Quest cleared",
   failed: "Quest failed",
   info: "Info",
   question: "Needs your answers (reply to this message or accept the recommendations)",

@@ -39,7 +39,7 @@ export const agentAction = defineAction({
   id: "agent",
   options: AgentOptionsSchema,
   outputs: AgentOutputsSchema,
-  requires: [caps.agents, caps.repo, caps.human, kernel],
+  requires: [caps.agents, caps.human, kernel],
   parallelSafe: (options, view) => view.agent(options.agent)?.permissions.workspace === "read",
   async run(ctx) {
     const agents = ctx.use(caps.agents);
@@ -48,12 +48,11 @@ export const agentAction = defineAction({
     const write = info.permissions.workspace === "write";
     const prompt = promptOf(ctx, write, ctx.with.prompt);
     const { skills, tools, mcps } = ctx.with;
-    const { text } = await agents.run({ agent: info.id, prompt, skills, tools, mcps });
-    if (write) {
-      const fallback = ctx.with.commit ?? `quest: ${ctx.step.id}`;
-      const override = ctx.input?.commit;
-      await ctx.use(caps.repo).commit(override === undefined ? fallback : await ctx.use(kernel).render(override));
-    }
+    const fallback = ctx.with.checkpoint ?? `quest: ${ctx.step.id}`;
+    const override = ctx.input?.checkpoint;
+    const message = override === undefined ? fallback : await ctx.use(kernel).render(override);
+    const checkpoint = write ? message : undefined;
+    const { text } = await agents.run({ agent: info.id, prompt, skills, tools, mcps, ...(checkpoint === undefined ? {} : { checkpoint }) });
     if (await ctx.use(caps.human).bail()) return outcome("halt");
     return finishAgent(ctx, info.id, info.name, text);
   },

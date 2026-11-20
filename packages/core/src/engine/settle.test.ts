@@ -13,7 +13,7 @@ const PIPELINE = [
   "    kind: shell",
   "    needs: [build]",
   "    with: { run: check }",
-  "    on: { fail: { goto: build, prompt: 'fix: {{detail}}', commit: amend, maxLoops: 1, exhausted: out of loops } }",
+  "    on: { fail: { goto: build, prompt: 'fix: {{detail}}', checkpoint: amend, maxLoops: 1, exhausted: out of loops } }",
   "  - { id: ship, kind: shell, needs: [check], with: { run: ship } }",
 ].join("\n");
 
@@ -102,12 +102,12 @@ describe("settle", () => {
     expect(t.store.quests.must(t.questId).needs_human_reason).toBe("build fail: boom");
   });
 
-  it("follows an on rule: reset dependents, queue the rendered prompt and commit mode", async () => {
+  it("follows an on rule: reset dependents, queue the rendered prompt and checkpoint", async () => {
     const { t, run } = await rig();
     const inputs: Inputs = new Map();
     expect(await run("check", outcome("fail", "lint failed"), inputs)).toBe(true);
     expect(t.status()).toEqual({ build: "pending", check: "pending", ship: "pending" });
-    expect(inputs.get("build")).toEqual({ prompt: "fix: lint failed", commit: "amend" });
+    expect(inputs.get("build")).toEqual({ prompt: "fix: lint failed", checkpoint: "amend" });
     expect(t.store.stepState.loopCount(t.questId, "check", "fail")).toBe(1);
   });
 

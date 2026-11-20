@@ -56,7 +56,7 @@ async function route(s: Settling, effect: RouteEffect): Promise<boolean> {
   if (!ok) return false;
   for (const sid of dependentsOf(def, rule.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "loop" });
   const prompt = await renderTemplate(d, questId, rule.prompt, { detail: effect.detail });
-  inputs.set(rule.goto, rule.commit === undefined ? { prompt } : { prompt, commit: rule.commit });
+  inputs.set(rule.goto, rule.checkpoint === undefined ? { prompt } : { prompt, checkpoint: rule.checkpoint });
   return true;
 }
 
@@ -82,16 +82,16 @@ async function drain(s: Settling, applied: Applied): Promise<boolean> {
   return go;
 }
 
-function commit(s: Settling, event: StepEvent): Promise<boolean> {
+function apply(s: Settling, event: StepEvent): Promise<boolean> {
   const { d, questId, step } = s;
   const ctx = transitionCtx(d, questId, step);
   return drain(s, d.life.machine.step(questId, step.id, event, ctx));
 }
 
 export function settle(s: Settling, result: StepResult): Promise<boolean> {
-  return commit(s, eventOf(s.d, s.questId, result));
+  return apply(s, eventOf(s.d, s.questId, result));
 }
 
 export function decide(s: Settling, verdict: Verdict, detail: string): Promise<boolean> {
-  return commit(s, { type: "decided", verdict, detail });
+  return apply(s, { type: "decided", verdict, detail });
 }

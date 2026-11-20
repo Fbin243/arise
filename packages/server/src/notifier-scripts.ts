@@ -1,5 +1,5 @@
-import { type Entry, type Notifier, runScript, scriptDirs } from "@arise/core";
-import type { NotifierPort, NotifyEvent } from "@arise/sdk/ports";
+import { type Broadcast, type Entry, type Notifier, runScript, scriptDirs } from "@arise/core";
+import type { NotifyEvent } from "@arise/sdk/ports";
 import type { Engine } from "./engine.js";
 
 export interface NotifierEntry {
@@ -37,7 +37,7 @@ function payloadOf(engine: Engine, e: NotifyEvent): Record<string, unknown> {
       title: e.title ?? null,
       actions: e.actions ?? [],
       questId: e.questId,
-      quest: q === undefined ? null : { title: q.title, branch: q.branch, repo: repo?.name ?? null },
+      quest: q === undefined ? null : { title: q.title, branch: q.ref, ref: q.ref, repo: repo?.name ?? null },
     },
   };
 }
@@ -69,20 +69,16 @@ export async function runNotifier(engine: Engine, id: string, event: NotifyEvent
   return found === undefined ? `unknown notifier ${id}` : runEntry(engine, found, event);
 }
 
-export function createScriptNotifier(engine: () => Engine | undefined): NotifierPort {
-  return {
-    async notify(e) {
-      const eng = engine();
-      if (eng === undefined) return;
-      const repoId = eng.store.quests.get(e.questId)?.repo_id;
-      const targets = notifierEntries(eng).filter(
-        (n) =>
-          n.entry.enabled &&
-          (e.deliver === undefined || e.deliver.includes(n.entry.id)) &&
-          (n.repoId === null || n.repoId === repoId) &&
-          (n.entry.value.events.length === 0 || n.entry.value.events.includes(e.kind)),
-      );
-      await Promise.allSettled(targets.map((n) => runEntry(eng, n, e)));
-    },
+const LEGACY_KINDS: Record<string, string> = { "quest.completed": "cleared", "quest.blocked": "penalty_zone" };
+
+export function acceptsKind(events: readonly string[], kind: string): boolean {
+  return events.length === 0 || events.includes(kind) || events.includes(LEGACY_KINDS[kind] ?? "");
+}
+
+export function scriptBroadcast(engine: Engine, found: NotifierEntry): Broadcast {
+  return (e) => {
+    const repoId = engine.store.quests.get(e.questId)?.repo_id;
+    const scoped = found.repoId === null || found.repoId === repoId;
+    return found.entry.enabled && scoped && acceptsKind(found.entry.value.events, e.kind);
   };
 }

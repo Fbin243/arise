@@ -1,4 +1,5 @@
-import { type ActionRegistry, recordOf, runScript, scriptDirs } from "@arise/core";
+import { type ActionRegistry, noRepoCap, recordOf, runScript, scriptDirs } from "@arise/core";
+import type { RepoCap } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { runAgentTask } from "./agent-task.js";
 import { cronJobs } from "./cron-jobs.js";
@@ -176,6 +177,9 @@ export function kernelCap(run: ThenRun, render: (template: string) => string) {
       maxFixLoops: () => unavailable("kernel.loops"),
     },
     finished: () => false,
+    switchRepo: () => Promise.reject(thenUnavailable("repo.switchTo")),
+    publish: () => Promise.reject(thenUnavailable("repo.publish")),
+    questFields: () => ({}),
     vars: () => run.vars,
     eventVars: () => ({}),
     render: (template: string) => Promise.resolve(render(template)),
@@ -207,29 +211,26 @@ export function humanCap() {
   };
 }
 
-export function repoCap(run: ThenRun) {
-  const path = (): string => {
-    if (run.repo === undefined) throw thenUnavailable("repo");
-    return run.repo.path;
-  };
-  const workspace = () => run.engine.ports.workspace;
-  const base = (): string => run.repo?.pipeline.engineDeps.config.workspace.baseBranch ?? "main";
+export function repoCap(run: ThenRun): RepoCap {
+  const { repo } = run;
+  if (repo === undefined) return noRepoCap();
+  const { path } = repo;
+  const ports = run.engine.ports.repo;
+  const base = (): string => repo.pipeline.engineDeps.config.workspace.base;
   return {
-    dir: path,
-    path,
-    baseBranch: base,
-    commit: (message: string) => workspace().commitAll(path(), message),
-    diff: () => workspace().diffText(path(), base()),
-    headSha: () => workspace().headSha(path()),
-    commitsAhead: () => workspace().commitsAhead(path(), base()),
-    rebaseAndPush: async () => {
-      const branch = run.repo?.pipeline.engineDeps.store.quests.get(run.source)?.branch;
-      if (branch === null || branch === undefined || branch === "") throw thenUnavailable("repo.rebaseAndPush");
-      const rebased = await workspace().rebase(path(), base());
-      if (!rebased.ok) return false;
-      await workspace().push(path(), branch);
-      return true;
+    available: () => true,
+    dir: () => path,
+    path: () => path,
+    base,
+    save: (message) => ports.save(path, message),
+    diff: () => ports.diff(path, base()),
+    headSha: () => ports.headSha(path),
+    ahead: () => ports.ahead(path, base()),
+    update: async () => (await ports.update({ dir: path, base: base() })).ok,
+    publish: async () => {
+      const ref = repo.pipeline.engineDeps.store.quests.get(run.source)?.ref;
+      if (ref === null || ref === undefined || ref === "") throw thenUnavailable("repo.publish");
+      return (await ports.publish({ dir: path, ref, base: base() })).ok;
     },
-    switchTo: () => Promise.reject(thenUnavailable("repo.switchTo")),
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
-import { makeFakePorts } from "../fakes.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { ancestorsOf, dependentsOf } from "./graph.js";
@@ -26,7 +26,15 @@ function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakeP
     inFlight--;
     return run(a);
   };
-  const engine = new QuestExecutor({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
+  const engine = new QuestExecutor({
+    store,
+    life,
+    ports: fake.ports,
+    channelSet: fake.channels,
+    config: parseConfig(""),
+    stopFileExists: () => false,
+    registries,
+  });
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", pipeline);
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { store, life, fake, engine, questId, status, peak: () => peak };

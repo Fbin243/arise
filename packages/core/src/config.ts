@@ -1,12 +1,16 @@
 import { z } from "zod";
 import { parse } from "yaml";
+import { isRaw, normalizeConfig } from "./registry/normalize.js";
 
 export const AgentOverrideSchema = z.object({
   name: z.string().optional(),
   role: z.string().optional(),
   model: z.string().optional(),
   description: z.string().optional(),
-  access: z.enum(["read-only", "worktree-write"]).optional(),
+  access: z
+    .string()
+    .regex(/^(?:read-only|[a-z]+-write)$/)
+    .optional(),
   permissions: z.object({ workspace: z.enum(["read", "write"]) }).optional(),
   system: z.string().optional(),
   enabled: z.boolean().optional(),
@@ -14,11 +18,18 @@ export const AgentOverrideSchema = z.object({
 
 export type AgentOverride = z.infer<typeof AgentOverrideSchema>;
 
+export const LabelLimitSchema = z.object({
+  maxConcurrent: z.number().int().positive().optional(),
+  maxCostPerDayUsd: z.number().positive().optional(),
+});
+
+export type LabelLimit = z.infer<typeof LabelLimitSchema>;
+
 export const ConfigSchema = z.object({
   guardrails: z.array(z.string()).default([]),
   pipeline: z.string().optional(),
   agents: z.record(AgentOverrideSchema).default({}),
-  workspace: z.object({ baseBranch: z.string().default("main") }).default({}),
+  workspace: z.object({ base: z.string().default("main"), keep: z.boolean().default(false) }).default({}),
   summarizer: z.object({ model: z.string().default("anthropic/claude-haiku-5-5") }).default({}),
   limits: z
     .object({
@@ -29,6 +40,7 @@ export const ConfigSchema = z.object({
       maxCostPerDayUsd: z.number().positive().default(20),
       stepTimeoutMin: z.number().nonnegative().default(90),
       stepIdleMin: z.number().nonnegative().default(30),
+      byLabel: z.record(z.record(LabelLimitSchema)).default({}),
     })
     .default({}),
   recovery: z
@@ -48,19 +60,20 @@ export const ConfigSchema = z.object({
     })
     .default({}),
   notify: z.object({ locale: z.string().default("vi") }).default({}),
-  integrations: z.record(z.record(z.unknown())).default({}),
-  extensions: z.record(z.record(z.unknown())).optional(),
+  modules: z.record(z.record(z.unknown())).default({}),
 });
 
 export type AriseConfig = z.infer<typeof ConfigSchema>;
 
-export function integrationSettings(config: AriseConfig): Record<string, Record<string, unknown>> {
-  const out: Record<string, Record<string, unknown>> = {};
-  for (const [id, cfg] of Object.entries(config.extensions ?? {})) out[id] = { ...cfg };
-  for (const [id, cfg] of Object.entries(config.integrations)) out[id] = { ...(out[id] ?? {}), ...cfg };
-  return out;
+export function moduleSettings(config: AriseConfig): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(config.modules).map(([id, cfg]) => [id, { ...cfg }]));
+}
+
+export function parseConfigObject(raw: unknown): { config: AriseConfig; notes: string[] } {
+  const normalized = normalizeConfig(isRaw(raw) ? raw : {});
+  return { config: ConfigSchema.parse(normalized.raw), notes: normalized.notes };
 }
 
 export function parseConfig(yamlText: string): AriseConfig {
-  return ConfigSchema.parse(parse(yamlText) ?? {});
+  return parseConfigObject(parse(yamlText) ?? {}).config;
 }

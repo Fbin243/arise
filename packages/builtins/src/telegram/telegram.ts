@@ -19,7 +19,7 @@ import { createTypingLoop } from "./typing.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
 import type { ClientControl } from "@arise/sdk";
-import type { NotifierPort, ProviderAuthPort } from "@arise/sdk";
+import type { NotifyEvent, ProviderAuthPort } from "@arise/sdk";
 
 export interface LiveStatus {
   working: boolean;
@@ -31,7 +31,8 @@ export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 const MAX_TEXT = 3500;
 const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept", "retry"];
 
-export interface TelegramNotifier extends NotifierPort {
+export interface TelegramNotifier {
+  notify(e: NotifyEvent): Promise<void>;
   progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void>;
   typing(questId: string, on: boolean): void;
   start(): void;

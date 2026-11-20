@@ -172,7 +172,7 @@ test("custom then scripts keep json with state and start and skip cron protocol"
   expect(quests).toEqual([]);
 });
 
-test("then rebaseAndPush fails unavailable before any workspace call", async () => {
+test("then publish fails unavailable before any repository call", async () => {
   const calls: string[] = [];
   const actions = new ActionRegistry();
   actions.register(
@@ -181,30 +181,31 @@ test("then rebaseAndPush fails unavailable before any workspace call", async () 
       options: z.object({}),
       requires: [caps.repo],
       run: async (ctx) => {
-        await ctx.use(caps.repo).rebaseAndPush();
+        await ctx.use(caps.repo).publish();
         return outcome("success");
       },
     }),
   );
   const engine = engineOf(new ChannelRegistry(), {
     ports: {
-      workspace: {
-        rebase: async () => {
+      repo: {
+        update: async () => {
           calls.push("rebase");
-          return { ok: true, conflict: false };
+          return { ok: true };
         },
-        push: async () => {
+        publish: async () => {
           calls.push("push");
+          return { ok: true };
         },
       },
     },
   });
   const repo = {
     path: "/repo",
-    pipeline: { engineDeps: { config: { workspace: { baseBranch: "main" } }, store: { quests: { get: () => undefined } } } },
+    pipeline: { engineDeps: { config: { workspace: { base: "main" } }, store: { quests: { get: () => undefined } } } },
   };
   await expect(runThen(runOf(actions, "demo.push", engine, { repo: repo as unknown as ThenRun["repo"] }))).rejects.toThrow(
-    "repo.rebaseAndPush is unavailable from then",
+    "repo.publish is unavailable from then",
   );
   expect(calls).toEqual([]);
 });

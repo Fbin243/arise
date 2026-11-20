@@ -29,6 +29,7 @@ export interface AgentRunRequest {
   agent: string;
   prompt: string;
   session?: string;
+  checkpoint?: string;
   skills?: string[];
   tools?: string[];
   mcps?: string[];
@@ -79,15 +80,16 @@ export interface ScriptsCap {
 }
 
 export interface RepoCap {
+  available(): boolean;
   dir(): string;
   path(): string;
-  baseBranch(): string;
-  commit(message: string): Promise<boolean>;
+  base(): string;
+  save(message: string): Promise<boolean>;
   diff(): Promise<string>;
-  rebaseAndPush(): Promise<boolean>;
+  update(): Promise<boolean>;
+  publish(): Promise<boolean>;
   headSha(): Promise<string>;
-  commitsAhead(): Promise<number>;
-  switchTo(path: string): Promise<void>;
+  ahead(): Promise<number>;
 }
 
 export interface ShellCap {
@@ -118,6 +120,7 @@ export interface PipelineStart {
   prompt: string;
   repo?: string;
   facts?: Record<string, unknown>;
+  labels?: Record<string, string>;
   parent?: string;
 }
 

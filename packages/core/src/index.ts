@@ -1,12 +1,37 @@
 export type { PollSpec, PollRegistry, EngineDeps } from "./engine/deps.js";
-export { ChannelRegistry, consumeChannel, notifierChannel } from "./engine/channels.js";
+export { type Broadcast, type ChannelEntry, ChannelRegistry, consumeChannel } from "./engine/channels.js";
+export { RunningLedger } from "./engine/running-ledger.js";
+export { needsRepo } from "./engine/workspace-setup.js";
+export { noRepoCap } from "./engine/repo-cap.js";
+export type {
+  AgentCall,
+  AgentLink,
+  EnginePorts,
+  OpenedWorkdir,
+  OpenWorkdir,
+  PublishInput,
+  RepoDir,
+  RepoPort,
+  RepoResult,
+  UpdateInput,
+  WorkdirPort,
+} from "./repo-port.js";
 export { invokeThen, invokeAction } from "./engine/then-call.js";
 export { questVars } from "./engine/quest-vars.js";
-export { normalizeEntry } from "./registry/normalize.js";
+export { normalizeConfig, normalizeEntry } from "./registry/normalize.js";
 export { CORE_ACTIONS, type ActionEntry, ActionRegistry } from "./actions/registry.js";
 export { aliasMap, resolveAgentId, agentOf, agentInfo, applyAgentOverrides } from "./registry/agents.js";
 export { required } from "./required.js";
-export { AgentOverrideSchema, type AgentOverride, ConfigSchema, type AriseConfig, integrationSettings, parseConfig } from "./config.js";
+export {
+  AgentOverrideSchema,
+  type AgentOverride,
+  ConfigSchema,
+  type AriseConfig,
+  type LabelLimit,
+  moduleSettings,
+  parseConfig,
+  parseConfigObject,
+} from "./config.js";
 export {
   type Activity,
   type QuestFacts,
@@ -25,9 +50,10 @@ export type { QuestRow } from "./store/quests.js";
 export type { StepStateRow } from "./store/step-state.js";
 export type { CostGroup, CostGroupRow, CostSessionRow } from "./store/costs.js";
 export { COST_GROUPS } from "./store/costs.js";
-export { type Stage, type CostMeta, titleOf, Lifecycle, factsOf, displayOf } from "./lifecycle.js";
-export { type WorktreeSwitchInput, type WorktreeSwitchPlan, resolveWorktree, planWorktreeSwitch } from "./worktree-switch.js";
-export { type QuestExecutorDeps, type SignalOutcome, QuestExecutor } from "./quest-executor.js";
+export { type Stage, type CostMeta, type QuestExtra, REPO_LABEL, titleOf, Lifecycle, factsOf, displayOf } from "./lifecycle.js";
+export { QuestExecutor } from "./quest-executor.js";
+export type { QuestExecutorDeps } from "./engine/executor-deps.js";
+export type { SignalOutcome } from "./engine/signal-flow.js";
 export { type LegacySignal, legacySignal } from "./signals.js";
 export type { StepError, StepState } from "./fsm/types.js";
 export { classifyStepError, toStepError } from "./recovery/classify.js";
@@ -45,33 +71,28 @@ export { type ContinueOpts, type ContinuePlan, resumePrompt, planContinue } from
 export { type ControlDeps, QuestControls } from "./recovery/controls.js";
 export { GuardSet, type GuardArgs, guardedRun } from "./recovery/guard.js";
 export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";
-export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./fakes.js";
+export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./__tests__/fakes.js";
 export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus } from "./bus.js";
 export { type Schedule, type ParsedSchedule, parseDuration, parseSchedule, nextRun, followUp, nextRuns } from "./cron/schedule.js";
 export { type PollThen, type JobSpec, type RunRecord, type ExecResult, type CronOptions, tempKey, CronService } from "./cron/service.js";
 export {
-  type IntegrationSource,
-  type IntegrationStatus,
+  type ModuleSource,
+  type ModuleStatus,
   type Candidate,
   candidateOf,
-  type LoadedIntegration,
+  type LoadedModule,
   type KindSets,
-  validateIntegration,
+  validateModule,
   splitConfig,
-  IntegrationSet,
+  ModuleSet,
   buildSet,
-} from "./integrations/set.js";
+} from "./modules/set.js";
 export {
   WORKSPACE_ACCESS,
   AgentSchema,
   SkillSchema,
   ToolSchema,
   McpSchema,
-  ScriptFieldsSchema,
-  ScriptRefSchema,
-  type ScriptFields,
-  type ScriptRef,
-  scriptFieldsOf,
   LoopRuleSchema,
   EventRefSchema,
   PollSchema,
@@ -94,6 +115,12 @@ export {
   type Step,
   type PipelineDef,
   type PipelineLimits,
+  REGISTRY_KINDS,
+  type RegistryKind,
+  type RegistryValues,
+  SCHEMAS,
+} from "./registry/schemas.js";
+export {
   CronThenSchema,
   WebhookThenSchema,
   JobParamSchema,
@@ -109,11 +136,8 @@ export {
   type Webhook,
   type WebhookThen,
   type Notifier,
-  REGISTRY_KINDS,
-  type RegistryKind,
-  type RegistryValues,
-  SCHEMAS,
-} from "./registry/schemas.js";
+} from "./registry/automation-schemas.js";
+export { ScriptFieldsSchema, ScriptRefSchema, type ScriptFields, type ScriptRef, scriptFieldsOf } from "./registry/script-fields.js";
 export {
   type Source,
   type Layer,

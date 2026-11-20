@@ -1,5 +1,5 @@
 import { parseDuration, parseSchedule } from "../cron/schedule.js";
-import type { CronJob, JobParam } from "../registry/schemas.js";
+import type { CronJob, JobParam } from "../registry/automation-schemas.js";
 
 export const MIN_WATCH_EVERY_MS = 5_000;
 export const DEFAULT_WATCH_EVERY = "1m";

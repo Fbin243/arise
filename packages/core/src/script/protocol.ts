@@ -156,6 +156,7 @@ export interface StartRequest {
   repo?: string;
   prompt: string;
   facts: Record<string, unknown>;
+  labels: Record<string, string>;
   dedupeKey?: string;
 }
 
@@ -170,6 +171,7 @@ export function startsOf(v: unknown): StartRequest[] {
       ...(typeof r["repo"] === "string" && r["repo"] !== "" ? { repo: r["repo"] } : {}),
       prompt: r["prompt"],
       facts: recordOf(r["facts"]),
+      labels: Object.fromEntries(Object.entries(recordOf(r["labels"])).filter((e): e is [string, string] => typeof e[1] === "string")),
       ...(typeof r["dedupeKey"] === "string" && r["dedupeKey"] !== "" ? { dedupeKey: r["dedupeKey"] } : {}),
     });
   }

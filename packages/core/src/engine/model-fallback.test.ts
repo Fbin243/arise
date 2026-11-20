@@ -35,6 +35,7 @@ test("falls back to the next model after a quota error", async () => {
     life,
     config: parseConfig(""),
     ports: {
+      repo: { links: [] },
       runtime: {
         runAgent: async (a: { model: string }) => {
           models.push(a.model);
@@ -49,6 +50,7 @@ test("falls back to the next model after a quota error", async () => {
     stepId: "a",
     prompt: "hi",
     sessionId: undefined,
+    checkpoint: undefined,
     binding: { system: "", permissions: { workspace: "read" }, skills: [], tools: [], mcps: [] },
     run: new StepRuns().begin(questId, "a"),
   });

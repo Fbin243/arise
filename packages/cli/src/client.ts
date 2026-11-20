@@ -1,4 +1,4 @@
-export interface IntegrationView {
+export interface ModuleView {
   id: string;
   status: string;
   enabled: boolean;
@@ -153,10 +153,10 @@ export class AriseClient {
   }
 
   integrations() {
-    return this.call<{ items: IntegrationView[] }>("GET", "/integrations");
+    return this.call<{ items: ModuleView[] }>("GET", "/integrations");
   }
   setIntegration(id: string, enabled: boolean) {
-    return this.call<{ integration: IntegrationView | null }>("PATCH", `/integrations/${id}`, { enabled });
+    return this.call<{ integration: ModuleView | null }>("PATCH", `/integrations/${id}`, { enabled });
   }
   testScript(body: ScriptTestBody) {
     return this.call<ScriptTestResult>("POST", "/scripts/test", body);
@@ -227,12 +227,17 @@ export class AriseClient {
   quest(id: string) {
     return this.call<QuestView & { events: { kind: string; detail: string; ts: number }[]; steps: StepView[] }>("GET", `/quests/${id}`);
   }
-  start(repo: string | undefined, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) {
+  start(
+    repo: string | undefined,
+    prompt: string,
+    opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
+  ) {
     return this.call<{ id: string }>("POST", "/quests", {
       ...(repo === undefined ? {} : { repo }),
       prompt,
       ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
       ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+      ...(opts.labels === undefined ? {} : { labels: opts.labels }),
     });
   }
   activity(id: string) {
@@ -339,6 +344,7 @@ export function formatWorktree(w: WorktreeView): string {
 
 export interface QuestView {
   id: string;
+  repoId?: string | null;
   title: string;
   branch: string | null;
   worktree?: string | null;
@@ -362,10 +368,11 @@ export const LANE_LABEL: Record<string, string> = {
 export function formatQuestLine(q: QuestView): string {
   const pr = typeof q.facts["pr.number"] === "number" ? ` PR#${String(q.facts["pr.number"])}` : "";
   const why = q.needsHumanReason ? ` (${q.needsHumanReason})` : "";
-  return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${why}`;
+  const bare = q.repoId === null ? " [no repo]" : "";
+  return `${q.id.slice(0, 8)}  ${(LANE_LABEL[q.lane] ?? q.lane).padEnd(15)} ${q.status.padEnd(18)} $${q.costUsd.toFixed(2)}${pr}  ${q.title}${bare}${why}`;
 }
 
-export function formatIntegration(e: IntegrationView): string {
+export function formatIntegration(e: ModuleView): string {
   const state = e.running ? "running" : e.status;
   const issues = e.problems.length > 0 ? `  ${e.problems.join("; ")}` : "";
   return `${e.id.padEnd(12)} ${state}${issues}`;

@@ -12,7 +12,7 @@ export interface PlanView {
 
 export interface Quest {
   id: string;
-  repoId: string;
+  repoId: string | null;
   title: string;
   branch: string | null;
   slug: string | null;
@@ -26,6 +26,7 @@ export interface Quest {
   fixLoops: number;
   costUsd: number;
   facts: Record<string, unknown>;
+  labels?: Record<string, string>;
   plan: PlanView | null;
   createdAt: number;
   startedAt: number | null;
@@ -165,8 +166,11 @@ export const api = {
   quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
   repos: () => call<Repo[]>("GET", "/repos"),
   health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
-  start: (repo: string | undefined, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) =>
-    call<{ id: string }>("POST", "/quests", { ...(repo === undefined ? {} : { repo }), prompt, ...opts }),
+  start: (
+    repo: string | undefined,
+    prompt: string,
+    opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
+  ) => call<{ id: string }>("POST", "/quests", { ...(repo === undefined ? {} : { repo }), prompt, ...opts }),
   answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
   feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
@@ -220,7 +224,7 @@ export const api = {
       { payload },
     ),
   notifierResults: () => call<Record<string, T.NotifierResult>>("GET", "/notifier-results"),
-  integrations: (repo: string | null) => call<{ items: T.IntegrationView[] }>("GET", `/integrations${repoQuery(repo)}`),
+  integrations: (repo: string | null) => call<{ items: T.ModuleView[] }>("GET", `/integrations${repoQuery(repo)}`),
   setIntegrationEnabled: (id: string, scope: T.Scope, enabled: boolean) =>
     call<{ ok: boolean; reloadProblems: string[] }>("PATCH", `/integrations/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
   saveIntegrationConfig: (id: string, scope: T.Scope, value: unknown) =>

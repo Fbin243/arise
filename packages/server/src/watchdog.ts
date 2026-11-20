@@ -31,8 +31,8 @@ export class Watchdog {
 
   private async tell(questId: string, kind: "failed" | "info" | "needs_human", title: string, text: string): Promise<void> {
     const actions = kind === "needs_human" ? (["retry", "stop"] as const) : undefined;
-    await this.engine.ports.notifier
-      .notify({ questId, kind, title, text, ...(actions === undefined ? {} : { actions: [...actions] }) })
+    await this.engine.channels
+      .deliver([], { questId, kind, title, text, ...(actions === undefined ? {} : { actions: [...actions] }) })
       .catch(() => undefined);
   }
 

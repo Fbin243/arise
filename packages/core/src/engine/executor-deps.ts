@@ -1,0 +1,30 @@
+import type { PipelineStart } from "@arise/sdk/plugin";
+import type { ActionRegistry } from "../actions/registry.js";
+import type { EventBus } from "../bus.js";
+import type { AriseConfig } from "../config.js";
+import type { Lifecycle } from "../lifecycle.js";
+import type { Registries } from "../registry/load.js";
+import type { EnginePorts } from "../repo-port.js";
+import type { Store } from "../store/index.js";
+import type { ChannelRegistry } from "./channels.js";
+import type { PollRegistry } from "./deps.js";
+
+export interface QuestExecutorDeps {
+  store: Store;
+  life: Lifecycle;
+  ports: EnginePorts;
+  config: AriseConfig;
+  stopFileExists: () => boolean;
+  registries?: Registries;
+  actions?: ActionRegistry;
+  bus?: EventBus;
+  polls?: PollRegistry;
+  env?: (name: string) => string | undefined;
+  home?: string | null;
+  random?: () => number;
+  watchdogTickMs?: number;
+  useRepo?: (path: string) => Promise<string>;
+  startPipeline?: (request: PipelineStart) => Promise<string>;
+  triggerCron?: (id: string) => void;
+  channelSet?: ChannelRegistry;
+}

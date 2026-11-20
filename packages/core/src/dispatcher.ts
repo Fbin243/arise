@@ -5,12 +5,15 @@ import type { QuestExecutor } from "./quest-executor.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
 import { parsePause } from "./recovery/policy.js";
+import { RunningLedger } from "./engine/running-ledger.js";
+import type { QuestExtra } from "./lifecycle.js";
 import type { Store } from "./store/index.js";
 import type { QuestRow } from "./store/quests.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
-  repoId?: string;
+  repoId?: string | null;
+  ledger?: RunningLedger;
 }
 
 export class Dispatcher {
@@ -20,6 +23,7 @@ export class Dispatcher {
   private readonly continuing = new Map<string, ContinueOpts>();
   private readonly idleWaiters: (() => void)[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly ledger: RunningLedger;
   readonly controls: QuestControls;
 
   constructor(
@@ -28,6 +32,8 @@ export class Dispatcher {
     private readonly pipeline: QuestExecutor,
     private readonly limits: DispatcherLimits,
   ) {
+    this.ledger = limits.ledger ?? new RunningLedger();
+    this.ledger.onRelease(() => this.pump());
     this.controls = new QuestControls({
       store,
       life,
@@ -37,7 +43,7 @@ export class Dispatcher {
     });
   }
 
-  quest(repoId: string, prompt: string, pipelineId: string, extra: { facts?: Record<string, unknown>; parent?: string } = {}): string {
+  quest(repoId: string | null, prompt: string, pipelineId: string, extra: QuestExtra = {}): string {
     const id = this.life.createQuest(repoId, prompt, pipelineId, extra);
     this.enqueue(id);
     return id;
@@ -93,16 +99,25 @@ export class Dispatcher {
     return this.pipeline.run(id, "continue", opts);
   }
 
+  private nextStartable(): string | undefined {
+    const limits = this.pipeline.engineDeps.config.limits;
+    const at = this.queue.findIndex((id) => this.ledger.blockedBy(this.store, limits, id) === undefined);
+    const [next] = at < 0 ? [] : this.queue.splice(at, 1);
+    return next;
+  }
+
   private pump(): void {
     while (this.running.size < this.limits.maxConcurrent) {
-      const id = this.queue.shift();
+      const id = this.nextStartable();
       if (id === undefined) return;
       this.running.add(id);
+      this.ledger.add(id);
       void this.start(id)
         .catch(() => undefined)
         .finally(() => {
           this.running.delete(id);
           if ((this.guidance.has(id) || this.continuing.has(id)) && !this.queue.includes(id)) this.queue.push(id);
+          this.ledger.remove(id);
           this.pump();
           if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
         });

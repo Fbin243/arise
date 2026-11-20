@@ -1,8 +1,8 @@
-import type { Ports } from "@arise/sdk/ports";
 import type { ActionRegistry } from "../actions/registry.js";
 import type { EventBus } from "../bus.js";
 import type { AriseConfig } from "../config.js";
 import type { Lifecycle } from "../lifecycle.js";
+import type { EnginePorts } from "../repo-port.js";
 import type { Registries } from "../registry/load.js";
 import type { Store } from "../store/index.js";
 import type { ChannelRegistry } from "./channels.js";
@@ -25,7 +25,7 @@ export interface PollRegistry {
 export interface EngineDeps extends Registries {
   store: Store;
   life: Lifecycle;
-  ports: Ports;
+  ports: EnginePorts;
   config: AriseConfig;
   actions: ActionRegistry;
   bus: EventBus;

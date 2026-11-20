@@ -5,9 +5,14 @@ agents:
   implementer:
     model: anthropic/claude-sonnet-5-5
 workspace:
-  baseBranch: main
+  base: main
+  keep: false
 limits:
   maxConcurrent: 2
+  byLabel:
+    team:
+      support:
+        maxConcurrent: 1
   maxFixLoops: 3
   maxMinutes: 60
   maxCostPerQuestUsd: 5
@@ -25,7 +30,7 @@ summarizer:
   model: anthropic/claude-haiku-5-5
 notify:
   locale: vi
-integrations:
+modules:
   code:
     plan:
       mode: auto

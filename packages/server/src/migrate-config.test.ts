@@ -32,3 +32,24 @@ test("refuses collisions, invalid YAML, removed watchers and writes into source"
   expect(() => migrateConfig(tree({ "watchers/a.yaml": "run: a.py" }), true)).toThrow("watchers/");
   expect(() => migrateConfig(process.cwd(), true)).toThrow("source tree");
 });
+
+test("rewrites legacy config sections and workspace keys, and is idempotent", () => {
+  const dir = tree({
+    "config.yaml":
+      "integrations:\n  code:\n    plan: { mode: direct }\nextensions:\n  github: { enabled: false }\nworkspace:\n  baseBranch: trunk\n",
+    "pipelines/p.yaml": "steps:\n  - { id: r, uses: agent, with: { agent: a, prompt: '{{diff}}', commit: save } }\n",
+  });
+  const preview = migrateConfig(dir, false);
+  expect(preview.paths).toContain(join(dir, "config.yaml"));
+  expect(readFileSync(join(dir, "config.yaml"), "utf8")).toContain("integrations:");
+  migrateConfig(dir, true);
+  const config = readFileSync(join(dir, "config.yaml"), "utf8");
+  expect(config).toContain("modules:");
+  expect(config).not.toContain("integrations");
+  expect(config).not.toContain("extensions");
+  expect(config).toContain("base: trunk");
+  const pipeline = readFileSync(join(dir, "pipelines/p.yaml"), "utf8");
+  expect(pipeline).toContain("{{repo.diff}}");
+  expect(pipeline).toContain("checkpoint: save");
+  expect(migrateConfig(dir, true)).toEqual({ paths: [], written: true });
+});

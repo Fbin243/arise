@@ -1,7 +1,8 @@
 import { defineCapability } from "@arise/sdk/plugin";
 import { bumpLoop, maxFixLoops } from "./human.js";
 import { runProbe } from "./probes.js";
-import { questVars, eventVars, renderTemplate } from "./quest-vars.js";
+import { questFields, questVars, eventVars, renderTemplate } from "./quest-vars.js";
+import { repoCap, switchRepo } from "./repo-cap.js";
 import type { StepScope } from "./step-scope.js";
 import type { Vars } from "./template.js";
 
@@ -25,6 +26,9 @@ export interface KernelCap {
   };
   loops: { bump(max: number, exhausted: string): Promise<boolean>; maxFixLoops(): number };
   finished(): boolean;
+  switchRepo(path: string): Promise<void>;
+  publish(): Promise<boolean>;
+  questFields(): Record<string, string>;
   vars(extra?: Vars): Vars;
   eventVars(payload: Record<string, unknown>): Vars;
   render(template: string, extra?: Vars): Promise<string>;
@@ -42,8 +46,9 @@ export function kernelCap(s: StepScope): KernelCap {
       ensure: (request) => d.polls.ensure({ questId, stepId, ...request }),
       drop: () => d.polls.drop(questId, stepId),
       probe: async (id, options) => {
-        const repo = d.store.repos.must(d.store.quests.must(questId).repo_id);
-        await runProbe(d, id, options, { questId, repoPath: repo.path, source: `wait:${questId}:${stepId}` });
+        const repoId = d.store.quests.must(questId).repo_id;
+        const repoPath = repoId === null ? undefined : d.store.repos.must(repoId).path;
+        await runProbe(d, id, options, { questId, ...(repoPath === undefined ? {} : { repoPath }), source: `wait:${questId}:${stepId}` });
       },
     },
     waiting: {
@@ -57,6 +62,9 @@ export function kernelCap(s: StepScope): KernelCap {
       const q = d.store.quests.must(questId);
       return Boolean(q.completed || q.terminated);
     },
+    switchRepo: (path) => switchRepo(s, path),
+    publish: () => repoCap(s).publish(),
+    questFields: () => questFields(d, questId),
     vars: (extra) => questVars(d, questId, extra),
     eventVars,
     render: (template, extra) => renderTemplate(d, questId, template, extra),

@@ -9,7 +9,7 @@ export interface WorktreeUi {
 }
 
 export interface WorktreeUiDeps {
-  control: Pick<ClientControl, "worktrees" | "switchWorktree">;
+  control: Pick<ClientControl, "workdirs" | "switchWorkdir">;
   confirmLabel: string;
   send(text: string, markup?: InlineKeyboard): Promise<void>;
 }
@@ -21,7 +21,7 @@ export function createWorktreeUi(deps: WorktreeUiDeps): WorktreeUi {
   let seq = 0;
 
   async function apply(id: string, target: string, confirm: boolean): Promise<void> {
-    const result = await deps.control.switchWorktree(id, target, confirm);
+    const result = await deps.control.switchWorkdir(id, target, confirm);
     if (!result.needsConfirm) {
       await deps.send(`[${id}] ${result.text}`);
       return;
@@ -33,7 +33,7 @@ export function createWorktreeUi(deps: WorktreeUiDeps): WorktreeUi {
   }
 
   async function pick(id: string, index: number): Promise<string> {
-    const entry = parseWorktreeList(await deps.control.worktrees(id)).find((w) => w.index === index);
+    const entry = parseWorktreeList(await deps.control.workdirs(id)).find((w) => w.index === index);
     if (entry === undefined || entry.current) return "expired";
     await apply(id, entry.name, false);
     return "";
@@ -49,7 +49,7 @@ export function createWorktreeUi(deps: WorktreeUiDeps): WorktreeUi {
 
   return {
     async list(id) {
-      const text = await deps.control.worktrees(id);
+      const text = await deps.control.workdirs(id);
       const markup = new InlineKeyboard();
       for (const w of parseWorktreeList(text)) {
         if (!w.current) markup.text(w.name.slice(0, MAX_BUTTON), `wt:${id}:${String(w.index)}`).row();

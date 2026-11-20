@@ -121,7 +121,7 @@ describe("migrations", () => {
   it("rebuilds quests with a nullable repo and keeps foreign keys and triggers", () => {
     const file = legacyDb();
     const store = new Store(file);
-    store.quests.insert({ id: "q3", repoId: null, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 5 });
+    store.quests.insert({ id: "q3", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 5 });
     expect(store.quests.must("q3").repo_id).toBeNull();
     expect(() => store.repos.must(store.quests.must("q3").repo_id)).toThrow("no repository");
     expect(store.quests.must("q1").repo_id).toBe("r1");
@@ -156,7 +156,7 @@ describe("unit of work", () => {
     const repo = store.repos.add("/r", "r");
     expect(() =>
       store.withTx(() => {
-        store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 1 });
+        store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", pipeline: "p", at: 1 });
         store.questEvents.add("q1", "queued", "t");
         throw new Error("boom");
       }),
@@ -169,7 +169,7 @@ describe("unit of work", () => {
     const store = new Store();
     const repo = store.repos.add("/r", "r");
     store.withTx(() => {
-      store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 1 });
+      store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", pipeline: "p", at: 1 });
       store.withTx(() => store.questEvents.add("q1", "queued", "t"));
     });
     expect(store.questEvents.list("q1")).toHaveLength(1);
@@ -180,7 +180,7 @@ describe("facts", () => {
   function seeded(outputKeys: string[] = []) {
     const store = new Store(":memory:", { outputKeys });
     const repo = store.repos.add("/r", "r");
-    store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 1 });
+    store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", pipeline: "p", at: 1 });
     return store;
   }
 
@@ -225,7 +225,7 @@ describe("step state", () => {
   function seeded() {
     const store = new Store();
     const repo = store.repos.add("/r", "r");
-    store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", branch: "b", pipeline: "p", at: 1 });
+    store.quests.insert({ id: "q1", repoId: repo, title: "t", prompt: "p", pipeline: "p", at: 1 });
     return store;
   }
 
@@ -272,7 +272,7 @@ describe("links and labels", () => {
   it("stores links by kind and labels by key and value", () => {
     const store = new Store();
     const repo = store.repos.add("/r", "r");
-    for (const id of ["a", "b", "c"]) store.quests.insert({ id, repoId: repo, title: id, prompt: id, branch: id, pipeline: "p", at: 1 });
+    for (const id of ["a", "b", "c"]) store.quests.insert({ id, repoId: repo, title: id, prompt: id, pipeline: "p", at: 1 });
     store.links.add("a", "b", "spawn");
     store.links.add("a", "c", "blocks");
     expect(store.links.children("a")).toEqual(["b", "c"]);

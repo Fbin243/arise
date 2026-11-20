@@ -150,7 +150,7 @@ export const planAction = defineAction({
   options: OptionsSchema,
   outputs: OutputsSchema,
   config: CodeConfigSchema,
-  requires: [caps.agents, caps.human, caps.events, caps.channels, caps.facts],
+  requires: [caps.agents, caps.human, caps.events, caps.channels, caps.facts, caps.repo],
   run,
   signal,
 });

@@ -3,8 +3,8 @@ import { API_VERSION, defineProbe, z } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
 import { CronService, type JobSpec } from "../cron/service.js";
-import { buildSet, candidateOf } from "../integrations/set.js";
-import { makeFakePorts } from "../fakes.js";
+import { buildSet, candidateOf } from "../modules/set.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -80,6 +80,7 @@ function setup(yaml = PIPELINE) {
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,

@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { ConfigSchema, moduleSettings, parseConfig, parseConfigObject } from "./config.js";
+
+test("defaults keep a main base, discard scratch dirs and have no label limits", () => {
+  const config = parseConfig("");
+  expect(config.workspace).toEqual({ base: "main", keep: false });
+  expect(config.limits.byLabel).toEqual({});
+  expect(config.modules).toEqual({});
+});
+
+test("reads label limits for concurrency and daily cost", () => {
+  const config = parseConfig("limits:\n  byLabel:\n    team:\n      support: { maxConcurrent: 2, maxCostPerDayUsd: 5 }\n");
+  expect(config.limits.byLabel["team"]?.["support"]).toEqual({ maxConcurrent: 2, maxCostPerDayUsd: 5 });
+  expect(ConfigSchema.safeParse({ limits: { byLabel: { team: { x: { maxConcurrent: 0 } } } } }).success).toBe(false);
+});
+
+test("reads the legacy integrations and extensions sections as modules, with notes", () => {
+  const { config, notes } = parseConfigObject({
+    integrations: { code: { plan: { mode: "direct" } } },
+    extensions: { code: { plan: { maxRevisionRounds: 1 } }, github: { enabled: false } },
+    modules: { code: { plan: { mode: "grill" } } },
+  });
+  expect(moduleSettings(config)).toEqual({
+    code: { plan: { mode: "grill" } },
+    github: { enabled: false },
+  });
+  expect(notes.join("\n")).toContain("integrations: is deprecated, use modules");
+  expect(notes.join("\n")).toContain("extensions: is deprecated, use modules");
+});
+
+test("reads the legacy workspace base key", () => {
+  const { config, notes } = parseConfigObject({ workspace: { baseBranch: "trunk" } });
+  expect(config.workspace.base).toBe("trunk");
+  expect(notes).toHaveLength(1);
+  expect(parseConfigObject({ workspace: { base: "dev" } }).notes).toEqual([]);
+});
+
+test("agent overrides accept the legacy access values", () => {
+  expect(parseConfig("agents:\n  w: { access: worktree-write }\n  r: { access: read-only }\n").agents["w"]?.access).toBe("worktree-write");
+  expect(() => parseConfig("agents:\n  w: { access: root }\n")).toThrow();
+  expect(parseConfigObject("nope").config.modules).toEqual({});
+});

@@ -4,9 +4,10 @@ import { GuardrailDecisionSchema, type GuardrailPoint } from "@arise/sdk/plugin"
 import { parse } from "yaml";
 import { z } from "zod";
 import { ConfigError, PolicyError } from "../fsm/errors.js";
-import { ScriptFieldsSchema } from "../registry/schemas.js";
+import { ScriptFieldsSchema } from "../registry/script-fields.js";
 import { runScript, scriptDirs } from "../script/protocol.js";
 import type { EngineDeps } from "./deps.js";
+import { questDir } from "./quest-dir.js";
 
 const GuardrailSchema = ScriptFieldsSchema.extend({
   points: z.array(z.enum(["beforeAgent", "afterAgent", "beforeStep", "afterStep"])).min(1),
@@ -40,13 +41,6 @@ function find(d: EngineDeps, questId: string, id: string): string {
   throw new ConfigError(`unknown guardrail ${id}`);
 }
 
-function directory(d: EngineDeps, questId: string): string {
-  const quest = d.store.quests.must(questId);
-  if (quest.worktree !== null) return quest.worktree;
-  if (quest.repo_id !== null) return d.store.repos.must(quest.repo_id).path;
-  return d.home ?? ".";
-}
-
 export async function applyGuardrails(a: GuardrailRun): Promise<GuardedInput> {
   const { d, questId } = a;
   const quest = d.store.quests.must(questId);
@@ -63,7 +57,7 @@ export async function applyGuardrails(a: GuardrailRun): Promise<GuardedInput> {
       {
         kind: "guardrail",
         dirs: scriptDirs(path, d.home),
-        cwd: directory(d, questId),
+        cwd: questDir(d, questId),
         home: d.home,
         key: d.env,
         signal: d.runs.of(questId, a.stepId).ctl.signal,

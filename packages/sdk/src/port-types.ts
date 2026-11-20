@@ -1,9 +1,3 @@
-export interface ChangedFile {
-  path: string;
-  additions: number;
-  deletions: number;
-}
-
 export interface BoundSkill {
   id: string;
   description: string;
@@ -104,26 +98,6 @@ export interface TranscriptPort {
   transcript(questId: string, knownSessionIds: string[]): Promise<TranscriptSession[]>;
 }
 
-export interface WorktreeEntry {
-  dir: string;
-  branch: string | null;
-  head: string;
-}
-
-export interface WorkspacePort {
-  create(repoPath: string, branch: string, base: string): Promise<string>;
-  list(repoPath: string): Promise<WorktreeEntry[]>;
-  isDirty(dir: string): Promise<boolean>;
-  commitAll(dir: string, message: string): Promise<boolean>;
-  diffStat(dir: string, base: string): Promise<ChangedFile[]>;
-  diffText(dir: string, base: string): Promise<string>;
-  rebase(dir: string, base: string): Promise<{ ok: boolean; conflict: boolean }>;
-  push(dir: string, branch: string): Promise<void>;
-  headSha(dir: string): Promise<string>;
-  commitsAhead(dir: string, base: string): Promise<number>;
-  remove(dir: string): Promise<{ removed: boolean; reason?: string }>;
-}
-
 export interface ShellCommand {
   name: string;
   run: string;
@@ -149,10 +123,6 @@ export interface NotifyEvent {
   title?: string;
   text: string;
   actions?: string[];
-}
-
-export interface NotifierPort {
-  notify(e: NotifyEvent): Promise<void>;
 }
 
 export interface ScriptRunArgs {
@@ -181,7 +151,5 @@ export interface ScriptPort {
 export interface Ports {
   script: ScriptPort;
   runtime: RuntimePort;
-  workspace: WorkspacePort;
   shell: ShellPort;
-  notifier: NotifierPort;
 }

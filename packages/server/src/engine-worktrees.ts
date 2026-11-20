@@ -1,0 +1,41 @@
+import { type WorktreeListItem, type WorktreeSwitchPlan, planWorktreeSwitch } from "@arise/builtins";
+import type { QuestRow } from "@arise/core";
+import type { Engine } from "./engine.js";
+
+function worktreesInUse(engine: Engine, q: QuestRow): Map<string, string> {
+  const used = new Map<string, string>();
+  for (const other of engine.store.quests.all()) {
+    const inProgress = other.terminated === 0 && other.completed === 0;
+    if (other.id !== q.id && other.repo_id === q.repo_id && inProgress && other.workdir !== null) used.set(other.workdir, other.id);
+  }
+  return used;
+}
+
+export async function listWorktrees(engine: Engine, questId: string): Promise<WorktreeListItem[]> {
+  const q = engine.store.quests.must(questId);
+  const used = worktreesInUse(engine, q);
+  const list = await engine.ports.repo.workdirs(engine.repoRuntimeOf(questId).path);
+  return list.map((w) => ({ dir: w.dir, branch: w.ref, head: w.head, current: w.dir === q.workdir, usedBy: used.get(w.dir) ?? null }));
+}
+
+export async function switchWorktree(engine: Engine, questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
+  const q = engine.store.quests.must(questId);
+  const rt = engine.repoRuntimeOf(questId);
+  const { repo, runtime } = engine.ports;
+  const listed = await repo.workdirs(rt.path);
+  const dirty = q.workdir === null ? false : await repo.dirty(q.workdir).catch(() => false);
+  const plan = planWorktreeSwitch({
+    quest: q,
+    worktrees: listed.map((w) => ({ dir: w.dir, branch: w.ref, head: w.head })),
+    target,
+    baseBranch: rt.config.workspace.base,
+    usedByOthers: new Set(worktreesInUse(engine, q).keys()),
+    dirty,
+    confirm,
+  });
+  if (plan.kind !== "switch") return plan;
+  if (plan.abort && q.session_id) await runtime.abort(q.session_id).catch(() => undefined);
+  engine.life.switchWorkdir(questId, plan.dir, plan.branch);
+  if (plan.abort) engine.life.needsHuman(questId, "worktree switched");
+  return plan;
+}

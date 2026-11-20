@@ -3,7 +3,7 @@ import type { ScriptRunArgs } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
 import { CronService, type JobSpec } from "../cron/service.js";
-import { makeFakePorts } from "../fakes.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -52,6 +52,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,

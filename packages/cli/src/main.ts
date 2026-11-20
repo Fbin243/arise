@@ -41,6 +41,14 @@ function pickPlanMode(grill: boolean | undefined, direct: boolean | undefined): 
   return undefined;
 }
 
+function parseLabels(text: string | undefined): Record<string, string> {
+  const pairs = (text ?? "").split(",").flatMap((part) => {
+    const at = part.indexOf("=");
+    return at > 0 ? [[part.slice(0, at).trim(), part.slice(at + 1).trim()] as const] : [];
+  });
+  return Object.fromEntries(pairs);
+}
+
 const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
@@ -53,14 +61,17 @@ const quest = defineCommand({
     pipeline: { type: "string", alias: "p", description: "pipeline id (default: the orchestrator picks one)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
+    label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },
   },
   async run({ args }) {
     const repo = (args.repo as string | undefined) ?? currentRepo();
     const planMode = pickPlanMode(args.grill, args.direct);
     const pipeline = args.pipeline as string | undefined;
+    const labels = parseLabels(args.label);
     const { id } = await client.start(repo, args.prompt, {
       ...(pipeline === undefined ? {} : { pipeline }),
       ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
+      ...(Object.keys(labels).length === 0 ? {} : { labels }),
     });
     console.log(`quest ${id.slice(0, 8)} accepted`);
   },

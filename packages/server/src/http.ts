@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { existsSync, writeFileSync, rmSync } from "node:fs";
+import { questOptionsOf } from "./engine-quest.js";
 import type { Engine } from "./engine.js";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
@@ -8,7 +9,7 @@ import { isAllowedOrigin } from "./origin.js";
 import { SignalSchema } from "@arise/sdk/plugin";
 import type { ProviderAuthPort as AccountsHost, TranscriptPort } from "@arise/sdk/ports";
 import { mountAccounts } from "./accounts-routes.js";
-import type { IntegrationHost } from "./integration-host.js";
+import type { ModuleHost } from "./module-host.js";
 import { mountExt } from "./routes-automation.js";
 import { handleHook } from "./webhook-router.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -19,7 +20,6 @@ import { mountRecovery } from "./routes-recovery.js";
 import type { DoctorContext } from "./doctor.js";
 import type { Watchdog } from "./watchdog.js";
 import { mountRegistries } from "./routes-registry.js";
-import { defaultRepo } from "./workspace-repo.js";
 import { mountScripts } from "./routes-scripts.js";
 import { mountWatches } from "./routes-watch.js";
 
@@ -40,7 +40,7 @@ export interface HttpDeps {
   activity: ActivityHub;
   allowedOrigins: string[];
   stopFile: string;
-  integrations?: IntegrationHost | undefined;
+  integrations?: ModuleHost | undefined;
   publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
   staticHandler?: ((path: string) => Promise<Response | null>) | undefined;
@@ -150,14 +150,8 @@ export function createApp(d: HttpDeps): Hono {
     const prompt = field(body, "prompt");
     if (prompt === "") return c.json({ error: "prompt required" }, 400);
     const pipeline = field(body, "pipeline");
-    const facts =
-      typeof body.facts === "object" && body.facts !== null && !Array.isArray(body.facts)
-        ? (body.facts as Record<string, unknown>)
-        : undefined;
-    const id = await d.engine.quest(repo === "" ? defaultRepo(d.engine).id : repo, prompt, {
-      ...(pipeline === "" ? {} : { pipeline }),
-      ...(facts === undefined ? {} : { facts }),
-    });
+    const target = d.engine.resolveRepo(repo === "" ? undefined : repo, pipeline === "" ? undefined : pipeline);
+    const id = await d.engine.quest(target?.id ?? null, prompt, { ...questOptionsOf(body), ...(pipeline === "" ? {} : { pipeline }) });
     return c.json({ id });
   });
   api.get("/quests/:id", (c) => {

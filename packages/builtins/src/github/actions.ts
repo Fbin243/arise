@@ -33,10 +33,10 @@ export function openPrAction(clientOf: ClientFactory) {
       const client = clientOf((name) => ctx.use(caps.env).get(name));
       const repo = ctx.use(caps.repo);
       const human = ctx.use(caps.human);
-      if (!(await repo.rebaseAndPush())) return outcome("halt");
+      if (!(await repo.publish())) return outcome("halt");
       const q = ctx.quest;
-      const branch = q.branch ?? "";
-      const ahead = await repo.commitsAhead();
+      const branch = q.ref ?? "";
+      const ahead = await repo.ahead();
       if (ahead === 0) {
         await human.block(`no changes produced on ${branch}; reply with guidance or /retry`);
         return outcome("halt");
@@ -52,7 +52,7 @@ export function openPrAction(clientOf: ClientFactory) {
       const pr = await client.openPr({
         repoPath: repo.path(),
         branch,
-        base: repo.baseBranch(),
+        base: repo.base(),
         title: q.title,
         body: prBody(q.title, plan, q.id),
       });
@@ -74,7 +74,7 @@ export function openPrAction(clientOf: ClientFactory) {
 async function merged(ctx: Ctx<unknown>, snap: PrSnapshot | undefined, detail: string) {
   ctx.use(caps.facts).set("pr.merged", true);
   ctx.use(caps.human).hint(null);
-  await ctx.use(caps.channels).send({ kind: "cleared", text: "quest cleared" });
+  await ctx.use(caps.channels).send({ kind: "quest.completed", text: "quest cleared" });
   return outcome("success", snap?.merged === true ? "already merged" : detail, { merged: true });
 }
 

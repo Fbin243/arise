@@ -6,7 +6,7 @@ export const AgentOptionsSchema = z
   .object({
     agent: z.string().min(1),
     prompt: z.string().default(""),
-    commit: z.string().optional(),
+    checkpoint: z.string().optional(),
     verdict: z.string().optional(),
     outputs: z.record(z.unknown()).optional(),
     skills: z.array(z.string()).default([]),
@@ -97,6 +97,7 @@ export const CORE_OPTIONS: Record<string, z.ZodTypeAny> = {
       repo: z.string().optional(),
       prompt: z.string().default(""),
       facts: z.record(z.unknown()).default({}),
+      labels: z.record(z.string()).default({}),
     })
     .strict(),
   "cron.run": z.object({ cron: z.string().min(1) }).strict(),

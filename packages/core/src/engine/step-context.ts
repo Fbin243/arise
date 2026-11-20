@@ -27,12 +27,12 @@ function questView(s: StepScope): QuestView {
   const q = d.store.quests.must(questId);
   return {
     id: q.id,
-    repoId: q.repo_id ?? "",
-    repoPath: q.repo_id === null ? "" : d.store.repos.must(q.repo_id).path,
+    repoId: q.repo_id,
+    repoPath: q.repo_id === null ? null : d.store.repos.must(q.repo_id).path,
     title: q.title,
     prompt: q.prompt,
-    branch: q.branch,
-    worktree: q.worktree,
+    ref: q.ref,
+    workdir: q.workdir,
     pipeline: q.pipeline,
     sessionId: q.session_id,
     stage: q.stage,

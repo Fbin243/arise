@@ -4,12 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
 import { makeFakePorts, warnRegistries } from "@arise/core";
-import type { AgentRunArgs } from "@arise/sdk/ports";
+import type { AgentRunArgs, NotifyEvent } from "@arise/sdk/ports";
 import { hmacSha256 } from "@arise/sdk/protocol";
 import { deliver } from "./deliver.js";
 import { Engine } from "./engine.js";
 import { findCron } from "./cron-jobs.js";
-import { createScriptNotifier } from "./notifier-scripts.js";
 import { handleHook } from "./webhook-router.js";
 
 const BUN = "#!/usr/bin/env bun\nconst req = JSON.parse(await Bun.stdin.text());\n";
@@ -185,7 +184,8 @@ describe("notifier scripts", () => {
   it("fans out to enabled notifiers whose event filter matches", async () => {
     const m = make();
     const { engine } = setup(m.files);
-    const notifier = createScriptNotifier(() => engine);
+    engine.reloadAll();
+    const notifier = { notify: (e: NotifyEvent) => engine.channels.deliver([], e) };
     await notifier.notify({ questId: "q1", kind: "info", text: "hello" });
     await notifier.notify({ questId: "q1", kind: "failed", text: "boom", actions: ["retry"] });
     const lines = readFileSync(sink(m.dir), "utf8")
@@ -201,7 +201,8 @@ describe("notifier scripts", () => {
   it("records a failing notifier without throwing and delivers cron output to a notifier id", async () => {
     const m = make();
     const { engine } = setup({ ...m.files, "scripts/sink.sh": "#!/bin/sh\necho no >&2\nexit 1\n" });
-    await createScriptNotifier(() => engine).notify({ questId: "q", kind: "info", text: "x" });
+    engine.reloadAll();
+    await engine.channels.deliver([], { questId: "q", kind: "info", text: "x" });
     expect(engine.notifierResults.get("all")).toMatchObject({ ok: false, detail: "exit 1: no" });
     const sent = await deliver(engine, ["all", "ghost"], { area: "cron", source: "j", title: "j", text: "t" });
     expect(sent[0]).toContain("delivery to all failed");

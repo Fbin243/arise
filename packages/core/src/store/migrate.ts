@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { MIGRATIONS, type Migration } from "../migrations.js";
+import { MIGRATIONS } from "../migrations.js";
+import type { Migration } from "./migrations/types.js";
 
 function execute(raw: Database, migration: Migration): void {
   if (typeof migration === "string") raw.run(migration);

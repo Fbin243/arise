@@ -18,16 +18,12 @@
     "git-symbols-core": {
       "description": "git symbols in core",
       "zeroAt": "P4",
-      "counts": {
-        "core": 139
-      }
+      "counts": {}
     },
     "git-symbols-sdk": {
       "description": "git symbols in sdk",
       "zeroAt": "P4",
-      "counts": {
-        "sdk": 17
-      }
+      "counts": {}
     },
     "catch-undefined": {
       "description": "`.catch(() => undefined)`",
@@ -46,17 +42,13 @@
         "server": "P8"
       },
       "counts": {
-        "core": 4,
         "server": 2
       }
     },
     "missing-test": {
       "description": "core and sdk sources without a sibling test",
       "zeroAt": "P4",
-      "counts": {
-        "core": 46,
-        "sdk": 4
-      }
+      "counts": {}
     },
     "no-re-export-all": {
       "description": "biome performance/noReExportAll",
@@ -77,9 +69,8 @@
       "description": "biome suspicious/useAwait",
       "zeroAt": "P5",
       "counts": {
-        "adapters": 1,
         "builtins": 8,
-        "core": 18,
+        "core": 1,
         "server": 4
       }
     },
@@ -87,7 +78,7 @@
       "description": "biome style/noProcessEnv",
       "zeroAt": "P8",
       "counts": {
-        "adapters": 4,
+        "adapters": 2,
         "cli": 3,
         "core": 1,
         "mcp": 1,
@@ -121,11 +112,11 @@
       "description": "biome complexity/noExcessiveCognitiveComplexity (15)",
       "zeroAt": "P8",
       "counts": {
-        "adapters": 3,
+        "adapters": 2,
         "core": 10,
         "dashboard": 9,
         "sdk": 1,
-        "server": 8
+        "server": 7
       }
     },
     "index-signature-access": {
@@ -136,12 +127,12 @@
         "*": "P8"
       },
       "counts": {
-        "adapters": 19,
+        "adapters": 17,
         "builtins": 34,
         "cli": 26,
         "dashboard": 44,
         "mcp": 1,
-        "server": 116
+        "server": 114
       }
     }
   }

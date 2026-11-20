@@ -17,7 +17,7 @@ steps:
     with:
       agent: implementer
       prompt: "Implement this plan in the worktree.\n\n{{plan.text}}"
-      commit: "quest: {{title}}"
+      checkpoint: "quest: {{title}}"
 
   - id: verify
     uses: code.verify
@@ -27,7 +27,7 @@ steps:
       fail:
         goto: implement
         prompt: "Verification failed. Fix:\n{{detail}}"
-        commit: "quest: fix verify"
+        checkpoint: "quest: fix verify"
         exhausted: verify failed after max fix loops
 
   - id: review
@@ -37,13 +37,13 @@ steps:
     emit: review_approved
     with:
       agent: reviewer
-      prompt: "Review this diff. Reply \"VERDICT: APPROVE\" or \"VERDICT: CHANGES\" with reasons.\n\n{{diff}}"
+      prompt: "Review this diff. Reply \"VERDICT: APPROVE\" or \"VERDICT: CHANGES\" with reasons.\n\n{{repo.diff}}"
       verdict: "VERDICT:\\s*APPROVE"
     on:
       revise:
         goto: implement
         prompt: "Address review feedback:\n{{detail}}"
-        commit: "quest: address review"
+        checkpoint: "quest: address review"
         exhausted: review loop limit exceeded
 
   - id: pr
@@ -72,26 +72,26 @@ steps:
           match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: failure }
           agent: ci-fixer
           prompt: "CI failed on {{event.sha}}. Failing checks: {{event.failed}}. Treat the failure message as the requirement even when the repository does not mention it. Make the change that satisfies it."
-          commit: "quest: ci-fixer fix"
-          push: true
+          checkpoint: "quest: ci-fixer fix"
+          publish: true
         - event: github.review.changes
           match: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
           agent: implementer
           prompt: "Changes requested on PR #{{event.pr}}. Address review comments."
-          commit: "quest: implementer fix"
-          push: true
+          checkpoint: "quest: implementer fix"
+          publish: true
         - event: github.pr.conflict
           match: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
           agent: implementer
           prompt: "PR #{{event.pr}} has merge conflicts with base. Resolve."
-          commit: "quest: implementer fix"
-          push: true
+          checkpoint: "quest: implementer fix"
+          publish: true
         - event: quest.steer
           match: { quest: "{{quest.id}}" }
           agent: implementer
           prompt: "{{event.text}}"
-          commit: "quest: implementer fix"
-          push: true
+          checkpoint: "quest: implementer fix"
+          publish: true
 
   - id: merge
     uses: github.merge

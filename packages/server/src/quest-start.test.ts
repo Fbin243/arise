@@ -107,9 +107,10 @@ describe("watch start requests", () => {
   it("hands entries without a pipeline to the default pipeline in autonomous mode", async () => {
     const s = harness(() => ({ start: [{ prompt: "look into it", dedupeKey: "k" }] }));
     const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
-    expect((await s.tick(id)).run.detail).toContain("started on proj");
+    expect((await s.tick(id)).run.detail).toContain("started on no repo");
     const quest = s.engine.store.quests.all()[0];
     expect(quest?.pipeline).toBe("simple");
+    expect(quest?.repo_id).toBeNull();
     expect(s.engine.store.facts.all(quest?.id ?? "")["intake.mode"]).toBe("autonomous");
   });
 

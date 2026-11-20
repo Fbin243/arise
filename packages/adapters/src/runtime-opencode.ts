@@ -1,6 +1,5 @@
 import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort, TranscriptPort } from "@arise/sdk/ports";
 import { renderSystem } from "@arise/core";
-import { execa } from "execa";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity } from "./activity-map.js";
 import { createMcpAttacher } from "./mcp-attach.js";
 import { connectService, type Host } from "./opencode-client.js";
@@ -25,11 +24,6 @@ function splitModel(model: string): { providerID: string; id: string } {
   const i = model.indexOf("/");
   if (i < 0) throw new Error(`model must be provider/model: ${model}`);
   return { providerID: model.slice(0, i), id: model.slice(i + 1) };
-}
-
-async function porcelain(dir: string): Promise<string> {
-  const r = await execa("git", ["status", "--porcelain"], { cwd: dir, reject: false });
-  return r.stdout;
 }
 
 interface Owner {
@@ -114,21 +108,9 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     touched.set(sessionID, Date.now());
     a.onSession?.(sessionID);
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
-    const guarded = a.binding.permissions.workspace === "read";
-    const before = guarded ? await porcelain(a.directory) : "";
     const system = renderSystem(a.binding);
     await host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
     await waitPatiently(host, sessionID);
-    if (guarded) {
-      const after = await porcelain(a.directory);
-      if (after !== before) {
-        if (before === "") {
-          await execa("git", ["reset", "--hard"], { cwd: a.directory });
-          await execa("git", ["clean", "-fd"], { cwd: a.directory });
-        }
-        throw new Error(`read-only agent ${a.agent} modified the worktree`);
-      }
-    }
     const info = await host.sessions.get({ sessionID });
     const totalTokens = info.tokens.input + info.tokens.output + info.tokens.reasoning;
     const costDelta = info.cost - (lastCost.get(sessionID) ?? 0);

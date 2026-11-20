@@ -9,9 +9,10 @@ function engineOf(extra: Record<string, unknown> = {}): Engine {
     channelReceive: new Map(),
     baseRegistries: { channels: new Map() },
     repos: new Map(),
-    integrations: { channels: () => [] },
+    modules: { channels: () => [] },
     store: { quests: { get: () => undefined, all: () => [] } },
     home: "/tmp",
+    options: {},
     ...extra,
   } as unknown as Engine;
 }
@@ -20,7 +21,7 @@ test("registers integration channels onto the engine registry", () => {
   const channels = new ChannelRegistry();
   const engine = engineOf({
     channels,
-    integrations: {
+    modules: {
       channels: () => [{ id: "team", send: async () => undefined }],
     },
   });
@@ -87,7 +88,7 @@ test("removes stale channels on rebuild and replaces send handlers", async () =>
   ];
   const engine = engineOf({
     channels,
-    integrations: { channels: () => live },
+    modules: { channels: () => live },
   });
   rebuildChannels(engine, session);
   expect(channels.get("gone")?.id).toBe("gone");
@@ -113,7 +114,7 @@ test("aborts the previous receive loop on rebuild and records receive failures",
     aborted++;
   });
   const engine = engineOf({
-    integrations: {
+    modules: {
       channels: () => [
         {
           id: "inbox",
@@ -151,7 +152,7 @@ test("close aborts receive so a later signal is not routed", async () => {
     signal: async (id: string) => {
       applied.push(id);
     },
-    integrations: {
+    modules: {
       channels: () => [
         {
           id: "inbox",
@@ -180,4 +181,18 @@ test("close aborts receive so a later signal is not routed", async () => {
   await Promise.resolve();
   await Promise.resolve();
   expect(applied).toEqual([]);
+});
+
+test("script notifiers and engine channels broadcast, direct channels do not", async () => {
+  const sent: string[] = [];
+  const channels = new ChannelRegistry();
+  const engine = engineOf({
+    channels,
+    options: { channels: [{ id: "log", send: async () => void sent.push("log") }] },
+    modules: { channels: () => [{ id: "chat", send: async () => void sent.push("chat") }] },
+  });
+  rebuildChannels(engine, { abort: new AbortController(), ids: new Set() });
+  expect(channels.ids()).toEqual(["local", "log", "chat"]);
+  await channels.deliver([], { questId: "cron:x", kind: "info", text: "hi" }).catch(() => undefined);
+  expect(sent.sort()).toEqual(["chat", "log"]);
 });

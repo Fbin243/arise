@@ -13,7 +13,7 @@ export {
   type CronView,
   type DoctorReport,
   type FetchFn,
-  type IntegrationView,
+  type ModuleView,
   type ModelsView,
   type OauthView,
   type ProviderView,

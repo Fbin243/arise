@@ -4,27 +4,24 @@ import { join } from "node:path";
 import pino from "pino";
 import {
   completionSummarizer,
-  composeNotifiers,
-  createGitWorkspace,
-  createLogNotifier,
+  createLogChannel,
   createOpenCodeAccounts,
   createOpenCodeRuntime,
+  createScratchDirs,
   createScriptRunner,
   createShellRunner,
-  resolveGithubToken,
 } from "@arise/adapters";
-import { parseConfig, warnRegistries } from "@arise/core";
-import type { NotifierPort, Ports } from "@arise/sdk/ports";
+import { createGitRepo, resolveGithubToken } from "@arise/builtins";
+import { type EnginePorts, parseConfig, warnRegistries } from "@arise/core";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
 import { ensureWorkspace } from "./workspace-repo.js";
-import { IntegrationHost } from "./integration-host.js";
+import { ModuleHost } from "./module-host.js";
 import { createApp } from "./http.js";
 import { completionNamer } from "./namer.js";
 import { defaultOrigins } from "./origin.js";
 import { ariseHome, loadEnv, stopFilePath } from "./paths.js";
-import { createScriptNotifier } from "./notifier-scripts.js";
 import { createStaticHandler } from "./static.js";
 import { createHost, createHostBus } from "./host.js";
 import { startQuickTunnel, type Tunnel } from "./tunnel.js";
@@ -81,11 +78,9 @@ export async function startDaemon(): Promise<DaemonHandle> {
   ensureSecret(home);
   const stopFile = stopFilePath(home);
   const defaults = parseConfig("");
-  const githubToken = await resolveGithubToken();
-  if (githubToken !== undefined) process.env.GITHUB_TOKEN ??= githubToken;
+  process.env.GITHUB_TOKEN ||= await resolveGithubToken();
 
-  const integrations = new IntegrationHost({ log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
-  const engineRef: { current: Engine | undefined } = { current: undefined };
+  const moduleHost = new ModuleHost({ log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
 
   const activity = new ActivityHub();
   const runtime = await createOpenCodeRuntime({
@@ -99,16 +94,12 @@ export async function startDaemon(): Promise<DaemonHandle> {
   const worktreeRoot = process.env.ARISE_WORKTREE_ROOT ?? join(home, "worktrees");
   mkdirSync(worktreeRoot, { recursive: true });
 
-  const ports: Ports = {
+  const ports: EnginePorts = {
     script: createScriptRunner(),
     runtime,
-    workspace: createGitWorkspace(worktreeRoot),
+    repo: createGitRepo(worktreeRoot),
+    workdir: createScratchDirs(),
     shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
-    notifier: composeNotifiers(
-      createLogNotifier((l) => log.info(l), locale),
-      integrations.notifier satisfies NotifierPort,
-      createScriptNotifier(() => engineRef.current),
-    ),
   };
 
   const engine = new Engine({
@@ -116,11 +107,12 @@ export async function startDaemon(): Promise<DaemonHandle> {
     ports,
     stopFile,
     home,
-    integrations,
+    modules: moduleHost,
+    channels: [createLogChannel((l) => log.info(l), locale)],
     namer: completionNamer(runtime.complete, defaults.summarizer.model),
   });
-  engineRef.current = engine;
   engine.loadRepos();
+  for (const note of engine.configNotes) log.warn({ note }, "deprecated configuration");
   try {
     ensureWorkspace(engine, home);
   } catch (e) {
@@ -140,10 +132,10 @@ export async function startDaemon(): Promise<DaemonHandle> {
     stopFile,
     locale,
     log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
-    notifier: (e) => ports.notifier.notify(e),
+    notifier: (e) => engine.channels.deliver(e.deliver ?? [], e),
     bus: hostBus,
   });
-  integrations.bindHost(() => host);
+  moduleHost.bindHost(() => host);
 
   const dashboardDir = process.env.ARISE_DASHBOARD_DIR ?? join(import.meta.dir, "../../dashboard/dist");
   const announceRepo = (path: string): Promise<void> => {
@@ -163,7 +155,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
     activity,
     allowedOrigins: defaultOrigins(port),
     stopFile,
-    integrations,
+    integrations: moduleHost,
     publicUrl: () => hostBus.publicUrl,
     transcript: runtime,
     log: fileLog,
@@ -196,7 +188,7 @@ export async function startDaemon(): Promise<DaemonHandle> {
       watchdog.stop();
       cdc.stop();
       tunnel?.stop();
-      await integrations.stopAll();
+      await moduleHost.stopAll();
       await server.stop(true);
       await runtime.close();
       engine.close();

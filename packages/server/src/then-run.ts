@@ -28,12 +28,12 @@ function prepare(uses: string, options: Record<string, unknown>, render: (templa
 function questView(run: ThenRun): QuestView {
   return {
     id: run.source,
-    repoId: run.repo?.id ?? "",
-    repoPath: run.repo?.path ?? "",
+    repoId: run.repo?.id ?? null,
+    repoPath: run.repo?.path ?? null,
     title: run.title,
     prompt: "",
-    branch: null,
-    worktree: run.repo?.path ?? run.engine.home ?? process.cwd(),
+    ref: null,
+    workdir: run.repo?.path ?? run.engine.home ?? process.cwd(),
     pipeline: "",
     sessionId: null,
     stage: "",

@@ -68,8 +68,8 @@ function worktreeSetup(reply: { text: string; needsConfirm: boolean }[] = []) {
       return Promise.resolve();
     },
     control: {
-      worktrees: () => Promise.resolve(LIST),
-      switchWorktree: (id, target, confirm) => {
+      workdirs: () => Promise.resolve(LIST),
+      switchWorkdir: (id, target, confirm) => {
         switched.push(`${id}:${target}:${String(confirm)}`);
         return Promise.resolve(queue.shift() ?? { text: "switched", needsConfirm: false });
       },

@@ -16,6 +16,14 @@ export interface CostMeta {
 
 const TITLE_MAX = 72;
 
+export const REPO_LABEL = "repo";
+
+export interface QuestExtra {
+  facts?: Record<string, unknown>;
+  labels?: Record<string, string>;
+  parent?: string;
+}
+
 export function titleOf(prompt: string): string {
   const line = (prompt.split("\n").find((l) => l.trim() !== "") ?? "").trim().replace(/\s+/g, " ");
   if (line.length <= TITLE_MAX) return line;
@@ -34,16 +42,22 @@ export class Lifecycle {
     });
   }
 
-  createQuest(repoId: string, prompt: string, pipeline: string, extra: { facts?: Record<string, unknown>; parent?: string } = {}): string {
+  createQuest(repoId: string | null, prompt: string, pipeline: string, extra: QuestExtra = {}): string {
     const id = this.store.id();
     const title = titleOf(prompt);
     this.store.withTx(() => {
-      this.store.quests.insert({ id, repoId, title, prompt, branch: `arise/${id.slice(0, 8)}`, pipeline, at: Date.now() });
+      this.store.quests.insert({ id, repoId, title, prompt, pipeline, at: Date.now() });
       for (const [key, value] of Object.entries(extra.facts ?? {})) this.store.facts.set(id, key, value);
+      for (const [key, value] of Object.entries(this.labelsOf(repoId, extra.labels))) this.store.labels.set(id, key, value);
       if (extra.parent !== undefined) this.store.links.add(extra.parent, id, "spawn");
       this.event(id, "queued", title);
     });
     return id;
+  }
+
+  private labelsOf(repoId: string | null, labels: Record<string, string> = {}): Record<string, string> {
+    const repo = repoId === null ? undefined : this.store.repos.get(repoId);
+    return repo === undefined ? labels : { ...labels, [REPO_LABEL]: repo.name };
   }
 
   event(questId: string, kind: string, detail: string): void {
@@ -68,24 +82,30 @@ export class Lifecycle {
     this.touch(questId, { activity });
   }
 
-  setWorkspace(questId: string, worktree: string, sessionId?: string): void {
-    this.touch(questId, { worktree, ...(sessionId ? { session_id: sessionId } : {}) });
-  }
-
-  switchWorktree(questId: string, worktree: string, branch: string): void {
-    const q = this.store.quests.must(questId);
-    this.store.withTx(() => {
-      this.touch(questId, { worktree, branch, session_id: null });
-      this.store.stepState.clearSessions(questId);
-      this.event(questId, "worktree_switched", `${q.worktree ?? "none"} -> ${worktree}`);
+  setWorkspace(questId: string, workdir: string, opts: { ref?: string | null; sessionId?: string } = {}): void {
+    this.touch(questId, {
+      workdir,
+      ...(opts.ref === undefined ? {} : { ref: opts.ref }),
+      ...(opts.sessionId === undefined ? {} : { session_id: opts.sessionId }),
     });
   }
 
-  switchRepo(questId: string, repoId: string, worktree: string): void {
+  switchWorkdir(questId: string, workdir: string, ref: string): void {
     const q = this.store.quests.must(questId);
     this.store.withTx(() => {
-      this.touch(questId, { repo_id: repoId, worktree, session_id: null });
+      this.touch(questId, { workdir, ref, session_id: null });
       this.store.stepState.clearSessions(questId);
+      this.event(questId, "workdir_switched", `${q.workdir ?? "none"} -> ${workdir}`);
+    });
+  }
+
+  switchRepo(questId: string, repoId: string, opened: { dir: string; ref: string }): void {
+    const q = this.store.quests.must(questId);
+    this.store.withTx(() => {
+      this.touch(questId, { repo_id: repoId, workdir: opened.dir, ref: opened.ref, session_id: null });
+      this.store.stepState.clearSessions(questId);
+      const repo = this.store.repos.get(repoId);
+      if (repo !== undefined) this.store.labels.set(questId, REPO_LABEL, repo.name);
       this.event(questId, "repo_switched", `${q.repo_id ?? "none"} -> ${repoId}`);
     });
   }
@@ -108,19 +128,19 @@ export class Lifecycle {
 
   rename(questId: string, slug: string): boolean {
     const q = this.store.quests.get(questId);
-    if (!q || q.pushed) return false;
+    if (!q || q.workdir !== null) return false;
     const clean = slug
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 24);
     if (!clean) return false;
-    this.touch(questId, { slug: clean, branch: `arise/${clean}-${questId.slice(0, 8)}` });
+    this.touch(questId, { slug: clean });
     return true;
   }
 
-  markPushed(questId: string): void {
-    this.touch(questId, { pushed: 1 });
+  markPublished(questId: string): void {
+    this.touch(questId, { published: 1 });
   }
 
   bumpFixLoop(questId: string): number {
@@ -132,14 +152,14 @@ export class Lifecycle {
   needsHuman(questId: string, reason: string): void {
     this.store.withTx(() => {
       this.touch(questId, { needs_human: 1, needs_human_reason: reason, activity: "blocked" });
-      this.event(questId, "penalty_zone", reason);
+      this.event(questId, "quest.blocked", reason);
     });
   }
 
   resolveHuman(questId: string): void {
     this.store.withTx(() => {
       this.touch(questId, { needs_human: 0, needs_human_reason: null, activity: "idle" });
-      this.event(questId, "re_arise", "human resolved");
+      this.event(questId, "quest.restarted", "human resolved");
     });
   }
 
@@ -156,7 +176,7 @@ export class Lifecycle {
   complete(questId: string): void {
     this.store.withTx(() => {
       this.touch(questId, { completed: 1, stage: "done", activity: "exited" });
-      this.event(questId, "cleared", "quest cleared");
+      this.event(questId, "quest.completed", "quest cleared");
     });
   }
 

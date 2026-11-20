@@ -117,7 +117,7 @@ describe("transcript api", () => {
     const fake = createFakeTranscript([session]);
     const ctx = setup({}, fake.port);
     const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
-    ctx.engine.life.setWorkspace(id, "/wt/x", "run-1");
+    ctx.engine.life.setWorkspace(id, "/wt/x", { sessionId: "run-1" });
     ctx.engine.store.stepState.setSession(id, "plan", "plan-1");
     const r = await ctx.app.request(`/api/quests/${id}/transcript`);
     expect(r.status).toBe(200);
@@ -158,10 +158,10 @@ describe("transcript api", () => {
 
 describe("worktree switching", () => {
   const WT = [
-    { dir: "/wt/proj/arise_one", branch: "arise/one", head: "1" },
-    { dir: "/wt/proj/arise_two", branch: "arise/two", head: "2" },
-    { dir: "/wt/proj/arise_three", branch: "arise/three", head: "3" },
-    { dir: "/wt/proj/arise_base", branch: "main", head: "4" },
+    { dir: "/wt/proj/arise_one", ref: "arise/one", head: "1" },
+    { dir: "/wt/proj/arise_two", ref: "arise/two", head: "2" },
+    { dir: "/wt/proj/arise_three", ref: "arise/three", head: "3" },
+    { dir: "/wt/proj/arise_base", ref: "main", head: "4" },
   ];
   const post = (app: ReturnType<typeof setup>["app"], id: string, body: unknown) =>
     app.request(`/api/quests/${id}/worktree`, {
@@ -172,12 +172,12 @@ describe("worktree switching", () => {
 
   function questOn(ctx: ReturnType<typeof setup>, dir: string, session?: string) {
     const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
-    ctx.engine.life.setWorkspace(id, dir, session);
+    ctx.engine.life.setWorkspace(id, dir, session === undefined ? {} : { sessionId: session });
     return id;
   }
 
   it("lists worktrees with current and usedBy markers", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const mine = questOn(ctx, "/wt/proj/arise_one");
     const other = questOn(ctx, "/wt/proj/arise_two");
     const list = (await (await ctx.app.request(`/api/quests/${mine}/worktrees`)).json()) as {
@@ -191,7 +191,7 @@ describe("worktree switching", () => {
   });
 
   it("ignores terminated quests when computing usedBy", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const mine = questOn(ctx, "/wt/proj/arise_one");
     const other = questOn(ctx, "/wt/proj/arise_two");
     ctx.engine.life.terminate(other, "x");
@@ -200,24 +200,24 @@ describe("worktree switching", () => {
   });
 
   it("requires a target", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const id = questOn(ctx, "/wt/proj/arise_one");
     expect((await post(ctx.app, id, {})).status).toBe(400);
   });
 
   it("switches an idle clean quest", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const id = questOn(ctx, "/wt/proj/arise_one", "s1");
     const r = await post(ctx.app, id, { target: "arise/three" });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, worktree: "/wt/proj/arise_three", branch: "arise/three" });
     const q = ctx.engine.store.quests.must(id);
-    expect(q).toMatchObject({ worktree: "/wt/proj/arise_three", branch: "arise/three", session_id: null, needs_human: 0 });
+    expect(q).toMatchObject({ workdir: "/wt/proj/arise_three", ref: "arise/three", session_id: null, needs_human: 0 });
     expect(ctx.engine.view(q).worktree).toBe("/wt/proj/arise_three");
   });
 
   it("refuses with 422 for the base branch, used worktrees and the current one", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const id = questOn(ctx, "/wt/proj/arise_one");
     questOn(ctx, "/wt/proj/arise_two");
     for (const target of ["arise_base", "arise_two", "arise_one", "missing"]) {
@@ -228,25 +228,25 @@ describe("worktree switching", () => {
   });
 
   it("refuses quests that already pushed", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const id = questOn(ctx, "/wt/proj/arise_one");
-    ctx.engine.life.markPushed(id);
+    ctx.engine.life.markPublished(id);
     expect((await post(ctx.app, id, { target: "arise_three", confirm: true })).status).toBe(422);
   });
 
   it("asks for confirmation when dirty, then switches on confirm", async () => {
-    const ctx = setup({ worktrees: WT, dirty: ["/wt/proj/arise_one"] });
+    const ctx = setup({ workdirs: WT, dirty: ["/wt/proj/arise_one"] });
     const id = questOn(ctx, "/wt/proj/arise_one");
     const first = await post(ctx.app, id, { target: "arise_three" });
     expect(first.status).toBe(409);
     expect(await first.json()).toEqual({ needsConfirm: true, reasons: ["current worktree has uncommitted changes"] });
-    expect(ctx.engine.store.quests.must(id).worktree).toBe("/wt/proj/arise_one");
+    expect(ctx.engine.store.quests.must(id).workdir).toBe("/wt/proj/arise_one");
     expect((await post(ctx.app, id, { target: "arise_three", confirm: true })).status).toBe(200);
-    expect(ctx.engine.store.quests.must(id).worktree).toBe("/wt/proj/arise_three");
+    expect(ctx.engine.store.quests.must(id).workdir).toBe("/wt/proj/arise_three");
   });
 
   it("aborts the agent and parks a running quest as needs human once confirmed", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     const aborted: string[] = [];
     ctx.fake.ports.runtime.abort = (sessionId) => {
       aborted.push(sessionId);
@@ -263,7 +263,7 @@ describe("worktree switching", () => {
   });
 
   it("does not abort when a running quest has no session", async () => {
-    const ctx = setup({ worktrees: WT });
+    const ctx = setup({ workdirs: WT });
     let calls = 0;
     ctx.fake.ports.runtime.abort = () => {
       calls += 1;
@@ -277,20 +277,20 @@ describe("worktree switching", () => {
   });
 
   it("exposes control text through the host", async () => {
-    const ctx = setup({ worktrees: WT, dirty: ["/wt/proj/arise_one"] });
+    const ctx = setup({ workdirs: WT, dirty: ["/wt/proj/arise_one"] });
     const id = questOn(ctx, "/wt/proj/arise_one");
     const control = createControl(ctx.engine, join(ctx.dir, "STOP"), new ActivityHub());
-    const text = await control.worktrees(id.slice(0, 8));
+    const text = await control.workdirs(id.slice(0, 8));
     expect(text).toContain("1. * arise_one (arise/one)");
-    const ask = await control.switchWorktree(id.slice(0, 8), "arise_three", false);
+    const ask = await control.switchWorkdir(id.slice(0, 8), "arise_three", false);
     expect(ask.needsConfirm).toBe(true);
     expect(ask.text).toContain("uncommitted");
-    const refused = await control.switchWorktree(id.slice(0, 8), "arise_base", true);
+    const refused = await control.switchWorkdir(id.slice(0, 8), "arise_base", true);
     expect(refused).toEqual({ text: "refused: target is the base branch main", needsConfirm: false });
-    const done = await control.switchWorktree(id.slice(0, 8), "arise_three", true);
+    const done = await control.switchWorkdir(id.slice(0, 8), "arise_three", true);
     expect(done.needsConfirm).toBe(false);
     expect(done.text).toContain("/wt/proj/arise_three");
-    await expect(control.worktrees("zzzzzzzz")).rejects.toThrow("unknown quest");
+    await expect(control.workdirs("zzzzzzzz")).rejects.toThrow("unknown quest");
   });
 });
 

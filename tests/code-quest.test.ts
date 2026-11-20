@@ -146,7 +146,7 @@ describe("code-quest end to end", () => {
   });
 
   it("stops at an empty branch and resumes with guidance", async () => {
-    const h = await makeHarness({ commitCounts: [0] });
+    const h = await makeHarness({ aheadCounts: [0] });
     const id = await h.questId();
     expect(h.engine.store.quests.must(id).needs_human_reason).toContain("no changes produced");
     expect(h.gh.calls).not.toContain("openPr");
@@ -157,7 +157,7 @@ describe("code-quest end to end", () => {
   });
 
   it("rebase conflicts and the stop file block the quest", async () => {
-    const a = await makeHarness({ rebaseConflict: true });
+    const a = await makeHarness({ publishConflict: true });
     const ida = await a.questId();
     expect(a.engine.store.quests.must(ida).needs_human_reason).toBe("rebase conflict");
     const b = await makeHarness({ stop: true });

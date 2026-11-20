@@ -1,26 +1,36 @@
 import { resolve } from "node:path";
 import type { Module } from "@arise/sdk";
 import { code } from "./code/index.js";
+import { repo } from "./git/module.js";
 import { lazyClientFactory } from "./github/client.js";
-import { createGithubModule } from "./github/index.js";
+import { createGithubModule, githubService } from "./github/index.js";
 import type { ClientFactory } from "./github/types.js";
-import { intake } from "./intake/index.js";
-import { telegram } from "./telegram/index.js";
+import { intake, intakeService } from "./intake/index.js";
+import { telegram, telegramService } from "./telegram/index.js";
+import type { BuiltinService } from "./service.js";
 
 export const ASSETS_DIR = resolve(import.meta.dir, "../assets");
 
 export interface Builtin {
   def: Module;
   assets: string;
+  service?: BuiltinService;
 }
 
 export function builtinModules(github: ClientFactory = lazyClientFactory()): Builtin[] {
   return [
-    { def: intake, assets: resolve(ASSETS_DIR, "intake") },
+    { def: intake, assets: resolve(ASSETS_DIR, "intake"), service: intakeService },
+    { def: repo, assets: "" },
     { def: code, assets: resolve(ASSETS_DIR, "code") },
-    { def: createGithubModule(github), assets: resolve(ASSETS_DIR, "github") },
-    { def: telegram, assets: "" },
+    { def: createGithubModule(github), assets: resolve(ASSETS_DIR, "github"), service: githubService(github) },
+    { def: telegram, assets: "", service: telegramService },
   ];
 }
 
 export { type WorktreeListItem, formatWorktreeList } from "./telegram/worktree-format.js";
+export { AUTO_BASE } from "./git/base.js";
+export { createGitRepo } from "./git/repo.js";
+export { planWorktreeSwitch, resolveWorktree, type WorktreeSwitchInput, type WorktreeSwitchPlan } from "./git/switch.js";
+export type { AgentCall, AgentLink, GitRepo, RepoDir } from "./git/types.js";
+export type { BuiltinService, ServiceHandle } from "./service.js";
+export { resolveGithubToken } from "./github/token.js";

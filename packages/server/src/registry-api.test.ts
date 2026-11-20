@@ -10,7 +10,7 @@ import { Engine } from "./engine.js";
 import { createApp } from "./http.js";
 import { FileLog } from "./logger.js";
 import { ARISE_ROOT, insideAriseTree } from "./registry-store.js";
-import { IntegrationHost } from "./integration-host.js";
+import { ModuleHost } from "./module-host.js";
 
 const accounts: AccountsPort = {
   models: () => Promise.resolve([]),
@@ -28,8 +28,8 @@ async function setup() {
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
   const fake = makeFakePorts();
-  const integrations = new IntegrationHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, integrations });
+  const integrations = new ModuleHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile: join(dir, "STOP"), home, modules: integrations });
   const rt = engine.registerRepo(repo);
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({
@@ -171,7 +171,7 @@ describe("integrations api", () => {
     const r = await ctx.call("GET", "/integrations");
     const list = r.data.items as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
     const byId = Object.fromEntries(list.map((e) => [e.id, e]));
-    expect(Object.keys(byId).sort()).toEqual(["code", "github", "intake", "telegram"]);
+    expect(Object.keys(byId).sort()).toEqual(["code", "github", "intake", "repo", "telegram"]);
     expect(byId.code).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
     expect(byId.github).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
     expect(byId.telegram?.status).toBe("invalid");
@@ -196,7 +196,7 @@ describe("integrations api", () => {
 });
 
 describe("legacy extensions config", () => {
-  it("still reads extensions.<id> and migrates it to integrations.<id> on write", async () => {
+  it("still reads extensions.<id> and migrates it to modules.<id> on write", async () => {
     const ctx = await setup();
     writeFileSync(join(ctx.home, "config.yaml"), "extensions:\n  github:\n    enabled: false\n  code:\n    plan:\n      mode: direct\n");
     ctx.engine.reloadAll();
@@ -205,7 +205,7 @@ describe("legacy extensions config", () => {
     const on = await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: true });
     expect(on.status).toBe(200);
     const text = readFileSync(join(ctx.home, "config.yaml"), "utf8");
-    expect(text).toContain("integrations:");
+    expect(text).toContain("modules:");
     expect(text).not.toMatch(/extensions:\n {2}github/);
     expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "active" });
     expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });

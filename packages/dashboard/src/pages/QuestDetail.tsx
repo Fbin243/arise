@@ -125,7 +125,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
         </header>
         <QuestProgress data={data} now={now} />
         <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
-          <span className="min-w-0 wrap-anywhere text-muted">{data.branch}</span>
+          <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
           <span>${data.costUsd.toFixed(2)}</span>
           <span className="select-all wrap-anywhere">quest {data.id}</span>
           {sessionIds.map((sid) => (

@@ -8,6 +8,8 @@ import { attemptModels } from "./model-fallback.js";
 import { type StepRun, StepCancelled } from "./step-runs.js";
 import { watchHint } from "./watch-hint.js";
 import { applyGuardrails } from "./guardrails.js";
+import { afterAgent, agentCall } from "./agent-links.js";
+import { questDir } from "./quest-dir.js";
 import { conversationSession, rememberConversation } from "./conversation-policy.js";
 import { guardBudget } from "./budget-guard.js";
 import { recordAgentCost } from "./cost-recorder.js";
@@ -19,6 +21,7 @@ const RequestSchema = z
     agent: z.string(),
     prompt: z.string(),
     session: z.string().optional(),
+    checkpoint: z.string().optional(),
     skills: z.array(z.string()).optional(),
     tools: z.array(z.string()).optional(),
     mcps: z.array(z.string()).optional(),
@@ -66,6 +69,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       sessionId,
       binding: { ...binding, system },
       run,
+      checkpoint: parsed.checkpoint,
     });
     const { res } = result;
     recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });
@@ -85,6 +89,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       guardBudget(d, questId);
       continue;
     }
+    await afterAgent(d, agentCall(agent, { questId, stepId: s.stepId, directory: questDir(d, questId), checkpoint: parsed.checkpoint }));
     return z.object({ text: z.string() }).strict().parse(after.input);
   }
   throw new PolicyError("agent output rejected by guardrails after 3 attempts", false);

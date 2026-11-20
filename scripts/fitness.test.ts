@@ -9,10 +9,21 @@ describe("fitness metrics", () => {
     const counts = gitSymbols([
       src(
         "packages/core/src/a.ts",
-        "const x = out.push(1); await workspace.push(dir); commitAll(); const diffStat = rebaseOnto(branchName); worktrees.length;",
+        "const x = out.push(1); await workspace.push(dir); commitAll(); const diffStat = rebaseOnto(branchName); worktrees.length; runGit();",
       ),
     ]);
-    expect(Object.fromEntries(counts)).toEqual({ push: 1, commitAll: 1, diff: 1, rebase: 1, branch: 1, worktree: 1 });
+    expect(Object.fromEntries(counts)).toEqual({ push: 1, commit: 1, rebase: 1, branch: 1, worktree: 1, git: 1 });
+  });
+
+  it("exempts append-only migration SQL and the v1 normalizer", () => {
+    const text = "ALTER TABLE quests RENAME COLUMN worktree TO workdir; push: publish;";
+    const counts = gitSymbols([
+      src("packages/core/src/migrations.ts", text),
+      src("packages/core/src/store/migrations/m99.ts", text),
+      src("packages/core/src/registry/normalize.ts", text),
+      src("packages/core/src/registry/other.ts", text),
+    ]);
+    expect(Object.fromEntries(counts)).toEqual({ worktree: 1, push: 1 });
   });
 
   it("locates casts, swallowed rejections and prepares outside the store", () => {

@@ -1,5 +1,5 @@
 import type { PollRegistry, PollSpec } from "../engine/deps.js";
-import type { CronThen } from "../registry/schemas.js";
+import type { CronThen } from "../registry/automation-schemas.js";
 import type { Store } from "../store/index.js";
 import type { CronRunRow, CronStateRow } from "../store/cron.js";
 import type { RunStatus, RunTrigger } from "../store/schema.js";

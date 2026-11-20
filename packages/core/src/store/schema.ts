@@ -33,8 +33,8 @@ export interface QuestsTable {
   title: string;
   prompt: string;
   slug: string | null;
-  branch: string | null;
-  worktree: string | null;
+  ref: string | null;
+  workdir: string | null;
   stage: Generated<string>;
   activity: Generated<string>;
   terminated: Generated<number>;
@@ -43,7 +43,7 @@ export interface QuestsTable {
   needs_human_reason: string | null;
   session_id: string | null;
   fix_loops: Generated<number>;
-  pushed: Generated<number>;
+  published: Generated<number>;
   created_at: number;
   started_at: number | null;
   updated_at: number;

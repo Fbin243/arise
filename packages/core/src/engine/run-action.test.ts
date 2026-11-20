@@ -4,7 +4,7 @@ import { defineAction, outcome, z } from "@arise/sdk/plugin";
 import { manifestAction } from "../actions/manifests.js";
 import { ActionRegistry } from "../actions/registry.js";
 import { parseConfig } from "../config.js";
-import { makeFakePorts } from "../fakes.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -100,6 +100,7 @@ function runMapped(yaml: string, replies: Partial<{ stdout: string }>[] = []) {
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,
@@ -141,10 +142,10 @@ function runCore(yaml: string) {
   actions.register(textProduce());
   const fake = makeFakePorts();
   const commits: string[] = [];
-  const commitAll = fake.ports.workspace.commitAll.bind(fake.ports.workspace);
-  fake.ports.workspace.commitAll = async (dir, message) => {
+  const save = fake.ports.repo.save.bind(fake.ports.repo);
+  fake.ports.repo.save = async (dir, message) => {
     commits.push(message);
-    return commitAll(dir, message);
+    return save(dir, message);
   };
   const shells: string[] = [];
   const shellRun = fake.ports.shell.run.bind(fake.ports.shell);
@@ -160,6 +161,7 @@ function runCore(yaml: string) {
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,

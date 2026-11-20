@@ -116,7 +116,7 @@ stdout (JSON object, every field optional):
 
 - `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry` (`changes` is accepted as an alias of `revise`). `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
-- `repo`: absolute path of a git repository. The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
+- `repo`: absolute path of a git repository (works for a quest with or without a repo). The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
 - `notify`: sent as an info notification to Telegram, the log and every notifier.
 
@@ -126,7 +126,7 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 **Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries the quest needs a human (the step is marked `fail`, `on.fail` is not used for infrastructure trouble). For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
 
-`kind: shell` is unchanged (`with.run`, a command line run in the worktree).
+`kind: shell` is unchanged (`with.run`, a command line run in the quest working directory: the worktree, or the scratch directory of a quest without a repo).
 
 **Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
 
@@ -383,7 +383,7 @@ run: teams-notify.py
 args: []
 env: { TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}" }
 timeoutSec: 20
-events: [needs_human, failed, cleared, info] # empty or missing: all kinds
+events: [needs_human, failed, quest.completed, info] # empty or missing: all kinds; the old name cleared still matches
 enabled: true
 ```
 
@@ -399,12 +399,12 @@ Every enabled notifier whose `events` filter matches receives each notification,
     "title": null,
     "actions": ["retry", "stop"],
     "questId": "…",
-    "quest": { "title": "…", "branch": "arise/ab12cd34", "repo": "my-repo" }
+    "quest": { "title": "…", "branch": "arise/ab12cd34", "ref": "arise/ab12cd34", "repo": "my-repo" }
   }
 }
 ```
 
-Event kinds: `needs_human`, `cleared`, `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
+Event kinds: `needs_human`, `quest.completed` (`cleared` is accepted as an alias in filters), `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
 
 ## Examples
 
@@ -494,7 +494,7 @@ It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cro
 
 ## Migrating from extensions
 
-User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` section of `config.yaml` is still read as `integrations.<id>`. Replace
+User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` and `integrations.<id>` sections of `config.yaml` are still read as `modules.<id>`. Replace
 
 - a custom step with a `kind: script` step,
 - a probe used by a cron job with a `kind: script` cron job (`action: probe` is removed) and a probe used by `wait.poll` with a script step that returns `wait`,

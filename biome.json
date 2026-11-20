@@ -60,11 +60,12 @@
     { "includes": ["packages/dashboard/vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } },
     {
       "includes": [
-        "packages/core/src/registry/schemas.ts",
+        "packages/core/src/registry/automation-schemas.ts",
+        "packages/core/src/__tests__/automation.ts",
         "packages/core/src/registry/normalize.ts",
         "packages/core/src/cron/service.ts",
-        "packages/core/src/cron/cron.test.ts",
-        "packages/core/src/watch/watch.test.ts",
+        "packages/core/src/cron/service.test.ts",
+        "packages/core/src/watch/service.test.ts",
         "packages/server/src/cron-jobs.ts",
         "packages/server/src/routes-automation.ts"
       ],

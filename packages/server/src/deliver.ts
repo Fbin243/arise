@@ -33,7 +33,7 @@ async function toTarget(engine: Engine, target: string, item: DeliverItem): Prom
     if (engine.home === null) throw new Error("local delivery needs an arise home");
     return `local ${writeLocal(engine.home, item)}`;
   }
-  const channel = engine.channels.get(target) ?? engine.integrations?.channelOf(target);
+  const channel = engine.channels.get(target) ?? engine.modules?.channelOf(target);
   if (channel !== undefined) {
     await channel.send(eventOf(item));
     return target;

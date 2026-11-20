@@ -10,7 +10,6 @@ export interface NewQuest {
   repoId: string | null;
   title: string;
   prompt: string;
-  branch: string;
   pipeline: string;
   at: number;
 }
@@ -43,7 +42,6 @@ export class QuestsRepo {
         repo_id: q.repoId,
         title: q.title,
         prompt: q.prompt,
-        branch: q.branch,
         pipeline: q.pipeline,
         created_at: q.at,
         updated_at: q.at,

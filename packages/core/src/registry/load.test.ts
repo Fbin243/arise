@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test";
+import { enabledValues, loadRegistriesUnchecked, parseFrontmatter, standardLayers } from "./load.js";
+import { tree } from "../test-support.js";
+
+test("splits frontmatter from the body", () => {
+  expect(parseFrontmatter("---\nid: a\n---\nBody text\n")).toEqual({ meta: { id: "a" }, body: "Body text" });
+  expect(parseFrontmatter("no frontmatter")).toEqual({ meta: {}, body: "no frontmatter" });
+});
+
+test("orders layers defaults, modules, user then project", () => {
+  const layers = standardLayers("/home", "/proj", "/defaults", [{ dir: "/mod", source: "builtin" }]);
+  expect(layers.map((l) => [l.dir, l.source])).toEqual([
+    ["/defaults", "builtin"],
+    ["/mod", "builtin"],
+    ["/home", "user"],
+    ["/proj/.arise", "project"],
+  ]);
+  expect(standardLayers(null, null, "/defaults")).toHaveLength(1);
+});
+
+test("loads entries, lets later layers win and reports deprecated config", () => {
+  const home = tree({
+    "agents/a.yaml": "model: p/m\naccess: read-only\n",
+    "pipelines/p.yaml": "steps:\n  - { id: s, kind: agent, bot: a, commit: save }\n",
+    "pipelines/off.yaml": "enabled: false\nsteps:\n  - { id: s, uses: script }\n",
+  });
+  const loaded = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));
+  expect(loaded.problems).toEqual([]);
+  expect(loaded.deprecations.join("\n")).toContain("access: read-only is deprecated");
+  expect(loaded.deprecations.join("\n")).toContain("commit is deprecated, use checkpoint");
+  expect(loaded.registries.pipelines.get("p")?.value.steps[0]?.with).toMatchObject({ agent: "a", checkpoint: "save" });
+  expect(enabledValues(loaded.registries.pipelines).map((p) => p.id)).toEqual(["p"]);
+});

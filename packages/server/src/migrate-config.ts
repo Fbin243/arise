@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { normalizeEntry } from "@arise/core";
+import { normalizeConfig, normalizeEntry } from "@arise/core";
 import { parse, stringify } from "yaml";
 import { assertWritable } from "./registry-store.js";
 
@@ -36,6 +36,14 @@ function fileChange(dir: string, kind: string, name: string): Change | undefined
   return undefined;
 }
 
+function configChange(dir: string): Change | undefined {
+  const from = join(dir, "config.yaml");
+  if (!existsSync(from)) return undefined;
+  const before = readFileSync(from, "utf8");
+  const normalized = normalizeConfig(mapping(parse(before) ?? {}));
+  return normalized.notes.length === 0 ? undefined : { from, to: from, before, after: stringify(normalized.raw) };
+}
+
 function refuseWatchers(dir: string): void {
   const watchers = join(dir, "watchers");
   if (existsSync(watchers) && readdirSync(watchers).some((name) => /\.ya?ml$/.test(name))) {
@@ -54,7 +62,8 @@ function changesIn(dir: string): Change[] {
     }
   }
   refuseWatchers(dir);
-  return changes;
+  const config = configChange(dir);
+  return config === undefined ? changes : [...changes, config];
 }
 
 function applyChange(change: Change): void {

@@ -1,6 +1,6 @@
 import {
   type Entry,
-  type IntegrationSet,
+  type ModuleSet,
   type Webhook,
   type WebhookView,
   expandSecret,
@@ -33,7 +33,7 @@ export interface DeliveryRow {
 
 export interface Resolved {
   entry: Entry<Webhook>;
-  set: IntegrationSet;
+  set: ModuleSet;
   repo: RepoRuntime | undefined;
 }
 

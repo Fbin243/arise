@@ -48,14 +48,15 @@ export const startAction = defineAction({
       repo: z.string().optional(),
       prompt: z.string().default(""),
       facts: z.record(z.unknown()).default({}),
+      labels: z.record(z.string()).default({}),
     })
     .strict(),
   outputs: z.object({ questId: z.string() }),
   requires: [caps.pipelines, kernel],
   parallelSafe: true,
   async run(ctx) {
-    const { pipeline, repo, prompt, facts } = ctx.with;
-    const questId = await ctx.use(caps.pipelines).start({ pipeline, prompt, facts, ...(repo === undefined ? {} : { repo }) });
+    const { pipeline, repo, prompt, facts, labels } = ctx.with;
+    const questId = await ctx.use(caps.pipelines).start({ pipeline, prompt, facts, labels, ...(repo === undefined ? {} : { repo }) });
     return outcome("success", questId, { questId });
   },
 });

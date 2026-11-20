@@ -7,3 +7,8 @@ test("labels known kinds and falls back to the kind string", () => {
   expect(notifyLabel({ kind: "custom.alert" }, "en")).toBe("custom.alert");
   expect(formatMessage({ questId: "abcdefghij", kind: "info", text: "hi" }, "en")).toBe("[abcdefgh] Info\nhi");
 });
+
+test("labels the neutral completion kind like the legacy one", () => {
+  expect(notifyLabel({ kind: "quest.completed" }, "en")).toBe("Quest cleared");
+  expect(notifyLabel({ kind: "cleared" }, "vi")).toBe("Quest cleared");
+});

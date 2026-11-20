@@ -12,7 +12,7 @@ export const verifyAction = defineAction({
   options: OptionsSchema,
   outputs: OutputsSchema,
   config: CodeConfigSchema,
-  requires: [caps.shell, caps.events, caps.facts],
+  requires: [caps.shell, caps.events, caps.facts, caps.repo],
   parallelSafe: true,
   async run(ctx) {
     const commands = ctx.with.commands ?? ctx.config.verify.commands;

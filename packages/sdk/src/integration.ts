@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
 import type { StatusHint } from "./caps.js";
-import type { AriseClient, ClientRepo } from "./client.js";
+import type { ClientRepo } from "./client.js";
 import type { Channel } from "./extensions.js";
 import type { Ports } from "./port-types.js";
 
@@ -80,11 +80,6 @@ export function defineWebhookParser<S extends z.ZodTypeAny = z.ZodUnknown>(spec:
   };
 }
 
-export interface ModuleHandle {
-  stop(): Promise<void>;
-  channels?: readonly Channel[];
-}
-
 export interface Module {
   id: string;
   apiVersion: number;
@@ -97,5 +92,4 @@ export interface Module {
   events?: Record<string, z.ZodTypeAny>;
   webhooks?: Record<string, WebhookParser>;
   channels?: readonly Channel[];
-  setup?(client: AriseClient, config: unknown): Promise<ModuleHandle>;
 }

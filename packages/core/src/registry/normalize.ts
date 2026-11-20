@@ -94,8 +94,9 @@ function normalizeAgent(raw: Raw): Normalized {
   }
   if (!("access" in value)) return { raw: value, notes };
   const { access, ...rest } = value;
-  if (access !== "read-only" && access !== "worktree-write") throw new Error("access must be read-only or worktree-write");
-  const workspace = access === "worktree-write" ? "write" : "read";
+  if (typeof access !== "string" || !/^(?:read-only|[a-z]+-write)$/.test(access))
+    throw new Error("access must be read-only or <scope>-write");
+  const workspace = access.endsWith("-write") ? "write" : "read";
   const current = isRaw(rest["permissions"]) ? rest["permissions"] : {};
   return {
     raw: { ...rest, permissions: { workspace, ...current } },
@@ -153,17 +154,119 @@ function normalizeWebhook(raw: Raw): Normalized {
   return { raw: { ...rest, then: rawList(actions).map(hookCall) }, notes };
 }
 
+const LEGACY_TEXT: readonly [string, string][] = [["{{diff}}", "{{repo.diff}}"]];
+
+function legacyText(value: unknown, hits: Set<string>): unknown {
+  if (typeof value === "string") {
+    let text = value;
+    for (const [from, to] of LEGACY_TEXT) {
+      if (!text.includes(from)) continue;
+      hits.add(`${from} is deprecated, use ${to} (${MIGRATE_HINT})`);
+      text = text.replaceAll(from, to);
+    }
+    return text;
+  }
+  if (Array.isArray(value)) return value.map((item) => legacyText(item, hits));
+  if (isRaw(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, legacyText(item, hits)]));
+  return value;
+}
+
+function renameKeys(raw: Raw, renames: Record<string, string>, where: string, notes: string[]): Raw {
+  let next = raw;
+  for (const [from, to] of Object.entries(renames)) {
+    if (!(from in next)) continue;
+    next = renamed(next, from, to);
+    notes.push(`${where}: ${from} is deprecated, use ${to} (${MIGRATE_HINT})`);
+  }
+  return next;
+}
+
+const RULE_KEYS = { commit: "checkpoint" };
+const REACT_KEYS = { commit: "checkpoint", push: "publish" };
+
+function ruleOf(raw: unknown, where: string, notes: string[]): unknown {
+  return isRaw(raw) ? renameKeys(raw, RULE_KEYS, where, notes) : raw;
+}
+
+function onKeys(raw: unknown, id: string, notes: string[]): unknown {
+  if (!isRaw(raw)) return raw;
+  return Object.fromEntries(Object.entries(raw).map(([key, rule]) => [key, ruleOf(rule, `step ${id} on.${key}`, notes)]));
+}
+
+function withKeys(uses: unknown, options: unknown, id: string, notes: string[]): unknown {
+  if (!isRaw(options)) return options;
+  if (uses === "agent") return renameKeys(options, RULE_KEYS, `step ${id}`, notes);
+  if (uses !== "wait" || !Array.isArray(options["react"])) return options;
+  const react = options["react"].map((rule) => (isRaw(rule) ? renameKeys(rule, REACT_KEYS, `step ${id} react`, notes) : rule));
+  return { ...options, react };
+}
+
+function stepKeys(step: unknown, notes: string[]): unknown {
+  if (!isRaw(step)) return step;
+  const id = typeof step["id"] === "string" ? step["id"] : "?";
+  const next = "on" in step ? { ...step, on: onKeys(step["on"], id, notes) } : step;
+  return "with" in next ? { ...next, with: withKeys(next["uses"], next["with"], id, notes) } : next;
+}
+
+function legacyPipeline(normalized: Normalized): Normalized {
+  const steps = normalized.raw["steps"];
+  const notes = [...normalized.notes];
+  const stepped = Array.isArray(steps) ? { ...normalized.raw, steps: steps.map((step) => stepKeys(step, notes)) } : normalized.raw;
+  const hits = new Set<string>();
+  const raw = legacyText(stepped, hits);
+  return { raw: isRaw(raw) ? raw : stepped, notes: [...notes, ...hits] };
+}
+
+function legacyTextOnly(normalized: Normalized): Normalized {
+  const hits = new Set<string>();
+  const raw = legacyText(normalized.raw, hits);
+  return { raw: isRaw(raw) ? raw : normalized.raw, notes: [...normalized.notes, ...hits] };
+}
+
+const LEGACY_MODULE_KEYS = ["integrations", "extensions"];
+
+function mergeModules(sections: unknown[]): Raw {
+  const merged: Raw = {};
+  for (const section of sections) {
+    if (!isRaw(section)) continue;
+    for (const [id, cfg] of Object.entries(section)) {
+      const prev = merged[id];
+      merged[id] = isRaw(cfg) && isRaw(prev) ? { ...prev, ...cfg } : cfg;
+    }
+  }
+  return merged;
+}
+
+function normalizeModules(raw: Raw, notes: string[]): Raw {
+  const legacy = LEGACY_MODULE_KEYS.filter((key) => isRaw(raw[key]));
+  if (legacy.length === 0) return raw;
+  for (const key of legacy) notes.push(`${key}: is deprecated, use modules (${MIGRATE_HINT})`);
+  const modules = mergeModules([...legacy.map((key) => raw[key]), raw["modules"]]);
+  return { ...omit(raw, [...legacy, "modules"]), modules };
+}
+
+function normalizeWorkspace(raw: Raw, notes: string[]): Raw {
+  const workspace = raw["workspace"];
+  if (!isRaw(workspace) || !("baseBranch" in workspace)) return raw;
+  return { ...raw, workspace: renameKeys(workspace, { baseBranch: "base" }, "workspace", notes) };
+}
+
+export function normalizeConfig(raw: Raw): Normalized {
+  const notes: string[] = [];
+  return { raw: normalizeWorkspace(normalizeModules(raw, notes), notes), notes };
+}
+
 export function normalizeEntry(kind: string, raw: Raw): Normalized {
   switch (kind) {
     case "agents":
       return normalizeAgent(raw);
     case "pipelines":
-      return normalizePipeline(raw);
+      return legacyPipeline(normalizePipeline(raw));
     case "cron":
-      return normalizeCron(raw);
+      return legacyTextOnly(normalizeCron(raw));
     case "webhooks":
-      return normalizeWebhook(raw);
+      return legacyTextOnly(normalizeWebhook(raw));
     default:
-      return { raw, notes: [] };
+      return legacyTextOnly({ raw, notes: [] });
   }
 }

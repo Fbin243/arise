@@ -15,6 +15,36 @@ describe("client", () => {
     expect(seen).toEqual({ url: "http://x/api/quests", body: JSON.stringify({ repo: "r", prompt: "do it" }) });
   });
 
+  it("posts quests without a repo and with labels", async () => {
+    let body = "";
+    const c = new AriseClient({
+      baseUrl: "http://x",
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        body = init.body as string;
+        return new Response(JSON.stringify({ id: "abc" }), { status: 200 });
+      }) as never,
+    });
+    await c.start(undefined, "do it", { labels: { team: "support" } });
+    expect(JSON.parse(body)).toEqual({ prompt: "do it", labels: { team: "support" } });
+  });
+
+  it("marks quests that have no repository in the status line", () => {
+    const quest = {
+      id: "abcdef123456",
+      title: "t",
+      branch: null,
+      stage: "build",
+      status: "working",
+      lane: "working",
+      costUsd: 0,
+      needsHumanReason: null,
+      facts: {},
+    };
+    expect(formatQuestLine({ ...quest, repoId: null })).toContain("[no repo]");
+    expect(formatQuestLine({ ...quest, repoId: "r1" })).not.toContain("[no repo]");
+    expect(formatQuestLine(quest)).not.toContain("[no repo]");
+  });
+
   it("posts script tests with every arg and env entry", async () => {
     let body = "";
     const c = new AriseClient({

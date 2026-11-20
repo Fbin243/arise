@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { builtinModules } from "@arise/builtins";
 import { type FakeOptions, makeFakePorts } from "@arise/core";
-import type { ChangedFile } from "@arise/sdk/ports";
-import { Engine, IntegrationHost } from "@arise/server";
-import type { GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
+import { Engine, ModuleHost } from "@arise/server";
+import type { ChangedFile, GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
 
 export interface FakeGithub {
   pr: PrSnapshot;
@@ -60,7 +59,7 @@ export interface HarnessOptions extends FakeOptions {
   stop?: boolean;
 }
 
-export const DIRECT = "integrations:\n  code:\n    plan:\n      mode: direct\n";
+export const DIRECT = "modules:\n  code:\n    plan:\n      mode: direct\n";
 
 export async function makeHarness(opts: HarnessOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), "arise-e2e-"));
@@ -70,14 +69,14 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   mkdirSync(home, { recursive: true });
   writeFileSync(join(repo, ".arise", "config.yaml"), opts.config ?? DIRECT);
   const gh = createFakeGithub(opts.prFiles);
-  const integrations = new IntegrationHost({
+  const integrations = new ModuleHost({
     builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),
     env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
   });
   const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
-  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, stopFile, home, integrations });
+  const engine = new Engine({ dbPath: ":memory:", ports: fake.ports, channels: [fake.channel], stopFile, home, modules: integrations });
   const rt = engine.addRepo(repo);
   let clock = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

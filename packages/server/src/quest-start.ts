@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { type StartRequest, startsOf } from "@arise/core";
 import type { Engine, RepoRuntime } from "./engine.js";
-import { defaultRepo } from "./workspace-repo.js";
 
 export const START_EVENT = "quest.start";
 
@@ -58,15 +57,19 @@ function alreadyStarted(engine: Engine, key: string): boolean {
 async function startOne(engine: Engine, source: string, req: StartRequest): Promise<string | undefined> {
   const key = dedupeKey(req);
   if (key !== undefined && alreadyStarted(engine, key)) return undefined;
-  const rt = req.repo === undefined ? defaultRepo(engine) : await repoOf(engine, req.repo);
+  const rt = req.repo === undefined ? engine.resolveRepo(undefined, req.pipeline) : await repoOf(engine, req.repo);
   const facts = req.pipeline === undefined ? { "intake.mode": "autonomous", ...req.facts } : req.facts;
-  const id = await engine.quest(rt.id, req.prompt, { ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }), facts });
+  const id = await engine.quest(rt?.id ?? null, req.prompt, {
+    ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }),
+    facts,
+    ...(Object.keys(req.labels).length === 0 ? {} : { labels: req.labels }),
+  });
   engine.bus.emit(
     START_EVENT,
-    { quest: id, pipeline: engine.store.quests.must(id).pipeline, repo: rt.name },
+    { quest: id, pipeline: engine.store.quests.must(id).pipeline, repo: rt?.name ?? null },
     { source, ...(key === undefined ? {} : { key }) },
   );
-  return `quest ${id.slice(0, 8)} started on ${rt.name}`;
+  return `quest ${id.slice(0, 8)} started on ${rt?.name ?? "no repo"}`;
 }
 
 export async function startQuests(engine: Engine, source: string, raw: unknown): Promise<StartReport> {

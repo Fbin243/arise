@@ -4,5 +4,5 @@ run: teams-notify.py
 env:
   TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}"
 timeoutSec: 20
-events: [needs_human, failed, cleared, info]
+events: [needs_human, failed, quest.completed, info]
 enabled: true

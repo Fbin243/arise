@@ -20,7 +20,7 @@ async function runTemp(engine: Engine, job: JobSpec, temp: { questId: string; st
   const d = rt.pipeline.engineDeps;
   const run = await runProbe({ actions: d.actions, store: d.store, bus: d.bus, ports: d.ports, env: d.env }, probe, options, {
     questId: temp.questId,
-    repoPath: rt.path,
+    ...(rt.path === null ? {} : { repoPath: rt.path }),
     source: `poll:${temp.questId}:${temp.stepId}`,
   });
   if (run.events.length > 0 && run.emitted === 0) await rt.dispatcher.advance(temp.questId);

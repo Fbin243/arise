@@ -1,9 +1,9 @@
-import { consumeChannel } from "@arise/core";
+import { type ChannelEntry, consumeChannel } from "@arise/core";
 import { type Channel, type Signal, questOf } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { type DeliverItem, writeLocal } from "./deliver.js";
 import type { Engine } from "./engine.js";
-import { notifierEntries, runNotifier } from "./notifier-scripts.js";
+import { notifierEntries, runNotifier, scriptBroadcast } from "./notifier-scripts.js";
 
 export interface ChannelConsume {
   abort: AbortController;
@@ -44,20 +44,24 @@ export function routeChannelSignal(engine: Engine, channelId: string, signal: Si
   return engine.signal(questId, signal);
 }
 
-function liveChannels(engine: Engine): Channel[] {
-  const live: Channel[] = [localChannel(engine)];
-  for (const entry of notifierEntries(engine)) {
-    if (!entry.entry.enabled) continue;
-    const id = entry.entry.id;
+function liveChannels(engine: Engine): ChannelEntry[] {
+  const live: ChannelEntry[] = [{ channel: localChannel(engine) }];
+  for (const channel of engine.options.channels ?? []) live.push({ channel, broadcast: true });
+  for (const found of notifierEntries(engine)) {
+    if (!found.entry.enabled) continue;
+    const id = found.entry.id;
     live.push({
-      id,
-      send: async (message) => {
-        const err = await runNotifier(engine, id, message, entry.repoId ?? undefined);
-        if (err !== null) throw new Error(err);
+      channel: {
+        id,
+        send: async (message) => {
+          const err = await runNotifier(engine, id, message, found.repoId ?? undefined);
+          if (err !== null) throw new Error(err);
+        },
       },
+      broadcast: scriptBroadcast(engine, found),
     });
   }
-  for (const ch of engine.integrations?.channels() ?? []) live.push(ch);
+  for (const channel of engine.modules?.channels() ?? []) live.push({ channel, broadcast: true });
   return live;
 }
 
@@ -68,7 +72,7 @@ export function rebuildChannels(engine: Engine, session: ChannelConsume): void {
   const abort = session.abort.signal;
   const live = liveChannels(engine);
   engine.channels.replace(live);
-  for (const ch of live) {
+  for (const { channel: ch } of live) {
     if (ch.receive === undefined || session.ids.has(ch.id)) continue;
     session.ids.add(ch.id);
     void consumeChannel(ch, (signal) => routeChannelSignal(engine, ch.id, signal), abort).catch((error: unknown) => {

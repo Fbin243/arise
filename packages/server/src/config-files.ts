@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { type AriseConfig, ConfigSchema } from "@arise/core";
+import { type AriseConfig, normalizeConfig, parseConfigObject } from "@arise/core";
 
 function isPlain(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -14,6 +14,10 @@ export function deepMerge(base: Record<string, unknown>, over: Record<string, un
     out[k] = isPlain(prev) && isPlain(v) ? deepMerge(prev, v) : v;
   }
   return out;
+}
+
+function parseNotes(raw: Record<string, unknown>): { raw: Record<string, unknown>; notes: string[] } {
+  return normalizeConfig(raw);
 }
 
 export function readYamlFile(file: string): Record<string, unknown> {
@@ -30,7 +34,13 @@ export function projectConfigPath(repoPath: string): string {
   return join(repoPath, ".arise", "config.yaml");
 }
 
-export function loadRepoConfig(path: string, home?: string): AriseConfig {
-  const user = home === undefined ? {} : readYamlFile(userConfigPath(home));
-  return ConfigSchema.parse(deepMerge(user, readYamlFile(projectConfigPath(path))));
+export function loadConfigFile(file: string): { config: AriseConfig; notes: string[] } {
+  return parseConfigObject(readYamlFile(file));
+}
+
+export function loadRepoConfig(path: string, home?: string): { config: AriseConfig; notes: string[] } {
+  const user = home === undefined ? { raw: {}, notes: [] } : parseNotes(readYamlFile(userConfigPath(home)));
+  const project = parseNotes(readYamlFile(projectConfigPath(path)));
+  const merged = parseConfigObject(deepMerge(user.raw, project.raw));
+  return { config: merged.config, notes: [...new Set([...user.notes, ...project.notes])] };
 }

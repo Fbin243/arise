@@ -43,7 +43,7 @@ async function fromJson(ctx: Ctx, value: Record<string, unknown>): Promise<Actio
   applyFacts(ctx, recordOf(value["facts"]));
   if (typeof value["repo"] === "string" && value["repo"].trim() !== "") {
     try {
-      await ctx.use(caps.repo).switchTo(value["repo"].trim());
+      await ctx.use(kernel).switchRepo(value["repo"].trim());
     } catch (e) {
       return outcome("fail", `cannot switch repository: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -94,7 +94,7 @@ function timeoutOf(ctx: Ctx): number {
 async function runFile(ctx: Ctx, file: string): Promise<ActionResult> {
   const k = ctx.use(kernel);
   const { quest } = ctx;
-  const cwd = quest.worktree ?? ctx.use(caps.repo).path();
+  const cwd = quest.workdir ?? quest.repoPath ?? process.cwd();
   const out = await ctx.use(caps.scripts).run({
     run: file,
     args: ctx.with.args,
@@ -102,7 +102,14 @@ async function runFile(ctx: Ctx, file: string): Promise<ActionResult> {
     timeoutSec: timeoutOf(ctx),
     cwd,
     input: {
-      quest: { id: quest.id, title: quest.title, prompt: quest.prompt, branch: quest.branch, plan: ctx.facts.get("plan.text") ?? null },
+      quest: {
+        ...k.questFields(),
+        id: quest.id,
+        title: quest.title,
+        prompt: quest.prompt,
+        ref: quest.ref,
+        plan: ctx.facts.get("plan.text") ?? null,
+      },
       step: { id: ctx.step.id },
       dir: cwd,
       facts: ctx.facts.all(),
@@ -125,7 +132,7 @@ export const scriptAction = defineAction({
   id: "script",
   options: ScriptOptionsSchema,
   outputs: ScriptOutputsSchema,
-  requires: [caps.scripts, caps.shell, caps.events, caps.channels, caps.repo, caps.facts, kernel],
+  requires: [caps.scripts, caps.shell, caps.events, caps.channels, caps.facts, kernel],
   async run(ctx) {
     const { shell, run } = ctx.with;
     if (shell !== undefined && shell.trim() !== "") return await runShell(ctx, shell);

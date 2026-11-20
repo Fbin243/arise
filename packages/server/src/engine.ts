@@ -2,11 +2,11 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import {
   ConfigSchema,
-  integrationSettings,
+  moduleSettings,
   CronService,
   type Dispatcher,
   EventBus,
-  IntegrationSet,
+  ModuleSet,
   ActionRegistry,
   ChannelRegistry,
   Lifecycle,
@@ -18,48 +18,55 @@ import {
   loadRegistriesUnchecked,
   applyAgentOverrides,
   DEFAULTS_DIR,
-  validatePipeline,
   validateRegistries,
-  planWorktreeSwitch,
   standardLayers,
   stepFactsOf,
   type AriseConfig,
   type QuestRow,
   type Registries,
-  type WorktreeSwitchPlan,
+  type EnginePorts,
+  RunningLedger,
+  needsRepo,
 } from "@arise/core";
-import type { Ports } from "@arise/sdk/ports";
-import type { Signal } from "@arise/sdk/plugin";
-import type { WorktreeListItem } from "@arise/builtins";
-import { loadRepoConfig, readYamlFile, userConfigPath } from "./config-files.js";
+import type { WorktreeListItem, WorktreeSwitchPlan } from "@arise/builtins";
+import type { Channel, Signal } from "@arise/sdk/plugin";
+import { loadConfigFile, loadRepoConfig, userConfigPath } from "./config-files.js";
 import { createCronExecutor } from "./cron-exec.js";
 import { cronJobs } from "./cron-jobs.js";
 import { backgroundSpecs, findWatcher } from "./watch-defs.js";
 import { createWatchExecutor } from "./watch-exec.js";
 import { questDetail, questView } from "./quest-view.js";
 import { questSteps } from "./quest-steps.js";
-import type { IntegrationHost } from "./integration-host.js";
+import type { ModuleHost } from "./module-host.js";
 import { type ChannelConsume, localChannel, rebuildChannels } from "./engine-channels.js";
-import { repoRuntime } from "./engine-exec.js";
+import { baseRuntime, repoRuntime } from "./engine-exec.js";
+import { defaultRepo } from "./workspace-repo.js";
+import { listWorktrees, switchWorktree } from "./engine-worktrees.js";
+import { type QuestOptions, startQuest } from "./engine-quest.js";
 import { HookState } from "./webhook-state.js";
 
-export interface RepoRuntime {
-  id: string;
-  path: string;
-  name: string;
+export interface QuestRuntime {
+  path: string | null;
   config: AriseConfig;
   pipeline: QuestExecutor;
   dispatcher: Dispatcher;
-  set: IntegrationSet;
+  set: ModuleSet;
   problems: string[];
+}
+
+export interface RepoRuntime extends QuestRuntime {
+  id: string;
+  path: string;
+  name: string;
 }
 
 export interface EngineOptions {
   dbPath: string;
-  ports: Ports;
+  ports: EnginePorts;
+  channels?: Channel[];
   stopFile: string;
   home?: string;
-  integrations?: IntegrationHost;
+  modules?: ModuleHost;
   namer?: (prompt: string) => Promise<string | null>;
   tickMs?: number;
   random?: () => number;
@@ -75,22 +82,26 @@ export class Engine {
   readonly hooks = new HookState();
   readonly notifierResults = new Map<string, { at: number; ok: boolean; detail: string }>();
   baseConfig: AriseConfig;
-  baseSet: IntegrationSet;
+  baseSet: ModuleSet;
   baseRegistries: Registries;
   baseActions: ActionRegistry;
   baseProblems: string[] = [];
+  configNotes: string[] = [];
+  readonly ledger = new RunningLedger();
+  private baseRt: QuestRuntime | undefined;
   readonly channels: ChannelRegistry;
   readonly channelReceive = new Map<string, { at: number; ok: boolean; detail: string }>();
   repoAddedHook: (path: string) => Promise<void> = () => Promise.resolve();
   private channelConsume: ChannelConsume = { abort: new AbortController(), ids: new Set() };
 
   constructor(private readonly o: EngineOptions) {
-    this.store = new Store(o.dbPath, { outputKeys: o.integrations?.outputKeys() ?? [] });
+    this.store = new Store(o.dbPath, { outputKeys: o.modules?.outputKeys() ?? [] });
     this.life = new Lifecycle(this.store);
     this.bus = new EventBus(this.store);
-    this.channels = new ChannelRegistry(o.ports.notifier);
+    this.channels = new ChannelRegistry();
     this.channels.register(localChannel(this));
-    this.baseConfig = this.o.home === undefined ? ConfigSchema.parse({}) : ConfigSchema.parse(readYamlFile(userConfigPath(this.o.home)));
+    for (const channel of o.channels ?? []) this.channels.register(channel, true);
+    this.baseConfig = this.loadBaseConfig();
     this.baseSet = this.setFor(this.baseConfig);
     this.baseActions = new ActionRegistry(this.baseSet, standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers()));
     this.baseRegistries = loadRegistriesUnchecked(standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers())).registries;
@@ -107,13 +118,34 @@ export class Engine {
       active: (i) => findWatcher(this, i.watcherId, i.questId)?.entry.enabled === true,
     });
     this.reloadBase();
+    this.baseRt = baseRuntime(this);
+  }
+
+  private loadBaseConfig(): AriseConfig {
+    if (this.o.home === undefined) return ConfigSchema.parse({});
+    const loaded = loadConfigFile(userConfigPath(this.o.home));
+    this.configNotes = loaded.notes;
+    return loaded.config;
+  }
+
+  get base(): QuestRuntime {
+    if (this.baseRt === undefined) throw new Error("engine is not ready");
+    return this.baseRt;
+  }
+
+  get options(): Pick<EngineOptions, "channels"> {
+    return { ...(this.o.channels === undefined ? {} : { channels: this.o.channels }) };
+  }
+
+  runtimes(): QuestRuntime[] {
+    return [this.base, ...this.repos.values()];
   }
 
   repoAdded(path: string): Promise<void> {
     return this.repoAddedHook(path);
   }
 
-  get ports(): Ports {
+  get ports(): EnginePorts {
     return this.o.ports;
   }
 
@@ -125,8 +157,12 @@ export class Engine {
     return this.o.home ?? null;
   }
 
-  get integrations(): IntegrationHost | undefined {
-    return this.o.integrations;
+  get modules(): ModuleHost | undefined {
+    return this.o.modules;
+  }
+
+  get namer(): EngineOptions["namer"] {
+    return this.o.namer;
   }
 
   get stopFile(): string {
@@ -141,13 +177,13 @@ export class Engine {
     return this.o.random;
   }
 
-  private setFor(config: AriseConfig): IntegrationSet {
-    const host = this.o.integrations;
-    return host === undefined ? new IntegrationSet([]) : host.setFor(integrationSettings(config));
+  private setFor(config: AriseConfig): ModuleSet {
+    const host = this.o.modules;
+    return host === undefined ? new ModuleSet([]) : host.setFor(moduleSettings(config));
   }
 
   reloadBase(): void {
-    this.baseConfig = this.o.home === undefined ? ConfigSchema.parse({}) : ConfigSchema.parse(readYamlFile(userConfigPath(this.o.home)));
+    this.baseConfig = this.loadBaseConfig();
     this.baseSet = this.setFor(this.baseConfig);
     this.baseActions = new ActionRegistry(this.baseSet, standardLayers(this.o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers()));
     const { registries, problems } = loadRegistriesUnchecked(
@@ -155,6 +191,12 @@ export class Engine {
     );
     this.baseRegistries = { ...registries, agents: applyAgentOverrides(registries.agents, this.baseConfig.agents) };
     this.baseProblems = [...problems, ...validateRegistries(this.baseRegistries, this.baseActions.sets())];
+    if (this.baseRt !== undefined) {
+      this.baseRt.config = this.baseConfig;
+      this.baseRt.set = this.baseSet;
+      this.baseRt.problems = this.baseProblems;
+      this.baseRt.pipeline.reload(this.baseConfig, this.baseRegistries, this.baseActions);
+    }
   }
 
   private validateEvent(name: string, payload: Record<string, unknown>): string | null {
@@ -169,8 +211,9 @@ export class Engine {
     return `undeclared event (declare it in an integration or use the custom. prefix)`;
   }
 
-  loadFor(path: string): { config: AriseConfig; registries: Registries; set: IntegrationSet; problems: string[] } {
-    const config = loadRepoConfig(path, this.o.home);
+  loadFor(path: string): { config: AriseConfig; registries: Registries; set: ModuleSet; problems: string[] } {
+    const { config, notes } = loadRepoConfig(path, this.o.home);
+    this.configNotes = [...new Set([...this.configNotes, ...notes])];
     const set = this.setFor(config);
     const kinds = new ActionRegistry(set, standardLayers(this.o.home ?? null, path, DEFAULTS_DIR, set.layers()));
     const loaded = loadRegistriesUnchecked(standardLayers(this.o.home ?? null, path, DEFAULTS_DIR, set.layers()));
@@ -208,7 +251,7 @@ export class Engine {
   }
 
   async reconcileIntegrations(): Promise<void> {
-    await this.o.integrations?.reconcile([this.baseSet, ...[...this.repos.values()].map((r) => r.set)]);
+    await this.o.modules?.reconcile([this.baseSet, ...[...this.repos.values()].map((r) => r.set)]);
     rebuildChannels(this, this.channelConsume);
   }
 
@@ -246,7 +289,7 @@ export class Engine {
     }
   }
 
-  runtimeOf(questId: string): RepoRuntime {
+  runtimeOf(questId: string): QuestRuntime {
     const q = this.store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
     const rt = this.runtimeFor(q);
@@ -254,8 +297,16 @@ export class Engine {
     return rt;
   }
 
-  runtimeFor(q: Pick<QuestRow, "repo_id"> | undefined): RepoRuntime | undefined {
-    return q === undefined || q.repo_id === null ? undefined : this.repos.get(q.repo_id);
+  runtimeFor(q: Pick<QuestRow, "repo_id"> | undefined): QuestRuntime | undefined {
+    if (q === undefined) return undefined;
+    return q.repo_id === null ? this.base : this.repos.get(q.repo_id);
+  }
+
+  repoRuntimeOf(questId: string): RepoRuntime {
+    const q = this.store.quests.must(questId);
+    const rt = q.repo_id === null ? undefined : this.repos.get(q.repo_id);
+    if (rt === undefined) throw new Error(`quest ${questId} has no repository`);
+    return rt;
   }
 
   repoByRef(ref: string): RepoRuntime {
@@ -268,28 +319,15 @@ export class Engine {
     return [...this.repos.values()].find((r) => r.path === path);
   }
 
-  async quest(
-    repoRef: string,
-    prompt: string,
-    opts: { pipeline?: string; facts?: Record<string, unknown>; parent?: string } = {},
-  ): Promise<string> {
-    const rt = this.repoByRef(repoRef);
-    const pipeline = opts.pipeline ?? rt.config.pipeline;
-    if (pipeline === undefined) throw new Error("no pipeline given and no default pipeline configured");
-    const def = rt.pipeline.registries.pipelines.get(pipeline);
-    if (!def?.enabled) throw new Error(`unknown or disabled pipeline ${pipeline}`);
-    const problems = validatePipeline(def.value, rt.pipeline.registries, rt.pipeline.actions.sets());
-    if (problems.length > 0) throw new Error(`pipeline ${pipeline} is invalid:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-    const id = this.life.createQuest(rt.id, prompt, pipeline, {
-      ...(opts.facts === undefined ? {} : { facts: opts.facts }),
-      ...(opts.parent === undefined ? {} : { parent: opts.parent }),
-    });
-    if (this.o.namer) {
-      const slug = await this.o.namer(prompt).catch(() => null);
-      if (slug) this.life.rename(id, slug);
-    }
-    rt.dispatcher.enqueue(id);
-    return id;
+  resolveRepo(repoRef: string | undefined, pipeline: string | undefined): RepoRuntime | undefined {
+    if (repoRef !== undefined && repoRef !== "") return this.repoByRef(repoRef);
+    const name = pipeline ?? this.base.config.pipeline;
+    const def = name === undefined ? undefined : this.base.pipeline.registries.pipelines.get(name);
+    return def?.enabled === true && needsRepo(this.base.pipeline.actions, def.value) ? defaultRepo(this) : undefined;
+  }
+
+  quest(repoRef: string | null, prompt: string, opts: QuestOptions = {}): Promise<string> {
+    return startQuest(this, repoRef, prompt, opts);
   }
 
   async signal(questId: string, signal: Signal): Promise<void> {
@@ -345,44 +383,16 @@ export class Engine {
     this.cron.dropQuest(questId);
     this.watches.stopQuest(questId, "quest stopped");
     this.life.terminate(questId, reason);
-    for (const rt of this.repos.values()) rt.pipeline.interrupt(questId, reason);
+    for (const rt of this.runtimes()) rt.pipeline.interrupt(questId, reason);
+    await this.base.pipeline.dispose(questId);
   }
 
-  private worktreesInUse(q: QuestRow): Map<string, string> {
-    const used = new Map<string, string>();
-    for (const other of this.store.quests.all()) {
-      const inProgress = other.terminated === 0 && other.completed === 0;
-      if (other.id !== q.id && other.repo_id === q.repo_id && inProgress && other.worktree !== null) used.set(other.worktree, other.id);
-    }
-    return used;
+  worktrees(questId: string): Promise<WorktreeListItem[]> {
+    return listWorktrees(this, questId);
   }
 
-  async worktrees(questId: string): Promise<WorktreeListItem[]> {
-    const q = this.store.quests.must(questId);
-    const used = this.worktreesInUse(q);
-    const list = await this.o.ports.workspace.list(this.runtimeOf(questId).path);
-    return list.map((w) => ({ ...w, current: w.dir === q.worktree, usedBy: used.get(w.dir) ?? null }));
-  }
-
-  async switchWorktree(questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
-    const q = this.store.quests.must(questId);
-    const rt = this.runtimeOf(questId);
-    const worktrees = await this.o.ports.workspace.list(rt.path);
-    const dirty = q.worktree === null ? false : await this.o.ports.workspace.isDirty(q.worktree).catch(() => false);
-    const plan = planWorktreeSwitch({
-      quest: q,
-      worktrees,
-      target,
-      baseBranch: rt.config.workspace.baseBranch,
-      usedByOthers: new Set(this.worktreesInUse(q).keys()),
-      dirty,
-      confirm,
-    });
-    if (plan.kind !== "switch") return plan;
-    if (plan.abort && q.session_id) await this.o.ports.runtime.abort(q.session_id).catch(() => undefined);
-    this.life.switchWorktree(questId, plan.dir, plan.branch);
-    if (plan.abort) this.life.needsHuman(questId, "worktree switched");
-    return plan;
+  switchWorktree(questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
+    return switchWorktree(this, questId, target, confirm);
   }
 
   reArise(questId: string, opts: { fromStart?: boolean } = {}): void {
@@ -394,7 +404,7 @@ export class Engine {
   }
 
   startTimers(): void {
-    for (const rt of this.repos.values()) rt.dispatcher.startTimer();
+    for (const rt of this.runtimes()) rt.dispatcher.startTimer();
   }
 
   async steer(questId: string, text: string): Promise<void> {
@@ -412,7 +422,7 @@ export class Engine {
   }
 
   async recover(): Promise<void> {
-    for (const rt of this.repos.values()) await rt.dispatcher.recover();
+    for (const rt of this.runtimes()) await rt.dispatcher.recover();
   }
 
   stepFacts(q: QuestRow): StepFacts {
@@ -437,7 +447,7 @@ export class Engine {
 
   close(): void {
     this.channelConsume.abort.abort();
-    for (const rt of this.repos.values()) rt.dispatcher.stopTimer();
+    for (const rt of this.runtimes()) rt.dispatcher.stopTimer();
     this.watches.stopTimer();
     this.hooks.close();
     this.store.close();

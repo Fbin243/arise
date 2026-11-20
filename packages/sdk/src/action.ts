@@ -29,12 +29,12 @@ export interface FactsApi extends FactsView {
 
 export interface QuestView {
   id: string;
-  repoId: string;
-  repoPath: string;
+  repoId: string | null;
+  repoPath: string | null;
   title: string;
   prompt: string;
-  branch: string | null;
-  worktree: string | null;
+  ref: string | null;
+  workdir: string | null;
   pipeline: string;
   sessionId: string | null;
   stage: string;
@@ -51,7 +51,7 @@ export interface StepInfo {
 
 export interface StepInput {
   prompt: string;
-  commit?: string;
+  checkpoint?: string;
 }
 
 export type StepOutputsView = Record<string, Record<string, unknown>>;

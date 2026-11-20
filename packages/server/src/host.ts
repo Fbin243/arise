@@ -1,11 +1,10 @@
 import { rmSync, writeFileSync } from "node:fs";
-import type { ControlAction, IntegrationLogger, AriseClient as Host, ClientControl as HostControl, SayKind } from "@arise/sdk/plugin";
+import type { ControlAction, ClientLogger, AriseClient as Host, ClientControl as HostControl, SayKind } from "@arise/sdk/plugin";
 import type { ProviderAuthPort as AccountsHost, NotifyEvent } from "@arise/sdk/ports";
 import { formatWorktreeList } from "@arise/builtins";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
-import type { Engine } from "./engine.js";
-import { defaultRepo } from "./workspace-repo.js";
+import type { Engine, RepoRuntime } from "./engine.js";
 
 function money(usd: number): string {
   return `$${usd.toFixed(2)}`;
@@ -25,6 +24,15 @@ export function showQuest(engine: Engine, id: string): string {
   const lines = detail.events.slice(-12).map((e) => `${e.kind}: ${e.detail.replace(/[*`#]/g, "").replace(/\s+/g, " ").trim()}`);
   const head = `[${id.slice(0, 8)}] ${detail.title}\n${detail.status} | ${detail.lane} | ${money(detail.costUsd)}`;
   return [head, ...lines].join("\n");
+}
+
+function targetRepo(engine: Engine, opts: { repo?: string; pipeline?: string }): RepoRuntime | undefined {
+  if (opts.repo === undefined) return engine.resolveRepo(undefined, opts.pipeline);
+  const repos = [...engine.repos.values()];
+  const named = repos.find((r) => r.name === opts.repo || r.path === opts.repo);
+  if (named !== undefined) return named;
+  const known = repos.length === 0 ? "none" : repos.map((r) => r.name).join(", ");
+  throw new Error(`unknown repo: ${opts.repo}. Known: ${known}`);
 }
 
 export function createControl(engine: Engine, stopFile: string, activity: ActivityHub): HostControl {
@@ -70,16 +78,11 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
 
   return {
     async quest(prompt, opts) {
-      const repos = [...engine.repos.values()];
-      const target = opts.repo === undefined ? defaultRepo(engine) : repos.find((r) => r.name === opts.repo || r.path === opts.repo);
-      if (target === undefined) {
-        if (opts.repo === undefined) throw new Error("no repo registered");
-        const known = repos.length === 0 ? "none" : repos.map((r) => r.name).join(", ");
-        throw new Error(`unknown repo: ${opts.repo}. Known: ${known}`);
-      }
-      const id = await engine.quest(target.id, prompt, {
+      const target = targetRepo(engine, opts);
+      const id = await engine.quest(target?.id ?? null, prompt, {
         ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
         ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+        ...(opts.labels === undefined ? {} : { labels: opts.labels }),
         ...(opts.parent === undefined ? {} : { parent: opts.parent }),
       });
       return `quest ${id.slice(0, 8)} accepted`;
@@ -106,10 +109,10 @@ export function createControl(engine: Engine, stopFile: string, activity: Activi
     },
     act,
     say,
-    async worktrees(prefix) {
+    async workdirs(prefix) {
       return formatWorktreeList(await engine.worktrees(resolveQuestId(engine, prefix)));
     },
-    async switchWorktree(prefix, target, confirm) {
+    async switchWorkdir(prefix, target, confirm) {
       const id = resolveQuestId(engine, prefix);
       const plan = await engine.switchWorktree(id, target, confirm);
       switch (plan.kind) {
@@ -169,7 +172,7 @@ export function createHost(opts: {
   activity: ActivityHub;
   stopFile: string;
   locale: string;
-  log: IntegrationLogger;
+  log: ClientLogger;
   notifier: (e: NotifyEvent) => Promise<void>;
   bus: HostBus;
 }): Host {

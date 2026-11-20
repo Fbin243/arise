@@ -24,14 +24,12 @@ export function waitEventNames(options: WaitOptions): string[] {
 async function runReaction(ctx: Ctx, rule: ReactRule, event: BusEvent): Promise<ActionResult> {
   const k = ctx.use(kernel);
   const human = ctx.use(caps.human);
-  const repo = ctx.use(caps.repo);
   if (!(await k.loops.bump(k.loops.maxFixLoops(), "fix loop limit exceeded"))) return outcome("halt");
   if (await human.bail()) return outcome("halt");
   const prompt = renderString(rule.prompt, k.eventVars(event.payload));
-  await ctx.use(caps.agents).run({ agent: rule.agent, prompt });
+  await ctx.use(caps.agents).run({ agent: rule.agent, prompt, checkpoint: rule.checkpoint ?? `quest: ${rule.agent} fix` });
   if (await human.bail()) return outcome("halt");
-  await repo.commit(rule.commit ?? `quest: ${rule.agent} fix`);
-  if (rule.push && !(await repo.rebaseAndPush())) return outcome("halt");
+  if (rule.publish && !(await k.publish())) return outcome("halt");
   return outcome("wait", `${rule.agent} handled ${event.name}`);
 }
 
@@ -83,7 +81,7 @@ export const waitAction = defineAction({
   id: "wait",
   options: WaitOptionsSchema,
   outputs: WaitOutputsSchema,
-  requires: [caps.events, caps.human, caps.agents, caps.repo, kernel],
+  requires: [caps.events, caps.human, caps.agents, kernel],
   async run(ctx) {
     const k = ctx.use(kernel);
     if (k.finished()) return outcome("halt");

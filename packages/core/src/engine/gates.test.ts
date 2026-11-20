@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
-import { makeFakePorts } from "../fakes.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -19,6 +19,7 @@ function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, con
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(config),
     stopFileExists: () => false,
     registries,
@@ -145,14 +146,14 @@ describe("start requests", () => {
   it("keeps only complete entries", () => {
     expect(
       startsOf([
-        { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, dedupeKey: "k" },
+        { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, labels: {}, dedupeKey: "k" },
         { pipeline: "p", repo: "r", prompt: "  " },
         { prompt: "x" },
         "no",
       ]),
     ).toEqual([
-      { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, dedupeKey: "k" },
-      { prompt: "x", facts: {} },
+      { pipeline: "p", repo: "r", prompt: "x", facts: { a: 1 }, labels: {}, dedupeKey: "k" },
+      { prompt: "x", facts: {}, labels: {} },
     ]);
     expect(startsOf(undefined)).toEqual([]);
   });

@@ -4,7 +4,7 @@ import { caps, defineAction, outcome, type ActionDefinition, type Capability } f
 import { parse } from "yaml";
 import { z } from "zod";
 import type { Layer } from "../registry/load.js";
-import { ScriptFieldsSchema } from "../registry/schemas.js";
+import { ScriptFieldsSchema } from "../registry/script-fields.js";
 import { recordOf, resolveRun } from "../script/protocol.js";
 import { jsonSchema } from "./json-schema.js";
 
@@ -37,7 +37,7 @@ export function manifestAction(input: unknown): ActionDefinition {
         args: manifest.args,
         env: manifest.env,
         timeoutSec: manifest.timeoutSec,
-        cwd: ctx.quest.worktree ?? ctx.quest.repoPath,
+        cwd: ctx.quest.workdir ?? ctx.quest.repoPath ?? process.cwd(),
         input: { params: ctx.with, quest: ctx.quest, facts: ctx.facts.all(), steps: ctx.steps },
       });
       if (result.kind === "failed") return outcome("fail", result.detail);

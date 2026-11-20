@@ -4,6 +4,7 @@ import type { NotifyEvent } from "@arise/sdk";
 const ICON: Record<string, string> = {
   needs_human: "🟠",
   cleared: "🟢",
+  "quest.completed": "🟢",
   failed: "🔴",
   info: "⚪",
   question: "🟣",

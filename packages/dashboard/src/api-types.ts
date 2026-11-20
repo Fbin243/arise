@@ -224,7 +224,7 @@ export interface WebhookView {
   warnings: string[];
 }
 
-export interface IntegrationView {
+export interface ModuleView {
   id: string;
   status: string;
   enabled: boolean;

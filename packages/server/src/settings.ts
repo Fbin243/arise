@@ -2,8 +2,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import { ConfigSchema } from "@arise/core";
-import { loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "./config-files.js";
+import { ConfigSchema, normalizeConfig } from "@arise/core";
+import { loadConfigFile, loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "./config-files.js";
 import type { Engine } from "./engine.js";
 import { parseEnv } from "./paths.js";
 import { HttpError, type Target, assertWritable } from "./registry-store.js";
@@ -24,15 +24,16 @@ export function readConfig(engine: Engine, t: Target) {
   const path = configPathOf(t);
   const value = readYamlFile(path);
   const effective =
-    t.repo === undefined ? ConfigSchema.parse(readYamlFile(userConfigPath(t.dir))) : loadRepoConfig(t.repo.path, engine.home ?? undefined);
+    t.repo === undefined ? loadConfigFile(userConfigPath(t.dir)).config : loadRepoConfig(t.repo.path, engine.home ?? undefined).config;
   return { scope: t.scope, repo: t.repo?.id ?? null, path, exists: existsSync(path), value, effective };
 }
 
-const SCHEMA_KEYS = new Set(Object.keys(ConfigSchema.shape));
+const SCHEMA_KEYS = new Set([...Object.keys(ConfigSchema.shape), "integrations", "extensions"]);
 
 export function writeConfig(engine: Engine, t: Target, value: unknown): { path: string; reloadProblems: string[] } {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "value must be an object");
-  const parsed = ConfigSchema.safeParse(value);
+  const normalized = normalizeConfig(value as Record<string, unknown>).raw;
+  const parsed = ConfigSchema.safeParse(normalized);
   if (!parsed.success) {
     throw new HttpError(
       422,
@@ -43,7 +44,7 @@ export function writeConfig(engine: Engine, t: Target, value: unknown): { path: 
   const path = configPathOf(t);
   assertWritable(path);
   const kept = Object.fromEntries(Object.entries(readYamlFile(path)).filter(([k]) => !SCHEMA_KEYS.has(k)));
-  const next = { ...(value as Record<string, unknown>), ...kept };
+  const next = { ...normalized, ...kept };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, Object.keys(next).length === 0 ? "" : stringify(next));
   return { path, reloadProblems: engine.reloadAll() };
@@ -105,16 +106,9 @@ export function updateIntegrationConfig(
 ): void {
   const path = configPathOf(t);
   assertWritable(path);
-  const { extensions, ...doc } = readYamlFile(path);
-  const legacy = recordOf(extensions);
-  const all = recordOf(doc.integrations);
-  const cur = { ...recordOf(legacy[id]), ...recordOf(all[id]) };
-  const { [id]: _moved, ...restLegacy } = legacy;
-  const next = {
-    ...doc,
-    ...(Object.keys(restLegacy).length === 0 ? {} : { extensions: restLegacy }),
-    integrations: { ...all, [id]: update(cur) },
-  };
+  const { raw: doc } = normalizeConfig(readYamlFile(path));
+  const all = recordOf(doc.modules);
+  const next = { ...doc, modules: { ...all, [id]: update(recordOf(all[id])) } };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, stringify(next));
 }

@@ -54,10 +54,11 @@ Array of `QuestView`:
 ```json
 {
   "id": "uuid",
-  "repoId": "uuid",
+  "repoId": "uuid|null",
   "title": "first line of prompt",
-  "branch": "arise/1234abcd",
+  "branch": "arise/1234abcd|null",
   "worktree": "/path/or/null",
+  "labels": { "repo": "my-repo", "team": "support" },
   "slug": "string|null",
   "stage": "step stage or id currently active",
   "activity": "active|idle|waiting_input",
@@ -83,11 +84,11 @@ Array of `QuestView`:
 }
 ```
 
-`pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); step outputs that an integration declares in `outputs` (such as `pr.number`) are stored in `step_outputs` and still appear in `facts` and in templates, while the engine's own state (pause, hint, counters, sessions) is not part of `facts` and the keys `pause`, `hint`, `rerun`, `retry.*`, `resume.*`, `quota.*`, `loops.*`, `wait.*`, `session.*`, `remind.*` and `alert.*` are reserved; `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
+`repoId`, `branch` and `worktree` are `null` for a quest without a repository (`worktree` is then the scratch directory `~/.arise/workspaces/<quest-id>/` when the pipeline has an `agent` step). `labels` are the quest's key/value labels; a quest with a repo always has `repo: <name>`. `pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); step outputs that an integration declares in `outputs` (such as `pr.number`) are stored in `step_outputs` and still appear in `facts` and in templates, while the engine's own state (pause, hint, counters, sessions) is not part of `facts` and the keys `pause`, `hint`, `rerun`, `retry.*`, `resume.*`, `quota.*`, `loops.*`, `wait.*`, `session.*`, `remind.*` and `alert.*` are reserved; `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
 
 ### `POST /api/quests`
 
-Body `{ "repo"?: string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`; the orchestrator reads `intake.mode`: `interactive|autonomous`). `repo` defaults to the workspace repository. `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of the first enabled built-in (`intake`: the orchestrator clarifies the request and starts a child quest on the pipeline and repository it picks, `general` when nothing specific fits); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
+Body `{ "repo"?: string, "prompt": string, "pipeline"?: string, "facts"?: object, "labels"?: { [key]: string } }`. `labels` tag the quest for filtering and for `limits.byLabel`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`; the orchestrator reads `intake.mode`: `interactive|autonomous`). Without `repo`, a pipeline that does not use git (no action with `requires: [repo]`) runs without a repository; a pipeline that needs git (for example `code-quest`) falls back to the workspace repository. `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of the first enabled built-in (`intake`: the orchestrator clarifies the request and starts a child quest on the pipeline and repository it picks, `general` when nothing specific fits); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
 
 ### `GET /api/quests/:id`
 
@@ -190,6 +191,8 @@ Errors: `404` unknown quest, `503` transcript unavailable, `502` upstream failur
 
 ### Worktrees
 
+Only quests that have a repository (the endpoints answer `500` with `quest <id> has no repository` otherwise).
+
 - `GET /api/quests/:id/worktrees` → `[{ "dir", "branch": "string|null", "head", "current": boolean, "usedBy": "questId|null" }]`
 - `POST /api/quests/:id/worktree` body `{ "target": string, "confirm"?: boolean }` → `200 { "ok": true, "worktree", "branch" }`, `409 { "needsConfirm": true, "reasons": string[] }`, `422 { "error" }`.
 
@@ -274,7 +277,7 @@ Body depends on kind; every response includes `problems` (entry problems).
 
 ### `POST /api/pipelines/:id/run`
 
-Body `{ "repo": string, "prompt": string, "facts"?: object }`. Response `{ "id": questId }`.
+Body `{ "repo"?: string, "prompt": string, "facts"?: object, "labels"?: object }`. Response `{ "id": questId }`.
 
 ### Value shapes
 
@@ -286,7 +289,7 @@ bots:
     role,
     model: "provider/model",
     description,
-    access: read-only|worktree-write,
+    access: read-only|worktree-write (deprecated; use permissions.workspace: read|write),
     system,
     aliases: [],
     fallbackModels: [],
@@ -335,7 +338,7 @@ webhooks:
     rateLimitPerMin?,
     enabled,
   }
-notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|cleared|failed|info|question|review], enabled }
+notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|quest.completed|failed|info|question|review] (the legacy `cleared` still matches `quest.completed`), enabled }
 Step:
   {
     id,
@@ -366,7 +369,7 @@ EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field"
 
 - `env`/`headers` values name variables in the daemon environment (`~/.arise/.env`), never secret values.
 - Core step kinds: `agent`, `shell`, `approval`, `wait`, `notify`, `script`. Built-in integrations add namespaced kinds (`github.open-pr`, `code.plan`, ...). The removed `watchers:` key is rejected with a migration message.
-- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|branch`, `title`, `prompt`, `branch`, and in `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
+- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, `{{repo.diff}}` (empty without a repo; `{{diff}}` is a deprecated alias), and for quests with a repo `{{branch}}`, `{{quest.branch}}` and `{{repo.branch}}`. In `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
 
 ## Integrations
 
@@ -374,8 +377,8 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 
 - `GET /api/integrations?repo=` → `{ "items": [IntegrationView] }` with `{ "id", "status": "active|disabled|invalid", "enabled", "description", "problems": string[], "requiredEnv", "missingEnv", "steps", "probes", "events", "webhooks", "config", "rawConfig", "running", "runtimeError", "dir" }`.
 - `GET /api/integrations/:id` → one `IntegrationView`.
-- `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `integrations.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
-- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `integrations.<id>` (keeping `enabled`). The legacy `extensions.<id>` section is still read and is migrated on write.
+- `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `modules.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
+- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `modules.<id>` (keeping `enabled`). The legacy `integrations.<id>` and `extensions.<id>` sections are still read (with a deprecation warning at startup) and are rewritten to `modules.<id>` on write and by `arise migrate-config`.
 
 ## Scripts
 

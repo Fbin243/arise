@@ -14,11 +14,11 @@ test("agent action is write-unsafe unless the agent is read-only", () => {
   expect(agentAction.options.parse({ agent: "planner", prompt: "go" }).agent).toBe("planner");
 });
 
-test("renders input commit once and does not re-render an already resolved with commit", async () => {
-  const commits: string[] = [];
+test("renders the input checkpoint once and does not re-render an already resolved checkpoint", async () => {
+  const checkpoints: (string | undefined)[] = [];
   const rendered: string[] = [];
   const ctx = {
-    with: { agent: "worker", prompt: "go", commit: "see {{title}}" },
+    with: { agent: "worker", prompt: "go", checkpoint: "see {{title}}" },
     config: {},
     quest: {
       id: "q",
@@ -26,8 +26,8 @@ test("renders input commit once and does not re-render an already resolved with 
       repoPath: "/repo",
       title: "do it",
       prompt: "do it",
-      branch: "arise/q",
-      worktree: "/wt",
+      ref: "arise/q",
+      workdir: "/wt",
       pipeline: "p",
       sessionId: null,
       stage: "s",
@@ -35,7 +35,7 @@ test("renders input commit once and does not re-render an already resolved with 
       needsHuman: false,
     },
     step: { id: "b", stage: "b", rules: { fail: false, revise: false, timeout: false } },
-    input: undefined as { prompt: string; commit?: string } | undefined,
+    input: undefined as { prompt: string; checkpoint?: string } | undefined,
     entering: true,
     facts: { get: () => undefined, all: () => ({}) },
     steps: {},
@@ -44,13 +44,9 @@ test("renders input commit once and does not re-render an already resolved with 
       if (cap.id === caps.agents.id)
         return {
           info: () => ({ id: "worker", name: "worker", model: "m", permissions: { workspace: "write" } }),
-          run: async () => ({ text: "done" }),
-        } as I;
-      if (cap.id === caps.repo.id)
-        return {
-          commit: async (message: string) => {
-            commits.push(message);
-            return true;
+          run: async (request: { checkpoint?: string }) => {
+            checkpoints.push(request.checkpoint);
+            return { text: "done" };
           },
         } as I;
       if (cap.id === caps.human.id) return { bail: async () => false } as I;
@@ -65,11 +61,11 @@ test("renders input commit once and does not re-render an already resolved with 
     },
   };
   await agentAction.run(ctx);
-  expect(commits).toEqual(["see {{title}}"]);
+  expect(checkpoints).toEqual(["see {{title}}"]);
   expect(rendered).toEqual([]);
-  commits.length = 0;
-  ctx.input = { prompt: "again", commit: "fix {{title}}" };
+  checkpoints.length = 0;
+  ctx.input = { prompt: "again", checkpoint: "fix {{title}}" };
   await agentAction.run(ctx);
-  expect(commits).toEqual(["fix do it"]);
+  expect(checkpoints).toEqual(["fix do it"]);
   expect(rendered).toEqual(["fix {{title}}"]);
 });

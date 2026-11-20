@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { type RunRecord, type Webhook, expandSecret, nextRuns, parseSchedule, scriptFieldsOf, warnRegistries } from "@arise/core";
 import type { Engine } from "./engine.js";
 import { cronEntries, findCron } from "./cron-jobs.js";
-import type { IntegrationHost } from "./integration-host.js";
+import type { ModuleHost } from "./module-host.js";
 import { HttpError, targetOf } from "./registry-store.js";
 import { jsonBody } from "./routes-registry.js";
 import { updateIntegrationConfig } from "./settings.js";
@@ -10,12 +10,12 @@ import { deliveries, handleHook, resolveWebhook } from "./webhook-router.js";
 
 export interface ExtRouteDeps {
   engine: Engine;
-  integrations: IntegrationHost | undefined;
+  integrations: ModuleHost | undefined;
   publicUrl: () => string | undefined;
   onChange?: (() => void) | undefined;
 }
 
-function hostOf(d: ExtRouteDeps): IntegrationHost {
+function hostOf(d: ExtRouteDeps): ModuleHost {
   if (d.integrations === undefined) throw new HttpError(503, "integrations unavailable");
   return d.integrations;
 }

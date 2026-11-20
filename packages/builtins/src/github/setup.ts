@@ -1,4 +1,5 @@
-import type { AriseClient, ModuleHandle } from "@arise/sdk";
+import type { AriseClient } from "@arise/sdk";
+import type { ServiceHandle } from "../service.js";
 import type { GithubConfig } from "./config.js";
 import type { ClientFactory } from "./types.js";
 
@@ -12,7 +13,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
-export async function setupGithub(host: AriseClient, config: GithubConfig, clientOf: ClientFactory): Promise<ModuleHandle> {
+export async function setupGithub(host: AriseClient, config: GithubConfig, clientOf: ClientFactory): Promise<ServiceHandle> {
   const client = clientOf(host.env);
   const register = async (url: string): Promise<void> => {
     const secret = host.env("ARISE_WEBHOOK_SECRET") ?? "";

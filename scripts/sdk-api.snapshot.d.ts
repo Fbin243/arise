@@ -21,12 +21,12 @@ export interface FactsApi extends FactsView {
 }
 export interface QuestView {
     id: string;
-    repoId: string;
-    repoPath: string;
+    repoId: string | null;
+    repoPath: string | null;
     title: string;
     prompt: string;
-    branch: string | null;
-    worktree: string | null;
+    ref: string | null;
+    workdir: string | null;
     pipeline: string;
     sessionId: string | null;
     stage: string;
@@ -45,7 +45,7 @@ export interface StepInfo {
 }
 export interface StepInput {
     prompt: string;
-    commit?: string;
+    checkpoint?: string;
 }
 export type StepOutputsView = Record<string, Record<string, unknown>>;
 export interface StepContext<O = unknown, C = unknown> {
@@ -121,6 +121,7 @@ export interface AgentRunRequest {
     agent: string;
     prompt: string;
     session?: string;
+    checkpoint?: string;
     skills?: string[];
     tools?: string[];
     mcps?: string[];
@@ -163,15 +164,16 @@ export interface ScriptsCap {
     run(call: ScriptCall): Promise<ScriptOutput>;
 }
 export interface RepoCap {
+    available(): boolean;
     dir(): string;
     path(): string;
-    baseBranch(): string;
-    commit(message: string): Promise<boolean>;
+    base(): string;
+    save(message: string): Promise<boolean>;
     diff(): Promise<string>;
-    rebaseAndPush(): Promise<boolean>;
+    update(): Promise<boolean>;
+    publish(): Promise<boolean>;
     headSha(): Promise<string>;
-    commitsAhead(): Promise<number>;
-    switchTo(path: string): Promise<void>;
+    ahead(): Promise<number>;
 }
 export interface ShellCap {
     run(commands: ShellCommand[]): Promise<ShellResult>;
@@ -196,6 +198,7 @@ export interface PipelineStart {
     prompt: string;
     repo?: string;
     facts?: Record<string, unknown>;
+    labels?: Record<string, string>;
     parent?: string;
 }
 export declare const caps: {
@@ -223,6 +226,7 @@ export interface QuestOptions {
     repo?: string;
     pipeline?: string;
     facts?: Record<string, unknown>;
+    labels?: Record<string, string>;
     parent?: string;
 }
 export interface ClientControl {
@@ -233,15 +237,15 @@ export interface ClientControl {
     repos(): Promise<string>;
     act(action: ControlAction, prefix: string): Promise<string>;
     say(kind: SayKind, prefix: string, text: string): Promise<string>;
-    worktrees(prefix: string): Promise<string>;
-    switchWorktree(prefix: string, target: string, confirm: boolean): Promise<{
+    workdirs(prefix: string): Promise<string>;
+    switchWorkdir(prefix: string, target: string, confirm: boolean): Promise<{
         text: string;
         needsConfirm: boolean;
     }>;
     stopAll(): Promise<string>;
     resume(): Promise<string>;
 }
-export interface IntegrationLogger {
+export interface ClientLogger {
     info(message: string): void;
     warn(message: string): void;
 }
@@ -272,7 +276,7 @@ export interface EmitOptions {
 export interface AriseClient extends ClientControl {
     locale: string;
     providers: ProviderAuthPort;
-    log: IntegrationLogger;
+    log: ClientLogger;
     env(name: string): string | undefined;
     timeline(questId: string): string;
     onQuestChange(listener: (questIds: string[]) => void): () => void;
@@ -375,7 +379,7 @@ export * from "./protocol.js";
 import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
 import type { StatusHint } from "./caps.js";
-import type { AriseClient, ClientRepo } from "./client.js";
+import type { ClientRepo } from "./client.js";
 import type { Channel } from "./extensions.js";
 import type { Ports } from "./port-types.js";
 export declare const API_VERSION = 2;
@@ -436,10 +440,6 @@ export interface WebhookParserSpec<S extends z.ZodTypeAny> {
     }, ctx: WebhookParseContext<z.infer<S>>): Promise<WebhookParse>;
 }
 export declare function defineWebhookParser<S extends z.ZodTypeAny = z.ZodUnknown>(spec: WebhookParserSpec<S>): WebhookParser;
-export interface ModuleHandle {
-    stop(): Promise<void>;
-    channels?: readonly Channel[];
-}
 export interface Module {
     id: string;
     apiVersion: number;
@@ -452,7 +452,6 @@ export interface Module {
     events?: Record<string, z.ZodTypeAny>;
     webhooks?: Record<string, WebhookParser>;
     channels?: readonly Channel[];
-    setup?(client: AriseClient, config: unknown): Promise<ModuleHandle>;
 }
 // ---- plugin.d.ts ----
 export { z } from "zod";
@@ -465,11 +464,6 @@ export * from "./questions.js";
 export * from "./signals.js";
 export { defineChannel, defineGuardrail, defineWatcher, defineRuntime, GuardrailDecisionSchema, type Guardrail, type GuardrailPoint, type GuardrailInput, type GuardrailDecision, type Channel, type Watcher, type RuntimeDefinition, } from "./extensions.js";
 // ---- port-types.d.ts ----
-export interface ChangedFile {
-    path: string;
-    additions: number;
-    deletions: number;
-}
 export interface BoundSkill {
     id: string;
     description: string;
@@ -575,30 +569,6 @@ export interface TranscriptSession {
 export interface TranscriptPort {
     transcript(questId: string, knownSessionIds: string[]): Promise<TranscriptSession[]>;
 }
-export interface WorktreeEntry {
-    dir: string;
-    branch: string | null;
-    head: string;
-}
-export interface WorkspacePort {
-    create(repoPath: string, branch: string, base: string): Promise<string>;
-    list(repoPath: string): Promise<WorktreeEntry[]>;
-    isDirty(dir: string): Promise<boolean>;
-    commitAll(dir: string, message: string): Promise<boolean>;
-    diffStat(dir: string, base: string): Promise<ChangedFile[]>;
-    diffText(dir: string, base: string): Promise<string>;
-    rebase(dir: string, base: string): Promise<{
-        ok: boolean;
-        conflict: boolean;
-    }>;
-    push(dir: string, branch: string): Promise<void>;
-    headSha(dir: string): Promise<string>;
-    commitsAhead(dir: string, base: string): Promise<number>;
-    remove(dir: string): Promise<{
-        removed: boolean;
-        reason?: string;
-    }>;
-}
 export interface ShellCommand {
     name: string;
     run: string;
@@ -624,9 +594,6 @@ export interface NotifyEvent {
     text: string;
     actions?: string[];
 }
-export interface NotifierPort {
-    notify(e: NotifyEvent): Promise<void>;
-}
 export interface ScriptRunArgs {
     path: string;
     args: string[];
@@ -650,9 +617,7 @@ export interface ScriptPort {
 export interface Ports {
     script: ScriptPort;
     runtime: RuntimePort;
-    workspace: WorkspacePort;
     shell: ShellPort;
-    notifier: NotifierPort;
 }
 // ---- ports.d.ts ----
 export * from "./port-types.js";

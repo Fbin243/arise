@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { parseConfig } from "../config.js";
 import { Lifecycle } from "../lifecycle.js";
 import { Store } from "../store/index.js";
@@ -11,7 +12,7 @@ test("exposes quest fields, step outputs and event vars to templates", async () 
   const life = new Lifecycle(store);
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
   store.outputs.setAll(questId, "plan", 1, { url: "https://x.test", count: 7 });
-  const d = { store, config: parseConfig("") } as EngineDeps;
+  const d = { store, config: parseConfig(""), ports: makeFakePorts().ports } as EngineDeps;
   expect(questVars(d, questId)["quest.title"]).toBe("do it");
   expect(questVars(d, questId)["steps.plan.outputs.url"]).toBe("https://x.test");
   expect(questVars(d, questId)["steps.plan.outputs.count"]).toBe("7");

@@ -1,6 +1,6 @@
 import { parseConfig } from "../config.js";
 import { Dispatcher } from "../dispatcher.js";
-import { makeFakePorts } from "../fakes.js";
+import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
@@ -43,6 +43,7 @@ export function setup(s: Setup) {
     store,
     life,
     ports: fake.ports,
+    channelSet: fake.channels,
     config: parseConfig(s.config ?? ""),
     stopFileExists: () => false,
     registries,

@@ -1,56 +1,41 @@
-import { type PipelineStart, type SignalResult, type StepInput, type StepSignal, outcome } from "@arise/sdk/plugin";
+import { type StepInput, type StepSignal, outcome } from "@arise/sdk/plugin";
 import { ActionRegistry } from "./actions/registry.js";
 import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
 import type { EngineDeps, PollRegistry } from "./engine/deps.js";
-import { ancestorsOf, dependentsOf } from "./engine/graph.js";
+import { dependentsOf } from "./engine/graph.js";
 import { bail, block } from "./engine/human.js";
-import { parallelSafe, runAction, signalAction } from "./engine/run-action.js";
-import { type Inputs, type Settling, decide, settle } from "./engine/settle.js";
+import { runAction, signalAction } from "./engine/run-action.js";
+import { type Inputs, settle } from "./engine/settle.js";
+import type { QuestExecutorDeps } from "./engine/executor-deps.js";
+import { type SignalOutcome, applySignal } from "./engine/signal-flow.js";
+import {
+  assumeAncestors,
+  beginSteps,
+  settleBatch,
+  isStopped,
+  readySteps,
+  resetSteps,
+  statesOf,
+  untriggered,
+  waitExpired,
+  waitingSteps,
+} from "./engine/step-batch.js";
 import { StepRuns } from "./engine/step-runs.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
-import { haltsExecution, isSettled, allSettled } from "./fsm/quest.js";
-import type { StepResult, StepState } from "./fsm/types.js";
+import { allSettled } from "./fsm/quest.js";
+import type { StepResult } from "./fsm/types.js";
 import { type ContinueOpts, type ContinuePlan, planContinue } from "./recovery/continue.js";
 import { GuardSet, guardedRun } from "./recovery/guard.js";
-import { parsePause } from "./recovery/policy.js";
 import { toStepError } from "./recovery/classify.js";
-import type { Lifecycle } from "./lifecycle.js";
-import type { Ports } from "@arise/sdk/ports";
 import { ChannelRegistry } from "./engine/channels.js";
+import { disposeWorkdir, startWorkdir } from "./engine/workspace-setup.js";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
-import type { Store } from "./store/index.js";
-
-export interface QuestExecutorDeps {
-  store: Store;
-  life: Lifecycle;
-  ports: Ports;
-  config: AriseConfig;
-  stopFileExists: () => boolean;
-  registries?: Registries;
-  actions?: ActionRegistry;
-  bus?: EventBus;
-  polls?: PollRegistry;
-  env?: (name: string) => string | undefined;
-  home?: string | null;
-  random?: () => number;
-  watchdogTickMs?: number;
-  useRepo?: (path: string) => Promise<string>;
-  startPipeline?: (request: PipelineStart) => Promise<string>;
-  triggerCron?: (id: string) => void;
-  channelSet?: ChannelRegistry;
-}
 
 const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };
-
-export interface SignalOutcome {
-  ok: boolean;
-  error?: string;
-  rerun: boolean;
-}
 
 export class QuestExecutor {
   private d: EngineDeps;
@@ -73,7 +58,7 @@ export class QuestExecutor {
       env: env ?? ((name) => process.env[name]),
       home: home ?? null,
       random: random ?? Math.random,
-      channelSet: channelSet ?? new ChannelRegistry(deps.ports.notifier),
+      channelSet: channelSet ?? new ChannelRegistry(),
     };
   }
 
@@ -101,31 +86,20 @@ export class QuestExecutor {
     return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels };
   }
 
-  private states(questId: string): Map<string, StepState> {
-    return this.d.life.machine.states(questId);
-  }
-
-  private reset(questId: string, ids: string[], cause: "guidance" | "rewind"): void {
-    for (const id of ids) this.d.life.machine.step(questId, id, { type: "reset", cause });
-  }
-
-  private assumeAncestors(questId: string, def: PipelineDef, id: string): void {
-    const states = this.states(questId);
-    for (const a of ancestorsOf(def, id)) {
-      if (!isSettled(states.get(a) ?? "pending")) this.d.life.machine.step(questId, a, { type: "assume" });
-    }
-  }
-
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {
-    const { store, life, ports, config } = this.d;
+    const { life } = this.d;
     try {
-      const q = store.quests.must(questId);
       const def = this.definition(questId);
       const first = required(def.steps[0], "step");
       if (mode === "fresh") life.setStage(questId, first.stage ?? first.id);
-      const repo = store.repos.must(q.repo_id);
-      const dir = q.worktree ?? (await ports.workspace.create(repo.path, required(q.branch, "branch"), config.workspace.baseBranch));
-      if (q.worktree === null) life.setWorkspace(questId, dir);
+      const workdir = startWorkdir(this.d, questId, def);
+      if (workdir.kind === "repo") {
+        const opened = await workdir.opened;
+        life.setWorkspace(questId, opened.dir, { ref: opened.ref });
+      } else if (workdir.kind === "scratch") {
+        await this.d.ports.workdir.ensure(workdir.dir);
+        life.setWorkspace(questId, workdir.dir);
+      }
       life.machine.setRerun(questId, false);
       if (mode === "fresh") {
         life.machine.restart(
@@ -136,7 +110,7 @@ export class QuestExecutor {
         return;
       }
       await this.loop(questId, def, planContinue(this.d, questId, def, opts));
-      if (!this.stopped(questId) && this.waitingSteps(questId, def).length > 0) await this.advance(questId);
+      if (!isStopped(this.d, questId) && waitingSteps(this.d, questId, def).length > 0) await this.advance(questId);
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
     }
@@ -158,8 +132,8 @@ export class QuestExecutor {
       const def = this.definition(questId);
       const start = def.steps.find((s) => s.resume);
       if (!start) throw new ConfigError(`pipeline ${def.id} has no resume step`);
-      this.assumeAncestors(questId, def, start.id);
-      this.reset(questId, dependentsOf(def, start.id), "guidance");
+      assumeAncestors(this.d, questId, def, start.id);
+      resetSteps(this.d, questId, dependentsOf(def, start.id), "guidance");
       await this.loop(questId, def, { ...emptyPlan(), inputs: new Map([[start.id, { prompt: `User guidance: ${text}` }]]) });
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
@@ -188,11 +162,11 @@ export class QuestExecutor {
     if (!q || q.completed || q.terminated || q.needs_human || store.stepState.pause(questId) !== undefined) return;
     try {
       const def = this.definition(questId);
-      const waiting = this.waitingSteps(questId, def);
+      const waiting = waitingSteps(this.d, questId, def);
       if (!waiting.length) return;
       const inputs: Inputs = new Map();
       for (const step of waiting) {
-        const result = this.waitExpired(questId, step)
+        const result = waitExpired(this.d, questId, step)
           ? outcome("timeout", `waited longer than ${String(step.maxWaitMin)} min`)
           : await this.exec(questId, def, { step, input: undefined, entering: false });
         if (!(await settle({ d: this.d, questId, def, step, inputs }, result))) return;
@@ -201,13 +175,6 @@ export class QuestExecutor {
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
     }
-  }
-
-  private waitExpired(questId: string, step: Step): boolean {
-    if (step.maxWaitMin === undefined) return false;
-    const row = this.d.store.steps.list(questId).find((r) => r.step_id === step.id);
-    const since = row?.entered_at ?? row?.updated_at ?? Date.now();
-    return Date.now() - since >= step.maxWaitMin * 60_000;
   }
 
   private async exec(questId: string, def: PipelineDef, call: StepCall): Promise<StepResult> {
@@ -226,18 +193,13 @@ export class QuestExecutor {
     }
   }
 
-  private waitingSteps(questId: string, def: PipelineDef): Step[] {
-    const states = this.states(questId);
-    return def.steps.filter((s) => s.uses !== "approval" && states.get(s.id) === "waiting");
-  }
-
   hasWaiting(questId: string): boolean {
-    return this.waitingSteps(questId, this.definition(questId)).length > 0;
+    return waitingSteps(this.d, questId, this.definition(questId)).length > 0;
   }
 
   async signal(questId: string, signal: StepSignal): Promise<SignalOutcome> {
     const def = this.definition(questId);
-    const states = this.states(questId);
+    const states = statesOf(this.d, questId);
     let error: string | undefined;
     for (const step of def.steps) {
       const state = states.get(step.id);
@@ -248,78 +210,30 @@ export class QuestExecutor {
         error = res.error ?? error;
         continue;
       }
-      return this.applySignal(questId, def, step, res);
+      return applySignal(this.d, { questId, def, step }, res, (plan) => this.loop(questId, def, plan));
     }
     return { ok: false, error: error ?? "nothing is waiting for that", rerun: false };
-  }
-
-  private async applySignal(questId: string, def: PipelineDef, step: Step, res: SignalResult): Promise<SignalOutcome> {
-    const { store, life } = this.d;
-    const { machine } = life;
-    if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
-    if (res.rerun) {
-      machine.step(questId, step.id, { type: "decided", verdict: "rerun", detail: res.detail ?? "" });
-      return { ok: true, rerun: true };
-    }
-    const inputs: Inputs = new Map();
-    const scope: Settling = { d: this.d, questId, def, step, inputs };
-    if (res.status === "revise") {
-      if (await decide(scope, "revise", res.detail ?? "")) await this.loop(questId, def, { ...emptyPlan(), inputs });
-      return { ok: true, rerun: false };
-    }
-    if (res.status === "fail") {
-      await decide(scope, "fail", res.detail ?? "rejected");
-      return { ok: true, rerun: false };
-    }
-    if (res.status === "success") {
-      await decide(scope, "success", res.detail ?? "approved");
-      if (res.event !== undefined) life.event(questId, res.event.kind, res.event.detail);
-      await this.loop(questId, def, emptyPlan());
-    }
-    return { ok: true, rerun: false };
-  }
-
-  private stopped(questId: string): boolean {
-    const q = this.d.store.quests.must(questId);
-    return haltsExecution({
-      steps: [],
-      completed: Boolean(q.completed),
-      terminated: Boolean(q.terminated),
-      needsHuman: Boolean(q.needs_human),
-      pause: parsePause(this.d.store.stepState.pause(questId))?.reason,
-    });
-  }
-
-  private ready(questId: string, def: PipelineDef): Step[] {
-    const states = this.states(questId);
-    const state = (id: string): StepState => states.get(id) ?? "pending";
-    const ready = def.steps.filter(
-      (s) => state(s.id) === "ready" || (state(s.id) === "pending" && s.needs.every((n) => isSettled(state(n)))),
-    );
-    const safe = ready.filter((s) => parallelSafe(this.d, s));
-    if (safe.length > 1) return safe;
-    return ready.slice(0, 1);
   }
 
   private async loop(questId: string, def: PipelineDef, plan: ContinuePlan): Promise<void> {
     const { machine } = this.d.life;
     const { inputs, force, resumed } = plan;
     for (let first = true; ; first = false) {
-      if (this.stopped(questId)) return;
+      if (isStopped(this.d, questId)) return;
       if (!first && (await bail(this.d, questId))) return;
-      const batch = this.ready(questId, def);
+      const batch = readySteps(this.d, questId, def);
       const lead = batch[0];
       if (!lead) {
-        this.finishIfDone(questId, def);
+        await this.finishIfDone(questId, def);
         return;
       }
-      const skipped = this.untriggered(questId, def, batch, plan);
+      const skipped = untriggered(this.d, { questId, def }, batch, plan);
       if (skipped.length > 0) {
         for (const step of skipped) machine.step(questId, step.id, { type: "skip", reason: "nothing to redo" });
         continue;
       }
       this.d.life.setStage(questId, lead.stage ?? lead.id);
-      this.begin(questId, batch);
+      beginSteps(this.d, questId, batch);
       const outs = await Promise.all(
         batch.map((step) => {
           const input = inputs.get(step.id);
@@ -329,43 +243,19 @@ export class QuestExecutor {
           return this.exec(questId, def, { step, input, entering });
         }),
       );
-      if (!(await this.settleBatch(questId, def, { batch, outs }, inputs))) return;
+      if (!(await settleBatch(this.d, { questId, def }, { batch, outs }, inputs))) return;
     }
   }
 
-  private begin(questId: string, batch: Step[]): void {
-    const { machine } = this.d.life;
-    for (const step of batch) {
-      if (machine.state(questId, step.id) === "pending") machine.step(questId, step.id, { type: "ready" });
-      machine.step(questId, step.id, { type: "start" });
-    }
+  private async finishIfDone(questId: string, def: PipelineDef): Promise<void> {
+    const states = statesOf(this.d, questId);
+    if (!allSettled(def.steps.map((s) => states.get(s.id) ?? "pending"))) return;
+    this.d.life.complete(questId);
+    await disposeWorkdir(this.d, questId);
   }
 
-  private async settleBatch(
-    questId: string,
-    def: PipelineDef,
-    done: { batch: Step[]; outs: StepResult[] },
-    inputs: Inputs,
-  ): Promise<boolean> {
-    let go = true;
-    for (const [i, step] of done.batch.entries()) {
-      const result = required(done.outs[i], "outcome");
-      if (go) go = await settle({ d: this.d, questId, def, step, inputs }, result);
-      else this.reset(questId, [step.id], "rewind");
-    }
-    return go;
-  }
-
-  private untriggered(questId: string, def: PipelineDef, batch: Step[], plan: ContinuePlan): Step[] {
-    const states = this.states(questId);
-    const byId = new Map(def.steps.map((x) => [x.id, x]));
-    const ran = (id: string): boolean => byId.get(id)?.onlyOnLoop === true && states.get(id) === "succeeded";
-    return batch.filter((x) => x.onlyOnLoop && !plan.inputs.has(x.id) && !plan.force.has(x.id) && !x.needs.some(ran));
-  }
-
-  private finishIfDone(questId: string, def: PipelineDef): void {
-    const states = this.states(questId);
-    if (allSettled(def.steps.map((s) => states.get(s.id) ?? "pending"))) this.d.life.complete(questId);
+  dispose(questId: string): Promise<void> {
+    return disposeWorkdir(this.d, questId);
   }
 }
 

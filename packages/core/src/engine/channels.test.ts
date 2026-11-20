@@ -1,14 +1,9 @@
 import { expect, test } from "bun:test";
-import { ChannelRegistry, consumeChannel, notifierChannel } from "./channels.js";
+import { ChannelRegistry, consumeChannel } from "./channels.js";
 
-test("routes send by channel id and falls back to the notifier adapter", async () => {
+test("routes send by channel id and rejects unknown ids", async () => {
   const sent: string[] = [];
-  const fallback: string[] = [];
-  const registry = new ChannelRegistry({
-    notify: async (e) => {
-      fallback.push(e.deliver?.join(",") ?? e.text);
-    },
-  });
+  const registry = new ChannelRegistry();
   registry.register({
     id: "team",
     send: async (message) => {
@@ -16,15 +11,28 @@ test("routes send by channel id and falls back to the notifier adapter", async (
     },
   });
   await registry.send("team", { questId: "q", kind: "info", text: "hi" });
-  await registry.send("missing", { questId: "q", kind: "info", text: "x" });
+  await expect(registry.send("missing", { questId: "q", kind: "info", text: "x" })).rejects.toThrow("unknown channel missing");
   expect(sent).toEqual(["hi"]);
-  expect(fallback).toEqual(["missing"]);
   await registry.deliver(["team"], { questId: "q", kind: "info", text: "again" });
   expect(sent).toEqual(["hi", "again"]);
 });
 
+test("broadcasts to opted-in channels only and survives a failing channel", async () => {
+  const sent: string[] = [];
+  const registry = new ChannelRegistry();
+  registry.register({ id: "direct", send: async () => void sent.push("direct") });
+  registry.register({ id: "all", send: async () => void sent.push("all") }, true);
+  registry.register({ id: "broken", send: () => Promise.reject(new Error("down")) }, true);
+  registry.register({ id: "errors", send: async () => void sent.push("errors") }, (message) => message.kind === "failed");
+  await registry.deliver([], { questId: "q", kind: "info", text: "x" });
+  expect(sent).toEqual(["all"]);
+  await registry.deliver([], { questId: "q", kind: "failed", text: "x" });
+  expect(sent).toEqual(["all", "all", "errors"]);
+  expect(registry.list().map((c) => c.id)).toEqual(["direct", "all", "broken", "errors"]);
+});
+
 test("consumes receive signals from a channel", async () => {
-  const channel = notifierChannel("log", { notify: async () => undefined });
+  const channel = { id: "log", send: async () => undefined };
   const received: string[] = [];
   const live = {
     id: "inbox",
@@ -58,9 +66,10 @@ test("replace drops stale ids and keeps the same registry", async () => {
         sent.push(message.text);
       },
     },
+    { channel: { id: "entry", send: async () => undefined }, broadcast: true },
   ]);
   expect(registry.get("old")).toBeUndefined();
-  expect(registry.ids()).toEqual(["team"]);
+  expect(registry.ids()).toEqual(["team", "entry"]);
   await registry.send("team", { questId: "q", kind: "info", text: "hi" });
   expect(sent).toEqual(["hi"]);
 });

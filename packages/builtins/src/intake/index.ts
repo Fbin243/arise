@@ -1,4 +1,5 @@
-import { API_VERSION, type AriseClient, type BusEvent, type Module, type ModuleHandle, z } from "@arise/sdk";
+import { API_VERSION, type AriseClient, type BusEvent, type Module, z } from "@arise/sdk";
+import type { BuiltinService, ServiceHandle } from "../service.js";
 import { DISPATCH_EVENT, routeAction } from "./route-action.js";
 
 function str(v: unknown): string {
@@ -32,7 +33,7 @@ export async function dispatchQuest(host: DispatchHost, event: BusEvent): Promis
   }
 }
 
-function setupIntake(host: AriseClient): Promise<ModuleHandle> {
+function setupIntake(host: AriseClient): Promise<ServiceHandle> {
   const off = host.onEvent(DISPATCH_EVENT, (event) => {
     dispatchQuest(host, event).catch((e: unknown) => host.log.warn(`intake dispatch: ${message(e)}`));
   });
@@ -60,5 +61,6 @@ export const intake: Module = {
       })
       .passthrough(),
   },
-  setup: (host) => setupIntake(host),
 };
+
+export const intakeService: BuiltinService = (host) => setupIntake(host);

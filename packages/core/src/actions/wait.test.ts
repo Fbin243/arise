@@ -7,7 +7,7 @@ test("wait collects event names from until, failOn and react", () => {
     waitEventNames({
       until: { event: "custom.done", match: {} },
       failOn: { event: "custom.fail", match: {} },
-      react: [{ event: "quest.steer", match: {}, agent: "worker", prompt: "x", push: false }],
+      react: [{ event: "quest.steer", match: {}, agent: "worker", prompt: "x", publish: false }],
     }),
   ).toEqual(["custom.done", "custom.fail", "quest.steer"]);
 });

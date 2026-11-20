@@ -1,6 +1,6 @@
 import type { ActionDefinition } from "@arise/sdk/plugin";
 import { ConfigError } from "../fsm/errors.js";
-import { IntegrationSet, type KindSets } from "../integrations/set.js";
+import { ModuleSet, type KindSets } from "../modules/set.js";
 import { agentAction } from "./agent.js";
 import { approvalAction } from "./approval.js";
 import { notifyAction } from "./notify.js";
@@ -40,7 +40,7 @@ export class ActionRegistry {
   private readonly core = new Map(CORE_ACTIONS.map((a) => [a.id, a]));
 
   constructor(
-    readonly set: IntegrationSet = new IntegrationSet([]),
+    readonly set: ModuleSet = new ModuleSet([]),
     layers: Layer[] = [],
   ) {
     for (const action of loadActionManifests(layers)) this.register(action);
