@@ -126,7 +126,7 @@ export class ModuleHost {
       requiredEnv: required,
       missingEnv: required.filter((k) => (this.env(k) ?? "") === ""),
       steps: (def?.actions ?? []).map((action) => action.id),
-      probes: Object.keys(def?.probes ?? {}),
+      probes: (def?.watchers ?? []).map((w) => w.id),
       events: Object.keys(def?.events ?? {}),
       webhooks: Object.keys(def?.webhooks ?? {}),
       config: ext.config ?? null,

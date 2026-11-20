@@ -1,57 +1,15 @@
 import { describe, expect, it } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { createScriptRunner } from "@arise/adapters";
-import { makeFakePorts, warnRegistries } from "@arise/core";
-import type { AgentRunArgs, NotifyEvent } from "@arise/sdk/ports";
+import { join } from "node:path";
+import { warnRegistries } from "@arise/core";
+import type { NotifyEvent } from "@arise/sdk/ports";
 import { hmacSha256 } from "@arise/sdk/protocol";
+import { BUN, pump, rowsOf, setup } from "./automation-support.js";
 import { deliver } from "./deliver.js";
-import { Engine } from "./engine.js";
+import type { Engine } from "./engine.js";
 import { findCron } from "./cron-jobs.js";
 import { handleHook } from "./webhook-router.js";
-
-const BUN = "#!/usr/bin/env bun\nconst req = JSON.parse(await Bun.stdin.text());\n";
-
-function setup(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), "arise-auto-"));
-  const home = join(dir, "home");
-  const repo = join(dir, "proj");
-  mkdirSync(repo, { recursive: true });
-  const defaults: Record<string, string> = { "bots/worker.yaml": "id: worker\nmodel: test/default\naccess: read-only\n" };
-  for (const [rel, text] of Object.entries({ ...defaults, ...files })) {
-    const path = join(home, rel);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-    if (rel.startsWith("scripts/")) chmodSync(path, 0o755);
-  }
-  const fake = makeFakePorts({ fallback: { worker: "agent says hi" } });
-  const agents: AgentRunArgs[] = [];
-  const ports = {
-    ...fake.ports,
-    script: createScriptRunner(),
-  };
-  const runAgent = fake.agent.runAgent.bind(fake.agent);
-  fake.agent.runAgent = (a: AgentRunArgs) => {
-    agents.push(a);
-    return runAgent(a);
-  };
-  const engine = new Engine({
-    dbPath: ":memory:",
-    ports,
-    stopFile: join(dir, "STOP"),
-    home,
-    runtimeRegistry: fake.runtimeRegistry,
-  });
-  engine.registerRepo(repo);
-  return { engine, home, dir, agents, fake };
-}
-
-const rowsOf = (engine: Engine, id: string) =>
-  engine.store.webhookDeliveries
-    .list(id, 1000)
-    .reverse()
-    .map((r) => ({ status: r.status, detail: r.detail }));
 
 describe("cron script jobs", () => {
   const files = {
@@ -68,7 +26,9 @@ describe("cron script jobs", () => {
   const runJob = async (engine: Engine, id: string) => {
     const job = findCron(engine, id);
     if (job === undefined) throw new Error(`no job ${id}`);
-    return engine.cron.trigger(job, "manual").done;
+    const { done } = engine.cron.trigger(job, "manual");
+    await pump(engine);
+    return done;
   };
 
   it("persists state between runs, emits events on the bus and delivers locally", async () => {
@@ -266,112 +226,5 @@ describe("webhook signatures", () => {
     expect(rowsOf(engine, "h")).toEqual([{ status: "ok", detail: "events 1, actions 1" }]);
     await handleHook(engine, "h", {}, "{}");
     expect((await handleHook(engine, "h", {}, "{}")).status).toBe(429);
-  });
-});
-
-describe("webhook transform, deliver and agent actions", () => {
-  const T = `${BUN}`;
-  const files = {
-    "scripts/replace.ts": `${T}console.log(JSON.stringify({ title: req.payload.t.toUpperCase(), hdr: req.headers["x-h"], proto: req.protocol, kind: req.kind, raw: req.raw.length }));\n`,
-    "scripts/structured.ts": `${T}console.log(JSON.stringify({ payload: { n: 1 }, events: [{ name: "custom.from-transform", payload: { id: req.webhook.id }, key: "k" }], notify: "heads up" }));\n`,
-    "scripts/ignore.sh": "#!/bin/sh\ncat >/dev/null\necho '[SILENT]'\n",
-    "scripts/fail.sh": "#!/bin/sh\nexit 3\n",
-    "scripts/echo-file.sh": '#!/bin/sh\ncat >> "$SINK"\n',
-  };
-
-  it("replaces the payload with the script's JSON object", async () => {
-    const { engine } = setup({
-      ...files,
-      "webhooks/t.yaml":
-        "transform: replace.ts\nactions:\n  - { emit: custom.t, payloadMap: { title: payload.title, hdr: payload.hdr, proto: payload.proto, kind: payload.kind } }\n",
-    });
-    const r = await handleHook(engine, "t", { "x-h": "hv" }, '{"t":"abc"}', { wait: true });
-    expect(r).toMatchObject({ outcome: "ok", events: 1 });
-    expect(engine.store.events.bus(["custom.t"], 0).map((e) => e.payload)).toEqual([
-      { title: "ABC", hdr: "hv", proto: 1, kind: "webhook" },
-    ]);
-  });
-
-  it("emits transform events and delivers its notification", async () => {
-    const { engine, home } = setup({
-      ...files,
-      "webhooks/t.yaml": "transform: structured.ts\ndeliver: [local]\nactions: []\n",
-    });
-    const r = await handleHook(engine, "t", {}, "{}", { wait: true });
-    expect(r.events).toBe(1);
-    expect(engine.store.events.bus(["custom.from-transform"], 0).map((e) => e.payload)).toEqual([{ id: "t" }]);
-    const out = join(home, "hooks", "output", "t");
-    expect(readFileSync(join(out, readdirSync(out)[0] ?? ""), "utf8")).toContain("heads up");
-  });
-
-  it("ignores the delivery when the script is silent, empty or fails", async () => {
-    for (const script of ["ignore.sh", "fail.sh"]) {
-      const { engine } = setup({ ...files, "webhooks/t.yaml": `transform: ${script}\nactions:\n  - { emit: custom.never }\n` });
-      const r = await handleHook(engine, "t", {}, "{}", { wait: true });
-      expect(r.outcome).toBe("ignored");
-      expect(engine.store.events.bus(["custom.never"], 0)).toEqual([]);
-      expect(rowsOf(engine, "t")[0]?.status).toBe("ignored");
-    }
-  });
-
-  it("deliverOnly renders the prompt template to the targets and never calls an agent", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "arise-sink-"));
-    const sink = join(dir, "s.log");
-    const { engine, agents } = setup({
-      ...files,
-      "notifiers/sink.yaml": `run: echo-file.sh\nenv: { SINK: '${sink}' }\n`,
-      "webhooks/d.yaml":
-        "prompt: 'Alert {name}: {detail.msg} ({{repo}})'\ndeliverOnly: true\ndeliver: [sink, local]\nactions:\n  - { agent: worker }\n",
-    });
-    const r = await handleHook(engine, "d", {}, '{"name":"disk","detail":{"msg":"full"}}', { wait: true });
-    expect(r).toMatchObject({ outcome: "ok", actions: 0 });
-    expect(JSON.parse(readFileSync(sink, "utf8")).event.text).toBe("Alert disk: full ({{repo}})");
-    expect(agents).toEqual([]);
-  });
-
-  it("accepts the snake_case deliver_only alias", async () => {
-    const { engine } = setup({ "webhooks/d.yaml": "prompt: hi\ndeliver_only: true\ndeliver: [local]\n" });
-    expect(engine.baseRegistries.webhooks.get("d")?.value.deliverOnly).toBe(true);
-  });
-
-  it("runs an agent action with the templated prompt, pinned model and delivers the answer", async () => {
-    const { engine, agents, home } = setup({
-      "webhooks/a.yaml": "prompt: 'Review {title} by {user.name}'\nactions:\n  - { agent: worker, model: test/pinned }\ndeliver: [local]\n",
-    });
-    const r = await handleHook(engine, "a", {}, '{"title":"Fix","user":{"name":"ann"}}', { wait: true });
-    expect(r.outcome).toBe("ok");
-    expect(agents[0]).toMatchObject({ agent: "worker", model: "test/pinned", prompt: "Review Fix by ann" });
-    expect(readdirSync(join(home, "hooks", "output", "a"))).toHaveLength(1);
-  });
-
-  it("coalesces a burst into one run per key within the window", async () => {
-    const { engine } = setup({
-      "webhooks/c.yaml":
-        "coalesce: { key: '{pr}', windowSec: 0.15, maxWaitSec: 1 }\nactions:\n  - { emit: custom.burst, payloadMap: { pr: payload.pr, n: payload.coalesced } }\n",
-    });
-    const send = (pr: string) => handleHook(engine, "c", {}, JSON.stringify({ pr }));
-    expect((await send("1")).outcome).toBe("coalesced");
-    await send("1");
-    await send("1");
-    await send("2");
-    await engine.hooks.idle();
-    const payloads = engine.store.events.bus(["custom.burst"], 0).map((e) => e.payload.pr);
-    expect(payloads.sort()).toEqual(["1", "2"]);
-    const statuses = rowsOf(engine, "c").map((r) => r.status);
-    expect(statuses.filter((s) => s === "coalesced")).toHaveLength(4);
-    expect(statuses.filter((s) => s === "ok")).toHaveLength(2);
-  });
-
-  it("flushes at maxWaitSec even when deliveries keep arriving", async () => {
-    const { engine } = setup({
-      "webhooks/c.yaml": "coalesce: { key: k, windowSec: 0.2, maxWaitSec: 0.3 }\nactions:\n  - { emit: custom.burst }\n",
-    });
-    for (let i = 0; i < 4; i++) {
-      await handleHook(engine, "c", {}, "{}");
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    await engine.hooks.idle();
-    expect(engine.store.events.bus(["custom.burst"], 0).length).toBeGreaterThanOrEqual(1);
-    expect(rowsOf(engine, "c").filter((r) => r.status === "ok").length).toBeGreaterThanOrEqual(2);
   });
 });

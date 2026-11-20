@@ -340,7 +340,7 @@ Order of processing:
 3. **Events** (`events`): the delivery is kept when the event header (`X-GitHub-Event`, `X-GitLab-Event`, or `eventHeader`, default `x-event-type`) or the payload's `object_kind`, `event_name` or `event_type` matches, ignoring case.
 4. **Idempotency**: the delivery id header (`deliveryHeader`; defaults `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`) is remembered; repeats answer `200 duplicate`.
 5. **Filter** (`filter`): dot-path equality on the payload (`payload.`, `headers.` and `repo` prefixes are optional for payload paths).
-6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows).
+6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows). For a route with `then:` the grouping is done by the Trigger engine (`dedupeKey` = `coalesce.key`, `debounce` = `windowSec`, `maxWait` = `maxWaitSec`): the later deliveries replace the payload of one durable job and push its due time, so the burst survives a restart; a delivery arriving while that job runs opens the next group.
 7. **Transform** (below).
 8. **`deliverOnly`**: render `prompt` and send it to `deliver`; no actions, no agent, no LLM.
 9. **Actions**, in order, each with its own `filter`:
@@ -499,6 +499,16 @@ It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cro
 User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` and `integrations.<id>` sections of `config.yaml` are still read as `modules.<id>`. Replace
 
 - a custom step with a `kind: script` step,
-- a probe used by a cron job with a `kind: script` cron job (`action: probe` is removed) and a probe used by `wait.poll` with a script step that returns `wait`,
+- a probe used by a cron job with a watcher (`watchers/<id>.yaml` or `defineWatcher`) and a wait step that uses `until: { event }` plus optional `watch: { uses, with }`,
 - a webhook provider with `signature:` plus a `transform` script,
 - a notifier with a `notifiers/<id>.yaml`.
+
+## Durable jobs and Trigger failures
+
+Cron, watch, trigger, event-match and retry work is stored as rows in `jobs` and claimed with a lease. Every claim gets its own random token, so two workers (or a restarted daemon) never share an owner, and a stale worker cannot complete, retry or fail a job that was reclaimed. A long handler renews its lease. A job that fails more than eight times, has a kind nobody handles, or was interrupted that often stays in `jobs` with `failed = 1` and `last_error`, and the bus gets `arise.job.failed { job, kind, dedupeKey, attempts, error }`. A recurring cron or watch job that enqueues its own next run while it executes keeps that successor.
+
+A cron run is one durable event: `cron.<id>` is stored with the `cron_runs` row in one transaction (payload `job`, `key`, `trigger`, `runId`, `date`, `time`). The shared outbox routes it to the hidden `cron:<id>` trigger, to every `triggers/*.yaml` that listens to `cron.<id>` and to wait subscriptions; the `trigger.run` job of the hidden trigger runs the action with the cron variables and settles the `cron_runs` row (`success`, `fail`, `skipped`). A daemon killed before the event is dispatched replays it on start.
+
+`triggers/<id>.yaml` files are compiled with the ones implied by webhooks, cron jobs and watchers. `filter:` is a script that receives `{ event, trigger, payload }` and answers `[SILENT]` or `{ "ignore": true }` to drop the event, a JSON object (or `{ "payload": {...} }`) to replace its payload, and exits non-zero to fail the run (the job is retried with backoff). It runs for every event source, including `hook.<id>`.
+
+A webhook with `then:` (and not `deliverOnly`) is stored first and processed by jobs: the delivery becomes `hook.<id>` (payload `payload`, `headers`, `raw`, `repo`, `delivery`) and answers `202` at once. The `webhook:<id>` stage trigger carries `coalesce` (`dedupeKey`, `debounce`, `maxWait`) and `rateLimitPerMin`; it runs the `transform` once, then the parser, emits the transform's `events`, delivers its `notify`, and stores `hook.<id>.ready` with the transformed payload. Each `then:` is its own trigger on `hook.<id>.ready` with its `filter` (dot paths on the payload, `headers.` and `repo`). A transform that exits non-zero fails the stage: the delivery is recorded as `error`, the job is retried with backoff, and nothing is silently ignored; `[SILENT]` or `ignore: true` records `ignored`. Webhooks without `then:` (parser or transform only) and `deliverOnly` routes keep the inline path: they have no action to chain, their events are stored one by one, and `coalesce` for them is the in-memory window described above.

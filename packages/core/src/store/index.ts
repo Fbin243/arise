@@ -16,13 +16,18 @@ import { StepStateRepo } from "./step-state.js";
 import { StepsRepo } from "./steps.js";
 import { TransitionsRepo } from "./transitions.js";
 import { withTx } from "./uow.js";
+import { JobsRepo } from "./jobs.js";
+import type { StorePort } from "./port.js";
+import { SemaphoresRepo } from "./semaphores.js";
+import { SubscriptionsRepo } from "./subscriptions.js";
+import { TriggersRepo } from "./triggers.js";
 import { WatchRepo } from "./watches.js";
 
 export interface StoreOptions {
   outputKeys?: readonly string[];
 }
 
-export class Store {
+export class Store implements StorePort {
   private readonly db: Db;
   readonly repos: ReposRepo;
   readonly quests: QuestsRepo;
@@ -41,6 +46,12 @@ export class Store {
   readonly changes: ChangesRepo;
   readonly cron: CronRepo;
   readonly watches: WatchRepo;
+  readonly jobs: JobsRepo;
+  readonly subscriptions: SubscriptionsRepo;
+  readonly triggers: TriggersRepo;
+  readonly semaphores: SemaphoresRepo;
+  afterTx: (() => void) | undefined;
+  private applying = false;
 
   constructor(file = ":memory:", options: StoreOptions = {}) {
     this.db = openDb(file);
@@ -61,14 +72,30 @@ export class Store {
     this.changes = new ChangesRepo(this.db);
     this.cron = new CronRepo(this.db);
     this.watches = new WatchRepo(this.db);
+    this.jobs = new JobsRepo(this.db);
+    this.subscriptions = new SubscriptionsRepo(this.db);
+    this.triggers = new TriggersRepo(this.db);
+    this.semaphores = new SemaphoresRepo(this.db);
   }
 
   id(): string {
     return randomUUID();
   }
 
+  inTransaction(): boolean {
+    return this.db.raw.inTransaction;
+  }
+
   withTx<T>(fn: () => T): T {
-    return withTx(this.db, fn);
+    if (this.db.raw.inTransaction || this.applying) return fn();
+    const result = withTx(this.db, fn);
+    this.applying = true;
+    try {
+      this.afterTx?.();
+    } finally {
+      this.applying = false;
+    }
+    return result;
   }
 
   integrity(): string | undefined {

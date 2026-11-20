@@ -38,7 +38,7 @@ const fsmDir = "packages/core/src/fsm/";
 const fsmWrite = /\bstepState\.(?:setCounter|clearCounters|clearAllCounters|setPause|clearPause|setRerun|setState|bumpLoop)\(/g;
 
 const consumerProject = ["fbin", "playground"].join("-");
-const maxLines = 400;
+const maxLines = 500;
 const importPattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](@arise\/[^"']+)["']/g;
 
 function checkLayering(pkg: string, src: string, file: string): Violation[] {

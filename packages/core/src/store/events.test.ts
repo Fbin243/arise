@@ -14,3 +14,15 @@ test("dedupes keyed events, refreshing their time, and filters by name and age",
   store.events.remove("custom.a", "k");
   expect(store.events.bus(["custom.a"], 0)).toEqual([]);
 });
+
+test("outbox lists unpublished events after a cursor and marks them published", () => {
+  const store = new Store();
+  const first = store.events.add({ name: "custom.a", payload: { n: 1 }, source: "t" });
+  store.events.add({ name: "custom.a", payload: { n: 2 }, source: "t" });
+  expect(store.events.unpublished()).toHaveLength(2);
+  const cursor = store.events.maxRowid() - 1;
+  expect(store.events.after("custom.a", cursor)).toHaveLength(1);
+  store.events.markPublished(first?.id ?? "", 9);
+  expect(store.events.unpublished()).toHaveLength(1);
+  expect(store.events.get(first?.id ?? "")?.name).toBe("custom.a");
+});

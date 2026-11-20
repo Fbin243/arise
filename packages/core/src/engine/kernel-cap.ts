@@ -1,28 +1,32 @@
 import { defineCapability } from "@arise/sdk/plugin";
 import { bumpLoop, maxFixLoops } from "./human.js";
-import { runProbe } from "./probes.js";
+import { runWatcher } from "./watchers.js";
 import { questFields, questVars, eventVars, renderTemplate } from "./quest-vars.js";
 import { repoCap, switchRepo } from "./repo-cap.js";
 import type { StepScope } from "./step-scope.js";
 import type { Vars } from "./template.js";
+import type { EventRef } from "../registry/schemas.js";
+import { recordOf } from "../script/protocol.js";
 
-export interface PollRequest {
+export interface WatchRequest {
   every: string;
-  probe?: string;
+  watcher?: string;
   with: Record<string, unknown>;
 }
 
 export interface KernelCap {
-  polls: {
-    ensure(request: PollRequest): void;
+  watches: {
+    ensure(request: WatchRequest): void;
     drop(): void;
-    probe(id: string, options: Record<string, unknown>): Promise<void>;
+    run(id: string, options: Record<string, unknown>): Promise<void>;
   };
   waiting: {
     since(): number | undefined;
     setSince(at: number): void;
     handled(): string[];
     setHandled(ids: string[]): void;
+    subscribe(refs: EventRef[]): void;
+    unsubscribe(): void;
   };
   loops: { bump(max: number, exhausted: string): Promise<boolean>; maxFixLoops(): number };
   finished(): boolean;
@@ -42,13 +46,23 @@ export function kernelCap(s: StepScope): KernelCap {
   const stepId = s.step.id;
   const { stepState } = d.store;
   return {
-    polls: {
-      ensure: (request) => d.polls.ensure({ questId, stepId, ...request }),
-      drop: () => d.polls.drop(questId, stepId),
-      probe: async (id, options) => {
+    watches: {
+      ensure: (request) =>
+        d.watches.ensure({
+          questId,
+          stepId,
+          every: request.every,
+          with: request.with,
+          ...(request.watcher === undefined ? {} : { watcher: request.watcher }),
+        }),
+      drop: () => {
+        d.watches.drop(questId, stepId);
+        d.store.subscriptions.dropStep(questId, stepId);
+      },
+      run: async (id, options) => {
         const repoId = d.store.quests.must(questId).repo_id;
         const repoPath = repoId === null ? undefined : d.store.repos.must(repoId).path;
-        await runProbe(d, id, options, { questId, ...(repoPath === undefined ? {} : { repoPath }), source: `wait:${questId}:${stepId}` });
+        await runWatcher(d, id, options, { questId, ...(repoPath === undefined ? {} : { repoPath }), source: `wait:${questId}:${stepId}` });
       },
     },
     waiting: {
@@ -56,6 +70,13 @@ export function kernelCap(s: StepScope): KernelCap {
       setSince: (at) => stepState.setWaitingSince(questId, stepId, at),
       handled: () => stepState.handled(questId, stepId),
       setHandled: (ids) => stepState.setHandled(questId, stepId, ids),
+      subscribe: (refs) => {
+        const cursor = d.store.events.maxRowid();
+        for (const item of subscriptionsOf(refs)) {
+          d.store.subscriptions.add({ questId, stepId, eventName: item.eventName, matchExpr: item.matchExpr, cursor });
+        }
+      },
+      unsubscribe: () => d.store.subscriptions.dropStep(questId, stepId),
     },
     loops: { bump: (max, exhausted) => bumpLoop(d, questId, { max, exhausted }), maxFixLoops: () => maxFixLoops(d, questId) },
     finished: () => {
@@ -73,4 +94,22 @@ export function kernelCap(s: StepScope): KernelCap {
       d.triggerCron(id);
     },
   };
+}
+
+function matchOf(ref: EventRef): Record<string, unknown> {
+  if (ref.if !== undefined && typeof ref.if !== "string") return recordOf(ref.if);
+  return recordOf(ref.match);
+}
+
+function subscriptionsOf(refs: EventRef[]): Array<{ eventName: string; matchExpr: Record<string, unknown> }> {
+  const grouped = new Map<string, Record<string, unknown>>();
+  for (const ref of refs) {
+    const match = matchOf(ref);
+    if (!grouped.has(ref.event)) {
+      grouped.set(ref.event, match);
+      continue;
+    }
+    if (JSON.stringify(grouped.get(ref.event)) !== JSON.stringify(match)) grouped.set(ref.event, {});
+  }
+  return [...grouped].map(([eventName, matchExpr]) => ({ eventName, matchExpr }));
 }

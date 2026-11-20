@@ -29,7 +29,6 @@ test("refuses collisions, invalid YAML, removed watchers and writes into source"
   expect(() => migrateConfig(collision, true)).toThrow("overwrite");
   expect(readFileSync(join(collision, "agents/a.yaml"), "utf8")).toBe("model: b");
   expect(() => migrateConfig(tree({ "bots/a.yaml": "[]" }), true)).toThrow("mapping");
-  expect(() => migrateConfig(tree({ "watchers/a.yaml": "run: a.py" }), true)).toThrow("watchers/");
   expect(() => migrateConfig(process.cwd(), true)).toThrow("source tree");
 });
 

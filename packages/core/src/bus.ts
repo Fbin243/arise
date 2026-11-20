@@ -12,6 +12,7 @@ export class EventBus {
   private readonly listeners = new Map<string, Set<EventListener>>();
   validate: EventValidator = () => null;
   listenerErrors = 0;
+  afterEmit: ((event: BusEvent) => void) | undefined;
 
   constructor(private readonly store: Store) {}
 
@@ -24,14 +25,7 @@ export class EventBus {
       source: opts.source ?? "core",
       ...(opts.key === undefined ? {} : { key: opts.key }),
     });
-    if (event === undefined) return undefined;
-    for (const fn of [...(this.listeners.get(name) ?? []), ...(this.listeners.get("*") ?? [])]) {
-      try {
-        fn(event);
-      } catch {
-        this.listenerErrors++;
-      }
-    }
+    if (event !== undefined && !this.store.inTransaction()) this.afterEmit?.(event);
     return event;
   }
 
@@ -40,5 +34,18 @@ export class EventBus {
     set.add(fn);
     this.listeners.set(name, set);
     return () => set.delete(fn);
+  }
+
+  publish(event: BusEvent): Error[] {
+    const errors: Error[] = [];
+    for (const fn of [...(this.listeners.get(event.name) ?? []), ...(this.listeners.get("*") ?? [])]) {
+      try {
+        fn(event);
+      } catch (e) {
+        this.listenerErrors++;
+        errors.push(e instanceof Error ? e : new Error(String(e)));
+      }
+    }
+    return errors;
   }
 }

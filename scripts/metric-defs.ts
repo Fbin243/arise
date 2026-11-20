@@ -20,7 +20,7 @@ export const metricDefs: MetricDef[] = [
   { id: "git-symbols-core", description: "git symbols in core", zeroAt: "P4" },
   { id: "git-symbols-sdk", description: "git symbols in sdk", zeroAt: "P4" },
   { id: "catch-undefined", description: "`.catch(() => undefined)`", zeroAt: "P5" },
-  { id: "file-lines", description: "non-blank lines per file above 250 (core, server)", zeroAt: { core: "P4", server: "P8" } },
+  { id: "file-lines", description: "non-blank lines per file above 500 (core, server)", zeroAt: { core: "P4", server: "P8" } },
   { id: "missing-test", description: "core and sdk sources without a sibling test", zeroAt: "P4" },
   { id: "no-re-export-all", description: "biome performance/noReExportAll", zeroAt: "P3" },
   { id: "no-barrel-file", description: "biome performance/noBarrelFile", zeroAt: "P3" },

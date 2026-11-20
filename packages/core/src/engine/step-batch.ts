@@ -67,6 +67,16 @@ export function waitingSteps(d: EngineDeps, questId: string, def: PipelineDef): 
   return def.steps.filter((s) => s.uses !== "approval" && states.get(s.id) === "waiting");
 }
 
+export function wokenSteps(d: EngineDeps, questId: string, def: PipelineDef): Set<string> {
+  const out = new Set<string>();
+  for (const step of def.steps) {
+    if (d.life.machine.state(questId, step.id) !== "ready") continue;
+    if (d.store.stepState.waitingSince(questId, step.id) === undefined) continue;
+    out.add(step.id);
+  }
+  return out;
+}
+
 export function waitExpired(d: EngineDeps, questId: string, step: Step): boolean {
   if (step.maxWaitMin === undefined) return false;
   const row = d.store.steps.list(questId).find((r) => r.step_id === step.id);

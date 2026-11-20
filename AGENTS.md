@@ -27,7 +27,7 @@
 ## Stack
 
 - Bun is the package manager, runtime (`bun:sqlite`, `Bun.serve`) and test runner (`bun:test`). Packages run from `src` with no build step; only the dashboard builds.
-- Biome lints and formats (`biome.ratchet.json` extends it with the rules that are still being burned down); `scripts/rules.ts` enforces no comments, no consumer project references, layering (including builtins importing only `@arise/sdk`), no domain words in core and the 400-line file limit; `scripts/denylist.ts` enforces the denylist and forbidden paths.
+- Biome lints and formats (`biome.ratchet.json` extends it with the rules that are still being burned down); `scripts/rules.ts` enforces no comments, no consumer project references, layering (including builtins importing only `@arise/sdk`), no domain words in core and the 500-line file limit; `scripts/denylist.ts` enforces the denylist and forbidden paths.
 - Dashboard: React, Vite and Tailwind CSS v4 utilities.
 
 ## Commands

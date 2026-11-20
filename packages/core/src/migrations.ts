@@ -1,6 +1,8 @@
 import { BASELINE, cdcTrigger } from "./store/migrations/baseline.js";
 import { moveControlFacts } from "./store/migrations/m16-control-facts.js";
 import { moveOutputFacts } from "./store/migrations/m17-output-facts.js";
+import { DURABLE_SQL } from "./store/migrations/m18-durable.js";
+import { JOBS_NEXT_SQL } from "./store/migrations/m19-jobs-next.js";
 import type { Migration } from "./store/migrations/types.js";
 
 const QUEST_COLUMNS =
@@ -85,4 +87,7 @@ UPDATE quest_events SET kind = 'workdir_switched' WHERE kind = 'worktree_switche
 INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   SELECT q.id, 'repo', r.name FROM quests q JOIN repos r ON r.id = q.repo_id;
 `,
+  DURABLE_SQL,
+  JOBS_NEXT_SQL,
+  "ALTER TABLE triggers ADD COLUMN max_wait_ms INTEGER;",
 ];

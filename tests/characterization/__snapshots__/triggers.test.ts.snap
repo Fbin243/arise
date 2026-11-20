@@ -3,6 +3,7 @@
 exports[`characterization: triggers starts a quest from a cron job when its schedule fires 1`] = `
 {
   "log": [
+    "bus cron.nightly new {"job":"nightly","key":"nightly","trigger":"scheduled","runId":"<id2>","date":"<date>","time":"<iso>","repo":"","title":"nightly <date>"}",
     "timeline queued: nightly run",
     "timeline stage: build",
     "step build pending",
@@ -18,6 +19,7 @@ exports[`characterization: triggers starts a quest from a cron job when its sche
     "notify info: done",
     "step tell success | done",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
     "cron run scheduled success: quest <id1:short> started on proj",
   ],
   "quests": [
@@ -66,6 +68,7 @@ exports[`characterization: triggers starts a quest from a watch run and starts a
     "notify info: done",
     "step tell success | done",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
     "script tickets.sh exit=0",
     "bus custom.ticket key=t7 deduped {"id":7}",
     "timeline queued: triage ticket 7",
@@ -84,6 +87,7 @@ exports[`characterization: triggers starts a quest from a watch run and starts a
     "notify info: done",
     "step tell success | done",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id2>"}",
     "watch run success: events 1 / quest <id1:short> started on proj",
     "watch run success: events 0 / quest <id2:short> started on proj",
   ],

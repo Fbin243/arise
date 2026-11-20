@@ -20,7 +20,7 @@ export const ALLOWED_EVENTS: Record<StepState, readonly EventType[]> = {
   failed: ADMIN,
   retry_wait: ["timer", ...ADMIN],
   paused: ["resume", ...ADMIN],
-  waiting: ["outcome", "failure", "timeout", "suspend", "decided", ...ADMIN],
+  waiting: ["outcome", "failure", "timeout", "suspend", "decided", "matched", ...ADMIN],
   needs_human: ["decided", ...ADMIN],
   skipped: ADMIN,
   cancelled: ADMIN,
@@ -103,6 +103,7 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
       { type: "counter", kind: "retry", value: n },
       { type: "project", status: "pending", detail: clip(`retry ${tag} in ${seconds(delayMs)}: ${message}`) },
       { type: "setPause", pause },
+      { type: "schedule", kind: "quest.timer", runAt: pause.until ?? ctx.now + delayMs },
       {
         type: "timeline",
         kind: "retry",
@@ -133,6 +134,7 @@ function quota(message: string, ctx: TransitionCtx): Next {
       { type: "counter", kind: "quota", value: n },
       { type: "project", status: "pending", detail: clip(`paused (quota): ${message}`) },
       { type: "setPause", pause },
+      ...(until === null ? [] : [{ type: "schedule", kind: "quest.timer", runAt: until } satisfies Effect]),
       { type: "pauseClock" },
       { type: "timeline", kind: "paused", detail: `${ctx.stepId}: quota, credit or auth error; paused ${when}: ${message.slice(0, 300)}` },
       {
@@ -214,6 +216,7 @@ function next(state: StepState, event: StepEvent, ctx: TransitionCtx): Next {
       return { state: "paused", effects: [{ type: "dropPoll" }, { type: "project", status: "pending", detail: clip(event.detail) }] };
     case "timer":
     case "resume":
+    case "matched":
       return { state: "ready", effects: [{ type: "project", status: "pending", detail: null }] };
     case "decided":
       return decidedOf(event, ctx);

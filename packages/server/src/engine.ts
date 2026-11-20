@@ -28,6 +28,10 @@ import {
   type RuntimeRegistry,
   RunningLedger,
   needsRepo,
+  type Entry,
+  type JobWorker,
+  type Outbox,
+  type TriggerEngine,
 } from "@arise/core";
 import type { EngineOptions } from "./engine-options.js";
 export type { EngineOptions } from "./engine-options.js";
@@ -35,10 +39,8 @@ import type { WorktreeListItem, WorktreeSwitchPlan } from "@arise/builtins";
 import type { Signal } from "@arise/sdk/plugin";
 import { ignoreFailure } from "@arise/sdk/ports";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "./config-files.js";
-import { createCronExecutor } from "./cron-exec.js";
-import { cronJobs } from "./cron-jobs.js";
-import { backgroundSpecs, findWatcher } from "./watch-defs.js";
-import { createWatchExecutor } from "./watch-exec.js";
+import { cronOptions, watchOptions } from "./engine-schedule.js";
+import { backgroundSpecs } from "./watch-defs.js";
 import { questDetail, questView } from "./quest-view.js";
 import { questSteps } from "./quest-steps.js";
 import type { ModuleHost } from "./module-host.js";
@@ -48,6 +50,11 @@ import { defaultRepo } from "./workspace-repo.js";
 import { listWorktrees, switchWorktree } from "./engine-worktrees.js";
 import { type QuestOptions, startQuest } from "./engine-quest.js";
 import { HookState } from "./webhook-state.js";
+import { armScheduled, bindEngineJobs, createJobs, reloadTriggers, startJobLoop, stopJobLoop } from "./engine-jobs.js";
+
+function overlay<T>(into: Map<string, Entry<T>>, from: Map<string, Entry<T>>, prefix: string): void {
+  for (const [id, e] of from) if (e.source === "project") into.set(`${prefix}:${id}`, e);
+}
 
 export interface QuestRuntime {
   path: string | null;
@@ -80,13 +87,16 @@ export class Engine {
   baseProblems: string[] = [];
   configNotes: string[] = [];
   readonly ledger = new RunningLedger();
+  readonly worker: JobWorker;
+  readonly outbox: Outbox;
+  readonly triggers: TriggerEngine;
   private baseRt: QuestRuntime | undefined;
   readonly channels: ChannelRegistry;
   readonly channelReceive = new Map<string, { at: number; ok: boolean; detail: string }>();
   repoAddedHook: (path: string) => Promise<void> = () => Promise.resolve();
   private channelConsume: ChannelConsume = { abort: new AbortController(), ids: new Set() };
 
-  constructor(private readonly o: EngineOptions) {
+  constructor(readonly o: EngineOptions) {
     this.store = new Store(o.dbPath, { outputKeys: o.modules?.outputKeys() ?? [] });
     this.life = new Lifecycle(this.store);
     this.bus = new EventBus(this.store);
@@ -98,24 +108,20 @@ export class Engine {
     this.baseActions = new ActionRegistry(this.baseSet, standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers()));
     this.baseRegistries = loadRegistriesUnchecked(standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers())).registries;
     this.bus.validate = (name, payload) => this.validateEvent(name, payload);
-    this.bus.on("*", () => {
-      void this.advanceWaiting();
-    });
-    this.cron = new CronService(this.store, {
-      list: () => cronJobs(this),
-      execute: createCronExecutor(this),
-    });
-    this.watches = new WatchService(this.store, {
-      execute: createWatchExecutor(this),
-      active: (i) => findWatcher(this, i.watcherId, i.questId)?.entry.enabled === true,
-    });
+    const jobs = createJobs(this.store, this.bus);
+    this.worker = jobs.worker;
+    this.outbox = jobs.outbox;
+    this.triggers = jobs.triggers;
+    bindEngineJobs(this);
+    this.cron = new CronService(this.store, cronOptions(this));
+    this.watches = new WatchService(this.store, watchOptions(this));
     this.reloadBase();
     this.baseRt = baseRuntime(this);
   }
 
   private loadBaseConfig(): AriseConfig {
-    if (this.o.home === undefined) return ConfigSchema.parse({});
-    const loaded = loadConfigFile(userConfigPath(this.o.home));
+    const loaded =
+      this.o.home === undefined ? { config: ConfigSchema.parse({}), notes: [] as string[] } : loadConfigFile(userConfigPath(this.o.home));
     this.configNotes = loaded.notes;
     return loaded.config;
   }
@@ -123,10 +129,6 @@ export class Engine {
   get base(): QuestRuntime {
     if (this.baseRt === undefined) throw new Error("engine is not ready");
     return this.baseRt;
-  }
-
-  get options(): Pick<EngineOptions, "channels"> {
-    return { ...(this.o.channels === undefined ? {} : { channels: this.o.channels }) };
   }
 
   runtimes(): QuestRuntime[] {
@@ -187,6 +189,7 @@ export class Engine {
     );
     this.baseRegistries = { ...registries, agents: applyAgentOverrides(registries.agents, this.baseConfig.agents) };
     this.baseProblems = [...problems, ...validateRegistries(this.baseRegistries, this.baseActions.sets())];
+    reloadTriggers(this.store, this.baseRegistries);
     if (this.baseRt !== undefined) {
       this.baseRt.config = this.baseConfig;
       this.baseRt.set = this.baseSet;
@@ -196,7 +199,7 @@ export class Engine {
   }
 
   private validateEvent(name: string, payload: Record<string, unknown>): string | null {
-    if (name.startsWith("quest.") || name.startsWith("custom.") || name.startsWith("arise.")) return null;
+    if (/^(?:quest|custom|arise|hook|cron|watch)\./.test(name)) return null;
     const sets = [this.baseSet, ...[...this.repos.values()].map((r) => r.set)];
     for (const set of sets) {
       const entry = set.event(name);
@@ -240,10 +243,29 @@ export class Engine {
         problems.push(`${rt.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    reloadTriggers(this.store, this.allRegistries());
     const broken = [...this.baseProblems, ...[...this.repos.values()].flatMap((rt) => rt.problems)].some((p) => p.includes("cron "));
     this.watches.reconcile(backgroundSpecs(this), !broken);
+    this.cron.armAll();
     rebuildChannels(this, this.channelConsume);
     return problems;
+  }
+
+  private allRegistries(): Parameters<typeof reloadTriggers>[1] {
+    const all = {
+      webhooks: new Map(this.baseRegistries.webhooks),
+      cron: new Map(this.baseRegistries.cron),
+      watchers: new Map(this.baseRegistries.watchers),
+      triggers: new Map(this.baseRegistries.triggers),
+    };
+    for (const rt of this.repos.values()) {
+      const own = rt.pipeline.registries;
+      overlay(all.webhooks, own.webhooks, rt.id);
+      overlay(all.cron, own.cron, rt.id);
+      overlay(all.watchers, own.watchers, rt.id);
+      overlay(all.triggers, own.triggers, rt.id);
+    }
+    return all;
   }
 
   async reconcileIntegrations(): Promise<void> {
@@ -379,8 +401,8 @@ export class Engine {
       await ignoreFailure(this.o.ports.runtime.abort(q.session_id), (message) => {
         this.life.event(questId, "runtime.abort", message);
       });
-    this.cron.dropQuest(questId);
     this.watches.stopQuest(questId, "quest stopped");
+    this.store.subscriptions.dropQuest(questId);
     this.life.terminate(questId, reason);
     for (const rt of this.runtimes()) rt.pipeline.interrupt(questId, reason);
     await this.base.pipeline.dispose(questId);
@@ -403,7 +425,7 @@ export class Engine {
   }
 
   startTimers(): void {
-    for (const rt of this.runtimes()) rt.dispatcher.startTimer();
+    startJobLoop(this);
   }
 
   async steer(questId: string, text: string): Promise<void> {
@@ -422,6 +444,7 @@ export class Engine {
 
   async recover(): Promise<void> {
     for (const rt of this.runtimes()) await rt.dispatcher.recover();
+    armScheduled(this);
   }
 
   stepFacts(q: QuestRow): StepFacts {
@@ -446,7 +469,7 @@ export class Engine {
 
   close(): void {
     this.channelConsume.abort.abort();
-    for (const rt of this.runtimes()) rt.dispatcher.stopTimer();
+    stopJobLoop(this);
     this.watches.stopTimer();
     this.hooks.close();
     this.store.close();

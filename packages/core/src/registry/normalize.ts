@@ -53,7 +53,7 @@ export function normalizeStep(step: Raw): { step: Raw; note: string | undefined 
   const id = typeof step["id"] === "string" ? step["id"] : "?";
   if ("watchers" in step) {
     throw new Error(
-      `step ${id}: watchers: on steps is no longer supported; start a watch bound to the quest (arise watch add --quest) or use wait.until / wait.poll; see docs/scripts.md`,
+      `step ${id}: watchers: on steps is no longer supported; start a watch bound to the quest (arise watch add --quest) or use wait.until / wait.watch; see docs/scripts.md`,
     );
   }
   const explicit = isRaw(step["with"]) ? step["with"] : {};
@@ -186,12 +186,24 @@ function onKeys(raw: unknown, id: string, notes: string[]): unknown {
   return Object.fromEntries(Object.entries(raw).map(([key, rule]) => [key, ruleOf(rule, `step ${id} on.${key}`, notes)]));
 }
 
+function waitWith(options: Raw, id: string, notes: string[]): Raw {
+  let next = options;
+  if (Array.isArray(next["react"])) {
+    const react = next["react"].map((rule) => (isRaw(rule) ? renameKeys(rule, REACT_KEYS, `step ${id} react`, notes) : rule));
+    next = { ...next, react };
+  }
+  if (!isRaw(next["poll"]) || "watch" in next) return next;
+  const poll = next["poll"];
+  const uses = typeof poll["probe"] === "string" ? poll["probe"] : "";
+  notes.push(`step ${id}: poll is deprecated, use watch: { uses, with, every } (${MIGRATE_HINT})`);
+  return omit({ ...next, watch: { uses, with: isRaw(poll["with"]) ? poll["with"] : {}, every: poll["every"] } }, ["poll"]);
+}
+
 function withKeys(uses: unknown, options: unknown, id: string, notes: string[]): unknown {
   if (!isRaw(options)) return options;
   if (uses === "agent") return renameKeys(options, RULE_KEYS, `step ${id}`, notes);
-  if (uses !== "wait" || !Array.isArray(options["react"])) return options;
-  const react = options["react"].map((rule) => (isRaw(rule) ? renameKeys(rule, REACT_KEYS, `step ${id} react`, notes) : rule));
-  return { ...options, react };
+  if (uses === "wait") return waitWith(options, id, notes);
+  return options;
 }
 
 function stepKeys(step: unknown, notes: string[]): unknown {
@@ -259,6 +271,8 @@ export function normalizeEntry(kind: string, raw: Raw): Normalized {
       return legacyTextOnly(normalizeCron(raw));
     case "webhooks":
       return legacyTextOnly(normalizeWebhook(raw));
+    case "triggers":
+      return legacyTextOnly({ raw, notes: [] });
     default:
       return legacyTextOnly({ raw, notes: [] });
   }

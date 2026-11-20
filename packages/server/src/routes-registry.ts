@@ -77,6 +77,8 @@ export function mountRegistries(api: Hono, d: RegistryRouteDeps): void {
     return c.json(result);
   });
   mountPipelineRun(api, d);
-  for (const kind of REGISTRY_KINDS) mountKind(api, d, kind);
+  for (const kind of REGISTRY_KINDS) {
+    if (kind !== "watchers") mountKind(api, d, kind);
+  }
   mountKind(api, d, "agents", "bots");
 }

@@ -3,6 +3,7 @@ import {
   type CronJob,
   type Entry,
   type JobParam,
+  type WatcherFile,
   DEFAULT_WATCH_EVERY,
   cadenceOf,
   isTemplate,
@@ -86,7 +87,47 @@ export function watcherEntries(engine: Engine): WatcherEntry[] {
       if (entry.source === "project") add(entry, rt.id, rt.name, rt.problems);
     }
   }
+  const addFile = (entry: Entry<WatcherFile>, repoId: string | null, repoName: string | null, problems: string[]): void => {
+    const def = fromWatcherFile(entry.value);
+    out.push({ entry: cronEntry(entry, def), def, repoId, repoName, problems: problems.filter((p) => p.includes(entry.id)) });
+  };
+  for (const entry of engine.baseRegistries.watchers.values()) addFile(entry, null, null, engine.baseProblems);
   return out;
+}
+
+function fromWatcherFile(file: WatcherFile): WatchDef {
+  return {
+    id: file.id,
+    description: file.description,
+    run: file.run,
+    args: [],
+    env: {},
+    timeoutSec: 300,
+    params: Object.keys(file.params).map((name) => ({ name, description: "", required: false })),
+    deliver: file.deliver,
+    every: file.every ?? DEFAULT_WATCH_EVERY,
+    ttlMin: file.ttlMin ?? 120,
+    background: file.instances,
+  };
+}
+
+function cronEntry(entry: Entry<WatcherFile>, def: WatchDef): Entry<CronJob> {
+  return {
+    ...entry,
+    value: {
+      id: def.id,
+      description: def.description,
+      then: { uses: "script", with: { run: def.run } },
+      enabled: entry.enabled,
+      concurrency: "skip",
+      catchUp: false,
+      deliver: def.deliver,
+      params: def.params,
+      instances: def.background,
+      ttlMin: def.ttlMin,
+      schedule: `every ${def.every}`,
+    },
+  };
 }
 
 export function findWatcher(engine: Engine, id: string, questId?: string | null): WatcherEntry | undefined {

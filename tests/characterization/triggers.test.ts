@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type Rig, makeRig, sleep } from "./support.js";
+import { type Rig, atTime, makeRig, sleep } from "./support.js";
 
 const QUICK = [
   "id: quick",
@@ -48,6 +48,13 @@ function noteWatchRuns(rig: Rig, id: string): void {
     rig.log.push(`watch run ${r.status}: ${r.detail.replaceAll("\n", " / ")}`);
 }
 
+async function runJobs(rig: Rig): Promise<void> {
+  rig.engine.outbox.drain();
+  await rig.engine.worker.tick();
+  await rig.engine.watches.idle();
+  await sleep(40);
+}
+
 describe("characterization: triggers", () => {
   it("starts a quest from a cron job when its schedule fires", async () => {
     const rig = makeRig({ tree: { "pipelines/quick.yaml": QUICK, "cron/nightly.yaml": NIGHTLY } });
@@ -63,10 +70,8 @@ describe("characterization: triggers", () => {
   it("starts a quest from a watch run and starts again once the first quest ended", async () => {
     const rig = makeRig({ tree: WATCH_FILES, script: () => ({ stdout: START }) });
     const id = addWatch(rig);
-    rig.engine.watches.tick(Date.now());
     await rig.settle();
-    rig.engine.watches.tick(Date.now() + 31_000);
-    await rig.settle();
+    await atTime(Date.now() + 31_000, () => rig.settle());
     noteWatchRuns(rig, id);
     expect(rig.snapshot()).toMatchSnapshot();
     expect(rig.engine.store.quests.all()).toHaveLength(2);
@@ -79,12 +84,8 @@ describe("characterization: triggers", () => {
       agentBehavior: (call) => (call === 1 ? "hang" : undefined),
     });
     const id = addWatch(rig);
-    rig.engine.watches.tick(Date.now());
-    await rig.engine.watches.idle();
-    await sleep(40);
-    rig.engine.watches.tick(Date.now() + 31_000);
-    await rig.engine.watches.idle();
-    await sleep(40);
+    await runJobs(rig);
+    await atTime(Date.now() + 31_000, () => runJobs(rig));
     noteWatchRuns(rig, id);
     expect(rig.snapshot()).toMatchSnapshot();
     expect(rig.engine.store.quests.all()).toHaveLength(1);

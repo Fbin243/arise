@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
-import { ActionRegistry, DEFAULTS_DIR, Dispatcher, QuestExecutor, standardLayers } from "@arise/core";
+import { ActionRegistry, DEFAULTS_DIR, Dispatcher, QuestExecutor, bindWaitWatch, standardLayers } from "@arise/core";
 import type { AriseConfig, ModuleSet, Registries } from "@arise/core";
 import type { PipelineStart } from "@arise/sdk/plugin";
 import { cronJobs } from "./cron-jobs.js";
@@ -20,7 +20,7 @@ function executorFor(engine: Engine, loaded: Loaded, repoPath: string | null, re
     registries,
     actions: new ActionRegistry(set, standardLayers(engine.home, repoPath, DEFAULTS_DIR, set.layers())),
     bus: engine.bus,
-    polls: engine.cron,
+    watches: bindWaitWatch({ store: engine.store, watches: engine.watches, worker: engine.worker }),
     env: (name) => engine.env(name),
     home: engine.home,
     store: engine.store,

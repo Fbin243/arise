@@ -4,6 +4,7 @@ import type { Engine } from "./engine.js";
 import { cronEntries, findCron } from "./cron-jobs.js";
 import type { ModuleHost } from "./module-host.js";
 import { HttpError, targetOf } from "./registry-store.js";
+import { pumpEngine } from "./engine-jobs.js";
 import { jsonBody } from "./routes-registry.js";
 import { updateIntegrationConfig } from "./settings.js";
 import { deliveries, handleHook, resolveWebhook } from "./webhook-router.js";
@@ -113,29 +114,34 @@ function cronView(d: ExtRouteDeps) {
       warnings,
     };
   });
-  const temps = svc.tempJobs().map((job) => ({
-    key: job.key,
-    id: job.id,
-    repoId: null,
-    repoName: null,
-    source: "quest",
-    path: "",
-    schedule: job.scheduleText ?? null,
-    timezone: null,
-    enabled: true,
-    concurrency: job.concurrency,
-    catchUp: false,
-    deliver: [],
-    then: job.then,
-    temp: job.temp ?? null,
-    template: false,
-    running: svc.isRunning(job.key),
-    nextRunAt: svc.nextRunAt(job),
-    upcoming: [],
-    lastRun: runView(svc.lastRun(job.key)),
-    problems: [],
-    warnings: [],
-  }));
+  const temps = d.engine.watches.records.list().flatMap((inst) => {
+    if (inst.questId === null) return [];
+    return [
+      {
+        key: inst.key ?? inst.id,
+        id: inst.watcherId,
+        repoId: null,
+        repoName: null,
+        source: "quest",
+        path: "",
+        schedule: `every ${String(inst.everyMs)}ms`,
+        timezone: null,
+        enabled: inst.status === "active",
+        concurrency: "skip",
+        catchUp: false,
+        deliver: inst.deliver ?? [],
+        then: { uses: "watch.run", with: inst.params },
+        temp: { questId: inst.questId, stepId: inst.key ?? inst.id },
+        template: false,
+        running: d.engine.watches.isRunning(inst.id),
+        nextRunAt: inst.lastRunAt === null ? now : inst.lastRunAt + inst.everyMs,
+        upcoming: [],
+        lastRun: null,
+        problems: [],
+        warnings: [],
+      },
+    ];
+  });
   return { items: [...items, ...temps] };
 }
 
@@ -153,6 +159,7 @@ function mountCron(api: Hono, d: ExtRouteDeps): void {
     const job = find(c.req.param("id"));
     if (job.template) throw new HttpError(409, `cron job ${job.id} runs as watch instances; start one with arise watch add ${job.id}`);
     const { runId, done } = d.engine.cron.trigger(job, "manual");
+    pumpEngine(d.engine);
     const settled = await Promise.race([done, new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
     return c.json({ ok: true, runId, run: settled ?? d.engine.cron.runs(job.key, 1).find((r) => r.id === runId) ?? null });
   });

@@ -119,8 +119,8 @@ async function runFile(ctx: Ctx, file: string): Promise<ActionResult> {
   });
   const result = await toOutcome(ctx, out);
   const kind: OutcomeKind = result.kind;
-  if (kind === "wait") k.polls.ensure({ every: ctx.with.every ?? "60s", with: {} });
-  else if (kind !== "retry" || ctx.entering) k.polls.drop();
+  if (kind === "wait") k.watches.ensure({ every: ctx.with.every ?? "60s", with: {} });
+  else if (kind !== "retry" || ctx.entering) k.watches.drop();
   return result;
 }
 

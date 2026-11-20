@@ -166,7 +166,7 @@ describe("wait, cron and webhook validation", () => {
 
   it("requires until on wait steps and rejects wait fields elsewhere", () => {
     expect(check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait }\n" })).toContain(
-      "pipeline w step a: with (root): wait needs until: { event, match }",
+      "pipeline w step a: with (root): wait needs until: { event, if }",
     );
     const p = check({ "pipelines/n.yaml": "steps:\n  - { id: a, kind: notify, until: { event: custom.x } }\n" });
     expect(p.join("\n")).toContain("Unrecognized key(s) in object: 'until'");
@@ -183,8 +183,7 @@ describe("wait, cron and webhook validation", () => {
       "pipelines/bad.yaml": "steps:\n  - { id: a, kind: wait, until: { event: nope.go }, poll: { every: soon, probe: nope.probe } }\n",
     });
     expect(p.join("\n")).toContain('unknown event "nope.go"');
-    expect(p.join("\n")).toContain('poll.every "soon" is not a duration');
-    expect(p.join("\n")).toContain('unknown probe "nope.probe"');
+    expect(p.join("\n")).toContain('every "soon" is not a duration');
   });
 
   it("validates cron schedules and actions", () => {

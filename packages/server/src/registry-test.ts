@@ -202,5 +202,9 @@ export async function testEntry(
         problems,
       };
     }
+    case "triggers":
+      return { ok: true, id, problems };
+    case "watchers":
+      return { ok: true, id, problems };
   }
 }

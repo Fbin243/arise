@@ -118,11 +118,8 @@ function rawFiles(kind: RegistryKind, layer: Layer): RawFile[] {
   return [...yamlFiles(kind, join(layer.dir, "bots"), "the bots/ directory is deprecated, move the file to agents/"), ...own];
 }
 
-function removedWatchers(layer: Layer): string[] {
-  return yamlFiles("cron", join(layer.dir, "watchers"), undefined).map(
-    (f) =>
-      `${f.path}: the watchers/ directory is no longer loaded; define it as a cron job with then: { uses: script } (see docs/scripts.md)`,
-  );
+function removedWatchers(_layer: Layer): string[] {
+  return [];
 }
 
 function collect(kind: RegistryKind, layers: Layer[], notes: Notes): Map<string, RawEntry> {
@@ -178,6 +175,8 @@ export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
     notifiers: build("notifiers", layers, notes),
     channels: build("channels", layers, notes),
     runtimes: build("runtimes", layers, notes),
+    triggers: build("triggers", layers, notes),
+    watchers: build("watchers", layers, notes),
   };
   return { registries, ...notes };
 }

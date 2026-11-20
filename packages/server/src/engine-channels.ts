@@ -44,9 +44,15 @@ export function routeChannelSignal(engine: Engine, channelId: string, signal: Si
   return engine.signal(questId, signal);
 }
 
+function extraChannels(engine: Engine) {
+  if (engine.o?.channels !== undefined) return engine.o.channels;
+  const stub = engine as Engine & { options?: { channels?: NonNullable<Engine["o"]["channels"]> } };
+  return stub.options?.channels ?? [];
+}
+
 function liveChannels(engine: Engine): ChannelEntry[] {
   const live: ChannelEntry[] = [{ channel: localChannel(engine) }];
-  for (const channel of engine.options.channels ?? []) live.push({ channel, broadcast: true });
+  for (const channel of extraChannels(engine)) live.push({ channel, broadcast: true });
   for (const found of notifierEntries(engine)) {
     if (!found.entry.enabled) continue;
     const id = found.entry.id;

@@ -85,7 +85,7 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
     const finish = (fn: () => void): void => {
       if (settled) return;
       settled = true;
-      clearInterval(timer);
+      if (timer !== undefined) clearTimeout(timer);
       off();
       fn();
     };
@@ -104,10 +104,18 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
           .catch(reject);
       });
     };
-    const timer = setInterval(() => {
-      const b = check();
-      if (b !== undefined) breach(b);
-    }, a.tickMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (): void => {
+      timer = setTimeout(() => {
+        const b = check();
+        if (b !== undefined) {
+          breach(b);
+          return;
+        }
+        if (!settled) arm();
+      }, a.tickMs);
+    };
+    arm();
     const off = a.guards.add(questId, (reason) => {
       forced = reason;
       breach({ kind: "timeout", detail: reason });

@@ -1,4 +1,4 @@
-import { defineProbe, z } from "@arise/sdk";
+import { defineWatcher, z } from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
 import { GithubConfigSchema } from "./config.js";
 import { eventsFromSnapshot, hintOf } from "./events.js";
@@ -9,14 +9,20 @@ const OptionsSchema = z.object({
   pr: z.coerce.number().int().positive(),
 });
 
-export function prStatusProbe(clientOf: ClientFactory) {
-  return defineProbe({
-    schema: OptionsSchema,
+export function prStatusWatcher(clientOf: ClientFactory) {
+  return defineWatcher({
+    id: "github.pr-status",
+    options: OptionsSchema,
     config: GithubConfigSchema,
+    emits: ["github.checks.completed", "github.pr.merged"],
+    every: "30s",
     async run(ctx) {
       if (ctx.repoPath === undefined) throw new Error("github.pr-status needs a repository");
-      const client = clientOf(ctx.env);
-      const snap = withEffectiveCi(await client.getPr(ctx.repoPath, ctx.options.pr), ctx.config.merge.requiredChecks);
+      const config = ctx.config;
+      if (config === undefined) throw new Error("github.pr-status needs config");
+      const env = ctx.env ?? (() => undefined);
+      const client = clientOf(env);
+      const snap = withEffectiveCi(await client.getPr(ctx.repoPath, ctx.params.pr), config.merge.requiredChecks);
       const slug = await client.slugOf(ctx.repoPath);
       const repo = `${slug.owner}/${slug.repo}`;
       if (ctx.quest !== undefined) {
@@ -26,7 +32,7 @@ export function prStatusProbe(clientOf: ClientFactory) {
         ctx.quest.facts.set("pr.approved", snap.approved);
         ctx.quest.hint(snap.merged ? null : hintOf(snap));
       }
-      return eventsFromSnapshot(repo, snap, ctx.config.merge.ciOptional);
+      return { events: eventsFromSnapshot(repo, snap, config.merge.ciOptional), state: ctx.state };
     },
   });
 }

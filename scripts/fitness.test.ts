@@ -66,12 +66,17 @@ describe("fitness metrics", () => {
   });
 
   it("reports oversized core files and sources without a test", () => {
-    const big = Array.from({ length: 251 }, (_, i) => `const a${i} = ${i};`).join("\n");
+    const big = Array.from({ length: 501 }, (_, i) => `const a${i} = ${i};`).join("\n");
+    const atLimit = Array.from({ length: 500 }, (_, i) => `const a${i} = ${i};`).join("\n");
     const found = textMetrics(
       [
         src("packages/core/src/big.ts", big),
         src("packages/core/src/ok.ts", "x"),
         src("packages/core/src/ok.test.ts", "y"),
+        src("packages/core/src/limit.ts", atLimit),
+        src("packages/core/src/limit.test.ts", "y"),
+        src("packages/server/src/limit.ts", atLimit),
+        src("packages/server/src/limit.test.ts", "y"),
         src("packages/cli/src/big.ts", big),
       ],
       exempt,

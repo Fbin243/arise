@@ -24,7 +24,6 @@ export function cronEntries(engine: Engine): CronEntry[] {
     deliver: e.value.deliver,
     path: e.path,
     repoId,
-    temp: undefined,
     template: isTemplate(e.value),
   });
   const about = (e: Entry<CronJob>, problems: string[]) => problems.filter((p) => p.startsWith(`cron ${e.id}:`));
@@ -61,6 +60,6 @@ export function cronJobs(engine: Engine): JobSpec[] {
 }
 
 export function findCron(engine: Engine, ref: string): JobSpec | undefined {
-  const jobs = [...cronJobs(engine), ...engine.cron.tempJobs()];
+  const jobs = cronJobs(engine);
   return jobs.find((j) => j.key === ref) ?? jobs.find((j) => j.id === ref);
 }

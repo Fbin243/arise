@@ -11,6 +11,7 @@ import {
 } from "@arise/core";
 import { verifySignature } from "@arise/sdk/protocol";
 import type { Engine, RepoRuntime } from "./engine.js";
+import type { BusEvent } from "@arise/sdk/plugin";
 import { processDelivery } from "./webhook-process.js";
 
 export interface HookResult {
@@ -151,6 +152,48 @@ function finish(engine: Engine, rowId: string, work: Promise<HookResult | Awaite
   );
 }
 
+async function drive(engine: Engine, event: BusEvent): Promise<void> {
+  engine.outbox.drain();
+  engine.triggers.expedite(event);
+  for (let round = 0; round < 8; round++) {
+    const ran = await engine.worker.tick();
+    await engine.worker.idle();
+    engine.outbox.drain();
+    if (ran.length === 0) return;
+  }
+}
+
+function resultOf(engine: Engine, rowId: string): HookResult {
+  const row = engine.store.webhookDeliveries.get(rowId);
+  if (row === undefined || row.status === "accepted" || row.status === "coalesced") return early(202, "accepted", "accepted");
+  if (row.status === "error") return { status: 500, body: row.detail, outcome: "error", events: row.events, actions: 0 };
+  if (row.status === "ignored") return { status: 200, body: row.detail, outcome: "ignored", events: 0, actions: 0 };
+  return { status: 200, body: row.detail, outcome: "ok", events: row.events, actions: row.actions };
+}
+
+async function accept(
+  engine: Engine,
+  id: string,
+  view: WebhookView,
+  how: { raw: string; wait: boolean; coalescing: boolean },
+): Promise<HookResult> {
+  const { raw, wait, coalescing } = how;
+  const grouped = coalescing && !wait;
+  const rowId = insertRow(engine, id, grouped ? early(202, "coalesced", "coalesced") : early(202, "accepted", "accepted"));
+  const event = engine.bus.emit(
+    `hook.${id}`,
+    { payload: view.payload, headers: view.headers, raw, repo: view.repo, delivery: rowId },
+    { source: `hook:${id}` },
+  );
+  if (event === undefined) return early(500, "delivery was not stored", "error");
+  if (wait) {
+    await drive(engine, event);
+    return resultOf(engine, rowId);
+  }
+  engine.hooks.track(engine.worker.tick());
+  return grouped ? early(202, "coalesced", "coalesced") : early(202, "accepted", "accepted");
+}
+
 export async function handleHook(
   engine: Engine,
   id: string,
@@ -166,8 +209,11 @@ export async function handleHook(
     return gate;
   }
   const { view, secret } = gate;
-  const coalesce = r.entry.value.coalesce;
-  if (coalesce !== undefined && opts.wait !== true) {
+  const def = r.entry.value;
+  if (def.then.length > 0 && !def.deliverOnly)
+    return accept(engine, id, view, { raw, wait: opts.wait === true, coalescing: def.coalesce !== undefined });
+  const coalesce = def.coalesce;
+  if (coalesce !== undefined && opts.wait !== true && (def.deliverOnly || def.then.length === 0)) {
     const key = renderBraces(coalesce.key, view);
     const count = engine.hooks.coalesce(`${id}:${key}`, coalesce, view, async (latest, n) => {
       const rowId = insertRow(engine, id, early(202, `flushing ${n} deliveries`, "accepted"));

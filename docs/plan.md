@@ -22,24 +22,24 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 
 ## Vocabulary
 
-| Term             | Meaning                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Quest            | one unit of work run through a pipeline                                                                                                     |
-| Pipeline         | named DAG of steps                                                                                                                          |
-| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`)             |
-| Bot              | an agent definition: role, model, prompt, access, defaults                                                                                  |
-| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                                         |
-| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world                           |
-| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                                  |
-| Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                              |
-| Watch template   | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`: a script monitor; instances run in the background or on demand (TTL, quest or session) |
-| Probe            | built-in code that inspects something once and returns events; run by `wait.poll` (GitHub PR status). Internal                              |
-| Webhook          | inbound route `POST /hooks/<id>` with signature, filters, transform script, actions and delivery                                            |
-| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier                       |
-| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                                     |
-| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                          |
+| Term             | Meaning                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Quest            | one unit of work run through a pipeline                                                                                                |
+| Pipeline         | named DAG of steps                                                                                                                     |
+| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`)        |
+| Bot              | an agent definition: role, model, prompt, access, defaults                                                                             |
+| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                                    |
+| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world                      |
+| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                             |
+| Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                         |
+| Watcher          | `watchers/<id>.yaml` or `defineWatcher`: periodic script/plugin that emits events; instances run in the background or bound to a quest |
+| Trigger          | `triggers/<id>.yaml` or implied `then:` on webhook/cron/watcher: when an event matches, run one action                                 |
+| Webhook          | inbound route `POST /hooks/<id>` with signature, parser, and `then:` (via the Trigger engine)                                          |
+| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier                  |
+| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                                |
+| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                     |
 
-"Trigger", "plugin" and user "extension" no longer exist. The v2 per-step `watchers:` key is still rejected; the message points at quest-bound watches (`arise watch add --quest`) and `wait.until` / `wait.poll`. Watchers came back as standalone script monitors (below), not as a pipeline step key.
+The v2 per-step `watchers:` key is still rejected; the message points at quest-bound watches (`arise watch add --quest`) and `wait.until` / `wait.watch`. Watchers are standalone script or builtin monitors, not a pipeline step key.
 
 ## Architecture
 

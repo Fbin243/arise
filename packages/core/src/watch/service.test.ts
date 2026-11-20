@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { JOB_WATCH } from "../jobs/kinds.js";
+import { JobWorker } from "../jobs/worker.js";
 import { Store } from "../store/index.js";
 import { backgroundKey } from "./records.js";
 import { type WatchOutcome, WatchService } from "./service.js";
@@ -114,6 +116,24 @@ describe("WatchService scheduling", () => {
     svc.tick();
     await svc.idle();
     expect(svc.records.list()[0]).toMatchObject({ status: "active", failures: 0, lastError: null });
+  });
+
+  it("schedules a job when an instance is created or resumed", () => {
+    const store = new Store();
+    const armed: string[] = [];
+    const svc = new WatchService(store, {
+      execute: async () => OK,
+      active: () => true,
+      now: () => T0,
+      scheduleNext: (inst) => armed.push(inst.id),
+    });
+    const { instance, created } = svc.add({ ...base });
+    expect(created).toBe(true);
+    expect(armed).toEqual([instance.id]);
+    svc.stop(instance.id);
+    armed.length = 0;
+    svc.resume(instance.id, null);
+    expect(armed).toEqual([instance.id]);
   });
 
   it("deduplicates identical on-demand instances and refreshes their ttl", () => {
@@ -245,5 +265,91 @@ describe("WatchService quest binding", () => {
     svc.add({ ...base, questId: "ghost" });
     expect(svc.tick()).toHaveLength(0);
     expect(svc.records.list()[0]?.status).toBe("stopped");
+  });
+});
+
+describe("WatchService on durable jobs", () => {
+  function wired() {
+    const store = new Store();
+    const clock = { now: T0 };
+    const flags = { enabled: true };
+    const ran: string[] = [];
+    const worker = new JobWorker(store, {}, { now: () => clock.now });
+    const svc = new WatchService(store, {
+      execute: async (inst) => {
+        ran.push(`${inst.id}@${String(clock.now - T0)}`);
+        return OK;
+      },
+      active: () => flags.enabled,
+      now: () => clock.now,
+      scheduleNext: (inst, runAt) => {
+        worker.enqueue({ kind: JOB_WATCH, payload: { instanceId: inst.id }, runAt, dedupeKey: `watch:${inst.id}` });
+      },
+    });
+    worker.handle(JOB_WATCH, async (job) => {
+      const id = job.payload["instanceId"];
+      const inst = typeof id === "string" ? svc.claim(id) : undefined;
+      if (inst === undefined) return;
+      svc.trigger(inst);
+      await svc.idle();
+    });
+    const step = async (ms: number) => {
+      clock.now += ms;
+      return worker.tick(clock.now);
+    };
+    return { store, svc, worker, ran, flags, step };
+  }
+
+  it("a created instance runs three times from jobs alone, and a resumed one runs again", async () => {
+    const { svc, ran, step, store } = wired();
+    const { instance } = svc.add({ ...base });
+    const id = instance.id;
+    await step(0);
+    await step(30_000);
+    await step(30_000);
+    expect(ran).toEqual([`${id}@0`, `${id}@30000`, `${id}@60000`]);
+    expect(store.jobs.byDedupe(`watch:${id}`)?.runAt).toBe(T0 + 90_000);
+    svc.stop(id);
+    await step(30_000);
+    expect(ran).toHaveLength(3);
+    expect(store.jobs.byDedupe(`watch:${id}`)).toBeUndefined();
+    svc.resume(id, null);
+    await step(0);
+    expect(ran).toHaveLength(4);
+  });
+
+  it("expired instances never run and settle as expired", async () => {
+    const { svc, ran, step, store } = wired();
+    const { instance } = svc.add({ ...base, expiresAt: T0 + 40_000 });
+    await step(0);
+    await step(30_000);
+    expect(ran).toHaveLength(2);
+    await step(30_000);
+    expect(ran).toHaveLength(2);
+    expect(store.watches.must(instance.id).status).toBe("expired");
+    expect(store.jobs.byDedupe(`watch:${instance.id}`)).toBeUndefined();
+  });
+
+  it("a disabled watcher is skipped but its job stays armed until it is enabled again", async () => {
+    const { svc, ran, step, flags, store } = wired();
+    const { instance } = svc.add({ ...base });
+    flags.enabled = false;
+    await step(0);
+    await step(30_000);
+    expect(ran).toEqual([]);
+    expect(store.jobs.byDedupe(`watch:${instance.id}`)?.runAt).toBe(T0 + 60_000);
+    flags.enabled = true;
+    await step(30_000);
+    expect(ran).toEqual([`${instance.id}@60000`]);
+  });
+
+  it("claim ignores unknown ids and settles instances whose quest ended", () => {
+    const { svc, store } = wired();
+    expect(svc.claim("nope")).toBeUndefined();
+    store.quests.insert({ id: "q", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 1 });
+    const { instance } = svc.add({ ...base, questId: "q" });
+    store.quests.patch("q", { terminated: 1 });
+    expect(svc.claim(instance.id)).toBeUndefined();
+    expect(store.watches.must(instance.id).status).toBe("stopped");
   });
 });

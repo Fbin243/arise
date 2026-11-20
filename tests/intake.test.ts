@@ -8,7 +8,10 @@ const ROUTE = 'ROUTE: {"pipeline":"general","title":"tidy docs","prompt":"tidy t
 async function intakeHarness(opts: HarnessOptions) {
   const h = await makeHarness(opts);
   const failures: string[] = [];
+  const dispatched = new Set<string>();
   h.engine.bus.on(DISPATCH_EVENT, (event) => {
+    if (dispatched.has(event.id)) return;
+    dispatched.add(event.id);
     void dispatchQuest(
       {
         quest: async (prompt, o) => {
@@ -40,7 +43,7 @@ describe("intake orchestrator", () => {
     const child = h.engine.store.quests.all().find((q) => q.id !== id);
     expect(child?.pipeline).toBe("general");
     expect(h.engine.store.links.parents(child?.id ?? "", "spawn")).toEqual([id]);
-    expect(h.engine.store.links.children(id)).toEqual([child?.id ?? ""]);
+    expect(h.engine.store.links.children(id, "spawn")).toEqual([child?.id ?? ""]);
   });
 
   it("grills first when the request is unclear, then routes on the answers", async () => {

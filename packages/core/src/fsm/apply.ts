@@ -109,6 +109,14 @@ export class StepMachine {
       case "rerun":
         store.stepState.setRerun(questId, effect.on);
         return;
+      case "schedule":
+        store.jobs.enqueue({
+          kind: effect.kind,
+          payload: { questId, stepId },
+          runAt: effect.runAt,
+          dedupeKey: effect.dedupeKey ?? `${effect.kind}:${questId}:${stepId}`,
+        });
+        return;
       case "dropPoll":
       case "notify":
       case "block":

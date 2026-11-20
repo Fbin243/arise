@@ -1,5 +1,5 @@
 export { ChangeBroadcaster, type Change } from "./cdc.js";
-export { createCronExecutor } from "./cron-exec.js";
+export { createCronDispatch } from "./cron-exec.js";
 export { cronEntries, cronJobs, findCron, type CronEntry } from "./cron-jobs.js";
 export { startDaemon, type DaemonHandle } from "./daemon.js";
 export { Engine, type EngineOptions, type RepoRuntime } from "./engine.js";

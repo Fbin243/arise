@@ -41,6 +41,14 @@ export const ConfigSchema = z.object({
       stepTimeoutMin: z.number().nonnegative().default(90),
       stepIdleMin: z.number().nonnegative().default(30),
       byLabel: z.record(z.record(LabelLimitSchema)).default({}),
+      semaphores: z
+        .object({
+          global: z.number().int().positive().optional(),
+          agent: z.record(z.number().int().positive()).default({}),
+          model: z.record(z.number().int().positive()).default({}),
+          runtime: z.record(z.number().int().positive()).default({}),
+        })
+        .default({}),
     })
     .default({}),
   recovery: z

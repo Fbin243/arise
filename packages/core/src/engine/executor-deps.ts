@@ -8,7 +8,7 @@ import type { EnginePorts } from "../repo-port.js";
 import type { Store } from "../store/index.js";
 import type { RuntimeRegistry } from "../runtime/registry.js";
 import type { ChannelRegistry } from "./channels.js";
-import type { PollRegistry } from "./deps.js";
+import type { WatchBind } from "./deps.js";
 
 export interface QuestExecutorDeps {
   store: Store;
@@ -19,7 +19,7 @@ export interface QuestExecutorDeps {
   registries?: Registries;
   actions?: ActionRegistry;
   bus?: EventBus;
-  polls?: PollRegistry;
+  watches?: WatchBind;
   env?: (name: string) => string | undefined;
   home?: string | null;
   random?: () => number;

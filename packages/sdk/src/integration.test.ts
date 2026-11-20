@@ -1,19 +1,24 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
-import type { Ports } from "./port-types.js";
-import { API_VERSION, defineProbe, defineWebhookParser } from "./integration.js";
+import { API_VERSION, defineWebhookParser } from "./integration.js";
+import { defineWatcher } from "./extensions.js";
 
-test("probes validate options and config before running", async () => {
-  const probe = defineProbe({
-    schema: z.object({ id: z.string() }),
+test("watchers validate options and config before running", async () => {
+  const watcher = defineWatcher({
+    id: "x.look",
+    options: z.object({ id: z.string() }),
     config: z.object({ token: z.string() }),
-    run: async (ctx) => [{ name: "x.seen", payload: { id: ctx.options.id, token: ctx.config.token } }],
+    emits: ["x.seen"],
+    run: async (ctx) => ({
+      events: [{ name: "x.seen", payload: { id: ctx.params.id, token: ctx.config?.token } }],
+      state: ctx.state,
+    }),
   });
-  const base = { ports: {} as Ports, env: () => undefined, repoPath: undefined, quest: undefined, now: 0 };
-  expect(await probe.run({ ...base, options: { id: "a" }, config: { token: "t" } })).toEqual([
-    { name: "x.seen", payload: { id: "a", token: "t" } },
-  ]);
-  expect(() => probe.run({ ...base, options: {}, config: { token: "t" } })).toThrow();
+  expect(await watcher.run({ params: { id: "a" }, state: {}, config: { token: "t" } })).toEqual({
+    events: [{ name: "x.seen", payload: { id: "a", token: "t" } }],
+    state: {},
+  });
+  expect(() => watcher.run({ params: {}, state: {}, config: { token: "t" } })).toThrow();
   expect(API_VERSION).toBe(2);
 });
 

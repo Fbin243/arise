@@ -1,0 +1,6 @@
+export const JOBS_NEXT_SQL = `
+ALTER TABLE jobs ADD COLUMN next_run_at INTEGER;
+ALTER TABLE jobs ADD COLUMN next_payload TEXT;
+ALTER TABLE jobs ADD COLUMN failed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE jobs ADD COLUMN last_error TEXT;
+`;

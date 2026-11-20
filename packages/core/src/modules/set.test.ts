@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { API_VERSION, type Module, defineProbe, defineAction, outcome, z } from "@arise/sdk";
+import { API_VERSION, type Module, defineWatcher, defineAction, outcome, z } from "@arise/sdk";
 import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
@@ -14,7 +14,7 @@ function good(id = "demo"): Module {
     id,
     apiVersion: API_VERSION,
     actions: [defineAction({ id: `${id}.run`, options: z.object({}), run: async () => outcome("success") })],
-    probes: { [`${id}.look`]: defineProbe({ schema: z.object({}), run: async () => [] }) },
+    watchers: [defineWatcher({ id: `${id}.look`, options: z.object({}), run: async (ctx) => ({ events: [], state: ctx.state }) })],
     events: { [`${id}.done`]: z.object({ n: z.number() }) },
   };
 }
@@ -30,7 +30,7 @@ describe("integration validation", () => {
     const { status, set } = problemsOf(good());
     expect(status).toBe("active");
     expect(set.action("demo.run")).toBeDefined();
-    expect(set.probe("demo.look")).toBeDefined();
+    expect(set.watcher("demo.look")).toBeDefined();
     expect(set.event("demo.done")).toBeDefined();
     const sets = new KindRegistry(set).sets();
     expect(sets.actions.has("demo.run")).toBe(true);
@@ -48,13 +48,13 @@ describe("integration validation", () => {
       id: "demo",
       apiVersion: API_VERSION,
       actions: [defineAction({ id: "run", options: z.object({}), run: async () => outcome("success") })],
-      probes: { "other.look": defineProbe({ schema: z.object({}), run: async () => [] }) },
+      watchers: [defineWatcher({ id: "other.look", options: z.object({}), run: async (ctx) => ({ events: [], state: ctx.state }) })],
       events: { done: z.object({}) },
     };
     const { status, problems } = problemsOf(bad);
     expect(status).toBe("invalid");
     expect(problems).toContain('action "run" must be namespaced "demo.<name>"');
-    expect(problems).toContain('probe "other.look" must be namespaced "demo.<name>"');
+    expect(problems).toContain('watcher "other.look" must be namespaced "demo.<name>"');
     expect(problems).toContain('event "done" must be namespaced "demo.<name>"');
   });
 
@@ -127,7 +127,7 @@ describe("pipeline validation against integrations", () => {
     const problems = check(buildSet([], {}, env));
     expect(problems).toContain('pipeline p step a: unknown action "demo.run": module "demo" is not installed');
     expect(problems).toContain('pipeline p step w: unknown event "demo.done": module "demo" is not installed');
-    expect(problems).toContain('pipeline p step w: unknown probe "demo.look": module "demo" is not installed');
+    expect(problems).toContain('pipeline p step w: unknown watcher "demo.look": module "demo" is not installed');
   });
 
   it("rejects them when the integration is disabled or invalid", () => {

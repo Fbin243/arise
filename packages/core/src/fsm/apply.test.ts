@@ -67,6 +67,7 @@ describe("StepMachine.step", () => {
     expect(machine.state(questId, "build")).toBe("retry_wait");
     expect(store.stepState.counter(questId, "build", "retry")).toBe(1);
     expect(store.stepState.pause(questId)).toMatchObject({ reason: "retry", step: "build", until: 6000 });
+    expect(store.jobs.byDedupe(`quest.timer:${questId}:build`)?.runAt).toBe(6000);
     machine.step(questId, "build", { type: "timer" });
     expect(machine.state(questId, "build")).toBe("ready");
   });

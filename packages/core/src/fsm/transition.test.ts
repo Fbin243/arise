@@ -71,7 +71,7 @@ function outcomes(from: "running" | "waiting"): Case[] {
       from,
       event: error("quota"),
       to: "paused",
-      effects: ["counter", "project", "setPause", "pauseClock", "timeline", "notify"],
+      effects: ["counter", "project", "setPause", "schedule", "pauseClock", "timeline", "notify"],
     },
     {
       name: "quota error without cooldown",
@@ -99,7 +99,7 @@ const CASES: Case[] = [
     from: "running",
     event: error("transient"),
     to: "retry_wait",
-    effects: ["counter", "project", "setPause", "timeline"],
+    effects: ["counter", "project", "setPause", "schedule", "timeline"],
   },
   {
     name: "transient error keeps a waiting step waiting",
@@ -111,6 +111,7 @@ const CASES: Case[] = [
   { name: "interrupted by a restart", from: "running", event: { type: "interrupted" }, to: "running", effects: ["counter"] },
   { name: "cancelled", from: "running", event: { type: "cancel", reason: "stopped" }, to: "cancelled", effects: ["project"] },
   { name: "retry timer", from: "retry_wait", event: { type: "timer" }, to: "ready", effects: ["project"] },
+  { name: "event matched", from: "waiting", event: { type: "matched" }, to: "ready", effects: ["project"] },
   { name: "resume after a pause", from: "paused", event: { type: "resume" }, to: "ready", effects: ["project"] },
   {
     name: "decision approves a waiting step",
@@ -245,7 +246,8 @@ describe("transition effects", () => {
       type: "setPause",
       pause: { reason: "retry", step: "build", detail: "boom", until: NOW + 30_000, at: NOW },
     });
-    expect(list[3]).toEqual({ type: "timeline", kind: "retry", detail: "build: transient error, retry 1/2 in 30s: boom" });
+    expect(list[3]).toEqual({ type: "schedule", kind: "quest.timer", runAt: NOW + 30_000 });
+    expect(list[4]).toEqual({ type: "timeline", kind: "retry", detail: "build: transient error, retry 1/2 in 30s: boom" });
   });
 
   it("keeps waiting steps waiting while counting the retry", () => {
@@ -270,7 +272,8 @@ describe("transition effects", () => {
       type: "setPause",
       pause: { reason: "quota", step: "build", detail: "boom", until: NOW + 300_000, at: NOW },
     });
-    expect(timed[5]).toMatchObject({ type: "notify", actions: ["retry", "stop"] });
+    expect(timed[3]).toEqual({ type: "schedule", kind: "quest.timer", runAt: NOW + 300_000 });
+    expect(timed[6]).toMatchObject({ type: "notify", actions: ["retry", "stop"] });
     const forever = effects("running", error("quota"), FOREVER);
     expect(forever[2]).toMatchObject({ type: "setPause", pause: { until: null } });
     expect(forever[4]).toEqual({

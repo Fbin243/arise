@@ -161,16 +161,18 @@ export function kernelCap(run: ThenRun, render: (template: string) => string) {
     throw thenUnavailable(name);
   };
   return {
-    polls: {
-      ensure: () => unavailable("kernel.polls"),
+    watches: {
+      ensure: () => unavailable("kernel.watches"),
       drop: () => undefined,
-      probe: () => Promise.reject(thenUnavailable("kernel.polls")),
+      run: () => Promise.reject(thenUnavailable("kernel.watches")),
     },
     waiting: {
       since: () => unavailable("kernel.waiting"),
       setSince: () => unavailable("kernel.waiting"),
       handled: () => unavailable("kernel.waiting"),
       setHandled: () => unavailable("kernel.waiting"),
+      subscribe: () => unavailable("kernel.waiting"),
+      unsubscribe: () => undefined,
     },
     loops: {
       bump: () => Promise.reject(thenUnavailable("kernel.loops")),

@@ -22,7 +22,7 @@ async function rig(pipelineYaml = PIPELINE) {
   await t.dispatcher.idle();
   const deps = t.pipeline.engineDeps;
   const dropped: string[] = [];
-  const patched = { ...deps, polls: { ensure: () => undefined, drop: (_q: string, stepId: string) => void dropped.push(stepId) } };
+  const patched = { ...deps, watches: { ensure: () => undefined, drop: (_q: string, stepId: string) => void dropped.push(stepId) } };
   const def = t.pipeline.definition(t.questId);
   const step = (id: string) => {
     const found = def.steps.find((s) => s.id === id);

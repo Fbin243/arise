@@ -19,36 +19,35 @@ function dbBeforeLast(): { file: string; raw: Database } {
   return { file, raw };
 }
 
-test("the last migration renames git-shaped quest columns to neutral names", () => {
-  const { file, raw } = dbBeforeLast();
-  raw.run("INSERT INTO repos(id, path, name, created_at) VALUES ('r1', '/r', 'proj', 1)");
-  raw.run(
-    "INSERT INTO quests(id, repo_id, title, prompt, branch, worktree, pushed, created_at, updated_at) VALUES ('q1', 'r1', 't', 'p', 'arise/x', '/wt', 1, 1, 1)",
-  );
-  raw.close();
-  const store = new Store(file);
-  expect(store.quests.must("q1")).toMatchObject({ ref: "arise/x", workdir: "/wt", published: 1 });
-  store.close();
-});
-
-test("the last migration renames game-themed timeline events and labels existing repo quests", () => {
+test("the last migration adds durable jobs, subscriptions and trigger tables", () => {
   const { file, raw } = dbBeforeLast();
   raw.run("INSERT INTO repos(id, path, name, created_at) VALUES ('r1', '/r', 'proj', 1)");
   raw.run("INSERT INTO quests(id, repo_id, title, prompt, created_at, updated_at) VALUES ('q1', 'r1', 't', 'p', 1, 1)");
-  raw.run("INSERT INTO quests(id, repo_id, title, prompt, created_at, updated_at) VALUES ('q2', NULL, 't', 'p', 1, 1)");
-  for (const [i, kind] of ["penalty_zone", "re_arise", "cleared", "worktree_switched", "stage"].entries()) {
-    raw.run(`INSERT INTO quest_events(id, quest_id, kind, detail, ts) VALUES ('e${String(i)}', 'q1', '${kind}', 'd', ${String(i)})`);
-  }
   raw.close();
   const store = new Store(file);
-  expect(store.questEvents.list("q1").map((e) => e.kind)).toEqual([
-    "quest.blocked",
-    "quest.restarted",
-    "quest.completed",
-    "workdir_switched",
-    "stage",
-  ]);
-  expect(store.labels.all("q1")).toEqual({ repo: "proj" });
-  expect(store.labels.all("q2")).toEqual({});
+  const id = store.jobs.enqueue({ kind: "quest.run", payload: { questId: "q1" }, runAt: 1 });
+  expect(id).toBeDefined();
+  expect(store.subscriptions.matching("custom.a")).toEqual([]);
+  expect(store.triggers.list()).toEqual([]);
+  expect(store.semaphores.held("global", 1)).toBe(0);
+  store.close();
+});
+
+test("the trigger max-wait column is added to existing trigger rows", () => {
+  const { file, raw } = dbBeforeLast();
+  raw.run("INSERT INTO triggers(id, source, when_json, then_json, debounce_ms) VALUES ('t', 'yaml', '[]', '{}', 5)");
+  raw.close();
+  const store = new Store(file);
+  expect(store.triggers.get("t")).toMatchObject({ debounceMs: 5, maxWaitMs: null });
+  store.close();
+});
+
+test("neutral quest columns and renamed timeline events survive later migrations", () => {
+  const store = new Store();
+  const repoId = store.repos.add("/r", "proj");
+  const id = store.id();
+  store.quests.insert({ id, repoId, title: "t", prompt: "p", pipeline: "p", at: 1 });
+  store.quests.patch(id, { ref: "arise/x", workdir: "/wt", published: 1 });
+  expect(store.quests.must(id)).toMatchObject({ ref: "arise/x", workdir: "/wt", published: 1 });
   store.close();
 });

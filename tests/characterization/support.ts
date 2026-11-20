@@ -6,6 +6,16 @@ import { Engine } from "@arise/server";
 
 export const WORKER_BOT = "id: worker\nmodel: test/work\naccess: worktree-write\n";
 
+export async function atTime<T>(time: number, run: () => Promise<T>): Promise<T> {
+  const real = Date.now;
+  Date.now = () => time;
+  try {
+    return await run();
+  } finally {
+    Date.now = real;
+  }
+}
+
 export interface RigOptions extends FakeOptions {
   tree?: Record<string, string>;
   config?: string;
@@ -173,9 +183,12 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
   instrumentEngine(engine, log);
   const rt = engine.registerRepo(repo);
   const settle = async () => {
+    engine.outbox.drain();
+    await engine.worker.tick();
     await rt.dispatcher.idle();
     await engine.cron.idle();
     await engine.watches.idle();
+    await engine.worker.idle();
     await sleep(40);
     await rt.dispatcher.idle();
   };

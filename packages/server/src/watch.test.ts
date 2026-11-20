@@ -247,7 +247,7 @@ describe("unified cron templates", () => {
     const defs = await s.api("GET", "/watchers");
     expect(defs.json.items.map((i) => i.id).sort()).toEqual(["pods"]);
     expect((await s.api("POST", "/watches", { watcher: "legacy", params: { ns: "a" } })).status).toBe(404);
-    expect(s.rt.problems.some((p) => p.includes("watchers/") && p.includes("no longer loaded"))).toBe(true);
+    expect(s.rt.problems.some((p) => p.includes("watchers/legacy"))).toBe(true);
   });
 
   it("keeps watch history in cron_runs", async () => {

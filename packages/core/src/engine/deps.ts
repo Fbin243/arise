@@ -10,16 +10,16 @@ import type { ChannelRegistry } from "./channels.js";
 import type { StepRuns } from "./step-runs.js";
 import type { PipelineStart } from "@arise/sdk/plugin";
 
-export interface PollSpec {
+export interface WatchSpec {
   questId: string;
   stepId: string;
   every: string;
-  probe?: string;
+  watcher?: string;
   with: Record<string, unknown>;
 }
 
-export interface PollRegistry {
-  ensure(spec: PollSpec): void;
+export interface WatchBind {
+  ensure(spec: WatchSpec): void;
   drop(questId: string, stepId: string): void;
 }
 
@@ -30,7 +30,7 @@ export interface EngineDeps extends Registries {
   config: AriseConfig;
   actions: ActionRegistry;
   bus: EventBus;
-  polls: PollRegistry;
+  watches: WatchBind;
   runs: StepRuns;
   env: (name: string) => string | undefined;
   home: string | null;

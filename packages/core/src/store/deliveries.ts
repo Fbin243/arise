@@ -48,6 +48,10 @@ export class WebhookDeliveriesRepo {
     );
   }
 
+  get(id: string): WebhookDeliveryRow | undefined {
+    return this.db.get(this.db.qb.selectFrom("webhook_deliveries").selectAll().where("id", "=", id));
+  }
+
   list(webhookId: string, limit: number): WebhookDeliveryRow[] {
     return this.db.all(
       this.db.qb

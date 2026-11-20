@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseDuration } from "../cron/schedule.js";
-import { EventRefSchema, PollSchema, ReactSchema } from "./schemas.js";
+import { EventRefSchema, PollSchema, ReactSchema, WatchCallSchema } from "./schemas.js";
 
 export const AgentOptionsSchema = z
   .object({
@@ -48,17 +48,19 @@ export const WaitOptionsSchema = z
     until: EventRefsSchema.optional(),
     failOn: EventRefsSchema.optional(),
     poll: PollSchema.optional(),
+    watch: WatchCallSchema.optional(),
     react: z.array(ReactSchema).default([]),
   })
   .strict()
   .superRefine((v, ctx) => {
     const until = v.until === undefined ? [] : [v.until].flat();
-    if (until.length === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "wait needs until: { event, match }" });
-    if (v.poll !== undefined && parseDuration(v.poll.every) === null) {
+    if (until.length === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "wait needs until: { event, if }" });
+    const every = v.watch?.every ?? v.poll?.every;
+    if (every !== undefined && parseDuration(every) === null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["poll", "every"],
-        message: `poll.every "${v.poll.every}" is not a duration like 60s or 5m`,
+        path: v.watch?.every !== undefined ? ["watch", "every"] : ["poll", "every"],
+        message: `every "${every}" is not a duration like 60s or 5m`,
       });
     }
   });

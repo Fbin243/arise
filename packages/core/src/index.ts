@@ -1,4 +1,6 @@
-export type { PollSpec, PollRegistry, EngineDeps } from "./engine/deps.js";
+export type { WatchSpec, WatchBind, EngineDeps } from "./engine/deps.js";
+export { bindWaitWatch, waitKey, STEP_WATCH } from "./engine/wait-watch.js";
+export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, type Hold, type HoldClock } from "./engine/holds.js";
 export { RuntimeRegistry } from "./runtime/registry.js";
 export { collectAgentRun, startRequestOf } from "./runtime/collect.js";
 export { BUILTIN_RUNTIME_CAPS, capsOfRuntime, needsOfAgent, runtimeProblems } from "./runtime/capabilities.js";
@@ -49,6 +51,26 @@ export {
 export { type StepFacts, stepFactsOf } from "./step-facts.js";
 export { type BudgetState, type BudgetVerdict, checkBudget } from "./budget.js";
 export { type StoreOptions, Store } from "./store/index.js";
+export type { StorePort } from "./store/port.js";
+export { JobWorker, type JobHandler, type WorkerOptions } from "./jobs/worker.js";
+export { Outbox } from "./jobs/outbox.js";
+export {
+  JOB_KINDS,
+  JOB_QUEST_RUN,
+  JOB_QUEST_TIMER,
+  JOB_QUEST_ADVANCE,
+  JOB_EVENT_MATCHED,
+  JOB_HANDLER,
+  JOB_TRIGGER,
+  JOB_CRON,
+  JOB_WATCH,
+} from "./jobs/kinds.js";
+export { parseRateLimit, triggerRateOk, triggerAcquire } from "./triggers/gate.js";
+export type { TriggerRow } from "./store/triggers.js";
+export type { JobRow } from "./store/jobs.js";
+export { TriggerEngine } from "./triggers/engine.js";
+export { TriggerSchema, WatcherFileSchema, type TriggerDef, type WatcherFile } from "./triggers/schema.js";
+export { triggerFromDef, triggersFromWebhook, triggerFromCron, triggerFromWatcher } from "./triggers/compile.js";
 export type { StepStatus, RunStatus, RunTrigger, WatchOrigin, WatchStatus } from "./store/schema.js";
 export type { QuestRow } from "./store/quests.js";
 export type { StepStateRow } from "./store/step-state.js";
@@ -78,7 +100,7 @@ export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";
 export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./__tests__/fakes.js";
 export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus } from "./bus.js";
 export { type Schedule, type ParsedSchedule, parseDuration, parseSchedule, nextRun, followUp, nextRuns } from "./cron/schedule.js";
-export { type PollThen, type JobSpec, type RunRecord, type ExecResult, type CronOptions, tempKey, CronService } from "./cron/service.js";
+export { type JobSpec, type RunRecord, type ExecResult, type CronOptions, CronService } from "./cron/service.js";
 export {
   type ModuleSource,
   type ModuleStatus,
@@ -166,6 +188,7 @@ export {
 } from "./registry/validate.js";
 export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./engine/binding.js";
 export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./engine/probes.js";
+export { type WatcherDeps, type WatcherScope, type WatcherRun, runWatcher } from "./engine/watchers.js";
 export {
   type Vars,
   stringify,
@@ -178,7 +201,17 @@ export {
   renderPaths,
   renderPathsDeep,
 } from "./engine/template.js";
-export { type WebhookView, hmacHeader, verifyHmac, lookup, filterMatches, mapPayload, viewVars, renderBraces } from "./webhook.js";
+export {
+  type WebhookView,
+  hmacHeader,
+  verifyHmac,
+  lookup,
+  filterMatches,
+  mapPayload,
+  viewVars,
+  renderBraces,
+  webhookViewOf,
+} from "./webhook.js";
 export {
   SILENT,
   MAX_OUTPUT_BYTES,

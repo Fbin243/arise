@@ -1,22 +1,7 @@
-import {
-  type Webhook,
-  type WebhookThen,
-  type WebhookView,
-  eventsOf,
-  filterMatches,
-  mapPayload,
-  recordOf,
-  renderBraces,
-  renderPaths,
-  renderPathsDeep,
-  runScript,
-  scriptDirs,
-  scriptFieldsOf,
-} from "@arise/core";
+import { type Webhook, type WebhookView, eventsOf, renderBraces, runScript, scriptDirs, scriptFieldsOf } from "@arise/core";
 import type { EmittedEvent } from "@arise/sdk/plugin";
 import { deliver } from "./deliver.js";
-import type { Engine, RepoRuntime } from "./engine.js";
-import { actionsOf, runThenExec } from "./then-run.js";
+import type { Engine } from "./engine.js";
 import type { Resolved } from "./webhook-router.js";
 
 export interface Outcome {
@@ -31,7 +16,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function emitAll(engine: Engine, webhookId: string, events: EmittedEvent[], errors: string[]): number {
+export function emitAll(engine: Engine, webhookId: string, events: EmittedEvent[], errors: string[]): number {
   let n = 0;
   for (const ev of events) {
     try {
@@ -44,18 +29,19 @@ function emitAll(engine: Engine, webhookId: string, events: EmittedEvent[], erro
   return n;
 }
 
-interface Transformed {
+export interface Transformed {
   ignore: string | null;
   view: WebhookView;
   events: EmittedEvent[];
   notify: string;
+  failed: boolean;
 }
 
 const STRUCTURED = ["payload", "events", "notify", "repo", "ignore"];
 
-async function transform(engine: Engine, r: Resolved, id: string, view: WebhookView, raw: string): Promise<Transformed> {
+export async function transform(engine: Engine, r: Resolved, id: string, view: WebhookView, raw: string): Promise<Transformed> {
   const ref = r.entry.value.transform;
-  const same: Transformed = { ignore: null, view, events: [], notify: "" };
+  const same: Transformed = { ignore: null, view, events: [], notify: "", failed: false };
   if (ref === undefined) return same;
   const out = await runScript(
     engine.ports.script,
@@ -70,7 +56,7 @@ async function transform(engine: Engine, r: Resolved, id: string, view: WebhookV
     },
     { webhook: { id }, headers: view.headers, raw, payload: view.payload },
   );
-  if (out.kind === "failed") return { ...same, ignore: out.detail };
+  if (out.kind === "failed") return { ...same, ignore: out.detail, failed: true };
   if (out.kind === "silent") return { ...same, ignore: "silent" };
   if (out.kind === "text") return { ...same, view: { ...view, payload: { text: out.text } } };
   const v = out.value;
@@ -79,63 +65,10 @@ async function transform(engine: Engine, r: Resolved, id: string, view: WebhookV
   const payload = "payload" in v ? v.payload : view.payload;
   const repo = typeof v.repo === "string" ? v.repo : view.repo;
   const events = eventsOf(v.events);
-  return { ignore: null, view: { ...view, payload, repo }, events, notify: typeof v.notify === "string" ? v.notify : "" };
+  return { ignore: null, view: { ...view, payload, repo }, events, notify: typeof v.notify === "string" ? v.notify : "", failed: false };
 }
 
-function repoOf(engine: Engine, r: Resolved, view: WebhookView, ref: string | undefined): RepoRuntime | undefined {
-  const named = ref === undefined ? view.repo : renderBraces(ref, view);
-  if (named !== "") return engine.repoByRef(named);
-  return r.repo;
-}
-
-function textOf(v: Record<string, unknown>, key: string): string | undefined {
-  const value = v[key];
-  return typeof value === "string" ? value : undefined;
-}
-
-function stringMap(v: unknown): Record<string, string> {
-  return Object.fromEntries(Object.entries(recordOf(v)).flatMap(([k, x]) => (typeof x === "string" ? [[k, x]] : [])));
-}
-
-function optionsOf(call: WebhookThen, view: WebhookView, fallbackPrompt: string | undefined): Record<string, unknown> {
-  const a = call.with;
-  if (call.uses === "event.emit") {
-    const mapped = stringMap(a["payloadMap"]);
-    const payload = Object.keys(mapped).length === 0 ? recordOf(view.payload) : mapPayload(mapped, view);
-    const key = textOf(a, "key");
-    return {
-      event: textOf(a, "event") ?? "",
-      payload,
-      ...(key === undefined ? {} : { key: renderPaths(key, view) }),
-    };
-  }
-  if (call.uses === "pipeline.start") {
-    return { ...a, facts: recordOf(renderPathsDeep(a["facts"], view)) };
-  }
-  if (call.uses === "agent" && textOf(a, "prompt") === undefined && fallbackPrompt !== undefined) {
-    return { ...a, prompt: fallbackPrompt };
-  }
-  return a;
-}
-
-async function runAction(engine: Engine, r: Resolved, call: WebhookThen, view: WebhookView, id: string): Promise<number> {
-  const result = await runThenExec({
-    engine,
-    actions: actionsOf(engine, r.repo?.id),
-    uses: call.uses,
-    options: optionsOf(call, view, r.entry.value.prompt),
-    source: `hook:${id}`,
-    repo: repoOf(engine, r, view, textOf(call.with, "repo")),
-    vars: {},
-    render: (template) => renderBraces(template, view),
-    deliver: r.entry.value.deliver,
-    area: "hooks",
-    title: id,
-  });
-  return result.events;
-}
-
-async function parsed(
+export async function parsed(
   engine: Engine,
   r: Resolved,
   id: string,
@@ -193,18 +126,8 @@ export async function processDelivery(
   const p = await parsed(engine, r, id, def, t.view, raw, secret, errors);
   events += p.events;
   if (p.stop) return { status: 202, body: "repo not registered", outcome: "ignored", events, actions: 0 };
-  let actions = 0;
-  for (const a of def.then) {
-    if (!filterMatches(a.filter, p.view)) continue;
-    try {
-      events += await runAction(engine, r, a, p.view, id);
-      actions++;
-    } catch (e) {
-      errors.push(message(e));
-    }
-  }
-  const body = errors.length > 0 ? errors.join("; ") : `events ${events}, actions ${actions}`;
-  return { status: errors.length > 0 ? 500 : 200, body, outcome: errors.length > 0 ? "error" : "ok", events, actions };
+  const body = errors.length > 0 ? errors.join("; ") : `events ${events}, actions 0`;
+  return { status: errors.length > 0 ? 500 : 200, body, outcome: errors.length > 0 ? "error" : "ok", events, actions: 0 };
 }
 
 function withCount(payload: unknown, count: number): unknown {

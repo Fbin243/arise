@@ -10,14 +10,14 @@ describe("code-quest end to end", () => {
     expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
     expect(h.engine.view(h.engine.store.quests.must(id)).lane).toBe("waiting");
     expect(h.engine.store.facts.get(id, "pr.number")).toBe(1);
-    expect(h.engine.cron.tempJobs().map((j) => j.key)).toEqual([`quest:${id}:ci`]);
+    expect(h.engine.watches.records.list({ questId: id, status: "active" }).map((j) => j.key)).toEqual([`quest:${id}:ci`]);
     h.gh.pr.ciState = "success";
     await h.pollNow();
     expect(Object.keys(h.status(id))).toEqual(STEPS);
     expect(Object.values(h.status(id)).every((s) => s === "success")).toBe(true);
     expect(h.gh.calls).toContain("merge");
     expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("cleared");
-    expect(h.engine.cron.tempJobs()).toEqual([]);
+    expect(h.engine.watches.records.list({ questId: id, status: "active" })).toEqual([]);
   });
 
   it("keeps waiting while a required check is missing, merges once it succeeds", async () => {

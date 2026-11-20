@@ -45,17 +45,23 @@ describe("snapshot events", () => {
     expect(eventsFromSnapshot("o/p", snap, false)).toEqual([]);
     const green = eventsFromSnapshot("o/p", { ...snap, ciState: "success" }, false);
     expect(green[0]).toMatchObject({
-      name: "github.ci.finished",
+      name: "github.checks.completed",
       payload: { state: "success", pr: 1, repo: "o/p" },
-      key: "o/p#1@sha1:success",
+      key: "o/p#1@sha1:checks:success",
     });
     const names = eventsFromSnapshot(
       "o/p",
       { ...snap, ciState: "failure", changesRequested: true, conflict: true, merged: true },
       false,
     ).map((e) => e.name);
-    expect(names).toEqual(["github.ci.finished", "github.review.changes", "github.pr.conflict", "github.pr.merged"]);
-    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(1);
+    expect(names).toEqual([
+      "github.checks.completed",
+      "github.ci.finished",
+      "github.review.changes",
+      "github.pr.conflict",
+      "github.pr.merged",
+    ]);
+    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(2);
   });
   it("derives status hints", () => {
     expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
@@ -93,7 +99,7 @@ describe("github webhook provider", () => {
       },
     );
     expect(parsed).toMatchObject({ deliveryId: "d1", repoPath: "/repo" });
-    expect(parsed.events.map((e) => e.name)).toEqual(["github.ci.finished"]);
+    expect(parsed.events.map((e) => e.name)).toEqual(["github.checks.completed", "github.ci.finished"]);
     const none = await provider.parse(
       { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, payload: { repository: { full_name: "x/y" } } },
       {
@@ -150,7 +156,7 @@ describe("webhook delivery completes a waiting quest", () => {
     const bad = await handleHook(h.engine, "github", { ...headers, "x-hub-signature-256": "sha256=00" }, raw);
     expect(bad.status).toBe(401);
     const r = await handleHook(h.engine, "github", headers, raw, { wait: true });
-    expect(r).toMatchObject({ status: 200, outcome: "ok", events: 1 });
+    expect(r).toMatchObject({ status: 200, outcome: "ok", events: 2 });
     await h.settle();
     expect(h.status(id).merge).toBe("success");
     expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("cleared");

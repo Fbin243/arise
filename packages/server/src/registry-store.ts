@@ -44,6 +44,8 @@ const LABELS: Record<RegistryKind, string> = {
   notifiers: "notifier",
   channels: "channel",
   runtimes: "runtime",
+  triggers: "trigger",
+  watchers: "watcher",
 };
 
 function realish(p: string): string {

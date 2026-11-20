@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import type { ScriptRunArgs } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
-import { CronService, type JobSpec } from "../cron/service.js";
+import { WatchService } from "../watch/service.js";
+import { bindWaitWatch, waitKey } from "./wait-watch.js";
 import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
@@ -47,7 +48,11 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
   const bus = new EventBus(store);
   bus.validate = (name) => (name.startsWith("custom.") ? null : "undeclared event");
   let clock = 1_000_000;
-  const cron = new CronService(store, { list: () => [], now: () => clock, execute: async () => ({ detail: "", events: 0 }) });
+  const watches = new WatchService(store, {
+    now: () => clock,
+    active: () => true,
+    execute: async () => ({ detail: "", events: 0, state: undefined, done: false, silent: true }),
+  });
   const pipeline = new QuestExecutor({
     store,
     life,
@@ -58,7 +63,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
     stopFileExists: () => false,
     registries,
     bus,
-    polls: cron,
+    watches: bindWaitWatch({ store, watches, now: () => clock }),
     env: (n) => (n === "TOKEN" ? "tok" : undefined),
     home,
     ...(useRepo === undefined ? {} : { useRepo }),
@@ -66,7 +71,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "ship it", "p");
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   const detail = (id: string) => store.steps.list(questId).find((s) => s.step_id === id)?.detail;
-  return { store, pipeline, fake, calls, cron, questId, status, detail, bus, home, tick: () => (clock += 31_000) };
+  return { store, pipeline, fake, calls, watches, questId, status, detail, bus, home, tick: () => (clock += 31_000) };
 }
 
 describe("script step", () => {
@@ -176,8 +181,8 @@ describe("script step", () => {
     ]);
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ build: "wait", after: "pending" });
-    expect(t.cron.tempJobs().map((j: JobSpec) => [j.key, j.then])).toEqual([
-      [`quest:${t.questId}:build`, { uses: "poll", with: { probe: undefined, with: {} } }],
+    expect(t.store.watches.list({ questId: t.questId, status: "active" }).map((j) => [j.key, j.watcherId])).toEqual([
+      [waitKey(t.questId, "build"), "quest.advance"],
     ]);
     await t.pipeline.advance(t.questId);
     expect(t.status()["build"]).toBe("wait");
@@ -187,7 +192,7 @@ describe("script step", () => {
     expect(rerun.facts.job).toBe("42");
     await t.pipeline.advance(t.questId);
     expect(t.status()).toEqual({ build: "success", after: "success" });
-    expect(t.cron.tempJobs()).toEqual([]);
+    expect(t.store.watches.list({ questId: t.questId, status: "active" })).toEqual([]);
     expect(t.calls).toHaveLength(3);
   });
 

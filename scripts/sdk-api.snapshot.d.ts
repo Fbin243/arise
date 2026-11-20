@@ -304,9 +304,9 @@ export interface EventStream<T> {
 export declare function createEventStream<T>(): EventStream<T>;
 // ---- extensions.d.ts ----
 import { z } from "zod";
-import type { EmittedEvent } from "./integration.js";
+import type { EmittedEvent, ProbeContext } from "./integration.js";
 import type { Signal } from "./signals.js";
-import type { NotifyEvent } from "./port-types.js";
+import type { NotifyEvent, Ports } from "./port-types.js";
 import type { AgentRuntime } from "./runtime.js";
 export type GuardrailPoint = "beforeAgent" | "afterAgent" | "beforeStep" | "afterStep";
 export interface GuardrailInput {
@@ -363,18 +363,33 @@ export interface Channel {
     receive?(): AsyncIterable<Signal>;
 }
 export declare function defineChannel<C extends Channel>(channel: C): C;
-export interface Watcher<O = unknown> {
+export interface WatcherInput<O = unknown, C = unknown> {
+    protocol: string;
+    params: O;
+    state: Record<string, unknown>;
+    config: C;
+    ports?: Ports;
+    env: (name: string) => string | undefined;
+    repoPath: string | undefined;
+    quest: ProbeContext["quest"];
+    now: number;
+}
+export type WatcherRunInput<O = unknown, C = unknown> = {
+    params: O;
+    state: Record<string, unknown>;
+} & Partial<Omit<WatcherInput<O, C>, "params" | "state">>;
+export interface Watcher<O = unknown, C = unknown> {
     id: string;
     options: z.ZodType<O, z.ZodTypeDef, unknown>;
-    run(input: {
-        params: O;
-        state: Record<string, unknown>;
-    }): Promise<{
+    config?: z.ZodType<C, z.ZodTypeDef, unknown>;
+    emits?: readonly string[];
+    every?: string;
+    run(input: WatcherRunInput<O, C>): Promise<{
         events: EmittedEvent[];
         state: Record<string, unknown>;
     }>;
 }
-export declare function defineWatcher<O>(watcher: Watcher<O>): Watcher;
+export declare function defineWatcher<O, C = unknown>(watcher: Watcher<O, C>): Watcher;
 export interface RuntimeDefinition {
     id: string;
     runtime: AgentRuntime;
@@ -393,7 +408,7 @@ import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
 import type { StatusHint } from "./caps.js";
 import type { ClientRepo } from "./client.js";
-import type { Channel } from "./extensions.js";
+import type { Channel, Watcher } from "./extensions.js";
 import type { Ports } from "./port-types.js";
 export declare const API_VERSION = 2;
 export interface EmittedEvent {
@@ -414,16 +429,6 @@ export interface ProbeContext<O = unknown, C = unknown> {
     } | undefined;
     now: number;
 }
-export interface ProbeDefinition {
-    schema: z.ZodTypeAny;
-    run(ctx: ProbeContext): Promise<EmittedEvent[]>;
-}
-export interface ProbeSpec<O, S extends z.ZodTypeAny> {
-    schema: z.ZodType<O, z.ZodTypeDef, unknown>;
-    config?: S;
-    run(ctx: ProbeContext<O, z.infer<S>>): Promise<EmittedEvent[]>;
-}
-export declare function defineProbe<O, S extends z.ZodTypeAny = z.ZodUnknown>(spec: ProbeSpec<O, S>): ProbeDefinition;
 export interface WebhookRequest {
     headers: Record<string, string>;
     raw: string;
@@ -462,7 +467,7 @@ export interface Module {
     requiredEnv?: readonly string[];
     outputs?: readonly string[];
     actions?: readonly ActionDefinition[];
-    probes?: Record<string, ProbeDefinition>;
+    watchers?: readonly Watcher[];
     events?: Record<string, z.ZodTypeAny>;
     webhooks?: Record<string, WebhookParser>;
     channels?: readonly Channel[];
@@ -476,7 +481,7 @@ export * from "./client.js";
 export * from "./integration.js";
 export * from "./questions.js";
 export * from "./signals.js";
-export { defineChannel, defineGuardrail, defineWatcher, defineRuntime, GuardrailDecisionSchema, type Guardrail, type GuardrailPoint, type GuardrailInput, type GuardrailDecision, type Channel, type Watcher, type RuntimeDefinition, } from "./extensions.js";
+export { defineChannel, defineGuardrail, defineWatcher, defineRuntime, GuardrailDecisionSchema, type Guardrail, type GuardrailPoint, type GuardrailInput, type GuardrailDecision, type Channel, type Watcher, type WatcherInput, type WatcherRunInput, type RuntimeDefinition, } from "./extensions.js";
 // ---- port-types.d.ts ----
 export interface BoundSkill {
     id: string;

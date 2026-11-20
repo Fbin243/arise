@@ -55,7 +55,8 @@ export type StepEvent =
   | { type: "skip"; reason: string }
   | { type: "assume" }
   | { type: "interrupted" }
-  | { type: "cancel"; reason: string };
+  | { type: "cancel"; reason: string }
+  | { type: "matched" };
 
 export type EventType = StepEvent["type"];
 
@@ -75,6 +76,7 @@ export const EVENT_TYPES: readonly EventType[] = [
   "assume",
   "interrupted",
   "cancel",
+  "matched",
 ];
 
 export type Effect =
@@ -88,7 +90,8 @@ export type Effect =
   | { type: "dropPoll" }
   | { type: "notify"; text: string; actions: NotifyEvent["actions"] }
   | { type: "block"; reason: string }
-  | { type: "route"; outcome: LoopOutcome; detail: string };
+  | { type: "route"; outcome: LoopOutcome; detail: string }
+  | { type: "schedule"; kind: string; runAt: number; dedupeKey?: string };
 
 export type DeferredEffect = Extract<Effect, { type: "dropPoll" | "notify" | "block" | "route" }>;
 

@@ -18,5 +18,7 @@ export {
   type GuardrailDecision,
   type Channel,
   type Watcher,
+  type WatcherInput,
+  type WatcherRunInput,
   type RuntimeDefinition,
 } from "./extensions.js";

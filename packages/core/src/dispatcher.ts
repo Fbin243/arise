@@ -10,6 +10,9 @@ import { RunningLedger } from "./engine/running-ledger.js";
 import type { QuestExtra } from "./lifecycle.js";
 import type { Store } from "./store/index.js";
 import type { QuestRow } from "./store/quests.js";
+import { QUEST_SCOPE } from "./store/reserved-keys.js";
+import { recordOf } from "./script/protocol.js";
+import { type Hold, enterQuest, keepHolds, leave, leaveQuest } from "./engine/holds.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
@@ -20,10 +23,8 @@ export interface DispatcherLimits {
 export class Dispatcher {
   private readonly queue: string[] = [];
   private readonly running = new Set<string>();
-  private readonly guidance = new Map<string, string>();
-  private readonly continuing = new Map<string, ContinueOpts>();
+  private readonly holds = new Map<string, { hold: Hold; stopKeeping: () => void }>();
   private readonly idleWaiters: (() => void)[] = [];
-  private timer: ReturnType<typeof setInterval> | undefined;
   private readonly ledger: RunningLedger;
   readonly controls: QuestControls;
 
@@ -57,8 +58,8 @@ export class Dispatcher {
   }
 
   continueQuest(questId: string, opts: ContinueOpts = {}): void {
-    const earlier = this.continuing.get(questId);
-    this.continuing.set(questId, { ...earlier, ...opts, reset: [...(earlier?.reset ?? []), ...(opts.reset ?? [])] });
+    const earlier = this.continuingOf(questId);
+    this.setContinuing(questId, { ...earlier, ...opts, reset: [...(earlier?.reset ?? []), ...(opts.reset ?? [])] });
     this.enqueue(questId);
   }
 
@@ -70,9 +71,9 @@ export class Dispatcher {
 
   reArise(questId: string, opts: { fromStart?: boolean } = {}): void {
     this.life.resolveHuman(questId);
-    this.guidance.delete(questId);
+    this.setGuidance(questId, undefined);
     if (opts.fromStart === true) {
-      this.continuing.delete(questId);
+      this.setContinuing(questId, undefined);
       this.enqueue(questId);
       return;
     }
@@ -82,22 +83,50 @@ export class Dispatcher {
   resume(questId: string, text: string): void {
     const q = this.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
-    if (!q.needs_human && !this.guidance.has(questId)) throw new Error("quest is not blocked");
-    const earlier = this.guidance.get(questId);
-    this.guidance.set(questId, earlier === undefined ? text : `${earlier}\n${text}`);
+    if (!q.needs_human && this.guidanceOf(questId) === undefined) throw new Error("quest is not blocked");
+    const earlier = this.guidanceOf(questId);
+    this.setGuidance(questId, earlier === undefined ? text : `${earlier}\n${text}`);
     this.enqueue(questId);
   }
 
   private start(id: string): Promise<void> {
-    const text = this.guidance.get(id);
+    const text = this.guidanceOf(id);
     if (text !== undefined) {
-      this.guidance.delete(id);
+      this.setGuidance(id, undefined);
       return this.pipeline.resume(id, text);
     }
-    const opts = this.continuing.get(id);
+    const opts = this.continuingOf(id);
     if (opts === undefined) return this.pipeline.run(id);
-    this.continuing.delete(id);
+    this.setContinuing(id, undefined);
     return this.pipeline.run(id, "continue", opts);
+  }
+
+  private guidanceOf(id: string): string | undefined {
+    const value = this.store.stepState.mark(id, QUEST_SCOPE, "guidance");
+    return typeof value === "string" ? value : undefined;
+  }
+
+  private setGuidance(id: string, text: string | undefined): void {
+    this.store.stepState.setMark(id, QUEST_SCOPE, "guidance", text ?? null);
+  }
+
+  private continuingOf(id: string): ContinueOpts | undefined {
+    const value = this.store.stepState.mark(id, QUEST_SCOPE, "continuing");
+    if (typeof value !== "object" || value === null) return undefined;
+    const raw = recordOf(value);
+    const reset = raw["reset"];
+    const goto = raw["goto"];
+    const text = raw["text"];
+    return {
+      ...(raw["halted"] === true ? { halted: true } : {}),
+      ...(Array.isArray(reset) ? { reset: reset.filter((x): x is string => typeof x === "string") } : {}),
+      ...(typeof goto === "string" ? { goto } : {}),
+      ...(typeof text === "string" ? { text } : {}),
+    };
+  }
+
+  private setContinuing(id: string, opts: ContinueOpts | undefined): void {
+    this.store.stepState.setMark(id, QUEST_SCOPE, "continuing", opts ?? null);
   }
 
   private nextStartable(): string | undefined {
@@ -111,13 +140,21 @@ export class Dispatcher {
     while (this.running.size < this.limits.maxConcurrent) {
       const id = this.nextStartable();
       if (id === undefined) return;
+      const hold = enterQuest(this.store, this.pipeline.engineDeps.config, id, Date.now());
+      if (hold === undefined) {
+        this.queue.push(id);
+        return;
+      }
+      const stopKeeping = keepHolds(this.store, hold);
+      this.holds.set(id, { hold, stopKeeping });
       this.running.add(id);
       this.ledger.add(id);
       void ignoreFailure(this.start(id), (message) => {
         this.life.event(id, "error", message);
       }).finally(() => {
         this.running.delete(id);
-        if ((this.guidance.has(id) || this.continuing.has(id)) && !this.queue.includes(id)) this.queue.push(id);
+        this.drop(id);
+        if ((this.guidanceOf(id) !== undefined || this.continuingOf(id) !== undefined) && !this.queue.includes(id)) this.queue.push(id);
         this.ledger.remove(id);
         this.pump();
         if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
@@ -134,7 +171,24 @@ export class Dispatcher {
     return this.limits.repoId === undefined || q.repo_id === this.limits.repoId;
   }
 
+  private drop(id: string): void {
+    const held = this.holds.get(id);
+    this.holds.delete(id);
+    if (held === undefined) return;
+    held.stopKeeping();
+    leave(this.store, held.hold);
+  }
+
+  private releaseHolds(): void {
+    for (const q of this.store.quests.all()) {
+      if (!this.mine(q) || this.holds.has(q.id)) continue;
+      leaveQuest(this.store, q.id);
+      this.store.semaphores.releaseHolderPrefix(`${q.id}:`);
+    }
+  }
+
   async recover(): Promise<void> {
+    this.releaseHolds();
     const max = this.pipeline.engineDeps.config.recovery.maxAutoResume;
     for (const q of this.store.quests.all()) {
       if (!this.mine(q) || q.completed || q.terminated || q.needs_human) continue;
@@ -187,18 +241,6 @@ export class Dispatcher {
       this.continueQuest(q.id);
     }
     return woken;
-  }
-
-  startTimer(intervalMs = 2000): void {
-    this.stopTimer();
-    this.timer = setInterval(() => {
-      this.tick();
-    }, intervalMs);
-  }
-
-  stopTimer(): void {
-    if (this.timer !== undefined) clearInterval(this.timer);
-    this.timer = undefined;
   }
 
   async advance(questId: string): Promise<void> {

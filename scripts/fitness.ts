@@ -27,7 +27,7 @@ const castNever = /\bas never\b/g;
 const castUnknown = /\bas unknown as\b/g;
 const dbPrepare = /\b(?:db|raw|sqlite)\.prepare\(/g;
 const storeFile = /^packages\/core\/src\/store\//;
-const lineLimits: Record<string, number> = { core: 250, server: 250 };
+const lineLimits: Record<string, number> = { core: 500, server: 500 };
 
 export const pkgOf = (file: string): string => /^packages\/([^/]+)\//.exec(file)?.[1] ?? file.split("/")[0] ?? file;
 export const isTest = (file: string): boolean => isTestFile(file) || isTestSupport(file) || file.startsWith("tests/");

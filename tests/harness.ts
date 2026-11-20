@@ -89,14 +89,25 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   let clock = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const settle = async () => {
+    engine.outbox.drain();
+    await engine.worker.tick();
     await rt.dispatcher.idle();
     await engine.cron.idle();
+    await engine.watches.idle();
+    await engine.worker.idle();
     await sleep(40);
     await rt.dispatcher.idle();
   };
   const pollNow = async () => {
     clock += 61_000;
-    engine.cron.tick(clock);
+    engine.watches.tick(clock);
+    await engine.watches.idle();
+    engine.outbox.drain();
+    await engine.worker.tick(clock);
+    await engine.advanceWaiting();
+    await settle();
+    engine.outbox.drain();
+    await engine.worker.tick(clock);
     await settle();
   };
   const questId = async (prompt = "add a feature", facts?: Record<string, unknown>) => {

@@ -5,8 +5,19 @@ import type { Db } from "./db.js";
 import { recordFromText } from "./json.js";
 import type { EventsTable } from "./schema.js";
 
+export interface StoredEvent extends BusEvent {
+  rowid: number;
+  publishedAt: number | null;
+}
+
+type EventRow = Selectable<EventsTable> & { rowid: number };
+
 function toBusEvent(r: Selectable<EventsTable>): BusEvent {
   return { id: r.id, name: r.name, key: r.key, payload: recordFromText(r.payload), source: r.source, createdAt: r.created_at };
+}
+
+function toStored(r: EventRow): StoredEvent {
+  return { ...toBusEvent(r), rowid: r.rowid, publishedAt: r.published_at };
 }
 
 export class EventsRepo {
@@ -18,7 +29,15 @@ export class EventsRepo {
     const inserted = this.db.run(
       this.db.qb
         .insertInto("events")
-        .values({ id, name: e.name, key: e.key ?? null, payload: JSON.stringify(e.payload), source: e.source, created_at: createdAt })
+        .values({
+          id,
+          name: e.name,
+          key: e.key ?? null,
+          payload: JSON.stringify(e.payload),
+          source: e.source,
+          created_at: createdAt,
+          published_at: null,
+        })
         .orIgnore(),
     );
     if (inserted === 0) {
@@ -53,5 +72,44 @@ export class EventsRepo {
       this.db.qb.selectFrom("events").selectAll().orderBy("created_at", "desc").orderBy(sql`rowid`, "desc").limit(limit),
     );
     return rows.map(toBusEvent);
+  }
+
+  maxRowid(): number {
+    const row = this.db.get(this.db.qb.selectFrom("events").select(sql<number | null>`MAX(rowid)`.as("n")));
+    return row?.n ?? 0;
+  }
+
+  after(name: string, cursor: number): StoredEvent[] {
+    const rows = this.db.all(
+      this.db.qb
+        .selectFrom("events")
+        .selectAll()
+        .select(sql<number>`rowid`.as("rowid"))
+        .where("name", "=", name)
+        .where(sql`rowid`, ">", cursor)
+        .orderBy(sql`rowid`),
+    );
+    return rows.map((r) => toStored(r as EventRow));
+  }
+
+  get(id: string): BusEvent | undefined {
+    const row = this.db.get(this.db.qb.selectFrom("events").selectAll().where("id", "=", id));
+    return row === undefined ? undefined : toBusEvent(row);
+  }
+
+  unpublished(): StoredEvent[] {
+    const rows = this.db.all(
+      this.db.qb
+        .selectFrom("events")
+        .selectAll()
+        .select(sql<number>`rowid`.as("rowid"))
+        .where("published_at", "is", null)
+        .orderBy(sql`rowid`),
+    );
+    return rows.map((r) => toStored(r as EventRow));
+  }
+
+  markPublished(id: string, at: number): void {
+    this.db.run(this.db.qb.updateTable("events").set({ published_at: at }).where("id", "=", id).where("published_at", "is", null));
   }
 }

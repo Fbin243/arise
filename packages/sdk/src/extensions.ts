@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { EmittedEvent } from "./integration.js";
+import type { EmittedEvent, ProbeContext } from "./integration.js";
 import type { Signal } from "./signals.js";
-import type { NotifyEvent } from "./port-types.js";
+import type { NotifyEvent, Ports } from "./port-types.js";
 import type { AgentRuntime } from "./runtime.js";
 
 export type GuardrailPoint = "beforeAgent" | "afterAgent" | "beforeStep" | "afterStep";
@@ -40,14 +40,51 @@ export function defineChannel<C extends Channel>(channel: C): C {
   return channel;
 }
 
-export interface Watcher<O = unknown> {
-  id: string;
-  options: z.ZodType<O, z.ZodTypeDef, unknown>;
-  run(input: { params: O; state: Record<string, unknown> }): Promise<{ events: EmittedEvent[]; state: Record<string, unknown> }>;
+export interface WatcherInput<O = unknown, C = unknown> {
+  protocol: string;
+  params: O;
+  state: Record<string, unknown>;
+  config: C;
+  ports?: Ports;
+  env: (name: string) => string | undefined;
+  repoPath: string | undefined;
+  quest: ProbeContext["quest"];
+  now: number;
 }
 
-export function defineWatcher<O>(watcher: Watcher<O>): Watcher {
-  return { ...watcher, run: (input) => watcher.run({ ...input, params: watcher.options.parse(input.params) }) };
+export type WatcherRunInput<O = unknown, C = unknown> = {
+  params: O;
+  state: Record<string, unknown>;
+} & Partial<Omit<WatcherInput<O, C>, "params" | "state">>;
+
+export interface Watcher<O = unknown, C = unknown> {
+  id: string;
+  options: z.ZodType<O, z.ZodTypeDef, unknown>;
+  config?: z.ZodType<C, z.ZodTypeDef, unknown>;
+  emits?: readonly string[];
+  every?: string;
+  run(input: WatcherRunInput<O, C>): Promise<{ events: EmittedEvent[]; state: Record<string, unknown> }>;
+}
+
+export function defineWatcher<O, C = unknown>(watcher: Watcher<O, C>): Watcher {
+  const configSchema: z.ZodTypeAny = watcher.config ?? z.unknown();
+  return {
+    ...watcher,
+    run: (input) => {
+      const config = configSchema.parse(input.config);
+      return watcher.run({
+        protocol: input.protocol === undefined || input.protocol === "" ? "watch" : input.protocol,
+        params: watcher.options.parse(input.params),
+        state: input.state,
+        config: config as C,
+        ...(input.ports === undefined ? {} : { ports: input.ports }),
+        env: input.env ?? (() => undefined),
+        repoPath: input.repoPath,
+        quest: input.quest,
+        now: input.now ?? Date.now(),
+      });
+    },
+  };
 }
 
 export interface RuntimeDefinition {

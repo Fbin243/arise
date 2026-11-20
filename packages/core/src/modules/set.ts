@@ -1,4 +1,4 @@
-import { API_VERSION, type ActionDefinition, type Module, type ProbeDefinition, type WebhookParser, caps, z } from "@arise/sdk/plugin";
+import { API_VERSION, type ActionDefinition, type Module, type Watcher, type WebhookParser, caps, z } from "@arise/sdk/plugin";
 import type { Layer } from "../registry/load.js";
 
 export type ModuleSource = "builtin";
@@ -30,12 +30,12 @@ export interface LoadedModule {
 
 export interface KindSets {
   actions: ReadonlySet<string>;
-  probes: ReadonlySet<string>;
+  watchers: ReadonlySet<string>;
   events: ReadonlySet<string>;
   providers: ReadonlySet<string>;
   explain(category: string, id: string): string;
   actionOptions(action: string, options: Record<string, unknown>): string[];
-  probeOptions(probe: string, options: Record<string, unknown>): string[];
+  watcherOptions(watcher: string, options: Record<string, unknown>): string[];
 }
 
 const ID = /^[a-z][a-z0-9-]*$/;
@@ -69,12 +69,17 @@ function checkActions(ext: Module, problems: string[]): void {
   }
 }
 
-function checkProbes(ext: Module, problems: string[]): void {
-  const probes = ext.probes ?? {};
-  checkNamespaced(ext, "probe", Object.keys(probes), problems);
-  for (const [id, p] of Object.entries(probes)) {
-    if (!isSchema(p.schema)) problems.push(`probe "${id}" has no valid schema`);
-    if (typeof p.run !== "function") problems.push(`probe "${id}" has no run function`);
+function checkWatchers(ext: Module, problems: string[]): void {
+  const watchers = ext.watchers ?? [];
+  checkNamespaced(
+    ext,
+    "watcher",
+    watchers.map((w) => w.id),
+    problems,
+  );
+  for (const w of watchers) {
+    if (!isSchema(w.options)) problems.push(`watcher "${w.id}" has no valid options schema`);
+    if (typeof w.run !== "function") problems.push(`watcher "${w.id}" has no run function`);
   }
 }
 
@@ -86,7 +91,8 @@ function checkRest(ext: Module, problems: string[]): void {
   checkNamespaced(ext, "webhook provider", Object.keys(hooks), problems);
   for (const [id, h] of Object.entries(hooks))
     if (typeof h.parse !== "function") problems.push(`webhook provider "${id}" has no parse function`);
-  const shared = (ext.actions ?? []).map((a) => a.id).filter((id) => id in (ext.probes ?? {}) || id in events);
+  const watcherIds = new Set((ext.watchers ?? []).map((w) => w.id));
+  const shared = (ext.actions ?? []).map((a) => a.id).filter((id) => watcherIds.has(id) || id in events);
   for (const id of shared) problems.push(`duplicate id "${id}" used by more than one contribution`);
 }
 
@@ -99,7 +105,7 @@ export function validateModule(
   if (ext.apiVersion !== API_VERSION)
     problems.push(`apiVersion ${String(ext.apiVersion)} is not supported (host implements ${API_VERSION})`);
   checkActions(ext, problems);
-  checkProbes(ext, problems);
+  checkWatchers(ext, problems);
   checkRest(ext, problems);
   const missing = (ext.requiredEnv ?? []).filter((k) => (opts.env(k) ?? "") === "");
   if (missing.length > 0) problems.push(`missing env: ${missing.join(", ")}`);
@@ -123,7 +129,7 @@ function issuesOf(schema: z.ZodTypeAny | undefined, options: Record<string, unkn
 
 export class ModuleSet {
   private readonly actionMap = new Map<string, { ext: LoadedModule; def: ActionDefinition }>();
-  private readonly probeMap = new Map<string, { ext: LoadedModule; def: ProbeDefinition }>();
+  private readonly watcherMap = new Map<string, { ext: LoadedModule; def: Watcher }>();
   private readonly eventMap = new Map<string, { ext: LoadedModule; schema: z.ZodTypeAny }>();
   private readonly providerMap = new Map<string, { ext: LoadedModule; def: WebhookParser }>();
 
@@ -131,7 +137,7 @@ export class ModuleSet {
     for (const ext of list) {
       if (ext.status !== "active" || ext.def === undefined) continue;
       for (const def of ext.def.actions ?? []) this.actionMap.set(def.id, { ext, def });
-      for (const [id, def] of Object.entries(ext.def.probes ?? {})) this.probeMap.set(id, { ext, def });
+      for (const def of ext.def.watchers ?? []) this.watcherMap.set(def.id, { ext, def });
       for (const [id, schema] of Object.entries(ext.def.events ?? {})) this.eventMap.set(id, { ext, schema });
       for (const [id, def] of Object.entries(ext.def.webhooks ?? {})) this.providerMap.set(id, { ext, def });
     }
@@ -149,8 +155,8 @@ export class ModuleSet {
     return this.actionMap.get(id);
   }
 
-  probe(id: string): { ext: LoadedModule; def: ProbeDefinition } | undefined {
-    return this.probeMap.get(id);
+  watcher(id: string): { ext: LoadedModule; def: Watcher } | undefined {
+    return this.watcherMap.get(id);
   }
 
   event(id: string): { ext: LoadedModule; schema: z.ZodTypeAny } | undefined {
@@ -179,12 +185,12 @@ export class ModuleSet {
   kindSets(): KindSets {
     return {
       actions: new Set(this.actionMap.keys()),
-      probes: new Set(this.probeMap.keys()),
+      watchers: new Set(this.watcherMap.keys()),
       events: new Set(this.eventMap.keys()),
       providers: new Set(this.providerMap.keys()),
       explain: (category, id) => this.explain(category, id),
       actionOptions: (action, options) => issuesOf(this.actionMap.get(action)?.def.options, options),
-      probeOptions: (probe, options) => issuesOf(this.probeMap.get(probe)?.def.schema, options),
+      watcherOptions: (watcher, options) => issuesOf(this.watcherMap.get(watcher)?.def.options, options),
     };
   }
 }

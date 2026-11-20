@@ -1,8 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { API_VERSION, defineProbe, z } from "@arise/sdk";
+import { API_VERSION, defineWatcher, z } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
-import { CronService, type JobSpec } from "../cron/service.js";
 import { buildSet, candidateOf } from "../modules/set.js";
 import { makeFakePorts } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
@@ -12,7 +11,9 @@ import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
 import { ActionRegistry as KindRegistry } from "../actions/registry.js";
-import { runProbe } from "./probes.js";
+import { WatchService } from "../watch/service.js";
+import { bindWaitWatch, waitKey } from "./wait-watch.js";
+import { runWatcher } from "./watchers.js";
 
 const PIPELINE = [
   "steps:",
@@ -35,24 +36,29 @@ function setup(yaml = PIPELINE) {
     id: "fx",
     apiVersion: API_VERSION,
     events: { "fx.ready": z.object({ id: z.string(), state: z.string() }).passthrough() },
-    probes: {
-      "fx.look": defineProbe({
-        schema: z.object({ id: z.string() }),
+    watchers: [
+      defineWatcher({
+        id: "fx.look",
+        options: z.object({ id: z.string() }),
         async run(ctx) {
-          probeCalls.push(ctx.options.id);
+          probeCalls.push(ctx.params.id);
           if (ctx.quest !== undefined) ctx.quest.facts.set("fx.seen", true);
-          return state.value === "pending"
-            ? []
-            : [
-                {
-                  name: "fx.ready",
-                  payload: { id: ctx.options.id, state: state.value, note: state.note },
-                  key: `${ctx.options.id}:${state.value}:${state.note}`,
-                },
-              ];
+          return {
+            events:
+              state.value === "pending"
+                ? []
+                : [
+                    {
+                      name: "fx.ready",
+                      payload: { id: ctx.params.id, state: state.value, note: state.note },
+                      key: `${ctx.params.id}:${state.value}:${state.note}`,
+                    },
+                  ],
+            state: ctx.state,
+          };
         },
       }),
-    },
+    ],
   };
   const set = buildSet([candidateOf(ext)], {}, () => undefined);
   const kinds = new KindRegistry(set);
@@ -63,19 +69,18 @@ function setup(yaml = PIPELINE) {
   const bus = new EventBus(store);
   const fake = makeFakePorts();
   let clock = 1_000_000;
-  const executor = async (job: JobSpec) => {
-    const temp = job.temp;
-    const probe = job.then.with["probe"];
-    if (temp === undefined || job.then.uses !== "poll" || typeof probe !== "string") return { detail: "n/a", events: 0 };
-    const run = await runProbe(
-      { actions: kinds, store, bus, ports: fake.ports, env: () => undefined },
-      probe,
-      { id: "A" },
-      { questId: temp.questId, repoPath: "/repo", source: "poll" },
-    );
-    return { detail: "probed", events: run.emitted };
-  };
-  const cron = new CronService(store, { list: () => [], now: () => clock, execute: executor });
+  const watches = new WatchService(store, {
+    now: () => clock,
+    active: () => true,
+    execute: async (inst) => {
+      const run = await runWatcher({ actions: kinds, store, bus, ports: fake.ports, env: () => undefined }, inst.watcherId, inst.params, {
+        ...(inst.questId === null ? {} : { questId: inst.questId }),
+        repoPath: "/repo",
+        source: "watch",
+      });
+      return { detail: "probed", events: run.emitted, state: inst.state, done: false, silent: run.emitted === 0 };
+    },
+  });
   const pipeline = new QuestExecutor({
     store,
     life,
@@ -87,8 +92,11 @@ function setup(yaml = PIPELINE) {
     registries,
     actions: kinds,
     bus,
-    polls: cron,
+    watches: bindWaitWatch({ store, watches, now: () => clock }),
   });
+  bus.afterEmit = (event) => {
+    bus.publish(event);
+  };
   bus.on("*", () => {
     void pipeline.advance(questId);
   });
@@ -97,11 +105,12 @@ function setup(yaml = PIPELINE) {
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   const tick = async (ms: number) => {
     clock += ms;
-    cron.tick(clock);
-    await cron.idle();
+    watches.tick(clock);
+    await watches.idle();
     await new Promise((r) => setTimeout(r, 5));
   };
-  return { store, life, bus, fake, pipeline, cron, questId, state, status, tick, probeCalls };
+  const activeWatches = () => store.watches.list({ questId, status: "active" });
+  return { store, life, bus, fake, pipeline, watches, questId, state, status, tick, probeCalls, activeWatches };
 }
 
 describe("wait step with events and polling", () => {
@@ -109,7 +118,14 @@ describe("wait step with events and polling", () => {
     const t = setup();
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ w: "wait", after: "pending" });
-    expect(t.cron.tempJobs().map((j) => j.key)).toEqual([`quest:${t.questId}:w`]);
+    expect(
+      t.store.subscriptions
+        .list(t.questId, "w")
+        .map((s) => s.eventName)
+        .sort(),
+    ).toEqual(["fx.ready", "quest.steer"]);
+    expect(t.store.subscriptions.list(t.questId, "w").find((s) => s.eventName === "fx.ready")?.matchExpr).toEqual({});
+    expect(t.activeWatches().map((j) => j.key)).toEqual([waitKey(t.questId, "w")]);
     expect(t.probeCalls).toEqual(["A"]);
     expect(t.store.facts.get(t.questId, "fx.seen")).toBe(true);
     await t.tick(30_000);
@@ -117,8 +133,11 @@ describe("wait step with events and polling", () => {
     t.state.value = "ok";
     await t.tick(31_000);
     expect(t.status()).toEqual({ w: "success", after: "success" });
-    expect(t.cron.tempJobs()).toEqual([]);
-    expect(t.cron.runs(`quest:${t.questId}:w`)[0]).toMatchObject({ trigger: "quest", status: "success", events: 1 });
+    expect(t.activeWatches()).toEqual([]);
+    expect(t.watches.records.runs(t.store.watches.byKey(waitKey(t.questId, "w"))?.id ?? "")[0]).toMatchObject({
+      status: "success",
+      events: 1,
+    });
     expect(t.store.quests.must(t.questId).completed).toBe(1);
   });
 
@@ -158,15 +177,15 @@ describe("wait step with events and polling", () => {
     t.bus.emit("fx.ready", { id: "A", state: "bad" });
     await new Promise((r) => setTimeout(r, 10));
     expect(t.status()["w"]).toBe("fail");
-    expect(t.cron.tempJobs()).toEqual([]);
+    expect(t.activeWatches()).toEqual([]);
     expect(t.store.quests.must(t.questId).needs_human).toBe(1);
   });
 
   it("drops the poll job when the quest is stopped and a stale tick finds nothing to do", async () => {
     const t = setup();
     await t.pipeline.run(t.questId);
-    t.cron.dropQuest(t.questId);
-    expect(t.cron.tempJobs()).toEqual([]);
+    t.watches.stopQuest(t.questId, "stopped");
+    expect(t.activeWatches()).toEqual([]);
   });
 
   it("rejects undeclared events and bad payloads at emit time", () => {

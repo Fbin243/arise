@@ -17,4 +17,6 @@ test("records, updates and lists webhook deliveries newest first", () => {
   expect(rows.map((r) => r.detail)).toEqual(["two", "one"]);
   expect(rows[1]).toMatchObject({ events: 2, actions: 3 });
   expect(store.webhookDeliveries.list("h", 1)).toHaveLength(1);
+  expect(store.webhookDeliveries.get(first)).toMatchObject({ detail: "one" });
+  expect(store.webhookDeliveries.get("none")).toBeUndefined();
 });

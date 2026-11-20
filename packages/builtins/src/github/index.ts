@@ -3,7 +3,7 @@ import { lazyClientFactory } from "./client.js";
 import { GithubConfigSchema } from "./config.js";
 import { EVENTS } from "./events.js";
 import { githubHooks } from "./hooks.js";
-import { prStatusProbe } from "./probe.js";
+import { prStatusWatcher } from "./probe.js";
 import { setupGithub } from "./setup.js";
 import { mergeAction, openPrAction } from "./actions.js";
 import type { BuiltinService } from "../service.js";
@@ -18,9 +18,7 @@ export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()
     requiredEnv: ["GITHUB_TOKEN"],
     outputs: ["pr.number", "pr.repo"],
     actions: [openPrAction(clientOf), mergeAction(clientOf)],
-    probes: {
-      "github.pr-status": prStatusProbe(clientOf),
-    },
+    watchers: [prStatusWatcher(clientOf)],
     events: EVENTS,
     webhooks: {
       "github.hooks": githubHooks(clientOf),

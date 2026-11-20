@@ -41,7 +41,7 @@ export class HookState {
     const timer = setTimeout(() => {
       const hit = this.pending.get(key);
       this.pending.delete(key);
-      if (hit !== undefined) void hit.run(hit.view, hit.count);
+      if (hit !== undefined) this.track(hit.run(hit.view, hit.count));
     }, delay);
     this.pending.set(key, { view, count, first, timer, run });
     return count;

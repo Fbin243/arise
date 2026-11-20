@@ -40,6 +40,18 @@ function eventRefsOf(v: unknown): EventRef[] {
   });
 }
 
+function waitWatch(
+  parsed: ReturnType<typeof WaitOptionsSchema.safeParse>,
+  raw: Record<string, unknown>,
+): { id: string; options: Record<string, unknown> } | undefined {
+  const watchId = parsed.success ? parsed.data.watch?.uses : undefined;
+  const poll = PollSchema.safeParse(parsed.success ? parsed.data.poll : raw["poll"]);
+  const id = watchId ?? (poll.success ? poll.data.probe : undefined);
+  if (id === undefined) return undefined;
+  const options = parsed.success ? (parsed.data.watch?.with ?? parsed.data.poll?.with ?? {}) : {};
+  return { id, options };
+}
+
 export function checkWait(rep: Report, s: Step, kinds: KindSets | undefined): void {
   if (s.uses !== "wait" || kinds === undefined) return;
   const parsed = WaitOptionsSchema.safeParse(s.with);
@@ -49,11 +61,10 @@ export function checkWait(rep: Report, s: Step, kinds: KindSets | undefined): vo
   for (const ref of [...eventRefsOf(until), ...eventRefsOf(failOn), ...eventRefsOf(react)]) {
     if (!eventKnown(ref.event, kinds)) rep.add(kinds.explain("event", ref.event));
   }
-  const pollRaw = parsed.success ? parsed.data.poll : s.with["poll"];
-  const poll = PollSchema.safeParse(pollRaw);
-  if (!poll.success) return;
-  if (!kinds.probes.has(poll.data.probe)) rep.add(kinds.explain("probe", poll.data.probe));
-  else if (!templated(poll.data.with)) for (const p of kinds.probeOptions(poll.data.probe, poll.data.with)) rep.add(`poll.with ${p}`);
+  const watch = waitWatch(parsed, s.with);
+  if (watch === undefined) return;
+  if (!kinds.watchers.has(watch.id)) rep.add(kinds.explain("watcher", watch.id));
+  else if (!templated(watch.options)) for (const p of kinds.watcherOptions(watch.id, watch.options)) rep.add(`watch.with ${p}`);
 }
 
 export function checkRecovery(rep: Report, s: Step): void {

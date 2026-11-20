@@ -8,7 +8,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 | `plan.md`     | Kế hoạch theo phase, mô hình khái niệm v2 đã chốt, fitness function, thứ tự PR.               | Sửa khi người dùng chốt một quyết định mới                     |
 | `progress.md` | Trạng thái từng phase, commit, phần đã giao, phần hoãn, quyết định phát sinh, bước tiếp theo. | Cập nhật ở mỗi commit hoàn thành một phase hoặc một phần phase |
 
-**Handoff hiện tại:** P0 đến P5 đã commit (chưa push). Không re-apply `phase-3/wip.patch`. Bước tiếp: subagent mới cho P6.
+**Handoff hiện tại:** P0 đến P6 đã được parent accept và commit (chưa push). Bước tiếp: subagent mới cho Phase C theo plan. Không re-apply `phase-3/wip.patch`.
 
 ## Khi bắt đầu một session
 
@@ -33,6 +33,19 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 1. Cập nhật `progress.md`: trạng thái phase, commit hash, phần đã làm, phần hoãn (kèm lý do và phase sẽ nhận), quyết định mới, metric trước/sau, bước tiếp theo cụ thể.
 2. Nếu người dùng chốt quyết định mới làm đổi kế hoạch, sửa `plan.md` và thêm một dòng vào bảng "Nhật ký quyết định" trong `progress.md`.
 3. Commit theo Conventional Commits (ví dụ `docs(refactor): progress after phase 4`) và chỉ push khi người dùng yêu cầu hoặc cho phép. Không commit code chưa qua checks; khi dừng giữa chừng, lưu patch đầy đủ và hướng dẫn khôi phục thay vì đánh dấu phase đã xong.
+
+## Guideline tránh vòng lặp và stuck
+
+- Tiếp quản working tree hiện có, không làm lại phase hoặc bỏ thay đổi đang dở. Đọc tài liệu bắt buộc lúc bắt đầu; khi resume chỉ đọc lại phần liên quan đã đổi hoặc thiếu context.
+- Trước khi sửa, liệt kê ngắn các blocker còn mở: hành vi mong muốn theo plan, đường production hiện tại, test có sẵn và bằng chứng còn thiếu. Không suy ra hoàn thành từ tên class, bảng DB hoặc checklist.
+- Sửa theo một luồng hoàn chỉnh, không thêm hàng loạt abstraction trước khi nối production: nhận việc → thực thi → lưu kết quả → lần chạy tiếp → phục hồi. Chứng minh ít nhất ba lần chạy cho cơ chế định kỳ, không chỉ lần đầu.
+- Tìm test hiện có trước; ưu tiên thêm case vào đúng suite. Chỉ thêm file test khi có ranh giới kiểm thử riêng hoặc rule repo yêu cầu; tránh test trùng và test chỉ khóa chặt cách viết helper.
+- Viết test tái hiện lỗi trước hoặc cùng bản sửa. Chạy suite liên quan trong lúc sửa; chạy full gates sau nhóm sửa liền mạch, không chạy full suite sau mỗi thay đổi nhỏ.
+- Không tách file/helper cơ học chỉ để qua lint. Giữ các phần cùng trách nhiệm gần nhau, giới hạn file hiện tại 500 dòng. Không tự nới rule, tăng baseline hoặc sửa snapshot để che lỗi.
+- Nếu cùng lỗi tái diễn sau hai cách sửa, dừng thử mò: thu nhỏ reproduction, ghi giả thuyết và bằng chứng, kiểm tra caller/transaction/lifecycle. Chỉ hỏi khi cần quyết định hoặc quyền ngoài phạm vi; không tự bỏ yêu cầu gốc.
+- Test thực tế dùng một pipeline tối giản không gọi agent/LLM, với action local có kết quả xác định. Chỉ dùng fake runtime cho boundary runtime; không gọi provider trả phí hay tạo task phức tạp để thử.
+- Khi bị chặn công cụ, báo command và lỗi thật cùng việc đã thử; không bàn giao với câu “không chạy được tests” mà thiếu bằng chứng. Không đọc lại toàn repo hoặc lặp cùng lệnh không có giả thuyết mới.
+- Chỉ bàn giao “sẵn sàng review” sau khi chạy format, `bun run check`, `bun run denylist`, `git diff --check`. Báo ngắn: blocker → đường sửa → test → kết quả; nêu rõ phần chưa xác minh. Checks xanh không thay thế review đúng plan; parent review luồng production trước khi commit. Subagent không tự commit/push.
 
 ## Cách điều phối bằng subagent (đã dùng cho P0 đến P3)
 

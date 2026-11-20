@@ -7,6 +7,16 @@ export interface WebhookView {
   repo: string;
 }
 
+export function webhookViewOf(payload: Record<string, unknown>): WebhookView {
+  const headers = payload["headers"];
+  const repo = typeof payload["repo"] === "string" ? payload["repo"] : "";
+  if ("payload" in payload && typeof headers === "object" && headers !== null && !Array.isArray(headers)) {
+    const flat = Object.fromEntries(Object.entries(headers).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
+    return { payload: payload["payload"], headers: flat, repo };
+  }
+  return { payload, headers: {}, repo };
+}
+
 export function hmacHeader(secret: string, raw: string, prefix: string): string {
   return `${prefix}${createHmac("sha256", secret).update(raw).digest("hex")}`;
 }

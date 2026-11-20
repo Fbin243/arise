@@ -34,6 +34,7 @@ exports[`characterization: recovery retries transient errors with backoff and th
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
   ],
   "quests": [
     {
@@ -97,7 +98,9 @@ exports[`characterization: recovery gives up after the retry budget and asks for
     "agent worker threw agent worker failed: ECONNRESET",
     "step build fail | agent worker failed: ECONNRESET (gave up after 3 retries)",
     "timeline quest.blocked: build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
+    "bus quest.blocked new {"quest":"<id1>","reason":"build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET"}",
     "notify needs_human: build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
+    "step build pending",
   ],
   "quests": [
     {
@@ -110,7 +113,7 @@ exports[`characterization: recovery gives up after the retry budget and asks for
       "progress": [
         {
           "id": "build",
-          "status": "fail",
+          "status": "pending",
         },
         {
           "id": "check",
@@ -151,6 +154,7 @@ exports[`characterization: recovery pauses on a quota error and resumes after th
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
   ],
   "quests": [
     {
@@ -234,6 +238,7 @@ exports[`characterization: recovery keeps a quota pause across a restart and res
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
   ],
   "quests": [
     {
@@ -285,6 +290,7 @@ exports[`characterization: recovery resumes a step interrupted by a restart on t
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
   ],
   "quests": [
     {

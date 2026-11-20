@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
 import type { StatusHint } from "./caps.js";
 import type { ClientRepo } from "./client.js";
-import type { Channel } from "./extensions.js";
+import type { Channel, Watcher } from "./extensions.js";
 import type { Ports } from "./port-types.js";
 
 export const API_VERSION = 2;
@@ -21,25 +21,6 @@ export interface ProbeContext<O = unknown, C = unknown> {
   repoPath: string | undefined;
   quest: { id: string; facts: FactsApi; hint(hint: StatusHint | null): void } | undefined;
   now: number;
-}
-
-export interface ProbeDefinition {
-  schema: z.ZodTypeAny;
-  run(ctx: ProbeContext): Promise<EmittedEvent[]>;
-}
-
-export interface ProbeSpec<O, S extends z.ZodTypeAny> {
-  schema: z.ZodType<O, z.ZodTypeDef, unknown>;
-  config?: S;
-  run(ctx: ProbeContext<O, z.infer<S>>): Promise<EmittedEvent[]>;
-}
-
-export function defineProbe<O, S extends z.ZodTypeAny = z.ZodUnknown>(spec: ProbeSpec<O, S>): ProbeDefinition {
-  const configSchema: z.ZodTypeAny = spec.config ?? z.unknown();
-  return {
-    schema: spec.schema,
-    run: (ctx) => spec.run({ ...ctx, options: spec.schema.parse(ctx.options), config: configSchema.parse(ctx.config) }),
-  };
 }
 
 export interface WebhookRequest {
@@ -89,7 +70,7 @@ export interface Module {
   requiredEnv?: readonly string[];
   outputs?: readonly string[];
   actions?: readonly ActionDefinition[];
-  probes?: Record<string, ProbeDefinition>;
+  watchers?: readonly Watcher[];
   events?: Record<string, z.ZodTypeAny>;
   webhooks?: Record<string, WebhookParser>;
   channels?: readonly Channel[];

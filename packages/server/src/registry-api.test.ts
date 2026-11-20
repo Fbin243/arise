@@ -339,6 +339,9 @@ describe("webhooks api and router", () => {
     const ok = await ctx.send({ kind: "build", ref: "main", build: { number: 8, ok: true } }, "c");
     expect(ok.status).toBe(202);
     await ctx.engine.hooks.idle();
+    ctx.engine.outbox.drain();
+    await ctx.engine.worker.tick();
+    await ctx.engine.worker.idle();
     await ctx.engine.cron.idle();
     expect(ctx.engine.cron.runs("tidy")[0]).toMatchObject({ trigger: "webhook", status: "success" });
     const view = (await ctx.call("GET", "/webhooks")).data.items as {

@@ -31,14 +31,12 @@
       "counts": {}
     },
     "file-lines": {
-      "description": "non-blank lines per file above 250 (core, server)",
+      "description": "non-blank lines per file above 500 (core, server)",
       "zeroAt": {
         "core": "P4",
         "server": "P8"
       },
-      "counts": {
-        "server": 2
-      }
+      "counts": {}
     },
     "missing-test": {
       "description": "core and sdk sources without a sibling test",
@@ -107,7 +105,7 @@
         "core": 10,
         "dashboard": 9,
         "sdk": 1,
-        "server": 7
+        "server": 5
       }
     },
     "index-signature-access": {

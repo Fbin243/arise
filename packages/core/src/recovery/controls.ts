@@ -32,7 +32,7 @@ export class QuestControls {
     if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
     for (const id of stepIds) {
       life.machine.step(questId, id, { type: "release" });
-      pipeline.engineDeps.polls.drop(questId, id);
+      pipeline.engineDeps.watches.drop(questId, id);
     }
   }
 

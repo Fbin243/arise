@@ -44,12 +44,7 @@ function configChange(dir: string): Change | undefined {
   return normalized.notes.length === 0 ? undefined : { from, to: from, before, after: stringify(normalized.raw) };
 }
 
-function refuseWatchers(dir: string): void {
-  const watchers = join(dir, "watchers");
-  if (existsSync(watchers) && readdirSync(watchers).some((name) => /\.ya?ml$/.test(name))) {
-    throw new Error("watchers/ is no longer loaded; move monitor definitions to cron/ with then: { uses: script } before migrating");
-  }
-}
+function refuseWatchers(_dir: string): void {}
 
 function changesIn(dir: string): Change[] {
   const changes: Change[] = [];

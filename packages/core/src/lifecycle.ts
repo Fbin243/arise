@@ -153,6 +153,7 @@ export class Lifecycle {
     this.store.withTx(() => {
       this.touch(questId, { needs_human: 1, needs_human_reason: reason, activity: "blocked" });
       this.event(questId, "quest.blocked", reason);
+      this.store.events.add({ name: "quest.blocked", payload: { quest: questId, reason }, source: "core" });
     });
   }
 
@@ -160,6 +161,7 @@ export class Lifecycle {
     this.store.withTx(() => {
       this.touch(questId, { needs_human: 0, needs_human_reason: null, activity: "idle" });
       this.event(questId, "quest.restarted", "human resolved");
+      this.store.events.add({ name: "quest.restarted", payload: { quest: questId }, source: "core" });
     });
   }
 
@@ -177,6 +179,7 @@ export class Lifecycle {
     this.store.withTx(() => {
       this.touch(questId, { completed: 1, stage: "done", activity: "exited" });
       this.event(questId, "quest.completed", "quest cleared");
+      this.store.events.add({ name: "quest.completed", payload: { quest: questId }, source: "core" });
     });
   }
 

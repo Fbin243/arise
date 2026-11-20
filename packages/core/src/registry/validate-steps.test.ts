@@ -32,12 +32,12 @@ test("helpers recognise templates, string lists and known event namespaces", () 
   expect(strings("a")).toEqual([]);
   const kinds = {
     actions: new Set<string>(),
-    probes: new Set<string>(),
+    watchers: new Set<string>(),
     events: new Set(["gh.pr"]),
     providers: new Set<string>(),
     explain: () => "",
     actionOptions: () => [],
-    probeOptions: () => [],
+    watcherOptions: () => [],
   };
   expect(eventKnown("gh.pr", kinds)).toBe(true);
   expect(eventKnown("quest.done", kinds)).toBe(true);

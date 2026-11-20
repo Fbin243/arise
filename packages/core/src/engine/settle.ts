@@ -66,7 +66,8 @@ async function drain(s: Settling, applied: Applied): Promise<boolean> {
   for (const effect of applied.deferred) {
     switch (effect.type) {
       case "dropPoll":
-        d.polls.drop(questId, step.id);
+        d.watches.drop(questId, step.id);
+        d.store.subscriptions.dropStep(questId, step.id);
         break;
       case "notify":
         await notify(d, questId, { kind: "info", text: effect.text, ...(effect.actions === undefined ? {} : { actions: effect.actions }) });

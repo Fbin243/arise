@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { Dispatcher } from "./dispatcher.js";
 import { RunningLedger } from "./engine/running-ledger.js";
 import { setup } from "./recovery/test-support.js";
@@ -85,4 +85,51 @@ test("a dispatcher scoped to repo-less quests recovers only those", async () => 
   await scoped.idle();
   expect(t.store.quests.must(bare).completed).toBe(1);
   expect(t.store.quests.must(withRepo).completed).toBe(0);
+});
+
+test("recover clears quest and step holds a killed daemon left behind, so work can resume", async () => {
+  const t = setup({ pipelineYaml: PIPELINE, config: "limits:\n  maxConcurrent: 1\n  semaphores:\n    agent: { worker: 1 }\n" });
+  await t.dispatcher.idle();
+  t.store.quests.insert({ id: "stale", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 1 });
+  t.store.quests.patch("stale", { terminated: 1 });
+  const far = Date.now() + 3_600_000;
+  t.store.semaphores.acquire({ key: "global", holder: "stale", limit: 1, now: 0, until: far });
+  t.store.semaphores.acquire({ key: "agent:worker", holder: "stale:a", limit: 1, now: 0, until: far });
+  await t.dispatcher.recover();
+  expect(t.store.semaphores.held("global", 1)).toBe(0);
+  expect(t.store.semaphores.held("agent:worker", 1)).toBe(0);
+  const id = t.dispatcher.quest(null, "after restart", "p");
+  await t.dispatcher.idle();
+  expect(t.store.quests.must(id).completed).toBe(1);
+});
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+}
+
+test("a quest blocked in an agent keeps its quest and agent holds for ten minutes, then drops them", async () => {
+  const t = setup({ pipelineYaml: PIPELINE, config: "limits:\n  maxConcurrent: 1\n  semaphores:\n    agent: { worker: 1 }\n" });
+  await t.dispatcher.idle();
+  const release = gate(t);
+  jest.useFakeTimers();
+  try {
+    const id = t.dispatcher.quest(null, "long", "p");
+    await flush();
+    expect(t.store.semaphores.held("global", Date.now())).toBe(1);
+    expect(t.store.semaphores.held("agent:worker", Date.now())).toBe(1);
+    for (let i = 0; i < 60; i++) {
+      jest.advanceTimersByTime(10_000);
+      await flush();
+      expect(t.store.semaphores.held("global", Date.now())).toBe(1);
+      expect(t.store.semaphores.held("agent:worker", Date.now())).toBe(1);
+    }
+    release();
+    jest.useRealTimers();
+    await t.dispatcher.idle();
+    expect(t.store.quests.must(id).completed).toBe(1);
+    expect(t.store.semaphores.held("global", Date.now())).toBe(0);
+    expect(t.store.semaphores.held("agent:worker", Date.now())).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -2,7 +2,7 @@ import { type StepInput, type StepSignal, outcome } from "@arise/sdk/plugin";
 import { ActionRegistry } from "./actions/registry.js";
 import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
-import type { EngineDeps, PollRegistry } from "./engine/deps.js";
+import type { EngineDeps, WatchBind } from "./engine/deps.js";
 import { dependentsOf } from "./engine/graph.js";
 import { bail, block } from "./engine/human.js";
 import { runAction, signalAction } from "./engine/run-action.js";
@@ -20,6 +20,7 @@ import {
   untriggered,
   waitExpired,
   waitingSteps,
+  wokenSteps,
 } from "./engine/step-batch.js";
 import { StepRuns } from "./engine/step-runs.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
@@ -35,7 +36,7 @@ import type { PipelineDef, Step } from "./registry/schemas.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
 
-const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };
+const NO_WATCHES: WatchBind = { ensure: () => undefined, drop: () => undefined };
 
 export class QuestExecutor {
   private d: EngineDeps;
@@ -46,7 +47,7 @@ export class QuestExecutor {
 
   constructor(deps: QuestExecutorDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, actions, bus, polls, env, home, random, watchdogTickMs, channelSet, runtimeRegistry, ...rest } = deps;
+    const { registries: _, actions, bus, watches, env, home, random, watchdogTickMs, channelSet, runtimeRegistry, ...rest } = deps;
     this.tickMs = watchdogTickMs ?? 2000;
     this.d = {
       ...rest,
@@ -54,7 +55,7 @@ export class QuestExecutor {
       actions: actions ?? new ActionRegistry(),
       runs: new StepRuns(),
       bus: bus ?? new EventBus(deps.store),
-      polls: polls ?? NO_POLLS,
+      watches: watches ?? NO_WATCHES,
       env: env ?? ((name) => process.env[name]),
       home: home ?? null,
       random: random ?? Math.random,
@@ -83,8 +84,8 @@ export class QuestExecutor {
   }
 
   get registries(): Registries {
-    const { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes } = this.d;
-    return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes };
+    const { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes, triggers, watchers } = this.d;
+    return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels, runtimes, triggers, watchers };
   }
 
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {
@@ -164,7 +165,8 @@ export class QuestExecutor {
     try {
       const def = this.definition(questId);
       const waiting = waitingSteps(this.d, questId, def);
-      if (!waiting.length) return;
+      const woken = wokenSteps(this.d, questId, def);
+      if (!waiting.length && !woken.size) return;
       const inputs: Inputs = new Map();
       for (const step of waiting) {
         const result = waitExpired(this.d, questId, step)
@@ -172,7 +174,7 @@ export class QuestExecutor {
           : await this.exec(questId, def, { step, input: undefined, entering: false });
         if (!(await settle({ d: this.d, questId, def, step, inputs }, result))) return;
       }
-      await this.loop(questId, def, { ...emptyPlan(), inputs });
+      await this.loop(questId, def, { ...emptyPlan(), inputs, resumed: woken });
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
     }

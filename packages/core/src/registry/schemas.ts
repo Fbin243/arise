@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CronSchema, NotifierSchema, WebhookSchema } from "./automation-schemas.js";
 import type { CronJob, Notifier, Webhook } from "./automation-schemas.js";
 import { RuntimeFileSchema, type RuntimeFile } from "./runtime-schema.js";
+import { TriggerSchema, WatcherFileSchema, type TriggerDef, type WatcherFile } from "../triggers/schema.js";
 
 export const WORKSPACE_ACCESS = ["read", "write"] as const;
 
@@ -75,12 +76,19 @@ export const LoopRuleSchema = z.object({
 export const EventRefSchema = z.object({
   event: z.string().min(1),
   match: z.record(z.unknown()).default({}),
+  if: z.union([z.string(), z.record(z.unknown())]).optional(),
 });
 
 export const PollSchema = z.object({
   every: z.string().min(1),
   probe: z.string().min(1),
   with: z.record(z.unknown()).default({}),
+});
+
+export const WatchCallSchema = z.object({
+  uses: z.string().min(1),
+  with: z.record(z.unknown()).default({}),
+  every: z.string().optional(),
 });
 
 export const ReactSchema = EventRefSchema.extend({
@@ -194,6 +202,8 @@ export const REGISTRY_KINDS = [
   "notifiers",
   "channels",
   "runtimes",
+  "triggers",
+  "watchers",
 ] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
@@ -208,6 +218,8 @@ export interface RegistryValues {
   notifiers: Notifier;
   channels: Notifier;
   runtimes: RuntimeFile;
+  triggers: TriggerDef;
+  watchers: WatcherFile;
 }
 
 export const SCHEMAS = {
@@ -221,4 +233,6 @@ export const SCHEMAS = {
   notifiers: NotifierSchema,
   channels: NotifierSchema,
   runtimes: RuntimeFileSchema,
+  triggers: TriggerSchema,
+  watchers: WatcherFileSchema,
 } as const;

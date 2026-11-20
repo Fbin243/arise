@@ -1,6 +1,7 @@
 import type { ActionResult, SignalResult, StepInput, StepSignal } from "@arise/sdk/plugin";
 import type { ActionEntry } from "../actions/registry.js";
-import { agentInfo } from "../registry/agents.js";
+import { agentInfo, agentOf } from "../registry/agents.js";
+import { enterNamed, keepHolds, leave } from "./holds.js";
 import type { PipelineDef, Step } from "../registry/schemas.js";
 import type { EngineDeps } from "./deps.js";
 import { resolveWith } from "./quest-vars.js";
@@ -50,22 +51,46 @@ function record(a: ActionRun, outputs: Record<string, unknown> | undefined): voi
   store.outputs.setAll(a.questId, a.step.id, store.steps.attempts(a.questId, a.step.id), outputs);
 }
 
+function stepHolder(a: ActionRun): string {
+  return `${a.questId}:${a.step.id}`;
+}
+
+function takeStepHold(a: ActionRun, now: number): ReturnType<typeof enterNamed> {
+  const ref = a.step.with["agent"];
+  const agent = typeof ref === "string" ? agentOf(a.d.agents, ref) : undefined;
+  return enterNamed({
+    store: a.d.store,
+    holder: stepHolder(a),
+    now,
+    limits: a.d.config.limits.semaphores,
+    ...(agent === undefined ? {} : { agent: agent.id, model: agent.model, runtime: agent.runtime }),
+  });
+}
+
 export async function runAction(a: ActionRun): Promise<ActionResult> {
-  const entry = a.d.actions.must(a.step.uses);
-  const scope = scopeOf(a, entry);
-  const resolved = await resolveWith(a.d, a.questId, a.step.with);
-  const before = await applyGuardrails({ d: a.d, questId: a.questId, stepId: a.step.id, point: "beforeStep", input: resolved });
-  const result = await entry.def.run({ ...stepContext(scope, entry), with: before.input });
-  const after = await applyGuardrails({ d: a.d, questId: a.questId, stepId: a.step.id, point: "afterStep", input: { ...result } });
-  const checked = ResultSchema.parse(after.input);
-  const final: ActionResult = {
-    kind: checked.kind,
-    detail: checked.detail,
-    ...(checked.outputs === undefined ? {} : { outputs: entry.def.outputs.parse(checked.outputs) }),
-    ...(checked.needsHuman === undefined ? {} : { needsHuman: checked.needsHuman }),
-  };
-  record(a, final.outputs);
-  return scope.run.needsHuman && final.kind === "wait" ? { ...final, needsHuman: true } : final;
+  const taken = takeStepHold(a, Date.now());
+  if ("blocked" in taken) return { kind: "retry", detail: `semaphore ${taken.blocked}` };
+  const stopKeeping = keepHolds(a.d.store, taken.hold);
+  try {
+    const entry = a.d.actions.must(a.step.uses);
+    const scope = scopeOf(a, entry);
+    const resolved = await resolveWith(a.d, a.questId, a.step.with);
+    const before = await applyGuardrails({ d: a.d, questId: a.questId, stepId: a.step.id, point: "beforeStep", input: resolved });
+    const result = await entry.def.run({ ...stepContext(scope, entry), with: before.input });
+    const after = await applyGuardrails({ d: a.d, questId: a.questId, stepId: a.step.id, point: "afterStep", input: { ...result } });
+    const checked = ResultSchema.parse(after.input);
+    const final: ActionResult = {
+      kind: checked.kind,
+      detail: checked.detail,
+      ...(checked.outputs === undefined ? {} : { outputs: entry.def.outputs.parse(checked.outputs) }),
+      ...(checked.needsHuman === undefined ? {} : { needsHuman: checked.needsHuman }),
+    };
+    record(a, final.outputs);
+    return scope.run.needsHuman && final.kind === "wait" ? { ...final, needsHuman: true } : final;
+  } finally {
+    stopKeeping();
+    leave(a.d.store, taken.hold);
+  }
 }
 
 export async function signalAction(a: ActionRun, signal: StepSignal): Promise<SignalResult | undefined> {

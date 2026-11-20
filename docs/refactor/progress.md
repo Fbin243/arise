@@ -12,8 +12,8 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 | P2    | Máy trạng thái tường minh                          | Xong                | `a60feec`                                                                    |
 | P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept | `refactor(core): introduce sdk v2 actions and capabilities`                  |
 | P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Xong                | `refactor(core): run quests without a repository and move git into builtins` |
-| P5    | Agent runtime trung lập                            | Xong; parent accept | `refactor(runtime): introduce neutral agent runtime and runtime registry`    |
-| P6    | Durable execution, event, Trigger và Watcher       | Chưa làm            |                                                                              |
+| P5    | Agent runtime trung lập                            | Xong; parent accept | `1935d1d`                                                                    |
+| P6    | Durable execution, event, Trigger và Watcher       | Xong; parent accept | `refactor(core): persist jobs events triggers and watcher execution`         |
 | PC    | Định dạng cấu hình YAML                            | Chưa làm            |                                                                              |
 | P7    | Điều khiển luồng                                   | Chưa làm            |                                                                              |
 | P8    | Application layer và server                        | Chưa làm            |                                                                              |
@@ -25,7 +25,9 @@ Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 �
 
 ## Bước tiếp theo
 
-P5 đã commit (parent accept: check, denylist, diff --check PASS, 1220 tests). Bước tiếp: subagent mới cho P6. Chưa push. `phase.json` = P5.
+Người dùng duyệt nâng giới hạn file lên 500 dòng: hard limit `rules.ts` và metric `file-lines` core/server. Giữ giới hạn độ phức tạp hàm, test và coverage; không tự gom file P6 trong thay đổi này. Quyết định này thay giới hạn 250 dòng đã chốt ở P4.
+
+P6 đã được parent review độc lập và accept: check PASS (1306 tests, 0 fail, 15 snapshots), denylist và diff check sạch. Các blocker đã có regression test, gồm recurring job, claim token, cron/webhook outbox và semaphore heartbeat. Bước tiếp: subagent Sonnet 5.5 mới cho Phase C; không push.
 
 ## Chi tiết từng phase đã làm
 
@@ -75,14 +77,14 @@ Chi tiết: [phase-4/progress.md](phase-4/progress.md). Quest chạy không repo
 
 ### P5. Agent runtime trung lập — Xong
 
-Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRuntime` + `RuntimeRegistry` (đã xóa `RuntimePort.runAgent` và cầu adapt). OpenCode ACL trong `runtime-opencode/` yield live event. Daemon `runtime: llm` đọc `llm.providers` (OpenAI-compatible, env name không phải secret). Tools là map `{ bash: false }` + deprecation mảng. Promise: `ignoreFailure`/`fallbackValue` với sink thật; fitness bắt cả `(param) => { void param; }`; `catch-undefined`/`use-await` = 0. 1220 tests; characterization không đổi. Check/denylist/diff --check PASS. Chưa commit.
+Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRuntime` + `RuntimeRegistry` (đã xóa `RuntimePort.runAgent` và cầu adapt). OpenCode ACL trong `runtime-opencode/` yield live event. Daemon `runtime: llm` đọc `llm.providers` (OpenAI-compatible, env name không phải secret). Tools là map `{ bash: false }` + deprecation mảng. Promise: `ignoreFailure`/`fallbackValue` với sink thật; fitness bắt cả `(param) => { void param; }`; `catch-undefined`/`use-await` = 0. 1220 tests; characterization không đổi. Check/denylist/diff --check PASS. Đã commit `1935d1d`.
 
 ## Phần hoãn đang mở
 
 - P3: parent đã review và accept; người dùng đã xác nhận commit và tiếp tục P4.
 - P4: parent đã review độc lập (check, denylist, diff --check PASS, 1170 tests) và accept; commit `refactor(core): run quests without a repository and move git into builtins`. Bước tiếp: subagent mới cho P5.
 - P5: parent đã review độc lập (check, denylist, diff --check PASS, 1220 tests) và accept qua 3 pass; bước tiếp: subagent mới cho P6. Producer `needs_input` qua event `NeedsInput`.
-- P6: EventMatched và durable subscriptions/cursor.
+- P6: parent đã accept sau review các luồng production và gates độc lập. Postgres không làm ở P6. Biểu thức CEL và schema cấu hình thuộc Phase C kế tiếp.
 - P8: API/dashboard step_transitions, noProcessEnv, dashboard exactOptionalPropertyTypes.
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
@@ -106,9 +108,8 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 
 - Không có.
 
-## Kiểm chứng bản bàn giao (P5)
+## Kiểm chứng bản bàn giao (P6)
 
-- Tests: 1206 pass / 0 fail / 15 snapshots (characterization không đổi).
-- `bun run check` PASS: lint, format, typecheck, ratchet, knip, SDK API, coverage, coverage:diff, build. `bun run denylist` PASS (full tree); `git diff --check` PASS. Diff coverage core+sdk 98.8%, package khác 88.2%.
-- `phase.json` = P5. `catch-undefined` và `use-await` = 0.
-- Chưa commit/push.
+- Vòng sửa 6 blocker: `bun run check` PASS (1285 test). Denylist và `git diff --check`: xem `phase-6/progress.md`.
+- `phase.json` = P6.
+- Chi tiết: [phase-6/progress.md](phase-6/progress.md). Chưa commit/push.

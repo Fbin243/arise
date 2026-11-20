@@ -1,4 +1,12 @@
 import type { Generated } from "kysely";
+import type {
+  JobsTable,
+  SemaphoreHoldsTable,
+  SubscriptionsTable,
+  TriggerRunsTable,
+  TriggerWhenTable,
+  TriggersTable,
+} from "./durable-tables.js";
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
 export type StepStateName =
@@ -136,6 +144,7 @@ export interface EventsTable {
   payload: string;
   source: string;
   created_at: number;
+  published_at: number | null;
 }
 
 export interface DeliveriesTable {
@@ -224,4 +233,10 @@ export interface Schema {
   cron_runs: CronRunsTable;
   webhook_deliveries: WebhookDeliveriesTable;
   watch_instances: WatchInstancesTable;
+  jobs: JobsTable;
+  subscriptions: SubscriptionsTable;
+  triggers: TriggersTable;
+  trigger_when: TriggerWhenTable;
+  trigger_runs: TriggerRunsTable;
+  semaphore_holds: SemaphoreHoldsTable;
 }

@@ -13,25 +13,35 @@ function job(over: Partial<JobSpec> = {}): JobSpec {
     enabled: true,
     concurrency: "skip",
     catchUp: false,
-    then: { uses: "poll", with: { probe: "x.y", with: {} } },
+    then: { uses: "pipeline.start", with: { pipeline: "p" } },
     deliver: [],
     path: undefined,
     repoId: undefined,
-    temp: undefined,
     template: false,
     ...over,
   };
 }
 
+function settleWith(svc: () => CronService, run: () => Promise<ExecResult>, id: string): void {
+  void run().then(
+    (r) => svc().settle(id, "success", r.detail, r.events),
+    (e: unknown) => svc().settle(id, "fail", e instanceof Error ? e.message : String(e), 0),
+  );
+}
+
 function harness(jobs: JobSpec[], exec: (j: JobSpec) => Promise<ExecResult> = async () => ({ detail: "ok", events: 1 })) {
   const store = new Store();
   const ran: string[] = [];
-  const svc = new CronService(store, {
+  const svc: CronService = new CronService(store, {
     list: () => jobs,
     now: () => T0,
-    execute: async (j, trigger) => {
+    dispatch: (j, trigger, id) => {
       ran.push(`${j.key}:${trigger}`);
-      return exec(j);
+      settleWith(
+        () => svc,
+        () => exec(j),
+        id,
+      );
     },
   });
   return { store, svc, ran };
@@ -152,24 +162,83 @@ describe("cron service", () => {
     expect(caught.svc.tick(T0 + 5 * 3_600_000 + 1000)).toEqual([]);
   });
 
+  it("fire reschedules first, skips a run that is late beyond the window unless catchUp, and records the run", async () => {
+    const scheduled: number[] = [];
+    const make = (j: JobSpec, at: number) => {
+      const svc: CronService = new CronService(new Store(), {
+        list: () => [j],
+        now: () => at,
+        dispatch: (_j, _t, id) =>
+          settleWith(
+            () => svc,
+            async () => ({ detail: "ok", events: 0 }),
+            id,
+          ),
+        scheduleNext: (_j, runAt) => scheduled.push(runAt),
+      });
+      return svc;
+    };
+    const plain = make(job(), T0);
+    plain.arm(job(), T0);
+    expect(plain.fire(job(), T0 + 3_600_000)).toBeDefined();
+    await plain.idle();
+    expect(plain.runs("j")).toHaveLength(1);
+    expect(scheduled).toEqual([T0 + 3_600_000, T0 + 7_200_000]);
+    const stale = make(job(), T0);
+    stale.arm(job(), T0);
+    expect(stale.fire(job(), T0 + 5 * 3_600_000)).toBeUndefined();
+    expect(stale.runs("j")).toEqual([]);
+    expect(stale.nextRunAt(job())).toBe(T0 + 6 * 3_600_000);
+    const caught = make(job({ catchUp: true }), T0);
+    caught.arm(job({ catchUp: true }), T0);
+    expect(caught.fire(job({ catchUp: true }), T0 + 5 * 3_600_000)).toBeDefined();
+    await caught.idle();
+    expect(caught.runs("j")).toHaveLength(1);
+  });
+
+  it("a run stays running until it is settled, even by another service instance after a restart", () => {
+    const store = new Store();
+    const first = new CronService(store, { list: () => [job()], now: () => T0, dispatch: () => undefined });
+    const { runId } = first.trigger(job(), "manual");
+    expect(first.runs("j")[0]).toMatchObject({ id: runId, status: "running" });
+    const second = new CronService(store, { list: () => [job()], now: () => T0 + 5, dispatch: () => undefined });
+    second.settle(runId, "success", "late", 2);
+    second.settle(runId, "fail", "ignored", 0);
+    expect(second.runs("j")[0]).toMatchObject({ status: "success", detail: "late", events: 2 });
+    first.settle(runId, "fail", "ignored", 0);
+    expect(second.runs("j")[0]?.status).toBe("success");
+  });
+
+  it("a dispatch that throws fails the run at once", async () => {
+    const store = new Store();
+    const svc = new CronService(store, {
+      list: () => [job()],
+      now: () => T0,
+      dispatch: () => {
+        throw new Error("no trigger");
+      },
+    });
+    expect(await svc.trigger(job(), "manual").done).toMatchObject({ status: "fail", detail: "no trigger" });
+    expect(svc.isRunning("j")).toBe(false);
+  });
+
   it("keeps schedule state across service instances on the same store", () => {
     const store = new Store();
-    const make = () => new CronService(store, { list: () => [job()], now: () => T0, execute: async () => ({ detail: "", events: 0 }) });
+    const make = () => new CronService(store, { list: () => [job()], now: () => T0, dispatch: () => undefined });
     make().tick(T0);
     expect(make().tick(T0 + 3_600_000)).toEqual(["j"]);
   });
 
-  it("temporary quest jobs fire on their interval and can be dropped", async () => {
-    const h = harness([]);
-    h.svc.ensure({ questId: "q1", stepId: "wait", every: "60s", probe: "x.y", with: {} });
-    h.svc.ensure({ questId: "q1", stepId: "wait", every: "60s", probe: "x.y", with: {} });
-    expect(h.svc.tempJobs()).toHaveLength(1);
-    expect(h.svc.tick(T0 + 1000)).toEqual([]);
-    expect(h.svc.tick(T0 + 61_000)).toEqual(["quest:q1:wait"]);
-    await h.svc.idle();
-    expect(h.svc.runs("quest:q1:wait")[0]).toMatchObject({ trigger: "quest", status: "success" });
-    h.svc.drop("q1", "wait");
-    expect(h.svc.tempJobs()).toHaveLength(0);
-    expect(h.svc.tick(T0 + 200_000)).toEqual([]);
+  it("arms the next occurrence as a scheduled job time", () => {
+    const h = harness([job()]);
+    expect(h.svc.arm(job(), T0)).toBe(T0 + 3_600_000);
+    expect(h.svc.nextRunAt(job())).toBe(T0 + 3_600_000);
+  });
+
+  it("start arms the next run without firing", () => {
+    const h = harness([job()]);
+    h.svc.start();
+    expect(h.ran).toEqual([]);
+    expect(h.svc.nextRunAt(job())).toBe(T0 + 3_600_000);
   });
 });
