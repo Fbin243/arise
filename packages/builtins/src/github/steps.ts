@@ -84,7 +84,7 @@ async function carryReview(ctx: Ctx<unknown>, client: GithubClient, snap: PrSnap
 export function mergeStep(clientOf: ClientFactory) {
   async function signal(ctx: Ctx<unknown>, s: StepSignal) {
     const number = num(ctx.facts.get("pr.number"));
-    if (s.kind !== "approve" || number === undefined) return { handled: false };
+    if (s.kind !== "decide" || s.choice !== "approve" || number === undefined) return { handled: false };
     await clientOf(ctx.env).merge(ctx.repoPath(), number);
     ctx.facts.set("pr.merged", true);
     ctx.hint(null);

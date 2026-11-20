@@ -5,7 +5,7 @@ import type { Engine } from "./engine.js";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import { isAllowedOrigin } from "./origin.js";
-import type { AccountsHost, TranscriptPort } from "@arise/core";
+import { type AccountsHost, SignalSchema, type TranscriptPort } from "@arise/core";
 import { mountAccounts } from "./accounts-routes.js";
 import type { IntegrationHost } from "./integration-host.js";
 import { mountExt } from "./routes-automation.js";
@@ -164,6 +164,12 @@ export function createApp(d: HttpDeps): Hono {
     return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
   });
   api.get("/quests/:id/activity", (c) => c.json(d.activity.recent(c.req.param("id"), 100)));
+  api.post("/quests/:id/signal", async (c) => {
+    const parsed = SignalSchema.safeParse(await readBody(c));
+    if (!parsed.success) return c.json({ error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
+    await d.engine.signal(c.req.param("id"), parsed.data);
+    return c.json({ ok: true });
+  });
   api.post("/quests/:id/approve", async (c) => {
     await d.engine.approve(c.req.param("id"));
     return c.json({ ok: true });

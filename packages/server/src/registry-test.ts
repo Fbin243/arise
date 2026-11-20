@@ -67,7 +67,7 @@ export function pipelineGraph(p: PipelineDef) {
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
     if (s.on.fail) edges.push({ from: s.id, to: s.on.fail.goto, kind: "fail" });
-    if (s.on.changes) edges.push({ from: s.id, to: s.on.changes.goto, kind: "changes" });
+    if (s.on.revise) edges.push({ from: s.id, to: s.on.revise.goto, kind: "changes" });
     if (s.on.timeout) edges.push({ from: s.id, to: s.on.timeout.goto, kind: "timeout" });
   }
   return { nodes, edges };

@@ -2,11 +2,26 @@ import { parseConfig } from "../config.js";
 import { Dispatcher } from "../dispatcher.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
-import { Pipeline } from "../pipeline.js";
+import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { Store } from "../store/index.js";
+import type { StepState } from "../fsm/types.js";
+import { type StepStatus, Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
+
+const LEGACY: Record<StepState, StepStatus> = {
+  pending: "pending",
+  ready: "pending",
+  running: "running",
+  succeeded: "success",
+  failed: "fail",
+  retry_wait: "pending",
+  paused: "pending",
+  waiting: "wait",
+  needs_human: "halted",
+  skipped: "success",
+  cancelled: "halted",
+};
 
 export type FakeRuntime = ReturnType<typeof makeFakePorts>["ports"]["runtime"];
 
@@ -23,7 +38,7 @@ export function setup(s: Setup) {
   const store = new Store();
   const life = new Lifecycle(store);
   const fake = makeFakePorts(s.opts);
-  const pipeline = new Pipeline({
+  const pipeline = new QuestExecutor({
     store,
     life,
     ports: fake.ports,
@@ -39,8 +54,12 @@ export function setup(s: Setup) {
   const kinds = () => store.questEvents.list(questId).map((e) => e.kind);
   const runtime: FakeRuntime = fake.ports.runtime;
   const restart = () => new Dispatcher(store, life, pipeline, { maxConcurrent: 2 });
+  const seed = (stepId: string, state: StepState, detail: string | null = null) => {
+    store.stepState.setState(questId, stepId, state);
+    store.steps.set(questId, stepId, LEGACY[state], detail);
+  };
   const reopen = () => store.quests.patch(questId, { completed: 0, needs_human: 0 });
-  return { store, life, fake, pipeline, dispatcher, questId, status, kinds, runtime, restart, reopen };
+  return { store, life, fake, pipeline, dispatcher, questId, status, kinds, runtime, restart, reopen, seed };
 }
 
 export const BUILD =

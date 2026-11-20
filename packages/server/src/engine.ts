@@ -9,11 +9,11 @@ import {
   IntegrationSet,
   KindRegistry,
   Lifecycle,
-  Pipeline,
+  QuestExecutor,
   Store,
+  legacySignal,
   WatchService,
   type StepFacts,
-  type StepSignal,
   loadRegistriesUnchecked,
   applyAgentOverrides,
   DEFAULTS_DIR,
@@ -26,6 +26,7 @@ import {
   type Ports,
   type QuestRow,
   type Registries,
+  type Signal,
   type WorktreeListItem,
   type WorktreeSwitchPlan,
 } from "@arise/core";
@@ -44,7 +45,7 @@ export interface RepoRuntime {
   path: string;
   name: string;
   config: AriseConfig;
-  pipeline: Pipeline;
+  pipeline: QuestExecutor;
   dispatcher: Dispatcher;
   set: IntegrationSet;
   problems: string[];
@@ -182,7 +183,7 @@ export class Engine {
   registerRepo(path: string): RepoRuntime {
     const { config, registries, set, problems } = this.loadFor(path);
     const id = this.store.repos.add(path, basename(path));
-    const pipeline = new Pipeline({
+    const pipeline = new QuestExecutor({
       registries,
       kinds: new KindRegistry(set),
       bus: this.bus,
@@ -283,12 +284,23 @@ export class Engine {
     return undefined;
   }
 
-  async signal(questId: string, signal: StepSignal): Promise<void> {
-    await this.runtimeOf(questId).dispatcher.signal(questId, signal);
+  async signal(questId: string, signal: Signal): Promise<void> {
+    switch (signal.kind) {
+      case "decide":
+      case "message":
+        await this.runtimeOf(questId).dispatcher.signal(questId, signal);
+        return;
+      case "resume":
+        this.controls(questId).unpause(questId);
+        return;
+      case "stop":
+        await this.stop(questId, signal.reason);
+        return;
+    }
   }
 
   approve(questId: string): Promise<void> {
-    return this.signal(questId, { kind: "approve" });
+    return this.signal(questId, legacySignal("approve"));
   }
 
   resume(questId: string, text: string): void {
@@ -296,41 +308,26 @@ export class Engine {
   }
 
   answer(questId: string, text: string): Promise<void> {
-    return this.signal(questId, { kind: "answer", text });
+    return this.signal(questId, legacySignal("answer", text));
   }
 
   feedback(questId: string, text: string): Promise<void> {
-    return this.signal(questId, { kind: "feedback", text });
+    return this.signal(questId, legacySignal("feedback", text));
   }
 
   async reply(questPrefix: string, text: string): Promise<void> {
     const q = this.store.quests.all().find((x) => x.id.startsWith(questPrefix));
     if (!q) throw new Error(`unknown quest ${questPrefix}`);
     if (q.needs_human) this.resume(q.id, text);
-    else await this.steerOrSignal(q.id, text);
-  }
-
-  private async steerOrSignal(questId: string, text: string): Promise<void> {
-    const attempts: StepSignal[] = [
-      { kind: "answer", text },
-      { kind: "feedback", text },
-    ];
-    for (const signal of attempts) {
-      const out = await this.runtimeOf(questId).pipeline.signal(questId, signal);
-      if (out.ok) {
-        if (out.rerun) this.runtimeOf(questId).dispatcher.enqueue(questId);
-        return;
-      }
-    }
-    await this.steer(questId, text);
+    else await this.steer(q.id, text);
   }
 
   accept(questId: string): Promise<void> {
-    return this.signal(questId, { kind: "accept" });
+    return this.signal(questId, legacySignal("accept"));
   }
 
   async reject(questId: string): Promise<void> {
-    await this.stop(questId, "rejected by human");
+    await this.signal(questId, legacySignal("reject"));
   }
 
   async stop(questId: string, reason = "stopped by human"): Promise<void> {
@@ -398,7 +395,7 @@ export class Engine {
       return;
     }
     const rt = this.runtimeOf(questId);
-    const gate = await rt.pipeline.signal(questId, { kind: "feedback", text });
+    const gate = await rt.pipeline.signal(questId, { kind: "message", text });
     if (gate.ok) {
       if (gate.rerun) rt.dispatcher.enqueue(questId);
       return;

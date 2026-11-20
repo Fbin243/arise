@@ -1,0 +1,141 @@
+import type { PauseInfo } from "../recovery/policy.js";
+import type { Store } from "../store/index.js";
+import { transition } from "./transition.js";
+import type { DeferredEffect, Effect, StepEvent, StepState, TransitionCtx } from "./types.js";
+
+export interface MachineHooks {
+  timeline(questId: string, kind: string, detail: string): void;
+  pauseClock(questId: string): void;
+}
+
+export interface Applied {
+  from: StepState;
+  to: StepState;
+  deferred: DeferredEffect[];
+}
+
+export class InvalidTransition extends Error {
+  constructor(
+    readonly stepId: string,
+    reason: string,
+  ) {
+    super(`step ${stepId}: ${reason}`);
+    this.name = "InvalidTransition";
+  }
+}
+
+export function plainCtx(stepId: string, now: number = Date.now()): TransitionCtx {
+  return {
+    stepId,
+    now,
+    emit: undefined,
+    rules: { fail: false, revise: false, timeout: false },
+    retry: { attempts: 0, max: 0, delayMs: 0 },
+    quota: { count: 0, max: 0, cooldownMin: 0 },
+    resume: { count: 0 },
+  };
+}
+
+export function eventLabel(event: StepEvent): string {
+  switch (event.type) {
+    case "outcome":
+      return `outcome:${event.kind}`;
+    case "failure":
+      return `failure:${event.error.kind}`;
+    case "decided":
+      return `decided:${event.verdict}`;
+    case "reset":
+      return `reset:${event.cause}`;
+    default:
+      return event.type;
+  }
+}
+
+function isDeferred(effect: Effect): effect is DeferredEffect {
+  return effect.type === "dropPoll" || effect.type === "notify" || effect.type === "block" || effect.type === "route";
+}
+
+export class StepMachine {
+  constructor(
+    private readonly store: Store,
+    private readonly hooks: MachineHooks,
+  ) {}
+
+  state(questId: string, stepId: string): StepState {
+    return this.store.stepState.state(questId, stepId);
+  }
+
+  states(questId: string): Map<string, StepState> {
+    return this.store.stepState.states(questId);
+  }
+
+  step(questId: string, stepId: string, event: StepEvent, ctx: TransitionCtx = plainCtx(stepId)): Applied {
+    const from = this.state(questId, stepId);
+    const result = transition(from, event, ctx);
+    if (!result.ok) throw new InvalidTransition(stepId, result.reason);
+    const deferred: DeferredEffect[] = [];
+    this.store.withTx(() => {
+      this.store.stepState.setState(questId, stepId, result.state);
+      this.store.transitions.add({ questId, stepId, from, to: result.state, event: eventLabel(event), at: ctx.now });
+      for (const effect of result.effects) {
+        if (isDeferred(effect)) deferred.push(effect);
+        else this.run(questId, stepId, effect);
+      }
+    });
+    return { from, to: result.state, deferred };
+  }
+
+  private run(questId: string, stepId: string, effect: Effect): void {
+    const { store, hooks } = this;
+    switch (effect.type) {
+      case "project":
+        store.steps.set(questId, stepId, effect.status, effect.detail);
+        return;
+      case "counter":
+        store.stepState.setCounter(questId, stepId, effect.kind, effect.value);
+        return;
+      case "clearCounters":
+        store.stepState.clearCounters(questId, stepId);
+        return;
+      case "setPause":
+        store.stepState.setPause(questId, effect.pause);
+        return;
+      case "pauseClock":
+        hooks.pauseClock(questId);
+        return;
+      case "timeline":
+        hooks.timeline(questId, effect.kind, effect.detail);
+        return;
+      case "rerun":
+        store.stepState.setRerun(questId, effect.on);
+        return;
+      case "dropPoll":
+      case "notify":
+      case "block":
+      case "route":
+        return;
+    }
+  }
+
+  restart(questId: string, stepIds: string[]): void {
+    this.clearPause(questId);
+    this.store.stepState.clearAllCounters(questId);
+    for (const id of stepIds) this.step(questId, id, { type: "reset", cause: "restart" });
+  }
+
+  setPause(questId: string, pause: PauseInfo): void {
+    this.store.stepState.setPause(questId, pause);
+  }
+
+  clearPause(questId: string): void {
+    this.store.stepState.clearPause(questId);
+  }
+
+  setRerun(questId: string, on: boolean): void {
+    this.store.stepState.setRerun(questId, on);
+  }
+
+  bumpLoop(questId: string, stepId: string, outcome: string): number {
+    return this.store.stepState.bumpLoop(questId, stepId, outcome);
+  }
+}

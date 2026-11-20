@@ -13,7 +13,7 @@ describe("QuestControls", () => {
   it("retries a step and finishes the quest again", async () => {
     const { t, controls } = await rig();
     const before = t.fake.prompts.length;
-    t.store.steps.set(t.questId, "build", "fail", "red");
+    t.seed("build", "failed", "red");
     controls.retryStep(t.questId, "build");
     await t.dispatcher.idle();
     expect(t.status()).toEqual({ build: "success", check: "success" });
@@ -32,7 +32,7 @@ describe("QuestControls", () => {
 
   it("skips a step with a reason or a default note", async () => {
     const { t, controls } = await rig();
-    t.store.steps.set(t.questId, "check", "fail", "red");
+    t.seed("check", "failed", "red");
     controls.skipStep(t.questId, "check", "  not needed  ");
     await t.dispatcher.idle();
     expect(t.store.steps.list(t.questId).find((s) => s.step_id === "check")?.detail).toBe("skipped: not needed");

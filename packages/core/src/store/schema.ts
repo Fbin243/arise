@@ -1,6 +1,18 @@
 import type { Generated } from "kysely";
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
+export type StepStateName =
+  | "pending"
+  | "ready"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "retry_wait"
+  | "paused"
+  | "waiting"
+  | "needs_human"
+  | "skipped"
+  | "cancelled";
 export type WatchOrigin = "background" | "agent" | "user";
 export type WatchStatus = "active" | "stopped" | "expired" | "failed";
 export type WatchRunStatus = "running" | "success" | "silent" | "done" | "fail";
@@ -85,6 +97,17 @@ export interface StepStateTable {
   paused_until: number | null;
   session_id: string | null;
   data_json: Generated<string>;
+  state: Generated<StepStateName>;
+}
+
+export interface StepTransitionsTable {
+  id: Generated<number>;
+  quest_id: string;
+  step_id: string;
+  from: StepStateName;
+  to: StepStateName;
+  event: string;
+  at: number;
 }
 
 export interface StepOutputsTable {
@@ -191,6 +214,7 @@ export interface Schema {
   quest_links: QuestLinksTable;
   quest_labels: QuestLabelsTable;
   step_state: StepStateTable;
+  step_transitions: StepTransitionsTable;
   step_outputs: StepOutputsTable;
   costs: CostsTable;
   events: EventsTable;

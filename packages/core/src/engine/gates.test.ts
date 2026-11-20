@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
-import { Pipeline } from "../pipeline.js";
+import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { startsOf } from "../script/protocol.js";
@@ -15,7 +15,14 @@ function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, con
   const store = new Store();
   const life = new Lifecycle(store);
   const fake = makeFakePorts(opts);
-  const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(config), stopFileExists: () => false, registries });
+  const engine = new QuestExecutor({
+    store,
+    life,
+    ports: fake.ports,
+    config: parseConfig(config),
+    stopFileExists: () => false,
+    registries,
+  });
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { store, fake, engine, questId, status };
@@ -28,7 +35,7 @@ const GATE = [
   "    kind: approval",
   "    needs: [draft]",
   "    with: { text: 'ok?' }",
-  "    on: { changes: { goto: draft, prompt: 'revise: {{detail}}', maxLoops: 2, exhausted: too many revisions } }",
+  "    on: { revise: { goto: draft, prompt: 'revise: {{detail}}', maxLoops: 2, exhausted: too many revisions } }",
   "  - { id: ship, kind: notify, needs: [gate], with: { text: shipped } }",
 ].join("\n");
 
@@ -37,27 +44,58 @@ describe("approval feedback", () => {
     const ctx = setup(GATE);
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toMatchObject({ draft: "success", gate: "wait" });
-    expect(await ctx.engine.signal(ctx.questId, { kind: "feedback", text: "add rollback" })).toEqual({ ok: true, rerun: false });
+    expect(await ctx.engine.signal(ctx.questId, { kind: "message", text: "add rollback" })).toEqual({ ok: true, rerun: false });
     expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["draft", "revise: add rollback"]);
     expect(ctx.status()).toMatchObject({ draft: "success", gate: "wait", ship: "pending" });
-    expect(await ctx.engine.signal(ctx.questId, { kind: "approve" })).toEqual({ ok: true, rerun: false });
+    expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "approve" })).toEqual({ ok: true, rerun: false });
     expect(ctx.status()).toMatchObject({ gate: "success", ship: "success" });
   });
 
   it("blocks after maxLoops revisions of the same gate", async () => {
     const ctx = setup(GATE);
     await ctx.engine.run(ctx.questId);
-    for (const text of ["a", "b", "c"]) await ctx.engine.signal(ctx.questId, { kind: "feedback", text });
+    for (const text of ["a", "b", "c"]) await ctx.engine.signal(ctx.questId, { kind: "message", text });
     const q = ctx.store.quests.must(ctx.questId);
     expect(q.needs_human).toBe(1);
     expect(q.needs_human_reason).toBe("too many revisions");
-    expect(ctx.store.stepState.loopCount(ctx.questId, "gate", "changes")).toBe(3);
+    expect(ctx.store.stepState.loopCount(ctx.questId, "gate", "revise")).toBe(3);
+  });
+
+  it("still reads the v1 changes key as revise", async () => {
+    const ctx = setup(GATE.replace("on: { revise:", "on: { changes:"));
+    await ctx.engine.run(ctx.questId);
+    expect(await ctx.engine.signal(ctx.questId, { kind: "message", text: "more" })).toEqual({ ok: true, rerun: false });
+    expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["draft", "revise: more"]);
+    expect(ctx.store.stepState.loopCount(ctx.questId, "gate", "revise")).toBe(1);
+  });
+
+  it("records the approval decision as a transition and an approved event", async () => {
+    const ctx = setup(GATE);
+    await ctx.engine.run(ctx.questId);
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("waiting");
+    await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "approve" });
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("succeeded");
+    expect(
+      ctx.store.transitions
+        .list(ctx.questId)
+        .filter((t) => t.stepId === "gate")
+        .map((t) => t.event),
+    ).toEqual(["reset:restart", "ready", "start", "outcome:wait", "decided:success"]);
+    const events = ctx.store.questEvents.list(ctx.questId).map((e) => [e.kind, e.detail]);
+    expect(events).toContainEqual(["approved", "gate"]);
+  });
+
+  it("leaves a gate waiting when the choice is not approve", async () => {
+    const ctx = setup(GATE);
+    await ctx.engine.run(ctx.questId);
+    expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "maybe" })).toMatchObject({ ok: false });
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("waiting");
   });
 
   it("does not handle feedback at a gate without a changes rule", async () => {
     const ctx = setup("steps:\n  - { id: gate, kind: approval, with: { text: 'ok?' } }\n");
     await ctx.engine.run(ctx.questId);
-    expect(await ctx.engine.signal(ctx.questId, { kind: "feedback", text: "x" })).toMatchObject({ ok: false });
+    expect(await ctx.engine.signal(ctx.questId, { kind: "message", text: "x" })).toMatchObject({ ok: false });
   });
 });
 

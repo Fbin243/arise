@@ -15,7 +15,7 @@ const RESUMABLE = [
   "  - { id: check, kind: shell, needs: [build], with: { run: check } }",
 ].join("\n");
 
-describe("Pipeline run", () => {
+describe("QuestExecutor run", () => {
   it("creates the workspace once, walks the steps in order and completes the quest", async () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
@@ -23,6 +23,41 @@ describe("Pipeline run", () => {
     expect(t.store.quests.must(t.questId).completed).toBe(1);
     expect(t.fake.calls.filter((c) => c === "ws:create")).toHaveLength(1);
     expect(t.fake.calls.indexOf("agent:worker")).toBeGreaterThan(t.fake.calls.indexOf("ws:create"));
+  });
+
+  it("logs every step transition with the event that caused it", async () => {
+    const t = setup({ pipelineYaml: BUILD });
+    await t.dispatcher.idle();
+    const rows = t.store.transitions.list(t.questId).map((r) => `${r.stepId}: ${r.from} -> ${r.to} (${r.event})`);
+    expect(rows).toEqual([
+      "build: pending -> pending (reset:restart)",
+      "check: pending -> pending (reset:restart)",
+      "build: pending -> ready (ready)",
+      "build: ready -> running (start)",
+      "build: running -> succeeded (outcome:success)",
+      "check: pending -> ready (ready)",
+      "check: ready -> running (start)",
+      "check: running -> succeeded (outcome:success)",
+    ]);
+  });
+
+  it("fails the step with a fatal error and blocks the quest when the agent crashes", async () => {
+    const t = setup({ pipelineYaml: BUILD, opts: { throwOnAgent: "worker" } });
+    await t.dispatcher.idle();
+    expect(t.store.stepState.state(t.questId, "build")).toBe("failed");
+    expect(t.status().build).toBe("fail");
+    expect(t.store.transitions.list(t.questId).at(-1)?.event).toBe("failure:fatal");
+  });
+
+  it("types an unknown agent as a config error", async () => {
+    const t = setup({ pipelineYaml: BUILD });
+    await t.dispatcher.idle();
+    t.pipeline.reload(t.pipeline.engineDeps.config, { ...t.pipeline.registries, bots: new Map() });
+    t.reopen();
+    t.dispatcher.reArise(t.questId, { fromStart: true });
+    await t.dispatcher.idle();
+    expect(t.store.transitions.list(t.questId).at(-1)?.event).toBe("failure:config");
+    expect(t.store.quests.must(t.questId).needs_human_reason).toBe("error: unknown agent worker");
   });
 
   it("blocks the quest when the run itself throws", async () => {
@@ -56,6 +91,8 @@ describe("Pipeline run", () => {
     });
     await t.dispatcher.idle();
     expect(t.store.steps.list(t.questId).find((s) => s.step_id === "fix")?.detail).toBe("skipped: nothing to redo");
+    expect(t.store.stepState.state(t.questId, "fix")).toBe("skipped");
+    expect(t.store.stepState.state(t.questId, "done")).toBe("succeeded");
     expect(t.store.quests.must(t.questId).completed).toBe(1);
   });
 });
@@ -79,7 +116,7 @@ describe("Pipeline signals", () => {
     const t = setup({ pipelineYaml: GATED });
     await t.dispatcher.idle();
     expect(t.status().gate).toBe("wait");
-    expect(await t.pipeline.signal(t.questId, { kind: "approve" })).toEqual({ ok: true, rerun: false });
+    expect(await t.pipeline.signal(t.questId, { kind: "decide", choice: "approve" })).toEqual({ ok: true, rerun: false });
     expect(t.status()).toEqual({ draft: "success", gate: "success", ship: "success" });
     expect(t.kinds()).toContain("approved");
     expect(t.store.quests.must(t.questId).completed).toBe(1);
@@ -88,7 +125,7 @@ describe("Pipeline signals", () => {
   it("reports that nothing is waiting for a signal", async () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
-    expect(await t.pipeline.signal(t.questId, { kind: "approve" })).toEqual({
+    expect(await t.pipeline.signal(t.questId, { kind: "decide", choice: "approve" })).toEqual({
       ok: false,
       error: "nothing is waiting for that",
       rerun: false,
@@ -125,7 +162,7 @@ describe("Pipeline guidance", () => {
   });
 });
 
-describe("Pipeline advance", () => {
+describe("QuestExecutor advance", () => {
   it("ignores quests that are finished or paused", async () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
@@ -140,7 +177,7 @@ describe("Pipeline advance", () => {
     });
     await t.dispatcher.idle();
     t.reopen();
-    t.store.steps.set(t.questId, "hold", "wait");
+    t.seed("hold", "waiting");
     await new Promise((r) => setTimeout(r, 20));
     await t.pipeline.advance(t.questId);
     expect(t.status().hold).toBe("timeout");

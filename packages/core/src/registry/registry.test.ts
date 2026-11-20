@@ -21,6 +21,28 @@ const BOTS = {
   "bots/implementer.yaml": "model: test/b\naccess: worktree-write\naliases: [igris]\n",
 };
 
+describe("step rules", () => {
+  const stepOf = (on: string) => {
+    const home = tree({ "pipelines/p.yaml": `steps:\n  - { id: a, kind: notify, on: ${on} }\n  - { id: b, kind: notify, needs: [a] }\n` });
+    return loadRegistries(standardLayers(home, null)).pipelines.get("p")?.value.steps[0];
+  };
+
+  it("reads revise and keeps the v1 changes key as an alias", () => {
+    expect(stepOf("{ revise: { goto: a } }")?.on).toEqual({ revise: expect.objectContaining({ goto: "a" }) });
+    expect(stepOf("{ changes: { goto: a } }")?.on).toEqual({ revise: expect.objectContaining({ goto: "a" }) });
+    expect(stepOf("{ changes: { goto: b }, revise: { goto: a } }")?.on.revise?.goto).toBe("a");
+    expect(stepOf("{ fail: { goto: a }, timeout: { goto: b } }")?.on).toEqual({
+      fail: expect.objectContaining({ goto: "a" }),
+      timeout: expect.objectContaining({ goto: "b" }),
+    });
+  });
+
+  it("validates a revise goto like any other", () => {
+    const home = tree({ "pipelines/p.yaml": "steps:\n  - { id: a, kind: notify, on: { changes: { goto: nowhere } } }\n" });
+    expect(problemsOf(() => loadRegistries(standardLayers(home, null))).join("\n")).toContain('goto unknown step "nowhere"');
+  });
+});
+
 describe("registries", () => {
   it("ships no domain content in the builtin defaults", () => {
     const r = loadRegistries(standardLayers(null, null));

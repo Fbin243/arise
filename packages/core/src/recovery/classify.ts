@@ -1,4 +1,5 @@
-export type ErrorClass = "transient" | "quota" | "permanent";
+import { ConfigError, messageOf, stepError } from "../fsm/errors.js";
+import type { StepError } from "../fsm/types.js";
 
 const PERMANENT = [
   /context[ _-]?(length|window)/i,
@@ -49,9 +50,14 @@ const TRANSIENT = [
   /\bat capacity\b/i,
 ];
 
-export function classifyError(text: string): ErrorClass {
-  if (PERMANENT.some((p) => p.test(text))) return "permanent";
-  if (QUOTA.some((p) => p.test(text))) return "quota";
-  if (TRANSIENT.some((p) => p.test(text))) return "transient";
-  return "permanent";
+export function classifyStepError(text: string): StepError {
+  if (PERMANENT.some((p) => p.test(text))) return stepError("fatal", text);
+  if (QUOTA.some((p) => p.test(text))) return stepError("quota", text);
+  if (TRANSIENT.some((p) => p.test(text))) return stepError("transient", text);
+  return stepError("fatal", text);
+}
+
+export function toStepError(e: unknown): StepError {
+  if (e instanceof ConfigError) return stepError("config", e.message);
+  return classifyStepError(messageOf(e));
 }

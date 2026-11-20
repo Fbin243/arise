@@ -5,6 +5,7 @@ export * from "./host.js";
 export * from "./ports.js";
 export * from "./questions.js";
 export * from "./script.js";
+export * from "./signals.js";
 export * from "./signature.js";
 export * from "./notify-format.js";
 export * from "./worktrees.js";

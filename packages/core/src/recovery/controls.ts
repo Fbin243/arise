@@ -1,6 +1,6 @@
 import type { Lifecycle } from "../lifecycle.js";
 import { dependentsOf } from "../engine/graph.js";
-import type { Pipeline } from "../pipeline.js";
+import type { QuestExecutor } from "../quest-executor.js";
 import type { Step } from "../registry/schemas.js";
 import type { Store } from "../store/index.js";
 import type { ContinueOpts } from "./continue.js";
@@ -9,7 +9,7 @@ import { type PauseInfo, parsePause } from "./policy.js";
 export interface ControlDeps {
   store: Store;
   life: Lifecycle;
-  pipeline: Pipeline;
+  pipeline: QuestExecutor;
   busy: (questId: string) => boolean;
   resume: (questId: string, opts: ContinueOpts) => void;
 }
@@ -31,8 +31,8 @@ export class QuestControls {
     const { store, life, pipeline } = this.d;
     if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
     for (const id of stepIds) {
+      life.machine.step(questId, id, { type: "release" });
       pipeline.engineDeps.polls.drop(questId, id);
-      store.stepState.clearCounters(questId, id);
     }
   }
 
@@ -47,8 +47,8 @@ export class QuestControls {
     this.open(questId, stepId);
     this.release(questId, [stepId]);
     const note = reason.trim() === "" ? "skipped by hand" : reason.trim();
-    this.d.store.steps.set(questId, stepId, "success", `skipped: ${note}`);
-    this.d.store.stepState.clearPause(questId);
+    this.d.life.machine.step(questId, stepId, { type: "skip", reason: note });
+    this.d.life.machine.clearPause(questId);
     this.d.life.event(questId, "skip", `${stepId}: ${note}`);
     this.d.resume(questId, {});
   }
@@ -96,15 +96,15 @@ export class QuestControls {
     if (q.needs_human) throw new Error("quest is blocked; retry it instead");
     const before = parsePause(store.stepState.pause(questId));
     if (before?.reason === "manual") return;
-    const running = store.steps.list(questId).find((s) => s.status === "running");
+    const running = [...life.machine.states(questId)].find(([, state]) => state === "running")?.[0];
     const pause: PauseInfo = {
       reason: "manual",
-      step: running?.step_id ?? before?.step ?? "",
+      step: running ?? before?.step ?? "",
       detail: note,
       until: null,
       at: Date.now(),
     };
-    store.stepState.setPause(questId, pause);
+    life.machine.setPause(questId, pause);
     if (q.wait_since === null) life.pauseClock(questId);
     life.event(questId, "paused", note);
     pipeline.interrupt(questId, note);

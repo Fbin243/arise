@@ -1,10 +1,11 @@
 import { type StepOutcome, outcome } from "@arise/sdk";
-import { classifyError } from "../recovery/classify.js";
+import { classifyStepError } from "../recovery/classify.js";
 import { DEFAULT_TIMEOUT_SEC, type ScriptOutput, eventsOf, recordOf, runScript } from "../script/protocol.js";
 import type { RunContext } from "./context.js";
 import { renderDeep } from "./template.js";
 
-const OUTCOMES = new Set(["success", "fail", "changes", "wait", "retry"]);
+const OUTCOMES = new Set(["success", "fail", "revise", "wait", "retry"]);
+const ALIASES = new Map([["changes", "revise"]]);
 
 function applyFacts(ctx: RunContext, facts: Record<string, unknown>): void {
   const { store } = ctx.ops.d;
@@ -27,8 +28,9 @@ function emitEvents(ctx: RunContext, raw: unknown): string[] {
 }
 
 async function fromJson(ctx: RunContext, value: Record<string, unknown>): Promise<StepOutcome> {
-  const kind = typeof value.outcome === "string" ? value.outcome : "success";
-  if (!OUTCOMES.has(kind)) return outcome("fail", `script returned unknown outcome "${kind}" (use success, fail, changes, wait or retry)`);
+  const raw = typeof value.outcome === "string" ? value.outcome : "success";
+  const kind = ALIASES.get(raw) ?? raw;
+  if (!OUTCOMES.has(kind)) return outcome("fail", `script returned unknown outcome "${raw}" (use success, fail, revise, wait or retry)`);
   applyFacts(ctx, recordOf(value.facts));
   if (typeof value.repo === "string" && value.repo.trim() !== "") {
     try {
@@ -41,13 +43,13 @@ async function fromJson(ctx: RunContext, value: Record<string, unknown>): Promis
   if (typeof value.notify === "string" && value.notify.trim() !== "") await ctx.ops.notify({ kind: "info", text: value.notify });
   const detail = typeof value.detail === "string" ? value.detail : "";
   const note = problems.length === 0 ? "" : `\nevents rejected: ${problems.join("; ")}`;
-  return outcome(kind as "success" | "fail" | "changes" | "wait" | "retry", `${detail}${note}`);
+  return outcome(kind as "success" | "fail" | "revise" | "wait" | "retry", `${detail}${note}`);
 }
 
 function failedOutcome(out: Extract<ScriptOutput, { kind: "failed" }>): StepOutcome {
   if (out.timedOut === true) return outcome("timeout", out.detail);
   if (out.transient === true) return outcome("retry", out.detail);
-  const cls = classifyError(out.detail);
+  const cls = classifyStepError(out.detail).kind;
   if (cls === "transient") return outcome("retry", out.detail);
   if (cls === "quota") return outcome("pause", out.detail);
   return outcome("fail", out.detail);

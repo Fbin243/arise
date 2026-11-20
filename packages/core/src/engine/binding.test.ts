@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
-import { Pipeline } from "../pipeline.js";
+import { QuestExecutor } from "../quest-executor.js";
 import type { AgentRunArgs } from "@arise/sdk";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
@@ -31,7 +31,7 @@ function setup(files: Record<string, string>, pipeline: string) {
     runs.push(a);
     return run(a);
   };
-  const engine = new Pipeline({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
+  const engine = new QuestExecutor({ store, life, ports: fake.ports, config: parseConfig(""), stopFileExists: () => false, registries });
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", pipeline);
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
   return { registries, store, life, fake, engine, questId, runs, status };

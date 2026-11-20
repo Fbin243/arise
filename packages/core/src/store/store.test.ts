@@ -23,6 +23,19 @@ function legacyDb(): string {
     raw.run(`INSERT INTO quests(id, repo_id, title, prompt, created_at, updated_at) VALUES ('${id}', 'r1', 't', 'p', 1, 1)`);
   }
   raw.run("INSERT INTO quest_steps(quest_id, step_id, status, attempts, updated_at) VALUES ('q1', 'pr', 'success', 2, 1)");
+  const steps: [string, string, string | null][] = [
+    ["build", "pending", null],
+    ["check", "changes", "more"],
+    ["gate", "wait", null],
+    ["tell", "success", "skipped: nothing to redo"],
+    ["plan", "halted", "awaiting"],
+    ["job", "running", null],
+    ["slow", "timeout", "late"],
+    ["bad", "fail", "red"],
+  ];
+  for (const [id, status, detail] of steps) {
+    raw.prepare("INSERT INTO quest_steps(quest_id, step_id, status, detail, updated_at) VALUES ('q1', ?, ?, ?, 1)").run(id, status, detail);
+  }
   const facts: [string, string, unknown][] = [
     ["q1", "retry.build", 2],
     ["q1", "resume.build", 1],
@@ -52,6 +65,25 @@ function legacyDb(): string {
 }
 
 describe("migrations", () => {
+  it("derives the step state from the legacy status and the pause", () => {
+    const store = new Store(legacyDb(), { outputKeys: [] });
+    const states = Object.fromEntries(store.stepState.states("q1"));
+    expect(states).toEqual({
+      bad: "failed",
+      build: "paused",
+      check: "failed",
+      ci: "pending",
+      gate: "waiting",
+      job: "running",
+      plan: "needs_human",
+      pr: "succeeded",
+      review: "pending",
+      slow: "failed",
+      tell: "skipped",
+    });
+    expect(store.transitions.list("q1")).toEqual([]);
+  });
+
   it("moves control facts, outputs and links out of quest_facts", () => {
     const file = legacyDb();
     const store = new Store(file, { outputKeys: ["plan.text", "pr.number", "pr.repo"] });
@@ -59,7 +91,7 @@ describe("migrations", () => {
     expect(s.counter("q1", "build", "retry")).toBe(2);
     expect(s.counter("q1", "build", "resume")).toBe(1);
     expect(s.counter("q1", "build", "quota")).toBe(3);
-    expect(s.loopCounts("q1", "check")).toEqual({ fail: 2, changes: 1 });
+    expect(s.loopCounts("q1", "check")).toEqual({ fail: 2, revise: 1 });
     expect(s.get("q1", "check")?.loops).toBe(3);
     expect(s.waitingSince("q1", "ci")).toBe(500);
     expect(s.handled("q1", "ci")).toEqual(["e1", "e2"]);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { type ErrorClass, classifyError } from "./classify.js";
+import { ConfigError } from "../fsm/errors.js";
+import type { StepErrorKind } from "../fsm/types.js";
+import { classifyStepError, toStepError } from "./classify.js";
 
-describe("classifyError", () => {
-  const cases: [string, ErrorClass][] = [
+describe("classifyStepError", () => {
+  const cases: [string, StepErrorKind][] = [
     ["socket hang up", "transient"],
     ["fetch failed", "transient"],
     ["upstream request timed out", "transient"],
@@ -14,21 +16,33 @@ describe("classifyError", () => {
     ["expired token", "quota"],
     ["authentication failed", "quota"],
     ["HTTP 401 error", "quota"],
-    ["maximum context length is 200000 tokens", "permanent"],
-    ["too many tokens in the prompt", "permanent"],
-    ["syntax error in generated file", "permanent"],
-    ["", "permanent"],
+    ["maximum context length is 200000 tokens", "fatal"],
+    ["too many tokens in the prompt", "fatal"],
+    ["syntax error in generated file", "fatal"],
+    ["", "fatal"],
   ];
 
   it.each(cases)("classifies %p as %s", (text, expected) => {
-    expect(classifyError(text)).toBe(expected);
+    expect(classifyStepError(text)).toEqual({ kind: expected, message: text });
   });
 
   it("lets a permanent signature win over transient words", () => {
-    expect(classifyError("request timed out: prompt is too long")).toBe("permanent");
+    expect(classifyStepError("request timed out: prompt is too long").kind).toBe("fatal");
   });
 
   it("lets a quota signature win over transient words", () => {
-    expect(classifyError("429 rate limit: you exceeded your current quota")).toBe("quota");
+    expect(classifyStepError("429 rate limit: you exceeded your current quota").kind).toBe("quota");
+  });
+});
+
+describe("toStepError", () => {
+  it("maps a config error to config whatever its text says", () => {
+    expect(toStepError(new ConfigError("fetch failed"))).toEqual({ kind: "config", message: "fetch failed" });
+  });
+
+  it("classifies other errors by their message", () => {
+    expect(toStepError(new Error("ECONNRESET"))).toEqual({ kind: "transient", message: "ECONNRESET" });
+    expect(toStepError("insufficient_quota")).toEqual({ kind: "quota", message: "insufficient_quota" });
+    expect(toStepError(new Error("boom"))).toEqual({ kind: "fatal", message: "boom" });
   });
 });

@@ -118,6 +118,7 @@ export * from "./host.js";
 export * from "./ports.js";
 export * from "./questions.js";
 export * from "./script.js";
+export * from "./signals.js";
 export * from "./signature.js";
 export * from "./notify-format.js";
 export * from "./worktrees.js";
@@ -125,8 +126,9 @@ export * from "./worktrees.js";
 import type { z } from "zod";
 import type { BusEvent, EmitOptions, HostRepo, Host } from "./host.js";
 import type { NotifierPort, NotifyEvent, Ports } from "./ports.js";
+import type { StepSignal } from "./signals.js";
 export declare const API_VERSION = 1;
-export type OutcomeKind = "success" | "fail" | "changes" | "wait" | "halt" | "timeout" | "retry" | "pause";
+export type OutcomeKind = "success" | "fail" | "revise" | "wait" | "halt" | "timeout" | "retry" | "pause";
 export interface StepOutcome {
     kind: OutcomeKind;
     detail: string;
@@ -219,23 +221,16 @@ export interface StepContext<O = unknown, C = unknown> {
     pauseClock(): void;
     resumeClock(): void;
 }
-export type StepSignal = {
-    kind: "approve";
-} | {
-    kind: "accept";
-} | {
-    kind: "answer";
-    text: string;
-} | {
-    kind: "feedback";
-    text: string;
-};
 export interface SignalResult {
     handled: boolean;
     error?: string;
-    status?: "success" | "changes";
+    status?: "success" | "revise";
     detail?: string;
     rerun?: boolean;
+    event?: {
+        kind: string;
+        detail: string;
+    };
 }
 export interface StepDefinition<C = unknown> {
     schema: z.ZodTypeAny;
@@ -532,6 +527,94 @@ export interface ScriptPort {
     run(args: ScriptRunArgs): Promise<ScriptRunResult>;
 }
 export declare const BUILTIN_TARGETS: readonly string[];
+// ---- signals.d.ts ----
+import { z } from "zod";
+export declare const DecideSignalSchema: z.ZodObject<{
+    kind: z.ZodLiteral<"decide">;
+    choice: z.ZodString;
+    note: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    kind: "decide";
+    choice: string;
+    note?: string | undefined;
+}, {
+    kind: "decide";
+    choice: string;
+    note?: string | undefined;
+}>;
+export declare const MessageSignalSchema: z.ZodObject<{
+    kind: z.ZodLiteral<"message">;
+    text: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    kind: "message";
+    text: string;
+}, {
+    kind: "message";
+    text: string;
+}>;
+export declare const ResumeSignalSchema: z.ZodObject<{
+    kind: z.ZodLiteral<"resume">;
+}, "strip", z.ZodTypeAny, {
+    kind: "resume";
+}, {
+    kind: "resume";
+}>;
+export declare const StopSignalSchema: z.ZodObject<{
+    kind: z.ZodLiteral<"stop">;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    kind: "stop";
+    reason?: string | undefined;
+}, {
+    kind: "stop";
+    reason?: string | undefined;
+}>;
+export declare const SignalSchema: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+    kind: z.ZodLiteral<"decide">;
+    choice: z.ZodString;
+    note: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    kind: "decide";
+    choice: string;
+    note?: string | undefined;
+}, {
+    kind: "decide";
+    choice: string;
+    note?: string | undefined;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"message">;
+    text: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    kind: "message";
+    text: string;
+}, {
+    kind: "message";
+    text: string;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"resume">;
+}, "strip", z.ZodTypeAny, {
+    kind: "resume";
+}, {
+    kind: "resume";
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"stop">;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    kind: "stop";
+    reason?: string | undefined;
+}, {
+    kind: "stop";
+    reason?: string | undefined;
+}>]>;
+export type DecideSignal = z.infer<typeof DecideSignalSchema>;
+export type MessageSignal = z.infer<typeof MessageSignalSchema>;
+export type ResumeSignal = z.infer<typeof ResumeSignalSchema>;
+export type StopSignal = z.infer<typeof StopSignalSchema>;
+export type Signal = z.infer<typeof SignalSchema>;
+export type StepSignal = DecideSignal | MessageSignal;
+export declare function isStepSignal(signal: Signal): signal is StepSignal;
+// ---- signals.test.d.ts ----
+export {};
 // ---- signature.d.ts ----
 export declare const WEBHOOK_SIGNATURES: readonly ["github", "gitlab", "generic", "none"];
 export type WebhookSignature = (typeof WEBHOOK_SIGNATURES)[number];

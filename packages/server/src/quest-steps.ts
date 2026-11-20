@@ -20,7 +20,7 @@ function settledStatus(q: Pick<QuestRow, "terminated">, status: StepStatus): Ste
 function gotos(step: Step): Record<string, string> {
   const out: Record<string, string> = {};
   if (step.on.fail !== undefined) out.fail = step.on.fail.goto;
-  if (step.on.changes !== undefined) out.changes = step.on.changes.goto;
+  if (step.on.revise !== undefined) out.changes = step.on.revise.goto;
   if (step.on.timeout !== undefined) out.timeout = step.on.timeout.goto;
   return out;
 }
@@ -48,7 +48,7 @@ export function questSteps(engine: Engine, questId: string) {
       enteredAt: r?.entered_at ?? null,
       loops: {
         fail: loopsOf(states.get(s.id), "fail"),
-        changes: loopsOf(states.get(s.id), "changes"),
+        changes: loopsOf(states.get(s.id), "revise"),
         timeout: loopsOf(states.get(s.id), "timeout"),
       },
       retries: states.get(s.id)?.attempts ?? 0,

@@ -80,7 +80,7 @@ steps:
       JENKINS_TOKEN: "${JENKINS_TOKEN}"
     timeoutSec: 60
     every: 30s # how often to re-run while it returns "wait" (default 60s)
-    on: { fail: { goto: deploy, maxLoops: 2 }, changes: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
+    on: { fail: { goto: deploy, maxLoops: 2 }, revise: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
 ```
 
 stdin:
@@ -98,7 +98,7 @@ stdin:
 }
 ```
 
-`input` is `null` unless a loop rule (`on.fail` or `on.changes` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
+`input` is `null` unless a loop rule (`on.fail` or `on.revise` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
 
 stdout (JSON object, every field optional):
 
@@ -112,7 +112,7 @@ stdout (JSON object, every field optional):
 }
 ```
 
-- `outcome`: `success` (default), `fail`, `changes`, `wait` or `retry`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
+- `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry` (`changes` is accepted as an alias of `revise`). `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
 - `repo`: absolute path of a git repository. The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
@@ -126,9 +126,9 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 `kind: shell` is unchanged (`with.run`, a command line run in the worktree).
 
-**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in the fact `loops.<step>.<fail|changes>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
+**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
 
-**Loop-only steps.** A step with `with: { onlyOnLoop: true }` (any kind) is skipped as `success` ("skipped: nothing to redo") unless a loop rule sent the quest to it, or a step it needs that is also loop-only actually ran. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate that need it.
+**Loop-only steps.** A step with `with: { onlyOnLoop: true }` (any kind) is skipped (state `skipped`, detail "skipped: nothing to redo") unless a loop rule sent the quest to it, or a step it needs that is also loop-only actually ran. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate that need it.
 
 ## Pipeline limits and approval gates
 
@@ -141,14 +141,14 @@ limits: { maxFixLoops: 30, maxMinutes: 20160, maxCostPerQuestUsd: 40 }
 
 `maxFixLoops`, `maxMinutes` (wall clock since the quest started, waiting included) and `maxCostPerQuestUsd` override the config values for quests of that pipeline; `maxCostPerDayUsd` stays global.
 
-An `approval` step normally waits for approve or reject. Give it `on.changes` and feedback becomes a third answer: text sent with `arise steer`, `POST /api/quests/:id/feedback` or the dashboard steer box while the gate waits is treated as "changes requested" and the quest loops back like any `changes` outcome.
+An `approval` step normally waits for approve or reject. Give it `on.revise` (v1: `on.changes`) and feedback becomes a third answer: a `message` signal (`arise steer`, `POST /api/quests/:id/feedback` or `/signal`, or the dashboard steer box) while the gate waits is treated as "changes requested" and the quest loops back like any `revise` outcome.
 
 ```yaml
 - id: confirm
   kind: approval
   needs: [draft]
   with: { text: "Publish {{title}}?" }
-  on: { changes: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
+  on: { revise: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
 ```
 
 ## Cron job: `action: { kind: script }`

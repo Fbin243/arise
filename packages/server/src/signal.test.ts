@@ -1,0 +1,70 @@
+import { describe, expect, it } from "bun:test";
+import { setup } from "./test-support.js";
+
+const GATED = [
+  "id: gated",
+  "steps:",
+  "  - { id: build, kind: agent, bot: worker, prompt: 'build {{title}}' }",
+  "  - id: gate",
+  "    kind: approval",
+  "    needs: [build]",
+  "    with: { text: 'ship?' }",
+  "    on: { revise: { goto: build, prompt: 'change: {{detail}}' } }",
+  "  - { id: done, kind: notify, needs: [gate], with: { text: shipped } }",
+].join("\n");
+
+async function started() {
+  const ctx = setup({}, undefined, { "pipelines/gated.yaml": GATED });
+  const id = await ctx.engine.quest(ctx.rt.name, "ticket", { pipeline: "gated" });
+  await ctx.rt.dispatcher.idle();
+  const send = (body: unknown) =>
+    ctx.app.request(`/api/quests/${id}/signal`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  return { ...ctx, id, send };
+}
+
+describe("POST /quests/:id/signal", () => {
+  it("takes a message as feedback at a gate with a revise rule", async () => {
+    const ctx = await started();
+    expect((await ctx.send({ kind: "message", text: "split it" })).status).toBe(200);
+    expect(ctx.fake.prompts.map((p) => p.prompt)).toEqual(["build ticket", "change: split it"]);
+  });
+
+  it("takes a decide approve as the approval", async () => {
+    const ctx = await started();
+    expect((await ctx.send({ kind: "decide", choice: "approve" })).status).toBe(200);
+    expect(ctx.engine.store.quests.must(ctx.id).completed).toBe(1);
+  });
+
+  it("stops the quest on a stop signal", async () => {
+    const ctx = await started();
+    expect((await ctx.send({ kind: "stop", reason: "not needed" })).status).toBe(200);
+    expect(ctx.engine.store.quests.must(ctx.id).terminated).toBe(1);
+    expect(ctx.engine.store.questEvents.list(ctx.id).some((e) => e.kind === "terminated" && e.detail === "not needed")).toBe(true);
+  });
+
+  it("lifts a manual pause on a resume signal", async () => {
+    const ctx = await started();
+    ctx.engine.store.quests.patch(ctx.id, { needs_human: 0 });
+    ctx.engine.controls(ctx.id).pause(ctx.id);
+    expect((await ctx.send({ kind: "resume" })).status).toBe(200);
+    expect(ctx.engine.store.stepState.pause(ctx.id)).toBeUndefined();
+  });
+
+  it("rejects an unknown signal with a message", async () => {
+    const ctx = await started();
+    const res = await ctx.send({ kind: "approve" });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("kind");
+  });
+
+  it("keeps the v1 reject route as a stop", async () => {
+    const ctx = await started();
+    expect((await ctx.app.request(`/api/quests/${ctx.id}/reject`, { method: "POST" })).status).toBe(200);
+    const events = ctx.engine.store.questEvents.list(ctx.id);
+    expect(events.some((e) => e.kind === "terminated" && e.detail === "rejected by human")).toBe(true);
+  });
+});

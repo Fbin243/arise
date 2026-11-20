@@ -159,7 +159,7 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
   for (const s of p.steps) {
     const where = `pipeline ${p.id} step ${s.id}`;
     for (const n of s.needs) if (!ids.has(n)) problems.push(`${where}: needs unknown step "${n}"`);
-    for (const rule of [s.on.fail, s.on.changes, s.on.timeout]) {
+    for (const rule of [s.on.fail, s.on.revise, s.on.timeout]) {
       if (rule && !ids.has(rule.goto)) problems.push(`${where}: goto unknown step "${rule.goto}"`);
     }
   }

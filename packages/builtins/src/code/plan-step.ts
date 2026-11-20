@@ -113,8 +113,8 @@ function feedback(ctx: Ctx, text: string) {
   return { handled: true, rerun: true };
 }
 
-async function signal(ctx: Ctx, s: StepSignal) {
-  switch (s.kind) {
+function decision(ctx: Ctx, choice: string, note: string | undefined) {
+  switch (choice) {
     case "approve":
       if (stateOf(ctx) !== "approval") return { handled: false, error: "quest is not waiting for plan approval" };
       resumePlan(ctx, "approved", null, "plan approved");
@@ -122,9 +122,18 @@ async function signal(ctx: Ctx, s: StepSignal) {
     case "accept":
       return answer(ctx, "yes all");
     case "answer":
-      return answer(ctx, s.text);
-    case "feedback":
-      return feedback(ctx, s.text);
+      return answer(ctx, note ?? "");
+    default:
+      return { handled: false, error: `the plan does not take the choice "${choice}"` };
+  }
+}
+
+async function signal(ctx: Ctx, s: StepSignal) {
+  switch (s.kind) {
+    case "decide":
+      return decision(ctx, s.choice, s.note);
+    case "message":
+      return stateOf(ctx) === "asking" ? answer(ctx, s.text) : feedback(ctx, s.text);
   }
 }
 

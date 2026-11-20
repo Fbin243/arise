@@ -260,4 +260,39 @@ ${cdcTrigger("step_outputs", "insert", "quest_id")}
 ${cdcTrigger("step_outputs", "update", "quest_id")}
 ${cdcTrigger("quest_links", "insert", "parent_id")}
 `,
+  `
+ALTER TABLE step_state ADD COLUMN state TEXT NOT NULL DEFAULT 'pending';
+CREATE TABLE step_transitions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quest_id TEXT NOT NULL REFERENCES quests(id),
+  step_id TEXT NOT NULL,
+  "from" TEXT NOT NULL,
+  "to" TEXT NOT NULL,
+  event TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX step_transitions_quest ON step_transitions(quest_id, id);
+INSERT INTO step_state(quest_id, step_id, state)
+  SELECT quest_id, step_id, CASE status
+    WHEN 'running' THEN 'running'
+    WHEN 'success' THEN CASE WHEN detail LIKE 'skipped:%' THEN 'skipped' ELSE 'succeeded' END
+    WHEN 'fail' THEN 'failed'
+    WHEN 'changes' THEN 'failed'
+    WHEN 'timeout' THEN 'failed'
+    WHEN 'wait' THEN 'waiting'
+    WHEN 'halted' THEN 'needs_human'
+    ELSE 'pending' END
+  FROM quest_steps WHERE true
+  ON CONFLICT(quest_id, step_id) DO UPDATE SET state = excluded.state;
+UPDATE step_state SET state = 'retry_wait'
+  WHERE state = 'pending' AND EXISTS (
+    SELECT 1 FROM step_state q WHERE q.quest_id = step_state.quest_id AND q.step_id = '@quest'
+      AND json_extract(q.data_json, '$.pause.reason') = 'retry' AND json_extract(q.data_json, '$.pause.step') = step_state.step_id);
+UPDATE step_state SET state = 'paused'
+  WHERE state = 'pending' AND EXISTS (
+    SELECT 1 FROM step_state q WHERE q.quest_id = step_state.quest_id AND q.step_id = '@quest'
+      AND json_extract(q.data_json, '$.pause.reason') IN ('quota', 'manual') AND json_extract(q.data_json, '$.pause.step') = step_state.step_id);
+UPDATE step_state SET data_json = json_set(json_remove(data_json, '$.loops.changes'), '$.loops.revise', json_extract(data_json, '$.loops.changes'))
+  WHERE json_extract(data_json, '$.loops.changes') IS NOT NULL;
+`,
 ];

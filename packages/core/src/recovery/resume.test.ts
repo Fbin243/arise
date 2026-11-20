@@ -12,8 +12,8 @@ describe("resume from checkpoint", () => {
     await t.dispatcher.idle();
     t.reopen();
     t.store.quests.patch(t.questId, { session_id: "sess-1" });
-    t.store.steps.set(t.questId, "build", "running");
-    t.store.steps.set(t.questId, "check", "pending");
+    t.seed("build", "running");
+    t.seed("check", "pending");
     const before = t.fake.prompts.length;
     const restarted = t.restart();
     await restarted.recover();
@@ -34,7 +34,7 @@ describe("resume from checkpoint", () => {
     };
     await t.dispatcher.idle();
     t.reopen();
-    t.store.steps.set(t.questId, "job", "running");
+    t.seed("job", "running");
     const restarted = t.restart();
     await restarted.recover();
     await restarted.idle();
@@ -47,8 +47,8 @@ describe("resume from checkpoint", () => {
     await t.dispatcher.idle();
     for (let i = 0; i < 3; i++) {
       t.reopen();
-      t.store.steps.set(t.questId, "build", "running");
-      t.store.steps.set(t.questId, "check", "pending");
+      t.seed("build", "running");
+      t.seed("check", "pending");
       const restarted = t.restart();
       await restarted.recover();
       await restarted.idle();
@@ -61,7 +61,7 @@ describe("resume from checkpoint", () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
     t.reopen();
-    t.store.steps.set(t.questId, "check", "pending");
+    t.seed("check", "pending");
     const restarted = t.restart();
     await restarted.recover();
     await restarted.idle();

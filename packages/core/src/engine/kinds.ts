@@ -20,7 +20,7 @@ async function runAgentStep(ctx: RunContext): Promise<StepOutcome> {
   if (write) await ops.d.ports.workspace.commitAll(ops.dir(), await ops.render(input?.commit ?? step.commit ?? `quest: ${step.id}`));
   if (await ops.bail()) return outcome("halt");
   if (step.verdict === undefined) return outcome("success", text.slice(0, 2000));
-  return new RegExp(step.verdict, "i").test(text) ? outcome("success", `${bot.name ?? bot.id} approved`) : outcome("changes", text);
+  return new RegExp(step.verdict, "i").test(text) ? outcome("success", `${bot.name ?? bot.id} approved`) : outcome("revise", text);
 }
 
 async function runShell(ctx: RunContext): Promise<StepOutcome> {
@@ -41,8 +41,14 @@ async function runApproval(ctx: RunContext): Promise<StepOutcome> {
 }
 
 async function signalApproval(ctx: RunContext, signal: StepSignal): Promise<SignalResult> {
-  if (signal.kind !== "feedback" || ctx.step.on.changes === undefined) return { handled: false };
-  return { handled: true, status: "changes", detail: signal.text };
+  switch (signal.kind) {
+    case "decide":
+      if (signal.choice !== "approve") return { handled: false };
+      return { handled: true, status: "success", detail: "approved", event: { kind: "approved", detail: ctx.step.id } };
+    case "message":
+      if (ctx.step.on.revise === undefined) return { handled: false };
+      return { handled: true, status: "revise", detail: signal.text };
+  }
 }
 
 async function runNotify(ctx: RunContext): Promise<StepOutcome> {

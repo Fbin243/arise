@@ -204,6 +204,8 @@ describe("watchdog and doctor", () => {
     s.engine.store.quests.patch(s.id, { completed: 0 });
     s.engine.store.steps.set(s.id, "b", "running");
     s.engine.store.steps.set(s.id, "c", "pending");
+    s.engine.store.stepState.setState(s.id, "b", "running");
+    s.engine.store.stepState.setState(s.id, "c", "pending");
     await s.engine.recover();
     await s.rt.dispatcher.idle();
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);

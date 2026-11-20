@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { type StepOutcome, outcome } from "@arise/sdk";
+import { outcome } from "@arise/sdk";
 import { parsePause } from "../recovery/policy.js";
 import { setup } from "../recovery/test-support.js";
 import { QuestOps } from "./context.js";
+import type { StepResult } from "../fsm/types.js";
 import { type Inputs, settle } from "./settle.js";
 
 const CONFIG = "recovery:\n  retry: { max: 2, backoffSec: [1, 2] }\n  quotaCooldownMin: 5\n  maxQuotaPauses: 1\n";
@@ -30,8 +31,10 @@ async function rig(pipelineYaml = PIPELINE) {
     if (found === undefined) throw new Error(`no step ${id}`);
     return found;
   };
-  const run = (id: string, out: StepOutcome, inputs: Inputs = new Map(), entering = true) =>
-    settle(patched, ops, def, step(id), out, inputs, entering);
+  const run = (id: string, out: StepResult, inputs: Inputs = new Map(), entering = true) => {
+    t.seed(id, entering ? "running" : "waiting");
+    return settle({ d: patched, ops, def, step: step(id), inputs }, out);
+  };
   return { t, ops, dropped, run };
 }
 

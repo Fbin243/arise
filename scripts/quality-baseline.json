@@ -88,7 +88,7 @@
       "description": "biome style/noExportedImports",
       "zeroAt": "P3",
       "counts": {
-        "core": 8,
+        "core": 6,
         "sdk": 1
       }
     },
@@ -122,7 +122,7 @@
       },
       "counts": {
         "builtins": 1,
-        "core": 21,
+        "core": 20,
         "dashboard": 5,
         "server": 11
       }
@@ -142,7 +142,7 @@
       "zeroAt": "P8",
       "counts": {
         "adapters": 3,
-        "core": 13,
+        "core": 12,
         "dashboard": 9,
         "sdk": 1,
         "server": 9

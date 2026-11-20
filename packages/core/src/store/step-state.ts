@@ -2,7 +2,7 @@ import { type Selectable, sql } from "kysely";
 import type { Db } from "./db.js";
 import { numberOr, recordFromText, recordOf } from "./json.js";
 import { QUEST_SCOPE } from "./reserved-keys.js";
-import type { StepStateTable } from "./schema.js";
+import type { StepStateName, StepStateTable } from "./schema.js";
 
 export { QUEST_SCOPE };
 
@@ -16,10 +16,14 @@ export interface StepStateRow {
   waitingSince: number | null;
   pausedUntil: number | null;
   sessionId: string | null;
+  state: StepStateName;
   data: Record<string, unknown>;
 }
 
-type Columns = Pick<Selectable<StepStateTable>, "attempts" | "loops" | "waiting_since" | "paused_until" | "session_id" | "data_json">;
+type Columns = Pick<
+  Selectable<StepStateTable>,
+  "attempts" | "loops" | "waiting_since" | "paused_until" | "session_id" | "data_json" | "state"
+>;
 
 function toRow(r: Selectable<StepStateTable>): StepStateRow {
   return {
@@ -30,6 +34,7 @@ function toRow(r: Selectable<StepStateTable>): StepStateRow {
     waitingSince: r.waiting_since,
     pausedUntil: r.paused_until,
     sessionId: r.session_id,
+    state: r.state,
     data: recordFromText(r.data_json),
   };
 }
@@ -54,6 +59,18 @@ export class StepStateRepo {
     return this.db.all(this.db.qb.selectFrom("step_state").selectAll().where("quest_id", "=", questId).orderBy("step_id")).map(toRow);
   }
 
+  state(questId: string, stepId: string): StepStateName {
+    return this.read(questId, stepId)?.state ?? "pending";
+  }
+
+  states(questId: string): Map<string, StepStateName> {
+    return new Map(this.list(questId).flatMap((r) => (r.stepId === QUEST_SCOPE ? [] : [[r.stepId, r.state] as const])));
+  }
+
+  setState(questId: string, stepId: string, state: StepStateName): void {
+    this.save(questId, stepId, { state });
+  }
+
   private data(questId: string, stepId: string): Record<string, unknown> {
     return recordFromText(this.read(questId, stepId)?.data_json);
   }
@@ -67,6 +84,7 @@ export class StepStateRepo {
       paused_until: cur?.paused_until ?? null,
       session_id: cur?.session_id ?? null,
       data_json: cur?.data_json ?? "{}",
+      state: cur?.state ?? "pending",
       ...change,
     };
     this.db.run(

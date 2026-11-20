@@ -6,7 +6,7 @@ import { CronService, type JobSpec } from "../cron/service.js";
 import { buildSet, candidateOf } from "../integrations/set.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
-import { Pipeline } from "../pipeline.js";
+import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
@@ -75,7 +75,7 @@ function setup(yaml = PIPELINE) {
     return { detail: "probed", events: run.emitted };
   };
   const cron = new CronService(store, { list: () => [], now: () => clock, execute: executor });
-  const pipeline = new Pipeline({
+  const pipeline = new QuestExecutor({
     store,
     life,
     ports: fake.ports,

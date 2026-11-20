@@ -20,7 +20,8 @@ import type { Registries } from "../registry/load.js";
 import { resolveBotId } from "../registry/validate.js";
 import { scriptDirs } from "../script/protocol.js";
 import type { Bot, PipelineDef, Poll, Step } from "../registry/schemas.js";
-import { classifyError } from "../recovery/classify.js";
+import { ConfigError, messageOf } from "../fsm/errors.js";
+import { classifyStepError } from "../recovery/classify.js";
 import { required } from "../required.js";
 import type { QuestRow, Store } from "../store/index.js";
 import type { Ports } from "@arise/sdk";
@@ -91,10 +92,6 @@ export interface StepRun {
   cancelled: boolean;
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 export class QuestOps {
   private readonly runs = new Map<string, StepRun>();
 
@@ -148,7 +145,7 @@ export class QuestOps {
 
   mustBot(ref: string): Bot {
     const b = this.bot(ref);
-    if (!b) throw new Error(`unknown agent ${ref}`);
+    if (!b) throw new ConfigError(`unknown agent ${ref}`);
     return b;
   }
 
@@ -283,7 +280,7 @@ export class QuestOps {
       } catch (e) {
         if (run.cancelled) throw new StepCancelled(run.owner);
         const next = models[i + 1];
-        if (next === undefined || classifyError(messageOf(e)) !== "quota") throw e;
+        if (next === undefined || classifyStepError(messageOf(e)).kind !== "quota") throw e;
         this.d.life.event(this.questId, "fallback", `${model} unavailable (${messageOf(e).slice(0, 200)}); trying ${next}`);
       }
     }
@@ -344,7 +341,7 @@ export class QuestOps {
 
   async bumpLoop(max: number, exhausted: string, scope?: { step: string; outcome: string }): Promise<boolean> {
     const total = this.d.life.bumpFixLoop(this.questId);
-    const own = scope === undefined ? 0 : this.d.store.stepState.bumpLoop(this.questId, scope.step, scope.outcome);
+    const own = scope === undefined ? 0 : this.d.life.machine.bumpLoop(this.questId, scope.step, scope.outcome);
     const loops = scope === undefined ? total : own;
     if (loops <= max) return true;
     await this.block(exhausted);

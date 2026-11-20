@@ -1,10 +1,11 @@
 import type { z } from "zod";
 import type { BusEvent, EmitOptions, HostRepo, Host } from "./host.js";
 import type { NotifierPort, NotifyEvent, Ports } from "./ports.js";
+import type { StepSignal } from "./signals.js";
 
 export const API_VERSION = 1;
 
-export type OutcomeKind = "success" | "fail" | "changes" | "wait" | "halt" | "timeout" | "retry" | "pause";
+export type OutcomeKind = "success" | "fail" | "revise" | "wait" | "halt" | "timeout" | "retry" | "pause";
 
 export interface StepOutcome {
   kind: OutcomeKind;
@@ -108,14 +109,13 @@ export interface StepContext<O = unknown, C = unknown> {
   resumeClock(): void;
 }
 
-export type StepSignal = { kind: "approve" } | { kind: "accept" } | { kind: "answer"; text: string } | { kind: "feedback"; text: string };
-
 export interface SignalResult {
   handled: boolean;
   error?: string;
-  status?: "success" | "changes";
+  status?: "success" | "revise";
   detail?: string;
   rerun?: boolean;
+  event?: { kind: string; detail: string };
 }
 
 export interface StepDefinition<C = unknown> {

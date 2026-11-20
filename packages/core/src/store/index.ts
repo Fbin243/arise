@@ -14,6 +14,7 @@ import { QuestsRepo } from "./quests.js";
 import { ReposRepo } from "./repos.js";
 import { StepStateRepo } from "./step-state.js";
 import { StepsRepo } from "./steps.js";
+import { TransitionsRepo } from "./transitions.js";
 import { withTx } from "./uow.js";
 import { WatchRepo } from "./watches.js";
 
@@ -29,7 +30,8 @@ export type { QuestEventRow } from "./quest-events.js";
 export type { NewQuest, QuestPatch, QuestRow } from "./quests.js";
 export { repoIdOf } from "./quests.js";
 export type { RepoRow } from "./repos.js";
-export type { RunStatus, RunTrigger, StepStatus } from "./schema.js";
+export type { RunStatus, RunTrigger, StepStateName, StepStatus } from "./schema.js";
+export type { NewTransition, TransitionRow } from "./transitions.js";
 export type { CounterKind, StepStateRow } from "./step-state.js";
 export type { QuestStepRow } from "./steps.js";
 
@@ -48,6 +50,7 @@ export class Store {
   readonly outputs: OutputsRepo;
   readonly facts: FactsRepo;
   readonly stepState: StepStateRepo;
+  readonly transitions: TransitionsRepo;
   readonly links: LinksRepo;
   readonly labels: LabelsRepo;
   readonly deliveries: DeliveriesRepo;
@@ -67,6 +70,7 @@ export class Store {
     this.outputs = new OutputsRepo(this.db);
     this.facts = new FactsRepo(this.db, this.outputs, options.outputKeys);
     this.stepState = new StepStateRepo(this.db);
+    this.transitions = new TransitionsRepo(this.db);
     this.links = new LinksRepo(this.db);
     this.labels = new LabelsRepo(this.db);
     this.deliveries = new DeliveriesRepo(this.db);

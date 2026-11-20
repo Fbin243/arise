@@ -1,6 +1,7 @@
 import type { StepSignal } from "@arise/sdk";
+import { plainCtx } from "./fsm/apply.js";
 import type { Lifecycle } from "./lifecycle.js";
-import type { Pipeline } from "./pipeline.js";
+import type { QuestExecutor } from "./quest-executor.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
 import { parsePause } from "./recovery/policy.js";
@@ -23,7 +24,7 @@ export class Dispatcher {
   constructor(
     private readonly store: Store,
     private readonly life: Lifecycle,
-    private readonly pipeline: Pipeline,
+    private readonly pipeline: QuestExecutor,
     private readonly limits: DispatcherLimits,
   ) {
     this.controls = new QuestControls({
@@ -125,27 +126,30 @@ export class Dispatcher {
         this.enqueue(q.id);
         continue;
       }
-      const steps = this.store.steps.list(q.id);
-      const running = steps.filter((s) => s.status === "running");
+      const states = this.life.machine.states(q.id);
+      const running = [...states].filter(([, state]) => state === "running").map(([stepId]) => stepId);
       if (running.length > 0) {
         await this.resumeInterrupted(q, running, max);
         continue;
       }
-      const statuses = new Set(steps.map((s) => s.status));
-      if (statuses.has("wait")) await this.advance(q.id);
-      else if (statuses.has("halted")) continue;
+      const present = new Set(states.values());
+      if (present.has("waiting")) await this.advance(q.id);
+      else if (present.has("needs_human")) continue;
       else this.continueQuest(q.id);
     }
   }
 
-  private async resumeInterrupted(q: QuestRow, running: { step_id: string }[], max: number): Promise<void> {
-    const counts = running.map((s) => this.store.stepState.counter(q.id, s.step_id, "resume") + 1);
+  private async resumeInterrupted(q: QuestRow, running: string[], max: number): Promise<void> {
+    const counts = running.map((stepId) => this.store.stepState.counter(q.id, stepId, "resume") + 1);
     if (counts.some((n) => n > max)) {
       this.life.needsHuman(q.id, `interrupted by daemon restart (already resumed ${String(max)} times)`);
       return;
     }
-    running.forEach((s, i) => this.store.stepState.setCounter(q.id, s.step_id, "resume", counts[i] ?? 0));
-    const names = running.map((s) => s.step_id).join(", ");
+    for (const [i, stepId] of running.entries()) {
+      const ctx = { ...plainCtx(stepId), resume: { count: (counts[i] ?? 1) - 1 } };
+      this.life.machine.step(q.id, stepId, { type: "interrupted" }, ctx);
+    }
+    const names = running.join(", ");
     this.life.event(q.id, "resume", `daemon restarted during ${names}; resuming from there`);
     if (q.session_id !== null) await this.pipeline.engineDeps.ports.runtime.abort(q.session_id).catch(() => undefined);
     this.continueQuest(q.id);

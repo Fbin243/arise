@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { relative } from "node:path";
 import { findComments, lineAt } from "./lexer.js";
-import { isTestFile, testsWithoutAssertion } from "./test-rules.js";
+import { isTestFile, isTestSupport, testsWithoutAssertion } from "./test-rules.js";
 
 interface Violation {
   file: string;
@@ -33,6 +33,9 @@ const sqlAccess = /\b(?:db|raw|sqlite)\.prepare\(/g;
 const castNever = /\bas never\b/g;
 const controlWrite =
   /\bfacts\.(?:set|remove)\(\s*(?:[^,()"'`]+,\s*)?(["'`])(?:(?:pause|hint|rerun)\1|(?:retry|resume|quota|loops|wait|session|remind|alert)\.)/g;
+
+const fsmDir = "packages/core/src/fsm/";
+const fsmWrite = /\bstepState\.(?:setCounter|clearCounters|clearAllCounters|setPause|clearPause|setRerun|setState|bumpLoop)\(/g;
 
 const consumerProject = ["fbin", "playground"].join("-");
 const maxLines = 400;
@@ -82,7 +85,12 @@ function matchesOf(file: string, src: string, pattern: RegExp, message: string):
 function checkStore(file: string, src: string): Violation[] {
   if (file.startsWith("scripts/")) return [];
   if (file.startsWith(storeDir)) return matchesOf(file, src, castNever, "`as never` is not allowed in the store");
+  const fsmOnly =
+    file.startsWith(fsmDir) || isTestFile(file) || isTestSupport(file)
+      ? []
+      : matchesOf(file, src, fsmWrite, "only the fsm writes step control state");
   return [
+    ...fsmOnly,
     ...matchesOf(file, src, sqlAccess, `SQL belongs in ${storeDir}`),
     ...matchesOf(file, src, controlWrite, "control state belongs in step_state, not in quest_facts"),
   ];

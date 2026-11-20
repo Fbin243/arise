@@ -5,7 +5,7 @@ import { parseConfig } from "../config.js";
 import { CronService, type JobSpec } from "../cron/service.js";
 import { makeFakePorts } from "../fakes.js";
 import { Lifecycle } from "../lifecycle.js";
-import { Pipeline } from "../pipeline.js";
+import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
@@ -48,7 +48,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
   bus.validate = (name) => (name.startsWith("custom.") ? null : "undeclared event");
   let clock = 1_000_000;
   const cron = new CronService(store, { list: () => [], now: () => clock, execute: async () => ({ detail: "", events: 0 }) });
-  const pipeline = new Pipeline({
+  const pipeline = new QuestExecutor({
     store,
     life,
     ports: fake.ports,
@@ -147,7 +147,14 @@ describe("script step", () => {
     expect(slow.detail("build")).toBe("timed out after 300s");
     const odd = setup([{ stdout: '{"outcome":"maybe"}' }]);
     await odd.pipeline.run(odd.questId);
-    expect(odd.detail("build")).toContain('unknown outcome "maybe"');
+    expect(odd.detail("build")).toContain('unknown outcome "maybe" (use success, fail, revise, wait or retry)');
+  });
+
+  it("loops on revise with the detail as input", async () => {
+    const t = setup([{ stdout: '{"outcome":"revise","detail":"lint failed"}' }, { stdout: "ok" }]);
+    await t.pipeline.run(t.questId);
+    expect(t.status()).toEqual({ build: "success", after: "success" });
+    expect(t.store.stepState.loopCount(t.questId, "build", "revise")).toBe(1);
   });
 
   it("loops on changes with the detail as input", async () => {

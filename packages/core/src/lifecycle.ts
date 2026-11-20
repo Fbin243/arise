@@ -1,4 +1,5 @@
 import type { StatusHint } from "@arise/sdk";
+import { StepMachine } from "./fsm/apply.js";
 import { parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
 import type { StepFacts } from "./step-facts.js";
@@ -23,7 +24,14 @@ export function titleOf(prompt: string): string {
 }
 
 export class Lifecycle {
-  constructor(private readonly store: Store) {}
+  readonly machine: StepMachine;
+
+  constructor(private readonly store: Store) {
+    this.machine = new StepMachine(store, {
+      timeline: (questId, kind, detail) => this.event(questId, kind, detail),
+      pauseClock: (questId) => this.pauseClock(questId),
+    });
+  }
 
   createQuest(repoId: string, prompt: string, pipeline: string, facts: Record<string, unknown> = {}, parent?: string): string {
     const id = this.store.id();
@@ -136,8 +144,9 @@ export class Lifecycle {
 
   terminate(questId: string, reason: string): void {
     this.store.withTx(() => {
-      for (const s of this.store.steps.list(questId))
-        if (s.status === "running") this.store.steps.set(questId, s.step_id, "halted", reason);
+      for (const [stepId, state] of this.machine.states(questId)) {
+        if (state === "running") this.machine.step(questId, stepId, { type: "cancel", reason });
+      }
       this.touch(questId, { terminated: 1, stage: "failed", activity: "exited" });
       this.event(questId, "terminated", reason);
     });

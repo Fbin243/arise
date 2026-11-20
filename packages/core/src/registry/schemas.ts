@@ -98,6 +98,28 @@ export const RetrySchema = z.object({
   backoffSec: z.array(z.number().positive()).min(1).optional(),
 });
 
+const OnInputSchema = z.object({
+  fail: LoopRuleSchema.optional(),
+  revise: LoopRuleSchema.optional(),
+  changes: LoopRuleSchema.optional(),
+  timeout: LoopRuleSchema.optional(),
+});
+
+export interface StepRules {
+  fail?: LoopRule;
+  revise?: LoopRule;
+  timeout?: LoopRule;
+}
+
+const OnSchema = OnInputSchema.transform((v): StepRules => {
+  const revise = v.revise ?? v.changes;
+  return {
+    ...(v.fail === undefined ? {} : { fail: v.fail }),
+    ...(revise === undefined ? {} : { revise }),
+    ...(v.timeout === undefined ? {} : { timeout: v.timeout }),
+  };
+});
+
 export const StepSchema = z.object({
   id: z.string(),
   kind: z.string().min(1),
@@ -128,7 +150,7 @@ export const StepSchema = z.object({
   retry: RetrySchema.optional(),
   every: z.string().optional(),
   with: z.record(z.unknown()).default({}),
-  on: z.object({ fail: LoopRuleSchema.optional(), changes: LoopRuleSchema.optional(), timeout: LoopRuleSchema.optional() }).default({}),
+  on: OnSchema.default({}),
 });
 
 export const PipelineLimitsSchema = z.object({

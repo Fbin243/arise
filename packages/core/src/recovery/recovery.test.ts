@@ -1,20 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import { QuestOps } from "../engine/context.js";
-import { classifyError } from "./classify.js";
+import { classifyStepError } from "./classify.js";
 import { backoffMs, parsePause } from "./policy.js";
 import { BUILD, hang, setup } from "./test-support.js";
 
 describe("error classification", () => {
   it("separates transient, quota and permanent errors", () => {
-    expect(classifyError("agent worker failed: read ECONNRESET")).toBe("transient");
-    expect(classifyError("HTTP 503 Service Unavailable")).toBe("transient");
-    expect(classifyError("429 Too Many Requests: rate limit")).toBe("transient");
-    expect(classifyError("Overloaded, please retry")).toBe("transient");
-    expect(classifyError("insufficient_quota: You exceeded your current quota (429)")).toBe("quota");
-    expect(classifyError("Your credit balance is too low")).toBe("quota");
-    expect(classifyError("invalid api key")).toBe("quota");
-    expect(classifyError("prompt is too long: maximum context length exceeded")).toBe("permanent");
-    expect(classifyError("read-only agent scout modified the worktree")).toBe("permanent");
+    expect(classifyStepError("agent worker failed: read ECONNRESET").kind).toBe("transient");
+    expect(classifyStepError("HTTP 503 Service Unavailable").kind).toBe("transient");
+    expect(classifyStepError("429 Too Many Requests: rate limit").kind).toBe("transient");
+    expect(classifyStepError("Overloaded, please retry").kind).toBe("transient");
+    expect(classifyStepError("insufficient_quota: You exceeded your current quota (429)").kind).toBe("quota");
+    expect(classifyStepError("Your credit balance is too low").kind).toBe("quota");
+    expect(classifyStepError("invalid api key").kind).toBe("quota");
+    expect(classifyStepError("prompt is too long: maximum context length exceeded").kind).toBe("fatal");
+    expect(classifyStepError("read-only agent scout modified the worktree").kind).toBe("fatal");
   });
 
   it("backs off exponentially with jitter", () => {
@@ -184,6 +184,22 @@ describe("transient errors", () => {
     expect(q.fix_loops).toBe(0);
     expect(t.kinds().filter((k) => k === "retry")).toHaveLength(2);
     expect(t.store.stepState.counter(t.questId, "build", "retry")).toBe(0);
+    const path = t.store.transitions
+      .list(t.questId)
+      .filter((r) => r.stepId === "build")
+      .map((r) => `${r.from}>${r.to}:${r.event}`);
+    expect(path).toEqual([
+      "pending>pending:reset:restart",
+      "pending>ready:ready",
+      "ready>running:start",
+      "running>retry_wait:failure:transient",
+      "retry_wait>ready:timer",
+      "ready>running:start",
+      "running>retry_wait:failure:transient",
+      "retry_wait>ready:timer",
+      "ready>running:start",
+      "running>succeeded:outcome:success",
+    ]);
   });
 
   it("resumes the same session with a short prompt", async () => {
@@ -209,6 +225,7 @@ describe("transient errors", () => {
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
     expect(t.status().build).toBe("fail");
+    expect(t.store.stepState.state(t.questId, "build")).toBe("failed");
     expect(t.store.quests.must(t.questId).needs_human_reason).toContain("gave up after 1 retries");
   });
 
@@ -307,6 +324,12 @@ describe("quota pause", () => {
     expect(t.store.quests.must(t.questId).wait_since).toBeNull();
     expect(t.kinds()).toContain("paused");
     expect(t.kinds()).toContain("resumed");
+    const events = t.store.transitions
+      .list(t.questId)
+      .filter((r) => r.stepId === "build")
+      .map((r) => `${r.from}>${r.to}:${r.event}`);
+    expect(events).toContain("running>paused:failure:quota");
+    expect(events).toContain("paused>ready:resume");
   });
 
   it("resumes immediately when the user retries", async () => {

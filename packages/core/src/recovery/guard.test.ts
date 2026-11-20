@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { type StepOutcome, outcome } from "@arise/sdk";
+import { outcome } from "@arise/sdk";
+import type { StepResult } from "../fsm/types.js";
 import { QuestOps } from "../engine/context.js";
+import { ConfigError } from "../fsm/errors.js";
 import { GuardSet, guardedRun } from "./guard.js";
 import { setup } from "./test-support.js";
 
@@ -39,12 +41,12 @@ async function rig(stepYaml: string) {
   t.runtime.abort = async (id) => {
     aborted.push(id);
   };
-  const guarded = (run: () => Promise<StepOutcome>) => guardedRun({ d: deps, ops, step, guards, tickMs: 5, run });
+  const guarded = (run: () => Promise<StepResult>) => guardedRun({ d: deps, ops, step, guards, tickMs: 5, run });
   return { t, ops, step, guards, aborted, guarded };
 }
 
 const SHELL = "{ id: s, kind: shell, with: { run: x }, timeoutMin: 0.0005 }";
-const never = (): Promise<StepOutcome> => new Promise(() => undefined);
+const never = (): Promise<StepResult> => new Promise(() => undefined);
 
 describe("guardedRun", () => {
   it("passes through the outcome of a step that finishes", async () => {
@@ -52,15 +54,28 @@ describe("guardedRun", () => {
     expect(await guarded(async () => outcome("success", "fine"))).toEqual(outcome("success", "fine"));
   });
 
-  it("maps transient and quota errors to retry and pause outcomes", async () => {
+  it("maps thrown errors to typed step errors", async () => {
     const { guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
-    expect(await guarded(() => Promise.reject(new Error("read ECONNRESET")))).toEqual(outcome("retry", "read ECONNRESET"));
-    expect(await guarded(() => Promise.reject(new Error("insufficient_quota")))).toEqual(outcome("pause", "insufficient_quota"));
+    expect(await guarded(() => Promise.reject(new Error("read ECONNRESET")))).toEqual({
+      kind: "error",
+      error: { kind: "transient", message: "read ECONNRESET" },
+    });
+    expect(await guarded(() => Promise.reject(new Error("insufficient_quota")))).toEqual({
+      kind: "error",
+      error: { kind: "quota", message: "insufficient_quota" },
+    });
+    expect(await guarded(() => Promise.reject(new ConfigError("unknown agent x")))).toEqual({
+      kind: "error",
+      error: { kind: "config", message: "unknown agent x" },
+    });
   });
 
-  it("rethrows permanent errors", async () => {
+  it("types permanent errors as fatal", async () => {
     const { guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
-    await expect(guarded(() => Promise.reject(new Error("bad syntax")))).rejects.toThrow("bad syntax");
+    expect(await guarded(() => Promise.reject(new Error("bad syntax")))).toEqual({
+      kind: "error",
+      error: { kind: "fatal", message: "bad syntax" },
+    });
   });
 
   it("times out a step that runs too long and aborts its sessions", async () => {
@@ -69,8 +84,7 @@ describe("guardedRun", () => {
       ops.runOf(step.id).sessions.add("sess-9");
       return never();
     });
-    expect(out.kind).toBe("timeout");
-    expect(out.detail).toContain("exceeded its");
+    expect(out).toMatchObject({ kind: "timeout", detail: expect.stringContaining("exceeded its") });
     expect(aborted).toEqual(["sess-9"]);
   });
 
@@ -89,8 +103,7 @@ describe("guardedRun", () => {
       ops.runOf(step.id).sessions.add("sess-1");
       return never();
     });
-    expect(out.kind).toBe("timeout");
-    expect(out.detail).toContain("no agent activity");
+    expect(out).toMatchObject({ kind: "timeout", detail: expect.stringContaining("no agent activity") });
     expect(aborted).toEqual(["sess-1"]);
   });
 

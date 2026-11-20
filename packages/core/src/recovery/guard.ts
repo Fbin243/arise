@@ -1,7 +1,8 @@
-import { type StepOutcome, outcome } from "@arise/sdk";
+import { outcome } from "@arise/sdk";
+import type { StepResult } from "../fsm/types.js";
 import type { EngineDeps, QuestOps } from "../engine/context.js";
 import type { Step } from "../registry/schemas.js";
-import { classifyError } from "./classify.js";
+import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";
 
 const ABORT_WAIT_MS = 5000;
@@ -30,10 +31,6 @@ export class GuardSet {
   }
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 function minutes(ms: number): string {
   const m = ms / 60000;
   return m >= 1 ? `${String(Math.round(m * 10) / 10)}m` : `${String(Math.round(ms / 1000))}s`;
@@ -46,12 +43,8 @@ async function abortSessions(d: EngineDeps, ids: string[]): Promise<void> {
   await Promise.race([aborts, new Promise((r) => setTimeout(r, ABORT_WAIT_MS))]);
 }
 
-function classified(e: unknown): StepOutcome | undefined {
-  const text = messageOf(e);
-  const kind = classifyError(text);
-  if (kind === "transient") return outcome("retry", text.slice(0, 500));
-  if (kind === "quota") return outcome("pause", text.slice(0, 500));
-  return undefined;
+function failed(e: unknown): StepResult {
+  return { kind: "error", error: toStepError(e) };
 }
 
 export interface GuardArgs {
@@ -60,10 +53,10 @@ export interface GuardArgs {
   step: Step;
   guards: GuardSet;
   tickMs: number;
-  run: () => Promise<StepOutcome>;
+  run: () => Promise<StepResult>;
 }
 
-export function guardedRun(a: GuardArgs): Promise<StepOutcome> {
+export function guardedRun(a: GuardArgs): Promise<StepResult> {
   const { d, ops, step } = a;
   const started = Date.now();
   const stepRun = ops.begin(step.id);
@@ -85,7 +78,7 @@ export function guardedRun(a: GuardArgs): Promise<StepOutcome> {
     }
     return undefined;
   };
-  return new Promise<StepOutcome>((resolve, reject) => {
+  return new Promise<StepResult>((resolve, reject) => {
     let settled = false;
     const finish = (fn: () => void): void => {
       if (settled) return;
@@ -119,12 +112,7 @@ export function guardedRun(a: GuardArgs): Promise<StepOutcome> {
     });
     a.run().then(
       (out) => finish(() => resolve(out)),
-      (e: unknown) =>
-        finish(() => {
-          const mapped = classified(e);
-          if (mapped === undefined) reject(e);
-          else resolve(mapped);
-        }),
+      (e: unknown) => finish(() => resolve(failed(e))),
     );
   }).finally(() => ops.release(stepRun));
 }

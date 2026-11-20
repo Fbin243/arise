@@ -99,7 +99,9 @@ recovery:
 
 Step fields: `timeoutMin`, `idleMin`, `maxWaitMin`, `remindMin`, `retry: { max, backoffSec }`, `on.timeout`. Bot field: `fallbackModels`.
 
-Engine state is kept in the `step_state` table, one row per step plus a quest row (`@quest`) for the pause (`{ reason: retry|quota|manual, step, detail, until, at }`), the status hint, the rerun flag and reminder marks. A step row holds the retry count (`attempts`), `resume` and `quota` counters, loop counts per outcome, `waiting_since`, the handled event ids and the named agent sessions. None of it appears in the quest facts; the quest detail shows the pause, the per-step `retries`, `resumes` and `loops`.
+Step transitions are explicit (see "Step state machine" in `docs/plan.md`): a transient error moves the step `running` to `retry_wait` and the cooldown tick `retry_wait` to `ready`; a quota error moves it to `paused` and a retry or `resume` moves it back to `ready`; a restart that finds a step `running` records `interrupted` and the continue plan resets it. Every change is a row in `step_transitions` (the API keeps showing the legacy status; the table is the audit log and has no route yet). Errors are typed (`transient`, `quota`, `needs_input`, `config`, `fatal`); `config` and `fatal` fail the step and block the quest with `error: <message>`.
+
+Engine state is kept in the `step_state` table, one row per step plus a quest row (`@quest`) for the pause (`{ reason: retry|quota|manual, step, detail, until, at }`), the status hint, the rerun flag and reminder marks. A step row holds its `state`, the retry count (`attempts`), `resume` and `quota` counters, loop counts per outcome, `waiting_since`, the handled event ids and the named agent sessions. None of it appears in the quest facts; the quest detail shows the pause, the per-step `retries`, `resumes` and `loops`.
 
 ## Manual pause
 

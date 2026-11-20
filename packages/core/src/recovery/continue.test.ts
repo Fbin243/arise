@@ -25,7 +25,7 @@ describe("planContinue", () => {
   it("resets a running writer step and resumes its session with a prompt", async () => {
     const { t, plan } = await rig();
     t.store.quests.patch(t.questId, { session_id: "sess-1" });
-    t.store.steps.set(t.questId, "build", "running");
+    t.seed("build", "running");
     const result = plan();
     expect(t.status().build).toBe("pending");
     expect([...result.force]).toEqual(["build"]);
@@ -35,15 +35,15 @@ describe("planContinue", () => {
   it("carries the failure detail into the resume prompt", async () => {
     const { t, plan } = await rig();
     t.store.quests.patch(t.questId, { session_id: "sess-1" });
-    t.store.steps.set(t.questId, "build", "fail", "tests red");
+    t.seed("build", "failed", "tests red");
     expect(plan().inputs.get("build")?.prompt).toContain("stopped: tests red.");
   });
 
   it("does not hand a prompt to a step without a session or a writer bot", async () => {
     const { t, plan } = await rig();
     t.store.quests.patch(t.questId, { session_id: null });
-    t.store.steps.set(t.questId, "build", "fail", "x");
-    t.store.steps.set(t.questId, "check", "timeout", "y");
+    t.seed("build", "failed", "x");
+    t.seed("check", "failed", "y");
     const result = plan();
     expect([...result.force].sort()).toEqual(["build", "check"]);
     expect(result.inputs.size).toBe(0);
@@ -51,7 +51,7 @@ describe("planContinue", () => {
 
   it("only resets halted steps when asked to", async () => {
     const { t, plan } = await rig();
-    t.store.steps.set(t.questId, "check", "halted", "stopped");
+    t.seed("check", "needs_human", "stopped");
     expect(plan().force.size).toBe(0);
     expect(t.status().check).toBe("halted");
     expect([...plan({ halted: true }).force]).toEqual(["check"]);

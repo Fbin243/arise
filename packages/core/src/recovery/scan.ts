@@ -1,5 +1,5 @@
 import type { AriseConfig } from "../config.js";
-import type { Pipeline } from "../pipeline.js";
+import type { QuestExecutor } from "../quest-executor.js";
 import type { PipelineDef } from "../registry/schemas.js";
 import { QUEST_SCOPE, type QuestRow, type QuestStepRow, type Store } from "../store/index.js";
 import { parsePause, stepTimeouts } from "./policy.js";
@@ -22,7 +22,7 @@ export interface ScanResult {
 export interface ScanArgs {
   store: Store;
   config: AriseConfig;
-  pipeline: Pipeline;
+  pipeline: QuestExecutor;
   repoId?: string;
   now?: number;
   dry?: boolean;
@@ -31,7 +31,7 @@ export interface ScanArgs {
 interface Scope {
   store: Store;
   config: AriseConfig;
-  pipeline: Pipeline;
+  pipeline: QuestExecutor;
   now: number;
   dry: boolean;
   out: ScanResult;
