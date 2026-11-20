@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
-import { DEFAULT_TIMEOUT_SEC, SCRIPT_KINDS, type ScriptKind, runScript } from "@arise/core";
+import { DEFAULT_TIMEOUT_SEC, runScript } from "@arise/core";
+import { SCRIPT_KINDS, type ScriptKind } from "@arise/sdk/protocol";
 import { join } from "node:path";
 import type { Engine } from "./engine.js";
 import { HttpError } from "./registry-store.js";

@@ -1,4 +1,4 @@
-import type { TranscriptEntry, TranscriptPort, TranscriptSession } from "@arise/core";
+import type { TranscriptEntry, TranscriptPort, TranscriptSession } from "@arise/sdk/ports";
 import { inputSummary, shorten } from "./activity-map.js";
 
 export const TRANSCRIPT_CAP = 20_000;

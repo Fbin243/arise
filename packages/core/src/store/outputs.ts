@@ -29,14 +29,18 @@ export class OutputsRepo {
     return recordFromText(row?.json);
   }
 
-  set(questId: string, stepId: string, attempt: number, field: string, value: unknown): void {
-    const json = JSON.stringify({ ...this.at(questId, stepId, attempt), [field]: value ?? null });
+  set(questId: string, stepId: string, entry: { attempt: number; field: string; value: unknown }): void {
+    const json = JSON.stringify({ ...this.at(questId, stepId, entry.attempt), [entry.field]: entry.value ?? null });
     this.db.run(
       this.db.qb
         .insertInto("step_outputs")
-        .values({ quest_id: questId, step_id: stepId, attempt, json })
+        .values({ quest_id: questId, step_id: stepId, attempt: entry.attempt, json })
         .onConflict((oc) => oc.columns(["quest_id", "step_id", "attempt"]).doUpdateSet({ json })),
     );
+  }
+
+  setAll(questId: string, stepId: string, attempt: number, values: Record<string, unknown>): void {
+    for (const [field, value] of Object.entries(values)) this.set(questId, stepId, { attempt, field, value });
   }
 
   unset(questId: string, stepId: string, field: string): void {

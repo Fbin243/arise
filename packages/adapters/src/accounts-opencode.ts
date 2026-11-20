@@ -1,4 +1,4 @@
-import type { AccountsPort, LoginMethod, ModelEntry, ProviderEntry } from "@arise/core";
+import type { ProviderAuthPort as AccountsPort, LoginMethod, ModelEntry, ProviderEntry } from "@arise/sdk/ports";
 import { connectService, type Host } from "./opencode-client.js";
 
 function methodsOf(methods: readonly { type: string; id?: string; label?: string }[]): LoginMethod[] {

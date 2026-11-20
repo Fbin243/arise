@@ -1,7 +1,0 @@
-id: implementer
-name: Igris
-role: implementer
-model: anthropic/claude-sonnet-5-5
-access: worktree-write
-description: Implements the plan in the quest worktree and fixes verify, review and conflict feedback.
-aliases: [igris]

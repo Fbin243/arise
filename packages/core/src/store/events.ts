@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BusEvent } from "@arise/sdk";
+import type { BusEvent } from "@arise/sdk/plugin";
 import { type Selectable, sql } from "kysely";
 import type { Db } from "./db.js";
 import { recordFromText } from "./json.js";

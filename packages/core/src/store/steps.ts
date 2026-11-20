@@ -11,6 +11,13 @@ export class StepsRepo {
     return this.db.all(this.db.qb.selectFrom("quest_steps").selectAll().where("quest_id", "=", questId).orderBy(sql`rowid`));
   }
 
+  attempts(questId: string, stepId: string): number {
+    const row = this.db.get(
+      this.db.qb.selectFrom("quest_steps").select("attempts").where("quest_id", "=", questId).where("step_id", "=", stepId),
+    );
+    return row?.attempts ?? 0;
+  }
+
   waitingQuestIds(): string[] {
     return this.db
       .all(this.db.qb.selectFrom("quest_steps").select("quest_id").distinct().where("status", "=", "wait"))

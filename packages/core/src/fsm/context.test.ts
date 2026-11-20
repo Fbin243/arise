@@ -7,7 +7,7 @@ import { Store } from "../store/index.js";
 import { transitionCtx } from "./context.js";
 
 function step(over: Record<string, unknown> = {}): Step {
-  return StepSchema.parse({ id: "build", kind: "shell", ...over });
+  return StepSchema.parse({ id: "build", uses: "script", ...over });
 }
 
 function quest(store: Store): string {

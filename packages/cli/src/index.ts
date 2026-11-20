@@ -1,3 +1,32 @@
-export * from "./client.js";
-export * from "./version.js";
-export * from "./watch-format.js";
+export {
+  AriseClient,
+  LANE_LABEL,
+  formatCron,
+  formatCronRun,
+  formatDoctor,
+  formatIntegration,
+  formatQuestLine,
+  formatStep,
+  formatWorktree,
+  type ClientOptions,
+  type CronRunView,
+  type CronView,
+  type DoctorReport,
+  type FetchFn,
+  type IntegrationView,
+  type ModelsView,
+  type OauthView,
+  type ProviderView,
+  type QuestView,
+  type ScriptTestBody,
+  type ScriptTestResult,
+  type StepView,
+  type WatchAddBody,
+  type WatchRunView,
+  type WatchView,
+  type WatcherDefView,
+  type WorktreeSwitchResult,
+  type WorktreeView,
+} from "./client.js";
+export { cliVersion, parseVersion } from "./version.js";
+export { formatWatch, formatWatchRun, formatWatcherDef } from "./watch-format.js";

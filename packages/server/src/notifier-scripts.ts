@@ -1,4 +1,5 @@
-import { type Entry, type NotifierPort, type NotifyEvent, type Notifier, runScript, scriptDirs } from "@arise/core";
+import { type Entry, type Notifier, runScript, scriptDirs } from "@arise/core";
+import type { NotifierPort, NotifyEvent } from "@arise/sdk/ports";
 import type { Engine } from "./engine.js";
 
 export interface NotifierEntry {
@@ -8,9 +9,9 @@ export interface NotifierEntry {
 }
 
 export function notifierEntries(engine: Engine): NotifierEntry[] {
-  const out: NotifierEntry[] = [...engine.baseRegistries.notifiers.values()].map((entry) => ({ entry, repoId: null, repoName: null }));
+  const out: NotifierEntry[] = [...engine.baseRegistries.channels.values()].map((entry) => ({ entry, repoId: null, repoName: null }));
   for (const rt of engine.repos.values()) {
-    for (const entry of rt.pipeline.registries.notifiers.values()) {
+    for (const entry of rt.pipeline.registries.channels.values()) {
       if (entry.source === "project") out.push({ entry, repoId: rt.id, repoName: rt.name });
     }
   }
@@ -77,6 +78,7 @@ export function createScriptNotifier(engine: () => Engine | undefined): Notifier
       const targets = notifierEntries(eng).filter(
         (n) =>
           n.entry.enabled &&
+          (e.deliver === undefined || e.deliver.includes(n.entry.id)) &&
           (n.repoId === null || n.repoId === repoId) &&
           (n.entry.value.events.length === 0 || n.entry.value.events.includes(e.kind)),
       );

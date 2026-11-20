@@ -1,4 +1,12 @@
 {
   "basenames": ["index.ts"],
-  "files": ["packages/core/src/store/schema.ts", "packages/sdk/src/accounts.ts", "packages/sdk/src/host.ts"]
+  "files": [
+    "packages/core/src/store/schema.ts",
+    "packages/sdk/src/client.ts",
+    "packages/sdk/src/plugin.ts",
+    "packages/sdk/src/port-types.ts",
+    "packages/sdk/src/ports.ts",
+    "packages/sdk/src/protocol.ts",
+    "packages/sdk/src/provider-auth.ts"
+  ]
 }

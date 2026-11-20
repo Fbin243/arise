@@ -26,16 +26,32 @@ export interface WatchDef {
   background: CronJob["instances"];
 }
 
+function textOf(v: Record<string, unknown>, key: string): string | undefined {
+  const value = v[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function stringsOf(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+function envOf(v: unknown): Record<string, string> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (typeof x === "string" ? [[k, x]] : [])));
+}
+
 export function watchDef(job: CronJob): WatchDef | undefined {
-  if (job.action.kind !== "script") return undefined;
-  const { run, args, env, timeoutSec } = job.action;
+  if (job.then.uses !== "script") return undefined;
+  const options = job.then.with;
+  const run = textOf(options, "run");
+  if (run === undefined) return undefined;
   return {
     id: job.id,
     description: job.description,
     run,
-    args,
-    env,
-    timeoutSec,
+    args: stringsOf(options["args"]),
+    env: envOf(options["env"]),
+    timeoutSec: typeof options["timeoutSec"] === "number" ? options["timeoutSec"] : 300,
     params: job.params,
     deliver: job.deliver,
     every: cadenceOf(job),

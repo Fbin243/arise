@@ -7,6 +7,7 @@ export const AgentOverrideSchema = z.object({
   model: z.string().optional(),
   description: z.string().optional(),
   access: z.enum(["read-only", "worktree-write"]).optional(),
+  permissions: z.object({ workspace: z.enum(["read", "write"]) }).optional(),
   system: z.string().optional(),
   enabled: z.boolean().optional(),
 });
@@ -14,6 +15,7 @@ export const AgentOverrideSchema = z.object({
 export type AgentOverride = z.infer<typeof AgentOverrideSchema>;
 
 export const ConfigSchema = z.object({
+  guardrails: z.array(z.string()).default([]),
   pipeline: z.string().optional(),
   agents: z.record(AgentOverrideSchema).default({}),
   workspace: z.object({ baseBranch: z.string().default("main") }).default({}),

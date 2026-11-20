@@ -3,7 +3,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
-import { type AgentRunArgs, hmacSha256, makeFakePorts, warnRegistries } from "@arise/core";
+import { makeFakePorts, warnRegistries } from "@arise/core";
+import type { AgentRunArgs } from "@arise/sdk/ports";
+import { hmacSha256 } from "@arise/sdk/protocol";
 import { deliver } from "./deliver.js";
 import { Engine } from "./engine.js";
 import { findCron } from "./cron-jobs.js";
@@ -115,6 +117,50 @@ describe("cron script jobs", () => {
   it("rejects unknown deliver targets in validation", () => {
     const { engine } = setup({ "cron/x.yaml": "action: { kind: script, run: a.sh }\ndeliver: [nowhere]\n" });
     expect(engine.baseProblems.join("\n")).toContain('unknown deliver target "nowhere"');
+  });
+
+  it("runs a manifest then action with cron scriptInput and keeps params plus typed output", async () => {
+    const { engine, home } = setup({
+      "actions/demo.score.yaml": [
+        "id: demo.score",
+        "options:",
+        "  type: object",
+        "  additionalProperties: false",
+        "  required: [n, label]",
+        "  properties:",
+        "    n: { type: number }",
+        "    label: { type: string }",
+        "outputs:",
+        "  type: object",
+        "  properties:",
+        "    score: { type: number }",
+        "run: score.ts",
+      ].join("\n"),
+      "scripts/score.ts": `${BUN}await Bun.write("ran.score.json", JSON.stringify(req));\nconsole.log(JSON.stringify({ outcome: "success", detail: "n=" + req.params.n, outputs: { score: req.params.n } }));\n`,
+      "cron/score.yaml": "then: { uses: demo.score, with: { n: 3, label: '{{job}}' } }\ndeliver: []\n",
+    });
+    const run = await runJob(engine, "score");
+    expect(run).toMatchObject({ status: "success", detail: "n=3" });
+    const req = JSON.parse(readFileSync(join(home, "ran.score.json"), "utf8"));
+    expect(req.params).toEqual({ n: 3, label: "score" });
+    expect(req.job).toBeUndefined();
+    expect(req.state).toBeUndefined();
+  });
+
+  it("fails a manifest then action before the script runs when options do not parse", async () => {
+    const { engine, home } = setup({
+      "actions/demo.score.yaml": [
+        "id: demo.score",
+        "options: { type: object, additionalProperties: false, required: [n], properties: { n: { type: number } } }",
+        "outputs: { type: object }",
+        "run: score.ts",
+      ].join("\n"),
+      "scripts/score.ts": `${BUN}await Bun.write("ran.bad.json", "ran");\nconsole.log(JSON.stringify({ outcome: "success" }));\n`,
+      "cron/bad.yaml": "then: { uses: demo.score, with: { n: nope } }\ndeliver: []\n",
+    });
+    const run = await runJob(engine, "bad");
+    expect(run.status).toBe("fail");
+    expect(existsSync(join(home, "ran.bad.json"))).toBe(false);
   });
 });
 

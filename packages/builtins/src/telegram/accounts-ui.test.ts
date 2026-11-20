@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { AccountsHost } from "@arise/sdk";
+import type { ProviderAuthPort } from "@arise/sdk";
 import { createAccountsUi } from "./accounts-ui.js";
 import { parseTelegramCommand } from "./commands.js";
 
-function fakeAccounts(calls: string[]): AccountsHost {
+function fakeAccounts(calls: string[]): ProviderAuthPort {
   return {
     models: () =>
       Promise.resolve([

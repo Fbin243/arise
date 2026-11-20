@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { builtinIntegrations } from "@arise/builtins";
-import { type ChangedFile, type FakeOptions, makeFakePorts } from "@arise/core";
+import { builtinModules } from "@arise/builtins";
+import { type FakeOptions, makeFakePorts } from "@arise/core";
+import type { ChangedFile } from "@arise/sdk/ports";
 import { Engine, IntegrationHost } from "@arise/server";
 import type { GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
 
@@ -70,7 +71,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   writeFileSync(join(repo, ".arise", "config.yaml"), opts.config ?? DIRECT);
   const gh = createFakeGithub(opts.prFiles);
   const integrations = new IntegrationHost({
-    builtins: builtinIntegrations(() => gh.client).filter((b) => b.def.id !== "telegram"),
+    builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),
     env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
   });
   const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });

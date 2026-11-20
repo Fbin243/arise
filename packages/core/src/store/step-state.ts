@@ -4,8 +4,6 @@ import { numberOr, recordFromText, recordOf } from "./json.js";
 import { QUEST_SCOPE } from "./reserved-keys.js";
 import type { StepStateName, StepStateTable } from "./schema.js";
 
-export { QUEST_SCOPE };
-
 export type CounterKind = "retry" | "resume" | "quota";
 
 export interface StepStateRow {
@@ -133,7 +131,7 @@ export class StepStateRepo {
   }
 
   handled(questId: string, stepId: string): string[] {
-    const value = this.data(questId, stepId).handled;
+    const value = this.data(questId, stepId)["handled"];
     return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
   }
 
@@ -142,11 +140,11 @@ export class StepStateRepo {
   }
 
   loopCount(questId: string, stepId: string, outcome: string): number {
-    return numberOr(recordOf(this.data(questId, stepId).loops)[outcome], 0);
+    return numberOr(recordOf(this.data(questId, stepId)["loops"])[outcome], 0);
   }
 
   loopCounts(questId: string, stepId: string): Record<string, number> {
-    return Object.fromEntries(Object.entries(recordOf(this.data(questId, stepId).loops)).map(([k, v]) => [k, numberOr(v, 0)]));
+    return Object.fromEntries(Object.entries(recordOf(this.data(questId, stepId)["loops"])).map(([k, v]) => [k, numberOr(v, 0)]));
   }
 
   bumpLoop(questId: string, stepId: string, outcome: string): number {
@@ -176,11 +174,11 @@ export class StepStateRepo {
   }
 
   pause(questId: string): unknown {
-    return this.data(questId, QUEST_SCOPE).pause;
+    return this.data(questId, QUEST_SCOPE)["pause"];
   }
 
   setPause(questId: string, pause: object): void {
-    const until = recordOf(pause).until;
+    const until = recordOf(pause)["until"];
     this.patchData(questId, QUEST_SCOPE, (d) => ({ ...d, pause }), { paused_until: typeof until === "number" ? until : null });
   }
 
@@ -198,11 +196,11 @@ export class StepStateRepo {
         .where(sql`json_extract(data_json, '$.pause')`, "is not", null)
         .orderBy("quest_id"),
     );
-    return rows.map((r) => ({ questId: r.quest_id, pause: recordFromText(r.data_json).pause }));
+    return rows.map((r) => ({ questId: r.quest_id, pause: recordFromText(r.data_json)["pause"] }));
   }
 
   hint(questId: string): unknown {
-    return this.data(questId, QUEST_SCOPE).hint;
+    return this.data(questId, QUEST_SCOPE)["hint"];
   }
 
   setHint(questId: string, hint: object | null): void {
@@ -211,7 +209,7 @@ export class StepStateRepo {
   }
 
   rerun(questId: string): boolean {
-    return this.data(questId, QUEST_SCOPE).rerun === true;
+    return this.data(questId, QUEST_SCOPE)["rerun"] === true;
   }
 
   setRerun(questId: string, on: boolean): void {
@@ -220,10 +218,10 @@ export class StepStateRepo {
   }
 
   mark(questId: string, stepId: string, name: string): unknown {
-    return recordOf(this.data(questId, stepId).marks)[name];
+    return recordOf(this.data(questId, stepId)["marks"])[name];
   }
 
   setMark(questId: string, stepId: string, name: string, value: unknown): void {
-    this.patchData(questId, stepId, (d) => ({ ...d, marks: { ...recordOf(d.marks), [name]: value } }));
+    this.patchData(questId, stepId, (d) => ({ ...d, marks: { ...recordOf(d["marks"]), [name]: value } }));
   }
 }

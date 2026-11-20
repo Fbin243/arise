@@ -1,19 +1,23 @@
-import { type SignalResult, type StepInput, type StepSignal, outcome } from "@arise/sdk";
+import { type PipelineStart, type SignalResult, type StepInput, type StepSignal, outcome } from "@arise/sdk/plugin";
+import { ActionRegistry } from "./actions/registry.js";
 import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
-import { type EngineDeps, type PollRegistry, QuestOps } from "./engine/context.js";
+import type { EngineDeps, PollRegistry } from "./engine/deps.js";
 import { ancestorsOf, dependentsOf } from "./engine/graph.js";
-import { KindRegistry } from "./engine/kind-registry.js";
+import { bail, block } from "./engine/human.js";
+import { parallelSafe, runAction, signalAction } from "./engine/run-action.js";
 import { type Inputs, type Settling, decide, settle } from "./engine/settle.js";
+import { StepRuns } from "./engine/step-runs.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
 import { haltsExecution, isSettled, allSettled } from "./fsm/quest.js";
 import type { StepResult, StepState } from "./fsm/types.js";
-import { type ContinueOpts, planContinue } from "./recovery/continue.js";
+import { type ContinueOpts, type ContinuePlan, planContinue } from "./recovery/continue.js";
 import { GuardSet, guardedRun } from "./recovery/guard.js";
 import { parsePause } from "./recovery/policy.js";
 import { toStepError } from "./recovery/classify.js";
 import type { Lifecycle } from "./lifecycle.js";
-import type { Ports } from "@arise/sdk";
+import type { Ports } from "@arise/sdk/ports";
+import { ChannelRegistry } from "./engine/channels.js";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas.js";
 import { loadRegistries } from "./registry/validate.js";
@@ -27,7 +31,7 @@ export interface QuestExecutorDeps {
   config: AriseConfig;
   stopFileExists: () => boolean;
   registries?: Registries;
-  kinds?: KindRegistry;
+  actions?: ActionRegistry;
   bus?: EventBus;
   polls?: PollRegistry;
   env?: (name: string) => string | undefined;
@@ -35,6 +39,9 @@ export interface QuestExecutorDeps {
   random?: () => number;
   watchdogTickMs?: number;
   useRepo?: (path: string) => Promise<string>;
+  startPipeline?: (request: PipelineStart) => Promise<string>;
+  triggerCron?: (id: string) => void;
+  channelSet?: ChannelRegistry;
 }
 
 const NO_POLLS: PollRegistry = { ensure: () => undefined, drop: () => undefined };
@@ -54,30 +61,32 @@ export class QuestExecutor {
 
   constructor(deps: QuestExecutorDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, kinds, bus, polls, env, home, random, watchdogTickMs, ...rest } = deps;
+    const { registries: _, actions, bus, polls, env, home, random, watchdogTickMs, channelSet, ...rest } = deps;
     this.tickMs = watchdogTickMs ?? 2000;
     this.d = {
       ...rest,
       ...r,
-      kinds: kinds ?? new KindRegistry(),
+      actions: actions ?? new ActionRegistry(),
+      runs: new StepRuns(),
       bus: bus ?? new EventBus(deps.store),
       polls: polls ?? NO_POLLS,
       env: env ?? ((name) => process.env[name]),
       home: home ?? null,
       random: random ?? Math.random,
+      channelSet: channelSet ?? new ChannelRegistry(deps.ports.notifier),
     };
   }
 
-  reload(config: AriseConfig, registries: Registries, kinds?: KindRegistry): void {
-    this.d = { ...this.d, ...registries, config, ...(kinds === undefined ? {} : { kinds }) };
+  reload(config: AriseConfig, registries: Registries, actions?: ActionRegistry): void {
+    this.d = { ...this.d, ...registries, config, ...(actions === undefined ? {} : { actions }) };
   }
 
   get engineDeps(): EngineDeps {
     return this.d;
   }
 
-  get kinds(): KindRegistry {
-    return this.d.kinds;
+  get actions(): ActionRegistry {
+    return this.d.actions;
   }
 
   definition(questId: string): PipelineDef {
@@ -88,8 +97,8 @@ export class QuestExecutor {
   }
 
   get registries(): Registries {
-    const { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers } = this.d;
-    return { bots, skills, tools, mcps, pipelines, cron, webhooks, notifiers };
+    const { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels } = this.d;
+    return { agents, skills, tools, mcps, pipelines, cron, webhooks, notifiers, channels };
   }
 
   private states(questId: string): Map<string, StepState> {
@@ -109,7 +118,6 @@ export class QuestExecutor {
 
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {
     const { store, life, ports, config } = this.d;
-    const ops = new QuestOps(this.d, questId);
     try {
       const q = store.quests.must(questId);
       const def = this.definition(questId);
@@ -124,14 +132,13 @@ export class QuestExecutor {
           questId,
           def.steps.map((s) => s.id),
         );
-        await this.loop(ops, def, new Map());
+        await this.loop(questId, def, emptyPlan());
         return;
       }
-      const plan = planContinue(this.d, ops, def, opts);
-      await this.loop(ops, def, plan.inputs, plan.force, plan.resumed);
-      if (!this.stopped(ops) && this.waitingSteps(questId, def).length > 0) await this.advance(questId);
+      await this.loop(questId, def, planContinue(this.d, questId, def, opts));
+      if (!this.stopped(questId) && this.waitingSteps(questId, def).length > 0) await this.advance(questId);
     } catch (e) {
-      await ops.block(`error: ${messageOf(e)}`);
+      await block(this.d, questId, `error: ${messageOf(e)}`);
     }
   }
 
@@ -145,7 +152,6 @@ export class QuestExecutor {
 
   async resume(questId: string, text: string): Promise<void> {
     const { life } = this.d;
-    const ops = new QuestOps(this.d, questId);
     try {
       life.resolveHuman(questId);
       life.event(questId, "user_guidance", text);
@@ -154,9 +160,9 @@ export class QuestExecutor {
       if (!start) throw new ConfigError(`pipeline ${def.id} has no resume step`);
       this.assumeAncestors(questId, def, start.id);
       this.reset(questId, dependentsOf(def, start.id), "guidance");
-      await this.loop(ops, def, new Map([[start.id, { prompt: `User guidance: ${text}` }]]));
+      await this.loop(questId, def, { ...emptyPlan(), inputs: new Map([[start.id, { prompt: `User guidance: ${text}` }]]) });
     } catch (e) {
-      await ops.block(`error: ${messageOf(e)}`);
+      await block(this.d, questId, `error: ${messageOf(e)}`);
     }
   }
 
@@ -180,7 +186,6 @@ export class QuestExecutor {
     const { store } = this.d;
     const q = store.quests.get(questId);
     if (!q || q.completed || q.terminated || q.needs_human || store.stepState.pause(questId) !== undefined) return;
-    const ops = new QuestOps(this.d, questId);
     try {
       const def = this.definition(questId);
       const waiting = this.waitingSteps(questId, def);
@@ -189,12 +194,12 @@ export class QuestExecutor {
       for (const step of waiting) {
         const result = this.waitExpired(questId, step)
           ? outcome("timeout", `waited longer than ${String(step.maxWaitMin)} min`)
-          : await this.exec(ops, def, step, undefined, false);
-        if (!(await settle({ d: this.d, ops, def, step, inputs }, result))) return;
+          : await this.exec(questId, def, { step, input: undefined, entering: false });
+        if (!(await settle({ d: this.d, questId, def, step, inputs }, result))) return;
       }
-      await this.loop(ops, def, inputs);
+      await this.loop(questId, def, { ...emptyPlan(), inputs });
     } catch (e) {
-      await ops.block(`error: ${messageOf(e)}`);
+      await block(this.d, questId, `error: ${messageOf(e)}`);
     }
   }
 
@@ -205,15 +210,16 @@ export class QuestExecutor {
     return Date.now() - since >= step.maxWaitMin * 60_000;
   }
 
-  private async exec(ops: QuestOps, def: PipelineDef, step: Step, input: StepInput | undefined, entering: boolean): Promise<StepResult> {
+  private async exec(questId: string, def: PipelineDef, call: StepCall): Promise<StepResult> {
+    const { step, input, entering } = call;
     try {
       return await guardedRun({
         d: this.d,
-        ops,
+        questId,
         step,
         guards: this.guards,
         tickMs: this.tickMs,
-        run: () => this.d.kinds.step(step.kind).run({ ops, step, def, input, entering }),
+        run: () => runAction({ d: this.d, questId, step, def, input, entering }),
       });
     } catch (e) {
       return { kind: "error", error: toStepError(e) };
@@ -222,7 +228,7 @@ export class QuestExecutor {
 
   private waitingSteps(questId: string, def: PipelineDef): Step[] {
     const states = this.states(questId);
-    return def.steps.filter((s) => s.kind !== "approval" && states.get(s.id) === "waiting");
+    return def.steps.filter((s) => s.uses !== "approval" && states.get(s.id) === "waiting");
   }
 
   hasWaiting(questId: string): boolean {
@@ -231,102 +237,99 @@ export class QuestExecutor {
 
   async signal(questId: string, signal: StepSignal): Promise<SignalOutcome> {
     const def = this.definition(questId);
-    const ops = new QuestOps(this.d, questId);
     const states = this.states(questId);
     let error: string | undefined;
     for (const step of def.steps) {
       const state = states.get(step.id);
       if (state !== "needs_human" && state !== "waiting") continue;
-      const kind = this.d.kinds.step(step.kind);
-      if (kind.signal === undefined) continue;
-      const res = await kind.signal({ ops, step, def, input: undefined, entering: false }, signal);
+      const res = await signalAction({ d: this.d, questId, step, def }, signal);
+      if (res === undefined) continue;
       if (!res.handled) {
         error = res.error ?? error;
         continue;
       }
-      return this.applySignal(ops, def, step, res);
+      return this.applySignal(questId, def, step, res);
     }
     return { ok: false, error: error ?? "nothing is waiting for that", rerun: false };
   }
 
-  private async applySignal(ops: QuestOps, def: PipelineDef, step: Step, res: SignalResult): Promise<SignalOutcome> {
+  private async applySignal(questId: string, def: PipelineDef, step: Step, res: SignalResult): Promise<SignalOutcome> {
     const { store, life } = this.d;
     const { machine } = life;
-    if (store.quests.must(ops.questId).needs_human) life.resolveHuman(ops.questId);
+    if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
     if (res.rerun) {
-      machine.step(ops.questId, step.id, { type: "decided", verdict: "rerun", detail: res.detail ?? "" });
+      machine.step(questId, step.id, { type: "decided", verdict: "rerun", detail: res.detail ?? "" });
       return { ok: true, rerun: true };
     }
     const inputs: Inputs = new Map();
-    const scope: Settling = { d: this.d, ops, def, step, inputs };
+    const scope: Settling = { d: this.d, questId, def, step, inputs };
     if (res.status === "revise") {
-      if (await decide(scope, "revise", res.detail ?? "")) await this.loop(ops, def, inputs);
+      if (await decide(scope, "revise", res.detail ?? "")) await this.loop(questId, def, { ...emptyPlan(), inputs });
+      return { ok: true, rerun: false };
+    }
+    if (res.status === "fail") {
+      await decide(scope, "fail", res.detail ?? "rejected");
       return { ok: true, rerun: false };
     }
     if (res.status === "success") {
       await decide(scope, "success", res.detail ?? "approved");
-      if (res.event !== undefined) life.event(ops.questId, res.event.kind, res.event.detail);
-      await this.loop(ops, def, new Map());
+      if (res.event !== undefined) life.event(questId, res.event.kind, res.event.detail);
+      await this.loop(questId, def, emptyPlan());
     }
     return { ok: true, rerun: false };
   }
 
-  private stopped(ops: QuestOps): boolean {
-    const q = ops.quest();
+  private stopped(questId: string): boolean {
+    const q = this.d.store.quests.must(questId);
     return haltsExecution({
       steps: [],
       completed: Boolean(q.completed),
       terminated: Boolean(q.terminated),
       needsHuman: Boolean(q.needs_human),
-      pause: parsePause(this.d.store.stepState.pause(ops.questId))?.reason,
+      pause: parsePause(this.d.store.stepState.pause(questId))?.reason,
     });
   }
 
-  private ready(ops: QuestOps, def: PipelineDef): Step[] {
-    const states = this.states(ops.questId);
+  private ready(questId: string, def: PipelineDef): Step[] {
+    const states = this.states(questId);
     const state = (id: string): StepState => states.get(id) ?? "pending";
     const ready = def.steps.filter(
       (s) => state(s.id) === "ready" || (state(s.id) === "pending" && s.needs.every((n) => isSettled(state(n)))),
     );
-    const safe = ready.filter((s) => this.d.kinds.step(s.kind).parallelSafe(s, ops));
+    const safe = ready.filter((s) => parallelSafe(this.d, s));
     if (safe.length > 1) return safe;
     return ready.slice(0, 1);
   }
 
-  private async loop(
-    ops: QuestOps,
-    def: PipelineDef,
-    inputs: Inputs,
-    force: Set<string> = new Set(),
-    resumed: Set<string> = new Set(),
-  ): Promise<void> {
+  private async loop(questId: string, def: PipelineDef, plan: ContinuePlan): Promise<void> {
     const { machine } = this.d.life;
+    const { inputs, force, resumed } = plan;
     for (let first = true; ; first = false) {
-      if (this.stopped(ops)) return;
-      if (!first && (await ops.bail())) return;
-      const batch = this.ready(ops, def);
+      if (this.stopped(questId)) return;
+      if (!first && (await bail(this.d, questId))) return;
+      const batch = this.ready(questId, def);
       const lead = batch[0];
       if (!lead) {
-        this.finishIfDone(ops, def);
+        this.finishIfDone(questId, def);
         return;
       }
-      const skipped = this.untriggered(ops.questId, def, batch, inputs, force);
+      const skipped = this.untriggered(questId, def, batch, plan);
       if (skipped.length > 0) {
-        for (const step of skipped) machine.step(ops.questId, step.id, { type: "skip", reason: "nothing to redo" });
+        for (const step of skipped) machine.step(questId, step.id, { type: "skip", reason: "nothing to redo" });
         continue;
       }
-      this.d.life.setStage(ops.questId, lead.stage ?? lead.id);
-      this.begin(ops.questId, batch);
+      this.d.life.setStage(questId, lead.stage ?? lead.id);
+      this.begin(questId, batch);
       const outs = await Promise.all(
         batch.map((step) => {
           const input = inputs.get(step.id);
           inputs.delete(step.id);
           force.delete(step.id);
           const entering = !resumed.delete(step.id);
-          return this.exec(ops, def, step, input, entering);
+          return this.exec(questId, def, { step, input, entering });
         }),
       );
-      if (!(await this.settleBatch(ops, def, batch, outs, inputs))) return;
+      if (!(await this.settleBatch(questId, def, { batch, outs }, inputs))) return;
     }
   }
 
@@ -338,25 +341,40 @@ export class QuestExecutor {
     }
   }
 
-  private async settleBatch(ops: QuestOps, def: PipelineDef, batch: Step[], outs: StepResult[], inputs: Inputs): Promise<boolean> {
+  private async settleBatch(
+    questId: string,
+    def: PipelineDef,
+    done: { batch: Step[]; outs: StepResult[] },
+    inputs: Inputs,
+  ): Promise<boolean> {
     let go = true;
-    for (const [i, step] of batch.entries()) {
-      const result = required(outs[i], "outcome");
-      if (go) go = await settle({ d: this.d, ops, def, step, inputs }, result);
-      else this.reset(ops.questId, [step.id], "rewind");
+    for (const [i, step] of done.batch.entries()) {
+      const result = required(done.outs[i], "outcome");
+      if (go) go = await settle({ d: this.d, questId, def, step, inputs }, result);
+      else this.reset(questId, [step.id], "rewind");
     }
     return go;
   }
 
-  private untriggered(questId: string, def: PipelineDef, batch: Step[], inputs: Inputs, force: Set<string>): Step[] {
+  private untriggered(questId: string, def: PipelineDef, batch: Step[], plan: ContinuePlan): Step[] {
     const states = this.states(questId);
     const byId = new Map(def.steps.map((x) => [x.id, x]));
-    const ran = (id: string): boolean => byId.get(id)?.with.onlyOnLoop === true && states.get(id) === "succeeded";
-    return batch.filter((x) => x.with.onlyOnLoop === true && !inputs.has(x.id) && !force.has(x.id) && !x.needs.some(ran));
+    const ran = (id: string): boolean => byId.get(id)?.onlyOnLoop === true && states.get(id) === "succeeded";
+    return batch.filter((x) => x.onlyOnLoop && !plan.inputs.has(x.id) && !plan.force.has(x.id) && !x.needs.some(ran));
   }
 
-  private finishIfDone(ops: QuestOps, def: PipelineDef): void {
-    const states = this.states(ops.questId);
-    if (allSettled(def.steps.map((s) => states.get(s.id) ?? "pending"))) this.d.life.complete(ops.questId);
+  private finishIfDone(questId: string, def: PipelineDef): void {
+    const states = this.states(questId);
+    if (allSettled(def.steps.map((s) => states.get(s.id) ?? "pending"))) this.d.life.complete(questId);
   }
+}
+
+interface StepCall {
+  step: Step;
+  input: StepInput | undefined;
+  entering: boolean;
+}
+
+function emptyPlan(): ContinuePlan {
+  return { inputs: new Map(), force: new Set(), resumed: new Set() };
 }

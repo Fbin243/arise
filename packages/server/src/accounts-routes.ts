@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { AccountsHost } from "@arise/core";
+import type { ProviderAuthPort as AccountsHost } from "@arise/sdk/ports";
 
 async function body(c: { req: { json: () => Promise<unknown> } }): Promise<Record<string, unknown>> {
   const value: unknown = await c.req.json().catch(() => ({}));

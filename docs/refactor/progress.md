@@ -4,28 +4,28 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 
 ## Tổng quan
 
-| Phase | Tên                                                | Trạng thái                       | Commit                                        |
-| ----- | -------------------------------------------------- | -------------------------------- | --------------------------------------------- |
-| P0    | Lưới an toàn                                       | Xong                             | `0748298`                                     |
-| P1    | Persistence: Repository và Unit of Work            | Xong                             | `0e94a27`                                     |
-| PQ    | Cổng chất lượng                                    | Xong                             | `872a414`                                     |
-| P2    | Máy trạng thái tường minh                          | Xong                             | `a60feec`                                     |
-| P3    | SDK v2: Action, capability, output có kiểu         | Dừng giữa chừng; chưa đạt checks | Chưa commit code; WIP tại `phase-3/wip.patch` |
-| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Chưa làm                         |                                               |
-| P5    | Agent runtime trung lập                            | Chưa làm                         |                                               |
-| P6    | Durable execution, event, Trigger và Watcher       | Chưa làm                         |                                               |
-| PC    | Định dạng cấu hình YAML                            | Chưa làm                         |                                               |
-| P7    | Điều khiển luồng                                   | Chưa làm                         |                                               |
-| P8    | Application layer và server                        | Chưa làm                         |                                               |
-| P9    | Observability                                      | Chưa làm                         |                                               |
-| P10   | Kiểm chứng 3 use case không phải code              | Chưa làm                         |                                               |
-| P11   | Pack                                               | Chưa làm                         |                                               |
+| Phase | Tên                                                | Trạng thái          | Commit                                                      |
+| ----- | -------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| P0    | Lưới an toàn                                       | Xong                | `0748298`                                                   |
+| P1    | Persistence: Repository và Unit of Work            | Xong                | `0e94a27`                                                   |
+| PQ    | Cổng chất lượng                                    | Xong                | `872a414`                                                   |
+| P2    | Máy trạng thái tường minh                          | Xong                | `a60feec`                                                   |
+| P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept | `refactor(core): introduce sdk v2 actions and capabilities` |
+| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Chưa làm            |                                                             |
+| P5    | Agent runtime trung lập                            | Chưa làm            |                                                             |
+| P6    | Durable execution, event, Trigger và Watcher       | Chưa làm            |                                                             |
+| PC    | Định dạng cấu hình YAML                            | Chưa làm            |                                                             |
+| P7    | Điều khiển luồng                                   | Chưa làm            |                                                             |
+| P8    | Application layer và server                        | Chưa làm            |                                                             |
+| P9    | Observability                                      | Chưa làm            |                                                             |
+| P10   | Kiểm chứng 3 use case không phải code              | Chưa làm            |                                                             |
+| P11   | Pack                                               | Chưa làm            |                                                             |
 
 Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 → PC → P7 → P8 → P9 → P10 → P11 (xem flowchart trong `plan.md` mục 0).
 
 ## Bước tiếp theo
 
-Tiếp tục **Phase 3**, không bắt đầu Phase 4. Đọc `docs/refactor/phase-3/progress.md` và khôi phục patch theo hướng dẫn. Code đang chạy là P2 (`a60feec`); WIP P3 được lưu riêng, không phụ thuộc stash local hay lịch sử chat.
+Người dùng đã xác nhận commit P3 bằng `refactor(core): introduce sdk v2 actions and capabilities` (nhánh không có mã ticket) và tiếp tục P4. Sau commit, giao P4 cho subagent mới: đọc mục P4 trong plan, hỗ trợ quest không repo, chuyển git khỏi core/SDK, xóa cầu v1 và xử lý metric P4. Không push. `phase.json` = P3. Chi tiết: `docs/refactor/phase-3/progress.md`.
 
 ## Chi tiết từng phase đã làm
 
@@ -65,31 +65,32 @@ Tiếp tục **Phase 3**, không bắt đầu Phase 4. Đọc `docs/refactor/pha
 - Thay đổi hành vi: agent crash hoặc thiếu agent → step `failed` và quest block `error: <message>`; plan và intake nhận `message` khi đang chờ trả lời như câu trả lời; `skipped:` không còn được đọc.
 - Hoãn: approval gate vẫn `waiting` (P3); `EventMatched` waiting → ready (P6); `decide reject` tại gate (P3); chưa có producer `needs_input` (P5); chưa có API/dashboard cho `step_transitions` (P8).
 
-### P3. SDK v2 — dừng giữa chừng
+### P3. SDK v2 — parent accept
 
-Subagent bị huỷ hai lần. Typecheck khi còn WIP báo 698 lỗi TS; không có báo cáo hoàn thành. Chi tiết: [phase-3/progress.md](phase-3/progress.md). Patch đầy đủ gồm file mới và rename: `phase-3/wip.patch` (99 file, 2576 dòng thêm, 1863 dòng xoá).
+Chi tiết: [phase-3/progress.md](phase-3/progress.md). Không apply patch lần nữa. Then cron/webhook qua ActionRegistry; ChannelRegistry; StepContext chỉ đọc + `use(cap)`; kernel resolve `with:` một lần (kể cả core agent/script); manifest then không chạy protocol cron `state`/`start`; `phase.json` P3. Cầu v1 (`IntegrationSet`, `Ports.notifier`, `Module.setup`) xóa ở P4 theo plan, không hoãn P11. `defineProbe` ở P6.
 
 ## Phần hoãn đang mở
 
-- P3: checklist còn thiếu trong `phase-3/progress.md`; hoàn thiện trước P4.
+- P3: parent đã review và accept; người dùng đã xác nhận commit và tiếp tục P4.
 - P4: quest không repo; git khỏi core/SDK; test còn thiếu theo ratchet.
 - P5: producer needs_input, runtime contract, promise bị nuốt.
 - P6: EventMatched và durable subscriptions/cursor.
 - P8: API/dashboard step_transitions, noProcessEnv, dashboard exactOptionalPropertyTypes.
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
-- Denylist cá nhân chưa có: kiểm tra gần nhất chỉ scan forbidden paths, không phải pattern bí mật.
+- Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 
 ## Nhật ký quyết định
 
-| Ngày    | Quyết định                                                                                                                                                                                                                     |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11 | Mô hình khái niệm v2: 6 điểm mở rộng Watcher, Webhook, Action, Runtime, Guardrail, Channel; cấu hình Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema; dữ liệu Quest, Facts, Outputs, Labels, step_state, quest_links. |
-| 2026-11 | Bỏ Workspace khỏi điểm mở rộng; `repo_id` nullable, quest không repo dùng thư mục `~/.arise/workspaces/<quest-id>/` khi có agent step.                                                                                         |
-| 2026-11 | Bot → Agent; Engine → QuestService; Pipeline class → QuestExecutor; QuestOps → StepContext nhỏ + capability; Host → AriseClient; Notifier → Channel; Integration bỏ, thay bằng Pack + điểm mở rộng.                            |
-| 2026-11 | Điểm mở rộng Step đổi tên thành Action (`uses:` + `with:`); Step là node của pipeline trong core.                                                                                                                              |
-| 2026-11 | YAML chỉ là cấu hình: giá trị tính từ dữ liệu thì phải là script; biểu thức chỉ ở `if`/`when`/`until`. (Phase C)                                                                                                               |
-| 2026-11 | Thêm Phase Q (cổng chất lượng, ratchet) và Phase C (định dạng YAML).                                                                                                                                                           |
-| 2026-11 | Quy trình: mỗi phase một subagent, session chính review rồi commit; plan và tiến độ nằm trong `docs/refactor/`.                                                                                                                |
+| Ngày       | Quyết định                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11    | Mô hình khái niệm v2: 6 điểm mở rộng Watcher, Webhook, Action, Runtime, Guardrail, Channel; cấu hình Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema; dữ liệu Quest, Facts, Outputs, Labels, step_state, quest_links.                                                                                                                          |
+| 2026-11    | Bỏ Workspace khỏi điểm mở rộng; `repo_id` nullable, quest không repo dùng thư mục `~/.arise/workspaces/<quest-id>/` khi có agent step.                                                                                                                                                                                                                  |
+| 2026-11    | Bot → Agent; Engine → QuestService; Pipeline class → QuestExecutor; QuestOps → StepContext nhỏ + capability; Host → AriseClient; Notifier → Channel; Integration bỏ, thay bằng Pack + điểm mở rộng.                                                                                                                                                     |
+| 2026-11    | Điểm mở rộng Step đổi tên thành Action (`uses:` + `with:`); Step là node của pipeline trong core.                                                                                                                                                                                                                                                       |
+| 2026-11    | YAML chỉ là cấu hình: giá trị tính từ dữ liệu thì phải là script; biểu thức chỉ ở `if`/`when`/`until`. (Phase C)                                                                                                                                                                                                                                        |
+| 2026-11    | Thêm Phase Q (cổng chất lượng, ratchet) và Phase C (định dạng YAML).                                                                                                                                                                                                                                                                                    |
+| 2026-11    | Quy trình: mỗi phase một subagent, session chính review rồi commit; plan và tiến độ nằm trong `docs/refactor/`.                                                                                                                                                                                                                                         |
+| 2026-11-20 | Chấp thuận ngoại lệ P3 hẹp cho `noBarrelFile`: chỉ exact public entrypoint paths trong `package.json.exports`. SDK entrypoints được miễn `noReExportAll` theo plan; package khác vẫn export tên tường minh. Không miễn glob index hay internal barrel, không tăng baseline. Lý do: public API tường minh bắt buộc trong P3 vẫn bị Biome nhận là barrel. |
 
 ## Câu hỏi mở
 
@@ -97,7 +98,7 @@ Subagent bị huỷ hai lần. Typecheck khi còn WIP báo 698 lỗi TS; không 
 
 ## Kiểm chứng bản bàn giao
 
-- `bun run check`: PASS trên code P2 cùng tài liệu bàn giao; **không phải** kết quả cho WIP P3.
-- `bun run denylist`: PASS forbidden paths; máy không có denylist cá nhân nên chưa kiểm pattern riêng.
-- `git apply --check docs/refactor/phase-3/wip.patch`: PASS trước commit bàn giao.
-- WIP P3 giữ riêng, không nhập vào code runtime và không đánh dấu hoàn thành.
+- Tests: 1005 pass / 0 fail / 15 snapshots (characterization không đổi chủ đích).
+- `bun run check` PASS cả subagent và kiểm tra độc lập của parent trên bản cuối: lint, format, typecheck, ratchet, knip, SDK API, coverage và build. `bun run denylist` PASS (full tree); `git diff --check` PASS. Diff coverage core+SDK 98.0%, package khác 89.8%.
+- `phase.json` = P3. `zeroAtP3` đo được 0.
+- Parent đã accept P3 sau các vòng review capability, channel lifecycle, template data-flow và script protocol. Snapshot SDK v2 được duyệt; 15 characterization snapshots không đổi. Chưa commit/push.

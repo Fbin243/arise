@@ -1,11 +1,12 @@
-import type { StepSignal } from "@arise/sdk";
+import type { StepSignal } from "@arise/sdk/plugin";
 import { plainCtx } from "./fsm/apply.js";
 import type { Lifecycle } from "./lifecycle.js";
 import type { QuestExecutor } from "./quest-executor.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
 import { parsePause } from "./recovery/policy.js";
-import type { QuestRow, Store } from "./store/index.js";
+import type { Store } from "./store/index.js";
+import type { QuestRow } from "./store/quests.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
@@ -36,8 +37,8 @@ export class Dispatcher {
     });
   }
 
-  quest(repoId: string, prompt: string, pipelineId: string, facts: Record<string, unknown> = {}, parent?: string): string {
-    const id = this.life.createQuest(repoId, prompt, pipelineId, facts, parent);
+  quest(repoId: string, prompt: string, pipelineId: string, extra: { facts?: Record<string, unknown>; parent?: string } = {}): string {
+    const id = this.life.createQuest(repoId, prompt, pipelineId, extra);
     this.enqueue(id);
     return id;
   }

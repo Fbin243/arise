@@ -8,6 +8,7 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
+import { PipelineSchema } from "../registry/schemas.js";
 
 function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}) {
   const home = tree({ ...BOTS, [`pipelines/${pipeline}.yaml`]: yaml });
@@ -94,7 +95,7 @@ describe("dag engine", () => {
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ gate: "wait", tell: "pending" });
     await ctx.engine.advance(ctx.questId);
-    expect(ctx.status().gate).toBe("wait");
+    expect(ctx.status()["gate"]).toBe("wait");
     expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "answer", note: "x" })).toMatchObject({ ok: false });
     expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "approve" })).toEqual({ ok: true, rerun: false });
     expect(ctx.status()).toEqual({ gate: "success", tell: "success" });
@@ -110,26 +111,18 @@ describe("dag engine", () => {
   });
 
   it("computes ancestors and dependents", () => {
-    const def = {
+    const def = PipelineSchema.parse({
       id: "x",
       description: "",
       enabled: true,
       steps: ["a", "b", "c", "d"].map((id, i) => ({
         id,
-        kind: "notify",
+        uses: "channel.send",
         needs: i === 0 ? [] : [["a", "b", "c", "d"][i - 1] ?? ""],
-        prompt: "",
-        resume: false,
-        skills: [],
-        tools: [],
-        mcps: [],
-        react: [],
-        args: [],
-        env: {},
         with: {},
         on: {},
       })),
-    };
+    });
     expect(dependentsOf(def, "b")).toEqual(["b", "c", "d"]);
     expect(ancestorsOf(def, "c").sort()).toEqual(["a", "b"]);
   });

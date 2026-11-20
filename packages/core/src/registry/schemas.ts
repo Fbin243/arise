@@ -1,20 +1,23 @@
-import { NOTIFY_KINDS, WEBHOOK_SIGNATURES } from "@arise/sdk";
+import { WEBHOOK_SIGNATURES } from "@arise/sdk/protocol";
 import { z } from "zod";
 
-export const ACCESS = ["read-only", "worktree-write"] as const;
+export const WORKSPACE_ACCESS = ["read", "write"] as const;
 
-export const BotSchema = z.object({
+export const AgentSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
   role: z.string().default(""),
   model: z.string(),
+  runtime: z.string().default("opencode"),
+  runtimeOptions: z.object({ opencode: z.object({ tools: z.array(z.string()).default([]) }).default({}) }).default({}),
+  guardrails: z.array(z.string()).default([]),
+  deliver: z.array(z.string()).default([]),
   description: z.string().default(""),
-  access: z.enum(ACCESS).default("read-only"),
+  permissions: z.object({ workspace: z.enum(WORKSPACE_ACCESS).default("read") }).default({}),
   system: z.string().default(""),
   aliases: z.array(z.string()).default([]),
   fallbackModels: z.array(z.string()).default([]),
   skills: z.array(z.string()).default([]),
-  tools: z.array(z.string()).default([]),
   mcps: z.array(z.string()).default([]),
   enabled: z.boolean().default(true),
 });
@@ -46,8 +49,6 @@ export const McpSchema = z.object({
   headers: z.record(z.string()).default({}),
   enabled: z.boolean().default(true),
 });
-
-export const CORE_STEP_KINDS = ["agent", "shell", "approval", "wait", "notify", "script"] as const;
 
 const DEFAULT_SCRIPT_TIMEOUT = 300;
 
@@ -87,7 +88,7 @@ export const PollSchema = z.object({
 });
 
 export const ReactSchema = EventRefSchema.extend({
-  bot: z.string().min(1),
+  agent: z.string().min(1),
   prompt: z.string().default("{{event.text}}"),
   commit: z.string().optional(),
   push: z.boolean().default(false),
@@ -98,60 +99,64 @@ export const RetrySchema = z.object({
   backoffSec: z.array(z.number().positive()).min(1).optional(),
 });
 
-const OnInputSchema = z.object({
-  fail: LoopRuleSchema.optional(),
-  revise: LoopRuleSchema.optional(),
-  changes: LoopRuleSchema.optional(),
-  timeout: LoopRuleSchema.optional(),
-});
-
 export interface StepRules {
   fail?: LoopRule;
   revise?: LoopRule;
   timeout?: LoopRule;
 }
 
-const OnSchema = OnInputSchema.transform((v): StepRules => {
-  const revise = v.revise ?? v.changes;
-  return {
-    ...(v.fail === undefined ? {} : { fail: v.fail }),
-    ...(revise === undefined ? {} : { revise }),
-    ...(v.timeout === undefined ? {} : { timeout: v.timeout }),
-  };
-});
+const OnSchema = z
+  .object({
+    fail: LoopRuleSchema.optional(),
+    revise: LoopRuleSchema.optional(),
+    changes: LoopRuleSchema.optional(),
+    timeout: LoopRuleSchema.optional(),
+  })
+  .strict()
+  .transform((v): StepRules => {
+    const revise = v.revise ?? v.changes;
+    return {
+      ...(v.fail === undefined ? {} : { fail: v.fail }),
+      ...(revise === undefined ? {} : { revise }),
+      ...(v.timeout === undefined ? {} : { timeout: v.timeout }),
+    };
+  });
 
-export const StepSchema = z.object({
-  id: z.string(),
-  kind: z.string().min(1),
-  stage: z.string().optional(),
-  needs: z.array(z.string()).default([]),
-  bot: z.string().optional(),
-  prompt: z.string().default(""),
-  commit: z.string().optional(),
-  verdict: z.string().optional(),
-  emit: z.string().optional(),
-  resume: z.boolean().default(false),
-  skills: z.array(z.string()).default([]),
-  tools: z.array(z.string()).default([]),
-  mcps: z.array(z.string()).default([]),
-  watchers: z.unknown().optional(),
-  until: z.union([EventRefSchema, z.array(EventRefSchema)]).optional(),
-  failOn: z.union([EventRefSchema, z.array(EventRefSchema)]).optional(),
-  poll: PollSchema.optional(),
-  react: z.array(ReactSchema).default([]),
-  run: z.string().optional(),
-  args: z.array(z.string()).default([]),
-  env: z.record(z.string()).default({}),
-  timeoutSec: z.number().positive().optional(),
-  timeoutMin: z.number().nonnegative().optional(),
-  idleMin: z.number().nonnegative().optional(),
-  maxWaitMin: z.number().positive().optional(),
-  remindMin: z.number().positive().optional(),
-  retry: RetrySchema.optional(),
-  every: z.string().optional(),
-  with: z.record(z.unknown()).default({}),
-  on: OnSchema.default({}),
-});
+export const STEP_BASE_KEYS = [
+  "id",
+  "uses",
+  "with",
+  "stage",
+  "needs",
+  "on",
+  "retry",
+  "timeoutMin",
+  "idleMin",
+  "maxWaitMin",
+  "remindMin",
+  "emit",
+  "resume",
+  "onlyOnLoop",
+] as const;
+
+export const StepSchema = z
+  .object({
+    id: z.string(),
+    uses: z.string().min(1),
+    with: z.record(z.unknown()).default({}),
+    stage: z.string().optional(),
+    needs: z.array(z.string()).default([]),
+    emit: z.string().optional(),
+    resume: z.boolean().default(false),
+    onlyOnLoop: z.boolean().default(false),
+    timeoutMin: z.number().nonnegative().optional(),
+    idleMin: z.number().nonnegative().optional(),
+    maxWaitMin: z.number().positive().optional(),
+    remindMin: z.number().positive().optional(),
+    retry: RetrySchema.optional(),
+    on: OnSchema.default({}),
+  })
+  .strict();
 
 export const PipelineLimitsSchema = z.object({
   maxFixLoops: z.number().int().nonnegative().optional(),
@@ -162,12 +167,14 @@ export const PipelineLimitsSchema = z.object({
 export const PipelineSchema = z.object({
   id: z.string(),
   description: z.string().default(""),
+  guardrails: z.array(z.string()).default([]),
+  deliver: z.array(z.string()).default([]),
   limits: PipelineLimitsSchema.optional(),
   steps: z.array(StepSchema).min(1),
   enabled: z.boolean().default(true),
 });
 
-export type Bot = z.infer<typeof BotSchema>;
+export type Agent = z.infer<typeof AgentSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
 export type Tool = z.infer<typeof ToolSchema>;
 export type Mcp = z.infer<typeof McpSchema>;
@@ -177,31 +184,19 @@ export type ReactRule = z.infer<typeof ReactSchema>;
 export type LoopRule = z.infer<typeof LoopRuleSchema>;
 export type RetryPolicy = z.infer<typeof RetrySchema>;
 export type Step = z.infer<typeof StepSchema>;
-export type StepKindId = string;
 export type PipelineDef = z.infer<typeof PipelineSchema>;
 export type PipelineLimits = z.infer<typeof PipelineLimitsSchema>;
 
-const RepoRefSchema = z.string().optional();
+const FilterSchema = z.record(z.unknown()).default({});
 
-export const CronActionSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("pipeline"),
-    pipeline: z.string().min(1),
-    repo: RepoRefSchema,
-    prompt: z.string().default("{{title}}"),
-    facts: z.record(z.unknown()).default({}),
-  }),
-  z.object({
-    kind: z.literal("agent"),
-    bot: z.string().min(1),
-    prompt: z.string().min(1),
-    skills: z.array(z.string()).default([]),
-    model: z.string().optional(),
-    workdir: z.string().optional(),
-    repo: RepoRefSchema,
-  }),
-  ScriptFieldsSchema.extend({ kind: z.literal("script"), repo: RepoRefSchema }),
-]);
+const ThenCallSchema = z.object({
+  uses: z.string().min(1),
+  with: z.record(z.unknown()).default({}),
+});
+
+export const CronThenSchema = ThenCallSchema;
+
+export const WebhookThenSchema = ThenCallSchema.extend({ filter: FilterSchema });
 
 export const JobParamSchema = z.object({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/),
@@ -221,7 +216,7 @@ export const CronSchema = z.object({
   schedule: z.string().optional(),
   timezone: z.string().optional(),
   enabled: z.boolean().default(true),
-  action: CronActionSchema,
+  then: CronThenSchema,
   concurrency: z.enum(["skip", "parallel"]).default("skip"),
   catchUp: z.boolean().default(false),
   deliver: z.array(z.string()).default(["local"]),
@@ -233,37 +228,6 @@ export const CronSchema = z.object({
 export const WebhookVerifySchema = z.union([
   z.object({ kind: z.literal("hmac-sha256"), header: z.string().min(1), prefix: z.string().default("") }),
   z.object({ provider: z.string().min(1) }),
-]);
-
-const FilterSchema = z.record(z.unknown()).default({});
-
-export const WebhookActionSchema = z.union([
-  z.object({
-    emit: z.string().min(1),
-    payloadMap: z.record(z.string()).default({}),
-    key: z.string().optional(),
-    filter: FilterSchema,
-  }),
-  z.object({
-    pipeline: z.string().min(1),
-    repo: RepoRefSchema,
-    prompt: z.string().default("{{payload.title}}"),
-    facts: z.record(z.unknown()).default({}),
-    filter: FilterSchema,
-  }),
-  z.object({
-    cron: z.string().min(1),
-    filter: FilterSchema,
-  }),
-  z.object({
-    agent: z.string().min(1),
-    prompt: z.string().optional(),
-    skills: z.array(z.string()).default([]),
-    model: z.string().optional(),
-    workdir: z.string().optional(),
-    repo: RepoRefSchema,
-    filter: FilterSchema,
-  }),
 ]);
 
 export const WebhookSchema = z.object({
@@ -281,7 +245,7 @@ export const WebhookSchema = z.object({
   filter: FilterSchema,
   transform: ScriptRefSchema.optional(),
   prompt: z.string().optional(),
-  actions: z.array(WebhookActionSchema).default([]),
+  then: z.array(WebhookThenSchema).default([]),
   deliver: z.array(z.string()).default([]),
   deliverOnly: z.boolean().default(false),
   coalesce: z.object({ key: z.string().min(1), windowSec: z.number().positive(), maxWaitSec: z.number().positive().optional() }).optional(),
@@ -293,23 +257,23 @@ export const NotifierSchema = ScriptFieldsSchema.extend({
   id: z.string(),
   description: z.string().default(""),
   timeoutSec: z.number().positive().default(30),
-  events: z.array(z.enum(NOTIFY_KINDS)).default([]),
+  events: z.array(z.string()).default([]),
   enabled: z.boolean().default(true),
 });
 
 export type JobParam = z.infer<typeof JobParamSchema>;
 export type JobInstance = z.infer<typeof JobInstanceSchema>;
 export type CronJob = z.infer<typeof CronSchema>;
-export type CronAction = z.infer<typeof CronActionSchema>;
+export type CronThen = z.infer<typeof CronThenSchema>;
 export type Webhook = z.infer<typeof WebhookSchema>;
+export type WebhookThen = z.infer<typeof WebhookThenSchema>;
 export type Notifier = z.infer<typeof NotifierSchema>;
-export type WebhookAction = z.infer<typeof WebhookActionSchema>;
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
+export const REGISTRY_KINDS = ["agents", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers", "channels"] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 
 export interface RegistryValues {
-  bots: Bot;
+  agents: Agent;
   skills: Skill;
   tools: Tool;
   mcps: Mcp;
@@ -317,10 +281,11 @@ export interface RegistryValues {
   cron: CronJob;
   webhooks: Webhook;
   notifiers: Notifier;
+  channels: Notifier;
 }
 
 export const SCHEMAS = {
-  bots: BotSchema,
+  agents: AgentSchema,
   skills: SkillSchema,
   tools: ToolSchema,
   mcps: McpSchema,
@@ -328,4 +293,5 @@ export const SCHEMAS = {
   cron: CronSchema,
   webhooks: WebhookSchema,
   notifiers: NotifierSchema,
+  channels: NotifierSchema,
 } as const;

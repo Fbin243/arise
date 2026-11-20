@@ -1,5 +1,6 @@
 import { InlineKeyboard } from "grammy";
-import { parseWorktreeList, type HostControl } from "@arise/sdk";
+import type { ClientControl } from "@arise/sdk";
+import { parseWorktreeList } from "./worktree-format.js";
 
 export interface WorktreeUi {
   list(id: string): Promise<void>;
@@ -8,7 +9,7 @@ export interface WorktreeUi {
 }
 
 export interface WorktreeUiDeps {
-  control: Pick<HostControl, "worktrees" | "switchWorktree">;
+  control: Pick<ClientControl, "worktrees" | "switchWorktree">;
   confirmLabel: string;
   send(text: string, markup?: InlineKeyboard): Promise<void>;
 }

@@ -8,7 +8,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 | `plan.md`     | Kế hoạch theo phase, mô hình khái niệm v2 đã chốt, fitness function, thứ tự PR.               | Sửa khi người dùng chốt một quyết định mới                     |
 | `progress.md` | Trạng thái từng phase, commit, phần đã giao, phần hoãn, quyết định phát sinh, bước tiếp theo. | Cập nhật ở mỗi commit hoàn thành một phase hoặc một phần phase |
 
-**Handoff hiện tại:** P0, P1, PQ, P2 đã commit; P3 dừng giữa chừng, lưu riêng tại `phase-3/wip.patch`. Đọc `phase-3/progress.md` trước khi tiếp tục. Bản plan cá nhân ngoài repo không còn là nguồn sự thật.
+**Handoff hiện tại:** P0, P1, PQ, P2 đã commit; P3 đã được parent review và accept, người dùng đã xác nhận commit và tiếp tục P4 (không re-apply `phase-3/wip.patch`). Đọc `phase-3/progress.md`.
 
 ## Khi bắt đầu một session
 

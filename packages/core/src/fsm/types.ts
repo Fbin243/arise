@@ -1,4 +1,5 @@
-import type { NotifyEvent, StepOutcome } from "@arise/sdk";
+import type { ActionResult } from "@arise/sdk/plugin";
+import type { NotifyEvent } from "@arise/sdk/ports";
 import type { PauseInfo } from "../recovery/policy.js";
 import type { StepStateName, StepStatus } from "../store/schema.js";
 import type { CounterKind } from "../store/step-state.js";
@@ -33,16 +34,16 @@ export interface StepFailure {
   error: StepError;
 }
 
-export type StepResult = StepOutcome | StepFailure;
+export type StepResult = ActionResult | StepFailure;
 
 export type LoopOutcome = "fail" | "revise" | "timeout";
 export type ResetCause = "restart" | "loop" | "rewind" | "goto" | "resume" | "guidance";
-export type Verdict = "success" | "revise" | "rerun";
+export type Verdict = "success" | "revise" | "fail" | "rerun";
 
 export type StepEvent =
   | { type: "ready" }
   | { type: "start" }
-  | { type: "outcome"; kind: "success" | "fail" | "revise" | "wait" | "halt"; detail: string }
+  | { type: "outcome"; kind: "success" | "fail" | "revise" | "wait" | "halt"; detail: string; needsHuman?: boolean }
   | { type: "failure"; error: StepError }
   | { type: "timeout"; detail: string }
   | { type: "suspend"; detail: string }

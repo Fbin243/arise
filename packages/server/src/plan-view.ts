@@ -1,4 +1,4 @@
-import { type Question, parseQuestions } from "@arise/core";
+import { type Question, parseQuestions } from "@arise/sdk/plugin";
 
 export interface PlanView {
   state: string;

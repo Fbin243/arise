@@ -1,7 +1,7 @@
 import { execa } from "execa";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
-import type { ChangedFile, WorkspacePort, WorktreeEntry } from "@arise/core";
+import type { ChangedFile, WorkspacePort, WorktreeEntry } from "@arise/sdk/ports";
 
 async function git(cwd: string, args: string[], reject = true) {
   return execa("git", args, { cwd, reject });

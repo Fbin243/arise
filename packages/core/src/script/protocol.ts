@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptPort, type ScriptRunResult } from "@arise/sdk";
+import type { ScriptPort, ScriptRunResult } from "@arise/sdk/ports";
+import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptOutput } from "@arise/sdk/protocol";
 
 export const SILENT = "[SILENT]";
 export const MAX_OUTPUT_BYTES = 1_000_000;
@@ -24,12 +25,6 @@ export interface ScriptScope {
   extraEnv?: Record<string, string>;
   signal?: AbortSignal;
 }
-
-export type ScriptOutput =
-  | { kind: "silent" }
-  | { kind: "text"; text: string }
-  | { kind: "json"; value: Record<string, unknown> }
-  | { kind: "failed"; detail: string; timedOut?: boolean; transient?: boolean };
 
 export function scriptDirs(entryPath: string | undefined, home: string | null): string[] {
   const dirs: string[] = [];
@@ -150,8 +145,8 @@ export function eventsOf(v: unknown): ScriptEvent[] {
   const out: ScriptEvent[] = [];
   for (const item of v) {
     const r = recordOf(item);
-    if (typeof r.name !== "string" || r.name === "") continue;
-    out.push({ name: r.name, payload: recordOf(r.payload), ...(typeof r.key === "string" ? { key: r.key } : {}) });
+    if (typeof r["name"] !== "string" || r["name"] === "") continue;
+    out.push({ name: r["name"], payload: recordOf(r["payload"]), ...(typeof r["key"] === "string" ? { key: r["key"] } : {}) });
   }
   return out;
 }
@@ -169,13 +164,13 @@ export function startsOf(v: unknown): StartRequest[] {
   const out: StartRequest[] = [];
   for (const item of v) {
     const r = recordOf(item);
-    if (typeof r.prompt !== "string" || r.prompt.trim() === "") continue;
+    if (typeof r["prompt"] !== "string" || r["prompt"].trim() === "") continue;
     out.push({
-      ...(typeof r.pipeline === "string" && r.pipeline !== "" ? { pipeline: r.pipeline } : {}),
-      ...(typeof r.repo === "string" && r.repo !== "" ? { repo: r.repo } : {}),
-      prompt: r.prompt,
-      facts: recordOf(r.facts),
-      ...(typeof r.dedupeKey === "string" && r.dedupeKey !== "" ? { dedupeKey: r.dedupeKey } : {}),
+      ...(typeof r["pipeline"] === "string" && r["pipeline"] !== "" ? { pipeline: r["pipeline"] } : {}),
+      ...(typeof r["repo"] === "string" && r["repo"] !== "" ? { repo: r["repo"] } : {}),
+      prompt: r["prompt"],
+      facts: recordOf(r["facts"]),
+      ...(typeof r["dedupeKey"] === "string" && r["dedupeKey"] !== "" ? { dedupeKey: r["dedupeKey"] } : {}),
     });
   }
   return out;

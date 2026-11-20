@@ -1,22 +1,22 @@
-import type { IntegrationHandle, Host } from "@arise/sdk";
+import { defineChannel, type AriseClient, type ModuleHandle } from "@arise/sdk";
 import { formatLiveLine } from "./live.js";
 import { createTelegramNotifier } from "./telegram.js";
 
 const DEBOUNCE_MS = 2500;
 
-function required(host: Host, name: string): string {
+function required(host: AriseClient, name: string): string {
   const value = host.env(name);
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
   return value;
 }
 
-export function setupTelegram(host: Host): Promise<IntegrationHandle> {
+export function setupTelegram(host: AriseClient): Promise<ModuleHandle> {
   const telegram = createTelegramNotifier({
     token: required(host, "ARISE_TELEGRAM_TOKEN"),
     chatId: Number(required(host, "ARISE_TELEGRAM_CHAT_ID")),
     locale: host.locale,
     control: host,
-    accounts: host.accounts,
+    accounts: host.providers,
   });
   const timers = new Map<string, NodeJS.Timeout>();
   const flush = (id: string): void => {
@@ -49,7 +49,12 @@ export function setupTelegram(host: Host): Promise<IntegrationHandle> {
   };
   telegram.start();
   return Promise.resolve({
-    notifier: telegram,
+    channels: [
+      defineChannel({
+        id: "telegram",
+        send: (message) => telegram.notify(message),
+      }),
+    ],
     async stop() {
       unsubscribe();
       for (const t of timers.values()) clearTimeout(t);

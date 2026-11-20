@@ -13,10 +13,10 @@ import {
   createShellRunner,
   resolveGithubToken,
 } from "@arise/adapters";
-import { ConfigSchema, integrationSettings, type NotifierPort, type Ports, parseConfig, warnRegistries } from "@arise/core";
+import { parseConfig, warnRegistries } from "@arise/core";
+import type { NotifierPort, Ports } from "@arise/sdk/ports";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
-import { readYamlFile, userConfigPath } from "./config-files.js";
 import { Engine } from "./engine.js";
 import { ensureWorkspace } from "./workspace-repo.js";
 import { IntegrationHost } from "./integration-host.js";
@@ -85,8 +85,6 @@ export async function startDaemon(): Promise<DaemonHandle> {
   if (githubToken !== undefined) process.env.GITHUB_TOKEN ??= githubToken;
 
   const integrations = new IntegrationHost({ log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
-  const baseSet = integrations.setFor(integrationSettings(ConfigSchema.parse(readYamlFile(userConfigPath(home)))));
-  const overrides = integrations.overrides(baseSet);
   const engineRef: { current: Engine | undefined } = { current: undefined };
 
   const activity = new ActivityHub();
@@ -103,9 +101,9 @@ export async function startDaemon(): Promise<DaemonHandle> {
 
   const ports: Ports = {
     script: createScriptRunner(),
-    runtime: overrides.runtime ?? runtime,
-    workspace: overrides.workspace ?? createGitWorkspace(worktreeRoot),
-    shell: overrides.shell ?? createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
+    runtime,
+    workspace: createGitWorkspace(worktreeRoot),
+    shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
     notifier: composeNotifiers(
       createLogNotifier((l) => log.info(l), locale),
       integrations.notifier satisfies NotifierPort,

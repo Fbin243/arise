@@ -1,4 +1,5 @@
-import { formatMessage, type NotifierPort } from "@arise/core";
+import { formatMessage } from "@arise/sdk/plugin";
+import type { NotifierPort } from "@arise/sdk/ports";
 
 export function createLogNotifier(log: (line: string) => void = (line) => process.stdout.write(`${line}\n`), locale = "en"): NotifierPort {
   return {

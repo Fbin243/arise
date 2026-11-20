@@ -20,7 +20,7 @@ export function cronEntries(engine: Engine): CronEntry[] {
     enabled: e.value.enabled,
     concurrency: e.value.concurrency,
     catchUp: e.value.catchUp,
-    action: e.value.action,
+    then: e.value.then,
     deliver: e.value.deliver,
     path: e.path,
     repoId,

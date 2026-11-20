@@ -1,38 +1,32 @@
-import type { AgentOverride } from "../config.js";
+import { BUILTIN_TARGETS } from "@arise/sdk/protocol";
 import { CORE_EVENT_PREFIX, FREE_EVENT_PREFIX } from "../bus.js";
-import { parseDuration, parseSchedule } from "../cron/schedule.js";
+import type { AgentOverride } from "../config.js";
+import { parseSchedule } from "../cron/schedule.js";
 import type { KindSets } from "../integrations/set.js";
-import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
-import { BUILTIN_TARGETS, NOTIFY_KINDS } from "@arise/sdk";
 import { isTemplate, templateProblems } from "../watch/params.js";
-import { type Bot, BotSchema, type CronJob, type EventRef, type Notifier, type PipelineDef, type Step, type Webhook } from "./schemas.js";
+import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
+import { aliasMap, applyAgentOverrides } from "./agents.js";
+import { type Layer, type Registries, type Registry, RegistryError, loadRegistriesUnchecked } from "./load.js";
+import {
+  EventRefSchema,
+  PollSchema,
+  type CronJob,
+  type EventRef,
+  type PipelineDef,
+  type Step,
+  type Webhook,
+  type WebhookThen,
+} from "./schemas.js";
 
-export type { KindSets };
+class Report {
+  constructor(
+    readonly where: string,
+    readonly problems: string[],
+  ) {}
 
-export function aliasMap(bots: Registry<Bot>): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const e of bots.values()) {
-    m.set(e.id, e.id);
-    for (const a of e.value.aliases) if (!m.has(a)) m.set(a, e.id);
+  add(message: string): void {
+    this.problems.push(`${this.where}: ${message}`);
   }
-  return m;
-}
-
-export function resolveBotId(bots: Registry<Bot>, ref: string): string | undefined {
-  return aliasMap(bots).get(ref);
-}
-
-export function applyAgentOverrides(bots: Registry<Bot>, overrides: Record<string, AgentOverride>): Registry<Bot> {
-  const out: Registry<Bot> = new Map([...bots].map(([k, v]) => [k, { ...v, value: { ...v.value } }]));
-  const aliases = aliasMap(bots);
-  for (const [key, over] of Object.entries(overrides)) {
-    const id = aliases.get(key) ?? key;
-    const prev = out.get(id);
-    const merged = BotSchema.safeParse({ ...(prev?.value ?? {}), ...over, id });
-    if (!merged.success) continue;
-    out.set(id, { id, source: "project", path: prev?.path ?? "config.yaml", enabled: merged.data.enabled, value: merged.data });
-  }
-  return out;
 }
 
 function hasCycle(p: PipelineDef): boolean {
@@ -50,117 +44,112 @@ function hasCycle(p: PipelineDef): boolean {
   return p.steps.some((s) => visit(s.id));
 }
 
-function checkRefs<T>(where: string, kind: string, names: string[], reg: Registry<T>, problems: string[]): void {
+function checkRefs<T>(rep: Report, kind: string, names: string[], reg: Registry<T>): void {
   for (const r of names) {
     const e = reg.get(r);
-    if (!e) problems.push(`${where}: unknown ${kind} "${r}"`);
-    else if (!e.enabled) problems.push(`${where}: ${kind} "${r}" is disabled`);
+    if (!e) rep.add(`unknown ${kind} "${r}"`);
+    else if (!e.enabled) rep.add(`${kind} "${r}" is disabled`);
   }
 }
 
-function checkBot(where: string, s: Step, r: Registries, aliases: Map<string, string>, problems: string[]): void {
-  if (s.kind === "agent" && s.bot === undefined) problems.push(`${where}: kind ${s.kind} needs a bot`);
-  if (s.bot === undefined) return;
-  checkBotRef(where, s.bot, r, aliases, problems);
-}
-
-function checkBotRef(where: string, ref: string, r: Registries, aliases: Map<string, string>, problems: string[]): void {
-  const id = aliases.get(ref);
-  if (id === undefined) problems.push(`${where}: unknown bot "${ref}"`);
-  else if (!r.bots.get(id)?.enabled) problems.push(`${where}: bot "${ref}" is disabled`);
+function checkAgentRef(rep: Report, ref: string, r: Registries): void {
+  const id = aliasMap(r.agents).get(ref);
+  if (id === undefined) rep.add(`unknown agent "${ref}"`);
+  else if (!r.agents.get(id)?.enabled) rep.add(`agent "${ref}" is disabled`);
 }
 
 function eventKnown(name: string, kinds: KindSets): boolean {
   return kinds.events.has(name) || name.startsWith(CORE_EVENT_PREFIX) || name.startsWith(FREE_EVENT_PREFIX);
 }
 
-function refs(v: EventRef | EventRef[] | undefined): EventRef[] {
-  if (v === undefined) return [];
-  return Array.isArray(v) ? v : [v];
-}
-
-function checkWait(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
-  const waits = s.kind === "wait";
-  const extras = [s.until, s.failOn, s.poll].some((v) => v !== undefined) || s.react.length > 0;
-  if (!waits) {
-    if (extras) problems.push(`${where}: until, failOn, poll and react are only valid on kind wait`);
-    return;
-  }
-  if (refs(s.until).length === 0) problems.push(`${where}: kind wait needs until: { event, match }`);
-  if (s.poll !== undefined && parseDuration(s.poll.every) === null)
-    problems.push(`${where}: poll.every "${s.poll.every}" is not a duration like 60s or 5m`);
-  if (kinds === undefined) return;
-  const all = [...refs(s.until), ...refs(s.failOn), ...s.react];
-  for (const ref of all) if (!eventKnown(ref.event, kinds)) problems.push(`${where}: ${kinds.explain("event", ref.event)}`);
-  if (s.poll !== undefined && !kinds.probes.has(s.poll.probe)) problems.push(`${where}: ${kinds.explain("probe", s.poll.probe)}`);
-  if (s.poll !== undefined && kinds.probes.has(s.poll.probe) && !templated(s.poll.with)) {
-    for (const p of kinds.probeOptions(s.poll.probe, s.poll.with)) problems.push(`${where}: poll.with ${p}`);
-  }
-}
-
 function templated(v: unknown): boolean {
   return JSON.stringify(v).includes("{{");
 }
 
-function checkScript(where: string, s: Step, problems: string[]): void {
-  const extras =
-    s.run !== undefined || s.args.length > 0 || Object.keys(s.env).length > 0 || s.timeoutSec !== undefined || s.every !== undefined;
-  if (s.kind !== "script") {
-    if (extras) problems.push(`${where}: run, args, env, timeoutSec and every are only valid on kind script`);
-    return;
-  }
-  if ((s.run ?? "").trim() === "") problems.push(`${where}: kind script needs run`);
-  if (s.every !== undefined && parseDuration(s.every) === null)
-    problems.push(`${where}: every "${s.every}" is not a duration like 60s or 5m`);
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-function checkRecovery(where: string, s: Step, problems: string[]): void {
-  if (s.kind === "approval" && s.maxWaitMin !== undefined)
-    problems.push(`${where}: approval steps use remindMin (a reminder), not maxWaitMin`);
-  if (s.kind !== "approval" && s.remindMin !== undefined) problems.push(`${where}: remindMin only applies to approval steps`);
-  if (!["wait", "script"].includes(s.kind) && s.maxWaitMin !== undefined && s.kind !== "approval") {
-    problems.push(`${where}: maxWaitMin only applies to wait and script steps`);
-  }
+function eventRefsOf(v: unknown): EventRef[] {
+  const list = v === undefined ? [] : [v].flat();
+  return list.flatMap((item) => {
+    const parsed = EventRefSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
-function checkKind(where: string, s: Step, kinds: KindSets | undefined, problems: string[]): void {
-  if (s.watchers !== undefined) {
-    problems.push(
-      `${where}: watchers: on steps is not supported; start one bound to the quest (arise watch add --quest) or use wait.until / wait.poll; see docs/scripts.md`,
-    );
+function checkWait(rep: Report, s: Step, kinds: KindSets | undefined): void {
+  if (s.uses !== "wait" || kinds === undefined) return;
+  const parsed = WaitOptionsSchema.safeParse(s.with);
+  const until = parsed.success ? parsed.data.until : s.with["until"];
+  const failOn = parsed.success ? parsed.data.failOn : s.with["failOn"];
+  const react = parsed.success ? parsed.data.react : s.with["react"];
+  for (const ref of [...eventRefsOf(until), ...eventRefsOf(failOn), ...eventRefsOf(react)]) {
+    if (!eventKnown(ref.event, kinds)) rep.add(kinds.explain("event", ref.event));
   }
-  if (s.kind === "pipeline") {
-    problems.push(`${where}: kind "pipeline" (sub-pipelines) is not supported yet`);
+  const pollRaw = parsed.success ? parsed.data.poll : s.with["poll"];
+  const poll = PollSchema.safeParse(pollRaw);
+  if (!poll.success) return;
+  if (!kinds.probes.has(poll.data.probe)) rep.add(kinds.explain("probe", poll.data.probe));
+  else if (!templated(poll.data.with)) for (const p of kinds.probeOptions(poll.data.probe, poll.data.with)) rep.add(`poll.with ${p}`);
+}
+
+function checkRecovery(rep: Report, s: Step): void {
+  if (s.uses === "approval" && s.maxWaitMin !== undefined) rep.add("approval steps use remindMin (a reminder), not maxWaitMin");
+  if (s.uses !== "approval" && s.remindMin !== undefined) rep.add("remindMin only applies to approval steps");
+  if (!["wait", "script", "approval"].includes(s.uses) && s.maxWaitMin !== undefined)
+    rep.add("maxWaitMin only applies to wait and script steps");
+}
+
+function checkAction(rep: Report, s: Step, kinds: KindSets | undefined): void {
+  if (s.uses === "pipeline" || s.uses === "pipeline.call") {
+    rep.add("nested sub-pipelines are not supported; use then: { uses: pipeline.start } on a cron, webhook or trigger");
     return;
   }
-  if (kinds === undefined) return;
-  if (!kinds.steps.has(s.kind)) problems.push(`${where}: ${kinds.explain("step kind", s.kind)}`);
-  else if (!templated(s.with)) for (const p of kinds.stepOptions(s.kind, s.with)) problems.push(`${where}: with ${p}`);
+  if (kinds === undefined) {
+    const parsed = CORE_OPTIONS[s.uses]?.safeParse(s.with);
+    if (parsed !== undefined && !parsed.success) {
+      for (const i of parsed.error.issues) rep.add(`with ${i.path.join(".") || "(root)"}: ${i.message}`);
+    }
+    return;
+  }
+  if (!kinds.actions.has(s.uses)) {
+    rep.add(kinds.explain("action", s.uses));
+    return;
+  }
+  if (!templated(s.with)) for (const p of kinds.actionOptions(s.uses, s.with)) rep.add(`with ${p}`);
+}
+
+function checkStepRefs(rep: Report, s: Step, r: Registries): void {
+  const own = s.with["agent"];
+  if (typeof own === "string") checkAgentRef(rep, own, r);
+  const react = Array.isArray(s.with["react"]) ? s.with["react"] : [];
+  for (const rule of react) {
+    const agent = typeof rule === "object" && rule !== null ? (rule as { agent?: unknown }).agent : undefined;
+    if (typeof agent === "string") checkAgentRef(new Report(`${rep.where} react`, rep.problems), agent, r);
+  }
+  checkRefs(rep, "skill", strings(s.with["skills"]), r.skills);
+  checkRefs(rep, "tool", strings(s.with["tools"]), r.tools);
+  checkRefs(rep, "mcp", strings(s.with["mcps"]), r.mcps);
 }
 
 export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
-  const aliases = aliasMap(r.bots);
   for (const s of p.steps) {
-    const where = `pipeline ${p.id} step ${s.id}`;
-    if (ids.has(s.id)) problems.push(`${where}: duplicate step id`);
-    checkKind(where, s, kinds, problems);
+    const rep = new Report(`pipeline ${p.id} step ${s.id}`, problems);
+    if (ids.has(s.id)) rep.add("duplicate step id");
     ids.add(s.id);
-    checkBot(where, s, r, aliases, problems);
-    checkRefs(where, "skill", s.skills, r.skills, problems);
-    checkRefs(where, "tool", s.tools, r.tools, problems);
-    checkRefs(where, "mcp", s.mcps, r.mcps, problems);
-    checkWait(where, s, kinds, problems);
-    checkScript(where, s, problems);
-    checkRecovery(where, s, problems);
-    for (const rule of s.react) checkBotRef(`${where} react`, rule.bot, r, aliases, problems);
+    checkAction(rep, s, kinds);
+    checkStepRefs(rep, s, r);
+    checkWait(rep, s, kinds);
+    checkRecovery(rep, s);
   }
   for (const s of p.steps) {
-    const where = `pipeline ${p.id} step ${s.id}`;
-    for (const n of s.needs) if (!ids.has(n)) problems.push(`${where}: needs unknown step "${n}"`);
+    const rep = new Report(`pipeline ${p.id} step ${s.id}`, problems);
+    for (const n of s.needs) if (!ids.has(n)) rep.add(`needs unknown step "${n}"`);
     for (const rule of [s.on.fail, s.on.revise, s.on.timeout]) {
-      if (rule && !ids.has(rule.goto)) problems.push(`${where}: goto unknown step "${rule.goto}"`);
+      if (rule && !ids.has(rule.goto)) rep.add(`goto unknown step "${rule.goto}"`);
     }
   }
   if (p.steps.filter((s) => s.resume).length > 1) problems.push(`pipeline ${p.id}: more than one resume step`);
@@ -168,17 +157,16 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
   return problems;
 }
 
-function checkPipelineRef(where: string, id: string, r: Registries, problems: string[]): void {
+function checkPipelineRef(rep: Report, id: string, r: Registries): void {
   const p = r.pipelines.get(id);
-  if (!p) problems.push(`${where}: unknown pipeline "${id}"`);
-  else if (!p.enabled) problems.push(`${where}: pipeline "${id}" is disabled`);
+  if (!p) rep.add(`unknown pipeline "${id}"`);
+  else if (!p.enabled) rep.add(`pipeline "${id}" is disabled`);
 }
 
-function checkDeliver(where: string, targets: string[], r: Registries, problems: string[]): void {
+function checkDeliver(rep: Report, targets: string[], r: Registries): void {
   for (const t of targets) {
     if (BUILTIN_TARGETS.includes(t)) continue;
-    const n = r.notifiers.get(t);
-    if (n === undefined) problems.push(`${where}: unknown deliver target "${t}" (use ${BUILTIN_TARGETS.join(", ")} or a notifier id)`);
+    if (r.channels.get(t) === undefined) rep.add(`unknown deliver target "${t}" (use ${BUILTIN_TARGETS.join(", ")} or a channel id)`);
   }
 }
 
@@ -195,94 +183,113 @@ export function warnRegistries(r: Registries): string[] {
   return out;
 }
 
-export function validateCron(c: CronJob, r: Registries, _kinds?: KindSets): string[] {
-  const where = `cron ${c.id}`;
-  const problems: string[] = [];
-  if (c.schedule !== undefined) {
-    const parsed = parseSchedule(c.schedule, c.timezone);
-    if (!parsed.ok) problems.push(`${where}: ${parsed.error}`);
-  }
-  const a = c.action;
-  if (a.kind === "pipeline") checkPipelineRef(where, a.pipeline, r, problems);
-  if (a.kind === "agent") {
-    checkBotRef(where, a.bot, r, aliasMap(r.bots), problems);
-    checkRefs(where, "skill", a.skills, r.skills, problems);
-  }
-  problems.push(...templateProblems(c));
-  checkDeliver(where, c.deliver, r, problems);
-  return problems;
+function textField(v: Record<string, unknown>, key: string): string | undefined {
+  const value = v[key];
+  return typeof value === "string" ? value : undefined;
 }
 
-export function validateNotifier(n: Notifier): string[] {
-  const where = `notifier ${n.id}`;
-  const unknown = n.events.filter((e) => !(NOTIFY_KINDS as readonly string[]).includes(e));
-  return unknown.map((e) => `${where}: unknown event kind "${e}"`);
-}
-
-function checkWebhookAction(
-  where: string,
-  a: Webhook["actions"][number],
+function checkCall(
+  rep: Report,
+  call: { uses: string; options: Record<string, unknown> },
   r: Registries,
   kinds: KindSets | undefined,
-  problems: string[],
 ): void {
-  if ("emit" in a && kinds !== undefined && !eventKnown(a.emit, kinds)) problems.push(`${where}: ${kinds.explain("event", a.emit)}`);
-  if ("pipeline" in a) checkPipelineRef(where, a.pipeline, r, problems);
-  if ("cron" in a) {
-    const target = r.cron.get(a.cron);
-    if (target === undefined) problems.push(`${where}: unknown cron job "${a.cron}"`);
-    else if (isTemplate(target.value))
-      problems.push(`${where}: cron job "${a.cron}" runs as watch instances and cannot be triggered directly`);
+  const { uses, options } = call;
+  if (uses === "wait" || uses === "approval") {
+    rep.add(`action "${uses}" is unavailable from then`);
+    return;
   }
-  if ("agent" in a) {
-    checkBotRef(where, a.agent, r, aliasMap(r.bots), problems);
-    checkRefs(where, "skill", a.skills, r.skills, problems);
+  if (kinds !== undefined && !kinds.actions.has(uses)) {
+    rep.add(kinds.explain("action", uses));
+    return;
   }
+  if (uses === "pipeline.start") {
+    const pipeline = textField(options, "pipeline");
+    if (pipeline !== undefined) checkPipelineRef(rep, pipeline, r);
+    return;
+  }
+  if (uses === "agent") {
+    const agent = textField(options, "agent");
+    if (agent !== undefined) checkAgentRef(rep, agent, r);
+    checkRefs(rep, "skill", strings(options["skills"]), r.skills);
+    return;
+  }
+  if (uses === "event.emit") {
+    const event = textField(options, "event");
+    if (kinds !== undefined && event !== undefined && !eventKnown(event, kinds)) rep.add(kinds.explain("event", event));
+    return;
+  }
+  if (uses === "cron.run") {
+    const cron = textField(options, "cron");
+    if (cron === undefined) return;
+    const target = r.cron.get(cron);
+    if (target === undefined) rep.add(`unknown cron job "${cron}"`);
+    else if (isTemplate(target.value)) rep.add(`cron job "${cron}" runs as watch instances and cannot be triggered directly`);
+  }
+}
+
+export function validateCron(c: CronJob, r: Registries, kinds?: KindSets): string[] {
+  const rep = new Report(`cron ${c.id}`, []);
+  if (c.schedule !== undefined) {
+    const parsed = parseSchedule(c.schedule, c.timezone);
+    if (!parsed.ok) rep.add(parsed.error);
+  }
+  checkCall(rep, { uses: c.then.uses, options: c.then.with }, r, kinds);
+  rep.problems.push(...templateProblems(c));
+  checkDeliver(rep, c.deliver, r);
+  return rep.problems;
+}
+
+function checkThen(rep: Report, a: WebhookThen, r: Registries, kinds: KindSets | undefined): void {
+  checkCall(rep, { uses: a.uses, options: a.with }, r, kinds);
 }
 
 export function validateWebhook(w: Webhook, r: Registries, kinds?: KindSets): string[] {
-  const where = `webhook ${w.id}`;
-  const problems: string[] = [];
+  const rep = new Report(`webhook ${w.id}`, []);
   const needsSecret = (w.verify !== undefined && "kind" in w.verify) || (w.signature !== undefined && w.signature !== "none");
-  if (needsSecret && (w.secret ?? "") === "") problems.push(`${where}: signature needs secret (\${KEY} or an env var name)`);
-  if (w.verify !== undefined && w.signature !== undefined) problems.push(`${where}: use either signature or verify, not both`);
-  if (w.deliverOnly && (w.prompt ?? "") === "") problems.push(`${where}: deliverOnly needs a prompt template`);
-  if (w.deliverOnly && w.deliver.length === 0) problems.push(`${where}: deliverOnly needs deliver targets`);
+  if (needsSecret && (w.secret ?? "") === "") rep.add("signature needs secret ($" + "{KEY} or an env var name)");
+  if (w.verify !== undefined && w.signature !== undefined) rep.add("use either signature or verify, not both");
+  if (w.deliverOnly && (w.prompt ?? "") === "") rep.add("deliverOnly needs a prompt template");
+  if (w.deliverOnly && w.deliver.length === 0) rep.add("deliverOnly needs deliver targets");
   if (kinds !== undefined) {
-    if (w.parser !== undefined && !kinds.providers.has(w.parser)) problems.push(`${where}: ${kinds.explain("webhook provider", w.parser)}`);
+    if (w.parser !== undefined && !kinds.providers.has(w.parser)) rep.add(kinds.explain("webhook provider", w.parser));
     if (w.verify !== undefined && "provider" in w.verify && !kinds.providers.has(w.verify.provider)) {
-      problems.push(`${where}: ${kinds.explain("webhook provider", w.verify.provider)}`);
+      rep.add(kinds.explain("webhook provider", w.verify.provider));
     }
   }
-  checkDeliver(where, w.deliver, r, problems);
-  for (const a of w.actions) checkWebhookAction(where, a, r, kinds, problems);
-  return problems;
+  checkDeliver(rep, w.deliver, r);
+  for (const a of w.then) checkThen(rep, a, r, kinds);
+  return rep.problems;
+}
+
+function checkAgents(r: Registries, problems: string[]): void {
+  const seen = new Map<string, string>();
+  for (const e of r.agents.values()) {
+    for (const a of e.value.aliases) {
+      const owner = seen.get(a);
+      if (owner !== undefined || (r.agents.has(a) && a !== e.id))
+        problems.push(`agent ${e.id}: alias "${a}" already used by ${owner ?? a}`);
+      seen.set(a, e.id);
+    }
+    const rep = new Report(`agent ${e.id}`, problems);
+    checkRefs(rep, "skill", e.value.skills, r.skills);
+    checkRefs(rep, "tool", e.value.runtimeOptions.opencode.tools, r.tools);
+    checkRefs(rep, "mcp", e.value.mcps, r.mcps);
+  }
 }
 
 export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
-  const seen = new Map<string, string>();
-  for (const e of r.bots.values()) {
-    for (const a of e.value.aliases) {
-      const owner = seen.get(a);
-      if (owner !== undefined || (r.bots.has(a) && a !== e.id)) problems.push(`bot ${e.id}: alias "${a}" already used by ${owner ?? a}`);
-      seen.set(a, e.id);
-    }
-    const where = `bot ${e.id}`;
-    checkRefs(where, "skill", e.value.skills, r.skills, problems);
-    checkRefs(where, "tool", e.value.tools, r.tools, problems);
-    checkRefs(where, "mcp", e.value.mcps, r.mcps, problems);
-  }
+  checkAgents(r, problems);
   for (const e of r.pipelines.values()) if (e.enabled) problems.push(...validatePipeline(e.value, r, kinds));
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
-  for (const e of r.notifiers.values()) if (e.enabled) problems.push(...validateNotifier(e.value));
   return problems;
 }
 
 export function loadRegistries(layers: Layer[], overrides: Record<string, AgentOverride> = {}, kinds?: KindSets): Registries {
   const { registries, problems } = loadRegistriesUnchecked(layers);
-  const merged = { ...registries, bots: applyAgentOverrides(registries.bots, overrides) };
+  const merged = { ...registries, agents: applyAgentOverrides(registries.agents, overrides) };
   const all = [...problems, ...validateRegistries(merged, kinds)];
   if (all.length > 0) throw new RegistryError(all);
   return merged;

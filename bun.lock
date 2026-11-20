@@ -18,6 +18,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@arise/core": "workspace:*",
+        "@arise/sdk": "workspace:*",
         "@opencode/client": "2.3.0",
         "execa": "^9.5.0",
       },
@@ -49,6 +50,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@arise/sdk": "workspace:*",
+        "ajv": "^8.17.1",
         "croner": "^9.0.0",
         "kysely": "^0.29.9",
         "yaml": "^2.6.0",
@@ -105,6 +107,7 @@
         "@arise/adapters": "workspace:*",
         "@arise/builtins": "workspace:*",
         "@arise/core": "workspace:*",
+        "@arise/sdk": "workspace:*",
         "hono": "^4.6.0",
         "pino": "^9.5.0",
         "yaml": "^2.6.0",

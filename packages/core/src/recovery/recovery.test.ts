@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { QuestOps } from "../engine/context.js";
+import { timeExceeded } from "../engine/limits.js";
 import { classifyStepError } from "./classify.js";
 import { backoffMs, parsePause } from "./policy.js";
 import { BUILD, hang, setup } from "./test-support.js";
@@ -33,7 +33,7 @@ describe("step timeout", () => {
     const aborted = hang(t.runtime, 1);
     await t.dispatcher.idle();
     expect(aborted).toEqual(["sess-1"]);
-    expect(t.status().build).toBe("timeout");
+    expect(t.status()["build"]).toBe("timeout");
     const q = t.store.quests.must(t.questId);
     expect(q.needs_human).toBe(1);
     expect(q.needs_human_reason).toContain("build timed out");
@@ -47,7 +47,7 @@ describe("step timeout", () => {
     });
     hang(t.runtime, 1);
     await t.dispatcher.idle();
-    expect(t.status().build).toBe("success");
+    expect(t.status()["build"]).toBe("success");
     expect(t.store.quests.must(t.questId).completed).toBe(1);
     expect(t.store.stepState.loopCount(t.questId, "build", "timeout")).toBe(1);
   });
@@ -77,7 +77,7 @@ describe("step timeout", () => {
     const t = setup({ pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: worker, prompt: build, idleMin: 0.5 }\n" });
     t.runtime.activityAt = () => Date.now();
     await t.dispatcher.idle();
-    expect(t.status().build).toBe("success");
+    expect(t.status()["build"]).toBe("success");
   });
 
   it("enforces the quest time limit while a step is running", async () => {
@@ -95,10 +95,9 @@ describe("step timeout", () => {
     const t = setup({ pipelineYaml: "limits: { maxMinutes: 1 }\nsteps:\n  - { id: build, kind: agent, bot: worker, prompt: build }\n" });
     await t.dispatcher.idle();
     t.store.quests.patch(t.questId, { started_at: Date.now() - 3_600_000, wait_since: null });
-    const ops = new QuestOps(t.pipeline.engineDeps, t.questId);
-    expect(ops.timeExceeded()).toBe(true);
+    expect(timeExceeded(t.pipeline.engineDeps, t.questId)).toBe(true);
     t.store.quests.patch(t.questId, { wait_since: Date.now() });
-    expect(ops.timeExceeded()).toBe(false);
+    expect(timeExceeded(t.pipeline.engineDeps, t.questId)).toBe(false);
   });
 
   it("kills a running script when the step is interrupted", async () => {
@@ -114,7 +113,7 @@ describe("step timeout", () => {
     expect(t.pipeline.interrupt(t.questId, "stuck")).toBe(1);
     await t.dispatcher.idle();
     expect(seen?.aborted).toBe(true);
-    expect(t.status().job).toBe("timeout");
+    expect(t.status()["job"]).toBe("timeout");
     expect(t.store.quests.must(t.questId).needs_human_reason).toContain("stuck");
   });
 
@@ -134,14 +133,14 @@ describe("step timeout", () => {
     const paused = t.store.quests.must(t.questId);
     expect(paused.needs_human).toBe(0);
     expect(paused.wait_since).not.toBeNull();
-    expect(t.status().job).toBe("pending");
+    expect(t.status()["job"]).toBe("pending");
     expect(t.dispatcher.tick(Date.now() + 10 * 60_000)).toEqual([]);
     const startedBefore = paused.started_at ?? 0;
     await new Promise((r) => setTimeout(r, 30));
     t.dispatcher.controls.unpause(t.questId);
     await t.dispatcher.idle();
     const done = t.store.quests.must(t.questId);
-    expect(t.status().job).toBe("success");
+    expect(t.status()["job"]).toBe("success");
     expect(done.completed).toBe(1);
     expect(done.wait_since).toBeNull();
     expect(done.started_at ?? 0).toBeGreaterThan(startedBefore);
@@ -153,7 +152,7 @@ describe("step timeout", () => {
       opts: { script: () => ({ exitCode: null, timedOut: true }) },
     });
     await t.dispatcher.idle();
-    expect(t.status().job).toBe("timeout");
+    expect(t.status()["job"]).toBe("timeout");
   });
 });
 
@@ -175,7 +174,7 @@ describe("transient errors", () => {
     expect(t.store.quests.must(t.questId).needs_human).toBe(0);
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
-    expect(t.status().build).toBe("pending");
+    expect(t.status()["build"]).toBe("pending");
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
     expect(t.status()).toEqual({ build: "success", check: "success" });
@@ -224,7 +223,7 @@ describe("transient errors", () => {
     await t.dispatcher.idle();
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
-    expect(t.status().build).toBe("fail");
+    expect(t.status()["build"]).toBe("fail");
     expect(t.store.stepState.state(t.questId, "build")).toBe("failed");
     expect(t.store.quests.must(t.questId).needs_human_reason).toContain("gave up after 1 retries");
   });
@@ -251,12 +250,12 @@ describe("transient errors", () => {
       },
     });
     await t.dispatcher.idle();
-    expect(t.status().job).toBe("pending");
+    expect(t.status()["job"]).toBe("pending");
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
     t.dispatcher.tick(Date.now() + 1000);
     await t.dispatcher.idle();
-    expect(t.status().job).toBe("success");
+    expect(t.status()["job"]).toBe("success");
     expect(calls).toBe(3);
   });
 
@@ -274,13 +273,13 @@ describe("transient errors", () => {
       },
     });
     await t.dispatcher.idle();
-    expect(t.status().job).toBe("wait");
+    expect(t.status()["job"]).toBe("wait");
     await t.pipeline.advance(t.questId);
-    expect(t.status().job).toBe("wait");
+    expect(t.status()["job"]).toBe("wait");
     expect(t.store.stepState.counter(t.questId, "job", "retry")).toBe(1);
     expect(t.store.quests.must(t.questId).needs_human).toBe(0);
     await t.pipeline.advance(t.questId);
-    expect(t.status().job).toBe("success");
+    expect(t.status()["job"]).toBe("success");
     expect(t.store.stepState.counter(t.questId, "job", "retry")).toBe(0);
   });
 
@@ -297,7 +296,7 @@ describe("transient errors", () => {
     };
     await t.dispatcher.idle();
     expect(models).toEqual(["test/one", "test/two"]);
-    expect(t.status().build).toBe("success");
+    expect(t.status()["build"]).toBe("success");
     expect(t.kinds()).toContain("fallback");
   });
 });
@@ -309,7 +308,7 @@ describe("quota pause", () => {
     const base = t.runtime.runAgent.bind(t.runtime);
     t.runtime.runAgent = (a) => (broke ? Promise.reject(new Error("You exceeded your current quota")) : base(a));
     await t.dispatcher.idle();
-    expect(t.status().build).toBe("pending");
+    expect(t.status()["build"]).toBe("pending");
     const pause = parsePause(t.store.stepState.pause(t.questId));
     expect(pause).toMatchObject({ reason: "quota", step: "build" });
     expect(pause?.until ?? 0).toBeGreaterThan(Date.now() + 29 * 60_000);

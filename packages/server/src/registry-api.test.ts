@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFakePorts, hmacHeader, type AccountsPort } from "@arise/core";
+import { makeFakePorts, hmacHeader } from "@arise/core";
+import type { ProviderAuthPort as AccountsPort } from "@arise/sdk/ports";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";
@@ -65,7 +66,7 @@ describe("registry api", () => {
       value: { model: "openai/gpt-x", role: "helper", system: "Be helpful.", access: "read-only" },
     });
     expect(put.status).toBe(200);
-    expect(readFileSync(join(ctx.home, "bots", "helper.md"), "utf8")).toBe("Be helpful.\n");
+    expect(readFileSync(join(ctx.home, "agents", "helper.md"), "utf8")).toBe("Be helpful.\n");
     const got = await ctx.call("GET", "/bots/helper");
     expect(got.data).toMatchObject({ id: "helper", source: "user", value: { system: "Be helpful.", model: "openai/gpt-x" } });
     const test = await ctx.call("POST", "/bots/helper/test", { prompt: "hi" });
@@ -86,7 +87,7 @@ describe("registry api", () => {
     const ctx = await setup();
     const r = await ctx.call("PATCH", "/bots/reviewer?scope=user", { enabled: false });
     expect(r.status).toBe(422);
-    expect(r.data.problems).toContain('pipeline code-quest step review: bot "reviewer" is disabled');
+    expect(r.data.problems).toContain('pipeline code-quest step review: agent "reviewer" is disabled');
     expect(existsSync(join(ctx.home, "bots", "reviewer.yaml"))).toBe(false);
     const ok = await ctx.call("PATCH", "/bots/researcher?scope=user", { enabled: false });
     expect(ok.status).toBe(200);
@@ -148,8 +149,8 @@ describe("registry api", () => {
   it("aggregates analytics, sessions and logs", async () => {
     const ctx = await setup();
     const id = ctx.engine.life.createQuest(ctx.rt.id, "q", "code-quest");
-    ctx.engine.life.recordCost(id, "planner", 0.5, 10, { model: "m/a", step: "plan", sessionId: "s1" });
-    ctx.engine.life.recordCost(id, "implementer", 0.25, 5, { model: "m/b", step: "implement", sessionId: "s2" });
+    ctx.engine.life.recordCost(id, { agent: "planner", usd: 0.5, tokens: 10, model: "m/a", step: "plan", sessionId: "s1" });
+    ctx.engine.life.recordCost(id, { agent: "implementer", usd: 0.25, tokens: 5, model: "m/b", step: "implement", sessionId: "s2" });
     const byModel = await ctx.call("GET", "/analytics?groupBy=model");
     expect(byModel.data.rows).toEqual([
       { key: "m/a", usd: 0.5, tokens: 10, runs: 1 },
@@ -185,7 +186,7 @@ describe("integrations api", () => {
     const after = await ctx.call("GET", "/integrations/github");
     expect(after.data).toMatchObject({ status: "disabled", enabled: false });
     const reloadProblems = (off.data.reloadProblems as string[]).join("\n");
-    expect(reloadProblems).toContain('integration "github" is disabled');
+    expect(reloadProblems).toContain('module "github" is disabled');
     const bad = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "wild" } } });
     expect(bad.status).toBe(422);
     const ok = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "direct" } } });

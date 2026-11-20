@@ -14,7 +14,7 @@ function job(over: Partial<JobSpec> = {}): JobSpec {
     enabled: true,
     concurrency: "skip",
     catchUp: false,
-    action: { kind: "poll", probe: "x.y", with: {} },
+    then: { uses: "poll", with: { probe: "x.y", with: {} } },
     deliver: [],
     path: undefined,
     repoId: undefined,

@@ -1,3 +1,30 @@
-export * from "./server.js";
-export * from "./tools.js";
-export * from "./registry-tools.js";
+export { createServer } from "./server.js";
+export {
+  actOnQuest,
+  describeQuest,
+  listModels,
+  listQuests,
+  listRepos,
+  listWorktrees,
+  questLogs,
+  resolveQuestId,
+  resume,
+  sayToQuest,
+  showQuest,
+  startQuest,
+  stopAll,
+  type QuestAction,
+  type SayKind,
+  type ToolContext,
+} from "./tools.js";
+export {
+  REGISTRY_KINDS,
+  RegistryClient,
+  getRegistry,
+  listRegistry,
+  runPipeline,
+  saveRegistry,
+  testRegistry,
+  type FetchLike,
+  type RegistryClientOptions,
+} from "./registry-tools.js";

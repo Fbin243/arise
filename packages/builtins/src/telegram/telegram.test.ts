@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { parseTelegramCommand } from "./telegram.js";
+import { parseTelegramCommand } from "./commands.js";
 import { createTypingLoop, type Every } from "./typing.js";
 import { COMMAND_MENU } from "./commands.js";
 import { createWorktreeUi } from "./worktrees.js";

@@ -1,14 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
-import {
-  formatWorktreeList,
-  type AccountsHost,
-  type ControlAction,
-  type IntegrationLogger,
-  type Host,
-  type HostControl,
-  type NotifyEvent,
-  type SayKind,
-} from "@arise/core";
+import type { ControlAction, IntegrationLogger, AriseClient as Host, ClientControl as HostControl, SayKind } from "@arise/sdk/plugin";
+import type { ProviderAuthPort as AccountsHost, NotifyEvent } from "@arise/sdk/ports";
+import { formatWorktreeList } from "@arise/builtins";
 import type { ActivityHub } from "./activity.js";
 import type { ChangeBroadcaster } from "./cdc.js";
 import type { Engine } from "./engine.js";
@@ -183,7 +176,7 @@ export function createHost(opts: {
   return {
     ...createControl(opts.engine, opts.stopFile, opts.activity),
     locale: opts.locale,
-    accounts: opts.accounts,
+    providers: opts.accounts,
     log: opts.log,
     env: (name) => process.env[name],
     timeline: (id) => showQuest(opts.engine, id),

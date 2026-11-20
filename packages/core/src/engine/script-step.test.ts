@@ -10,7 +10,7 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
-import { KindRegistry } from "./kind-registry.js";
+import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 
 const PIPELINE = [
   "steps:",
@@ -117,7 +117,7 @@ describe("script step", () => {
     expect(q.repo_id).toBe(t.store.repos.all().find((r) => r.path === "/other")?.id ?? "");
     expect(q.session_id).toBeNull();
     expect(t.store.stepState.session(t.questId, "plan")).toBeUndefined();
-    expect(t.status().build).toBe("success");
+    expect(t.status()["build"]).toBe("success");
   });
 
   it("fails the step when the repository cannot be used", async () => {
@@ -125,21 +125,21 @@ describe("script step", () => {
       throw new Error("not a git repository");
     });
     await t.pipeline.run(t.questId);
-    expect(t.status().build).toBe("fail");
+    expect(t.status()["build"]).toBe("fail");
     expect(t.detail("build")).toContain("cannot switch repository: not a git repository");
   });
 
   it("stays silent on empty output and [SILENT]", async () => {
     const t = setup([{ stdout: "[SILENT]" }]);
     await t.pipeline.run(t.questId);
-    expect(t.status().build).toBe("success");
+    expect(t.status()["build"]).toBe("success");
     expect(t.detail("build")).toBe("");
   });
 
   it("fails on a non-zero exit, on a timeout and on an unknown outcome", async () => {
     const t = setup([{ exitCode: 2, stderr: "kaput" }]);
     await t.pipeline.run(t.questId);
-    expect(t.status().build).toBe("fail");
+    expect(t.status()["build"]).toBe("fail");
     expect(t.detail("build")).toBe("exit 2: kaput");
     expect(t.store.quests.must(t.questId).needs_human).toBe(1);
     const slow = setup([{ exitCode: null, timedOut: true }]);
@@ -174,11 +174,11 @@ describe("script step", () => {
     ]);
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ build: "wait", after: "pending" });
-    expect(t.cron.tempJobs().map((j: JobSpec) => [j.key, j.action])).toEqual([
-      [`quest:${t.questId}:build`, { kind: "poll", probe: undefined, with: {} }],
+    expect(t.cron.tempJobs().map((j: JobSpec) => [j.key, j.then])).toEqual([
+      [`quest:${t.questId}:build`, { uses: "poll", with: { probe: undefined, with: {} } }],
     ]);
     await t.pipeline.advance(t.questId);
-    expect(t.status().build).toBe("wait");
+    expect(t.status()["build"]).toBe("wait");
     expect(t.detail("build")).toBe("running");
     const rerun = JSON.parse(t.calls[1]?.input ?? "{}");
     expect(rerun).toMatchObject({ entering: false });
@@ -192,6 +192,8 @@ describe("script step", () => {
   it("validates that script fields belong to script steps and need run", () => {
     const kinds = new KindRegistry().sets();
     const bad = tree({ ...BOTS, "pipelines/a.yaml": "steps:\n  - { id: a, kind: notify, run: x.sh }\n  - { id: b, kind: script }\n" });
-    expect(() => loadRegistries(standardLayers(bad, null), {}, kinds)).toThrow(/only valid on kind script[\s\S]*kind script needs run/);
+    expect(() => loadRegistries(standardLayers(bad, null), {}, kinds)).toThrow(
+      /Unrecognized key\(s\) in object: 'run'[\s\S]*script needs exactly one of run/,
+    );
   });
 });

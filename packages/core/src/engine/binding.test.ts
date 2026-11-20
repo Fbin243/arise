@@ -46,7 +46,7 @@ describe("runtime binding", () => {
     await ctx.engine.run(ctx.questId);
     const b = ctx.runs[0]?.binding;
     expect(ctx.runs[0]?.step).toBe("a");
-    expect(b?.access).toBe("worktree-write");
+    expect(b?.permissions.workspace).toBe("write");
     expect(b?.skills.map((s) => s.id)).toEqual(["style", "extra"]);
     expect(b?.tools.map((t) => t.id)).toEqual(["lint"]);
     expect(b?.mcps).toEqual([{ id: "docs", description: "", command: "docs-mcp", args: [], env: { TOKEN: "DOCS_TOKEN" }, headers: {} }]);
@@ -55,7 +55,7 @@ describe("runtime binding", () => {
 
   it("renders skills and tools into the system prompt deterministically", () => {
     const ctx = setup({ "pipelines/p.yaml": "steps:\n  - { id: a, kind: notify }\n" }, "p");
-    const bot = ctx.registries.bots.get("implementer")?.value;
+    const bot = ctx.registries.agents.get("implementer")?.value;
     if (!bot) throw new Error("no bot");
     const sys = renderSystem(resolveBinding(ctx.registries, bot));
     expect(sys).toContain("## Skill: style\nhouse style\n\nUse tabs.");
@@ -65,7 +65,7 @@ describe("runtime binding", () => {
 
   it("rejects unknown capabilities at runtime", () => {
     const ctx = setup({ "pipelines/p.yaml": "steps:\n  - { id: a, kind: notify }\n" }, "p");
-    const bot = ctx.registries.bots.get("reviewer")?.value;
+    const bot = ctx.registries.agents.get("reviewer")?.value;
     if (!bot) throw new Error("no bot");
     expect(() => resolveBinding(ctx.registries, bot, { skills: ["nope"], tools: [], mcps: [] })).toThrow("unknown skill nope");
   });

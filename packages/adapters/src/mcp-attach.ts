@@ -1,4 +1,4 @@
-import type { BoundMcp } from "@arise/core";
+import type { BoundMcp } from "@arise/sdk/ports";
 import type { Host } from "./opencode-client.js";
 
 export type EnvLookup = (name: string) => string | undefined;

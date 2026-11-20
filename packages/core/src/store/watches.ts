@@ -206,11 +206,11 @@ export class WatchRepo {
     return id;
   }
 
-  finishRun(id: string, status: WatchRunStatus, detail: string, events: number, at: number): void {
+  finishRun(id: string, result: { status: WatchRunStatus; detail: string; events: number; at: number }): void {
     this.db.run(
       this.db.qb
         .updateTable("cron_runs")
-        .set({ status, finished_at: at, detail: detail.slice(0, 4000), events })
+        .set({ status: result.status, finished_at: result.at, detail: result.detail.slice(0, 4000), events: result.events })
         .where("id", "=", id),
     );
   }

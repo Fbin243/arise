@@ -1,6 +1,8 @@
-import { outcome } from "@arise/sdk";
+import { outcome } from "@arise/sdk/plugin";
 import type { StepResult } from "../fsm/types.js";
-import type { EngineDeps, QuestOps } from "../engine/context.js";
+import type { EngineDeps } from "../engine/deps.js";
+import { block } from "../engine/human.js";
+import { timeExceeded } from "../engine/limits.js";
 import type { Step } from "../registry/schemas.js";
 import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";
@@ -49,7 +51,7 @@ function failed(e: unknown): StepResult {
 
 export interface GuardArgs {
   d: EngineDeps;
-  ops: QuestOps;
+  questId: string;
   step: Step;
   guards: GuardSet;
   tickMs: number;
@@ -57,15 +59,15 @@ export interface GuardArgs {
 }
 
 export function guardedRun(a: GuardArgs): Promise<StepResult> {
-  const { d, ops, step } = a;
+  const { d, questId, step } = a;
   const started = Date.now();
-  const stepRun = ops.begin(step.id);
+  const stepRun = d.runs.begin(questId, step.id);
   const limits = stepTimeouts(step, d.config);
   let forced: string | undefined;
   const check = (): Breach | undefined => {
     const now = Date.now();
     if (forced !== undefined) return { kind: "timeout", detail: forced };
-    if (ops.timeExceeded()) return { kind: "budget" };
+    if (timeExceeded(d, questId)) return { kind: "budget" };
     if (limits.timeoutMs > 0 && now - started >= limits.timeoutMs) {
       return { kind: "timeout", detail: `step ${step.id} exceeded its ${minutes(limits.timeoutMs)} timeout` };
     }
@@ -90,14 +92,14 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
     const breach = (b: Breach): void => {
       finish(() => {
         const sessions = [...stepRun.sessions];
-        ops.cancel(stepRun);
+        d.runs.cancel(stepRun);
         const stop = abortSessions(d, sessions);
         if (b.kind === "timeout") {
           void stop.then(() => resolve(outcome("timeout", b.detail)));
           return;
         }
         void stop
-          .then(() => ops.block("quest time limit reached"))
+          .then(() => block(d, questId, "quest time limit reached"))
           .then(() => resolve(outcome("halt")))
           .catch(reject);
       });
@@ -106,7 +108,7 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
       const b = check();
       if (b !== undefined) breach(b);
     }, a.tickMs);
-    const off = a.guards.add(ops.questId, (reason) => {
+    const off = a.guards.add(questId, (reason) => {
       forced = reason;
       breach({ kind: "timeout", detail: reason });
     });
@@ -114,5 +116,5 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
       (out) => finish(() => resolve(out)),
       (e: unknown) => finish(() => resolve(failed(e))),
     );
-  }).finally(() => ops.release(stepRun));
+  }).finally(() => d.runs.release(questId, stepRun));
 }

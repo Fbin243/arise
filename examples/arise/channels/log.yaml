@@ -1,0 +1,6 @@
+id: log
+description: Write notifications to a local file
+run: ../scripts/log-channel.py
+timeoutSec: 10
+events: []
+enabled: true

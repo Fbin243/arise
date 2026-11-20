@@ -1,9 +1,10 @@
-import type { StatusHint } from "@arise/sdk";
+import type { StatusHint } from "@arise/sdk/plugin";
 import { StepMachine } from "./fsm/apply.js";
 import { parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
 import type { StepFacts } from "./step-facts.js";
-import type { QuestPatch, QuestRow, Store } from "./store/index.js";
+import type { Store } from "./store/index.js";
+import type { QuestPatch, QuestRow } from "./store/quests.js";
 
 export type Stage = string;
 
@@ -33,13 +34,13 @@ export class Lifecycle {
     });
   }
 
-  createQuest(repoId: string, prompt: string, pipeline: string, facts: Record<string, unknown> = {}, parent?: string): string {
+  createQuest(repoId: string, prompt: string, pipeline: string, extra: { facts?: Record<string, unknown>; parent?: string } = {}): string {
     const id = this.store.id();
     const title = titleOf(prompt);
     this.store.withTx(() => {
       this.store.quests.insert({ id, repoId, title, prompt, branch: `arise/${id.slice(0, 8)}`, pipeline, at: Date.now() });
-      for (const [key, value] of Object.entries(facts)) this.store.facts.set(id, key, value);
-      if (parent !== undefined) this.store.links.add(parent, id, "spawn");
+      for (const [key, value] of Object.entries(extra.facts ?? {})) this.store.facts.set(id, key, value);
+      if (extra.parent !== undefined) this.store.links.add(extra.parent, id, "spawn");
       this.event(id, "queued", title);
     });
     return id;
@@ -159,15 +160,15 @@ export class Lifecycle {
     });
   }
 
-  recordCost(questId: string, agent: string, usd: number, tokens: number, meta: CostMeta = {}): void {
+  recordCost(questId: string, entry: { agent: string; usd: number; tokens: number } & CostMeta): void {
     this.store.costs.add({
       questId,
-      agent,
-      usd,
-      tokens,
-      ...(meta.model === undefined ? {} : { model: meta.model }),
-      ...(meta.step === undefined ? {} : { step: meta.step }),
-      ...(meta.sessionId === undefined ? {} : { sessionId: meta.sessionId }),
+      agent: entry.agent,
+      usd: entry.usd,
+      tokens: entry.tokens,
+      ...(entry.model === undefined ? {} : { model: entry.model }),
+      ...(entry.step === undefined ? {} : { step: entry.step }),
+      ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
     });
   }
 }

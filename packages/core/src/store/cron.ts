@@ -23,11 +23,11 @@ export class CronRepo {
     return this.db.get(this.db.qb.selectFrom("cron_state").selectAll().where("job_key", "=", key));
   }
 
-  saveState(key: string, schedule: string | null, next: number | null, last: number | null, done: boolean): void {
+  saveState(key: string, row: { schedule: string | null; next: number | null; last: number | null; done: boolean }): void {
     this.db.run(
       this.db.qb
         .insertInto("cron_state")
-        .values({ job_key: key, schedule, next_run_at: next, last_run_at: last, done: Number(done) })
+        .values({ job_key: key, schedule: row.schedule, next_run_at: row.next, last_run_at: row.last, done: Number(row.done) })
         .onConflict((oc) =>
           oc.column("job_key").doUpdateSet((eb) => ({
             schedule: eb.ref("excluded.schedule"),
@@ -63,8 +63,13 @@ export class CronRepo {
     );
   }
 
-  finishRun(id: string, status: RunStatus, finishedAt: number, detail: string, events: number): void {
-    this.db.run(this.db.qb.updateTable("cron_runs").set({ status, finished_at: finishedAt, detail, events }).where("id", "=", id));
+  finishRun(id: string, result: { status: RunStatus; finishedAt: number; detail: string; events: number }): void {
+    this.db.run(
+      this.db.qb
+        .updateTable("cron_runs")
+        .set({ status: result.status, finished_at: result.finishedAt, detail: result.detail, events: result.events })
+        .where("id", "=", id),
+    );
   }
 
   run(id: string): CronRunRow | undefined {

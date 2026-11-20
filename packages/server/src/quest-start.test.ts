@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ScriptRunArgs } from "@arise/core";
+import type { ScriptRunArgs } from "@arise/sdk/ports";
 import { setup } from "./test-support.js";
 
 interface Body {
@@ -10,7 +10,7 @@ interface Body {
   run: { status: string; detail: string };
 }
 
-const WATCHER = ["id: finder", "run: find.sh", "every: 30s"].join("\n");
+const WATCHER = ["id: finder", "schedule: every 30s", "action: { kind: script, run: find.sh }", "ttlMin: 120"].join("\n");
 
 function harness(output: (n: number) => unknown) {
   const calls: ScriptRunArgs[] = [];
@@ -22,7 +22,7 @@ function harness(output: (n: number) => unknown) {
       },
     },
     undefined,
-    { "watchers/finder.yaml": WATCHER },
+    { "cron/finder.yaml": WATCHER },
   );
   const api = async (method: string, path: string, body?: unknown) => {
     const res = await s.app.request(`/api${path}`, {

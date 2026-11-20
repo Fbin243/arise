@@ -18,7 +18,7 @@ export interface AgentTaskResult {
 
 export async function runAgentTask(engine: Engine, task: AgentTask): Promise<AgentTaskResult> {
   const registries = task.repo?.pipeline.registries ?? engine.baseRegistries;
-  const bot = [...registries.bots.values()].find((b) => b.enabled && (b.id === task.bot || b.value.aliases.includes(task.bot)));
+  const bot = [...registries.agents.values()].find((b) => b.enabled && (b.id === task.bot || b.value.aliases.includes(task.bot)));
   if (bot === undefined) throw new Error(`unknown bot ${task.bot}`);
   const res = await engine.ports.runtime.runAgent({
     questId: task.id,

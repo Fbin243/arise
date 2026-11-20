@@ -1,14 +1,15 @@
-import type { CronAction } from "../registry/schemas.js";
-import type { PollRegistry, PollSpec } from "../engine/context.js";
-import type { CronRunRow, CronStateRow, RunStatus, RunTrigger, Store } from "../store/index.js";
+import type { PollRegistry, PollSpec } from "../engine/deps.js";
+import type { CronThen } from "../registry/schemas.js";
+import type { Store } from "../store/index.js";
+import type { CronRunRow, CronStateRow } from "../store/cron.js";
+import type { RunStatus, RunTrigger } from "../store/schema.js";
 import { type Schedule, followUp, nextRun, parseDuration, parseSchedule } from "./schedule.js";
 
 export type { RunStatus, RunTrigger } from "../store/schema.js";
 
-export interface PollAction {
-  kind: "poll";
-  probe: string | undefined;
-  with: Record<string, unknown>;
+export interface PollThen {
+  uses: "poll";
+  with: { probe: string | undefined; with: Record<string, unknown> };
 }
 
 export interface JobSpec {
@@ -19,7 +20,7 @@ export interface JobSpec {
   enabled: boolean;
   concurrency: "skip" | "parallel";
   catchUp: boolean;
-  action: CronAction | PollAction;
+  then: CronThen | PollThen;
   deliver: string[];
   path: string | undefined;
   repoId: string | undefined;
@@ -104,7 +105,7 @@ export class CronService implements PollRegistry {
       enabled: true,
       concurrency: "skip",
       catchUp: false,
-      action: { kind: "poll", probe: spec.probe, with: spec.with },
+      then: { uses: "poll", with: { probe: spec.probe, with: spec.with } },
       deliver: [],
       path: undefined,
       repoId: undefined,
@@ -134,15 +135,10 @@ export class CronService implements PollRegistry {
     return this.store.cron.state(key);
   }
 
-  private saveState(key: string, schedule: string | null, next: number | null, last: number | null, done: boolean): void {
-    this.store.cron.saveState(key, schedule, next, last, done);
-  }
-
   scriptState(key: string): Record<string, unknown> {
     const raw = this.state(key)?.state;
-    if (raw === null || raw === undefined) return {};
     try {
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown = raw ? JSON.parse(raw) : {};
       return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
     } catch {
       return {};
@@ -158,11 +154,7 @@ export class CronService implements PollRegistry {
     if (temp !== undefined) return temp.next;
     if (!job.enabled || job.template || job.scheduleText === undefined) return null;
     const st = this.state(job.key);
-    if (st === undefined || st.schedule !== job.scheduleText) return this.projected(job);
-    return st.done === 1 ? null : st.next_run_at;
-  }
-
-  private projected(job: JobSpec): number | null {
+    if (st !== undefined && st.schedule === job.scheduleText) return st.done === 1 ? null : st.next_run_at;
     const s = scheduleOf(job);
     return s === undefined ? null : nextRun(s, this.now());
   }
@@ -222,14 +214,14 @@ export class CronService implements PollRegistry {
     }
     this.running.set(job.key, Math.max(0, (this.running.get(job.key) ?? 1) - 1));
     const finished = this.now();
-    this.store.cron.finishRun(id, status, finished, detail.slice(0, 4000), events);
+    this.store.cron.finishRun(id, { status, finishedAt: finished, detail: detail.slice(0, 4000), events });
     if (!job.temp) this.touchLast(job.key, finished);
     return this.record(id);
   }
 
   private touchLast(key: string, at: number): void {
     const st = this.state(key);
-    if (st !== undefined) this.saveState(key, st.schedule, st.next_run_at, at, st.done === 1);
+    if (st !== undefined) this.store.cron.saveState(key, { schedule: st.schedule, next: st.next_run_at, last: at, done: st.done === 1 });
   }
 
   private record(id: string): RunRecord {
@@ -251,12 +243,10 @@ export class CronService implements PollRegistry {
 
   private due(job: JobSpec, at: number): boolean {
     const temp = this.temps.get(job.key);
-    if (temp !== undefined) {
-      if (temp.next > at) return false;
-      temp.next = at + temp.every;
-      return true;
-    }
-    return this.dueScheduled(job, at);
+    if (temp === undefined) return this.dueScheduled(job, at);
+    if (temp.next > at) return false;
+    temp.next = at + temp.every;
+    return true;
   }
 
   private dueScheduled(job: JobSpec, at: number): boolean {
@@ -264,13 +254,13 @@ export class CronService implements PollRegistry {
     if (!job.enabled || job.template || schedule === undefined || job.scheduleText === undefined) return false;
     const st = this.state(job.key);
     if (st === undefined || st.schedule !== job.scheduleText) {
-      this.saveState(job.key, job.scheduleText, nextRun(schedule, at), null, false);
+      this.store.cron.saveState(job.key, { schedule: job.scheduleText, next: nextRun(schedule, at), last: null, done: false });
       return false;
     }
     if (st.done === 1 || st.next_run_at === null || st.next_run_at > at) return false;
     const late = at - st.next_run_at > this.lateMs;
     const next = followUp(schedule, at);
-    this.saveState(job.key, job.scheduleText, next, null, next === null);
+    this.store.cron.saveState(job.key, { schedule: job.scheduleText, next, last: null, done: next === null });
     return !late || job.catchUp;
   }
 
@@ -280,9 +270,7 @@ export class CronService implements PollRegistry {
 
   start(intervalMs = 15_000): void {
     this.stop();
-    this.timer = setInterval(() => {
-      this.tick();
-    }, intervalMs);
+    this.timer = setInterval(() => this.tick(), intervalMs);
   }
 
   stop(): void {

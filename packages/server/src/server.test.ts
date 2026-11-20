@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { createFakeTranscript, type TranscriptSession } from "@arise/core";
+import { createFakeTranscript } from "@arise/core";
+import type { TranscriptSession } from "@arise/sdk/ports";
 import { ChangeBroadcaster } from "./cdc.js";
 import { ActivityHub } from "./activity.js";
 import { createControl } from "./host.js";

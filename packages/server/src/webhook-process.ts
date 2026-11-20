@@ -1,7 +1,6 @@
 import {
-  type EmittedEvent,
   type Webhook,
-  type WebhookAction,
+  type WebhookThen,
   type WebhookView,
   eventsOf,
   filterMatches,
@@ -14,10 +13,10 @@ import {
   scriptDirs,
   scriptFieldsOf,
 } from "@arise/core";
-import { runAgentTask } from "./agent-task.js";
-import { cronJobs } from "./cron-jobs.js";
+import type { EmittedEvent } from "@arise/sdk/plugin";
 import { deliver } from "./deliver.js";
 import type { Engine, RepoRuntime } from "./engine.js";
+import { actionsOf, runThenExec } from "./then-run.js";
 import type { Resolved } from "./webhook-router.js";
 
 export interface Outcome {
@@ -89,48 +88,51 @@ function repoOf(engine: Engine, r: Resolved, view: WebhookView, ref: string | un
   return r.repo;
 }
 
-async function runAgentAction(
-  engine: Engine,
-  r: Resolved,
-  a: Extract<WebhookAction, { agent: string }>,
-  view: WebhookView,
-  id: string,
-): Promise<void> {
-  const def = r.entry.value;
-  const template = a.prompt ?? def.prompt ?? "{payload}";
-  const res = await runAgentTask(engine, {
-    id: `hook:${id}`,
-    bot: a.agent,
-    prompt: renderBraces(template, view),
-    skills: a.skills,
-    model: a.model,
-    workdir: a.workdir,
-    repo: repoOf(engine, r, view, a.repo),
-  });
-  if (def.deliver.length > 0) await deliver(engine, def.deliver, { area: "hooks", source: id, title: id, text: res.text });
+function textOf(v: Record<string, unknown>, key: string): string | undefined {
+  const value = v[key];
+  return typeof value === "string" ? value : undefined;
 }
 
-async function runAction(engine: Engine, r: Resolved, a: WebhookAction, view: WebhookView, id: string): Promise<number> {
-  if ("emit" in a) {
-    const payload = Object.keys(a.payloadMap).length === 0 ? recordOf(view.payload) : mapPayload(a.payloadMap, view);
-    const key = a.key === undefined ? undefined : renderPaths(a.key, view);
-    return engine.bus.emit(a.emit, payload, { source: `hook:${id}`, ...(key === undefined ? {} : { key }) }) === undefined ? 0 : 1;
+function stringMap(v: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(recordOf(v)).flatMap(([k, x]) => (typeof x === "string" ? [[k, x]] : [])));
+}
+
+function optionsOf(call: WebhookThen, view: WebhookView, fallbackPrompt: string | undefined): Record<string, unknown> {
+  const a = call.with;
+  if (call.uses === "event.emit") {
+    const mapped = stringMap(a["payloadMap"]);
+    const payload = Object.keys(mapped).length === 0 ? recordOf(view.payload) : mapPayload(mapped, view);
+    const key = textOf(a, "key");
+    return {
+      event: textOf(a, "event") ?? "",
+      payload,
+      ...(key === undefined ? {} : { key: renderPaths(key, view) }),
+    };
   }
-  if ("pipeline" in a) {
-    const target = repoOf(engine, r, view, a.repo)?.id;
-    if (target === undefined) throw new Error("pipeline action needs a repo");
-    const facts = recordOf(renderPathsDeep(a.facts, view));
-    await engine.quest(target, renderBraces(a.prompt, view), { pipeline: a.pipeline, facts });
-    return 0;
+  if (call.uses === "pipeline.start") {
+    return { ...a, facts: recordOf(renderPathsDeep(a["facts"], view)) };
   }
-  if ("agent" in a) {
-    await runAgentAction(engine, r, a, view, id);
-    return 0;
+  if (call.uses === "agent" && textOf(a, "prompt") === undefined && fallbackPrompt !== undefined) {
+    return { ...a, prompt: fallbackPrompt };
   }
-  const job = cronJobs(engine).find((j) => j.id === a.cron);
-  if (job === undefined) throw new Error(`unknown cron job ${a.cron}`);
-  engine.cron.trigger(job, "webhook");
-  return 0;
+  return a;
+}
+
+async function runAction(engine: Engine, r: Resolved, call: WebhookThen, view: WebhookView, id: string): Promise<number> {
+  const result = await runThenExec({
+    engine,
+    actions: actionsOf(engine, r.repo?.id),
+    uses: call.uses,
+    options: optionsOf(call, view, r.entry.value.prompt),
+    source: `hook:${id}`,
+    repo: repoOf(engine, r, view, textOf(call.with, "repo")),
+    vars: {},
+    render: (template) => renderBraces(template, view),
+    deliver: r.entry.value.deliver,
+    area: "hooks",
+    title: id,
+  });
+  return result.events;
 }
 
 async function parsed(
@@ -157,7 +159,7 @@ async function parsed(
     );
     const next = { ...view, repo: res.repoPath ?? "" };
     const events = emitAll(engine, id, res.events, errors);
-    return { view: next, events, stop: res.repoPath === undefined && def.actions.length === 0 };
+    return { view: next, events, stop: res.repoPath === undefined && def.then.length === 0 };
   } catch (e) {
     errors.push(message(e));
     return { view, events: 0, stop: false };
@@ -189,7 +191,7 @@ export async function processDelivery(
   events += p.events;
   if (p.stop) return { status: 202, body: "repo not registered", outcome: "ignored", events, actions: 0 };
   let actions = 0;
-  for (const a of def.actions) {
+  for (const a of def.then) {
     if (!filterMatches(a.filter, p.view)) continue;
     try {
       events += await runAction(engine, r, a, p.view, id);

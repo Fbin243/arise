@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { dispatchQuest } from "../packages/builtins/src/intake/index.js";
-import { DISPATCH_EVENT } from "../packages/builtins/src/intake/route-step.js";
+import { DISPATCH_EVENT } from "../packages/builtins/src/intake/route-action.js";
 import { type HarnessOptions, makeHarness } from "./harness.js";
 
 const ROUTE = 'ROUTE: {"pipeline":"general","title":"tidy docs","prompt":"tidy the docs folder"}';

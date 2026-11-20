@@ -1,4 +1,5 @@
-import type { Store, WatchRepo } from "../store/index.js";
+import type { Store } from "../store/index.js";
+import type { WatchRepo } from "../store/watches.js";
 import { type WatchHealth, backoffFactor, evaluateHealth } from "./health.js";
 import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, backgroundKey } from "./records.js";
 
@@ -179,7 +180,7 @@ export class WatchService {
         this.records.setStatus(instance.id, "failed", `${failures} consecutive failures`, this.now());
     }
     this.running.delete(instance.id);
-    this.records.finishRun(runId, status, detail, events, this.now());
+    this.records.finishRun(runId, { status, detail, events, at: this.now() });
     this.records.prune(instance.id);
     const run = this.records.runs(instance.id, 1)[0];
     if (run === undefined) throw new Error("run record missing");
@@ -196,7 +197,7 @@ export class WatchService {
   }
 
   health(i: WatchInstance, at: number = this.now(), staleFactor = 3): WatchHealth {
-    return evaluateHealth(i, this.records.lastOkAt(i.id), at, staleFactor, this.o.active(i));
+    return evaluateHealth(i, { lastOkAt: this.records.lastOkAt(i.id), at, staleFactor, runnable: this.o.active(i) });
   }
 
   checkHealth(staleFactor: number, at: number = this.now()): HealthChange[] {

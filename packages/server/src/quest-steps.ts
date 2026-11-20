@@ -36,9 +36,9 @@ export function questSteps(engine: Engine, questId: string) {
     rows.delete(s.id);
     return {
       id: s.id,
-      kind: s.kind,
+      kind: s.uses,
       stage: s.stage ?? s.id,
-      bot: s.bot ?? null,
+      bot: s.with.agent ?? null,
       needs: s.needs,
       on: gotos(s),
       status: settledStatus(q, r?.status ?? "pending"),

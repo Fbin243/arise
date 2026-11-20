@@ -24,7 +24,7 @@ function harness(execute: (n: number) => Promise<WatchOutcome> = async () => OK,
 
 function job(fields: Record<string, unknown>) {
   const { id, run, ...rest } = fields;
-  return CronSchema.parse({ id, action: { kind: "script", run: run ?? "x.sh" }, ...rest });
+  return CronSchema.parse({ id, then: { uses: "script", with: { run: run ?? "x.sh" } }, ...rest });
 }
 
 const base = { watcherId: "w", params: { a: "1" }, origin: "agent" as const, everyMs: 30_000 };

@@ -1,4 +1,4 @@
-import { ConfigError, messageOf, stepError } from "../fsm/errors.js";
+import { ConfigError, PolicyError, messageOf, stepError } from "../fsm/errors.js";
 import type { StepError } from "../fsm/types.js";
 
 const PERMANENT = [
@@ -58,6 +58,7 @@ export function classifyStepError(text: string): StepError {
 }
 
 export function toStepError(e: unknown): StepError {
+  if (e instanceof PolicyError) return stepError(e.needsHuman ? "needs_input" : "fatal", e.message);
   if (e instanceof ConfigError) return stepError("config", e.message);
   return classifyStepError(messageOf(e));
 }

@@ -4,13 +4,14 @@ import { parse, stringify } from "yaml";
 import {
   DEFAULTS_DIR,
   type Entry,
-  KindRegistry,
+  ActionRegistry,
   type Layer,
   type Registries,
   type RegistryKind,
   SCHEMAS,
   applyAgentOverrides,
   loadRegistriesUnchecked,
+  normalizeEntry,
   parseFrontmatter,
   standardLayers,
   validateRegistries,
@@ -33,7 +34,7 @@ export class HttpError extends Error {
 export const ARISE_ROOT = resolve(import.meta.dir, "../../..");
 
 const LABELS: Record<RegistryKind, string> = {
-  bots: "bot",
+  agents: "agent",
   skills: "skill",
   tools: "tool",
   mcps: "mcp",
@@ -41,6 +42,7 @@ const LABELS: Record<RegistryKind, string> = {
   cron: "cron",
   webhooks: "webhook",
   notifiers: "notifier",
+  channels: "channel",
 };
 
 function realish(p: string): string {
@@ -101,8 +103,8 @@ export interface Snapshot {
 
 export function snapshot(engine: Engine, repo: RepoRuntime | undefined): Snapshot {
   const { registries, problems } = loadRegistriesUnchecked(layersFor(engine, repo));
-  const merged = { ...registries, bots: applyAgentOverrides(registries.bots, repo?.config.agents ?? {}) };
-  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
+  const merged = { ...registries, agents: applyAgentOverrides(registries.agents, repo?.config.agents ?? {}) };
+  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet).sets();
   return { registries: merged, problems: [...problems, ...validateRegistries(merged, kinds)], warnings: warnRegistries(merged) };
 }
 
@@ -155,7 +157,7 @@ export function getEntry(engine: Engine, kind: RegistryKind, id: string, repo: R
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${LABELS[kind]} ${id}`);
   const files: Record<string, string> = {};
-  for (const f of [e.path, ...(kind === "bots" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
+  for (const f of [e.path, ...(kind === "agents" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
     if (f !== "config.yaml" && existsSync(f)) files[f] = readFileSync(f, "utf8");
   }
   return { ...view(kind, e, snap.problems, snap.warnings), files };
@@ -165,7 +167,7 @@ export function entryPaths(kind: RegistryKind, dir: string, id: string): string[
   const root = join(dir, kind);
   if (kind === "skills") return [join(root, id, "SKILL.md")];
   const base = [join(root, `${id}.yaml`), join(root, `${id}.yml`)];
-  return kind === "bots" ? [...base, join(root, `${id}.md`)] : base;
+  return kind === "agents" ? [...base, join(root, `${id}.md`)] : base;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -182,7 +184,7 @@ export function inputValue(kind: RegistryKind, body: Record<string, unknown>): R
   const doc: unknown = parse(body.raw);
   if (doc !== null && doc !== undefined && !isRecord(doc)) throw new HttpError(400, "raw must be a YAML mapping");
   const out = isRecord(doc) ? { ...doc } : {};
-  if (kind === "bots" && typeof body.system === "string") out.system = body.system;
+  if (kind === "agents" && typeof body.system === "string") out.system = body.system;
   return out;
 }
 
@@ -197,9 +199,9 @@ export function serialize(kind: RegistryKind, dir: string, id: string, value: Re
     return files;
   }
   const { system, ...rest } = value;
-  const yamlValue = kind === "bots" ? rest : value;
+  const yamlValue = kind === "agents" ? rest : value;
   files.set(join(root, `${id}.yaml`), stringify({ ...yamlValue, id }));
-  if (kind === "bots" && typeof system === "string") files.set(join(root, `${id}.md`), `${system}\n`);
+  if (kind === "agents" && typeof system === "string") files.set(join(root, `${id}.md`), `${system}\n`);
   return files;
 }
 
@@ -247,7 +249,12 @@ function commit(engine: Engine, t: Target, files: Map<string, string | null>): s
 
 export function saveEntry(engine: Engine, kind: RegistryKind, id: string, body: Record<string, unknown>, t: Target): SaveResult {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) throw new HttpError(400, `bad id ${id}`);
-  const value = { ...inputValue(kind, body), id };
+  let value: Record<string, unknown>;
+  try {
+    value = normalizeEntry(kind, { ...inputValue(kind, body), id }).raw;
+  } catch (error) {
+    throw new HttpError(422, error instanceof Error ? error.message : String(error));
+  }
   const parsed = SCHEMAS[kind].safeParse(value);
   if (!parsed.success) {
     throw new HttpError(

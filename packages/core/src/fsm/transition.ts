@@ -55,7 +55,7 @@ function outcomeOf(event: Extract<StepEvent, { type: "outcome" }>, ctx: Transiti
       };
     case "wait":
       return {
-        state: "waiting",
+        state: event.needsHuman === true ? "needs_human" : "waiting",
         effects: [
           { type: "project", status: "wait", detail },
           { type: "counter", kind: "retry", value: 0 },
@@ -179,6 +179,11 @@ function decidedOf(event: Extract<StepEvent, { type: "decided" }>, ctx: Transiti
       return {
         state: "failed",
         effects: [{ type: "project", status: "changes", detail: clip(event.detail) }, exit("revise", ctx, event.detail)],
+      };
+    case "fail":
+      return {
+        state: "failed",
+        effects: [{ type: "project", status: "fail", detail: clip(event.detail) }, exit("fail", ctx, event.detail)],
       };
     case "rerun":
       return { state: "ready", effects: [{ type: "rerun", on: true }] };

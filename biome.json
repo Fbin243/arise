@@ -38,6 +38,7 @@
         "noDebugger": "error",
         "noDoubleEquals": "error",
         "noTemplateCurlyInString": "error",
+        "noThenProperty": "error",
         "useIterableCallbackReturn": "off",
         "noFocusedTests": "error",
         "noSkippedTests": "error",
@@ -56,6 +57,18 @@
   "overrides": [
     { "includes": ["packages/cli/src/**", "scripts/**"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } },
     { "includes": ["**/*.test.ts", "**/*.test.tsx"], "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } } },
-    { "includes": ["packages/dashboard/vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } }
+    { "includes": ["packages/dashboard/vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } },
+    {
+      "includes": [
+        "packages/core/src/registry/schemas.ts",
+        "packages/core/src/registry/normalize.ts",
+        "packages/core/src/cron/service.ts",
+        "packages/core/src/cron/cron.test.ts",
+        "packages/core/src/watch/watch.test.ts",
+        "packages/server/src/cron-jobs.ts",
+        "packages/server/src/routes-automation.ts"
+      ],
+      "linter": { "rules": { "suspicious": { "noThenProperty": "off" } } }
+    }
   ]
 }

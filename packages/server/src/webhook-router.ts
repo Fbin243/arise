@@ -8,8 +8,8 @@ import {
   getPath,
   renderBraces,
   verifyHmac,
-  verifySignature,
 } from "@arise/core";
+import { verifySignature } from "@arise/sdk/protocol";
 import type { Engine, RepoRuntime } from "./engine.js";
 import { processDelivery } from "./webhook-process.js";
 

@@ -1,0 +1,15 @@
+id: demo.echo
+options:
+  type: object
+  properties:
+    text:
+      type: string
+  required: [text]
+outputs:
+  type: object
+  properties:
+    text:
+      type: string
+requires: []
+parallelSafe: true
+run: echo.py

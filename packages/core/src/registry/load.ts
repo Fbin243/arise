@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parse } from "yaml";
-import { REGISTRY_KINDS, type RegistryKind, type RegistryValues, SCHEMAS } from "./schemas.js";
+import { normalizeEntry } from "./normalize.js";
+import type { RegistryKind, RegistryValues } from "./schemas.js";
+import { SCHEMAS } from "./schemas.js";
 
 export type Source = "builtin" | "user" | "project";
 
@@ -21,6 +23,11 @@ export interface Entry<T> {
 export type Registry<T> = Map<string, Entry<T>>;
 
 export type Registries = { [K in RegistryKind]: Registry<RegistryValues[K]> };
+
+interface Notes {
+  problems: string[];
+  deprecations: string[];
+}
 
 interface RawEntry {
   id: string;
@@ -59,32 +66,31 @@ function readYaml(path: string): Record<string, unknown> {
   return v;
 }
 
-function rawFiles(kind: RegistryKind, layer: Layer): { id: string; path: string; read: () => Record<string, unknown> }[] {
-  const root = join(layer.dir, kind);
-  if (kind === "skills") {
-    return listDir(root)
-      .filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, "SKILL.md")))
-      .map((d) => {
-        const path = join(root, d, "SKILL.md");
-        return {
-          id: d,
-          path,
-          read: () => {
-            const { meta, body } = parseFrontmatter(readFileSync(path, "utf8"));
-            return { ...meta, body };
-          },
-        };
-      });
-  }
-  const own = yamlFiles(kind, root, (raw) => raw);
-  return kind === "cron" ? [...own, ...yamlFiles(kind, join(layer.dir, "watchers"), legacyWatcher)] : own;
+interface RawFile {
+  id: string;
+  path: string;
+  deprecated: string | undefined;
+  read: () => Record<string, unknown>;
 }
 
-function yamlFiles(
-  kind: RegistryKind,
-  root: string,
-  adapt: (raw: Record<string, unknown>) => Record<string, unknown>,
-): { id: string; path: string; read: () => Record<string, unknown> }[] {
+function skillFiles(root: string): RawFile[] {
+  return listDir(root)
+    .filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, "SKILL.md")))
+    .map((d) => {
+      const path = join(root, d, "SKILL.md");
+      return {
+        id: d,
+        path,
+        deprecated: undefined,
+        read: () => {
+          const { meta, body } = parseFrontmatter(readFileSync(path, "utf8"));
+          return { ...meta, body };
+        },
+      };
+    });
+}
+
+function yamlFiles(kind: RegistryKind, root: string, deprecated: string | undefined): RawFile[] {
   return listDir(root)
     .filter((f) => [".yaml", ".yml"].includes(extname(f)))
     .map((f) => {
@@ -93,63 +99,58 @@ function yamlFiles(
       return {
         id,
         path,
+        deprecated,
         read: () => {
           const raw = readYaml(path);
           const md = join(root, `${id}.md`);
-          if (kind === "bots" && existsSync(md)) return { ...raw, system: readFileSync(md, "utf8").trim() };
-          return adapt(raw);
+          return kind === "agents" && existsSync(md) ? { ...raw, system: readFileSync(md, "utf8").trim() } : raw;
         },
       };
     });
 }
 
-function legacyWatcher(raw: Record<string, unknown>): Record<string, unknown> {
-  const { run, args, env, timeoutSec, every, background, ...rest } = raw;
-  const action = {
-    kind: "script",
-    run,
-    ...(args === undefined ? {} : { args }),
-    ...(env === undefined ? {} : { env }),
-    timeoutSec: timeoutSec ?? 60,
-  };
-  return {
-    ...rest,
-    action,
-    schedule: `every ${typeof every === "string" ? every : "1m"}`,
-    ttlMin: rest.ttlMin ?? 120,
-    ...(background === undefined ? {} : { instances: background }),
-  };
+function rawFiles(kind: RegistryKind, layer: Layer): RawFile[] {
+  const root = join(layer.dir, kind);
+  if (kind === "skills") return skillFiles(root);
+  const own = yamlFiles(kind, root, undefined);
+  if (kind === "channels") return [...yamlFiles(kind, join(layer.dir, "notifiers"), "notifiers/ is deprecated, use channels/"), ...own];
+  if (kind !== "agents") return own;
+  return [...yamlFiles(kind, join(layer.dir, "bots"), "the bots/ directory is deprecated, move the file to agents/"), ...own];
 }
 
-function normalize(kind: RegistryKind, raw: Record<string, unknown>): Record<string, unknown> {
-  if (kind !== "webhooks" || !("deliver_only" in raw)) return raw;
-  const { deliver_only: alias, ...rest } = raw;
-  return { ...rest, deliverOnly: alias };
+function removedWatchers(layer: Layer): string[] {
+  return yamlFiles("cron", join(layer.dir, "watchers"), undefined).map(
+    (f) =>
+      `${f.path}: the watchers/ directory is no longer loaded; define it as a cron job with then: { uses: script } (see docs/scripts.md)`,
+  );
 }
 
-function collect(kind: RegistryKind, layers: Layer[], problems: string[]): Map<string, RawEntry> {
+function collect(kind: RegistryKind, layers: Layer[], notes: Notes): Map<string, RawEntry> {
   const out = new Map<string, RawEntry>();
   for (const layer of layers) {
+    if (kind === "cron") notes.problems.push(...removedWatchers(layer));
     for (const f of rawFiles(kind, layer)) {
       try {
-        const raw = normalize(kind, f.read());
-        const id = typeof raw.id === "string" ? raw.id : f.id;
+        const { raw, notes: found } = normalizeEntry(kind, f.read());
+        const id = typeof raw["id"] === "string" ? raw["id"] : f.id;
         const prev = out.get(id);
+        if (f.deprecated !== undefined) notes.deprecations.push(`${f.path}: ${f.deprecated}`);
+        for (const note of found) notes.deprecations.push(`${f.path}: ${note}`);
         out.set(id, { id, source: layer.source, path: f.path, raw: { ...(prev?.raw ?? {}), ...raw, id } });
       } catch (e) {
-        problems.push(`${f.path}: ${(e as Error).message}`);
+        notes.problems.push(`${f.path}: ${(e as Error).message}`);
       }
     }
   }
   return out;
 }
 
-function build<K extends RegistryKind>(kind: K, layers: Layer[], problems: string[]): Registry<RegistryValues[K]> {
+function build<K extends RegistryKind>(kind: K, layers: Layer[], notes: Notes): Registry<RegistryValues[K]> {
   const reg: Registry<RegistryValues[K]> = new Map();
-  for (const r of collect(kind, layers, problems).values()) {
+  for (const r of collect(kind, layers, notes).values()) {
     const res = SCHEMAS[kind].safeParse(r.raw);
     if (!res.success) {
-      problems.push(`${r.path}: ${res.error.issues.map((i) => `${i.path.join(".") || "(root)"} ${i.message}`).join("; ")}`);
+      notes.problems.push(`${r.path}: ${res.error.issues.map((i) => `${i.path.join(".") || "(root)"} ${i.message}`).join("; ")}`);
       continue;
     }
     const value = res.data as RegistryValues[K];
@@ -158,19 +159,26 @@ function build<K extends RegistryKind>(kind: K, layers: Layer[], problems: strin
   return reg;
 }
 
-export function loadRegistriesUnchecked(layers: Layer[]): { registries: Registries; problems: string[] } {
-  const problems: string[] = [];
+export interface Loaded {
+  registries: Registries;
+  problems: string[];
+  deprecations: string[];
+}
+
+export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
+  const notes: Notes = { problems: [], deprecations: [] };
   const registries: Registries = {
-    bots: build("bots", layers, problems),
-    skills: build("skills", layers, problems),
-    tools: build("tools", layers, problems),
-    mcps: build("mcps", layers, problems),
-    pipelines: build("pipelines", layers, problems),
-    cron: build("cron", layers, problems),
-    webhooks: build("webhooks", layers, problems),
-    notifiers: build("notifiers", layers, problems),
+    agents: build("agents", layers, notes),
+    skills: build("skills", layers, notes),
+    tools: build("tools", layers, notes),
+    mcps: build("mcps", layers, notes),
+    pipelines: build("pipelines", layers, notes),
+    cron: build("cron", layers, notes),
+    webhooks: build("webhooks", layers, notes),
+    notifiers: build("notifiers", layers, notes),
+    channels: build("channels", layers, notes),
   };
-  return { registries, problems };
+  return { registries, ...notes };
 }
 
 export function standardLayers(
@@ -188,5 +196,3 @@ export function standardLayers(
 export function enabledValues<T>(reg: Registry<T>): T[] {
   return [...reg.values()].filter((e) => e.enabled).map((e) => e.value);
 }
-
-export { REGISTRY_KINDS };

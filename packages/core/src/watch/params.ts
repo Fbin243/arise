@@ -13,7 +13,7 @@ export interface ParamSource {
 }
 
 export function isTemplate(job: CronJob): boolean {
-  return job.action.kind === "script" && (job.params.length > 0 || job.instances.length > 0 || job.ttlMin !== undefined);
+  return job.then.uses === "script" && (job.params.length > 0 || job.instances.length > 0 || job.ttlMin !== undefined);
 }
 
 export function resolveParams(def: ParamSource, given: Record<string, string>): ParamResult {
@@ -57,9 +57,9 @@ export function ttlOf(job: Pick<CronJob, "ttlMin">): number {
 export function templateProblems(job: CronJob): string[] {
   const where = `cron ${job.id}`;
   const out: string[] = [];
-  if (job.action.kind !== "script") {
+  if (job.then.uses !== "script") {
     if (job.params.length > 0 || job.instances.length > 0 || job.ttlMin !== undefined) {
-      out.push(`${where}: params, instances and ttlMin need a script action`);
+      out.push(`${where}: params, instances and ttlMin need a script call (then: { uses: script })`);
     }
     return out;
   }

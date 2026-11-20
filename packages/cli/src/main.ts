@@ -297,6 +297,23 @@ const main = defineCommand({
     daemon,
     doctor,
     version,
+    "migrate-config": defineCommand({
+      meta: { name: "migrate-config", description: "Preview or write SDK v2 configuration migration" },
+      args: {
+        repo: { type: "string", description: "Repository name or path for project scope" },
+        scope: { type: "string", default: "user", description: "user or project" },
+        write: { type: "boolean", default: false, description: "Write the migration; default previews paths" },
+      },
+      async run({ args }) {
+        const result = await client.migrateConfig({
+          scope: typeof args["scope"] === "string" ? args["scope"] : "user",
+          write: args["write"] === true,
+          ...(typeof args["repo"] === "string" ? { repo: args["repo"] } : {}),
+        });
+        console.log(`${result.written ? "Migrated" : "Would migrate"} ${result.paths.length} files`);
+        for (const path of result.paths) console.log(path);
+      },
+    }),
     quest,
     status,
     show,

@@ -1,0 +1,42 @@
+import type { Ports } from "@arise/sdk/ports";
+import type { ActionRegistry } from "../actions/registry.js";
+import type { EventBus } from "../bus.js";
+import type { AriseConfig } from "../config.js";
+import type { Lifecycle } from "../lifecycle.js";
+import type { Registries } from "../registry/load.js";
+import type { Store } from "../store/index.js";
+import type { ChannelRegistry } from "./channels.js";
+import type { StepRuns } from "./step-runs.js";
+import type { PipelineStart } from "@arise/sdk/plugin";
+
+export interface PollSpec {
+  questId: string;
+  stepId: string;
+  every: string;
+  probe?: string;
+  with: Record<string, unknown>;
+}
+
+export interface PollRegistry {
+  ensure(spec: PollSpec): void;
+  drop(questId: string, stepId: string): void;
+}
+
+export interface EngineDeps extends Registries {
+  store: Store;
+  life: Lifecycle;
+  ports: Ports;
+  config: AriseConfig;
+  actions: ActionRegistry;
+  bus: EventBus;
+  polls: PollRegistry;
+  runs: StepRuns;
+  env: (name: string) => string | undefined;
+  home: string | null;
+  random: () => number;
+  stopFileExists: () => boolean;
+  channelSet: ChannelRegistry;
+  useRepo?: (path: string) => Promise<string>;
+  startPipeline?: (request: PipelineStart) => Promise<string>;
+  triggerCron?: (id: string) => void;
+}

@@ -1,7 +1,8 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type AccountsPort, type FakeOptions, type TranscriptPort, makeFakePorts } from "@arise/core";
+import { type FakeOptions, makeFakePorts } from "@arise/core";
+import type { ProviderAuthPort as AccountsPort, TranscriptPort } from "@arise/sdk/ports";
 import { ActivityHub } from "./activity.js";
 import { ChangeBroadcaster } from "./cdc.js";
 import { Engine } from "./engine.js";

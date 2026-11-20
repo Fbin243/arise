@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { NotifyEvent } from "@arise/core";
+import type { NotifyEvent } from "@arise/sdk/ports";
 import type { Engine } from "./engine.js";
 import { isNotifierDisabled, runNotifier } from "./notifier-scripts.js";
 
@@ -33,11 +33,10 @@ async function toTarget(engine: Engine, target: string, item: DeliverItem): Prom
     if (engine.home === null) throw new Error("local delivery needs an arise home");
     return `local ${writeLocal(engine.home, item)}`;
   }
-  if (target === "telegram") {
-    const notifier = engine.integrations?.notifierOf("telegram");
-    if (notifier === undefined) throw new Error("telegram is not running");
-    await notifier.notify(eventOf(item));
-    return "telegram";
+  const channel = engine.channels.get(target) ?? engine.integrations?.channelOf(target);
+  if (channel !== undefined) {
+    await channel.send(eventOf(item));
+    return target;
   }
   const out = await runNotifier(engine, target, eventOf(item), item.repoId);
   if (out !== null) throw new Error(out);

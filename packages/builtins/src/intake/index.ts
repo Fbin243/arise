@@ -1,5 +1,5 @@
-import { API_VERSION, type BusEvent, type Host, type IntegrationHandle, defineIntegration, z } from "@arise/sdk";
-import { DISPATCH_EVENT, routeStep } from "./route-step.js";
+import { API_VERSION, type AriseClient, type BusEvent, type Module, type ModuleHandle, z } from "@arise/sdk";
+import { DISPATCH_EVENT, routeAction } from "./route-action.js";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -13,7 +13,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export type DispatchHost = Pick<Host, "quest" | "questEvent" | "notify">;
+export type DispatchHost = Pick<AriseClient, "quest" | "questEvent" | "notify">;
 
 export async function dispatchQuest(host: DispatchHost, event: BusEvent): Promise<void> {
   const p = event.payload;
@@ -32,7 +32,7 @@ export async function dispatchQuest(host: DispatchHost, event: BusEvent): Promis
   }
 }
 
-function setupIntake(host: Host): Promise<IntegrationHandle> {
+function setupIntake(host: AriseClient): Promise<ModuleHandle> {
   const off = host.onEvent(DISPATCH_EVENT, (event) => {
     dispatchQuest(host, event).catch((e: unknown) => host.log.warn(`intake dispatch: ${message(e)}`));
   });
@@ -44,12 +44,11 @@ function setupIntake(host: Host): Promise<IntegrationHandle> {
   });
 }
 
-export const integration = defineIntegration({
+export const intake: Module = {
   id: "intake",
   apiVersion: API_VERSION,
   description: "Orchestrator that clarifies every request and routes it to the right pipeline, with a general pipeline as fallback",
-  defaultPipeline: "intake",
-  steps: { "intake.route": routeStep },
+  actions: [routeAction],
   events: {
     [DISPATCH_EVENT]: z
       .object({
@@ -62,4 +61,4 @@ export const integration = defineIntegration({
       .passthrough(),
   },
   setup: (host) => setupIntake(host),
-});
+};

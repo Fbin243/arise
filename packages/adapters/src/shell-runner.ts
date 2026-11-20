@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import type { ShellPort } from "@arise/core";
+import type { ShellPort } from "@arise/sdk/ports";
 
 export type Summarizer = (text: string) => Promise<string>;
 

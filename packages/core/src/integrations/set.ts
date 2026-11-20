@@ -1,4 +1,4 @@
-import { API_VERSION, type Integration, type ProbeDefinition, type StepDefinition, type WebhookProvider, z } from "@arise/sdk";
+import { API_VERSION, type ActionDefinition, type Module, type ProbeDefinition, type WebhookParser, caps, z } from "@arise/sdk/plugin";
 import type { Layer } from "../registry/load.js";
 
 export type IntegrationSource = "builtin";
@@ -8,11 +8,11 @@ export interface Candidate {
   id: string;
   source: IntegrationSource;
   dir: string;
-  def?: Integration;
+  def?: Module;
   loadError?: string;
 }
 
-export function candidateOf(def: Integration, dir = ""): Candidate {
+export function candidateOf(def: Module, dir = ""): Candidate {
   return { id: def.id, source: "builtin", dir, def };
 }
 
@@ -22,19 +22,19 @@ export interface LoadedIntegration {
   dir: string;
   status: IntegrationStatus;
   problems: string[];
-  def: Integration | undefined;
+  def: Module | undefined;
   config: unknown;
   rawConfig: Record<string, unknown>;
   enabled: boolean;
 }
 
 export interface KindSets {
-  steps: ReadonlySet<string>;
+  actions: ReadonlySet<string>;
   probes: ReadonlySet<string>;
   events: ReadonlySet<string>;
   providers: ReadonlySet<string>;
   explain(category: string, id: string): string;
-  stepOptions(kind: string, options: Record<string, unknown>): string[];
+  actionOptions(action: string, options: Record<string, unknown>): string[];
   probeOptions(probe: string, options: Record<string, unknown>): string[];
 }
 
@@ -44,7 +44,7 @@ function isSchema(v: unknown): boolean {
   return typeof v === "object" && v !== null && typeof (v as { safeParse?: unknown }).safeParse === "function";
 }
 
-function checkNamespaced(ext: Integration, category: string, ids: string[], problems: string[]): void {
+function checkNamespaced(ext: Module, category: string, ids: string[], problems: string[]): void {
   for (const id of ids) {
     if (!id.startsWith(`${ext.id}.`) || id.length <= ext.id.length + 1) {
       problems.push(`${category} "${id}" must be namespaced "${ext.id}.<name>"`);
@@ -52,16 +52,24 @@ function checkNamespaced(ext: Integration, category: string, ids: string[], prob
   }
 }
 
-function checkSteps(ext: Integration, problems: string[]): void {
-  const steps = ext.steps ?? {};
-  checkNamespaced(ext, "step", Object.keys(steps), problems);
-  for (const [id, s] of Object.entries(steps)) {
-    if (!isSchema(s.schema)) problems.push(`step "${id}" has no valid schema`);
-    if (typeof s.run !== "function") problems.push(`step "${id}" has no run function`);
+const PUBLIC_CAPS: ReadonlySet<string> = new Set(Object.values(caps).map((c) => c.id));
+
+function checkActions(ext: Module, problems: string[]): void {
+  const actions = ext.actions ?? [];
+  checkNamespaced(
+    ext,
+    "action",
+    actions.map((a) => a.id),
+    problems,
+  );
+  for (const a of actions) {
+    if (!isSchema(a.options)) problems.push(`action "${a.id}" has no valid options schema`);
+    if (typeof a.run !== "function") problems.push(`action "${a.id}" has no run function`);
+    for (const cap of a.requires) if (!PUBLIC_CAPS.has(cap.id)) problems.push(`action "${a.id}" requires unknown capability "${cap.id}"`);
   }
 }
 
-function checkProbes(ext: Integration, problems: string[]): void {
+function checkProbes(ext: Module, problems: string[]): void {
   const probes = ext.probes ?? {};
   checkNamespaced(ext, "probe", Object.keys(probes), problems);
   for (const [id, p] of Object.entries(probes)) {
@@ -70,7 +78,7 @@ function checkProbes(ext: Integration, problems: string[]): void {
   }
 }
 
-function checkRest(ext: Integration, problems: string[]): void {
+function checkRest(ext: Module, problems: string[]): void {
   const events = ext.events ?? {};
   checkNamespaced(ext, "event", Object.keys(events), problems);
   for (const [id, schema] of Object.entries(events)) if (!isSchema(schema)) problems.push(`event "${id}" has no valid payload schema`);
@@ -78,20 +86,20 @@ function checkRest(ext: Integration, problems: string[]): void {
   checkNamespaced(ext, "webhook provider", Object.keys(hooks), problems);
   for (const [id, h] of Object.entries(hooks))
     if (typeof h.parse !== "function") problems.push(`webhook provider "${id}" has no parse function`);
-  const shared = Object.keys(ext.steps ?? {}).filter((id) => id in (ext.probes ?? {}) || id in events);
+  const shared = (ext.actions ?? []).map((a) => a.id).filter((id) => id in (ext.probes ?? {}) || id in events);
   for (const id of shared) problems.push(`duplicate id "${id}" used by more than one contribution`);
   if (ext.setup !== undefined && typeof ext.setup !== "function") problems.push("setup must be a function");
 }
 
 export function validateIntegration(
-  ext: Integration,
+  ext: Module,
   opts: { env: (name: string) => string | undefined; rawConfig: Record<string, unknown> },
 ): { problems: string[]; config: unknown } {
   const problems: string[] = [];
   if (typeof ext.id !== "string" || !ID.test(ext.id)) problems.push(`id "${String(ext.id)}" must match ${ID.source}`);
   if (ext.apiVersion !== API_VERSION)
     problems.push(`apiVersion ${String(ext.apiVersion)} is not supported (host implements ${API_VERSION})`);
-  checkSteps(ext, problems);
+  checkActions(ext, problems);
   checkProbes(ext, problems);
   checkRest(ext, problems);
   const missing = (ext.requiredEnv ?? []).filter((k) => (opts.env(k) ?? "") === "");
@@ -115,15 +123,15 @@ function issuesOf(schema: z.ZodTypeAny | undefined, options: Record<string, unkn
 }
 
 export class IntegrationSet {
-  private readonly stepMap = new Map<string, { ext: LoadedIntegration; def: StepDefinition }>();
+  private readonly actionMap = new Map<string, { ext: LoadedIntegration; def: ActionDefinition }>();
   private readonly probeMap = new Map<string, { ext: LoadedIntegration; def: ProbeDefinition }>();
   private readonly eventMap = new Map<string, { ext: LoadedIntegration; schema: z.ZodTypeAny }>();
-  private readonly providerMap = new Map<string, { ext: LoadedIntegration; def: WebhookProvider }>();
+  private readonly providerMap = new Map<string, { ext: LoadedIntegration; def: WebhookParser }>();
 
   constructor(readonly list: LoadedIntegration[]) {
     for (const ext of list) {
       if (ext.status !== "active" || ext.def === undefined) continue;
-      for (const [id, def] of Object.entries(ext.def.steps ?? {})) this.stepMap.set(id, { ext, def });
+      for (const def of ext.def.actions ?? []) this.actionMap.set(def.id, { ext, def });
       for (const [id, def] of Object.entries(ext.def.probes ?? {})) this.probeMap.set(id, { ext, def });
       for (const [id, schema] of Object.entries(ext.def.events ?? {})) this.eventMap.set(id, { ext, schema });
       for (const [id, def] of Object.entries(ext.def.webhooks ?? {})) this.providerMap.set(id, { ext, def });
@@ -138,8 +146,8 @@ export class IntegrationSet {
     return this.list.find((e) => e.id === id);
   }
 
-  step(id: string): { ext: LoadedIntegration; def: StepDefinition } | undefined {
-    return this.stepMap.get(id);
+  action(id: string): { ext: LoadedIntegration; def: ActionDefinition } | undefined {
+    return this.actionMap.get(id);
   }
 
   probe(id: string): { ext: LoadedIntegration; def: ProbeDefinition } | undefined {
@@ -150,7 +158,7 @@ export class IntegrationSet {
     return this.eventMap.get(id);
   }
 
-  provider(id: string): { ext: LoadedIntegration; def: WebhookProvider } | undefined {
+  provider(id: string): { ext: LoadedIntegration; def: WebhookParser } | undefined {
     return this.providerMap.get(id);
   }
 
@@ -163,20 +171,20 @@ export class IntegrationSet {
     const base = `unknown ${category} "${id}"`;
     if (owner === undefined) return base;
     const ext = this.get(owner);
-    if (ext === undefined) return `${base}: integration "${owner}" is not installed`;
-    if (ext.status === "disabled") return `${base}: integration "${owner}" is disabled`;
-    if (ext.status === "invalid") return `${base}: integration "${owner}" is invalid (${ext.problems.join("; ")})`;
+    if (ext === undefined) return `${base}: module "${owner}" is not installed`;
+    if (ext.status === "disabled") return `${base}: module "${owner}" is disabled`;
+    if (ext.status === "invalid") return `${base}: module "${owner}" is invalid (${ext.problems.join("; ")})`;
     return base;
   }
 
   kindSets(): KindSets {
     return {
-      steps: new Set(this.stepMap.keys()),
+      actions: new Set(this.actionMap.keys()),
       probes: new Set(this.probeMap.keys()),
       events: new Set(this.eventMap.keys()),
       providers: new Set(this.providerMap.keys()),
       explain: (category, id) => this.explain(category, id),
-      stepOptions: (kind, options) => issuesOf(this.stepMap.get(kind)?.def.schema, options),
+      actionOptions: (action, options) => issuesOf(this.actionMap.get(action)?.def.options, options),
       probeOptions: (probe, options) => issuesOf(this.probeMap.get(probe)?.def.schema, options),
     };
   }
@@ -200,11 +208,11 @@ export function buildSet(
     const { enabled, rest } = splitConfig(config[c.id]);
     const base = { id: c.id, source: c.source, dir: c.dir, def: c.def, rawConfig: rest, enabled };
     if (c.def === undefined) {
-      list.push({ ...base, status: "invalid", problems: [c.loadError ?? "integration failed to load"], config: undefined });
+      list.push({ ...base, status: "invalid", problems: [c.loadError ?? "module failed to load"], config: undefined });
       continue;
     }
     const checked = validateIntegration(c.def, { env, rawConfig: rest });
-    const problems = dups.has(c.id) ? [`duplicate integration id "${c.id}"`, ...checked.problems] : checked.problems;
+    const problems = dups.has(c.id) ? [`duplicate module id "${c.id}"`, ...checked.problems] : checked.problems;
     const live: IntegrationStatus = enabled ? "active" : "disabled";
     const status: IntegrationStatus = problems.length > 0 ? "invalid" : live;
     list.push({ ...base, status, problems, config: checked.config });

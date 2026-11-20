@@ -39,7 +39,7 @@ describe("resume from checkpoint", () => {
     await restarted.recover();
     await restarted.idle();
     expect(calls).toBe(2);
-    expect(t.status().job).toBe("success");
+    expect(t.status()["job"]).toBe("success");
   });
 
   it("caps automatic resumes per step", async () => {
@@ -91,7 +91,7 @@ describe("manual controls", () => {
   it("skips a step with a reason and records the event", async () => {
     const t = setup({ pipelineYaml: BLOCKED, opts: { shellResults: [false] } });
     await t.dispatcher.idle();
-    expect(t.status().b).toBe("fail");
+    expect(t.status()["b"]).toBe("fail");
     t.dispatcher.controls.skipStep(t.questId, "b", "checked by hand");
     await t.dispatcher.idle();
     expect(t.status()).toEqual({ a: "success", b: "success", c: "success" });
@@ -104,7 +104,7 @@ describe("manual controls", () => {
     await t.dispatcher.idle();
     t.dispatcher.controls.retryStep(t.questId, "b");
     await t.dispatcher.idle();
-    expect(t.status().c).toBe("success");
+    expect(t.status()["c"]).toBe("success");
     expect(t.kinds()).toContain("retry_step");
   });
 
@@ -147,10 +147,10 @@ describe("wait deadline", () => {
       "steps:\n  - id: w\n    kind: wait\n    maxWaitMin: 0.0005\n    until: { event: custom.never }\n  - { id: after, kind: notify, needs: [w], with: { text: ok } }\n";
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     await new Promise((r) => setTimeout(r, 60));
     await t.dispatcher.advance(t.questId);
-    expect(t.status().w).toBe("timeout");
+    expect(t.status()["w"]).toBe("timeout");
     expect(t.store.quests.must(t.questId).needs_human_reason).toContain("w timed out: waited longer than 0.0005 min");
   });
 

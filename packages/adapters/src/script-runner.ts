@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
-import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/core";
+import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/sdk/ports";
 import { procId, procName } from "./proc-name.js";
 
 const DEFAULT_MAX_BYTES = 1_000_000;

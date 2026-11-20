@@ -47,7 +47,10 @@ export class FactsRepo {
     const rows = this.db.all(this.db.qb.selectFrom("quest_facts").select(["key", "value"]).where("quest_id", "=", questId));
     const merged: Record<string, unknown> = Object.fromEntries(rows.map((r) => [r.key, parseJson(r.value)]));
     for (const [step, fields] of Object.entries(this.outputs.all(questId))) {
-      for (const [field, value] of Object.entries(fields)) merged[`${step}.${field}`] = value;
+      for (const [field, value] of Object.entries(fields)) {
+        const key = `${step}.${field}`;
+        if (this.outputKeys.has(key)) merged[key] = value;
+      }
     }
     return Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
   }
@@ -56,7 +59,7 @@ export class FactsRepo {
     if (isReservedFactKey(key)) throw new Error(`fact "${key}" is reserved for engine state`);
     const out = this.outputKeys.has(key) ? split(key) : undefined;
     if (out !== undefined) {
-      this.outputs.set(questId, out.step, this.attempt(questId, out.step), out.field, value);
+      this.outputs.set(questId, out.step, { attempt: this.attempt(questId, out.step), field: out.field, value });
       return;
     }
     const text = JSON.stringify(value ?? null);

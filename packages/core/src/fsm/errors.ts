@@ -7,6 +7,16 @@ export class ConfigError extends Error {
   }
 }
 
+export class PolicyError extends Error {
+  constructor(
+    message: string,
+    readonly needsHuman: boolean,
+  ) {
+    super(message);
+    this.name = "PolicyError";
+  }
+}
+
 export function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }

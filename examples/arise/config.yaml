@@ -1,3 +1,4 @@
+pipeline: intake
 agents:
   planner:
     model: anthropic/claude-opus-5-5

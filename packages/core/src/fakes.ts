@@ -7,7 +7,7 @@ import type {
   TranscriptPort,
   TranscriptSession,
   WorktreeEntry,
-} from "@arise/sdk";
+} from "@arise/sdk/ports";
 
 export function createFakeTranscript(sessions: TranscriptSession[] = []) {
   const calls: { questId: string; known: string[] }[] = [];

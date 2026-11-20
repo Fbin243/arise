@@ -111,40 +111,40 @@ function applyControl(acc: Acc, control: ControlKey, value: unknown): void {
       acc.attempts = numberOr(value, 0);
       return;
     case "resume":
-      acc.data.resumes = numberOr(value, 0);
+      acc.data["resumes"] = numberOr(value, 0);
       return;
     case "quota":
-      acc.data.quotas = numberOr(value, 0);
+      acc.data["quotas"] = numberOr(value, 0);
       return;
     case "loops": {
       const count = numberOr(value, 0);
-      acc.data.loops = { ...recordOf(acc.data.loops), [control.outcome]: count };
-      acc.loops = Object.values(recordOf(acc.data.loops)).reduce<number>((a, b) => a + numberOr(b, 0), 0);
+      acc.data["loops"] = { ...recordOf(acc.data["loops"]), [control.outcome]: count };
+      acc.loops = Object.values(recordOf(acc.data["loops"])).reduce<number>((a, b) => a + numberOr(b, 0), 0);
       return;
     }
     case "waitSince":
       acc.waitingSince = typeof value === "number" ? value : null;
       return;
     case "waitHandled":
-      acc.data.handled = Array.isArray(value) ? value : [];
+      acc.data["handled"] = Array.isArray(value) ? value : [];
       return;
     case "session":
       acc.sessionId = typeof value === "string" ? value : null;
       return;
     case "pause": {
-      acc.data.pause = value;
-      const until = recordOf(value).until;
+      acc.data["pause"] = value;
+      const until = recordOf(value)["until"];
       acc.pausedUntil = typeof until === "number" ? until : null;
       return;
     }
     case "hint":
-      acc.data.hint = value;
+      acc.data["hint"] = value;
       return;
     case "rerun":
-      if (value === true) acc.data.rerun = true;
+      if (value === true) acc.data["rerun"] = true;
       return;
     case "mark":
-      acc.data.marks = { ...recordOf(acc.data.marks), [control.name]: value };
+      acc.data["marks"] = { ...recordOf(acc.data["marks"]), [control.name]: value };
       return;
   }
 }

@@ -1,4 +1,4 @@
-import type { Signal } from "@arise/sdk";
+import type { Signal } from "@arise/sdk/plugin";
 
 export type LegacySignal = "approve" | "reject" | "accept" | "answer" | "feedback" | "steer" | "reply";
 

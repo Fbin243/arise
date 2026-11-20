@@ -29,7 +29,7 @@ function emitDeclarations(outDir: string): void {
 
 function bundle(outDir: string): string {
   const files = readdirSync(outDir)
-    .filter((f) => f.endsWith(".d.ts"))
+    .filter((f) => f.endsWith(".d.ts") && !f.endsWith(".test.d.ts"))
     .sort();
   return files.map((f) => `// ---- ${f} ----\n${readFileSync(join(outDir, f), "utf8")}`).join("");
 }

@@ -1,5 +1,8 @@
 export type Vars = Record<string, string>;
 
+const ABSENT = Symbol("absent");
+const EXACT = /^\{\{([^{}]+)\}\}$/;
+
 export function stringify(v: unknown): string {
   if (typeof v === "string") return v;
   if (typeof v === "number" || typeof v === "boolean") return String(v);
@@ -7,21 +10,36 @@ export function stringify(v: unknown): string {
   return JSON.stringify(v);
 }
 
-export function renderString(tpl: string, vars: Vars): string {
+function first(expr: string, vars: Record<string, unknown>): unknown {
+  for (const name of expr.split("|")) {
+    const value = vars[name.trim()];
+    if (value === undefined || value === null || value === "") continue;
+    return value;
+  }
+  return ABSENT;
+}
+
+export function renderString(tpl: string, vars: Record<string, unknown>): string {
   return tpl.replace(/\{\{([^{}]+)\}\}/g, (whole, expr: string) => {
-    for (const name of expr.split("|")) {
-      const v = vars[name.trim()];
-      if (v !== undefined && v !== "") return v;
-    }
-    return whole;
+    const value = first(expr, vars);
+    if (value === ABSENT) return whole;
+    const text = stringify(value);
+    return text === "" ? whole : text;
   });
 }
 
-export function renderDeep(value: unknown, vars: Vars): unknown {
-  if (typeof value === "string") return renderString(value, vars);
-  if (Array.isArray(value)) return value.map((v) => renderDeep(v, vars));
+export function renderDeep(value: unknown, vars: Record<string, unknown>): unknown {
+  if (typeof value === "string") {
+    const exact = EXACT.exec(value);
+    if (exact !== null) {
+      const found = first(exact[1] ?? "", vars);
+      return found === ABSENT ? value : found;
+    }
+    return renderString(value, vars);
+  }
+  if (Array.isArray(value)) return value.map((item) => renderDeep(item, vars));
   if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renderDeep(v, vars)]));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renderDeep(item, vars)]));
   }
   return value;
 }
@@ -61,9 +79,9 @@ export function renderPaths(tpl: string, view: unknown): string {
 
 export function renderPathsDeep(value: unknown, view: unknown): unknown {
   if (typeof value === "string") return renderPaths(value, view);
-  if (Array.isArray(value)) return value.map((v) => renderPathsDeep(v, view));
+  if (Array.isArray(value)) return value.map((item) => renderPathsDeep(item, view));
   if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renderPathsDeep(v, view)]));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renderPathsDeep(item, view)]));
   }
   return value;
 }

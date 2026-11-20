@@ -1,0 +1,8 @@
+id: orchestrator
+name: Esil
+role: orchestrator
+model: anthropic/claude-sonnet-5-5
+permissions:
+  workspace: read
+description: Receives every request, clarifies it with questions when needed and routes it to the pipeline and repository that fit.
+aliases: [esil]

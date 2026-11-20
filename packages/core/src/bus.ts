@@ -1,4 +1,4 @@
-import type { BusEvent } from "@arise/sdk";
+import type { BusEvent } from "@arise/sdk/plugin";
 import type { Store } from "./store/index.js";
 
 export type EventListener = (event: BusEvent) => void;

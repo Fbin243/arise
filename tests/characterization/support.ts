@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { type FakeOptions, type Ports, type QuestRow, makeFakePorts } from "@arise/core";
+import { type FakeOptions, type QuestRow, makeFakePorts } from "@arise/core";
+import type { Ports } from "@arise/sdk/ports";
 import { Engine } from "@arise/server";
 
 export const WORKER_BOT = "id: worker\nmodel: test/work\naccess: worktree-write\n";

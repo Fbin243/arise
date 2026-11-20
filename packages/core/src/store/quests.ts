@@ -15,11 +15,6 @@ export interface NewQuest {
   at: number;
 }
 
-export function repoIdOf(q: Pick<QuestRow, "id" | "repo_id">): string {
-  if (q.repo_id === null) throw new Error(`quest ${q.id} has no repository`);
-  return q.repo_id;
-}
-
 export class QuestsRepo {
   constructor(private readonly db: Db) {}
 

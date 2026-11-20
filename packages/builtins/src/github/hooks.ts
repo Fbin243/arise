@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { EmittedEvent, WebhookParseContext, WebhookProvider, WebhookRequest } from "@arise/sdk";
+import { type EmittedEvent, type WebhookParseContext, type WebhookParser, type WebhookRequest, defineWebhookParser } from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
-import type { GithubConfig } from "./config.js";
+import { type GithubConfig, GithubConfigSchema } from "./config.js";
 import { eventsFromSnapshot } from "./events.js";
 import type { ClientFactory } from "./types.js";
 
@@ -58,7 +58,7 @@ function localPath(ctx: WebhookParseContext<GithubConfig>, full: string, slugs: 
   return slugs.get(full) ?? ctx.repos().find((r) => r.path === full)?.path;
 }
 
-export function githubHooks(clientOf: ClientFactory): WebhookProvider<GithubConfig> {
+export function githubHooks(clientOf: ClientFactory): WebhookParser {
   const slugs = new Map<string, string>();
   async function refresh(ctx: WebhookParseContext<GithubConfig>): Promise<void> {
     const client = clientOf(ctx.env);
@@ -67,7 +67,8 @@ export function githubHooks(clientOf: ClientFactory): WebhookProvider<GithubConf
       if (s !== undefined) slugs.set(`${s.owner}/${s.repo}`, repo.path);
     }
   }
-  return {
+  return defineWebhookParser({
+    config: GithubConfigSchema,
     verify: verifySignature,
     async parse(req, ctx) {
       const p = rec(req.payload);
@@ -86,5 +87,5 @@ export function githubHooks(clientOf: ClientFactory): WebhookProvider<GithubConf
       }
       return { ...base, events };
     },
-  };
+  });
 }

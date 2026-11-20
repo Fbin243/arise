@@ -18,23 +18,6 @@ import { TransitionsRepo } from "./transitions.js";
 import { withTx } from "./uow.js";
 import { WatchRepo } from "./watches.js";
 
-export type { WatchRepo };
-
-export type { ChangeRow } from "./changes.js";
-export type { CostGroup, CostGroupRow, CostSessionRow, NewCost } from "./costs.js";
-export { COST_GROUPS } from "./costs.js";
-export type { CronRunRow, CronStateRow, NewCronRun } from "./cron.js";
-export type { WebhookDeliveryOutcome, WebhookDeliveryRow } from "./deliveries.js";
-export { isReservedFactKey, QUEST_SCOPE } from "./reserved-keys.js";
-export type { QuestEventRow } from "./quest-events.js";
-export type { NewQuest, QuestPatch, QuestRow } from "./quests.js";
-export { repoIdOf } from "./quests.js";
-export type { RepoRow } from "./repos.js";
-export type { RunStatus, RunTrigger, StepStateName, StepStatus } from "./schema.js";
-export type { NewTransition, TransitionRow } from "./transitions.js";
-export type { CounterKind, StepStateRow } from "./step-state.js";
-export type { QuestStepRow } from "./steps.js";
-
 export interface StoreOptions {
   outputKeys?: readonly string[];
 }

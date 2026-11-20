@@ -1,7 +1,8 @@
-import type { EngineDeps, QuestOps } from "../engine/context.js";
+import type { EngineDeps } from "../engine/deps.js";
 import { dependentsOf } from "../engine/graph.js";
 import type { Inputs } from "../engine/settle.js";
 import type { StepEvent, StepState } from "../fsm/types.js";
+import { agentOf } from "../registry/agents.js";
 import type { PipelineDef, Step } from "../registry/schemas.js";
 import { type PauseInfo, parsePause } from "./policy.js";
 
@@ -25,12 +26,17 @@ export function resumePrompt(cause: string): string {
   return `${why} Continue where you left off; do not redo work that is already finished.`;
 }
 
-function resumable(ops: QuestOps, step: Step): boolean {
-  if (step.kind !== "agent" || step.bot === undefined) return false;
-  return ops.bot(step.bot)?.access === "worktree-write" && ops.quest().session_id !== null;
+function resumable(d: EngineDeps, questId: string, step: Step): boolean {
+  const ref = step.with["agent"];
+  if (step.uses !== "agent" || typeof ref !== "string") return false;
+  return agentOf(d.agents, ref)?.permissions.workspace === "write" && d.store.quests.must(questId).session_id !== null;
 }
 
-function causesOf(d: EngineDeps, questId: string, def: PipelineDef, opts: ContinueOpts, pause: PauseInfo | undefined): Map<string, string> {
+function causesOf(
+  d: EngineDeps,
+  args: { questId: string; def: PipelineDef; opts: ContinueOpts; pause: PauseInfo | undefined },
+): Map<string, string> {
+  const { questId, def, opts, pause } = args;
   const rows = new Map(d.store.steps.list(questId).map((r) => [r.step_id, r]));
   const states = d.life.machine.states(questId);
   const resettable = new Set<StepState>(opts.halted === true ? [...RESETTABLE, "needs_human"] : RESETTABLE);
@@ -52,7 +58,8 @@ function wake(state: StepState): StepEvent {
   return { type: "reset", cause: "resume" };
 }
 
-function gotoTarget(d: EngineDeps, questId: string, def: PipelineDef, opts: ContinueOpts, plan: ContinuePlan): void {
+function gotoTarget(d: EngineDeps, args: { questId: string; def: PipelineDef; opts: ContinueOpts; plan: ContinuePlan }): void {
+  const { questId, def, opts, plan } = args;
   if (opts.goto === undefined) return;
   for (const sid of dependentsOf(def, opts.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "goto" });
   plan.force.add(opts.goto);
@@ -67,21 +74,20 @@ function endPause(d: EngineDeps, questId: string, pause: PauseInfo | undefined):
   d.life.event(questId, "resumed", ended[pause.reason]);
 }
 
-export function planContinue(d: EngineDeps, ops: QuestOps, def: PipelineDef, opts: ContinueOpts = {}): ContinuePlan {
-  const id = ops.questId;
+export function planContinue(d: EngineDeps, id: string, def: PipelineDef, opts: ContinueOpts = {}): ContinuePlan {
   const plan: ContinuePlan = { inputs: new Map(), force: new Set(), resumed: new Set() };
   const pause = parsePause(d.store.stepState.pause(id));
   const states = d.life.machine.states(id);
   const wasRunning = new Set([...states].filter(([, state]) => state === "running").map(([stepId]) => stepId));
-  for (const [sid, cause] of causesOf(d, id, def, opts, pause)) {
+  for (const [sid, cause] of causesOf(d, { questId: id, def, opts, pause })) {
     const step = def.steps.find((s) => s.id === sid);
     if (step === undefined) continue;
     d.life.machine.step(id, sid, wake(states.get(sid) ?? "pending"));
     plan.force.add(sid);
-    if (step.kind === "wait" && wasRunning.has(sid)) plan.resumed.add(sid);
-    else if (resumable(ops, step)) plan.inputs.set(sid, { prompt: resumePrompt(cause) });
+    if (step.uses === "wait" && wasRunning.has(sid)) plan.resumed.add(sid);
+    else if (resumable(d, id, step)) plan.inputs.set(sid, { prompt: resumePrompt(cause) });
   }
-  gotoTarget(d, id, def, opts, plan);
+  gotoTarget(d, { questId: id, def, opts, plan });
   endPause(d, id, pause);
   return plan;
 }

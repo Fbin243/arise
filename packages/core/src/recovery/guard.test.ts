@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { outcome } from "@arise/sdk";
 import type { StepResult } from "../fsm/types.js";
-import { QuestOps } from "../engine/context.js";
 import { ConfigError } from "../fsm/errors.js";
 import { GuardSet, guardedRun } from "./guard.js";
 import { setup } from "./test-support.js";
@@ -33,7 +32,7 @@ async function rig(stepYaml: string) {
   const t = setup({ pipelineYaml: `steps:\n  - ${stepYaml}\n`, bots: {} });
   await t.dispatcher.idle();
   const deps = t.pipeline.engineDeps;
-  const ops = new QuestOps(deps, t.questId);
+  const ops = { runOf: (id: string) => deps.runs.of(t.questId, id) };
   const step = t.pipeline.definition(t.questId).steps[0];
   if (step === undefined) throw new Error("no step");
   const guards = new GuardSet();
@@ -41,7 +40,7 @@ async function rig(stepYaml: string) {
   t.runtime.abort = async (id) => {
     aborted.push(id);
   };
-  const guarded = (run: () => Promise<StepResult>) => guardedRun({ d: deps, ops, step, guards, tickMs: 5, run });
+  const guarded = (run: () => Promise<StepResult>) => guardedRun({ d: deps, questId: t.questId, step, guards, tickMs: 5, run });
   return { t, ops, step, guards, aborted, guarded };
 }
 

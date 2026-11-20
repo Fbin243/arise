@@ -18,7 +18,8 @@ import { eventCard } from "./card.js";
 import { createTypingLoop } from "./typing.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
-import type { AccountsHost, HostControl, NotifierPort } from "@arise/sdk";
+import type { ClientControl } from "@arise/sdk";
+import type { NotifierPort, ProviderAuthPort } from "@arise/sdk";
 
 export interface LiveStatus {
   working: boolean;
@@ -30,8 +31,6 @@ export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 const MAX_TEXT = 3500;
 const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept", "retry"];
 
-export { parseTelegramCommand } from "./commands.js";
-
 export interface TelegramNotifier extends NotifierPort {
   progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void>;
   typing(questId: string, on: boolean): void;
@@ -41,7 +40,7 @@ export interface TelegramNotifier extends NotifierPort {
 
 type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "login" | "worktrees" | "worktree" }>;
 
-async function run(command: ControlCommand, control: HostControl, locale: string): Promise<string> {
+async function run(command: ControlCommand, control: ClientControl, locale: string): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
@@ -80,7 +79,7 @@ const CUSTOM_PROMPT = /^\[([0-9a-f]{8})\] Q(\d+):/;
 interface Session {
   bot: Bot;
   chatId: number;
-  control: HostControl;
+  control: ClientControl;
   locale: string;
   accounts: AccountsUi;
   worktrees: WorktreeUi;
@@ -263,8 +262,8 @@ export function createTelegramNotifier(opts: {
   token: string;
   chatId: number;
   locale: string;
-  control: HostControl;
-  accounts: AccountsHost;
+  control: ClientControl;
+  accounts: ProviderAuthPort;
 }): TelegramNotifier {
   const bot = new Bot(opts.token);
   const vi = opts.locale === "vi";
@@ -362,7 +361,7 @@ export function createTelegramNotifier(opts: {
         return;
       }
       const kb = new InlineKeyboard();
-      for (const a of e.actions ?? []) kb.text(label[a], `act:${a}:${e.questId}`);
+      for (const a of e.actions ?? []) kb.text(Object.entries(label).find(([key]) => key === a)?.[1] ?? a, `act:${a}:${e.questId}`);
       await sendHtml(session, eventCard(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
     },
     progress,

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitWorkspace } from "./workspace-git.js";
 import { createShellRunner } from "./shell-runner.js";
-import { formatMessage } from "@arise/core";
+import { formatMessage } from "@arise/sdk/plugin";
 import { composeNotifiers } from "./notifier.js";
 import { createActivityState, shorten, toActivity, type ActivityEvent } from "./activity-map.js";
 

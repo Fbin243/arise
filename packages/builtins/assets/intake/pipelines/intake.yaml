@@ -2,8 +2,8 @@ id: intake
 description: Default entry for every request. The orchestrator clarifies it and starts the pipeline that fits.
 steps:
   - id: route
-    kind: intake.route
+    uses: intake.route
     stage: routing
-    bot: orchestrator
     with:
+      agent: orchestrator
       general: general

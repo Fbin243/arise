@@ -92,7 +92,15 @@ function watchers(engine: Engine, now: number): DoctorCheck {
   const factor = engine.baseConfig.recovery.watcherStaleFactor;
   const bad = engine.watches.records
     .list()
-    .map((i) => ({ i, h: evaluateHealth(i, engine.watches.records.lastOkAt(i.id), now, factor, engine.watches.isActive(i)) }))
+    .map((i) => ({
+      i,
+      h: evaluateHealth(i, {
+        lastOkAt: engine.watches.records.lastOkAt(i.id),
+        at: now,
+        staleFactor: factor,
+        runnable: engine.watches.isActive(i),
+      }),
+    }))
     .filter((x) => x.h.unhealthy);
   if (bad.length === 0) return check("watchers", "Watchers", "ok", "all healthy");
   return check("watchers", "Watchers", "warn", bad.map((x) => `${x.i.watcherId} ${x.i.id.slice(0, 8)}: ${x.h.detail}`).join("; "));

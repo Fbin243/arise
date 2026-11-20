@@ -5,15 +5,13 @@ import {
   checkBudget,
   deriveDisplay,
   deriveStatus,
-  formatWorktreeList,
   parseConfig,
-  parseWorktreeList,
   planWorktreeSwitch,
   resolveWorktree,
   stepFactsOf,
-  type WorktreeEntry,
   type WorktreeSwitchInput,
 } from "./index.js";
+import type { WorktreeEntry } from "@arise/sdk/ports";
 
 const base = { terminated: false, completed: false, needsHuman: false, activity: "active" as const };
 
@@ -204,27 +202,6 @@ describe("planWorktreeSwitch", () => {
   });
 });
 
-describe("worktree list text", () => {
-  it("round-trips through format and parse", () => {
-    const text = formatWorktreeList([
-      { dir: "/wt/repo/arise_a", branch: "arise/a", head: "1", current: true, usedBy: null },
-      { dir: "/wt/repo/arise_b", branch: "arise/b", head: "2", current: false, usedBy: "12345678-aaaa" },
-      { dir: "/wt/repo/arise_c", branch: "arise/c", head: "3", current: false, usedBy: null },
-    ]);
-    expect(text).toContain("1. * arise_a (arise/a)");
-    expect(text).toContain("(used by 12345678)");
-    expect(parseWorktreeList(text)).toEqual([
-      { index: 0, current: true, name: "arise_a", branch: "arise/a", usedBy: null },
-      { index: 1, current: false, name: "arise_b", branch: "arise/b", usedBy: "12345678" },
-      { index: 2, current: false, name: "arise_c", branch: "arise/c", usedBy: null },
-    ]);
-  });
-  it("handles empty lists and unrelated lines", () => {
-    expect(formatWorktreeList([])).toBe("no worktrees");
-    expect(parseWorktreeList("no worktrees")).toEqual([]);
-  });
-});
-
 describe("step derived status", () => {
   it("approval wait goes to needs_you", () => {
     expect(deriveDisplay({ ...base, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
@@ -237,8 +214,8 @@ describe("step derived status", () => {
   });
   it("derives step facts from rows", () => {
     const defs = [
-      { id: "a", kind: "approval" },
-      { id: "b", kind: "notify" },
+      { id: "a", uses: "approval" },
+      { id: "b", uses: "channel.send" },
     ];
     expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false, waiting: false });
     expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({ approvalWait: false, stepsComplete: false, waiting: true });

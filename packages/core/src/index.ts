@@ -1,42 +1,200 @@
-export * from "@arise/sdk";
-export * from "./required.js";
-export * from "./config.js";
-export * from "./derive.js";
-export * from "./step-facts.js";
-export * from "./budget.js";
-export * from "./store/index.js";
-export * from "./lifecycle.js";
-export * from "./worktree-switch.js";
-export * from "./quest-executor.js";
+export type { PollSpec, PollRegistry, EngineDeps } from "./engine/deps.js";
+export { ChannelRegistry, consumeChannel, notifierChannel } from "./engine/channels.js";
+export { invokeThen, invokeAction } from "./engine/then-call.js";
+export { questVars } from "./engine/quest-vars.js";
+export { normalizeEntry } from "./registry/normalize.js";
+export { CORE_ACTIONS, type ActionEntry, ActionRegistry } from "./actions/registry.js";
+export { aliasMap, resolveAgentId, agentOf, agentInfo, applyAgentOverrides } from "./registry/agents.js";
+export { required } from "./required.js";
+export { AgentOverrideSchema, type AgentOverride, ConfigSchema, type AriseConfig, integrationSettings, parseConfig } from "./config.js";
+export {
+  type Activity,
+  type QuestFacts,
+  type DisplayStatus,
+  type Display,
+  parseHint,
+  deriveDisplay,
+  deriveStatus,
+  LANE_ORDER,
+} from "./derive.js";
+export { type StepFacts, stepFactsOf } from "./step-facts.js";
+export { type BudgetState, type BudgetVerdict, checkBudget } from "./budget.js";
+export { type StoreOptions, Store } from "./store/index.js";
+export type { StepStatus, RunStatus, RunTrigger, WatchOrigin, WatchStatus } from "./store/schema.js";
+export type { QuestRow } from "./store/quests.js";
+export type { StepStateRow } from "./store/step-state.js";
+export type { CostGroup, CostGroupRow, CostSessionRow } from "./store/costs.js";
+export { COST_GROUPS } from "./store/costs.js";
+export { type Stage, type CostMeta, titleOf, Lifecycle, factsOf, displayOf } from "./lifecycle.js";
+export { type WorktreeSwitchInput, type WorktreeSwitchPlan, resolveWorktree, planWorktreeSwitch } from "./worktree-switch.js";
+export { type QuestExecutorDeps, type SignalOutcome, QuestExecutor } from "./quest-executor.js";
 export { type LegacySignal, legacySignal } from "./signals.js";
 export type { StepError, StepState } from "./fsm/types.js";
-export * from "./recovery/classify.js";
-export * from "./recovery/policy.js";
-export * from "./recovery/continue.js";
-export * from "./recovery/controls.js";
-export * from "./recovery/guard.js";
-export * from "./dispatcher.js";
-export * from "./fakes.js";
-export * from "./bus.js";
-export * from "./cron/schedule.js";
-export * from "./cron/service.js";
-export * from "./integrations/set.js";
-export * from "./registry/schemas.js";
-export * from "./registry/load.js";
-export * from "./registry/validate.js";
-export * from "./engine/context.js";
-export * from "./engine/kinds.js";
-export * from "./engine/binding.js";
-export * from "./engine/wait-step.js";
-export * from "./engine/kind-registry.js";
-export * from "./engine/probes.js";
-export * from "./engine/template.js";
-export * from "./webhook.js";
-export * from "./script/protocol.js";
-export * from "./engine/script-step.js";
-export * from "./watch/records.js";
-export * from "./watch/params.js";
-export * from "./watch/service.js";
-export * from "./engine/watch-hint.js";
-export * from "./recovery/scan.js";
-export * from "./watch/health.js";
+export { classifyStepError, toStepError } from "./recovery/classify.js";
+export {
+  type ResolvedRetry,
+  type StepTimeouts,
+  retryPolicy,
+  backoffMs,
+  stepTimeouts,
+  type PauseInfo,
+  parsePause,
+  isManualPause,
+} from "./recovery/policy.js";
+export { type ContinueOpts, type ContinuePlan, resumePrompt, planContinue } from "./recovery/continue.js";
+export { type ControlDeps, QuestControls } from "./recovery/controls.js";
+export { GuardSet, type GuardArgs, guardedRun } from "./recovery/guard.js";
+export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";
+export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./fakes.js";
+export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus } from "./bus.js";
+export { type Schedule, type ParsedSchedule, parseDuration, parseSchedule, nextRun, followUp, nextRuns } from "./cron/schedule.js";
+export { type PollThen, type JobSpec, type RunRecord, type ExecResult, type CronOptions, tempKey, CronService } from "./cron/service.js";
+export {
+  type IntegrationSource,
+  type IntegrationStatus,
+  type Candidate,
+  candidateOf,
+  type LoadedIntegration,
+  type KindSets,
+  validateIntegration,
+  splitConfig,
+  IntegrationSet,
+  buildSet,
+} from "./integrations/set.js";
+export {
+  WORKSPACE_ACCESS,
+  AgentSchema,
+  SkillSchema,
+  ToolSchema,
+  McpSchema,
+  ScriptFieldsSchema,
+  ScriptRefSchema,
+  type ScriptFields,
+  type ScriptRef,
+  scriptFieldsOf,
+  LoopRuleSchema,
+  EventRefSchema,
+  PollSchema,
+  ReactSchema,
+  RetrySchema,
+  type StepRules,
+  STEP_BASE_KEYS,
+  StepSchema,
+  PipelineLimitsSchema,
+  PipelineSchema,
+  type Agent,
+  type Skill,
+  type Tool,
+  type Mcp,
+  type EventRef,
+  type Poll,
+  type ReactRule,
+  type LoopRule,
+  type RetryPolicy,
+  type Step,
+  type PipelineDef,
+  type PipelineLimits,
+  CronThenSchema,
+  WebhookThenSchema,
+  JobParamSchema,
+  JobInstanceSchema,
+  CronSchema,
+  WebhookVerifySchema,
+  WebhookSchema,
+  NotifierSchema,
+  type JobParam,
+  type JobInstance,
+  type CronJob,
+  type CronThen,
+  type Webhook,
+  type WebhookThen,
+  type Notifier,
+  REGISTRY_KINDS,
+  type RegistryKind,
+  type RegistryValues,
+  SCHEMAS,
+} from "./registry/schemas.js";
+export {
+  type Source,
+  type Layer,
+  type Entry,
+  type Registry,
+  type Registries,
+  RegistryError,
+  DEFAULTS_DIR,
+  parseFrontmatter,
+  type Loaded,
+  loadRegistriesUnchecked,
+  standardLayers,
+  enabledValues,
+} from "./registry/load.js";
+export {
+  validatePipeline,
+  warnRegistries,
+  validateCron,
+  validateWebhook,
+  validateRegistries,
+  loadRegistries,
+} from "./registry/validate.js";
+export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./engine/binding.js";
+export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./engine/probes.js";
+export {
+  type Vars,
+  stringify,
+  renderString,
+  renderDeep,
+  getPath,
+  same,
+  matches,
+  flatten,
+  renderPaths,
+  renderPathsDeep,
+} from "./engine/template.js";
+export { type WebhookView, hmacHeader, verifyHmac, lookup, filterMatches, mapPayload, viewVars, renderBraces } from "./webhook.js";
+export {
+  SILENT,
+  MAX_OUTPUT_BYTES,
+  DEFAULT_TIMEOUT_SEC,
+  EX_TEMPFAIL,
+  SCRIPT_FEATURES,
+  type ScriptSpec,
+  type ScriptScope,
+  scriptDirs,
+  resolveRun,
+  expandKeys,
+  expandSecret,
+  parseOutput,
+  runScript,
+  recordOf,
+  type ScriptEvent,
+  eventsOf,
+  type StartRequest,
+  startsOf,
+} from "./script/protocol.js";
+export { WATCH_ORIGINS, type WatchInstance, type WatchRun, type NewWatchInstance, stableParams, backgroundKey } from "./watch/records.js";
+export {
+  MIN_WATCH_EVERY_MS,
+  DEFAULT_WATCH_EVERY,
+  DEFAULT_WATCH_TTL_MIN,
+  type ParamResult,
+  type ParamSource,
+  isTemplate,
+  resolveParams,
+  type EveryResult,
+  resolveEvery,
+  cadenceOf,
+  ttlOf,
+  templateProblems,
+  paramEnv,
+} from "./watch/params.js";
+export {
+  type WatchOutcome,
+  type BackgroundSpec,
+  type WatchOptions,
+  type HealthChange,
+  type ReconcileSummary,
+  WatchService,
+} from "./watch/service.js";
+export { watchHint } from "./engine/watch-hint.js";
+export { type FindingKind, type Finding, type ScanResult, type ScanArgs, scanQuests } from "./recovery/scan.js";
+export { type WatchHealthState, type WatchHealth, backoffFactor, evaluateHealth } from "./watch/health.js";

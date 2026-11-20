@@ -1,4 +1,4 @@
-import type { IntegrationHandle, Host } from "@arise/sdk";
+import type { AriseClient, ModuleHandle } from "@arise/sdk";
 import type { GithubConfig } from "./config.js";
 import type { ClientFactory } from "./types.js";
 
@@ -12,7 +12,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
-export async function setupGithub(host: Host, config: GithubConfig, clientOf: ClientFactory): Promise<IntegrationHandle> {
+export async function setupGithub(host: AriseClient, config: GithubConfig, clientOf: ClientFactory): Promise<ModuleHandle> {
   const client = clientOf(host.env);
   const register = async (url: string): Promise<void> => {
     const secret = host.env("ARISE_WEBHOOK_SECRET") ?? "";
@@ -48,7 +48,7 @@ export async function setupGithub(host: Host, config: GithubConfig, clientOf: Cl
   };
 }
 
-async function revert(host: Host, client: ReturnType<ClientFactory>, full: string, reason: string): Promise<void> {
+async function revert(host: AriseClient, client: ReturnType<ClientFactory>, full: string, reason: string): Promise<void> {
   const cutoff = Date.now() - REVERT_WINDOW_MS;
   for (const repo of host.repoList()) {
     const slug = await client.slugOf(repo.path).catch(() => undefined);

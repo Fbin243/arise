@@ -1,7 +1,10 @@
 import type { AriseConfig } from "../config.js";
 import type { QuestExecutor } from "../quest-executor.js";
 import type { PipelineDef } from "../registry/schemas.js";
-import { QUEST_SCOPE, type QuestRow, type QuestStepRow, type Store } from "../store/index.js";
+import type { Store } from "../store/index.js";
+import { QUEST_SCOPE } from "../store/reserved-keys.js";
+import type { QuestRow } from "../store/quests.js";
+import type { QuestStepRow } from "../store/steps.js";
 import { parsePause, stepTimeouts } from "./policy.js";
 
 export type FindingKind = "stuck" | "blocked" | "paused" | "approval";
@@ -44,18 +47,22 @@ function minutes(ms: number): string {
   return String(Math.max(1, Math.round(ms / MINUTE)));
 }
 
-function due(s: Scope, questId: string, scope: string, name: string, since: number, everyMs: number): boolean {
-  const last = s.dry ? undefined : s.store.stepState.mark(questId, scope, name);
-  const ref = typeof last === "number" ? last : since;
-  if (s.now - ref < everyMs) return false;
-  if (!s.dry) s.store.stepState.setMark(questId, scope, name, s.now);
+function due(s: Scope, mark: { questId: string; scope: string; name: string; since: number; everyMs: number }): boolean {
+  const last = s.dry ? undefined : s.store.stepState.mark(mark.questId, mark.scope, mark.name);
+  const ref = typeof last === "number" ? last : mark.since;
+  if (s.now - ref < mark.everyMs) return false;
+  if (!s.dry) s.store.stepState.setMark(mark.questId, mark.scope, mark.name, s.now);
   return true;
 }
 
 function quest(s: Scope, q: QuestRow): void {
   const remindMs = s.config.recovery.remindMin * MINUTE;
   const base = { questId: q.id, title: q.title };
-  if (q.needs_human && remindMs > 0 && due(s, q.id, QUEST_SCOPE, "remind.blocked", q.updated_at, remindMs)) {
+  if (
+    q.needs_human &&
+    remindMs > 0 &&
+    due(s, { questId: q.id, scope: QUEST_SCOPE, name: "remind.blocked", since: q.updated_at, everyMs: remindMs })
+  ) {
     const since = minutes(s.now - q.updated_at);
     s.out.findings.push({
       ...base,
@@ -65,7 +72,11 @@ function quest(s: Scope, q: QuestRow): void {
     });
   }
   const pause = parsePause(s.store.stepState.pause(q.id));
-  if (pause?.reason === "quota" && remindMs > 0 && due(s, q.id, QUEST_SCOPE, "remind.paused", pause.at, remindMs)) {
+  if (
+    pause?.reason === "quota" &&
+    remindMs > 0 &&
+    due(s, { questId: q.id, scope: QUEST_SCOPE, name: "remind.paused", since: pause.at, everyMs: remindMs })
+  ) {
     s.out.findings.push({
       ...base,
       kind: "paused",
@@ -96,8 +107,11 @@ function running(s: Scope, q: QuestRow, step: PipelineDef["steps"][number], row:
 function waiting(s: Scope, q: QuestRow, step: PipelineDef["steps"][number], row: QuestStepRow): void {
   if (row.status !== "wait") return;
   const since = row.entered_at ?? row.updated_at;
-  if (step.kind === "approval") {
-    if (step.remindMin !== undefined && due(s, q.id, step.id, "remind", since, step.remindMin * MINUTE)) {
+  if (step.uses === "approval") {
+    if (
+      step.remindMin !== undefined &&
+      due(s, { questId: q.id, scope: step.id, name: "remind", since, everyMs: step.remindMin * MINUTE })
+    ) {
       s.out.findings.push({
         kind: "approval",
         questId: q.id,

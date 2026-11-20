@@ -72,7 +72,7 @@ describe("approval feedback", () => {
   it("records the approval decision as a transition and an approved event", async () => {
     const ctx = setup(GATE);
     await ctx.engine.run(ctx.questId);
-    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("waiting");
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("needs_human");
     await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "approve" });
     expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("succeeded");
     expect(
@@ -89,7 +89,15 @@ describe("approval feedback", () => {
     const ctx = setup(GATE);
     await ctx.engine.run(ctx.questId);
     expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "maybe" })).toMatchObject({ ok: false });
-    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("waiting");
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("needs_human");
+  });
+
+  it("fails the gate when the human rejects", async () => {
+    const ctx = setup(GATE);
+    await ctx.engine.run(ctx.questId);
+    expect(await ctx.engine.signal(ctx.questId, { kind: "decide", choice: "reject", note: "nope" })).toEqual({ ok: true, rerun: false });
+    expect(ctx.store.stepState.state(ctx.questId, "gate")).toBe("failed");
+    expect(ctx.store.quests.must(ctx.questId).needs_human_reason).toContain("nope");
   });
 
   it("does not handle feedback at a gate without a changes rule", async () => {

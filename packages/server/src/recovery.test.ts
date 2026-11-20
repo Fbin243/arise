@@ -13,7 +13,7 @@ const FLOW = [
   "  - { id: c, kind: notify, needs: [b], with: { text: three } }",
 ].join("\n");
 
-const WATCHER = "id: pods\nrun: pods.sh\nevery: 1m\nparams: []\nbackground:\n  - { params: {} }\n";
+const WATCHER = "id: pods\nschedule: every 1m\naction: { kind: script, run: pods.sh }\ninstances:\n  - { params: {} }\n";
 
 function setup(opts: Parameters<typeof baseSetup>[0] = {}, files: Record<string, string> = {}) {
   const ctx = baseSetup(opts, undefined, { "pipelines/flow.yaml": FLOW, ...files });
@@ -124,7 +124,7 @@ describe("watchdog and doctor", () => {
     const mode = { fail: true };
     const s = setup(
       { script: () => (mode.fail ? { exitCode: 1, stderr: "refused" } : { stdout: "[SILENT]" }) },
-      { "watchers/pods.yaml": WATCHER },
+      { "cron/pods.yaml": WATCHER },
     );
     s.engine.reloadAll();
     const dog = new Watchdog(s.engine, s.doctor);

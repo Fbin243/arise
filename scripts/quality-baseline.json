@@ -13,23 +13,20 @@
     "as-unknown-as": {
       "description": "`as unknown as` casts",
       "zeroAt": "P3",
-      "counts": {
-        "adapters": 3,
-        "sdk": 1
-      }
+      "counts": {}
     },
     "git-symbols-core": {
       "description": "git symbols in core",
       "zeroAt": "P4",
       "counts": {
-        "core": 144
+        "core": 139
       }
     },
     "git-symbols-sdk": {
       "description": "git symbols in sdk",
       "zeroAt": "P4",
       "counts": {
-        "sdk": 31
+        "sdk": 17
       }
     },
     "catch-undefined": {
@@ -49,7 +46,7 @@
         "server": "P8"
       },
       "counts": {
-        "core": 6,
+        "core": 4,
         "server": 2
       }
     },
@@ -57,40 +54,24 @@
       "description": "core and sdk sources without a sibling test",
       "zeroAt": "P4",
       "counts": {
-        "core": 52,
-        "sdk": 7
+        "core": 46,
+        "sdk": 4
       }
     },
     "no-re-export-all": {
       "description": "biome performance/noReExportAll",
       "zeroAt": "P3",
-      "counts": {
-        "adapters": 11,
-        "cli": 3,
-        "core": 40,
-        "mcp": 3,
-        "server": 14
-      }
+      "counts": {}
     },
     "no-barrel-file": {
       "description": "biome performance/noBarrelFile",
       "zeroAt": "P3",
-      "counts": {
-        "adapters": 1,
-        "builtins": 1,
-        "cli": 1,
-        "core": 2,
-        "mcp": 1,
-        "server": 1
-      }
+      "counts": {}
     },
     "no-exported-imports": {
       "description": "biome style/noExportedImports",
       "zeroAt": "P3",
-      "counts": {
-        "core": 6,
-        "sdk": 1
-      }
+      "counts": {}
     },
     "use-await": {
       "description": "biome suspicious/useAwait",
@@ -98,7 +79,7 @@
       "counts": {
         "adapters": 1,
         "builtins": 8,
-        "core": 20,
+        "core": 18,
         "server": 4
       }
     },
@@ -110,7 +91,7 @@
         "cli": 3,
         "core": 1,
         "mcp": 1,
-        "server": 33
+        "server": 32
       }
     },
     "max-params-4": {
@@ -122,9 +103,8 @@
       },
       "counts": {
         "builtins": 1,
-        "core": 20,
         "dashboard": 5,
-        "server": 11
+        "server": 10
       }
     },
     "function-lines-80": {
@@ -142,10 +122,10 @@
       "zeroAt": "P8",
       "counts": {
         "adapters": 3,
-        "core": 12,
+        "core": 10,
         "dashboard": 9,
         "sdk": 1,
-        "server": 9
+        "server": 8
       }
     },
     "index-signature-access": {
@@ -158,8 +138,7 @@
       "counts": {
         "adapters": 19,
         "builtins": 34,
-        "cli": 27,
-        "core": 75,
+        "cli": 26,
         "dashboard": 44,
         "mcp": 1,
         "server": 116

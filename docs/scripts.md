@@ -2,13 +2,15 @@
 
 You extend arise with YAML and scripts. You never write code that arise loads. A script is any executable (bash, python, a Go binary, `kubectl`...) that reads one JSON object on stdin and prints a result on stdout. The same protocol serves four surfaces:
 
-| Surface           | Where                                               | Runs when                                           |
-| ----------------- | --------------------------------------------------- | --------------------------------------------------- |
-| Step              | `kind: script` in `pipelines/<id>.yaml`             | a quest reaches the step (and again while it waits) |
-| Cron job          | `action: { kind: script }` in `cron/<id>.yaml`      | on schedule, "Run now", or a webhook `cron` action  |
-| Webhook transform | `transform:` in `webhooks/<id>.yaml`                | a delivery passes verification and filters          |
-| Notifier          | `notifiers/<id>.yaml`                               | arise notifies about a quest or a delivery          |
-| Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances` | on an interval, always on or started on demand      |
+| Surface           | Where                                                                | Runs when                                           |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| Step              | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
+| Cron job          | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
+| Webhook transform | `transform:` in `webhooks/<id>.yaml`                                 | a delivery passes verification and filters          |
+| Channel           | `channels/<id>.yaml` (`notifiers/` still loads)                      | arise notifies about a quest or a delivery          |
+| Guardrail         | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
+| File action       | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
+| Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
 
 GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
 

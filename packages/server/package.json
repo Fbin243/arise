@@ -12,6 +12,7 @@
     "@arise/adapters": "workspace:*",
     "@arise/builtins": "workspace:*",
     "@arise/core": "workspace:*",
+    "@arise/sdk": "workspace:*",
     "hono": "^4.6.0",
     "pino": "^9.5.0",
     "yaml": "^2.6.0",

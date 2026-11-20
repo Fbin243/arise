@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ScriptRunArgs } from "@arise/core";
+import type { ScriptRunArgs } from "@arise/sdk/ports";
 import { setup } from "./test-support.js";
 
 interface WatchBody {
@@ -241,16 +241,13 @@ describe("background watchers", () => {
 describe("unified cron templates", () => {
   const legacy = ["id: legacy", "run: legacy.sh", "every: 45s", "ttlMin: 7", "params:", "  - { name: ns, required: true }"].join("\n");
 
-  it("reads a legacy watchers file as a cron template and refuses to run it directly", async () => {
+  it("does not load leftover watchers files as cron templates", async () => {
     const s = harness(() => "", { "watchers/legacy.yaml": legacy });
     s.engine.reloadAll();
     const defs = await s.api("GET", "/watchers");
-    expect(defs.json.items.map((i) => i.id).sort()).toEqual(["legacy", "pods"]);
-    const run = await s.api("POST", "/cron/legacy/run");
-    expect(run.status).toBe(409);
-    const add = await s.api("POST", "/watches", { watcher: "legacy", params: { ns: "a" } });
-    expect(add.status).toBe(200);
-    await s.engine.watches.idle();
+    expect(defs.json.items.map((i) => i.id).sort()).toEqual(["pods"]);
+    expect((await s.api("POST", "/watches", { watcher: "legacy", params: { ns: "a" } })).status).toBe(404);
+    expect(s.rt.problems.some((p) => p.includes("watchers/") && p.includes("no longer loaded"))).toBe(true);
   });
 
   it("keeps watch history in cron_runs", async () => {

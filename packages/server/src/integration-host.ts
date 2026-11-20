@@ -1,15 +1,7 @@
-import { type Builtin, builtinIntegrations } from "@arise/builtins";
-import {
-  type Candidate,
-  type IntegrationHandle,
-  type IntegrationPorts,
-  type IntegrationSet,
-  type Host,
-  type LoadedIntegration,
-  type NotifierPort,
-  buildSet,
-  candidateOf,
-} from "@arise/core";
+import { type Builtin, builtinModules } from "@arise/builtins";
+import { type Candidate, type IntegrationSet, type LoadedIntegration, buildSet, candidateOf } from "@arise/core";
+import type { AriseClient as Host, Channel, ModuleHandle } from "@arise/sdk/plugin";
+import type { NotifierPort } from "@arise/sdk/ports";
 
 export interface IntegrationHostOptions {
   builtins?: Builtin[];
@@ -46,20 +38,28 @@ function keyOf(ext: LoadedIntegration): string {
 
 export class IntegrationHost {
   private readonly candidates: Candidate[];
-  private readonly running = new Map<string, IntegrationHandle>();
+  private readonly running = new Map<string, ModuleHandle>();
   private readonly errors = new Map<string, string>();
   private hostFactory: (() => Host) | undefined;
   private readonly env: (name: string) => string | undefined;
 
   constructor(private readonly o: IntegrationHostOptions) {
     this.env = o.env ?? ((name) => process.env[name]);
-    this.candidates = (o.builtins ?? builtinIntegrations()).map((b) => candidateOf(b.def, b.assets));
+    this.candidates = (o.builtins ?? builtinModules()).map((b) => candidateOf(b.def, b.assets));
+  }
+
+  channels(): Channel[] {
+    const fromDefs = this.candidates.flatMap((c) => c.def?.channels ?? []);
+    const fromRunning = [...this.running.values()].flatMap((h) => h.channels ?? []);
+    const all = [...fromDefs, ...fromRunning];
+    return [...new Map(all.map((ch) => [ch.id, ch])).values()];
   }
 
   readonly notifier: NotifierPort = {
     notify: async (e) => {
-      const targets = [...this.running.values()].flatMap((h) => (h.notifier === undefined ? [] : [h.notifier]));
-      await Promise.allSettled(targets.map((n) => n.notify(e)));
+      const list = this.channels();
+      const targets = e.deliver === undefined ? list : list.filter((ch) => e.deliver?.includes(ch.id));
+      await Promise.allSettled(targets.map((ch) => ch.send(e)));
     },
   };
 
@@ -67,8 +67,8 @@ export class IntegrationHost {
     return [...new Set(this.candidates.flatMap((c) => c.def?.outputs ?? []))];
   }
 
-  notifierOf(id: string): NotifierPort | undefined {
-    return this.running.get(id)?.notifier;
+  channelOf(id: string): Channel | undefined {
+    return this.channels().find((ch) => ch.id === id);
   }
 
   bindHost(factory: () => Host): void {
@@ -77,17 +77,6 @@ export class IntegrationHost {
 
   setFor(config: Record<string, Record<string, unknown>>): IntegrationSet {
     return buildSet(this.candidates, config, this.env);
-  }
-
-  overrides(set: IntegrationSet): IntegrationPorts {
-    const out: IntegrationPorts = {};
-    for (const ext of set.active) {
-      const p = ext.def?.ports;
-      if (p?.runtime !== undefined) out.runtime ??= p.runtime;
-      if (p?.workspace !== undefined) out.workspace ??= p.workspace;
-      if (p?.shell !== undefined) out.shell ??= p.shell;
-    }
-    return out;
   }
 
   async reconcile(sets: IntegrationSet[]): Promise<void> {
@@ -136,7 +125,7 @@ export class IntegrationHost {
       problems: ext.problems,
       requiredEnv: required,
       missingEnv: required.filter((k) => (this.env(k) ?? "") === ""),
-      steps: Object.keys(def?.steps ?? {}),
+      steps: (def?.actions ?? []).map((action) => action.id),
       probes: Object.keys(def?.probes ?? {}),
       events: Object.keys(def?.events ?? {}),
       webhooks: Object.keys(def?.webhooks ?? {}),

@@ -6,7 +6,7 @@ export interface StepFacts {
 
 interface StepDef {
   id: string;
-  kind: string;
+  uses: string;
 }
 
 interface StepRow {
@@ -17,8 +17,8 @@ interface StepRow {
 export function stepFactsOf(defs: StepDef[], rows: StepRow[]): StepFacts {
   const status = new Map(rows.map((r) => [r.step_id, r.status]));
   return {
-    approvalWait: defs.some((d) => d.kind === "approval" && status.get(d.id) === "wait"),
+    approvalWait: defs.some((d) => d.uses === "approval" && status.get(d.id) === "wait"),
     stepsComplete: defs.length > 0 && defs.every((d) => status.get(d.id) === "success"),
-    waiting: defs.some((d) => d.kind !== "approval" && status.get(d.id) === "wait"),
+    waiting: defs.some((d) => d.uses !== "approval" && status.get(d.id) === "wait"),
   };
 }

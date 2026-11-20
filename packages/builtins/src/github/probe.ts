@@ -1,6 +1,6 @@
 import { defineProbe, z } from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
-import type { GithubConfig } from "./config.js";
+import { GithubConfigSchema } from "./config.js";
 import { eventsFromSnapshot, hintOf } from "./events.js";
 import type { ClientFactory } from "./types.js";
 
@@ -10,8 +10,9 @@ const OptionsSchema = z.object({
 });
 
 export function prStatusProbe(clientOf: ClientFactory) {
-  return defineProbe<z.infer<typeof OptionsSchema>, GithubConfig>({
+  return defineProbe({
     schema: OptionsSchema,
+    config: GithubConfigSchema,
     async run(ctx) {
       if (ctx.repoPath === undefined) throw new Error("github.pr-status needs a repository");
       const client = clientOf(ctx.env);

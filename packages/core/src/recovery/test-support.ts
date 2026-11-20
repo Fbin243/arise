@@ -6,7 +6,8 @@ import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import type { StepState } from "../fsm/types.js";
-import { type StepStatus, Store } from "../store/index.js";
+import { Store } from "../store/index.js";
+import type { StepStatus } from "../store/schema.js";
 import { BOTS, tree } from "../test-support.js";
 
 const LEGACY: Record<StepState, StepStatus> = {

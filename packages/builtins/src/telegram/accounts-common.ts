@@ -1,5 +1,5 @@
 import type { InlineKeyboard } from "grammy";
-import type { AccountsHost, LoginMethod, ModelEntry } from "@arise/sdk";
+import type { LoginMethod, ModelEntry, ProviderAuthPort } from "@arise/sdk";
 
 export type AccountsCommand = { kind: "models" } | { kind: "login"; provider?: string; key?: string };
 
@@ -17,7 +17,7 @@ export interface AccountsUi {
 export type Strings = typeof STRINGS.en;
 
 export interface Options {
-  accounts: AccountsHost;
+  accounts: ProviderAuthPort;
   locale: string;
   send: (text: string, markup?: InlineKeyboard) => Promise<void>;
   remove: (messageId: number) => Promise<void>;

@@ -1,16 +1,11 @@
-import {
-  type ActivityLine,
-  type AgentRunArgs,
-  type AgentRunResult,
-  renderSystem,
-  type RuntimePort,
-  type TranscriptPort,
-} from "@arise/core";
+import type { ActivityLine, AgentRunArgs, AgentRunResult, RuntimePort, TranscriptPort } from "@arise/sdk/ports";
+import { renderSystem } from "@arise/core";
 import { execa } from "execa";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity } from "./activity-map.js";
 import { createMcpAttacher } from "./mcp-attach.js";
 import { connectService, type Host } from "./opencode-client.js";
 import { createOpenCodeTranscript } from "./transcript-opencode.js";
+import { contextMessages } from "./context-messages.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,11 +19,6 @@ export type Completer = (model: string, prompt: string) => Promise<string>;
 export interface OpenCodeRuntime extends RuntimePort, TranscriptPort {
   complete: Completer;
   close(): Promise<void>;
-}
-
-interface ContextMessage {
-  type: string;
-  content?: { type: string; text?: string }[];
 }
 
 function splitModel(model: string): { providerID: string; id: string } {
@@ -124,7 +114,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     touched.set(sessionID, Date.now());
     a.onSession?.(sessionID);
     if (a.sessionId) await host.sessions.switchModel({ sessionID, model });
-    const guarded = a.binding.access === "read-only";
+    const guarded = a.binding.permissions.workspace === "read";
     const before = guarded ? await porcelain(a.directory) : "";
     const system = renderSystem(a.binding);
     await host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
@@ -145,7 +135,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     const tokenDelta = totalTokens - (lastTokens.get(sessionID) ?? 0);
     lastCost.set(sessionID, info.cost);
     lastTokens.set(sessionID, totalTokens);
-    const messages = (await host.sessions.context({ sessionID })) as unknown as ContextMessage[];
+    const messages = contextMessages(await host.sessions.context({ sessionID }));
     const assistants = messages.filter((m) => m.type === "assistant");
     const last = assistants[assistants.length - 1];
     const text = (last?.content ?? [])
@@ -153,7 +143,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
       .map((c) => c.text ?? "")
       .join("\n");
     if (info.outcome === "failed") {
-      const failure = [...(messages as unknown as { error?: { message?: string } }[])].reverse().find((m) => m.error)?.error?.message;
+      const failure = [...messages].reverse().find((m) => m.error !== undefined)?.error;
       throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
     }
     return {
@@ -173,7 +163,7 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions): Promi
     ).id;
     await host.sessions.prompt({ sessionID, text: prompt });
     await host.sessions.wait({ sessionID });
-    const messages = (await host.sessions.context({ sessionID })) as unknown as ContextMessage[];
+    const messages = contextMessages(await host.sessions.context({ sessionID }));
     const last = messages.filter((m) => m.type === "assistant").pop();
     await rm(dir, { recursive: true, force: true });
     return (last?.content ?? [])

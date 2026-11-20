@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { API_VERSION, defineIntegration, defineProbe, z } from "@arise/sdk";
+import { API_VERSION, defineProbe, z } from "@arise/sdk";
 import { EventBus } from "../bus.js";
 import { parseConfig } from "../config.js";
 import { CronService, type JobSpec } from "../cron/service.js";
@@ -11,7 +11,7 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
-import { KindRegistry } from "./kind-registry.js";
+import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 import { runProbe } from "./probes.js";
 
 const PIPELINE = [
@@ -31,7 +31,7 @@ const PIPELINE = [
 function setup(yaml = PIPELINE) {
   const state = { value: "pending", note: "" };
   const probeCalls: string[] = [];
-  const ext = defineIntegration({
+  const ext = {
     id: "fx",
     apiVersion: API_VERSION,
     events: { "fx.ready": z.object({ id: z.string(), state: z.string() }).passthrough() },
@@ -53,7 +53,7 @@ function setup(yaml = PIPELINE) {
         },
       }),
     },
-  });
+  };
   const set = buildSet([candidateOf(ext)], {}, () => undefined);
   const kinds = new KindRegistry(set);
   const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
@@ -65,10 +65,11 @@ function setup(yaml = PIPELINE) {
   let clock = 1_000_000;
   const executor = async (job: JobSpec) => {
     const temp = job.temp;
-    if (temp === undefined || job.action.kind !== "poll" || job.action.probe === undefined) return { detail: "n/a", events: 0 };
+    const probe = job.then.with["probe"];
+    if (temp === undefined || job.then.uses !== "poll" || typeof probe !== "string") return { detail: "n/a", events: 0 };
     const run = await runProbe(
-      { kinds, store, bus, ports: fake.ports, env: () => undefined },
-      job.action.probe,
+      { actions: kinds, store, bus, ports: fake.ports, env: () => undefined },
+      probe,
       { id: "A" },
       { questId: temp.questId, repoPath: "/repo", source: "poll" },
     );
@@ -82,7 +83,7 @@ function setup(yaml = PIPELINE) {
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,
-    kinds,
+    actions: kinds,
     bus,
     polls: cron,
   });
@@ -110,7 +111,7 @@ describe("wait step with events and polling", () => {
     expect(t.probeCalls).toEqual(["A"]);
     expect(t.store.facts.get(t.questId, "fx.seen")).toBe(true);
     await t.tick(30_000);
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     t.state.value = "ok";
     await t.tick(31_000);
     expect(t.status()).toEqual({ w: "success", after: "success" });
@@ -124,14 +125,14 @@ describe("wait step with events and polling", () => {
     t.bus.emit("fx.ready", { id: "A", state: "ok" }, { key: "stale" });
     await new Promise((r) => setTimeout(r, 5));
     await t.pipeline.run(t.questId);
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     t.bus.emit("fx.ready", { id: "B", state: "ok" });
     await new Promise((r) => setTimeout(r, 5));
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     await new Promise((r) => setTimeout(r, 5));
     t.bus.emit("fx.ready", { id: "A", state: "ok" });
     await new Promise((r) => setTimeout(r, 10));
-    expect(t.status().w).toBe("success");
+    expect(t.status()["w"]).toBe("success");
   });
 
   it("runs a reaction once per event and keeps waiting", async () => {
@@ -141,7 +142,7 @@ describe("wait step with events and polling", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(t.fake.prompts.filter((p) => p.prompt === "retry x1")).toHaveLength(1);
     expect(t.fake.calls).toContain("ws:push");
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     await t.pipeline.advance(t.questId);
     expect(t.fake.prompts.filter((p) => p.prompt === "retry x1")).toHaveLength(1);
     t.bus.emit("quest.steer", { quest: t.questId, text: "go left" }, { key: "s1" });
@@ -154,7 +155,7 @@ describe("wait step with events and polling", () => {
     await t.pipeline.run(t.questId);
     t.bus.emit("fx.ready", { id: "A", state: "bad" });
     await new Promise((r) => setTimeout(r, 10));
-    expect(t.status().w).toBe("fail");
+    expect(t.status()["w"]).toBe("fail");
     expect(t.cron.tempJobs()).toEqual([]);
     expect(t.store.quests.must(t.questId).needs_human).toBe(1);
   });
@@ -168,7 +169,7 @@ describe("wait step with events and polling", () => {
 
   it("rejects undeclared events and bad payloads at emit time", () => {
     const t = setup();
-    t.bus.validate = (name, payload) => (name === "fx.ready" && typeof payload.id !== "string" ? "id: Required" : null);
+    t.bus.validate = (name, payload) => (name === "fx.ready" && typeof payload["id"] !== "string" ? "id: Required" : null);
     expect(() => t.bus.emit("fx.ready", {})).toThrow("event fx.ready: id: Required");
   });
 

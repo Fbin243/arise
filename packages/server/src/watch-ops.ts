@@ -1,4 +1,5 @@
-import { BUILTIN_TARGETS, type WatchInstance, type WatchOrigin, resolveEvery, resolveParams } from "@arise/core";
+import { type WatchInstance, type WatchOrigin, resolveEvery, resolveParams } from "@arise/core";
+import { BUILTIN_TARGETS } from "@arise/sdk/protocol";
 import type { Engine } from "./engine.js";
 import { HttpError } from "./registry-store.js";
 import { findWatcher } from "./watch-defs.js";

@@ -4,7 +4,7 @@ import { type Step, StepSchema } from "../registry/schemas.js";
 import { backoffMs, isManualPause, parsePause, retryPolicy, stepTimeouts } from "./policy.js";
 
 function stepOf(extra: Record<string, unknown> = {}): Step {
-  return StepSchema.parse({ id: "s", kind: "shell", ...extra });
+  return StepSchema.parse({ id: "s", uses: "script", ...extra });
 }
 
 const config = parseConfig("limits:\n  stepTimeoutMin: 10\n  stepIdleMin: 2\nrecovery:\n  retry: { max: 4, backoffSec: [5, 10] }\n");

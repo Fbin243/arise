@@ -1,6 +1,6 @@
 import { basename } from "node:path";
-import type { WorktreeEntry } from "@arise/sdk";
-import type { QuestRow } from "./store/index.js";
+import type { WorktreeEntry } from "@arise/sdk/ports";
+import type { QuestRow } from "./store/quests.js";
 
 export interface WorktreeSwitchInput {
   quest: Pick<QuestRow, "worktree" | "terminated" | "completed" | "pushed" | "activity">;

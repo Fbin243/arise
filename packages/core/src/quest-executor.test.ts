@@ -45,14 +45,14 @@ describe("QuestExecutor run", () => {
     const t = setup({ pipelineYaml: BUILD, opts: { throwOnAgent: "worker" } });
     await t.dispatcher.idle();
     expect(t.store.stepState.state(t.questId, "build")).toBe("failed");
-    expect(t.status().build).toBe("fail");
+    expect(t.status()["build"]).toBe("fail");
     expect(t.store.transitions.list(t.questId).at(-1)?.event).toBe("failure:fatal");
   });
 
   it("types an unknown agent as a config error", async () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
-    t.pipeline.reload(t.pipeline.engineDeps.config, { ...t.pipeline.registries, bots: new Map() });
+    t.pipeline.reload(t.pipeline.engineDeps.config, { ...t.pipeline.registries, agents: new Map() });
     t.reopen();
     t.dispatcher.reArise(t.questId, { fromStart: true });
     await t.dispatcher.idle();
@@ -115,7 +115,7 @@ describe("Pipeline signals", () => {
   it("approves a waiting gate and finishes the quest", async () => {
     const t = setup({ pipelineYaml: GATED });
     await t.dispatcher.idle();
-    expect(t.status().gate).toBe("wait");
+    expect(t.status()["gate"]).toBe("wait");
     expect(await t.pipeline.signal(t.questId, { kind: "decide", choice: "approve" })).toEqual({ ok: true, rerun: false });
     expect(t.status()).toEqual({ draft: "success", gate: "success", ship: "success" });
     expect(t.kinds()).toContain("approved");
@@ -180,7 +180,7 @@ describe("QuestExecutor advance", () => {
     t.seed("hold", "waiting");
     await new Promise((r) => setTimeout(r, 20));
     await t.pipeline.advance(t.questId);
-    expect(t.status().hold).toBe("timeout");
+    expect(t.status()["hold"]).toBe("timeout");
     expect(t.store.quests.must(t.questId).needs_human_reason).toContain("hold timed out");
   });
 });

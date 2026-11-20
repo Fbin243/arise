@@ -113,11 +113,14 @@ export interface ClientOptions {
 }
 
 export class AriseClient {
+  migrateConfig(options: { repo?: string; scope?: string; write: boolean }): Promise<{ paths: string[]; written: boolean }> {
+    return this.call("POST", "/migrate-config", options);
+  }
   private readonly base: string;
   private readonly f: FetchFn;
 
   constructor(o: ClientOptions = {}) {
-    this.base = o.baseUrl ?? `http://127.0.0.1:${process.env.ARISE_PORT ?? 7777}`;
+    this.base = o.baseUrl ?? `http://127.0.0.1:${process.env["ARISE_PORT"] ?? 7777}`;
     this.f = o.fetchImpl ?? fetch;
   }
 

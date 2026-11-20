@@ -1,5 +1,5 @@
 import {
-  type Bot,
+  type Agent as Bot,
   type Mcp,
   type PipelineDef,
   type RegistryKind,
@@ -8,7 +8,7 @@ import {
   type CronJob,
   type Notifier,
   type Webhook,
-  KindRegistry,
+  ActionRegistry,
   paramEnv,
   resolveParams,
   isTemplate,
@@ -22,7 +22,6 @@ import {
   validatePipeline,
   resolveRun,
   scriptDirs,
-  validateNotifier,
   validateWebhook,
 } from "@arise/core";
 import { existsSync } from "node:fs";
@@ -56,13 +55,13 @@ function errText(e: unknown): string {
 }
 
 function untilEvents(s: PipelineDef["steps"][number]): string[] {
-  const u = s.until;
+  const u = s.with.until;
   if (u === undefined) return [];
-  return (Array.isArray(u) ? u : [u]).map((x) => x.event);
+  return (Array.isArray(u) ? u : [u]).flatMap((x: unknown) => (isRecord(x) && typeof x.event === "string" ? [x.event] : []));
 }
 
 export function pipelineGraph(p: PipelineDef) {
-  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.kind, stage: s.stage ?? s.id, bot: s.bot ?? null, waits: untilEvents(s) }));
+  const nodes = p.steps.map((s) => ({ id: s.id, kind: s.uses, stage: s.stage ?? s.id, bot: s.with.agent ?? null, waits: untilEvents(s) }));
   const edges: { from: string; to: string; kind: "needs" | "fail" | "changes" | "timeout" }[] = [];
   for (const s of p.steps) {
     for (const n of s.needs) edges.push({ from: n, to: s.id, kind: "needs" });
@@ -85,13 +84,13 @@ function testBot(engine: Engine, repo: RepoRuntime | undefined, bot: Bot, body: 
       ok: true,
       bot: bot.id,
       model: bot.model,
-      access: bot.access,
+      permissions: bot.permissions,
       ...ids,
       system,
       rendered: system === "" ? prompt : `${system}\n\n${prompt}`,
     };
   } catch (e) {
-    return { ok: false, bot: bot.id, model: bot.model, access: bot.access, ...ids, error: errText(e) };
+    return { ok: false, bot: bot.id, model: bot.model, permissions: bot.permissions, ...ids, error: errText(e) };
   }
 }
 
@@ -122,9 +121,13 @@ async function runWatchProbe(engine: Engine, path: string, w: WatchDef, given: R
 }
 
 function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
-  if ("action" in value) return value.action.kind === "script" ? value.action.run : undefined;
+  if ("schedule" in value || "params" in value) {
+    const call = (value as CronJob).then;
+    const run = call.with["run"];
+    return call.uses === "script" && typeof run === "string" ? run : undefined;
+  }
   if ("run" in value) return value.run;
-  const t = value.transform;
+  const t = "transform" in value ? value.transform : undefined;
   if (t === undefined) return undefined;
   return typeof t === "string" ? t : t.run;
 }
@@ -140,9 +143,9 @@ export async function testEntry(
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${kind} ${id}`);
   const problems = problemsFor(kind, id, e.path, snap.problems);
-  const kinds = new KindRegistry(repo?.set ?? engine.baseSet).sets();
+  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet).sets();
   switch (kind) {
-    case "bots":
+    case "agents":
       return { ...testBot(engine, repo, e.value as Bot, body), problems };
     case "skills": {
       const s = e.value as Skill;
@@ -174,9 +177,10 @@ export async function testEntry(
       const all = [...validateWebhook(w, snap.registries, kinds), ...scriptMissing(engine, e.path, scriptOf(w))];
       return { ok: all.length === 0, problems: all };
     }
+    case "channels":
     case "notifiers": {
       const n = e.value as Notifier;
-      const all = [...validateNotifier(n), ...scriptMissing(engine, e.path, n.run)];
+      const all = scriptMissing(engine, e.path, n.run);
       if (all.length > 0 || body.send !== true) return { ok: all.length === 0, problems: all };
       const failed = await runNotifier(
         engine,

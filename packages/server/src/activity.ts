@@ -1,4 +1,4 @@
-import type { ActivityLine } from "@arise/core";
+import type { ActivityLine } from "@arise/sdk/ports";
 
 const LIMIT = 200;
 

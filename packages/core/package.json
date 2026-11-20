@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@arise/sdk": "workspace:*",
+    "ajv": "^8.17.1",
     "croner": "^9.0.0",
     "kysely": "^0.29.9",
     "yaml": "^2.6.0",

@@ -1,10 +1,14 @@
-import type { AgentBinding } from "@arise/sdk";
+import type { AgentBinding } from "@arise/sdk/ports";
 import type { Registries, Registry } from "../registry/load.js";
-import type { Bot, Step } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas.js";
 
 export type BindingRegistries = Pick<Registries, "skills" | "tools" | "mcps">;
 
-export type StepBindings = Pick<Step, "skills" | "tools" | "mcps">;
+export interface StepBindings {
+  skills: string[];
+  tools: string[];
+  mcps: string[];
+}
 
 export function mergeIds(base: readonly string[], extra: readonly string[]): string[] {
   return [...new Set([...base, ...extra])];
@@ -19,16 +23,16 @@ function pick<T>(kind: string, reg: Registry<T>, ids: string[]): T[] {
   });
 }
 
-export function bindingIds(bot: Bot, step?: StepBindings): StepBindings {
+export function bindingIds(agent: Agent, step?: StepBindings): StepBindings {
   return {
-    skills: mergeIds(bot.skills, step?.skills ?? []),
-    tools: mergeIds(bot.tools, step?.tools ?? []),
-    mcps: mergeIds(bot.mcps, step?.mcps ?? []),
+    skills: mergeIds(agent.skills, step?.skills ?? []),
+    tools: mergeIds(agent.runtimeOptions.opencode.tools, step?.tools ?? []),
+    mcps: mergeIds(agent.mcps, step?.mcps ?? []),
   };
 }
 
-export function resolveBinding(r: BindingRegistries, bot: Bot, step?: StepBindings): AgentBinding {
-  const ids = bindingIds(bot, step);
+export function resolveBinding(r: BindingRegistries, agent: Agent, step?: StepBindings): AgentBinding {
+  const ids = bindingIds(agent, step);
   const skills = ids.skills.map((id) => {
     const e = r.skills.get(id);
     if (!e) throw new Error(`unknown skill ${id}`);
@@ -51,7 +55,7 @@ export function resolveBinding(r: BindingRegistries, bot: Bot, step?: StepBindin
     env: { ...m.env },
     headers: { ...m.headers },
   }));
-  return { system: bot.system, access: bot.access, skills, tools, mcps };
+  return { system: agent.system, permissions: agent.permissions, skills, tools, mcps };
 }
 
 function toolLine(t: AgentBinding["tools"][number]): string {

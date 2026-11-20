@@ -1,42 +1,222 @@
-// ---- accounts.d.ts ----
-export interface ModelEntry {
-    ref: string;
-    provider: string;
-    name: string;
+// ---- action.d.ts ----
+import { z } from "zod";
+import type { AgentInfo, Capability } from "./caps.js";
+import type { StepSignal } from "./signals.js";
+export type OutcomeKind = "success" | "fail" | "revise" | "wait" | "halt" | "timeout" | "retry" | "pause";
+export interface ActionResult<Out = Record<string, unknown>> {
+    kind: OutcomeKind;
+    detail: string;
+    outputs?: Out;
+    needsHuman?: boolean;
 }
-export interface LoginMethod {
+export declare function outcome(kind: OutcomeKind, detail?: string): ActionResult<never>;
+export declare function outcome<Out>(kind: OutcomeKind, detail: string, outputs: Out): ActionResult<Out>;
+export interface FactsView {
+    get(key: string): unknown;
+    all(): Record<string, unknown>;
+}
+export interface FactsApi extends FactsView {
+    set(key: string, value: unknown): void;
+    remove(key: string): void;
+}
+export interface QuestView {
     id: string;
-    kind: "key" | "oauth";
-    label: string;
+    repoId: string;
+    repoPath: string;
+    title: string;
+    prompt: string;
+    branch: string | null;
+    worktree: string | null;
+    pipeline: string;
+    sessionId: string | null;
+    stage: string;
+    fixLoops: number;
+    needsHuman: boolean;
 }
-export interface ProviderEntry {
+export interface StepInfo {
     id: string;
-    name: string;
-    connected: boolean;
-    methods: LoginMethod[];
+    stage: string;
+    timeoutMin?: number;
+    rules: {
+        fail: boolean;
+        revise: boolean;
+        timeout: boolean;
+    };
 }
-export interface OauthAttempt {
-    attemptId: string;
-    url: string;
-    instructions: string;
-    needsCode: boolean;
+export interface StepInput {
+    prompt: string;
+    commit?: string;
 }
-export interface OauthStatus {
-    status: "pending" | "complete" | "failed" | "expired";
-    message?: string;
+export type StepOutputsView = Record<string, Record<string, unknown>>;
+export interface StepContext<O = unknown, C = unknown> {
+    with: O;
+    config: C;
+    quest: QuestView;
+    step: StepInfo;
+    input: StepInput | undefined;
+    entering: boolean;
+    facts: FactsView;
+    steps: StepOutputsView;
+    signal: AbortSignal;
+    use<I>(cap: Capability<I>): I;
 }
-export interface AccountsPort {
-    models(): Promise<ModelEntry[]>;
-    providers(): Promise<ProviderEntry[]>;
-    connectKey(provider: string, key: string): Promise<void>;
-    startOauth(provider: string, methodId: string): Promise<OauthAttempt>;
-    oauthStatus(provider: string, attemptId: string): Promise<OauthStatus>;
-    completeOauth(provider: string, attemptId: string, code?: string): Promise<void>;
+export interface SignalResult<Out = Record<string, unknown>> {
+    handled: boolean;
+    error?: string;
+    status?: "success" | "revise" | "fail";
+    detail?: string;
+    rerun?: boolean;
+    event?: {
+        kind: string;
+        detail: string;
+    };
+    outputs?: Out;
 }
-export type AccountsHost = AccountsPort;
-// ---- host.d.ts ----
-import type { AccountsHost } from "./accounts.js";
-import type { ActivityLine, NotifyEvent } from "./ports.js";
+export interface ParallelView {
+    agent(ref: string): AgentInfo | undefined;
+}
+export interface ActionDefinition {
+    id: string;
+    options: z.ZodTypeAny;
+    outputs: z.ZodTypeAny;
+    requires: readonly Capability<unknown>[];
+    parallelSafe(options: unknown, view: ParallelView): boolean;
+    run(ctx: StepContext): Promise<ActionResult>;
+    signal?(ctx: StepContext, signal: StepSignal): Promise<SignalResult>;
+}
+export interface ActionSpec<O, Out, S extends z.ZodTypeAny> {
+    id: string;
+    options: z.ZodType<O, z.ZodTypeDef, unknown>;
+    outputs?: z.ZodType<Out, z.ZodTypeDef, unknown>;
+    config?: S;
+    requires?: readonly Capability<unknown>[];
+    parallelSafe?: boolean | ((options: O, view: ParallelView) => boolean);
+    run(ctx: StepContext<O, z.infer<S>>): Promise<ActionResult<Out>>;
+    signal?(ctx: StepContext<O, z.infer<S>>, signal: StepSignal): Promise<SignalResult<Out>>;
+}
+export declare function defineAction<O, Out = Record<string, unknown>, S extends z.ZodTypeAny = z.ZodUnknown>(spec: ActionSpec<O, Out, S>): ActionDefinition;
+// ---- caps.d.ts ----
+import type { BusEvent, EmitOptions } from "./client.js";
+import type { NotifyEvent, ShellCommand, ShellResult } from "./port-types.js";
+import type { ScriptKind, ScriptOutput } from "./script.js";
+export interface Capability<I> {
+    readonly id: string;
+    readonly impl?: I;
+}
+export declare function defineCapability<I>(id: string): Capability<I>;
+export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
+export interface StatusHint {
+    status: string;
+    lane: Lane;
+}
+export interface AgentInfo {
+    id: string;
+    name?: string;
+    model: string;
+    permissions: {
+        workspace: "read" | "write";
+    };
+}
+export interface AgentRunRequest {
+    agent: string;
+    prompt: string;
+    session?: string;
+    skills?: string[];
+    tools?: string[];
+    mcps?: string[];
+}
+export interface AgentRunOutput {
+    text: string;
+}
+export interface AgentsCap {
+    info(ref: string): AgentInfo | undefined;
+    run(request: AgentRunRequest): Promise<AgentRunOutput>;
+}
+export interface EventsCap {
+    emit(name: string, payload: Record<string, unknown>, options?: EmitOptions): boolean;
+    record(kind: string, detail: string): void;
+    since(names: string[], after: number): BusEvent[];
+}
+export interface HumanCap {
+    ask(question: string, choices: string[]): Promise<void>;
+    approve(summary: string): Promise<void>;
+    block(reason: string): Promise<void>;
+    needsHuman(reason: string, actions?: NotifyEvent["actions"]): Promise<void>;
+    bail(): Promise<boolean>;
+    hint(hint: StatusHint | null): void;
+    pauseClock(): void;
+    resumeClock(): void;
+}
+export interface ChannelsCap {
+    send(message: Omit<NotifyEvent, "questId">): Promise<void>;
+}
+export interface ScriptCall {
+    run: string;
+    args: string[];
+    env: Record<string, string>;
+    timeoutSec: number;
+    cwd: string;
+    kind?: ScriptKind;
+    input: Record<string, unknown>;
+}
+export interface ScriptsCap {
+    run(call: ScriptCall): Promise<ScriptOutput>;
+}
+export interface RepoCap {
+    dir(): string;
+    path(): string;
+    baseBranch(): string;
+    commit(message: string): Promise<boolean>;
+    diff(): Promise<string>;
+    rebaseAndPush(): Promise<boolean>;
+    headSha(): Promise<string>;
+    commitsAhead(): Promise<number>;
+    switchTo(path: string): Promise<void>;
+}
+export interface ShellCap {
+    run(commands: ShellCommand[]): Promise<ShellResult>;
+}
+export interface PipelineInfo {
+    id: string;
+    description: string;
+}
+export interface FactsCap {
+    set(key: string, value: unknown): void;
+    remove(key: string): void;
+}
+export interface EnvCap {
+    get(name: string): string | undefined;
+}
+export interface PipelinesCap {
+    list(): PipelineInfo[];
+    start(request: PipelineStart): Promise<string>;
+}
+export interface PipelineStart {
+    pipeline: string;
+    prompt: string;
+    repo?: string;
+    facts?: Record<string, unknown>;
+    parent?: string;
+}
+export declare const caps: {
+    agents: Capability<AgentsCap>;
+    events: Capability<EventsCap>;
+    human: Capability<HumanCap>;
+    channels: Capability<ChannelsCap>;
+    scripts: Capability<ScriptsCap>;
+    repo: Capability<RepoCap>;
+    shell: Capability<ShellCap>;
+    pipelines: Capability<PipelinesCap>;
+    facts: Capability<FactsCap>;
+    env: Capability<EnvCap>;
+};
+// ---- channel-format.d.ts ----
+import type { NotifyEvent } from "./port-types.js";
+export declare function notifyLabel(e: Pick<NotifyEvent, "kind" | "title">, locale: string): string;
+export declare function formatMessage(e: NotifyEvent, locale: string): string;
+// ---- client.d.ts ----
+import type { ActivityLine, NotifyEvent } from "./port-types.js";
+import type { ProviderAuthPort } from "./provider-auth.js";
 export type ControlAction = "approve" | "reject" | "stop" | "accept" | "retry";
 export type SayKind = "answer" | "feedback" | "steer" | "reply";
 export interface QuestOptions {
@@ -45,7 +225,7 @@ export interface QuestOptions {
     facts?: Record<string, unknown>;
     parent?: string;
 }
-export interface HostControl {
+export interface ClientControl {
     quest(prompt: string, opts: QuestOptions): Promise<string>;
     status(): Promise<string>;
     show(prefix: string): Promise<string>;
@@ -65,12 +245,12 @@ export interface IntegrationLogger {
     info(message: string): void;
     warn(message: string): void;
 }
-export interface HostRepo {
+export interface ClientRepo {
     id: string;
     path: string;
     name: string;
 }
-export interface HostQuest {
+export interface ClientQuest {
     id: string;
     repoId: string | null;
     completed: boolean;
@@ -89,9 +269,9 @@ export interface BusEvent {
 export interface EmitOptions {
     key?: string;
 }
-export interface Host extends HostControl {
+export interface AriseClient extends ClientControl {
     locale: string;
-    accounts: AccountsHost;
+    providers: ProviderAuthPort;
     log: IntegrationLogger;
     env(name: string): string | undefined;
     timeline(questId: string): string;
@@ -100,151 +280,105 @@ export interface Host extends HostControl {
     workingQuests(): string[];
     activity(questId: string, limit: number): ActivityLine[];
     onActivity(listener: (line: ActivityLine) => void): () => void;
-    repoList(): HostRepo[];
-    questList(): HostQuest[];
+    repoList(): ClientRepo[];
+    questList(): ClientQuest[];
     emit(name: string, payload: Record<string, unknown>, opts?: EmitOptions): boolean;
     onEvent(name: string, listener: (event: BusEvent) => void): () => void;
     notify(e: NotifyEvent): Promise<void>;
     questEvent(questId: string, kind: string, detail: string): void;
-    onRepoAdded(listener: (repo: HostRepo) => void): () => void;
+    onRepoAdded(listener: (repo: ClientRepo) => void): () => void;
     publicUrl(): string | undefined;
     onPublicUrl(listener: (url: string) => void): () => void;
 }
+// ---- extensions.d.ts ----
+import { z } from "zod";
+import type { EmittedEvent } from "./integration.js";
+import type { Signal } from "./signals.js";
+import type { NotifyEvent } from "./port-types.js";
+export type GuardrailPoint = "beforeAgent" | "afterAgent" | "beforeStep" | "afterStep";
+export interface GuardrailInput {
+    point: GuardrailPoint;
+    input: Record<string, unknown>;
+}
+export declare const GuardrailDecisionSchema: z.ZodDiscriminatedUnion<"decision", [z.ZodObject<{
+    decision: z.ZodLiteral<"allow">;
+}, "strict", z.ZodTypeAny, {
+    decision: "allow";
+}, {
+    decision: "allow";
+}>, z.ZodObject<{
+    decision: z.ZodLiteral<"block">;
+    reason: z.ZodString;
+    needsHuman: z.ZodOptional<z.ZodBoolean>;
+}, "strict", z.ZodTypeAny, {
+    decision: "block";
+    reason: string;
+    needsHuman?: boolean | undefined;
+}, {
+    decision: "block";
+    reason: string;
+    needsHuman?: boolean | undefined;
+}>, z.ZodObject<{
+    decision: z.ZodLiteral<"modify">;
+    input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}, "strict", z.ZodTypeAny, {
+    decision: "modify";
+    input: Record<string, unknown>;
+}, {
+    decision: "modify";
+    input: Record<string, unknown>;
+}>, z.ZodObject<{
+    decision: z.ZodLiteral<"retry">;
+    reason: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    decision: "retry";
+    reason: string;
+}, {
+    decision: "retry";
+    reason: string;
+}>]>;
+export type GuardrailDecision = z.infer<typeof GuardrailDecisionSchema>;
+export interface Guardrail {
+    id: string;
+    points: readonly GuardrailPoint[];
+    evaluate(input: GuardrailInput): Promise<GuardrailDecision>;
+}
+export declare function defineGuardrail(def: Guardrail): Guardrail;
+export interface Channel {
+    id: string;
+    send(message: NotifyEvent): Promise<void>;
+    receive?(): AsyncIterable<Signal>;
+}
+export declare function defineChannel<C extends Channel>(channel: C): C;
+export interface Watcher<O = unknown> {
+    id: string;
+    options: z.ZodType<O, z.ZodTypeDef, unknown>;
+    run(input: {
+        params: O;
+        state: Record<string, unknown>;
+    }): Promise<{
+        events: EmittedEvent[];
+        state: Record<string, unknown>;
+    }>;
+}
+export declare function defineWatcher<O>(watcher: Watcher<O>): Watcher;
+export interface RuntimeDefinition<R> {
+    id: string;
+    runtime: R;
+}
+export declare function defineRuntime<R>(runtime: RuntimeDefinition<R>): RuntimeDefinition<R>;
 // ---- index.d.ts ----
-export { z } from "zod";
-export * from "./accounts.js";
-export * from "./integration.js";
-export * from "./host.js";
+export * from "./plugin.js";
 export * from "./ports.js";
-export * from "./questions.js";
-export * from "./script.js";
-export * from "./signals.js";
-export * from "./signature.js";
-export * from "./notify-format.js";
-export * from "./worktrees.js";
+export * from "./protocol.js";
 // ---- integration.d.ts ----
-import type { z } from "zod";
-import type { BusEvent, EmitOptions, HostRepo, Host } from "./host.js";
-import type { NotifierPort, NotifyEvent, Ports } from "./ports.js";
-import type { StepSignal } from "./signals.js";
-export declare const API_VERSION = 1;
-export type OutcomeKind = "success" | "fail" | "revise" | "wait" | "halt" | "timeout" | "retry" | "pause";
-export interface StepOutcome {
-    kind: OutcomeKind;
-    detail: string;
-}
-export declare const outcome: (kind: OutcomeKind, detail?: string) => StepOutcome;
-export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
-export interface StatusHint {
-    status: string;
-    lane: Lane;
-}
-export interface FactsApi {
-    get(key: string): unknown;
-    set(key: string, value: unknown): void;
-    remove(key: string): void;
-    all(): Record<string, unknown>;
-}
-export interface QuestSnapshot {
-    id: string;
-    repoId: string;
-    repoPath: string;
-    title: string;
-    prompt: string;
-    branch: string | null;
-    worktree: string | null;
-    pipeline: string;
-    sessionId: string | null;
-    stage: string;
-    fixLoops: number;
-    needsHuman: boolean;
-}
-export interface BotInfo {
-    id: string;
-    name?: string;
-    model: string;
-    access: "read-only" | "worktree-write";
-}
-export interface StepInfo {
-    id: string;
-    stage: string;
-    bot?: string;
-    prompt: string;
-    commit?: string;
-    skills: string[];
-    tools: string[];
-    mcps: string[];
-}
-export interface StepInput {
-    prompt: string;
-    commit?: string;
-}
-export interface PipelineInfo {
-    id: string;
-    description: string;
-}
-export interface AgentOptions {
-    session?: string;
-}
-export interface StepContext<O = unknown, C = unknown> {
-    quest(): QuestSnapshot;
-    step: StepInfo;
-    options: O;
-    config: C;
-    input: StepInput | undefined;
-    entering: boolean;
-    ports: Ports;
-    facts: FactsApi;
-    limits: {
-        maxFixLoops: number;
-    };
-    baseBranch: string;
-    env(name: string): string | undefined;
-    dir(): string;
-    repoPath(): string;
-    render(template: string, extra?: Record<string, string>): Promise<string>;
-    bot(ref: string): BotInfo | undefined;
-    pipelines(): PipelineInfo[];
-    repos(): HostRepo[];
-    agent(botRef: string, prompt: string, opts?: AgentOptions): Promise<string>;
-    commit(message: string): Promise<boolean>;
-    diff(): Promise<string>;
-    rebaseAndPush(): Promise<boolean>;
-    block(reason: string): Promise<void>;
-    needsHuman(reason: string, actions?: NotifyEvent["actions"]): Promise<void>;
-    bail(): Promise<boolean>;
-    bumpLoop(max: number, exhausted: string): Promise<boolean>;
-    event(kind: string, detail: string): void;
-    emit(name: string, payload: Record<string, unknown>, opts?: EmitOptions): boolean;
-    notify(e: Omit<NotifyEvent, "questId">): Promise<void>;
-    hint(hint: StatusHint | null): void;
-    pauseClock(): void;
-    resumeClock(): void;
-}
-export interface SignalResult {
-    handled: boolean;
-    error?: string;
-    status?: "success" | "revise";
-    detail?: string;
-    rerun?: boolean;
-    event?: {
-        kind: string;
-        detail: string;
-    };
-}
-export interface StepDefinition<C = unknown> {
-    schema: z.ZodTypeAny;
-    parallelSafe: boolean;
-    run(ctx: StepContext<unknown, C>): Promise<StepOutcome>;
-    signal?(ctx: StepContext<unknown, C>, signal: StepSignal): Promise<SignalResult>;
-}
-export interface StepSpec<O, C> {
-    schema: z.ZodType<O, z.ZodTypeDef, unknown>;
-    parallelSafe?: boolean;
-    run(ctx: StepContext<O, C>): Promise<StepOutcome>;
-    signal?(ctx: StepContext<O, C>, signal: StepSignal): Promise<SignalResult>;
-}
-export declare function defineStep<O, C = unknown>(spec: StepSpec<O, C>): StepDefinition<C>;
+import { z } from "zod";
+import type { ActionDefinition, FactsApi } from "./action.js";
+import type { StatusHint } from "./caps.js";
+import type { AriseClient, ClientRepo } from "./client.js";
+import type { Channel } from "./extensions.js";
+import type { Ports } from "./port-types.js";
+export declare const API_VERSION = 2;
 export interface EmittedEvent {
     name: string;
     payload: Record<string, unknown>;
@@ -263,15 +397,16 @@ export interface ProbeContext<O = unknown, C = unknown> {
     } | undefined;
     now: number;
 }
-export interface ProbeDefinition<C = unknown> {
+export interface ProbeDefinition {
     schema: z.ZodTypeAny;
-    run(ctx: ProbeContext<unknown, C>): Promise<EmittedEvent[]>;
+    run(ctx: ProbeContext): Promise<EmittedEvent[]>;
 }
-export interface ProbeSpec<O, C> {
+export interface ProbeSpec<O, S extends z.ZodTypeAny> {
     schema: z.ZodType<O, z.ZodTypeDef, unknown>;
-    run(ctx: ProbeContext<O, C>): Promise<EmittedEvent[]>;
+    config?: S;
+    run(ctx: ProbeContext<O, z.infer<S>>): Promise<EmittedEvent[]>;
 }
-export declare function defineProbe<O, C = unknown>(spec: ProbeSpec<O, C>): ProbeDefinition<C>;
+export declare function defineProbe<O, S extends z.ZodTypeAny = z.ZodUnknown>(spec: ProbeSpec<O, S>): ProbeDefinition;
 export interface WebhookRequest {
     headers: Record<string, string>;
     raw: string;
@@ -280,48 +415,56 @@ export interface WebhookRequest {
 export interface WebhookParseContext<C = unknown> {
     config: C;
     env(name: string): string | undefined;
-    repos(): HostRepo[];
+    repos(): ClientRepo[];
 }
 export interface WebhookParse {
     deliveryId?: string;
     repoPath?: string;
     events: EmittedEvent[];
 }
-export interface WebhookProvider<C = unknown> {
+export interface WebhookParser {
     verify?(req: WebhookRequest): Promise<boolean>;
     parse(req: WebhookRequest & {
         payload: unknown;
-    }, ctx: WebhookParseContext<C>): Promise<WebhookParse>;
+    }, ctx: WebhookParseContext): Promise<WebhookParse>;
 }
-export interface IntegrationHandle {
+export interface WebhookParserSpec<S extends z.ZodTypeAny> {
+    config?: S;
+    verify?(req: WebhookRequest): Promise<boolean>;
+    parse(req: WebhookRequest & {
+        payload: unknown;
+    }, ctx: WebhookParseContext<z.infer<S>>): Promise<WebhookParse>;
+}
+export declare function defineWebhookParser<S extends z.ZodTypeAny = z.ZodUnknown>(spec: WebhookParserSpec<S>): WebhookParser;
+export interface ModuleHandle {
     stop(): Promise<void>;
-    notifier?: NotifierPort;
+    channels?: readonly Channel[];
 }
-export type IntegrationPorts = Partial<Pick<Ports, "notifier" | "runtime" | "workspace" | "shell">>;
-export interface IntegrationDefinition<C = unknown> {
+export interface Module {
     id: string;
     apiVersion: number;
     description?: string;
-    configSchema?: z.ZodType<C, z.ZodTypeDef, unknown>;
+    configSchema?: z.ZodTypeAny;
     requiredEnv?: readonly string[];
-    defaultPipeline?: string;
     outputs?: readonly string[];
-    steps?: Record<string, StepDefinition<C>>;
-    probes?: Record<string, ProbeDefinition<C>>;
+    actions?: readonly ActionDefinition[];
+    probes?: Record<string, ProbeDefinition>;
     events?: Record<string, z.ZodTypeAny>;
-    webhooks?: Record<string, WebhookProvider<C>>;
-    ports?: IntegrationPorts;
-    setup?(host: Host, config: C): Promise<IntegrationHandle>;
+    webhooks?: Record<string, WebhookParser>;
+    channels?: readonly Channel[];
+    setup?(client: AriseClient, config: unknown): Promise<ModuleHandle>;
 }
-export type Integration = IntegrationDefinition<unknown>;
-export declare function defineIntegration<C = unknown>(def: IntegrationDefinition<C>): Integration;
-export type { BusEvent };
-// ---- notify-format.d.ts ----
-import type { NotifyEvent } from "./ports.js";
-export declare function notifyLabel(e: Pick<NotifyEvent, "kind" | "title">, locale: string): string;
-export declare function formatMessage(e: NotifyEvent, locale: string): string;
-// ---- ports.d.ts ----
-import type { ScriptPort } from "./script.js";
+// ---- plugin.d.ts ----
+export { z } from "zod";
+export * from "./action.js";
+export * from "./caps.js";
+export * from "./channel-format.js";
+export * from "./client.js";
+export * from "./integration.js";
+export * from "./questions.js";
+export * from "./signals.js";
+export { defineChannel, defineGuardrail, defineWatcher, defineRuntime, GuardrailDecisionSchema, type Guardrail, type GuardrailPoint, type GuardrailInput, type GuardrailDecision, type Channel, type Watcher, type RuntimeDefinition, } from "./extensions.js";
+// ---- port-types.d.ts ----
 export interface ChangedFile {
     path: string;
     additions: number;
@@ -351,7 +494,9 @@ export interface BoundMcp {
 }
 export interface AgentBinding {
     system: string;
-    access: "read-only" | "worktree-write";
+    permissions: {
+        workspace: "read" | "write";
+    };
     skills: BoundSkill[];
     tools: BoundTool[];
     mcps: BoundMcp[];
@@ -470,42 +615,18 @@ export interface ShellResult {
 export interface ShellPort {
     run(dir: string, commands: ShellCommand[]): Promise<ShellResult>;
 }
-export declare const NOTIFY_KINDS: readonly ["needs_human", "cleared", "failed", "info", "question", "review"];
-export type NotifyKind = (typeof NOTIFY_KINDS)[number];
+export type NotifyKind = string;
 export interface NotifyEvent {
+    deliver?: string[];
     questId: string;
     kind: NotifyKind;
     title?: string;
     text: string;
-    actions?: ("approve" | "reject" | "stop" | "accept" | "retry")[];
+    actions?: string[];
 }
 export interface NotifierPort {
     notify(e: NotifyEvent): Promise<void>;
 }
-export interface Ports {
-    script: ScriptPort;
-    runtime: RuntimePort;
-    workspace: WorkspacePort;
-    shell: ShellPort;
-    notifier: NotifierPort;
-}
-// ---- questions.d.ts ----
-export interface QuestionOption {
-    key: string;
-    label: string;
-}
-export interface Question {
-    number: number;
-    text: string;
-    options: QuestionOption[];
-    recommended: string | null;
-}
-export declare function parseQuestions(body: string): Question[];
-export declare function expandAnswers(questions: Question[], input: string): string;
-// ---- script.d.ts ----
-export declare const SCRIPT_PROTOCOL = 1;
-export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch"];
-export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 export interface ScriptRunArgs {
     path: string;
     args: string[];
@@ -526,6 +647,85 @@ export interface ScriptRunResult {
 export interface ScriptPort {
     run(args: ScriptRunArgs): Promise<ScriptRunResult>;
 }
+export interface Ports {
+    script: ScriptPort;
+    runtime: RuntimePort;
+    workspace: WorkspacePort;
+    shell: ShellPort;
+    notifier: NotifierPort;
+}
+// ---- ports.d.ts ----
+export * from "./port-types.js";
+export * from "./provider-auth.js";
+// ---- protocol.d.ts ----
+export * from "./script.js";
+export * from "./signature.js";
+// ---- provider-auth.d.ts ----
+export interface ModelEntry {
+    ref: string;
+    provider: string;
+    name: string;
+}
+export interface LoginMethod {
+    id: string;
+    kind: "key" | "oauth";
+    label: string;
+}
+export interface ProviderEntry {
+    id: string;
+    name: string;
+    connected: boolean;
+    methods: LoginMethod[];
+}
+export interface OauthAttempt {
+    attemptId: string;
+    url: string;
+    instructions: string;
+    needsCode: boolean;
+}
+export interface OauthStatus {
+    status: "pending" | "complete" | "failed" | "expired";
+    message?: string;
+}
+export interface ProviderAuthPort {
+    models(): Promise<ModelEntry[]>;
+    providers(): Promise<ProviderEntry[]>;
+    connectKey(provider: string, key: string): Promise<void>;
+    startOauth(provider: string, methodId: string): Promise<OauthAttempt>;
+    oauthStatus(provider: string, attemptId: string): Promise<OauthStatus>;
+    completeOauth(provider: string, attemptId: string, code?: string): Promise<void>;
+}
+// ---- questions.d.ts ----
+export interface QuestionOption {
+    key: string;
+    label: string;
+}
+export interface Question {
+    number: number;
+    text: string;
+    options: QuestionOption[];
+    recommended: string | null;
+}
+export declare function parseQuestions(body: string): Question[];
+export declare function expandAnswers(questions: Question[], input: string): string;
+// ---- script.d.ts ----
+export declare const SCRIPT_PROTOCOL = 1;
+export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail"];
+export type ScriptKind = (typeof SCRIPT_KINDS)[number];
+export type ScriptOutput = {
+    kind: "silent";
+} | {
+    kind: "text";
+    text: string;
+} | {
+    kind: "json";
+    value: Record<string, unknown>;
+} | {
+    kind: "failed";
+    detail: string;
+    timedOut?: boolean;
+    transient?: boolean;
+};
 export declare const BUILTIN_TARGETS: readonly string[];
 // ---- signals.d.ts ----
 import { z } from "zod";
@@ -533,78 +733,102 @@ export declare const DecideSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"decide">;
     choice: z.ZodString;
     note: z.ZodOptional<z.ZodString>;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "decide";
     choice: string;
     note?: string | undefined;
+    quest?: string | undefined;
 }, {
     kind: "decide";
     choice: string;
     note?: string | undefined;
+    quest?: string | undefined;
 }>;
 export declare const MessageSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"message">;
     text: z.ZodString;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "message";
     text: string;
+    quest?: string | undefined;
 }, {
     kind: "message";
     text: string;
+    quest?: string | undefined;
 }>;
 export declare const ResumeSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"resume">;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "resume";
+    quest?: string | undefined;
 }, {
     kind: "resume";
+    quest?: string | undefined;
 }>;
 export declare const StopSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"stop">;
     reason: z.ZodOptional<z.ZodString>;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "stop";
     reason?: string | undefined;
+    quest?: string | undefined;
 }, {
     kind: "stop";
     reason?: string | undefined;
+    quest?: string | undefined;
 }>;
 export declare const SignalSchema: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
     kind: z.ZodLiteral<"decide">;
     choice: z.ZodString;
     note: z.ZodOptional<z.ZodString>;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "decide";
     choice: string;
     note?: string | undefined;
+    quest?: string | undefined;
 }, {
     kind: "decide";
     choice: string;
     note?: string | undefined;
+    quest?: string | undefined;
 }>, z.ZodObject<{
     kind: z.ZodLiteral<"message">;
     text: z.ZodString;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "message";
     text: string;
+    quest?: string | undefined;
 }, {
     kind: "message";
     text: string;
+    quest?: string | undefined;
 }>, z.ZodObject<{
     kind: z.ZodLiteral<"resume">;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "resume";
+    quest?: string | undefined;
 }, {
     kind: "resume";
+    quest?: string | undefined;
 }>, z.ZodObject<{
     kind: z.ZodLiteral<"stop">;
     reason: z.ZodOptional<z.ZodString>;
+    quest: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     kind: "stop";
     reason?: string | undefined;
+    quest?: string | undefined;
 }, {
     kind: "stop";
     reason?: string | undefined;
+    quest?: string | undefined;
 }>]>;
 export type DecideSignal = z.infer<typeof DecideSignalSchema>;
 export type MessageSignal = z.infer<typeof MessageSignalSchema>;
@@ -613,8 +837,7 @@ export type StopSignal = z.infer<typeof StopSignalSchema>;
 export type Signal = z.infer<typeof SignalSchema>;
 export type StepSignal = DecideSignal | MessageSignal;
 export declare function isStepSignal(signal: Signal): signal is StepSignal;
-// ---- signals.test.d.ts ----
-export {};
+export declare function questOf(signal: Signal): string | undefined;
 // ---- signature.d.ts ----
 export declare const WEBHOOK_SIGNATURES: readonly ["github", "gitlab", "generic", "none"];
 export type WebhookSignature = (typeof WEBHOOK_SIGNATURES)[number];
@@ -628,20 +851,3 @@ export interface SignatureCheck {
 }
 export declare function hmacSha256(secret: string, raw: string): string;
 export declare function verifySignature(check: SignatureCheck): boolean;
-// ---- worktrees.d.ts ----
-export interface WorktreeListItem {
-    dir: string;
-    branch: string | null;
-    head: string;
-    current: boolean;
-    usedBy: string | null;
-}
-export interface ParsedWorktreeLine {
-    index: number;
-    current: boolean;
-    name: string;
-    branch: string;
-    usedBy: string | null;
-}
-export declare function formatWorktreeList(items: WorktreeListItem[]): string;
-export declare function parseWorktreeList(text: string): ParsedWorktreeLine[];
