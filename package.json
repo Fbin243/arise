@@ -15,7 +15,8 @@
     "lint": "biome lint . && bun scripts/rules.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build",
+    "sdk:api": "bun scripts/sdk-api.ts",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run sdk:api && bun test --ci && bun run build",
     "denylist": "bun scripts/denylist.ts"
   },
   "devDependencies": {

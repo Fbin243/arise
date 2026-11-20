@@ -1,0 +1,323 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: recovery retries transient errors with backoff and then succeeds without spending fix loops 1`] = `
+{
+  "log": [
+    "timeline queued: retry me",
+    "timeline stage: build",
+    "step build pending",
+    "step check pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: 503 Service Unavailable",
+    "step build pending | retry 1/3 in 0s: agent worker failed: 503 Service Unavailable",
+    "timeline retry: build: transient error, retry 1/3 in 0s: agent worker failed: 503 Service Unavailable",
+    "step build pending",
+    "timeline resumed: retry backoff elapsed",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: 503 Service Unavailable",
+    "step build pending | retry 2/3 in 0s: agent worker failed: 503 Service Unavailable",
+    "timeline retry: build: transient error, retry 2/3 in 0s: agent worker failed: 503 Service Unavailable",
+    "step build pending",
+    "timeline resumed: retry backoff elapsed",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: check",
+    "step check running",
+    "shell ok=true all green",
+    "step check success | all green",
+    "timeline cleared: quest cleared",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "build",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "check",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;
+
+exports[`characterization: recovery gives up after the retry budget and asks for a human 1`] = `
+{
+  "log": [
+    "timeline queued: always down",
+    "timeline stage: build",
+    "step build pending",
+    "step check pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: ECONNRESET",
+    "step build pending | retry 1/3 in 0s: agent worker failed: ECONNRESET",
+    "timeline retry: build: transient error, retry 1/3 in 0s: agent worker failed: ECONNRESET",
+    "step build pending",
+    "timeline resumed: retry backoff elapsed",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: ECONNRESET",
+    "step build pending | retry 2/3 in 0s: agent worker failed: ECONNRESET",
+    "timeline retry: build: transient error, retry 2/3 in 0s: agent worker failed: ECONNRESET",
+    "step build pending",
+    "timeline resumed: retry backoff elapsed",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: ECONNRESET",
+    "step build pending | retry 3/3 in 0s: agent worker failed: ECONNRESET",
+    "timeline retry: build: transient error, retry 3/3 in 0s: agent worker failed: ECONNRESET",
+    "step build pending",
+    "timeline resumed: retry backoff elapsed",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw agent worker failed: ECONNRESET",
+    "step build fail | agent worker failed: ECONNRESET (gave up after 3 retries)",
+    "timeline penalty_zone: build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
+    "notify needs_human: build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
+  ],
+  "quests": [
+    {
+      "facts": {
+        "retry.build": 3,
+      },
+      "fixLoops": 0,
+      "lane": "needs_you",
+      "needsHumanReason": "build: transient error persisted, gave up after 3 retries: agent worker failed: ECONNRESET",
+      "pause": null,
+      "pipeline": "build",
+      "progress": [
+        {
+          "id": "build",
+          "status": "fail",
+        },
+        {
+          "id": "check",
+          "status": "pending",
+        },
+      ],
+      "stage": "build",
+      "status": "needs_input",
+    },
+  ],
+}
+`;
+
+exports[`characterization: recovery pauses on a quota error and resumes after the cooldown 1`] = `
+{
+  "log": [
+    "timeline queued: needs credits",
+    "timeline stage: build",
+    "step build pending",
+    "step check pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw You exceeded your current quota",
+    "step build pending | paused (quota): You exceeded your current quota",
+    "timeline paused: build: quota, credit or auth error; paused until <iso>: You exceeded your current quota",
+    "notify info: Quest paused (quota): build: You exceeded your current quota. Paused until <iso>.",
+    "step build pending",
+    "timeline resumed: quota pause ended",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: check",
+    "step check running",
+    "shell ok=true all green",
+    "step check success | all green",
+    "timeline cleared: quest cleared",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "build",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "check",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;
+
+exports[`characterization: recovery keeps a quota pause across a restart and resumes on the new engine: after restart 1`] = `
+[
+  {
+    "facts": {
+      "pause": {
+        "at": "<ts>",
+        "detail": "insufficient_quota",
+        "reason": "quota",
+        "step": "build",
+        "until": "<ts>",
+      },
+      "quota.build": 1,
+    },
+    "fixLoops": 0,
+    "lane": "waiting",
+    "needsHumanReason": null,
+    "pause": {
+      "detail": "insufficient_quota",
+      "reason": "quota",
+      "step": "build",
+    },
+    "pipeline": "build",
+    "progress": [
+      {
+        "id": "build",
+        "status": "pending",
+      },
+      {
+        "id": "check",
+        "status": "pending",
+      },
+    ],
+    "stage": "build",
+    "status": "paused",
+  },
+]
+`;
+
+exports[`characterization: recovery keeps a quota pause across a restart and resumes on the new engine 1`] = `
+{
+  "log": [
+    "timeline queued: needs credits",
+    "timeline stage: build",
+    "step build pending",
+    "step check pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker threw insufficient_quota",
+    "step build pending | paused (quota): insufficient_quota",
+    "timeline paused: build: quota, credit or auth error; paused until <iso>: insufficient_quota",
+    "notify info: Quest paused (quota): build: insufficient_quota. Paused until <iso>.",
+    "restart",
+    "step build pending",
+    "timeline resumed: quota pause ended",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: check",
+    "step check running",
+    "shell ok=true all green",
+    "step check success | all green",
+    "timeline cleared: quest cleared",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "build",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "check",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;
+
+exports[`characterization: recovery resumes a step interrupted by a restart on the new engine 1`] = `
+{
+  "log": [
+    "timeline queued: interrupted",
+    "timeline stage: build",
+    "step build pending",
+    "step check pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build",
+    "restart",
+    "timeline resume: daemon restarted during build; resuming from there",
+    "abort sess-1",
+    "step build pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: The daemon restarted mid-step. Continue where you left off; do not redo work that is already finished.",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: check",
+    "step check running",
+    "shell ok=true all green",
+    "step check success | all green",
+    "timeline cleared: quest cleared",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "build",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "check",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;

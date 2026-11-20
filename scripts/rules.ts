@@ -1,5 +1,6 @@
 import { Glob } from "bun";
 import { relative } from "node:path";
+import { type Source, report } from "./fitness.js";
 
 interface Violation {
   file: string;
@@ -204,15 +205,19 @@ function checkFile(file: string, src: string): Violation[] {
 async function main(): Promise<number> {
   const patterns = ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/*/*.ts", "tests/**/*.ts", "scripts/**/*.ts"];
   const violations: Violation[] = [];
+  const sources: Source[] = [];
   for (const pattern of patterns) {
     for await (const path of new Glob(pattern).scan({ cwd: root })) {
-      if (path.includes("node_modules")) continue;
+      if (path.includes("node_modules") || path.endsWith(".snapshot.d.ts")) continue;
       const file = relative(root, `${root}${path}`);
-      violations.push(...checkFile(file, await Bun.file(`${root}${path}`).text()));
+      const src = await Bun.file(`${root}${path}`).text();
+      sources.push({ file, src });
+      violations.push(...checkFile(file, src));
     }
   }
   for (const v of violations) console.error(`${v.file}:${v.line} ${v.message}`);
   if (violations.length > 0) console.error(`${violations.length} rule violation(s)`);
+  for (const line of report(sources)) console.log(line);
   return violations.length > 0 ? 1 : 0;
 }
 
