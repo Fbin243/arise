@@ -1,5 +1,11 @@
 # arise
 
+## Development continuity
+
+- Before developing, read `docs/refactor/README.md`, `docs/refactor/progress.md`, and the relevant phase in `docs/refactor/plan.md`. Do not assume the plan is already implemented.
+- Update tracked progress with completed work, verification results, deferred items and explicit next steps before handing work to another session. Update the plan when an approved decision changes it.
+- Phase 3 is interrupted: read `docs/refactor/phase-3/progress.md` before resuming it. Its WIP patch is not production-ready code. Never apply it twice.
+
 ## Hard rules
 
 - Write code only: no comments in source files.
