@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
+description: Research one topic (the quest prompt) with a read-only agent. Called by the research pipeline once per topic.
+steps:
+  - id: report
+    uses: agent
+    with:
+      agent: researcher
+      prompt: "Research this topic and write a short, sourced summary: {{ prompt }}"

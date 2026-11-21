@@ -15,6 +15,7 @@ import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
 import { optionProblems } from "./options-validation.js";
 import { templated } from "./validate-steps.js";
 import { locateProblems } from "./semantic.js";
+import { callCycles, checkFlow } from "./validate-flow.js";
 
 function hasCycle(p: PipelineDef): boolean {
   const deps = new Map(p.steps.map((s) => [s.id, s.needs]));
@@ -60,6 +61,7 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
       if (rule && !ids.has(rule.goto)) rep.add(`goto unknown step "${rule.goto}"`);
     }
   }
+  checkFlow(problems, p, r, kinds);
   if (p.steps.filter((s) => s.resume).length > 1) problems.push(`pipeline ${p.id}: more than one resume step`);
   if (hasCycle(p)) problems.push(`pipeline ${p.id}: needs form a cycle`);
   return problems;
@@ -96,6 +98,15 @@ function textField(v: Record<string, unknown>, key: string): string | undefined 
   return typeof value === "string" && !templated(value) ? value : undefined;
 }
 
+function unavailableFromThen(uses: string, scoped: boolean): string | undefined {
+  if (uses === "wait.resolve" && !scoped) return "wait.resolve is only available from an attempt-bound trigger";
+  if (uses === "wait" || uses === "approval") return `action "${uses}" is unavailable from then`;
+  if (uses === "pipeline.call") {
+    return "pipeline.call needs a parent quest and is unavailable from then; use pipeline.start to start a quest from an event";
+  }
+  return undefined;
+}
+
 function checkCall(
   rep: Report,
   call: { uses: string; options: Record<string, unknown>; path?: string; scoped?: boolean },
@@ -103,12 +114,9 @@ function checkCall(
   kinds: KindSets | undefined,
 ): void {
   const { uses, options } = call;
-  if (uses === "wait.resolve" && call.scoped !== true) {
-    rep.add("wait.resolve is only available from an attempt-bound trigger");
-    return;
-  }
-  if (uses === "wait" || uses === "approval") {
-    rep.add(`action "${uses}" is unavailable from then`);
+  const unavailable = unavailableFromThen(uses, call.scoped === true);
+  if (unavailable !== undefined) {
+    rep.add(unavailable);
     return;
   }
   if (kinds !== undefined && !kinds.actions.has(uses)) {
@@ -229,6 +237,7 @@ export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
   checkThenRegistries(r, kinds, problems);
+  problems.push(...callCycles(r));
   return problems;
 }
 

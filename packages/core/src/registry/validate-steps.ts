@@ -59,8 +59,8 @@ function checkWatch(rep: Report, watch: { uses: string; with: Record<string, unk
 export function checkRecovery(rep: Report, s: Step): void {
   if (s.uses === "approval" && s.maxWaitMin !== undefined) rep.add("approval steps use remindMin (a reminder), not maxWaitMin");
   if (s.uses !== "approval" && s.remindMin !== undefined) rep.add("remindMin only applies to approval steps");
-  if (!["wait", "script", "approval"].includes(s.uses) && s.maxWaitMin !== undefined)
-    rep.add("maxWaitMin only applies to wait and script steps");
+  if (!["wait", "script", "approval", "pipeline.call"].includes(s.uses) && s.map === undefined && s.maxWaitMin !== undefined)
+    rep.add("maxWaitMin only applies to wait, script, pipeline.call and map steps");
 }
 
 export function checkAction(rep: Report, s: Step, kinds: KindSets | undefined): void {
@@ -68,8 +68,10 @@ export function checkAction(rep: Report, s: Step, kinds: KindSets | undefined): 
     rep.add("wait.resolve is only available from an attempt-bound trigger");
     return;
   }
-  if (s.uses === "pipeline" || s.uses === "pipeline.call") {
-    rep.add("nested sub-pipelines are not supported; use then: { uses: pipeline.start } on a cron, webhook or trigger");
+  if (s.uses === "pipeline") {
+    rep.add(
+      "a step cannot nest a pipeline with uses: pipeline; wait for one with uses: pipeline.call or start one with uses: pipeline.start",
+    );
     return;
   }
   if (kinds === undefined) {

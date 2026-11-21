@@ -1,15 +1,21 @@
 import {
+  JOB_CHILD_DONE,
   JOB_CRON,
   JOB_EVENT_MATCHED,
   JOB_HANDLER,
   JOB_QUEST_ADVANCE,
+  JOB_QUEST_CANCELLED,
   JOB_QUEST_RUN,
+  JOB_QUEST_STOP,
   JOB_QUEST_TIMER,
   JOB_TRIGGER,
   JOB_WATCH,
   JOB_WAIT_RESOLVE,
   finishWaitResolution,
   JobWorker,
+  onChildDone,
+  onQuestCancelled,
+  onQuestStop,
   Outbox,
   TriggerEngine,
   parsePause,
@@ -19,6 +25,7 @@ import {
   triggersFromWebhook,
   type CronJob,
   type EventBus,
+  type FlowHost,
   type JobSpec,
   type Store,
   type TriggerDef,
@@ -113,8 +120,19 @@ export function bindEngineJobs(engine: JobEngine): void {
   engine.worker.handle(JOB_WATCH, (job) => onWatch(engine, job.payload));
   engine.worker.handle(JOB_HANDLER, (job) => onHandler(engine, job.payload));
   engine.worker.handle(JOB_WAIT_RESOLVE, (job) => onWaitResolve(engine as Engine, job.payload));
+  engine.worker.handle(JOB_CHILD_DONE, (job) => onChildDone(flowHost(engine as Engine), job.payload));
+  engine.worker.handle(JOB_QUEST_STOP, (job) => onQuestStop(flowHost(engine as Engine), job.payload));
+  engine.worker.handle(JOB_QUEST_CANCELLED, (job) => onQuestCancelled(flowHost(engine as Engine), job.payload));
   engine.bus.afterEmit = () => flush(engine);
   engine.store.afterTx = () => flush(engine);
+}
+
+function flowHost(engine: Engine): FlowHost {
+  return {
+    store: engine.store,
+    runtimeFor: (quest) => engine.runtimeFor(quest),
+    stop: (questId, reason) => engine.stop(questId, reason),
+  };
 }
 
 async function onWaitResolve(engine: Engine, payload: Record<string, unknown>): Promise<void> {

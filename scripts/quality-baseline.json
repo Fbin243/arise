@@ -117,7 +117,7 @@
       },
       "counts": {
         "adapters": 17,
-        "builtins": 34,
+        "builtins": 29,
         "cli": 26,
         "dashboard": 44,
         "mcp": 1,

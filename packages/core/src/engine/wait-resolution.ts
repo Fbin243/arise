@@ -9,6 +9,7 @@ import { limitsOf } from "./limits.js";
 import { renderTemplate } from "./quest-vars.js";
 import { QUEST_SCOPE } from "../store/reserved-keys.js";
 import { rerouted } from "./settle.js";
+import { LAST_EVENT_MARK } from "./step-expr.js";
 import { notify } from "./human.js";
 import { ignoreFailure } from "@arise/sdk/ports";
 import type { LoopOutcome, DeferredEffect } from "../fsm/types.js";
@@ -96,6 +97,7 @@ function applyWait(d: EngineDeps, resolution: Resolution): boolean {
       event: event.name,
       payload: event.payload,
     });
+    d.store.stepState.setMark(binding.questId, QUEST_SCOPE, LAST_EVENT_MARK, { name: event.name, payload: event.payload });
     const result = rerouted({ d, questId: binding.questId, def, step, inputs: new Map() }, { kind: outcome, detail });
     if (result.kind !== "success" && result.kind !== "fail" && result.kind !== "revise") throw new Error("invalid wait resolution");
     const applied = d.life.machine.step(

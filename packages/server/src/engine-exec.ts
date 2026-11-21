@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import { ActionRegistry, DEFAULTS_DIR, Dispatcher, QuestExecutor, bindWaitWatch, standardLayers } from "@arise/core";
 import type { AriseConfig, ModuleSet, Registries } from "@arise/core";
 import type { PipelineStart } from "@arise/sdk/plugin";
+import type { ChildStart } from "@arise/core";
 import { cronJobs } from "./cron-jobs.js";
 import type { Engine, QuestRuntime, RepoRuntime } from "./engine.js";
 
@@ -48,12 +49,13 @@ function startRepo(engine: Engine, request: PipelineStart, inherited: string | n
   return engine.resolveRepo(undefined, request.pipeline)?.id ?? null;
 }
 
-function startOptions(request: PipelineStart) {
+function startOptions(request: ChildStart) {
   return {
     pipeline: request.pipeline,
     ...(request.facts === undefined ? {} : { facts: request.facts }),
     ...(request.labels === undefined ? {} : { labels: request.labels }),
     ...(request.parent === undefined ? {} : { parent: request.parent }),
+    ...(request.link === undefined ? {} : { link: request.link }),
   };
 }
 

@@ -16,6 +16,6 @@ test("only builtins with background work carry a service, kept out of the SDK mo
   const modules = builtinModules(() => {
     throw new Error("unused");
   });
-  expect(modules.filter((m) => m.service !== undefined).map((m) => m.def.id)).toEqual(["intake", "github", "telegram"]);
+  expect(modules.filter((m) => m.service !== undefined).map((m) => m.def.id)).toEqual(["github", "telegram"]);
   expect(modules.every((m) => !("setup" in m.def))).toBe(true);
 });

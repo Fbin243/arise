@@ -207,10 +207,10 @@ describe("wait, cron and webhook validation", () => {
     expect(bare).toContain("expected string");
   });
 
-  it("rejects sub-pipelines with a clear message", () => {
+  it("points a nested pipeline step at pipeline.call and pipeline.start", () => {
     const root = tree({ "pipelines/nest.yaml": "id: nest\nsteps:\n  - { id: a, kind: pipeline }\n" });
     const problems = problemsOf(() => loadRegistries(standardLayers(root, null)));
-    expect(problems.join("\n")).toContain("sub-pipelines");
+    expect(problems.join("\n")).toContain("uses: pipeline.call");
   });
 });
 
@@ -223,13 +223,23 @@ describe("examples", () => {
     ];
     const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
     expect([...r.pipelines.keys()].sort()).toEqual([
+      "call-review",
       "code-quest",
       "deploy-and-wait",
       "docs-review",
       "release-gate",
+      "research",
+      "research-topic",
       "shell-checks",
       "wait-event",
     ]);
+    const research = r.pipelines.get("research")?.value;
+    expect(research?.steps.find((step) => step.id === "research")).toMatchObject({
+      uses: "pipeline.call",
+      map: { over: "steps.topics.outputs.items", maxParallel: 3, as: "item" },
+    });
+    expect(research?.onCancel.map((step) => step.id)).toEqual(["tell-cancelled"]);
+    expect(r.pipelines.get("call-review")?.value.steps.find((step) => step.id === "review")?.uses).toBe("pipeline.call");
     expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "nightly-checks"]);
     expect(r.cron.get("nightly-checks")?.value.schedule).toBe("0 3 * * *");
     expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr", "stripe"]);

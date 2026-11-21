@@ -93,6 +93,7 @@ export { COST_GROUPS } from "./store/costs.js";
 export { type Stage, type CostMeta, type QuestExtra, REPO_LABEL, titleOf, Lifecycle, factsOf, displayOf } from "./lifecycle.js";
 export { QuestExecutor } from "./quest-executor.js";
 export type { QuestExecutorDeps } from "./engine/executor-deps.js";
+export type { ChildStart } from "./engine/deps.js";
 export type { SignalOutcome } from "./engine/signal-flow.js";
 export { type LegacySignal, legacySignal } from "./signals.js";
 export type { StepError, StepState } from "./fsm/types.js";
@@ -256,5 +257,6 @@ export {
 export { watchHint } from "./engine/watch-hint.js";
 export { type FindingKind, type Finding, type ScanResult, type ScanArgs, scanQuests } from "./recovery/scan.js";
 export { type WatchHealthState, type WatchHealth, backoffFactor, evaluateHealth } from "./watch/health.js";
-export { JOB_WAIT_RESOLVE } from "./jobs/kinds.js";
+export { JOB_WAIT_RESOLVE, JOB_CHILD_DONE, JOB_QUEST_STOP, JOB_QUEST_CANCELLED } from "./jobs/kinds.js";
 export { offerWaitResolution, finishWaitResolution, type WaitScope } from "./engine/wait-resolution.js";
+export { onChildDone, onQuestCancelled, onQuestStop, type FlowHost, type FlowRuntime } from "./engine/flow-jobs.js";

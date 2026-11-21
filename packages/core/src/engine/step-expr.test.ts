@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { setup } from "../recovery/test-support.js";
-import { holdsFor, stepExprContext } from "./step-expr.js";
+import { LAST_EVENT_MARK, holdsFor, stepExprContext } from "./step-expr.js";
 
 test("builds a boolean context from quest, facts, labels and steps", () => {
   const t = setup({ pipelineYaml: "steps:\n  - { id: a, uses: script, with: { shell: ok } }\n" });
@@ -13,4 +13,14 @@ test("builds a boolean context from quest, facts, labels and steps", () => {
   expect(holdsFor({ d, questId: t.questId, stepId: "a" }, "labels.env == 'prod' && facts.n == 3", "when")).toBe(true);
   expect((ctx["steps"] as { a: { state: string } }).a.state).toBe("succeeded");
   expect(() => holdsFor({ d, questId: t.questId, stepId: "a" }, "facts.n + 1 == 4", "when")).toThrow("when");
+});
+
+test("exposes the event that last resolved a wait and an empty event before any", () => {
+  const t = setup({ pipelineYaml: "steps:\n  - { id: a, uses: script, with: { shell: ok } }\n" });
+  const d = t.pipeline.engineDeps;
+  const at = { d, questId: t.questId, stepId: "a" };
+  expect(holdsFor(at, "eventName == '' && !has(event.state)", "when")).toBe(true);
+  t.store.stepState.setMark(t.questId, "@quest", LAST_EVENT_MARK, { name: "custom.ci", payload: { state: "red" } });
+  expect(holdsFor(at, "eventName == 'custom.ci' && event.state == 'red'", "when")).toBe(true);
+  expect(holdsFor(at, "event.state == 'green'", "when")).toBe(false);
 });

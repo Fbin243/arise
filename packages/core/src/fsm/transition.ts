@@ -4,6 +4,7 @@ import {
   type Effect,
   type EventType,
   type LoopOutcome,
+  type ResetCause,
   type StepEvent,
   type StepState,
   type TransitionCtx,
@@ -237,6 +238,14 @@ function next(state: StepState, event: StepEvent, ctx: TransitionCtx): Next {
 
 export function isAllowed(state: StepState, type: EventType): boolean {
   return ALLOWED_EVENTS[state].includes(type);
+}
+
+const REDO_CAUSES: readonly ResetCause[] = ["restart", "loop", "rewind", "goto"];
+
+export function forgetsChildren(from: StepState, event: StepEvent, to: StepState): boolean {
+  if (to === "failed" || to === "cancelled") return true;
+  if (event.type !== "reset") return false;
+  return REDO_CAUSES.includes(event.cause) || from === "failed" || from === "cancelled";
 }
 
 export function transition(state: StepState, event: StepEvent, ctx: TransitionCtx): TransitionResult {

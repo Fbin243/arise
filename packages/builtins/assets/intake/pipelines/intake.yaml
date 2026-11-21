@@ -1,5 +1,5 @@
 id: intake
-description: Default entry for every request. The orchestrator clarifies it and starts the pipeline that fits.
+description: Default entry for every request. The orchestrator clarifies it and calls the pipeline that fits.
 steps:
   - id: route
     uses: intake.route
@@ -7,3 +7,11 @@ steps:
     with:
       agent: orchestrator
       general: general
+  - id: dispatch
+    uses: pipeline.call
+    needs: [route]
+    stage: working
+    with:
+      pipeline: "{{ steps.route.outputs.pipeline }}"
+      prompt: "{{ steps.route.outputs.prompt }}"
+      facts: "{{ steps.route.outputs.facts }}"

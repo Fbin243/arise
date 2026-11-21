@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { ALLOWED_EVENTS, isAllowed, transition } from "./transition.js";
+import { ALLOWED_EVENTS, forgetsChildren, isAllowed, transition } from "./transition.js";
 import { plainCtx } from "./apply.js";
 import { EVENT_TYPES, type Effect, type StepEvent, STEP_STATES, type StepState, type TransitionCtx } from "./types.js";
 
@@ -309,5 +309,17 @@ describe("transition effects", () => {
 
   it("flags a rerun decision for the whole quest", () => {
     expect(effects("waiting", { type: "decided", verdict: "rerun", detail: "" })).toEqual([{ type: "rerun", on: true }]);
+  });
+});
+
+describe("forgetsChildren", () => {
+  it("is true when a step fails, is cancelled or is redone, false when it only waits, resumes or succeeds", () => {
+    expect(forgetsChildren("running", { type: "cancel", reason: "x" }, "cancelled")).toBe(true);
+    expect(forgetsChildren("waiting", { type: "timeout", detail: "x" }, "failed")).toBe(true);
+    expect(forgetsChildren("succeeded", { type: "reset", cause: "loop" }, "pending")).toBe(true);
+    expect(forgetsChildren("failed", { type: "reset", cause: "resume" }, "pending")).toBe(true);
+    expect(forgetsChildren("running", { type: "reset", cause: "resume" }, "pending")).toBe(false);
+    expect(forgetsChildren("running", { type: "outcome", kind: "wait", detail: "" }, "waiting")).toBe(false);
+    expect(forgetsChildren("running", { type: "outcome", kind: "success", detail: "" }, "succeeded")).toBe(false);
   });
 });

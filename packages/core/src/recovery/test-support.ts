@@ -1,5 +1,10 @@
+import type { ActionDefinition } from "@arise/sdk/plugin";
+import { ActionRegistry } from "../actions/registry.js";
 import { parseConfig } from "../config.js";
 import { Dispatcher } from "../dispatcher.js";
+import { type FlowHost, onChildDone, onQuestCancelled, onQuestStop } from "../engine/flow-jobs.js";
+import { JOB_CHILD_DONE, JOB_QUEST_CANCELLED, JOB_QUEST_STOP } from "../jobs/kinds.js";
+import { JobWorker } from "../jobs/worker.js";
 import { makeFakePorts, type FakeRuntime } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
 import { QuestExecutor } from "../quest-executor.js";
@@ -31,14 +36,24 @@ export interface Setup {
   config?: string;
   opts?: Parameters<typeof makeFakePorts>[0];
   bots?: Record<string, string>;
+  files?: Record<string, string>;
+  children?: boolean;
+  actions?: ActionDefinition[];
+}
+
+function customActions(defs: ActionDefinition[]): ActionRegistry {
+  const registry = new ActionRegistry();
+  for (const def of defs) registry.register(def);
+  return registry;
 }
 
 export function setup(s: Setup) {
-  const home = tree({ ...BOTS, ...s.bots, "pipelines/p.yaml": s.pipelineYaml });
+  const home = tree({ ...BOTS, ...s.bots, ...s.files, "pipelines/p.yaml": s.pipelineYaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);
   const fake = makeFakePorts(s.opts);
+  const spawn: { dispatcher?: Dispatcher } = {};
   const pipeline = new QuestExecutor({
     store,
     life,
@@ -47,11 +62,50 @@ export function setup(s: Setup) {
     config: parseConfig(s.config ?? ""),
     stopFileExists: () => false,
     registries,
+    ...(s.actions === undefined ? {} : { actions: customActions(s.actions) }),
     runtimeRegistry: fake.runtimeRegistry,
     random: () => 0.5,
     watchdogTickMs: 10,
+    ...(s.children === true
+      ? {
+          startPipeline: (request) =>
+            Promise.resolve(
+              (spawn.dispatcher as Dispatcher).quest(null, request.prompt, request.pipeline, {
+                ...(request.facts === undefined ? {} : { facts: request.facts }),
+                ...(request.labels === undefined ? {} : { labels: request.labels }),
+                ...(request.parent === undefined ? {} : { parent: request.parent }),
+                ...(request.link === undefined ? {} : { link: request.link }),
+              }),
+            ),
+        }
+      : {}),
   });
-  const dispatcher = new Dispatcher(store, life, pipeline, { maxConcurrent: 2 });
+  const dispatcher = new Dispatcher(store, life, pipeline, { maxConcurrent: s.children === true ? 4 : 2 });
+  spawn.dispatcher = dispatcher;
+  const stopped: string[] = [];
+  const host: FlowHost = {
+    store,
+    runtimeFor: () => ({ dispatcher, pipeline }),
+    stop: (id, reason) => {
+      stopped.push(id);
+      life.terminate(id, reason);
+      pipeline.interrupt(id, reason);
+      return Promise.resolve();
+    },
+  };
+  const worker = new JobWorker(store, {
+    [JOB_CHILD_DONE]: (job) => onChildDone(host, job.payload),
+    [JOB_QUEST_STOP]: (job) => onQuestStop(host, job.payload),
+    [JOB_QUEST_CANCELLED]: (job) => onQuestCancelled(host, job.payload),
+  });
+  const drain = async (rounds = 6) => {
+    for (let n = 0; n < rounds; n++) {
+      await dispatcher.idle();
+      await worker.tick(Date.now() + 5000);
+      await worker.idle();
+      await dispatcher.idle();
+    }
+  };
   const questId = dispatcher.quest(store.repos.add("/repo", "repo"), "do it", "p");
   const status = () => Object.fromEntries(store.steps.list(questId).map((r) => [r.step_id, r.status]));
   const kinds = () => store.questEvents.list(questId).map((e) => e.kind);
@@ -62,7 +116,7 @@ export function setup(s: Setup) {
     store.steps.set(questId, stepId, LEGACY[state], detail);
   };
   const reopen = () => store.quests.patch(questId, { completed: 0, needs_human: 0 });
-  return { store, life, fake, pipeline, dispatcher, questId, status, kinds, runtime, restart, reopen, seed };
+  return { store, life, fake, pipeline, dispatcher, questId, status, kinds, runtime, restart, reopen, seed, drain, worker, stopped };
 }
 
 export const BUILD =

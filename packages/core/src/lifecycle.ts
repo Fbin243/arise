@@ -1,5 +1,6 @@
 import type { StatusHint } from "@arise/sdk/plugin";
 import { StepMachine } from "./fsm/apply.js";
+import { JOB_CHILD_DONE, JOB_QUEST_CANCELLED } from "./jobs/kinds.js";
 import { parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
 import type { StepFacts } from "./step-facts.js";
@@ -22,6 +23,7 @@ export interface QuestExtra {
   facts?: Record<string, unknown>;
   labels?: Record<string, string>;
   parent?: string;
+  link?: string;
 }
 
 export function titleOf(prompt: string): string {
@@ -49,7 +51,7 @@ export class Lifecycle {
       this.store.quests.insert({ id, repoId, title, prompt, pipeline, at: Date.now() });
       for (const [key, value] of Object.entries(extra.facts ?? {})) this.store.facts.set(id, key, value);
       for (const [key, value] of Object.entries(this.labelsOf(repoId, extra.labels))) this.store.labels.set(id, key, value);
-      if (extra.parent !== undefined) this.store.links.add(extra.parent, id, "spawn");
+      if (extra.parent !== undefined) this.store.links.add(extra.parent, id, extra.link ?? "spawn");
       this.event(id, "queued", title);
     });
     return id;
@@ -172,7 +174,15 @@ export class Lifecycle {
       }
       this.touch(questId, { terminated: 1, stage: "failed", activity: "exited" });
       this.event(questId, "terminated", reason);
+      this.store.jobs.enqueue({ kind: JOB_QUEST_CANCELLED, payload: { questId }, runAt: Date.now(), dedupeKey: `cancelled:${questId}` });
+      this.wakeParents(questId);
     });
+  }
+
+  private wakeParents(questId: string): void {
+    for (const parent of this.store.links.callParents(questId)) {
+      this.store.jobs.enqueue({ kind: JOB_CHILD_DONE, payload: { questId: parent }, runAt: Date.now(), dedupeKey: `child-done:${parent}` });
+    }
   }
 
   complete(questId: string): void {
@@ -180,6 +190,7 @@ export class Lifecycle {
       this.touch(questId, { completed: 1, stage: "done", activity: "exited" });
       this.event(questId, "quest.completed", "quest cleared");
       this.store.events.add({ name: "quest.completed", payload: { quest: questId }, source: "core" });
+      this.wakeParents(questId);
     });
   }
 

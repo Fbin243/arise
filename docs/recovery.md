@@ -64,6 +64,7 @@ Exceptions from agent steps and process failures of script steps (non-zero exit,
 ## Waits and approvals
 
 - `maxWaitMin` on a `wait` step or a waiting `script` step: when the step has been waiting that long it ends as a `timeout` (`waited longer than N min`) and follows `on.timeout` or blocks. Typical use: `on.timeout: { goto: notify-stuck }`.
+- `maxWaitMin` also bounds a `pipeline.call` step and a `map` step. Their waiting state is durable: the child quests are linked in `quest_links` and recorded with the step, so after a daemon restart the caller adopts the children that are still running instead of starting new ones, and a finished child wakes the caller through a durable `quest.child_done` job. When the step fails, times out or is redone, or the caller is stopped, its active children are stopped (`quest.stop` jobs). `on.cancel` compensation steps run from a `quest.cancelled` job after the children stopped, and each runs once per cancellation. See `docs/config.md` ("Flow control").
 - `remindMin` on an `approval` step: the watchdog posts a reminder every N minutes while it waits. An approval never fails on a timer.
 
 ## Watchers

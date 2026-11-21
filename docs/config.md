@@ -218,9 +218,75 @@ Inline declarations reuse the standalone Trigger schema and engine. `watch` is o
 
 V2 rejects `until`, `failOn` and `react` on wait. The v1 normalizer migrates selectors to scoped Triggers; unsupported reactions or unknown selector fields produce actionable errors instead of dropping behavior. Boolean CEL is not a substitute for the removed event-selector `until`.
 
+## Flow control
+
+Pipelines express branching, fan-out, sub-pipelines and cancellation as configuration. No new extension point is involved: `when` and `map` are step fields, `pipeline.call` is a core action (like `pipeline.start`), and `on.cancel` is a pipeline field.
+
+### `when`: skip a step
+
+```yaml
+- id: approve
+  needs: [review]
+  when: "has(labels.env) && labels.env == 'prod'"
+  uses: approval
+```
+
+`when` is one boolean expression. It may read `facts`, `labels`, `quest`, `steps.<id>.state`, `steps.<id>.outputs`, `input.given` (true when a loop rule, a resume or a message sends this step an input, or forces it to run) and `event` / `eventName` (the event that last resolved a `wait` in this quest, empty before any). A missing key is an evaluation error (the quest blocks with the step id), so guard optional keys with `has()`. A false result moves the step to `skipped` through the state machine; its dependants still run. `with.onlyOnLoop` is gone in v2 (the v1 normalizer and `arise migrate-config` rewrite it to `when: "input.given == true"`); v2 rejects it.
+
+### `map`: fan out over a list
+
+```yaml
+- id: research
+  needs: [topics]
+  uses: pipeline.call
+  map: { over: steps.topics.outputs.items, maxParallel: 3 }
+  with: { pipeline: research-topic, prompt: "{{ item }}", result: report }
+```
+
+`over` is a dotted path (not a template or expression) to a list; it must resolve to a list when the step runs (typically a step output it needs, or a fact). The step runs once per element with `{{ item }}` and `{{ index }}` available in `with` (rename `item` with `as:`). At most `maxParallel` (1 to 64, default 4) items are in flight. The step then outputs `items` (each element's outputs, in list order) and `count`.
+
+- Durable: the list and every finished element are stored with the step, so a retry or daemon restart resumes with only the unfinished elements. Elements that call a pipeline keep their child quest; a restart adopts it.
+- All elements run before the step is judged. If any failed the step fails with `N of M items failed: #i: reason`, and `on.fail` applies to the step as a whole.
+- A group of steps per element is a pipeline: use `uses: pipeline.call` so each element runs a child quest. Inline step groups are not supported.
+- Not allowed on `wait`, `approval` or `agent` steps (each element would share one conversation; call a pipeline that runs the agent instead). Elements run one at a time unless the action is parallel-safe.
+
+### `pipeline.call`: run a pipeline and wait
+
+```yaml
+- id: review
+  uses: pipeline.call
+  maxWait: 2h
+  with:
+    pipeline: code-review # pipeline id; a template is allowed
+    prompt: "{{ steps.plan.outputs.text }}"
+    facts: { ticket: "{{ facts.ticket }}" }
+    labels: { team: platform }
+    result: report # optional: child step whose outputs become outputs.result
+```
+
+It starts a child quest linked to the caller in `quest_links` (kind `call:<step>:<token>`) and parks the step `waiting`. When the child completes the caller is woken through a durable job and the step succeeds with `questId`, `steps` (every child step's outputs) and `result`. A child that is stopped fails the step; a child that is blocked on a human keeps the caller waiting. Compare `pipeline.start`, which starts a quest and carries on without waiting (link kind `spawn`).
+
+- Static checks: the target must exist and be enabled when it is not a template; pipelines may not call each other in a cycle; `pipeline.call` is not available from a trigger, cron or webhook `then` (use `pipeline.start`). Calls nest at most 8 levels at run time.
+- Time spent waiting counts towards the caller's `limits.maxMinutes`; raise it on the caller when the child is slow. Use `maxWait` to bound the wait.
+
+### Cancellation
+
+Stopping a quest stops every quest it is waiting on (`call` children, including every in-flight `map` element). The same happens when a `pipeline.call` step fails, times out or is redone, which also forgets the child it started. Children of `pipeline.start` are independent and are not stopped.
+
+```yaml
+on:
+  cancel:
+    - { id: close-pr, uses: script, with: { run: scripts/close-pr.sh }, timeout: 2m }
+    - { id: tell, uses: channel.send, with: { message: "{{ quest.title }} was cancelled" } }
+```
+
+`on.cancel` lists compensation steps. They run in order after the quest and its children have stopped, once per cancellation, even across a restart (a step interrupted by a crash may run again, so make them idempotent). A failing step is logged as a `compensation` event and does not stop the rest. They ignore the quest time budget, cannot be `wait`, `approval` or `pipeline.call`, and a quest that already completed is not compensated.
+
 ## Templates and expressions
 
 Templates parse at load. Only dotted paths and `|` fallbacks are accepted; operators, calls, Jinja/Handlebars blocks and nested `{{` are errors with file and line.
+
+Expressions appear only in `when` (a step), `if` (a Trigger and `on.<outcome>.when`). A `wait` step has no `until`; its conditions are the `if` and `match` of scoped Triggers. Prefer `match:` (equality on payload fields) whenever it is enough.
 
 Expressions are a CEL subset. After parse, the AST may only contain field reads, literals, `== != < <= > >=`, `in`, `&& || !`, and `has()`. Other calls, macros (`map`, `filter`, `exists`), arithmetic and string concatenation are rejected. Length and depth are capped.
 

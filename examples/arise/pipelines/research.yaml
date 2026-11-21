@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
+description: Research several topics in parallel, one child quest per topic, then announce the combined result. Stopping this quest stops the topic quests.
+limits: { maxMinutes: 240 }
+steps:
+  - id: topics
+    uses: script
+    with:
+      run: scripts/list-topics.py
+  - id: research
+    uses: pipeline.call
+    needs: [topics]
+    maxWait: 3h
+    map: { over: steps.topics.outputs.items, maxParallel: 3 }
+    with:
+      pipeline: research-topic
+      prompt: "{{ item }}"
+      result: report
+  - id: announce
+    uses: channel.send
+    needs: [research]
+    with:
+      message: "Researched {{ steps.research.outputs.count }} topics for {{ title }}"
+on:
+  cancel:
+    - id: tell-cancelled
+      uses: channel.send
+      with:
+        message: "Research {{ title }} was cancelled"

@@ -405,7 +405,7 @@ export class Engine {
     this.store.subscriptions.dropQuest(questId);
     this.life.terminate(questId, reason);
     for (const rt of this.runtimes()) rt.pipeline.interrupt(questId, reason);
-    await this.base.pipeline.dispose(questId);
+    if (!this.runtimeFor(q)?.pipeline.compensates(questId)) await this.base.pipeline.dispose(questId);
   }
 
   worktrees(questId: string): Promise<WorktreeListItem[]> {

@@ -55,6 +55,7 @@ export interface GuardArgs {
   step: Step;
   guards: GuardSet;
   tickMs: number;
+  budget?: boolean;
   run: () => Promise<StepResult>;
 }
 
@@ -67,7 +68,7 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
   const check = (): Breach | undefined => {
     const now = Date.now();
     if (forced !== undefined) return { kind: "timeout", detail: forced };
-    if (timeExceeded(d, questId)) return { kind: "budget" };
+    if (a.budget !== false && timeExceeded(d, questId)) return { kind: "budget" };
     if (limits.timeoutMs > 0 && now - started >= limits.timeoutMs) {
       return { kind: "timeout", detail: `step ${step.id} exceeded its ${minutes(limits.timeoutMs)} timeout` };
     }

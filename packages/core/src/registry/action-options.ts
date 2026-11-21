@@ -95,6 +95,23 @@ export const WaitOptionsSchema = z
     }
   });
 
+export const CallOptionsSchema = z
+  .object({
+    pipeline: z.string().min(1),
+    repo: z.string().optional(),
+    prompt: z.string().default(""),
+    facts: z.record(z.unknown()).default({}),
+    labels: z.record(z.string()).default({}),
+    result: z.string().optional(),
+  })
+  .strict();
+
+export const CallOutputsSchema = z.object({
+  questId: z.string(),
+  steps: z.record(z.record(z.unknown())),
+  result: z.record(z.unknown()),
+});
+
 export const WaitOutputsSchema = z.object({ event: z.string(), payload: z.record(z.unknown()) });
 export const WaitResolveOptionsSchema = z.object({ outcome: z.union([z.literal("success"), z.literal("fail")]) }).strict();
 
@@ -137,5 +154,6 @@ export const CORE_OPTIONS: Record<string, z.ZodTypeAny> = {
       labels: z.record(z.string()).default({}),
     })
     .strict(),
+  "pipeline.call": CallOptionsSchema,
   "cron.run": z.object({ cron: z.string().min(1) }).strict(),
 };

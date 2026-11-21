@@ -66,3 +66,16 @@ test("stores sessions, pauses, hints and the rerun flag at quest scope", () => {
   s.setRerun("q", false);
   expect(s.rerun("q")).toBe(false);
 });
+
+test("clears marks by name prefix without touching other marks", () => {
+  const s = rig().stepState;
+  s.clearMarks("q", "a", ["call"]);
+  expect(s.get("q", "a")).toBeUndefined();
+  s.setMark("q", "a", "call", "t");
+  s.setMark("q", "a", "call.2", "u");
+  s.setMark("q", "a", "map", { r: 1 });
+  s.setMark("q", "a", "callback", "keep");
+  s.clearMarks("q", "a", ["call", "map"]);
+  expect([s.mark("q", "a", "call"), s.mark("q", "a", "call.2"), s.mark("q", "a", "map")]).toEqual([undefined, undefined, undefined]);
+  expect(s.mark("q", "a", "callback")).toBe("keep");
+});

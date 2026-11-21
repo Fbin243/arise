@@ -1,4 +1,3 @@
-import type { PipelineStart } from "@arise/sdk/plugin";
 import type { ActionRegistry } from "../actions/registry.js";
 import type { EventBus } from "../bus.js";
 import type { AriseConfig } from "../config.js";
@@ -8,7 +7,7 @@ import type { EnginePorts } from "../repo-port.js";
 import type { Store } from "../store/index.js";
 import type { RuntimeRegistry } from "../runtime/registry.js";
 import type { ChannelRegistry } from "./channels.js";
-import type { WatchBind } from "./deps.js";
+import type { ChildStart, WatchBind } from "./deps.js";
 
 export interface QuestExecutorDeps {
   store: Store;
@@ -25,7 +24,7 @@ export interface QuestExecutorDeps {
   random?: () => number;
   watchdogTickMs?: number;
   useRepo?: (path: string) => Promise<string>;
-  startPipeline?: (request: PipelineStart) => Promise<string>;
+  startPipeline?: (request: ChildStart) => Promise<string>;
   triggerCron?: (id: string) => void;
   channelSet?: ChannelRegistry;
   runtimeRegistry: RuntimeRegistry;

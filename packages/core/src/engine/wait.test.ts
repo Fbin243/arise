@@ -172,6 +172,7 @@ describe("wait step with events and polling", () => {
     t.state.value = "ok";
     await t.tick(31_000);
     expect(t.status()).toEqual({ w: "success", after: "success" });
+    expect(t.store.stepState.mark(t.questId, "@quest", "last_event")).toMatchObject({ name: "fx.ready", payload: { state: "ok" } });
     expect(t.activeWatches()).toEqual([]);
     expect(t.watches.records.runs(t.store.watches.byKey(waitKey(t.questId, "w"))?.id ?? "")[0]).toMatchObject({
       status: "success",

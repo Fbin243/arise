@@ -5,7 +5,7 @@ import { repo } from "./git/module.js";
 import { lazyClientFactory } from "./github/client.js";
 import { createGithubModule, githubService } from "./github/index.js";
 import type { ClientFactory } from "./github/types.js";
-import { intake, intakeService } from "./intake/index.js";
+import { intake } from "./intake/index.js";
 import { telegram, telegramService } from "./telegram/index.js";
 import type { BuiltinService } from "./service.js";
 
@@ -19,7 +19,7 @@ export interface Builtin {
 
 export function builtinModules(github: ClientFactory = lazyClientFactory()): Builtin[] {
   return [
-    { def: intake, assets: resolve(ASSETS_DIR, "intake"), service: intakeService },
+    { def: intake, assets: resolve(ASSETS_DIR, "intake") },
     { def: repo, assets: "" },
     { def: code, assets: resolve(ASSETS_DIR, "code") },
     { def: createGithubModule(github), assets: resolve(ASSETS_DIR, "github"), service: githubService(github) },

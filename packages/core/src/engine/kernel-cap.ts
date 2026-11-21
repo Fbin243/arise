@@ -1,4 +1,5 @@
 import { defineCapability } from "@arise/sdk/plugin";
+import { type CallRequest, type CallState, ensureCall } from "./calls.js";
 import { bumpLoop, maxFixLoops } from "./human.js";
 import { runWatcher } from "./watchers.js";
 import { questFields, questVars, eventVars, renderTemplate } from "./quest-vars.js";
@@ -21,6 +22,7 @@ export interface KernelCap {
   waiting: {
     resolve(outcome: "success" | "fail"): void;
   };
+  calls: { ensure(request: CallRequest): Promise<CallState> };
   loops: { bump(max: number, exhausted: string): Promise<boolean>; maxFixLoops(): number };
   finished(): boolean;
   switchRepo(path: string): Promise<void>;
@@ -62,6 +64,7 @@ export function kernelCap(s: StepScope): KernelCap {
         throw new Error("wait.resolve is only available from an attempt-bound trigger");
       },
     },
+    calls: { ensure: (request) => ensureCall(s, request) },
     loops: { bump: (max, exhausted) => bumpLoop(d, questId, { max, exhausted }), maxFixLoops: () => maxFixLoops(d, questId) },
     finished: () => {
       const q = d.store.quests.must(questId);

@@ -7,6 +7,7 @@ export interface QuestOptions {
   facts?: Record<string, unknown>;
   labels?: Record<string, string>;
   parent?: string;
+  link?: string;
 }
 
 export function questOptionsOf(body: Record<string, unknown>): QuestOptions {
@@ -34,6 +35,7 @@ export async function startQuest(engine: Engine, repoRef: string | null, prompt:
     ...(opts.facts === undefined ? {} : { facts: opts.facts }),
     ...(opts.labels === undefined ? {} : { labels: opts.labels }),
     ...(opts.parent === undefined ? {} : { parent: opts.parent }),
+    ...(opts.link === undefined ? {} : { link: opts.link }),
   });
   const slug =
     engine.namer === undefined

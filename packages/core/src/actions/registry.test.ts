@@ -14,6 +14,7 @@ test("registers core actions and rejects duplicates and unknown capabilities", (
     "event.emit",
     "facts.set",
     "pipeline.start",
+    "pipeline.call",
     "cron.run",
   ]);
   expect(registry.has("agent")).toBe(true);

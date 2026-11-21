@@ -59,13 +59,15 @@ export function conceptSchema(concept: Concept, sources: SchemaSources = {}): Js
   const schema = toJSONSchema(CONCEPT_SCHEMAS[concept], { io: "input", unrepresentable: "any" }) as Json;
   const doc: Json = { $schema: SCHEMA_BASE, $id: `${SCHEMA_ID_PREFIX}${concept}.schema.json`, title: `arise ${concept}`, ...schema };
   if (concept === "pipelines" || concept === "triggers" || concept === "cron" || concept === "webhooks" || concept === "watchers") {
-    const actions = perAction(sources);
-    const wait = actions.find((action) => action.id === "wait");
+    const all = perAction(sources);
+    const callable = all.filter((action) => action.id !== "pipeline.call");
+    const actions = concept === "pipelines" ? all : callable;
+    const wait = all.find((action) => action.id === "wait");
     const waitProps = wait?.schema["properties"];
     if (isRecord(waitProps))
       enrich(
         waitProps["triggers"],
-        actions.filter((action) => action.id !== "wait"),
+        callable.filter((action) => action.id !== "wait"),
         true,
       );
     enrich(doc, actions);
@@ -82,7 +84,7 @@ export interface SchemaViolation {
   message: string;
 }
 
-const EXPR_FIELDS = new Set(["if", "when", "until"]);
+const EXPR_FIELDS = new Set(["if", "when"]);
 const PATH_FIELDS = new Set(["run", "parser", "filter", "send"]);
 const TEMPLATE_FIELDS = new Set(["prompt", "dedupeKey", "key", "checkpoint", "exhausted", "message"]);
 const MUST_BE_TEMPLATE = new Set(["prompt", "dedupeKey", "checkpoint", "exhausted"]);
@@ -128,7 +130,7 @@ function note(at: { where: string; out: SchemaViolation[] }, message: string): v
 }
 
 function checkKind(key: string, kind: unknown, at: { where: string; out: SchemaViolation[] }): void {
-  if (kind === "expr" && !EXPR_FIELDS.has(key)) note(at, "only if, when and until may hold an expression");
+  if (kind === "expr" && !EXPR_FIELDS.has(key)) note(at, "only if and when may hold an expression");
   if (kind === "template" && !TEMPLATE_FIELDS.has(key)) note(at, `${key} is not an approved template field`);
   if (kind === "path" && !PATH_FIELDS.has(key)) note(at, `${key} is not a script path field`);
   if (kind === "event" && key !== "when") note(at, `${key} is not an event name field`);

@@ -32,6 +32,7 @@ import { type ContinueOpts, type ContinuePlan, planContinue } from "./recovery/c
 import { GuardSet, guardedRun } from "./recovery/guard.js";
 import { toStepError } from "./recovery/classify.js";
 import { ChannelRegistry } from "./engine/channels.js";
+import { hasCompensation, runCompensation } from "./engine/compensate.js";
 import { disposeWorkdir, startWorkdir } from "./engine/workspace-setup.js";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas/pipeline.js";
@@ -192,7 +193,17 @@ export class QuestExecutor {
     return settle({ d: this.d, questId, def, step, inputs }, result);
   }
 
-  private async exec(questId: string, def: PipelineDef, call: StepCall): Promise<StepResult> {
+  compensates(questId: string): boolean {
+    const entry = this.d.pipelines.get(this.d.store.quests.must(questId).pipeline);
+    return entry !== undefined && hasCompensation(entry.value);
+  }
+
+  async compensate(questId: string): Promise<void> {
+    const def = this.definition(questId);
+    await runCompensation(this.d, { questId, def }, (step) => this.exec(questId, def, { step, input: undefined, entering: true }, false));
+  }
+
+  private async exec(questId: string, def: PipelineDef, call: StepCall, budget = true): Promise<StepResult> {
     const { step, input, entering } = call;
     try {
       return await guardedRun({
@@ -201,6 +212,7 @@ export class QuestExecutor {
         step,
         guards: this.guards,
         tickMs: this.tickMs,
+        budget,
         run: () => runAction({ d: this.d, questId, step, def, input, entering }),
       });
     } catch (e) {

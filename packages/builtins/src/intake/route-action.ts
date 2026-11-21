@@ -10,8 +10,6 @@ import {
   retryPrompt,
 } from "./protocol.js";
 
-export const DISPATCH_EVENT = "intake.dispatch";
-
 const OptionsSchema = z.object({
   agent: z.string().default("orchestrator"),
   general: z.string().default("general"),
@@ -19,7 +17,12 @@ const OptionsSchema = z.object({
   retries: z.number().int().nonnegative().default(2),
 });
 
-const OutputsSchema = z.object({ pipeline: z.string().optional() });
+const OutputsSchema = z.object({
+  pipeline: z.string(),
+  title: z.string(),
+  prompt: z.string(),
+  facts: z.record(z.unknown()),
+});
 
 type Options = z.infer<typeof OptionsSchema>;
 type Ctx = StepContext<Options>;
@@ -81,21 +84,33 @@ function routeText(route: Route): string {
   return `routed to ${route.pipeline}`;
 }
 
-function dispatch(ctx: Ctx, route: Route): string {
-  const { quest } = ctx;
+function routed(ctx: Ctx, route: Route): string {
   ctx.use(caps.facts).set("intake.state", "routed");
   ctx.use(caps.facts).set("intake.route", route);
   ctx.use(caps.facts).remove("plan.state");
   ctx.use(caps.facts).remove("plan.questions");
-  ctx.use(caps.events).emit(DISPATCH_EVENT, { quest: quest.id, ...route, facts: originFacts(ctx) }, { key: `intake:${quest.id}` });
   const text = routeText(route);
   ctx.use(caps.events).record("intake_routed", `${text}\n\n${route.prompt}`);
   return text;
 }
 
+function routeOutputs(ctx: Ctx, route: Route) {
+  return { pipeline: route.pipeline, title: route.title, prompt: route.prompt, facts: originFacts(ctx) };
+}
+
+function savedRoute(ctx: Ctx): Route | undefined {
+  const saved = ctx.facts.get("intake.route");
+  if (typeof saved !== "object" || saved === null) return undefined;
+  const pipeline = str(Reflect.get(saved, "pipeline"));
+  const prompt = str(Reflect.get(saved, "prompt"));
+  if (pipeline === undefined || prompt === undefined) return undefined;
+  return { pipeline, title: str(Reflect.get(saved, "title")) ?? "", prompt };
+}
+
 async function run(ctx: Ctx) {
   const state = stateOf(ctx);
-  if (state === "routed") return outcome("success", str(ctx.facts.get("intake.routed")) ?? "routed");
+  const known = state === "routed" ? savedRoute(ctx) : undefined;
+  if (known !== undefined) return outcome("success", str(ctx.facts.get("intake.routed")) ?? routeText(known), routeOutputs(ctx, known));
   originFacts(ctx);
   const input = state === "answered" ? str(ctx.facts.get("intake.input")) : undefined;
   const request = intakePrompt({
@@ -120,9 +135,9 @@ async function run(ctx: Ctx) {
       await ctx.use(caps.channels).send({ kind: "question", text: reply.body, actions: ["accept", "stop"] });
       return outcome("halt", "awaiting answers");
     case "route": {
-      const text = dispatch(ctx, reply.route);
+      const text = routed(ctx, reply.route);
       ctx.use(caps.facts).set("intake.routed", text);
-      return outcome("success", text, { pipeline: reply.route.pipeline });
+      return outcome("success", text, routeOutputs(ctx, reply.route));
     }
   }
 }

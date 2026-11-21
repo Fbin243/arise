@@ -10,6 +10,8 @@ import type { ChannelRegistry } from "./channels.js";
 import type { StepRuns } from "./step-runs.js";
 import type { PipelineStart } from "@arise/sdk/plugin";
 
+export type ChildStart = PipelineStart & { link?: string };
+
 export interface WatchSpec {
   questId: string;
   stepId: string;
@@ -39,6 +41,6 @@ export interface EngineDeps extends Registries {
   channelSet: ChannelRegistry;
   runtimeRegistry: RuntimeRegistry;
   useRepo?: (path: string) => Promise<string>;
-  startPipeline?: (request: PipelineStart) => Promise<string>;
+  startPipeline?: (request: ChildStart) => Promise<string>;
   triggerCron?: (id: string) => void;
 }

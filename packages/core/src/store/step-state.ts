@@ -224,4 +224,10 @@ export class StepStateRepo {
   setMark(questId: string, stepId: string, name: string, value: unknown): void {
     this.patchData(questId, stepId, (d) => ({ ...d, marks: { ...recordOf(d["marks"]), [name]: value } }));
   }
+
+  clearMarks(questId: string, stepId: string, prefixes: readonly string[]): void {
+    if (this.read(questId, stepId) === undefined) return;
+    const keep = ([name]: [string, unknown]): boolean => !prefixes.some((prefix) => name === prefix || name.startsWith(`${prefix}.`));
+    this.patchData(questId, stepId, (d) => ({ ...d, marks: Object.fromEntries(Object.entries(recordOf(d["marks"])).filter(keep)) }));
+  }
 }

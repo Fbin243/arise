@@ -52,5 +52,27 @@ test("fitness rejects a schema that is not strict or that marks the wrong field 
       additionalProperties: false,
       properties: { schedule: { type: "string", "x-arise": "expr" } },
     })[0]?.message,
-  ).toContain("only if, when and until");
+  ).toContain("only if and when");
+});
+
+test("pipeline schema describes map and on.cancel and keeps pipeline.call out of event-driven then blocks", () => {
+  const schema = conceptSchema("pipelines", { actions: CORE_ACTIONS });
+  expect(getPath(schema, "properties.steps.items.properties.map.properties.over.x-arise")).toBe("ref");
+  expect(getPath(schema, "properties.steps.items.properties.map.properties.maxParallel.maximum")).toBe(64);
+  expect(getPath(schema, "properties.steps.items.properties.map.additionalProperties")).toBe(false);
+  expect(Object.keys(getPath(schema, "properties.on.properties.cancel.items.properties") as object)).toEqual([
+    "id",
+    "uses",
+    "with",
+    "timeout",
+  ]);
+  expect(getPath(schema, "properties.steps.items.properties.onlyOnLoop")).toBeUndefined();
+  expect(getPath(schema, "properties.steps.items.properties.uses.examples")).toContain("pipeline.call");
+  const wait = (getPath(schema, "properties.steps.items.allOf") as unknown[]).find(
+    (choice) => getPath(choice, "if.properties.uses.const") === "wait",
+  );
+  expect(getPath(wait, "then.properties.with.properties.triggers.items.properties.then.properties.uses.examples")).not.toContain(
+    "pipeline.call",
+  );
+  expect(JSON.stringify(conceptSchema("triggers", { actions: CORE_ACTIONS }))).not.toContain("pipeline.call");
 });

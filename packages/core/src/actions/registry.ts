@@ -2,6 +2,7 @@ import type { ActionDefinition } from "@arise/sdk/plugin";
 import { ConfigError } from "../fsm/errors.js";
 import { ModuleSet, type KindSets } from "../modules/set.js";
 import { agentAction } from "./agent.js";
+import { callAction } from "./call.js";
 import { approvalAction } from "./approval.js";
 import { notifyAction } from "./notify.js";
 import { scriptAction } from "./script.js";
@@ -22,6 +23,7 @@ export const CORE_ACTIONS: readonly ActionDefinition[] = [
   emitAction,
   factsAction,
   startAction,
+  callAction,
   cronRunAction,
 ];
 

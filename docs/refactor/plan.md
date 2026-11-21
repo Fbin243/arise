@@ -943,7 +943,7 @@ _Cần P3 (ActionRegistry, `uses`/`with`) và P6 (bảng Trigger, Watcher). Bư�
 | Tên env và secret (không có giá trị)                                                                         | Biểu thức sinh ra giá trị (ternary, hàm)                  |
 | Template chỉ tra đường dẫn: `{{ event.customer }}`, `{{ steps.plan.outputs.text }}`, fallback `{{ a \| b }}` | Code nội tuyến (`run: \|` nhiều dòng, shebang)            |
 | `match:` so sánh bằng trên field                                                                             |                                                           |
-| `if:` / `when:` / `until:` là **một** biểu thức boolean chỉ đọc field                                        |                                                           |
+| `if:` / `when:` là **một** biểu thức boolean chỉ đọc field                                                   |                                                           |
 | Chữ ký chuẩn: `verify: { hmac-sha256: … }`                                                                   | Chữ ký tùy biến (dùng parser script hoặc parser của pack) |
 
 ### Quy ước chung
@@ -952,7 +952,7 @@ _Cần P3 (ActionRegistry, `uses`/`with`) và P6 (bảng Trigger, Watcher). Bư�
 - Phiên bản định dạng khai báo một lần: `configVersion: 2` trong `config.yaml`, hoặc `arise:` trong `arise-pack.yaml`.
 - Key viết camelCase như hiện nay. Đường dẫn script tính từ gốc của `.arise/`, `~/.arise/` hoặc gốc pack.
 - Mọi object là `strict`: key lạ bị từ chối, để logic không lén vào qua field tự đặt.
-- Field duy nhất nhận biểu thức là `if`, `when`, `until`. Field duy nhất nhận template là các giá trị bên trong `with:`, `prompt`, `facts`, `labels` và `message`.
+- Field duy nhất nhận biểu thức là `if`, `when`. Field duy nhất nhận template là các giá trị bên trong `with:`, `prompt`, `facts`, `labels` và `message`.
 
 ### Định dạng từng khái niệm
 
@@ -1109,7 +1109,7 @@ Script chỉ được trả `allow`, `block` (kèm lý do), `modify` (input mớ
 1. **Đặc tả:** viết `docs/config.md` gồm quy tắc ranh giới ở trên, quy ước chung và một ví dụ cho mỗi khái niệm. AGENTS.md thêm hard rule: "YAML chỉ là cấu hình; giá trị tính từ dữ liệu phải ở script".
 2. **Schema theo khái niệm:** tách `core/registry/schemas.ts` thành `core/registry/schemas/<khái-niệm>.ts`, mỗi file một zod schema `.strict()`. Schema của step ghép động theo `uses` (discriminated union lấy từ ActionRegistry, P3).
 3. **Template bị giới hạn:** cú pháp chỉ gồm đường dẫn có dấu chấm và fallback `|`. Lúc nạp file, mọi template được parse một lần; cú pháp lạ (toán tử, gọi hàm, filter kiểu Jinja) bị từ chối với lỗi chỉ ra file và dòng.
-4. **Biểu thức bị giới hạn:** một interface `Expr` bọc thư viện CEL. Sau khi parse, duyệt AST và chỉ cho phép: đọc field, literal, `== != < <= > >=`, `in`, `&& || !`, `has()`. Từ chối mọi lời gọi hàm khác, macro (`map`, `filter`, `exists`), phép tính, nối chuỗi. Chỉ dùng được ở `if`, `when`, `until`. Có giới hạn độ dài và độ sâu.
+4. **Biểu thức bị giới hạn:** một interface `Expr` bọc thư viện CEL. Sau khi parse, duyệt AST và chỉ cho phép: đọc field, literal, `== != < <= > >=`, `in`, `&& || !`, `has()`. Từ chối mọi lời gọi hàm khác, macro (`map`, `filter`, `exists`), phép tính, nối chuỗi. Chỉ dùng được ở `if`, `when`. Có giới hạn độ dài và độ sâu.
 5. **JSON Schema cho editor:** `bun run config:schema` sinh `schemas/<khái-niệm>.schema.json` từ zod (`zod/v4` `toJSONSchema`, đã có trong zod 3.25). `arise init` và `arise pack init` thêm modeline `# yaml-language-server: $schema=…`. Dashboard dùng cùng schema cho trình sửa file.
 6. **Lỗi có vị trí:** parse YAML bằng thư viện `yaml` (đang dùng) với `LineCounter`, gắn dòng và cột vào lỗi zod. `arise config validate [path]` và API `/api/registry/validate` trả cùng định dạng lỗi.
 7. **Schema cho action khai báo bằng file:** `with` và `outputs` là JSON Schema trong YAML, validate bằng `ajv` lúc chạy; lúc nạp kiểm tra chính schema đó hợp lệ.
@@ -1151,7 +1151,7 @@ Script chỉ được trả `allow`, `block` (kèm lý do), `modify` (input mớ
 1. **`when:`** trên mọi step: biểu thức CEL, đọc được `facts`, `labels`, `steps.<id>.outputs`, `quest`, `event`. Đánh giá false thì step chuyển sang `skipped` qua FSM. Thay cho `with.onlyOnLoop`.
 2. **`map:`** (fan-out/fan-in): chạy một step hoặc một nhóm step cho từng phần tử của một danh sách, có `maxParallel`. Gộp outputs thành mảng.
 3. **`pipeline.call`:** gọi pipeline con và chờ kết quả. Quest con nối với quest cha qua `quest_links`, outputs của con trả về cho cha. Khác `pipeline.start` (tạo quest mới rồi đi tiếp, không chờ). Builtin `intake` chuyển sang dùng hai step này.
-4. **Biểu thức chỉ ở 3 chỗ:** `when` của step, `if` của Trigger, `until` của step `wait`. Dùng `Expr` bị giới hạn của Phase C (một biểu thức boolean, chỉ đọc field). `match:` so sánh bằng vẫn giữ và được ưu tiên khi đủ dùng. Không dùng biểu thức ở bất kỳ field nào khác.
+4. **Biểu thức chỉ ở `when` và `if`:** `when` của step (field `when` của luật `on.<outcome>` dùng cùng cơ chế), `if` của Trigger. Điều kiện của step `wait` là `if`/`match` của Trigger có scope (quyết định A của Phase C), không có `until`. Dùng `Expr` bị giới hạn của Phase C (một biểu thức boolean, chỉ đọc field). `match:` so sánh bằng vẫn giữ và được ưu tiên khi đủ dùng. Không dùng biểu thức ở bất kỳ field nào khác.
 5. **Hủy có cấu trúc:** hủy quest cha thì hủy quest con. `on.cancel` chạy các step bù trừ.
 
 ### Pattern và công cụ
@@ -1380,7 +1380,7 @@ Các kiểm tra dưới đây chạy qua cơ chế ratchet của Phase Q: trư�
 | Không còn `StepSchema.watchers` và thư mục `watchers/` kiểu cũ (cron)                                                                                                   | P3                                                    |
 | Không còn tên event `penalty_zone`, `re_arise`, `cleared`                                                                                                               | P4                                                    |
 | Không có `setInterval`/poll riêng ngoài Watcher và jobs worker                                                                                                          | P6                                                    |
-| Chỉ `if`/`when`/`until` nhận biểu thức, chỉ field đánh dấu `template` nhận template, `run`/`parser`/`filter`/`send` chỉ nhận đường dẫn, mọi object strict               | PC                                                    |
+| Chỉ `if`/`when` nhận biểu thức, chỉ field đánh dấu `template` nhận template, `run`/`parser`/`filter`/`send` chỉ nhận đường dẫn, mọi object strict                       | PC                                                    |
 | Không còn `verdict`, `onlyOnLoop`, `transform`, `payloadMap`, `react`, `{{diff}}` ngoài normalizer v1                                                                   | PC                                                    |
 | Core không có `Engine`, `QuestOps`, class `Pipeline`; SDK không có `Host`                                                                                               | P2 (Pipeline), P3 (QuestOps), P8 (Engine, Host)       |
 

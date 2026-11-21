@@ -11,4 +11,5 @@ export interface StepScope {
   entering: boolean;
   run: StepRun;
   source: string;
+  slot?: number | undefined;
 }

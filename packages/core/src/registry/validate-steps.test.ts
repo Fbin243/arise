@@ -15,15 +15,20 @@ function problemsOf(run: (rep: Report) => void): string[] {
 test("recovery fields only apply to the steps that understand them", () => {
   expect(problemsOf((rep) => checkRecovery(rep, step({ uses: "approval", maxWait: "5m" })))[0]).toContain("remindMin");
   expect(problemsOf((rep) => checkRecovery(rep, step({ remind: "5m" })))[0]).toContain("only applies to approval");
-  expect(problemsOf((rep) => checkRecovery(rep, step({ uses: "agent", maxWait: "5m" })))[0]).toContain("wait and script");
+  expect(problemsOf((rep) => checkRecovery(rep, step({ uses: "agent", maxWait: "5m" })))[0]).toContain(
+    "wait, script, pipeline.call and map",
+  );
   expect(problemsOf((rep) => checkRecovery(rep, step({ maxWait: "5m" })))).toEqual([]);
+  expect(problemsOf((rep) => checkRecovery(rep, step({ uses: "pipeline.call", maxWait: "5m" })))).toEqual([]);
+  expect(problemsOf((rep) => checkRecovery(rep, step({ uses: "event.emit", map: { over: "facts.l" }, maxWait: "5m" })))).toEqual([]);
 });
 
 test("core action options are validated when no module set is given", () => {
   const bad = problemsOf((rep) => checkAction(rep, step({ uses: "agent", with: { prompt: "x" } }), undefined));
   expect(bad.join()).toContain("with agent");
   expect(problemsOf((rep) => checkAction(rep, step({ uses: "agent", with: { agent: "a" } }), undefined))).toEqual([]);
-  expect(problemsOf((rep) => checkAction(rep, step({ uses: "pipeline.call" }), undefined))[0]).toContain("nested sub-pipelines");
+  expect(problemsOf((rep) => checkAction(rep, step({ uses: "pipeline.call" }), undefined)).join()).toContain("with pipeline");
+  expect(problemsOf((rep) => checkAction(rep, step({ uses: "pipeline.call", with: { pipeline: "child" } }), undefined))).toEqual([]);
 });
 
 test("templates never bypass unknown keys, required fields or invalid literals", () => {

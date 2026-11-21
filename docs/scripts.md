@@ -132,7 +132,7 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 **Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
 
-**Loop-only steps.** A step with `with: { onlyOnLoop: true }` (any kind) is skipped (state `skipped`, detail "skipped: nothing to redo") unless a loop rule sent the quest to it, or a step it needs that is also loop-only actually ran. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate that need it.
+**Loop-only steps.** A step with `when: "input.given == true"` is skipped (state `skipped`, detail "skipped: when is false") unless a loop rule sent the quest to it with an input. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate whose `when` is `steps.fix.state == 'succeeded'`. The v1 `with: { onlyOnLoop: true }` is rewritten to this form by the normalizer and `arise migrate-config`; v2 rejects it. See `docs/config.md` ("Flow control") for `when`, `map`, `pipeline.call` and `on.cancel`.
 
 ## Pipeline limits and approval gates
 

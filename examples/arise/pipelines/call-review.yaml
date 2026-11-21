@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
+description: Draft a change summary, wait for the docs-review pipeline to finish on it, then announce. Unlike pipeline.start, the caller waits for the child and receives its outputs.
+steps:
+  - id: draft
+    uses: agent
+    with:
+      agent: scribe
+      prompt: Summarise the latest change in two sentences.
+  - id: review
+    uses: pipeline.call
+    needs: [draft]
+    maxWait: 2h
+    with:
+      pipeline: docs-review
+      prompt: "{{ steps.draft.outputs.text }}"
+  - id: announce
+    uses: channel.send
+    needs: [review]
+    when: "steps.review.state == 'succeeded'"
+    with:
+      message: "Review quest {{ steps.review.outputs.questId }} finished for {{ title }}"

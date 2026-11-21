@@ -50,8 +50,13 @@ export async function workspaceDelta(d: EngineDeps, questId: string): Promise<st
   return await d.ports.repo.diff(q.workdir, d.config.workspace.base);
 }
 
-export function resolveWith(d: EngineDeps, questId: string, value: Record<string, unknown>): Record<string, unknown> {
-  return recordOf(renderDeep(value, questValues(d, questId)));
+export function resolveWith(
+  d: EngineDeps,
+  questId: string,
+  value: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return recordOf(renderDeep(value, questValues(d, questId, extra)));
 }
 
 export function renderTemplate(d: EngineDeps, questId: string, tpl: string, extra: Vars = {}): string {

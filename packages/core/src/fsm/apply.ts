@@ -1,6 +1,7 @@
 import type { PauseInfo } from "../recovery/policy.js";
 import type { Store } from "../store/index.js";
-import { transition } from "./transition.js";
+import { stopChildren } from "./children.js";
+import { forgetsChildren, transition } from "./transition.js";
 import type { DeferredEffect, Effect, StepEvent, StepState, TransitionCtx } from "./types.js";
 
 export interface MachineHooks {
@@ -77,6 +78,7 @@ export class StepMachine {
     this.store.withTx(() => {
       this.store.stepState.setState(questId, stepId, result.state);
       if (result.state !== "waiting" && from === "waiting") this.clearWait(questId, stepId);
+      if (forgetsChildren(from, event, result.state)) stopChildren(this.store, questId, stepId, ctx.now);
       this.store.transitions.add({ questId, stepId, from, to: result.state, event: eventLabel(event), at: ctx.now });
       for (const effect of result.effects) {
         if (isDeferred(effect)) deferred.push(effect);
