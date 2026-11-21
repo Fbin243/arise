@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { FULL_RUNTIME_CAPS, type AgentRuntime } from "@arise/sdk/ports";
 import { parseConfig } from "../config.js";
 import { Lifecycle } from "../lifecycle.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import { RuntimeRegistry } from "../runtime/registry.js";
 import { Store } from "../store/index.js";
 import type { EngineDeps } from "./deps.js";

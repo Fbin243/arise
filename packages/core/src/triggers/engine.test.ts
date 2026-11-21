@@ -5,7 +5,7 @@ import { JobWorker } from "../jobs/worker.js";
 import { Store } from "../store/index.js";
 import { triggerFromDef } from "./compile.js";
 import { TriggerEngine } from "./engine.js";
-import { TriggerSchema } from "./schema.js";
+import { triggerDef } from "../__tests__/automation.js";
 
 test("queues a then: job for matching events and dedupes", () => {
   const store = new Store();
@@ -13,11 +13,11 @@ test("queues a then: job for matching events and dedupes", () => {
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
     triggerFromDef(
-      TriggerSchema.parse({
+      triggerDef({
         id: "vip",
         when: ["custom.a"],
-        if: { priority: "high" },
-        dedupeKey: "{{id}}",
+        match: { priority: "high" },
+        dedupeKey: "{{ id }}",
         then: { uses: "pipeline.start", with: { pipeline: "p" } },
       }),
     ),
@@ -44,10 +44,10 @@ test("debounce coalesces onto the latest event and resets runAt", () => {
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
     triggerFromDef(
-      TriggerSchema.parse({
+      triggerDef({
         id: "burst",
         when: "custom.a",
-        dedupeKey: "{{pr}}",
+        dedupeKey: "{{ pr }}",
         debounce: "5s",
         then: { uses: "event.emit", with: { event: "custom.out" } },
       }),
@@ -71,9 +71,7 @@ test("a burst groups under one job with a count, resets the window and stops at 
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
     {
-      ...triggerFromDef(
-        TriggerSchema.parse({ id: "g", when: "custom.a", dedupeKey: "{{pr}}", debounce: "5s", then: { uses: "event.emit" } }),
-      ),
+      ...triggerFromDef(triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ pr }}", debounce: "5s", then: { uses: "event.emit" } })),
       maxWaitMs: 12_000,
     },
   ]);
@@ -96,7 +94,7 @@ test("a debounced key opens a new group after the first one ran and while one is
   const worker = new JobWorker(store, {}, { now: () => 0 });
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
-    triggerFromDef(TriggerSchema.parse({ id: "g", when: "custom.a", dedupeKey: "{{pr}}", debounce: "1s", then: { uses: "event.emit" } })),
+    triggerFromDef(triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ pr }}", debounce: "1s", then: { uses: "event.emit" } })),
   ]);
   const bus = new EventBus(store);
   const first = bus.emit("custom.a", { pr: "1" }, { source: "t" }) ?? NONE;
@@ -124,7 +122,7 @@ test("without debounce a repeated dedupe key runs once, even after it finished, 
   const worker = new JobWorker(store, {}, { now: () => 0 });
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
-    triggerFromDef(TriggerSchema.parse({ id: "once", when: "custom.a", dedupeKey: "{{id}}", then: { uses: "event.emit" } })),
+    triggerFromDef(triggerDef({ id: "once", when: "custom.a", dedupeKey: "{{ id }}", then: { uses: "event.emit" } })),
   ]);
   const bus = new EventBus(store);
   const e1 = bus.emit("custom.a", { id: "x" }, { source: "t" }) ?? NONE;

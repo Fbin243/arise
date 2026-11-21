@@ -74,7 +74,7 @@ test("filterScript transforms payload, skips silent, and retries failures", asyn
     debounceMs: null,
     rateLimit: null,
     concurrency: null,
-    then: { uses: "event.emit", with: { event: "custom.out", payloadMap: { n: "payload.n" } } },
+    then: { uses: "event.emit", with: { event: "custom.out", payload: { n: "{{ payload.n }}" } } },
   };
   store.triggers.replaceAll([row]);
   const drop = bus.emit("custom.a", { drop: true }, { source: "t" });

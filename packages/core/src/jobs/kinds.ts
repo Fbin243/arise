@@ -17,3 +17,4 @@ export const JOB_KINDS = [
   JOB_CRON,
   JOB_WATCH,
 ] as const;
+export const JOB_WAIT_RESOLVE = "wait.resolve";

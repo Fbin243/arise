@@ -1,17 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { GuardrailDecisionSchema, type GuardrailPoint } from "@arise/sdk/plugin";
-import { parse } from "yaml";
-import { z } from "zod";
 import { ConfigError, PolicyError } from "../fsm/errors.js";
-import { ScriptFieldsSchema } from "../registry/script-fields.js";
+import { ConceptFileError, readGuardrail } from "../registry/concept-file.js";
+import { lowerGuardrail } from "../registry/schemas/guardrail.js";
 import { runScript, scriptDirs } from "../script/protocol.js";
 import type { EngineDeps } from "./deps.js";
 import { questDir } from "./quest-dir.js";
-
-const GuardrailSchema = ScriptFieldsSchema.extend({
-  points: z.array(z.enum(["beforeAgent", "afterAgent", "beforeStep", "afterStep"])).min(1),
-});
 
 interface GuardrailRun {
   d: EngineDeps;
@@ -25,6 +20,10 @@ interface GuardrailRun {
 export interface GuardedInput {
   input: Record<string, unknown>;
   retry: string | undefined;
+}
+
+function appliesTo(required: Record<string, string>, labels: Record<string, string>): boolean {
+  return Object.entries(required).every(([key, value]) => labels[key] === value);
 }
 
 function find(d: EngineDeps, questId: string, id: string): string {
@@ -49,8 +48,12 @@ export async function applyGuardrails(a: GuardrailRun): Promise<GuardedInput> {
   let input = a.input;
   for (const id of ids) {
     const path = find(d, questId, id);
-    const def = GuardrailSchema.parse(parse(readFileSync(path, "utf8")));
+    const read = readGuardrail(path);
+    if (!read.ok) throw new ConceptFileError(read.problems);
+    if (!read.value.enabled) continue;
+    const def = lowerGuardrail(read.value);
     if (!def.points.includes(a.point)) continue;
+    if (!appliesTo(def.labels, d.store.labels.all(questId))) continue;
     const result = await runScript(
       d.ports.script,
       def,

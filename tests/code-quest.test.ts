@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { DIRECT, makeHarness } from "./harness.js";
+import { CHANGES, DIRECT, makeHarness } from "./harness.js";
 
-const STEPS = ["plan", "implement", "verify", "review", "pr", "ci", "merge"];
+const STEPS = ["plan", "implement", "verify", "review-diff", "review", "pr", "fix", "fix-push", "ci", "merge"];
 
 describe("code-quest end to end", () => {
   it("runs from plan to merge once CI is green", async () => {
@@ -37,13 +37,13 @@ describe("code-quest end to end", () => {
     expect(h.gh.calls).toContain("merge");
   });
 
-  it("sends the ci-fixer when a required check fails", async () => {
+  it("sends the implementer to fix a required check that fails", async () => {
     const h = await makeHarness({ config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [test]\n` });
     await h.questId();
     h.gh.pr.ciState = "success";
     h.gh.pr.checks = [{ name: "test", state: "failure" }];
     await h.pollNow();
-    expect(h.fake.calls.filter((c) => c === "agent:ci-fixer")).toHaveLength(1);
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
     expect(h.gh.calls).not.toContain("merge");
   });
 
@@ -68,6 +68,11 @@ describe("code-quest end to end", () => {
     h.gh.pr.headSha = "sha2";
     h.gh.pr.ciState = "success";
     await h.pollNow();
+    expect(h.status(id).ci).toBe("wait");
+    const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
+    if (observed === undefined) throw new Error("missing CI observation");
+    h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
+    await h.settle();
     expect(h.gh.calls).not.toContain("merge");
     expect(h.engine.store.quests.must(id).needs_human).toBe(1);
   });
@@ -79,6 +84,11 @@ describe("code-quest end to end", () => {
     h.gh.pr.approved = false;
     h.gh.pr.changesRequested = true;
     await h.pollNow();
+    expect(h.status(id).ci).toBe("wait");
+    const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
+    if (observed === undefined) throw new Error("missing CI observation");
+    h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
+    await h.settle();
     expect(h.engine.store.quests.must(id).needs_human).toBe(1);
     h.gh.pr.approved = true;
     h.gh.pr.changesRequested = false;
@@ -113,13 +123,13 @@ describe("code-quest end to end", () => {
     expect(h.gh.calls).not.toContain("merge");
   });
 
-  it("sends the ci-fixer once per failing sha and waits for the next result", async () => {
+  it("fixes once per failing sha and waits for the next result", async () => {
     const h = await makeHarness();
     const id = await h.questId();
     h.gh.pr.ciState = "failure";
     await h.pollNow();
     await h.pollNow();
-    expect(h.fake.calls.filter((c) => c === "agent:ci-fixer")).toHaveLength(1);
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
     expect(h.fake.calls).toContain("ws:push");
     expect(h.status(id).ci).toBe("wait");
     h.gh.pr.headSha = "sha2";
@@ -134,7 +144,7 @@ describe("code-quest end to end", () => {
     h.gh.pr.changesRequested = true;
     await h.pollNow();
     const impl = h.fake.prompts.filter((p) => p.agent === "implementer").at(-1);
-    expect(impl?.prompt).toBe("Changes requested on PR #1. Address review comments.");
+    expect(impl?.prompt).toContain("github.review.changes");
   });
 
   it("hands a steer message to the implementer while waiting", async () => {
@@ -142,7 +152,7 @@ describe("code-quest end to end", () => {
     const id = await h.questId();
     await h.engine.steer(id, "also add docs");
     await h.settle();
-    expect(h.fake.prompts.some((p) => p.agent === "implementer" && p.prompt === "also add docs")).toBe(true);
+    expect(h.fake.prompts.some((p) => p.agent === "implementer" && p.prompt.includes("quest.steer: also add docs"))).toBe(true);
   });
 
   it("stops at an empty branch and resumes with guidance", async () => {
@@ -175,7 +185,7 @@ describe("code-quest end to end", () => {
   });
 
   it("a review that asks for changes loops and exhausts", async () => {
-    const h = await makeHarness({ fallback: { reviewer: "VERDICT: CHANGES" } });
+    const h = await makeHarness({ fallback: { reviewer: CHANGES } });
     const id = await h.questId();
     expect(h.engine.store.quests.must(id).needs_human_reason).toBe("review loop limit exceeded");
   });

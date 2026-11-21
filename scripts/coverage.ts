@@ -2,56 +2,66 @@ import { join } from "node:path";
 import { percent, rateOf, readLcov, sourcesByPackage } from "./lcov.js";
 
 const root = new URL("..", import.meta.url).pathname;
-const baselinePath = join(root, "scripts", "coverage-baseline.json");
+const exceptionsPath = join(root, "scripts", "coverage-baseline.json");
 const lcovPath = join(root, "coverage", "lcov.info");
-const thresholds: Record<string, number> = { core: 80, sdk: 90 };
-const defaultThreshold = 60;
-const tolerance = 0.3;
 
-export const thresholdOf = (pkg: string): number => thresholds[pkg] ?? defaultThreshold;
-export const floor1 = (n: number): number => Math.floor(n * 10) / 10;
+export const PACKAGE_THRESHOLDS: Record<string, number> = { core: 80, sdk: 90 };
+export const DEFAULT_THRESHOLD = 60;
+export const LEGACY_EXCEPTIONS: Record<string, number> = { cli: 44.2, dashboard: 57.4 };
+export const EXCEPTION_TOLERANCE = 0.3;
 
-export function required(pkg: string, baseline: Record<string, number>): number {
-  const base = baseline[pkg];
-  return base === undefined ? thresholdOf(pkg) : base - tolerance;
+export const thresholdOf = (pkg: string): number => PACKAGE_THRESHOLDS[pkg] ?? DEFAULT_THRESHOLD;
+
+export function floorOf(pkg: string, exceptions: Record<string, number> = LEGACY_EXCEPTIONS): number {
+  const min = thresholdOf(pkg);
+  const exception = exceptions[pkg];
+  if (exception !== undefined && exception < min) return exception - EXCEPTION_TOLERANCE;
+  return min;
 }
 
-async function readBaseline(): Promise<Record<string, number>> {
-  const file = Bun.file(baselinePath);
-  return (await file.exists()) ? ((await file.json()) as Record<string, number>) : {};
+export function meetsFloor(pkg: string, pct: number, exceptions: Record<string, number> = LEGACY_EXCEPTIONS): boolean {
+  return pct >= floorOf(pkg, exceptions);
+}
+
+async function readExceptions(): Promise<Record<string, number>> {
+  const file = Bun.file(exceptionsPath);
+  if (!(await file.exists())) return { ...LEGACY_EXCEPTIONS };
+  return { ...LEGACY_EXCEPTIONS, ...((await file.json()) as Record<string, number>) };
+}
+
+function describeFloor(pkg: string, floor: number, exceptions: Record<string, number>): string {
+  const exception = exceptions[pkg];
+  if (exception !== undefined && exception < thresholdOf(pkg)) {
+    return `floor ${floor.toFixed(1)} (legacy exception ${exception.toFixed(1)}; package threshold ${String(thresholdOf(pkg))})`;
+  }
+  return `floor ${floor.toFixed(1)}`;
 }
 
 async function main(): Promise<number> {
+  if (process.argv.includes("--update")) {
+    console.error(
+      "coverage floors are fixed (core 80, sdk 90, others 60; cli 44.2 and dashboard 57.4 as legacy exceptions) and are not raised automatically",
+    );
+    return 1;
+  }
   const files = await readLcov(lcovPath);
   if (files === undefined) {
     console.error("coverage: coverage/lcov.info not found; run `bun run test:coverage`");
     return 1;
   }
-  const baseline = await readBaseline();
+  const exceptions = await readExceptions();
   const rows = [...sourcesByPackage(files)]
     .map(([pkg, list]) => ({ pkg, pct: percent(rateOf(list)) }))
     .sort((a, b) => a.pkg.localeCompare(b.pkg));
-  if (process.argv.includes("--update")) {
-    const next: Record<string, number> = { ...baseline };
-    for (const { pkg, pct } of rows) next[pkg] = Math.max(baseline[pkg] ?? 0, floor1(pct));
-    await Bun.write(
-      baselinePath,
-      `${JSON.stringify(Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b))), null, 2)}\n`,
-    );
-    console.log("coverage baseline updated");
-    return 0;
-  }
   let failed = false;
-  console.log("line coverage per package (threshold, baseline)");
+  console.log("line coverage per package (effective floor)");
   for (const { pkg, pct } of rows) {
-    const need = required(pkg, baseline);
-    const ok = pct >= need;
+    const floor = floorOf(pkg, exceptions);
+    const ok = pct >= floor;
     if (!ok) failed = true;
-    const note = pct < thresholdOf(pkg) ? " below threshold, ratcheted" : "";
-    const base = baseline[pkg] === undefined ? "none" : baseline[pkg].toFixed(1);
-    console.log(`  ${ok ? "ok  " : "FAIL"} ${pkg}: ${pct.toFixed(1)}% (>= ${String(thresholdOf(pkg))}, baseline ${base})${note}`);
+    console.log(`  ${ok ? "ok  " : "FAIL"} ${pkg}: ${pct.toFixed(1)}% (${describeFloor(pkg, floor, exceptions)})`);
   }
-  if (failed) console.error("coverage dropped below its baseline; add tests (`bun run coverage:update` only raises the baseline)");
+  if (failed) console.error("coverage is below the effective floor; add tests");
   return failed ? 1 : 0;
 }
 

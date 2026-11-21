@@ -42,6 +42,6 @@ describe("watch template helpers", () => {
     expect(cadenceOf(template)).toBe("1m");
     expect(cadenceOf(job({ id: "e", schedule: "every 5m" }))).toBe("5m");
     expect(ttlOf(template)).toBe(120);
-    expect(ttlOf(job({ id: "e", ttlMin: 9 }))).toBe(9);
+    expect(ttlOf(job({ id: "e", expires: "9m" }))).toBe(9);
   });
 });

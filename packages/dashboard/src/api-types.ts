@@ -21,6 +21,7 @@ export interface EntryView {
 
 export interface EntryDetail extends EntryView {
   files: Record<string, string>;
+  doc?: Json | null;
 }
 
 export interface RegistryListView {

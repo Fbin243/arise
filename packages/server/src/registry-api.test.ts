@@ -366,3 +366,123 @@ describe("webhooks api and router", () => {
     expect((await ctx.call("POST", "/webhooks/ghost/test", { payload: {} })).status).toBe(404);
   });
 });
+
+describe("config validate, schemas and init", () => {
+  it("rejects removed wait selectors and validates scoped resolution options with positions", async () => {
+    const ctx = await setup();
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 2\n");
+    mkdirSync(join(ctx.home, "pipelines"), { recursive: true });
+    const file = join(ctx.home, "pipelines", "waiting.yaml");
+    writeFileSync(file, "steps:\n  - { id: w, uses: wait, with: { until: { event: custom.done }, failOn: { event: custom.failed } } }\n");
+    const removed = await ctx.call("POST", "/registry/validate", { path: file });
+    expect(removed.status).toBe(200);
+    expect(JSON.stringify(removed.data)).toContain("scoped trigger calling wait.resolve");
+    writeFileSync(
+      file,
+      "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.done\n          then: { uses: wait.resolve, with: { outcome: success, typo: true } }\n",
+    );
+    const invalid = await ctx.call("POST", "/registry/validate", { path: file });
+    expect(invalid.data).toMatchObject({ ok: false, problems: [{ file, line: 7, path: "steps.w.with.triggers.0.then.with.typo" }] });
+  });
+
+  it("validates layered user and project manifests with runtime precedence and positional option errors", async () => {
+    const ctx = await setup();
+    const project = join(ctx.repo, ".arise");
+    for (const root of [ctx.home, project]) {
+      writeFileSync(join(root, "config.yaml"), "configVersion: 2\n");
+      mkdirSync(join(root, "actions"), { recursive: true });
+      mkdirSync(join(root, "pipelines"), { recursive: true });
+    }
+    const manifest = (type: string) =>
+      `run: scripts/echo.py\nwith:\n  type: object\n  additionalProperties: false\n  required: [value]\n  properties: { value: { type: ${type} } }\noutputs: { type: object }\n`;
+    writeFileSync(join(ctx.home, "actions", "demo.echo.yaml"), manifest("string"));
+    writeFileSync(join(project, "actions", "demo.echo.yaml"), manifest("number"));
+    const userFile = join(ctx.home, "pipelines", "demo.yaml");
+    const projectFile = join(project, "pipelines", "demo.yaml");
+    writeFileSync(userFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: hello }\n");
+    writeFileSync(projectFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: 3 }\n");
+    expect((await ctx.call("POST", "/registry/validate", { path: userFile })).data.ok).toBe(true);
+    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data.ok).toBe(true);
+    writeFileSync(projectFile, 'steps:\n  - id: s\n    uses: demo.echo\n    with:\n      value: "{{ input.value }}"\n      typo: true\n');
+    const bad = await ctx.call("POST", "/registry/validate", { path: projectFile });
+    expect(bad.status).toBe(200);
+    expect(bad.data).toMatchObject({ ok: false, problems: [{ file: projectFile, line: 6, col: 7, path: "steps.s.with.typo" }] });
+    writeFileSync(projectFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: wrong }\n");
+    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data.ok).toBe(false);
+    writeFileSync(join(project, "actions", "demo.echo.yaml"), manifest("impossible"));
+    const invalid = await ctx.call("POST", "/registry/validate", { path: project });
+    expect(invalid.status).toBe(200);
+    expect(invalid.data).toMatchObject({
+      ok: false,
+      problems: [{ file: join(project, "actions", "demo.echo.yaml"), line: 2, path: "with" }],
+    });
+    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).status).toBe(200);
+  });
+
+  it("validates options on every then caller even when siblings contain templates", async () => {
+    const ctx = await setup();
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 2\n");
+    const call = 'uses: event.emit, with: { event: custom.done, payload: { text: "{{ event.text }}" }, typo: true }';
+    for (const [kind, raw, path] of [
+      ["cron", `then: { ${call} }\n`, "then.with.typo"],
+      ["webhooks", `parser: scripts/parse.py\nthen:\n  - { ${call} }\n`, "then.0.with.typo"],
+      ["triggers", `when: custom.ready\nthen: { ${call} }\n`, "then.with.typo"],
+      ["watchers", `run: scripts/watch.py\nthen: { ${call} }\n`, "then.with.typo"],
+    ]) {
+      mkdirSync(join(ctx.home, kind ?? ""), { recursive: true });
+      const file = join(ctx.home, kind ?? "", "bad.yaml");
+      writeFileSync(file, raw ?? "");
+      const result = await ctx.call("POST", "/registry/validate", { path: file });
+      expect(result.status).toBe(200);
+      expect(result.data).toMatchObject({ ok: false, problems: [{ file, path }] });
+      const problems = result.data.problems as { line: number; col: number }[];
+      expect(problems[0]?.line).toBeGreaterThan(0);
+      expect(problems[0]?.col).toBeGreaterThan(0);
+    }
+  });
+
+  it("reports invalid manifest capabilities as diagnostics rather than HTTP 500", async () => {
+    const ctx = await setup();
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 2\n");
+    mkdirSync(join(ctx.home, "actions"), { recursive: true });
+    const file = join(ctx.home, "actions", "demo.bad.yaml");
+    writeFileSync(file, "run: scripts/a.py\nwith: { type: object }\noutputs: { type: object }\nrequires: [missing]\n");
+    const result = await ctx.call("POST", "/registry/validate", { path: file });
+    expect(result.status).toBe(200);
+    expect(result.data).toMatchObject({ ok: false, problems: [{ file, line: 1, col: 1 }] });
+    expect(JSON.stringify(result.data)).toContain("unknown capability");
+  });
+
+  it("validates a path with positional errors and serves concept schemas", async () => {
+    const ctx = await setup();
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 2\n");
+    mkdirSync(join(ctx.home, "pipelines"), { recursive: true });
+    writeFileSync(join(ctx.home, "pipelines", "p.yaml"), "steps:\n  - { id: s, uses: script, extra: true }\n");
+    const report = await ctx.call("POST", "/registry/validate", { path: join(ctx.home, "pipelines", "p.yaml") });
+    expect(report.status).toBe(200);
+    expect(report.data.ok).toBe(false);
+    const problems = report.data.problems as { file: string; line: number; col: number; path: string; message: string }[];
+    expect(problems[0]?.file).toContain("p.yaml");
+    expect(problems[0]?.line).toBeGreaterThan(0);
+    expect(problems[0]?.message).toContain("extra");
+    const schemas = await ctx.call("GET", "/registry/schemas");
+    expect(schemas.status).toBe(200);
+    expect(JSON.stringify(schemas.data)).toContain("pipelines");
+    const one = await ctx.call("GET", "/registry/schemas/agents");
+    expect(one.status).toBe(200);
+    expect(JSON.stringify(one.data)).toContain("fallbackModels");
+    expect((await ctx.call("GET", "/registry/schemas/packs")).status).toBe(404);
+  });
+
+  it("initialises configVersion 2 folders, config.yaml and editor schemas", async () => {
+    const ctx = await setup();
+    const init = await ctx.call("POST", "/registry/init", { scope: "user" });
+    expect(init.status).toBe(200);
+    expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("configVersion: 2");
+    expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("yaml-language-server");
+    expect(existsSync(join(ctx.home, "schemas", "pipelines.schema.json"))).toBe(true);
+    expect(existsSync(join(ctx.home, "agents"))).toBe(true);
+    expect(existsSync(join(ctx.home, "notifiers"))).toBe(false);
+    expect((init.data.schemas as number) > 5).toBe(true);
+  });
+});

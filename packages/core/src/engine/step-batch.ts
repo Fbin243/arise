@@ -4,14 +4,26 @@ import type { StepState } from "../fsm/types.js";
 import type { ContinuePlan } from "../recovery/continue.js";
 import { parsePause } from "../recovery/policy.js";
 import { required } from "../required.js";
-import type { PipelineDef, Step } from "../registry/schemas.js";
+import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
 import { ancestorsOf } from "./graph.js";
 import { parallelSafe } from "./run-action.js";
 import { type Inputs, settle } from "./settle.js";
+import { holdsFor } from "./step-expr.js";
 
 export function statesOf(d: EngineDeps, questId: string): Map<string, StepState> {
   return d.life.machine.states(questId);
+}
+
+export function restoreInputs(d: EngineDeps, questId: string, def: PipelineDef, inputs: Inputs): void {
+  for (const step of def.steps) {
+    const value = d.store.stepState.mark(questId, step.id, "next_input");
+    if (typeof value !== "object" || value === null || inputs.has(step.id)) continue;
+    const prompt = Reflect.get(value, "prompt");
+    const checkpoint = Reflect.get(value, "checkpoint");
+    if (typeof prompt !== "string") continue;
+    inputs.set(step.id, { prompt, ...(typeof checkpoint === "string" ? { checkpoint } : {}) });
+  }
 }
 
 export function resetSteps(d: EngineDeps, questId: string, ids: string[], cause: "guidance" | "rewind"): void {
@@ -47,11 +59,13 @@ export function readySteps(d: EngineDeps, questId: string, def: PipelineDef): St
   return ready.slice(0, 1);
 }
 
-export function untriggered(d: EngineDeps, at: { questId: string; def: PipelineDef }, batch: Step[], plan: ContinuePlan): Step[] {
-  const states = statesOf(d, at.questId);
-  const byId = new Map(at.def.steps.map((x) => [x.id, x]));
-  const ran = (id: string): boolean => byId.get(id)?.onlyOnLoop === true && states.get(id) === "succeeded";
-  return batch.filter((x) => x.onlyOnLoop && !plan.inputs.has(x.id) && !plan.force.has(x.id) && !x.needs.some(ran));
+export function skippedByWhen(d: EngineDeps, at: { questId: string; def: PipelineDef }, batch: Step[], plan: ContinuePlan): Step[] {
+  return batch.filter((step) => {
+    if (step.when === undefined) return false;
+    const given = plan.inputs.has(step.id) || plan.force.has(step.id);
+    const prompt = plan.inputs.get(step.id)?.prompt;
+    return !holdsFor({ d, questId: at.questId, stepId: step.id, input: { given, prompt } }, step.when, "when");
+  });
 }
 
 export function beginSteps(d: EngineDeps, questId: string, batch: Step[]): void {

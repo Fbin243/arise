@@ -1,6 +1,6 @@
 import type { RuntimeCapabilities } from "@arise/sdk/ports";
 import { FULL_RUNTIME_CAPS, LLM_RUNTIME_CAPS } from "@arise/sdk/ports";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import type { Registries } from "../registry/load.js";
 
 export const BUILTIN_RUNTIME_CAPS: Record<string, RuntimeCapabilities> = {

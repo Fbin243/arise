@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/actions.schema.json",
+  "title": "arise actions",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*[./][a-z0-9.-]+$"
+    },
+    "description": {
+      "default": "",
+      "type": "string"
+    },
+    "run": {
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+      "type": "string",
+      "minLength": 1
+    },
+    "with": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "outputs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "requires": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "args": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+          }
+        }
+      ]
+    },
+    "timeout": {
+      "x-arise": "duration",
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
+      "type": "string"
+    },
+    "parallelSafe": {
+      "default": false,
+      "type": "boolean"
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["run", "with", "outputs"],
+  "additionalProperties": false
+}

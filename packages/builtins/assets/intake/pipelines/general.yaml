@@ -6,5 +6,5 @@ steps:
     stage: working
     with:
       agent: general
-      prompt: "Do this task in the working directory. Write any document you produce as a Markdown file there, and end with a short summary of the result.\n\n{{prompt}}"
-      checkpoint: "quest: {{title}}"
+      prompt: "Do this task in the working directory. Write any document you produce as a Markdown file there, and end with a short summary of the result.\n\n{{ prompt }}"
+      checkpoint: "quest: {{ title }}"

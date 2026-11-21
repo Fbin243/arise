@@ -25,6 +25,33 @@ function problemsOf(def: Module, config: Record<string, Record<string, unknown>>
   return { status: ext?.status, problems: ext?.problems ?? [], set };
 }
 
+it("validates module action and watch options statically beside templates", () => {
+  const options = z.object({ count: z.number(), mode: z.literal("safe") }).strict();
+  const { set } = problemsOf({
+    id: "demo",
+    apiVersion: API_VERSION,
+    actions: [defineAction({ id: "demo.run", options, run: async () => outcome("success") })],
+    watchers: [defineWatcher({ id: "demo.look", options, run: async (ctx) => ({ events: [], state: ctx.state }) })],
+  });
+  const home = tree({
+    "config.yaml": "configVersion: 2\n",
+    "pipelines/p.yaml":
+      'steps:\n  - { id: a, uses: demo.run, with: { count: "{{ input.n }}", mode: unsafe } }\n  - id: w\n    uses: wait\n    with:\n      triggers: [{ when: custom.ready, then: { uses: wait.resolve, with: { outcome: success } } }]\n      watch: { uses: demo.look, with: { count: "{{ input.n }}", mode: safe, typo: true } }\n',
+  });
+  let caught: unknown;
+  try {
+    loadRegistries(standardLayers(home, null, "/nonexistent"), {}, new KindRegistry(set).sets());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(RegistryError);
+  if (!(caught instanceof RegistryError)) return;
+  expect(caught.problems.join()).toContain("with mode");
+  expect(caught.problems.join()).toContain("watch.with typo");
+  expect(caught.problems.join()).not.toContain("with count");
+  expect(caught.diagnostics[1]?.path).toBe("steps.w.with.watch.with.typo");
+});
+
 describe("integration validation", () => {
   it("activates a valid integration and exposes its contributions", () => {
     const { status, set } = problemsOf(good());

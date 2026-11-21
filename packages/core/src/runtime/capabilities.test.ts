@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { LLM_RUNTIME_CAPS } from "@arise/sdk/ports";
-import { AgentSchema } from "../registry/schemas.js";
+import { agentDef } from "../__tests__/automation.js";
 import { capsOfRuntime, needsOfAgent, runtimeProblems } from "./capabilities.js";
 import type { Registries } from "../registry/load.js";
 
 function agent(extra: Record<string, unknown> = {}) {
-  return AgentSchema.parse({ id: "a", model: "p/m", ...extra });
+  return agentDef({ id: "a", model: "p/m", ...extra });
 }
 
 test("builtin llm lacks tools and mcp", () => {

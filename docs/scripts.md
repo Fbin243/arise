@@ -188,7 +188,7 @@ stdin:
 stdout: `{ "events": [...], "state": {...}, "notify": "text" }`, all optional.
 
 - `state` replaces the stored state (`null` clears it). It lives in the daemon database (`cron_state`).
-- `events` go to the event bus exactly like built-in events: they wake quests waiting on them and can be matched by `wait.until` and by webhooks/pipelines that react to them. Use `custom.*` names.
+- `events` go to the event bus exactly like built-in events and are matched by the shared Trigger engine, including attempt-bound `wait.with.triggers`. Use `custom.*` names.
 - `notify` is delivered to the `deliver` targets.
 - Plain text output is delivered verbatim. Empty or `[SILENT]` delivers nothing and records a `silent` run. This is the no-agent mode: no LLM runs.
 
@@ -267,18 +267,18 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 - `start` starts quests, see "Starting quests from a script" below.
 
 - `state` replaces the stored state of this instance (omit it to keep it, `null` clears it). Keep what you already reported there so the watcher stays quiet when nothing changed.
-- `events` go to the event bus (`custom.*`), so `wait.until` steps can react to them.
+- `events` go to the event bus (`custom.*`), so scoped Triggers in a wait can resolve the matching attempt with `wait.resolve`.
 - `notify` (or plain text output) is delivered, see below. Empty output or `[SILENT]` records a `silent` run.
 - `done: true` stops the instance after this run (a deploy finished, pods healthy).
 - A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set an on-demand instance to `failed` (background instances keep retrying and only show `last_error`); a later success resets the count.
 
-**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which a pipeline `react` rule hands to the quest's agent (the built-in `code-quest` already does). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime, so a plain OpenCode agent hears about its deploy or MR; bound instances do not also write the local file unless `--deliver local` is given.
+**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which an attempt-bound Trigger can route through `wait.resolve fail` to an explicit repair step (the built-in `code-quest` does this). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime; bound instances do not also write the local file unless `--deliver local` is given.
 
 **Lifecycle.** On-demand instances expire after the TTL (`expired`), stop when their quest completes or is stopped (`stopped`, `quest ended`) and are deleted by `arise watch rm`. Background instances are reconciled from the YAML at startup and after every registry change (idempotent, keyed by watcher and parameters; entries removed from the YAML are dropped); `rm` only pauses them (`stopped`) and they come back as `active` after you restart them from the dashboard. Starting the same watcher with the same parameters and binding again refreshes the existing instance instead of creating a duplicate. Finished on-demand instances are purged after a week.
 
 **Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
 
-`watchers:` on a pipeline step is still rejected (the message points here). A quest that must react to a watch starts one bound to itself and uses `react` on `quest.steer`, or a `wait.until` on the events the script emits.
+`watchers:` on a pipeline step is still rejected (the message points here). Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. V2 does not accept `until`, `failOn` or `react` on wait; legacy selectors migrate and unsupported reactions report an actionable error.
 
 CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 

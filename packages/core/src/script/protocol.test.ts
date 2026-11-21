@@ -47,6 +47,9 @@ describe("script resolution and keys", () => {
     expect(resolveRun("/abs/b.sh", dirs, exists)).toBe("/abs/b.sh");
     expect(resolveRun("kubectl", dirs, exists)).toBe("kubectl");
     expect(resolveRun("sub/c.sh", dirs, () => false)).toBe("/proj/.arise/scripts/sub/c.sh");
+    expect(resolveRun("scripts/a.sh", dirs, exists)).toBe("/home/u/.arise/scripts/a.sh");
+    expect(resolveRun("scripts/missing.sh", dirs, () => false)).toBe("/proj/.arise/scripts/missing.sh");
+    expect(resolveRun("tools/a.sh", dirs, (path) => path === "/proj/.arise/tools/a.sh")).toBe("/proj/.arise/tools/a.sh");
   });
 
   it(`expands \${KEY} from the keys store and rejects missing ones`, () => {

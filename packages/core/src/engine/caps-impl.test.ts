@@ -6,7 +6,7 @@ import { Store } from "../store/index.js";
 import { agentsCap, channelsCap, eventsCap, humanCap, pipelinesCap } from "./caps-impl.js";
 import type { EngineDeps } from "./deps.js";
 import { StepRuns } from "./step-runs.js";
-import { StepSchema } from "../registry/schemas.js";
+import { StepSchema } from "../registry/schemas/pipeline.js";
 
 test("capability facades expose agents, events, human, channels and pipelines", async () => {
   const store = new Store();

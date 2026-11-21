@@ -1,6 +1,6 @@
 import type { AgentBinding } from "@arise/sdk/ports";
 import type { Registries, Registry } from "../registry/load.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 
 export type BindingRegistries = Pick<Registries, "skills" | "tools" | "mcps">;
 

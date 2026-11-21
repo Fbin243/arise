@@ -26,15 +26,17 @@ const WAIT = [
   "id: waiting",
   "steps:",
   "  - { id: build, kind: agent, bot: worker, prompt: build }",
+  "  - { id: fix, uses: agent, needs: [build], when: 'input.given == true', with: { agent: worker, prompt: fix } }",
   "  - id: ci",
-  "    kind: wait",
-  "    needs: [build]",
-  "    until:",
-  "      - { event: custom.ci, match: { quest: '{{quest.id}}', state: green } }",
-  "    failOn: { event: custom.ci, match: { quest: '{{quest.id}}', state: red } }",
-  "    react:",
-  "      - { event: custom.ci, match: { quest: '{{quest.id}}', state: flaky }, bot: worker, prompt: 'rerun {{event.note}}' }",
-  "      - { event: quest.steer, match: { quest: '{{quest.id}}' }, bot: worker, prompt: 'steer {{event.text}}' }",
+  "    uses: wait",
+  "    needs: [fix]",
+  "    with:",
+  "      triggers:",
+  "        - { when: custom.ci, match: { quest: '{{quest.id}}', state: green }, then: { uses: wait.resolve, with: { outcome: success } } }",
+  "        - { when: custom.ci, match: { quest: '{{quest.id}}', state: red }, then: { uses: wait.resolve, with: { outcome: fail } } }",
+  "        - { when: custom.ci, match: { quest: '{{quest.id}}', state: flaky }, then: { uses: wait.resolve, with: { outcome: fail } } }",
+  "        - { when: quest.steer, match: { quest: '{{quest.id}}' }, then: { uses: wait.resolve, with: { outcome: fail } } }",
+  "    on: { fail: { goto: fix, prompt: 'handle {{detail}}', maxLoops: 4 } }",
   "  - { id: tell, kind: notify, needs: [ci], with: { text: finished } }",
 ].join("\n");
 
@@ -68,7 +70,7 @@ describe("characterization: step flow", () => {
     expect(rig.engine.store.quests.must(id).needs_human).toBe(1);
   });
 
-  it("waits for events, reacts to flaky and steer events, completes on the matching event", async () => {
+  it("waits for events, loops through the fix step on flaky and steer events, completes on the matching event", async () => {
     const rig = makeRig({ tree });
     const id = await rig.engine.quest(rig.rt.id, "ship it", { pipeline: "waiting" });
     await rig.settle();
@@ -84,9 +86,16 @@ describe("characterization: step flow", () => {
     expect(rig.engine.store.quests.must(id).completed).toBe(1);
   });
 
-  it("fails the wait step on a failOn event", async () => {
-    const rig = makeRig({ tree });
-    const id = await rig.engine.quest(rig.rt.id, "ship it", { pipeline: "waiting" });
+  it("parks the quest when a failOn event arrives and the step has no fail rule", async () => {
+    const rig = makeRig({
+      tree: {
+        "pipelines/bare.yaml": WAIT.replace("    on: { fail: { goto: fix, prompt: 'handle {{detail}}', maxLoops: 4 } }\n", "").replace(
+          "id: waiting",
+          "id: bare",
+        ),
+      },
+    });
+    const id = await rig.engine.quest(rig.rt.id, "ship it", { pipeline: "bare" });
     await rig.settle();
     rig.engine.bus.emit("custom.ci", { quest: id, state: "red" }, { key: "r1" });
     await rig.settle();

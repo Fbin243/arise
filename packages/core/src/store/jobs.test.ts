@@ -1,6 +1,18 @@
 import { expect, test } from "bun:test";
 import { Store } from "./index.js";
 
+test("due trigger jobs are drained before wait resolution so one batch can prefer failure", () => {
+  const store = new Store();
+  store.jobs.enqueue({ kind: "wait.resolve", payload: { token: "t" }, runAt: 1 });
+  store.jobs.enqueue({ kind: "trigger.run", payload: { triggerId: "failure" }, runAt: 10 });
+  store.jobs.enqueue({ kind: "trigger.run", payload: { triggerId: "future" }, runAt: 100 });
+  const trigger = store.jobs.claim("w", 10);
+  expect(trigger).toMatchObject({ kind: "trigger.run", payload: { triggerId: "failure" } });
+  store.jobs.complete(trigger?.id ?? "", "w");
+  expect(store.jobs.claim("resolver", 10)?.kind).toBe("wait.resolve");
+  store.close();
+});
+
 test("enqueues, claims with a lease, completes and retries with backoff", () => {
   const store = new Store();
   const id = store.jobs.enqueue({ kind: "quest.run", payload: { questId: "q" }, runAt: 10, dedupeKey: "quest:q:run" });

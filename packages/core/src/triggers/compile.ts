@@ -1,19 +1,21 @@
-import { parseDuration } from "../cron/schedule.js";
-import type { CronJob, Webhook, WebhookThen } from "../registry/automation-schemas.js";
+import { durationMs, rateText } from "../registry/schemas/common.js";
+import type { CronJob } from "../registry/schemas/cron.js";
+import type { TriggerDef } from "../registry/schemas/trigger.js";
+import type { Webhook, WebhookThen } from "../registry/schemas/webhook.js";
+import type { WatcherFile } from "../registry/schemas/watcher.js";
 import type { NewTrigger } from "../store/triggers.js";
-import type { TriggerDef, WatcherFile } from "./schema.js";
 
 function whenOf(value: string | string[]): string[] {
   return Array.isArray(value) ? value : [value];
 }
 
-function ifExpr(value: string | Record<string, unknown> | undefined): string | null {
-  if (value === undefined) return null;
-  return typeof value === "string" ? value : JSON.stringify(value);
+function ifExpr(def: TriggerDef): string | null {
+  if (def.match !== undefined) return JSON.stringify(def.match);
+  return def.if ?? null;
 }
 
 function debounceMs(text: string | undefined, windowSec: number | undefined): number | null {
-  if (text !== undefined) return parseDuration(text);
+  if (text !== undefined) return durationMs(text);
   return windowSec === undefined ? null : windowSec * 1000;
 }
 
@@ -39,11 +41,11 @@ export function triggerFromDef(def: TriggerDef, source = "yaml"): NewTrigger {
     id: def.id,
     source,
     when: whenOf(def.when),
-    ifExpr: ifExpr(def.if),
+    ifExpr: ifExpr(def),
     filterScript: def.filter ?? null,
     dedupeKey: def.dedupeKey ?? null,
     debounceMs: debounceMs(def.debounce, undefined),
-    rateLimit: def.rateLimit ?? null,
+    rateLimit: def.rateLimit === undefined ? null : rateText(def.rateLimit),
     concurrency: def.concurrency ?? null,
     then: def.then,
   };
@@ -69,7 +71,7 @@ export function triggersFromWebhook(hook: Webhook): NewTrigger[] {
   const calls = hook.then.map((then, i) => ({
     id: `${source}:${String(i)}`,
     source,
-    when: [`hook.${hook.id}.ready`],
+    when: [then.when ?? `hook.${hook.id}.ready`],
     ifExpr: callIfExpr(then),
     filterScript: null,
     dedupeKey: null,

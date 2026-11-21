@@ -3,6 +3,7 @@ import type { ScriptOutput } from "@arise/sdk/protocol";
 import { kernel } from "../engine/kernel-cap.js";
 import { classifyStepError } from "../recovery/classify.js";
 import { ScriptOptionsSchema, ScriptOutputsSchema, type ScriptOptions } from "../registry/action-options.js";
+import { durationMs } from "../registry/schemas/common.js";
 import { DEFAULT_TIMEOUT_SEC, eventsOf, recordOf } from "../script/protocol.js";
 
 type Ctx = StepContext<ScriptOptions>;
@@ -85,8 +86,8 @@ async function runShell(ctx: Ctx, command: string): Promise<ActionResult> {
 }
 
 function timeoutOf(ctx: Ctx): number {
-  const { timeoutSec } = ctx.with;
-  if (timeoutSec !== undefined) return timeoutSec;
+  const { timeout } = ctx.with;
+  if (timeout !== undefined) return (durationMs(timeout) ?? 0) / 1000;
   const minutes = ctx.step.timeoutMin;
   return minutes !== undefined && minutes > 0 ? minutes * 60 : DEFAULT_TIMEOUT_SEC;
 }
@@ -125,6 +126,7 @@ async function runFile(ctx: Ctx, file: string): Promise<ActionResult> {
 }
 
 function recordOfStrings(v: unknown): Record<string, string> {
+  if (Array.isArray(v)) return Object.fromEntries(v.map((name) => [String(name), `\${${String(name)}}`]));
   return Object.fromEntries(Object.entries(recordOf(v)).map(([k, x]) => [k, String(x)]));
 }
 

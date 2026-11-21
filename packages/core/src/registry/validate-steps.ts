@@ -1,10 +1,12 @@
 import { CORE_EVENT_PREFIX, FREE_EVENT_PREFIX } from "../bus.js";
 import type { KindSets } from "../modules/set.js";
-import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
+import { CORE_OPTIONS, WaitTriggersSchema, WatchCallSchema } from "./action-options.js";
 import { aliasMap } from "./agents.js";
 import type { Registries, Registry } from "./load.js";
-import { Report } from "./report.js";
-import { EventRefSchema, PollSchema, type EventRef, type Step } from "./schemas.js";
+import type { Report } from "./report.js";
+import type { Step } from "./schemas/pipeline.js";
+import { optionProblems } from "./options-validation.js";
+import { jsonSchema } from "../actions/json-schema.js";
 
 export function checkRefs<T>(rep: Report, kind: string, names: string[], reg: Registry<T>): void {
   for (const r of names) {
@@ -32,39 +34,26 @@ export function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-function eventRefsOf(v: unknown): EventRef[] {
-  const list = v === undefined ? [] : [v].flat();
-  return list.flatMap((item) => {
-    const parsed = EventRefSchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
-function waitWatch(
-  parsed: ReturnType<typeof WaitOptionsSchema.safeParse>,
-  raw: Record<string, unknown>,
-): { id: string; options: Record<string, unknown> } | undefined {
-  const watchId = parsed.success ? parsed.data.watch?.uses : undefined;
-  const poll = PollSchema.safeParse(parsed.success ? parsed.data.poll : raw["poll"]);
-  const id = watchId ?? (poll.success ? poll.data.probe : undefined);
-  if (id === undefined) return undefined;
-  const options = parsed.success ? (parsed.data.watch?.with ?? parsed.data.poll?.with ?? {}) : {};
-  return { id, options };
-}
-
-export function checkWait(rep: Report, s: Step, kinds: KindSets | undefined): void {
+export function checkWait(rep: Report, s: Step, kinds: KindSets | undefined, registries?: Registries): void {
   if (s.uses !== "wait" || kinds === undefined) return;
-  const parsed = WaitOptionsSchema.safeParse(s.with);
-  const until = parsed.success ? parsed.data.until : s.with["until"];
-  const failOn = parsed.success ? parsed.data.failOn : s.with["failOn"];
-  const react = parsed.success ? parsed.data.react : s.with["react"];
-  for (const ref of [...eventRefsOf(until), ...eventRefsOf(failOn), ...eventRefsOf(react)]) {
-    if (!eventKnown(ref.event, kinds)) rep.add(kinds.explain("event", ref.event));
+  const triggerList = WaitTriggersSchema.safeParse(s.with["triggers"]);
+  const triggers = triggerList.success ? triggerList.data : [];
+  for (const trigger of triggers) {
+    for (const name of [trigger.when].flat()) {
+      if (!eventKnown(name, kinds)) rep.add(kinds.explain("event", name));
+    }
   }
-  const watch = waitWatch(parsed, s.with);
-  if (watch === undefined) return;
-  if (!kinds.watchers.has(watch.id)) rep.add(kinds.explain("watcher", watch.id));
-  else if (!templated(watch.options)) for (const p of kinds.watcherOptions(watch.id, watch.options)) rep.add(`watch.with ${p}`);
+  const rawWatch = WatchCallSchema.safeParse(s.with["watch"]);
+  if (rawWatch.success) checkWatch(rep, rawWatch.data, kinds, registries);
+}
+
+function checkWatch(rep: Report, watch: { uses: string; with: Record<string, unknown> }, kinds: KindSets, registries?: Registries): void {
+  const declared = registries?.watchers.get(watch.uses);
+  if (declared !== undefined) {
+    if (!declared.enabled) rep.add(`watcher "${watch.uses}" is disabled`);
+    for (const problem of optionProblems(jsonSchema(declared.value.paramSchema), watch.with, true)) rep.add(`watch.with ${problem}`);
+  } else if (!kinds.watchers.has(watch.uses)) rep.add(kinds.explain("watcher", watch.uses));
+  else for (const p of kinds.watcherOptions(watch.uses, watch.with, true)) rep.add(`watch.with ${p}`);
 }
 
 export function checkRecovery(rep: Report, s: Step): void {
@@ -75,32 +64,28 @@ export function checkRecovery(rep: Report, s: Step): void {
 }
 
 export function checkAction(rep: Report, s: Step, kinds: KindSets | undefined): void {
+  if (s.uses === "wait.resolve") {
+    rep.add("wait.resolve is only available from an attempt-bound trigger");
+    return;
+  }
   if (s.uses === "pipeline" || s.uses === "pipeline.call") {
     rep.add("nested sub-pipelines are not supported; use then: { uses: pipeline.start } on a cron, webhook or trigger");
     return;
   }
   if (kinds === undefined) {
-    const parsed = CORE_OPTIONS[s.uses]?.safeParse(s.with);
-    if (parsed !== undefined && !parsed.success) {
-      for (const i of parsed.error.issues) rep.add(`with ${i.path.join(".") || "(root)"}: ${i.message}`);
-    }
+    for (const problem of optionProblems(CORE_OPTIONS[s.uses], s.with, true)) rep.add(`with ${problem}`);
     return;
   }
   if (!kinds.actions.has(s.uses)) {
     rep.add(kinds.explain("action", s.uses));
     return;
   }
-  if (!templated(s.with)) for (const p of kinds.actionOptions(s.uses, s.with)) rep.add(`with ${p}`);
+  for (const p of kinds.actionOptions(s.uses, s.with, true)) rep.add(`with ${p}`);
 }
 
 export function checkStepRefs(rep: Report, s: Step, r: Registries): void {
   const own = s.with["agent"];
-  if (typeof own === "string") checkAgentRef(rep, own, r);
-  const react = Array.isArray(s.with["react"]) ? s.with["react"] : [];
-  for (const rule of react) {
-    const agent = typeof rule === "object" && rule !== null ? (rule as { agent?: unknown }).agent : undefined;
-    if (typeof agent === "string") checkAgentRef(new Report(`${rep.where} react`, rep.problems), agent, r);
-  }
+  if (typeof own === "string" && !templated(own)) checkAgentRef(rep, own, r);
   checkRefs(rep, "skill", strings(s.with["skills"]), r.skills);
   checkRefs(rep, "tool", strings(s.with["tools"]), r.tools);
   checkRefs(rep, "mcp", strings(s.with["mcps"]), r.mcps);

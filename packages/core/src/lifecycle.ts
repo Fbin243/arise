@@ -168,7 +168,7 @@ export class Lifecycle {
   terminate(questId: string, reason: string): void {
     this.store.withTx(() => {
       for (const [stepId, state] of this.machine.states(questId)) {
-        if (state === "running") this.machine.step(questId, stepId, { type: "cancel", reason });
+        if (state === "running" || state === "waiting") this.machine.step(questId, stepId, { type: "cancel", reason });
       }
       this.touch(questId, { terminated: 1, stage: "failed", activity: "exited" });
       this.event(questId, "terminated", reason);

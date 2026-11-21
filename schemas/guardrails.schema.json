@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/guardrails.schema.json",
+  "title": "arise guardrails",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "type": "string"
+    },
+    "on": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["beforeAgent", "afterAgent", "beforeStep", "afterStep"]
+      }
+    },
+    "run": {
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+      "type": "string",
+      "minLength": 1
+    },
+    "args": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+          }
+        }
+      ]
+    },
+    "timeout": {
+      "x-arise": "duration",
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
+      "type": "string"
+    },
+    "appliesTo": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["on", "run"],
+  "additionalProperties": false
+}

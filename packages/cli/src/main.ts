@@ -17,6 +17,7 @@ import { recoveryCommands } from "./recovery-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
 import { watchCommand } from "./watch-command.js";
+import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion } from "./version.js";
 
 const client = new AriseClient();
@@ -321,10 +322,15 @@ const main = defineCommand({
           write: args["write"] === true,
           ...(typeof args["repo"] === "string" ? { repo: args["repo"] } : {}),
         });
-        console.log(`${result.written ? "Migrated" : "Would migrate"} ${result.paths.length} files`);
+        console.log(
+          `${result.written ? "Migrated" : "Would migrate"} ${result.paths.length} files (configVersion ${String(result.version)})`,
+        );
         for (const path of result.paths) console.log(path);
+        for (const line of result.unsupported) console.log(`unsupported: ${line}`);
       },
     }),
+    init: initCommand(client),
+    config: configCommand(client),
     quest,
     status,
     show,

@@ -1,7 +1,7 @@
 import type { AgentRunOutput, AgentRunRequest } from "@arise/sdk/plugin";
 import { ConfigError, PolicyError } from "../fsm/errors.js";
 import { agentOf } from "../registry/agents.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import { resolveBinding } from "./binding.js";
 import type { EngineDeps } from "./deps.js";
 import { attemptModels } from "./model-fallback.js";

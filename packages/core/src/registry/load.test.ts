@@ -42,3 +42,15 @@ test("loads entries, lets later layers win and reports deprecated config", () =>
   expect(loaded.registries.pipelines.get("p")?.value.steps[0]?.with).toMatchObject({ agent: "a", checkpoint: "save" });
   expect(enabledValues(loaded.registries.pipelines).map((p) => p.id)).toEqual(["p"]);
 });
+
+test("layerVersion, mapping errors and v2 id mismatches", () => {
+  const badCfg = tree({ "config.yaml": ":\n", "agents/a.yaml": "model: p/m\n" });
+  const loaded = loadRegistriesUnchecked(standardLayers(badCfg, null, "/nonexistent"));
+  expect(loaded.registries.agents.get("a")?.value.model).toBe("p/m");
+  const list = tree({ "agents/a.yaml": "- not a map\n" });
+  expect(loadRegistriesUnchecked(standardLayers(list, null, "/nonexistent")).problems.join("\n")).toContain("mapping");
+  const v2 = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "id: other\nmodel: p/m\n" });
+  expect(loadRegistriesUnchecked(standardLayers(v2, null, "/nonexistent")).problems.join("\n")).toContain("must match the file name");
+  const pack = tree({ "arise-pack.yaml": "arise: 2\n", "agents/a.yaml": "model: p/m\n" });
+  expect(loadRegistriesUnchecked(standardLayers(pack, null, "/nonexistent")).registries.agents.get("a")?.value.model).toBe("p/m");
+});

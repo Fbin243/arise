@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { StepSchema } from "../registry/schemas.js";
+import { StepSchema } from "../registry/schemas/pipeline.js";
 import { StepRuns } from "./step-runs.js";
 import type { StepScope } from "./step-scope.js";
 

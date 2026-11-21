@@ -1,15 +1,20 @@
 import { BUILTIN_TARGETS } from "@arise/sdk/protocol";
-import type { AgentOverride } from "../config.js";
+import type { AgentOverride } from "./schemas/config.js";
 import { parseSchedule } from "../cron/schedule.js";
 import type { KindSets } from "../modules/set.js";
 import { isTemplate, templateProblems } from "../watch/params.js";
 import { agentOf, applyAgentOverrides } from "./agents.js";
-import type { CronJob, Webhook, WebhookThen } from "./automation-schemas.js";
+import type { CronJob } from "./schemas/cron.js";
+import type { Webhook } from "./schemas/webhook.js";
 import { type Layer, type Registries, RegistryError, loadRegistriesUnchecked } from "./load.js";
 import { Report } from "./report.js";
-import type { PipelineDef } from "./schemas.js";
+import type { PipelineDef } from "./schemas/pipeline.js";
 import { capsOfRuntime, runtimeProblems } from "../runtime/capabilities.js";
 import { checkAction, checkAgentRef, checkRecovery, checkRefs, checkStepRefs, checkWait, eventKnown, strings } from "./validate-steps.js";
+import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
+import { optionProblems } from "./options-validation.js";
+import { templated } from "./validate-steps.js";
+import { locateProblems } from "./semantic.js";
 
 function hasCycle(p: PipelineDef): boolean {
   const deps = new Map(p.steps.map((s) => [s.id, s.needs]));
@@ -35,7 +40,17 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
     ids.add(s.id);
     checkAction(rep, s, kinds);
     checkStepRefs(rep, s, r);
-    checkWait(rep, s, kinds);
+    checkWait(rep, s, kinds, r);
+    const wait = s.uses === "wait" ? WaitOptionsSchema.safeParse(s.with) : undefined;
+    if (wait?.success)
+      wait.data.triggers.forEach((trigger, index) =>
+        checkCall(
+          rep,
+          { uses: trigger.then.uses, options: trigger.then.with, path: `with.triggers.${index}.then.with`, scoped: true },
+          r,
+          kinds,
+        ),
+      );
     checkRecovery(rep, s);
   }
   for (const s of p.steps) {
@@ -78,16 +93,20 @@ export function warnRegistries(r: Registries): string[] {
 
 function textField(v: Record<string, unknown>, key: string): string | undefined {
   const value = v[key];
-  return typeof value === "string" ? value : undefined;
+  return typeof value === "string" && !templated(value) ? value : undefined;
 }
 
 function checkCall(
   rep: Report,
-  call: { uses: string; options: Record<string, unknown> },
+  call: { uses: string; options: Record<string, unknown>; path?: string; scoped?: boolean },
   r: Registries,
   kinds: KindSets | undefined,
 ): void {
   const { uses, options } = call;
+  if (uses === "wait.resolve" && call.scoped !== true) {
+    rep.add("wait.resolve is only available from an attempt-bound trigger");
+    return;
+  }
   if (uses === "wait" || uses === "approval") {
     rep.add(`action "${uses}" is unavailable from then`);
     return;
@@ -96,6 +115,17 @@ function checkCall(
     rep.add(kinds.explain("action", uses));
     return;
   }
+  const problems = kinds === undefined ? optionProblems(CORE_OPTIONS[uses], options, true) : kinds.actionOptions(uses, options, true);
+  for (const problem of problems) rep.add(`${call.path ?? "then.with"} ${problem}`);
+  checkCallRefs(rep, call, r, kinds);
+}
+
+function checkCallRefs(
+  rep: Report,
+  { uses, options }: { uses: string; options: Record<string, unknown> },
+  r: Registries,
+  kinds: KindSets | undefined,
+): void {
   if (uses === "pipeline.start") {
     const pipeline = textField(options, "pipeline");
     if (pipeline !== undefined) checkPipelineRef(rep, pipeline, r);
@@ -133,26 +163,29 @@ export function validateCron(c: CronJob, r: Registries, kinds?: KindSets): strin
   return rep.problems;
 }
 
-function checkThen(rep: Report, a: WebhookThen, r: Registries, kinds: KindSets | undefined): void {
-  checkCall(rep, { uses: a.uses, options: a.with }, r, kinds);
-}
-
 export function validateWebhook(w: Webhook, r: Registries, kinds?: KindSets): string[] {
   const rep = new Report(`webhook ${w.id}`, []);
-  const needsSecret = (w.verify !== undefined && "kind" in w.verify) || (w.signature !== undefined && w.signature !== "none");
-  if (needsSecret && (w.secret ?? "") === "") rep.add("signature needs secret ($" + "{KEY} or an env var name)");
-  if (w.verify !== undefined && w.signature !== undefined) rep.add("use either signature or verify, not both");
+  const needsSecret = (w.verify !== undefined && "kind" in w.verify) || w.signature !== undefined;
+  if (needsSecret && (w.secret ?? "") === "") rep.add("verify needs a secret (the name of an environment variable)");
   if (w.deliverOnly && (w.prompt ?? "") === "") rep.add("deliverOnly needs a prompt template");
   if (w.deliverOnly && w.deliver.length === 0) rep.add("deliverOnly needs deliver targets");
   if (kinds !== undefined) {
-    if (w.parser !== undefined && !kinds.providers.has(w.parser)) rep.add(kinds.explain("webhook provider", w.parser));
+    if (w.parser !== undefined && !isScriptRef(w.parser) && !kinds.providers.has(w.parser)) {
+      rep.add(kinds.explain("webhook provider", w.parser));
+    }
     if (w.verify !== undefined && "provider" in w.verify && !kinds.providers.has(w.verify.provider)) {
       rep.add(kinds.explain("webhook provider", w.verify.provider));
     }
   }
   checkDeliver(rep, w.deliver, r);
-  for (const a of w.then) checkThen(rep, a, r, kinds);
+  w.then.forEach((a, index) => checkCall(rep, { uses: a.uses, options: a.with, path: `then.${index}.with` }, r, kinds));
   return rep.problems;
+}
+
+const SCRIPT_REF = /\/|\.(?:sh|bash|py|ts|js|mjs|cjs|rb|pl)$/;
+
+export function isScriptRef(parser: string): boolean {
+  return SCRIPT_REF.test(parser);
 }
 
 function checkAgents(r: Registries, problems: string[]): void {
@@ -195,13 +228,25 @@ export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
   }
   for (const e of r.cron.values()) if (e.enabled) problems.push(...validateCron(e.value, r, kinds));
   for (const e of r.webhooks.values()) if (e.enabled) problems.push(...validateWebhook(e.value, r, kinds));
+  checkThenRegistries(r, kinds, problems);
   return problems;
 }
 
+function checkThenRegistries(r: Registries, kinds: KindSets | undefined, problems: string[]): void {
+  for (const kind of ["triggers", "watchers"] as const) {
+    for (const entry of r[kind].values()) {
+      if (!entry.enabled || entry.value.then === undefined) continue;
+      const rep = new Report(`${kind.slice(0, -1)} ${entry.id}`, problems);
+      checkCall(rep, { uses: entry.value.then.uses, options: entry.value.then.with }, r, kinds);
+    }
+  }
+}
+
 export function loadRegistries(layers: Layer[], overrides: Record<string, AgentOverride> = {}, kinds?: KindSets): Registries {
-  const { registries, problems } = loadRegistriesUnchecked(layers);
+  const { registries, problems, diagnostics } = loadRegistriesUnchecked(layers);
   const merged = { ...registries, agents: applyAgentOverrides(registries.agents, overrides) };
-  const all = [...problems, ...validateRegistries(merged, kinds)];
-  if (all.length > 0) throw new RegistryError(all);
+  const semantic = validateRegistries(merged, kinds);
+  const all = [...problems, ...semantic];
+  if (all.length > 0) throw new RegistryError(all, [...diagnostics, ...locateProblems(semantic, merged)]);
   return merged;
 }

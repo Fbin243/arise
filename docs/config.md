@@ -1,0 +1,229 @@
+# Configuration
+
+YAML is configuration: declarations and wiring. Values computed from data belong in a script (or in a TypeScript built-in / pack). Expressions are allowed only on `if`, `when` and `until`. Templates are dotted-path lookups with `|` fallbacks.
+
+`arise config validate [path]` and `POST /api/registry/validate` report the same positional errors (`file:line:col: path message`). `bun run config:schema` writes JSON Schema for editors; `arise init` adds `# yaml-language-server: $schema=…` modelines and copies those schemas next to the config tree. Pack scaffolding (`arise pack init`) is Phase 11.
+
+## Boundary
+
+| YAML may                                                                                                 | YAML may not (use a script)                                  |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `id`, `description`, `enabled`, `labels`                                                                 | Loops, variables, assignment                                 |
+| References to other ids: `agent`, `pipeline`, `uses`, `runtime`, `channel`                               | String concat, slicing, regex extract, arithmetic            |
+| JSON Schema subsets for `params` / `with` / `outputs`                                                    | Payload transforms, complex dedupe keys                      |
+| Durations and limits: `every`, `schedule`, `timeout`, `rateLimit`, `debounce`, `concurrency`, `maxLoops` | Keeping state, comparing with the last run, change detection |
+| Script paths: `run:`, `parser:`, `filter:`                                                               | HTTP, pagination, OAuth                                      |
+| Env and secret **names** (never values)                                                                  | Value-producing expressions (ternary, functions)             |
+| Templates: `{{ event.customer }}`, `{{ steps.plan.outputs.text }}`, `{{ a \| b }}`                       | Inline code (`run: \|` blocks, shebangs)                     |
+| `match:` equality on fields                                                                              |                                                              |
+| One boolean expression on `if` / `when` / `until` (field reads only)                                     |                                                              |
+| Standard signatures: `verify: { hmac-sha256: … }`                                                        | Custom signatures (parser script or pack parser)             |
+
+## Conventions
+
+- The directory is the kind; the file name is the id. Files have no `kind:` / `apiVersion:` header. `id` is optional; if present it must match the file name.
+- Format version is declared once: `configVersion: 2` in `config.yaml`, or `arise: 2` in `arise-pack.yaml`.
+- Keys are camelCase. Script paths are relative to the `.arise/` root, `~/.arise/`, or a pack root.
+- Every object is strict: unknown keys are rejected so logic cannot sneak in through ad-hoc fields.
+- Expression fields: `if`, `when`, `until`. Template fields: values inside `with:`, `prompt`, `facts`, `labels` and `message` (plus `dedupeKey`, coalesce `key`, loop `checkpoint` / `exhausted`).
+- `run`, `parser`, `filter` and `send` are paths to files, never multi-line strings or shebangs.
+
+## Concepts
+
+Six extension points exist: Watcher, Webhook, Action, Runtime, Guardrail, Channel. Agents, pipelines, triggers, cron, event schemas, MCP and skills are configuration, not a seventh extension point.
+
+**Agent** (`agents/reviewer.yaml`, prompt in `agents/reviewer.md`):
+
+```yaml
+description: Review code changes
+runtime: opencode
+model: anthropic/claude-sonnet-5-5
+fallbackModels: [openai/gpt-5]
+permissions: { workspace: read }
+skills: [code-review]
+mcps: [github]
+runtimeOptions:
+  opencode: { tools: { bash: false } }
+```
+
+**Pipeline** (`pipelines/release.yaml`):
+
+```yaml
+description: Ship a new version
+limits: { maxLoops: 3, maxMinutes: 120, maxCostUsd: 5 }
+steps:
+  - id: plan
+    uses: agent
+    with: { agent: planner, prompt: "{{ quest.prompt }}" }
+  - id: build
+    needs: [plan]
+    uses: script
+    with: { run: scripts/build.sh }
+    timeout: 20m
+    retry: { max: 2, backoff: 30s }
+  - id: review
+    needs: [build]
+    uses: agent
+    with: { agent: reviewer }
+    on: { revise: { goto: plan } }
+  - id: approve
+    needs: [review]
+    when: "labels.env == 'prod'"
+    uses: approval
+    with: { channel: slack, message: "Approve {{ quest.title }}?" }
+```
+
+**File-declared action** (`actions/acme.seo-score.yaml`):
+
+```yaml
+description: Score SEO for a URL
+run: scripts/seo-score.py
+with:
+  type: object
+  required: [url]
+  properties: { url: { type: string } }
+outputs:
+  type: object
+  properties: { score: { type: number }, issues: { type: array } }
+timeout: 2m
+parallelSafe: true
+permissions: { network: [pagespeedonline.googleapis.com] }
+```
+
+`with` and `outputs` are JSON Schema, checked with Ajv at load (schema itself) and at run (values).
+
+**Trigger** (`triggers/vip-ticket.yaml`):
+
+```yaml
+when: [zendesk.ticket.created]
+if: "event.priority == 'urgent' && 'vip' in event.tags"
+filter: scripts/skip-duplicates.py
+dedupeKey: "{{ event.id }}"
+debounce: 30s
+rateLimit: 20/min
+concurrency: 2
+then:
+  uses: pipeline.start
+  with: { pipeline: ticket-triage, facts: { ticket: "{{ event.id }}" }, labels: { team: support } }
+```
+
+**Cron** (`cron/daily-digest.yaml`):
+
+```yaml
+schedule: "0 8 * * 1-5"
+timezone: Asia/Ho_Chi_Minh
+catchUp: false
+concurrency: skip
+then:
+  uses: pipeline.start
+  with: { pipeline: digest }
+```
+
+**Webhook** (`webhooks/stripe.yaml`):
+
+```yaml
+verify: { hmac-sha256: { secret: STRIPE_WEBHOOK_SECRET, header: Stripe-Signature } }
+parser: scripts/stripe.py
+coalesce: { key: "{{ event.customer }}", window: 60s }
+rateLimit: 120/min
+then:
+  - when: stripe.payment.failed
+    uses: pipeline.start
+    with: { pipeline: dunning, facts: { customer: "{{ event.customer }}" } }
+```
+
+A parser script reads stdin `{ headers, body }` and returns `{ deliveryId, events: [{ name, key, payload }] }`. A pack may ship a named parser: `parser: github`.
+
+**Watcher** (`watchers/acme.http-status.yaml`):
+
+```yaml
+description: Emit when a URL status code changes
+run: scripts/http-status.py
+params:
+  type: object
+  required: [url]
+  properties: { url: { type: string } }
+every: 1m
+expires: 7d
+emits: [acme.http.status-changed]
+```
+
+The script reads `{ params, state }` and returns `{ events, state }`. Comparison with the previous run lives in the script.
+
+**Channel** (`channels/slack.yaml`):
+
+```yaml
+send: scripts/slack-send.py
+receive: webhooks/slack-actions
+env: [SLACK_BOT_TOKEN]
+defaults: { channel: "#ops" }
+```
+
+**Runtime** (`runtimes/my-agent.yaml`):
+
+```yaml
+protocol: acp
+command: my-agent
+args: [--acp]
+env: [MY_AGENT_KEY]
+```
+
+**Guardrail** (`guardrails/redact-pii.yaml`):
+
+```yaml
+on: [beforeAgent]
+run: scripts/redact.py
+appliesTo: { labels: { team: support } }
+```
+
+The script may return `allow`, `block` (with a reason), `modify` (new input) or `retry`.
+
+**Event schema** (`events/zendesk.ticket.created.yaml`): JSON Schema of the payload plus `key`, a dotted path used as the idempotency field (for example `id`).
+
+**MCP** (`mcps/github.yaml`) and **Skill** (`skills/<id>/SKILL.md`) keep their current shapes.
+
+## Moving logic out of YAML
+
+| Removed from configVersion 2             | Goes where                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent step `verdict` (regex over output) | Typed `outputs` on the agent step; route with `on.revise.when`                                                                              |
+| `with.onlyOnLoop` and `skipped:` strings | `when:` (one boolean expression, often `input.given == true`)                                                                               |
+| Webhook `transform` / `payloadMap`       | `parser:` script; `with:` only looks up paths                                                                                               |
+| Wait `until` / `failOn`                  | Scoped Trigger calling `wait.resolve` with `success` / `fail`                                                                               |
+| Wait `react`                             | Scoped Trigger, an explicit repair step and `on.fail { goto }`; migration reports unsupported when ordering/loop limits cannot be preserved |
+| `{{diff}}`                               | Output of action `repo.diff` (`{{ steps.<id>.outputs.diff }}`)                                                                              |
+
+`arise migrate-config` rewrites what it can and prints positional `unsupported:` lines for the rest. A layer stays on v1 until every file can be rewritten; then it writes `configVersion: 2`.
+
+### Waiting with a scoped Trigger
+
+```yaml
+steps:
+  - id: result
+    uses: wait
+    with:
+      triggers:
+        - when: custom.finished
+          match: { ticket: "{{ facts.ticket }}", ok: true }
+          then: { uses: wait.resolve, with: { outcome: success } }
+        - when: custom.finished
+          match: { ticket: "{{ facts.ticket }}", ok: false }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+      watch: { uses: acme.status, with: { ticket: "{{ facts.ticket }}" }, every: 1m }
+```
+
+Inline declarations reuse the standalone Trigger schema and engine. `watch` is optional and remains quest-scoped. The binding renders once when the step parks; its event cursor and unique waiting-attempt token are persisted atomically with the waiting state. Only events after that cursor can resolve it. If both outcomes occur in the same event batch, failure wins.
+
+`wait.resolve` accepts only `outcome: success|fail`. It is available only inside a Trigger bound to that waiting attempt, never as a pipeline step, cron action or standalone Trigger action. It cannot select a target quest or step. Resolution stores `{ event, payload }` outputs and applies the FSM transactionally; replay and old attempt tokens cannot resolve another wait. Leaving the wait, stopping or looping removes its scoped bindings and Watcher. Restart retains the existing token/cursor rather than rearming a new attempt.
+
+V2 rejects `until`, `failOn` and `react` on wait. The v1 normalizer migrates selectors to scoped Triggers; unsupported reactions or unknown selector fields produce actionable errors instead of dropping behavior. Boolean CEL is not a substitute for the removed event-selector `until`.
+
+## Templates and expressions
+
+Templates parse at load. Only dotted paths and `|` fallbacks are accepted; operators, calls, Jinja/Handlebars blocks and nested `{{` are errors with file and line.
+
+Expressions are a CEL subset. After parse, the AST may only contain field reads, literals, `== != < <= > >=`, `in`, `&& || !`, and `has()`. Other calls, macros (`map`, `filter`, `exists`), arithmetic and string concatenation are rejected. Length and depth are capped.
+
+## Editor schemas
+
+Generated files live in `schemas/<concept>.schema.json`. `bun run check` fails when they are stale (`config:schema --check`) or when a concept schema is not strict, marks a non-allowlisted field as `expr`/`template`, or lets `run`/`parser`/`filter`/`send` be anything other than a path.

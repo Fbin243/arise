@@ -6,6 +6,9 @@ test("interpolates strings, keeps unmatched templates and skips empty fallbacks"
   expect(renderString("{{missing.fact|title}}", { title: "do it" })).toBe("do it");
   expect(renderString("{{gone}}", {})).toBe("{{gone}}");
   expect(renderString("x{{empty|other}}", { empty: "", other: "y" })).toBe("xy");
+  expect(renderString("{{ facts.ticket.key }}", { "facts.ticket": { key: "A" } })).toBe("A");
+  expect(renderDeep("{{ steps.a.outputs.meta.n }}", { "steps.a.outputs.meta": { n: 7 } })).toBe(7);
+  expect(renderDeep("{{ facts.ticket.key }}", { facts: { ticket: { key: "B" } } })).toBe("B");
 });
 
 test("resolves nested options and typed full-value references without re-rendering generated text", () => {

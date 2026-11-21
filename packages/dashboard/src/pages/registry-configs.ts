@@ -1,7 +1,7 @@
 import type { RegistryConfig } from "../components/RegistryPage";
 import { asString, asStrings } from "../json";
 
-const access = ["read-only", "worktree-write"];
+const access = ["read", "write"];
 
 export const botsConfig: RegistryConfig = {
   tab: "bots",
@@ -13,16 +13,16 @@ export const botsConfig: RegistryConfig = {
     { key: "name", label: "display name", kind: "text" },
     { key: "role", label: "role", kind: "text" },
     { key: "model", label: "model", kind: "model", placeholder: "provider/model" },
-    { key: "access", label: "access", kind: "select", options: access },
+    { key: "runtime", label: "runtime", kind: "text", placeholder: "opencode" },
+    { key: "permissions.workspace", label: "workspace", kind: "select", options: access },
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "system", label: "system prompt", kind: "textarea", rows: 10, mono: true },
     { key: "skills", label: "default skills", kind: "refs", refKind: "skills" },
-    { key: "tools", label: "default tools", kind: "refs", refKind: "tools" },
     { key: "mcps", label: "default mcps", kind: "refs", refKind: "mcps" },
   ],
   template: {
-    value: { role: "", model: "", access: "read-only", description: "", system: "" },
-    raw: "role: helper\nmodel: provider/model\naccess: read-only\ndescription: What this bot does\nskills: []\ntools: []\nmcps: []\n",
+    value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read" }, description: "", system: "" },
+    raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read }\ndescription: What this agent does\nskills: []\nmcps: []\n",
   },
 };
 
@@ -86,7 +86,7 @@ export const cronConfig: RegistryConfig = {
   kind: "cron",
   title: "Cron jobs",
   noun: "job",
-  describe: (e) => `${asString(e.value.schedule) || "manual"} · ${asString((e.value.action as { kind?: unknown } | undefined)?.kind)}`,
+  describe: (e) => `${asString(e.value.schedule) || "manual"} · ${asString((e.value.then as { uses?: unknown } | undefined)?.uses)}`,
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     {
@@ -94,47 +94,34 @@ export const cronConfig: RegistryConfig = {
       label: "schedule",
       kind: "text",
       mono: true,
-      placeholder: "every 30m | daily at 09:00 | weekdays at 09:00 | in 30m | 0 9 * * 1-5 | 2026-01-01T09:00:00Z",
+      placeholder: "0 8 * * 1-5",
       wide: true,
     },
-    { key: "timezone", label: "timezone", kind: "text", placeholder: "Europe/Berlin" },
+    { key: "timezone", label: "timezone", kind: "text", placeholder: "Asia/Ho_Chi_Minh" },
     { key: "concurrency", label: "overlap", kind: "select", options: ["skip", "parallel"] },
     { key: "catchUp", label: "catch up missed run", kind: "bool" },
-    { key: "deliver", label: "deliver to", kind: "list", hint: "local, telegram or a notifier id" },
-    {
-      key: "action",
-      label: "action",
-      kind: "json",
-      rows: 10,
-      hint: "kind: script { run, args, env, timeoutSec } | agent { bot, prompt, model, skills } | pipeline { pipeline, repo, prompt }",
-    },
-    {
-      key: "params",
-      label: "watch parameters",
-      kind: "json",
-      rows: 5,
-      hint: "Script jobs only: [{ name, description, required, default }]. With params, ttlMin or instances the job runs as watch instances, started with arise watch add; schedule is then only 'every <duration>'",
-    },
-    { key: "ttlMin", label: "watch ttl (minutes)", kind: "number", hint: "Default expiry of an on-demand watch (120)" },
+    { key: "deliver", label: "deliver to", kind: "list", hint: "local or a channel id" },
+    { key: "then", label: "then", kind: "json", rows: 10, hint: "{ uses, with }" },
+    { key: "expires", label: "expires", kind: "text", placeholder: "7d" },
     {
       key: "instances",
       label: "always-on instances",
       kind: "json",
       rows: 4,
-      hint: "[{ params: {...}, every }]; empty means on demand only",
+      hint: "[{ params: {...}, every }]",
     },
   ],
   template: {
     value: {
       description: "",
-      schedule: "every 1h",
+      schedule: "0 * * * *",
       enabled: true,
       concurrency: "skip",
       catchUp: false,
       deliver: ["local"],
-      action: { kind: "script", run: "my-check.sh", args: [], env: {}, timeoutSec: 60 },
+      ["then"]: { uses: "pipeline.start", with: { pipeline: "digest" } },
     },
-    raw: "description: My job\nschedule: every 1h\nenabled: true\nconcurrency: skip\ncatchUp: false\ndeliver: [local]\naction:\n  kind: script\n  run: my-check.sh\n  args: []\n  env: {}\n  timeoutSec: 60\n",
+    raw: 'description: My job\nschedule: "0 * * * *"\nenabled: true\nconcurrency: skip\ncatchUp: false\ndeliver: [local]\nthen:\n  uses: pipeline.start\n  with: { pipeline: digest }\n',
   },
 };
 
@@ -143,36 +130,23 @@ export const webhooksConfig: RegistryConfig = {
   kind: "webhooks",
   title: "Webhooks",
   noun: "webhook",
-  describe: (e) => `/hooks/${e.id} · ${asString(e.value.signature) || "unsigned"}`,
+  describe: (e) => `/hooks/${e.id}`,
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
-    {
-      key: "secret",
-      label: "secret",
-      kind: "text",
-      mono: true,
-      placeholder: `\${MY_HOOK_SECRET}`,
-      hint: "A key from the Keys page or an env var name",
-    },
-    { key: "signature", label: "signature", kind: "select", options: ["none", "github", "gitlab", "generic"] },
-    { key: "signatureHeader", label: "signature header (generic)", kind: "text", mono: true, placeholder: "x-signature" },
-    { key: "signaturePrefix", label: "signature prefix (generic)", kind: "text", mono: true, placeholder: "sha256=" },
-    { key: "events", label: "event filter", kind: "list", hint: "Event header or object_kind values" },
+    { key: "verify", label: "verify", kind: "json", rows: 4, hint: "{ hmac-sha256: { secret, header } } or { provider, secret }" },
+    { key: "parser", label: "parser script or pack parser", kind: "text", mono: true, placeholder: "scripts/parse.py" },
     { key: "deliveryHeader", label: "delivery id header", kind: "text", mono: true },
-    { key: "filter", label: "filter (dot paths)", kind: "json", rows: 3 },
-    { key: "transform", label: "transform script", kind: "text", mono: true, placeholder: "my-transform.sh" },
-    { key: "prompt", label: "prompt template", kind: "textarea", rows: 4, mono: true, hint: "{dot.path} placeholders" },
-    { key: "actions", label: "actions", kind: "json", rows: 10, hint: "emit | pipeline | cron | agent" },
-    { key: "deliver", label: "deliver to", kind: "list", hint: "local, telegram or a notifier id" },
+    { key: "match", label: "match (equality)", kind: "json", rows: 3 },
+    { key: "prompt", label: "prompt template", kind: "textarea", rows: 4, mono: true, hint: "{{ event.field }} lookups" },
+    { key: "then", label: "then", kind: "json", rows: 10, hint: "[{ when, uses, with }]" },
+    { key: "deliver", label: "deliver to", kind: "list", hint: "local or a channel id" },
     { key: "deliverOnly", label: "deliver only (no agent)", kind: "bool" },
-    { key: "coalesce", label: "coalesce", kind: "json", rows: 3, hint: "{ key, windowSec, maxWaitSec }" },
-    { key: "rateLimitPerMin", label: "rate limit per minute", kind: "number" },
-    { key: "parser", label: "parser (built-in provider)", kind: "text", mono: true },
-    { key: "verify", label: "verify (legacy)", kind: "json", rows: 3 },
+    { key: "coalesce", label: "coalesce", kind: "json", rows: 3, hint: "{ key: '{{ event.id }}', window: 60s }" },
+    { key: "rateLimit", label: "rate limit", kind: "text", placeholder: "120/min" },
   ],
   template: {
-    value: { description: "", secret: "", signature: "none", filter: {}, actions: [] },
-    raw: `description: My webhook\nsecret: '\${MY_HOOK_SECRET}'\nsignature: generic\nsignatureHeader: x-signature\nsignaturePrefix: 'sha256='\nprompt: 'Event {name}'\nactions:\n  - emit: custom.received\n    payloadMap: { id: payload.id }\n`,
+    value: { description: "", ["then"]: [] },
+    raw: "description: My webhook\nverify: { hmac-sha256: { secret: MY_HOOK_SECRET, header: x-signature } }\nparser: scripts/parse.py\nthen:\n  - uses: event.emit\n    with: { event: custom.received, payload: { id: '{{ event.id }}' } }\n",
   },
 };
 
@@ -181,23 +155,20 @@ export const notifiersConfig: RegistryConfig = {
   kind: "notifiers",
   title: "Notifiers",
   noun: "notifier",
-  describe: (e) => `${asString(e.value.run)} ${asStrings(e.value.args).join(" ")}`.trim(),
+  describe: (e) => `${asString(e.value.run) || asString(e.value.send)} ${asStrings(e.value.args).join(" ")}`.trim(),
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
-    { key: "run", label: "script", kind: "text", mono: true, placeholder: "my-notify.py" },
+    { key: "send", label: "send script", kind: "text", mono: true, placeholder: "scripts/notify.py" },
+    { key: "receive", label: "receive webhook id", kind: "text" },
     { key: "args", label: "args", kind: "list" },
-    { key: "env", label: "env", kind: "map", hint: `VAR=value, values may use \${KEY}` },
-    { key: "timeoutSec", label: "timeout (s)", kind: "number" },
-    {
-      key: "events",
-      label: "only these events",
-      kind: "list",
-      hint: "needs_human, cleared, failed, info, question, review; empty means all",
-    },
+    { key: "env", label: "env names", kind: "list", hint: "environment variable names, never values" },
+    { key: "timeout", label: "timeout", kind: "text", placeholder: "30s" },
+    { key: "defaults", label: "defaults", kind: "json", rows: 3 },
+    { key: "events", label: "only these events", kind: "list" },
   ],
   template: {
-    value: { description: "", run: "my-notify.py", args: [], env: {}, timeoutSec: 30, events: [] },
-    raw: `description: Send events to my chat tool\nrun: my-notify.py\nargs: []\nenv:\n  WEBHOOK_URL: '\${MY_WEBHOOK_URL}'\ntimeoutSec: 30\nevents: [needs_human, failed, cleared]\n`,
+    value: { description: "", send: "scripts/notify.py", args: [], env: ["MY_WEBHOOK_URL"], timeout: "30s", events: [] },
+    raw: "description: Send events to my chat tool\nsend: scripts/notify.py\nargs: []\nenv: [MY_WEBHOOK_URL]\ntimeout: 30s\nevents: [needs_human, failed, cleared]\n",
   },
 };
 
@@ -210,6 +181,6 @@ export const pipelinesConfig: RegistryConfig = {
   fields: null,
   template: {
     value: {},
-    raw: "description: My pipeline\nsteps:\n  - id: work\n    kind: agent\n    bot: helper\n    prompt: '{{prompt}}'\n",
+    raw: "description: My pipeline\nsteps:\n  - id: work\n    uses: agent\n    with: { agent: helper, prompt: '{{ quest.prompt }}' }\n",
   },
 };

@@ -1,10 +1,14 @@
+import { isAbsolute, resolve } from "node:path";
 import type { Context, Hono } from "hono";
 import { REGISTRY_KINDS, type RegistryKind } from "@arise/core";
 import { readJsonRecord } from "./read-json.js";
 import type { Engine } from "./engine.js";
+import { initConfig } from "./init-config.js";
+import { migrateConfig } from "./migrate-config.js";
 import { deleteEntry, getEntry, HttpError, listEntries, repoOf, saveEntry, setEnabled, targetOf } from "./registry-store.js";
 import { testEntry } from "./registry-test.js";
-import { migrateConfig } from "./migrate-config.js";
+import { validateRequest } from "./registry-validate.js";
+import { schemaDocuments } from "./schema-files.js";
 
 export interface RegistryRouteDeps {
   engine: Engine;
@@ -65,7 +69,18 @@ function mountKind(api: Hono, d: RegistryRouteDeps, kind: RegistryKind, route: s
   );
 }
 
-export function mountRegistries(api: Hono, d: RegistryRouteDeps): void {
+function optionalString(body: Record<string, unknown>, key: string): string | undefined {
+  const value = bodyString(body, key);
+  return value === "" ? undefined : value;
+}
+
+function initDir(engine: Engine, path: string | undefined, scope: string | undefined, repo: string | undefined): string {
+  if (path === undefined) return targetOf(engine, scope, repo).dir;
+  if (isAbsolute(path)) return path;
+  return resolve(engine.home ?? process.cwd(), path);
+}
+
+function mountConfigTools(api: Hono, d: RegistryRouteDeps): void {
   api.post("/migrate-config", async (c) => {
     const body = await jsonBody(c);
     const target = targetOf(d.engine, bodyString(body, "scope"), bodyString(body, "repo"));
@@ -76,6 +91,37 @@ export function mountRegistries(api: Hono, d: RegistryRouteDeps): void {
     }
     return c.json(result);
   });
+  api.post("/registry/validate", async (c) => {
+    const body = await jsonBody(c);
+    const path = optionalString(body, "path");
+    const scope = optionalString(body, "scope");
+    const repo = optionalString(body, "repo");
+    return c.json(
+      validateRequest(d.engine, {
+        ...(path === undefined ? {} : { path }),
+        ...(scope === undefined ? {} : { scope }),
+        ...(repo === undefined ? {} : { repo }),
+      }),
+    );
+  });
+  api.get("/registry/schemas", (c) => c.json(schemaDocuments(d.engine)));
+  api.get("/registry/schemas/:concept", (c) => {
+    const schema = schemaDocuments(d.engine)[c.req.param("concept")];
+    if (schema === undefined) throw new HttpError(404, `unknown schema ${c.req.param("concept")}`);
+    return c.json(schema);
+  });
+  api.post("/registry/init", async (c) => {
+    const body = await jsonBody(c);
+    const path = optionalString(body, "path");
+    const dir = initDir(d.engine, path, optionalString(body, "scope"), optionalString(body, "repo"));
+    const result = initConfig(d.engine, dir);
+    d.onChange?.();
+    return c.json(result);
+  });
+}
+
+export function mountRegistries(api: Hono, d: RegistryRouteDeps): void {
+  mountConfigTools(api, d);
   mountPipelineRun(api, d);
   for (const kind of REGISTRY_KINDS) {
     if (kind !== "watchers") mountKind(api, d, kind);

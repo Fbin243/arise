@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PipelineSchema } from "../registry/schemas.js";
+import { PipelineSchema } from "../registry/schemas/pipeline.js";
 import { ancestorsOf, dependentsOf } from "./graph.js";
 
 const def = PipelineSchema.parse({

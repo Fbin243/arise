@@ -47,6 +47,10 @@ export class TriggerEngine {
     const queued: string[] = [];
     for (const row of this.store.triggers.byEvent(event.name)) {
       if (!triggerIfMatches(row.ifExpr, event)) continue;
+      if (row.waitToken != null) {
+        const binding = this.store.waits.get(row.waitToken);
+        if (binding === undefined || this.store.events.position(event.id) <= binding.cursor) continue;
+      }
       if (!triggerRateOk(this.store, row, now)) continue;
       const id = this.queue(row, event, now);
       if (id !== undefined) queued.push(id);

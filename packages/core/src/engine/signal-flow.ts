@@ -1,6 +1,6 @@
 import type { SignalResult } from "@arise/sdk/plugin";
 import type { ContinuePlan } from "../recovery/continue.js";
-import type { PipelineDef, Step } from "../registry/schemas.js";
+import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
 import { type Inputs, type Settling, decide } from "./settle.js";
 

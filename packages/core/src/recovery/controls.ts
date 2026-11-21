@@ -1,7 +1,7 @@
 import type { Lifecycle } from "../lifecycle.js";
 import { dependentsOf } from "../engine/graph.js";
 import type { QuestExecutor } from "../quest-executor.js";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 import type { Store } from "../store/index.js";
 import type { ContinueOpts } from "./continue.js";
 import { type PauseInfo, parsePause } from "./policy.js";

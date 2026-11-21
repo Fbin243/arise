@@ -8,10 +8,15 @@ import {
   type Layer,
   type Registries,
   type RegistryKind,
-  SCHEMAS,
+  Unsupported,
   applyAgentOverrides,
+  checkEntry,
+  formatProblem,
+  layerVersion,
   loadRegistriesUnchecked,
   normalizeEntry,
+  parseSource,
+  problemAt,
   parseFrontmatter,
   standardLayers,
   validateRegistries,
@@ -107,7 +112,7 @@ export interface Snapshot {
 export function snapshot(engine: Engine, repo: RepoRuntime | undefined): Snapshot {
   const { registries, problems } = loadRegistriesUnchecked(layersFor(engine, repo));
   const merged = { ...registries, agents: applyAgentOverrides(registries.agents, repo?.config.agents ?? {}) };
-  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet).sets();
+  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet, layersFor(engine, repo)).sets();
   return { registries: merged, problems: [...problems, ...validateRegistries(merged, kinds)], warnings: warnRegistries(merged) };
 }
 
@@ -163,7 +168,7 @@ export function getEntry(engine: Engine, kind: RegistryKind, id: string, repo: R
   for (const f of [e.path, ...(kind === "agents" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
     if (f !== "config.yaml" && existsSync(f)) files[f] = readFileSync(f, "utf8");
   }
-  return { ...view(kind, e, snap.problems, snap.warnings), files };
+  return { ...view(kind, e, snap.problems, snap.warnings), files, doc: rawDocOf(kind, e.path, "") ?? null };
 }
 
 export function entryPaths(kind: RegistryKind, dir: string, id: string): string[] {
@@ -177,17 +182,24 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+interface SaveBody {
+  value?: unknown;
+  raw?: unknown;
+  system?: unknown;
+}
+
 export function inputValue(kind: RegistryKind, body: Record<string, unknown>): Record<string, unknown> {
-  if (isRecord(body.value)) return { ...body.value };
-  if (typeof body.raw !== "string") throw new HttpError(400, "body needs value (object) or raw (string)");
+  const input = body as SaveBody;
+  if (isRecord(input.value)) return { ...input.value };
+  if (typeof input.raw !== "string") throw new HttpError(400, "body needs value (object) or raw (string)");
   if (kind === "skills") {
-    const { meta, body: text } = parseFrontmatter(body.raw);
+    const { meta, body: text } = parseFrontmatter(input.raw);
     return { ...meta, body: text };
   }
-  const doc: unknown = parse(body.raw);
+  const doc: unknown = parse(input.raw);
   if (doc !== null && doc !== undefined && !isRecord(doc)) throw new HttpError(400, "raw must be a YAML mapping");
   const out = isRecord(doc) ? { ...doc } : {};
-  if (kind === "agents" && typeof body.system === "string") out.system = body.system;
+  if (kind === "agents" && typeof input.system === "string") out.system = input.system;
   return out;
 }
 
@@ -250,33 +262,66 @@ function commit(engine: Engine, t: Target, files: Map<string, string | null>): s
   return engine.reloadAll();
 }
 
+interface Prepared {
+  value: Record<string, unknown>;
+  problems: string[];
+}
+
+function prepare(kind: RegistryKind, id: string, body: Record<string, unknown>, t: Target): Prepared {
+  const file = entryPaths(kind, t.dir, id)[0] ?? `${kind}/${id}.yaml`;
+  const input: Record<string, unknown> = { ...inputValue(kind, body), id };
+  const text = typeof body.raw === "string" ? body.raw : stringify(input);
+  const { source, problems: syntax } = parseSource(file, text);
+  if (syntax.length > 0) return { value: input, problems: syntax.map(formatProblem) };
+  const strict = layerVersion({ dir: t.dir, source: t.scope }) === 2;
+  let value: Record<string, unknown> = input;
+  if (!strict) {
+    try {
+      value = normalizeEntry(kind, input).raw;
+    } catch (error) {
+      if (error instanceof Unsupported) return { value: input, problems: [formatProblem(problemAt(source, error.path, error.message))] };
+      throw error;
+    }
+  }
+  const checked = checkEntry(kind, value, id, { source, mode: strict ? "strict" : "legacy" });
+  return { value, problems: checked.ok ? [] : checked.problems.map(formatProblem) };
+}
+
 export function saveEntry(engine: Engine, kind: RegistryKind, id: string, body: Record<string, unknown>, t: Target): SaveResult {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) throw new HttpError(400, `bad id ${id}`);
-  let value: Record<string, unknown>;
+  let prepared: Prepared;
   try {
-    value = normalizeEntry(kind, { ...inputValue(kind, body), id }).raw;
+    prepared = prepare(kind, id, body, t);
   } catch (error) {
     throw new HttpError(422, error instanceof Error ? error.message : String(error));
   }
-  const parsed = SCHEMAS[kind].safeParse(value);
-  if (!parsed.success) {
-    throw new HttpError(
-      422,
-      "schema validation failed",
-      parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"} ${i.message}`),
-    );
-  }
-  const files = serialize(kind, t.dir, id, value);
+  if (prepared.problems.length > 0) throw new HttpError(422, "schema validation failed", prepared.problems);
+  const files = serialize(kind, t.dir, id, prepared.value);
   const reloadProblems = commit(engine, t, files);
   return { id, scope: t.scope, paths: [...files].filter(([, c]) => c !== null).map(([p]) => p), reloadProblems };
+}
+
+function rawDocOf(kind: RegistryKind, path: string, dir: string): Record<string, unknown> | undefined {
+  if (!path.startsWith(dir) || !existsSync(path)) return undefined;
+  if (kind === "skills") {
+    const { meta, body } = parseFrontmatter(readFileSync(path, "utf8"));
+    return { ...meta, body };
+  }
+  const doc: unknown = parse(readFileSync(path, "utf8"));
+  const record = isRecord(doc) ? { ...doc } : {};
+  const md = path.replace(/\.ya?ml$/, ".md");
+  if (kind === "agents" && existsSync(md)) record.system = readFileSync(md, "utf8").trim();
+  return record;
 }
 
 export function setEnabled(engine: Engine, kind: RegistryKind, id: string, enabled: boolean, t: Target): SaveResult {
   const snap = snapshot(engine, t.repo);
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${LABELS[kind]} ${id}`);
-  const value = isRecord(e.value) ? { ...e.value, enabled } : { enabled };
-  return saveEntry(engine, kind, id, { value }, t);
+  const own = rawDocOf(kind, e.path, t.dir) ?? {};
+  const files = serialize(kind, t.dir, id, { ...own, enabled });
+  const reloadProblems = commit(engine, t, files);
+  return { id, scope: t.scope, paths: [...files].filter(([, c]) => c !== null).map(([p]) => p), reloadProblems };
 }
 
 export function deleteEntry(engine: Engine, kind: RegistryKind, id: string, t: Target): { deleted: string[]; reloadProblems: string[] } {

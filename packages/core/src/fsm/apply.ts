@@ -76,6 +76,7 @@ export class StepMachine {
     const deferred: DeferredEffect[] = [];
     this.store.withTx(() => {
       this.store.stepState.setState(questId, stepId, result.state);
+      if (result.state !== "waiting" && from === "waiting") this.clearWait(questId, stepId);
       this.store.transitions.add({ questId, stepId, from, to: result.state, event: eventLabel(event), at: ctx.now });
       for (const effect of result.effects) {
         if (isDeferred(effect)) deferred.push(effect);
@@ -123,6 +124,14 @@ export class StepMachine {
       case "route":
         return;
     }
+  }
+
+  private clearWait(questId: string, stepId: string): void {
+    this.store.waits.dropStep(questId, stepId);
+    const watch = this.store.watches.byKey(`quest:${questId}:${stepId}`);
+    if (watch === undefined) return;
+    this.store.watches.setStatus(watch.id, "stopped", "step left waiting", Date.now());
+    this.store.jobs.removeByDedupe(`watch:${watch.id}`);
   }
 
   restart(questId: string, stepIds: string[]): void {

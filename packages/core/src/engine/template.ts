@@ -12,11 +12,20 @@ export function stringify(v: unknown): string {
 
 function first(expr: string, vars: Record<string, unknown>): unknown {
   for (const name of expr.split("|")) {
-    const value = vars[name.trim()];
+    const value = lookup(name.trim(), vars);
     if (value === undefined || value === null || value === "") continue;
     return value;
   }
   return ABSENT;
+}
+
+function lookup(path: string, vars: Record<string, unknown>): unknown {
+  if (Object.hasOwn(vars, path)) return vars[path];
+  for (let end = path.lastIndexOf("."); end > 0; end = path.lastIndexOf(".", end - 1)) {
+    const prefix = path.slice(0, end);
+    if (Object.hasOwn(vars, prefix)) return getPath(vars[prefix], path.slice(end + 1));
+  }
+  return getPath(vars, path);
 }
 
 export function renderString(tpl: string, vars: Record<string, unknown>): string {

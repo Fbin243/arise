@@ -110,6 +110,7 @@ const CASES: Case[] = [
   },
   { name: "interrupted by a restart", from: "running", event: { type: "interrupted" }, to: "running", effects: ["counter"] },
   { name: "cancelled", from: "running", event: { type: "cancel", reason: "stopped" }, to: "cancelled", effects: ["project"] },
+  { name: "cancel waiting", from: "waiting", event: { type: "cancel", reason: "stopped" }, to: "cancelled", effects: ["project"] },
   { name: "retry timer", from: "retry_wait", event: { type: "timer" }, to: "ready", effects: ["project"] },
   { name: "event matched", from: "waiting", event: { type: "matched" }, to: "ready", effects: ["project"] },
   { name: "resume after a pause", from: "paused", event: { type: "resume" }, to: "ready", effects: ["project"] },

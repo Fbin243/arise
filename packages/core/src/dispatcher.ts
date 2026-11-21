@@ -167,6 +167,10 @@ export class Dispatcher {
     return new Promise((r) => this.idleWaiters.push(r));
   }
 
+  busy(questId: string): boolean {
+    return this.running.has(questId);
+  }
+
   private mine(q: QuestRow): boolean {
     return this.limits.repoId === undefined || q.repo_id === this.limits.repoId;
   }

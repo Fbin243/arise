@@ -79,6 +79,10 @@ export class EventsRepo {
     return row?.n ?? 0;
   }
 
+  position(id: string): number {
+    return this.db.get(this.db.qb.selectFrom("events").select(sql<number>`rowid`.as("n")).where("id", "=", id))?.n ?? 0;
+  }
+
   after(name: string, cursor: number): StoredEvent[] {
     const rows = this.db.all(
       this.db.qb

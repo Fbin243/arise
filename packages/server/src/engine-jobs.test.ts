@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CronSchema, EventBus, Store, WatcherFileSchema, WebhookSchema } from "@arise/core";
+import { CronSchema, EventBus, Store, WatcherFileSchema, WebhookSchema, lowerCron, lowerWatcher, lowerWebhook } from "@arise/core";
 import {
   armScheduled,
   bindEngineJobs,
@@ -68,18 +68,22 @@ test("createJobs wires worker, outbox and trigger compilation", () => {
   const bus = new EventBus(store);
   const jobs = createJobs(store, bus);
   expect(jobs.worker.enqueue({ kind: "quest.run", payload: {} })).toBeDefined();
-  const hook = WebhookSchema.parse({
-    id: "h",
-    events: ["custom.a"],
-    then: [{ uses: "event.emit", with: { event: "custom.b" } }],
-  });
-  const cron = CronSchema.parse({ id: "c", then: { uses: "pipeline.start", with: { pipeline: "p" } } });
-  const watcher = WatcherFileSchema.parse({
-    id: "w",
-    run: "w.py",
-    emits: ["custom.a"],
-    then: { uses: "event.emit", with: { event: "custom.b" } },
-  });
+  const hook = lowerWebhook(
+    WebhookSchema.parse({
+      events: ["custom.a"],
+      then: [{ uses: "event.emit", with: { event: "custom.b" } }],
+    }),
+    "h",
+  );
+  const cron = lowerCron(CronSchema.parse({ then: { uses: "pipeline.start", with: { pipeline: "p" } } }), "c");
+  const watcher = lowerWatcher(
+    WatcherFileSchema.parse({
+      run: "w.py",
+      emits: ["custom.a"],
+      then: { uses: "event.emit", with: { event: "custom.b" } },
+    }),
+    "w",
+  );
   expect(
     compiledTriggers([hook], [cron], [watcher])
       .map((r) => r.id)
@@ -108,7 +112,7 @@ test("reloadTriggers writes compiled rows and the job loop only pumps the worker
   const store = new Store();
   const bus = new EventBus(store);
   const engine = host(store, bus);
-  const cron = CronSchema.parse({ id: "c", then: { uses: "pipeline.start", with: { pipeline: "p" } } });
+  const cron = lowerCron(CronSchema.parse({ then: { uses: "pipeline.start", with: { pipeline: "p" } } }), "c");
   reloadTriggers(store, {
     webhooks: new Map(),
     cron: new Map([["c", { value: cron }]]),

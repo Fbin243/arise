@@ -24,12 +24,13 @@ import {
   resolveRun,
   scriptDirs,
   validateWebhook,
+  isScriptRef,
 } from "@arise/core";
 import { existsSync } from "node:fs";
 import type { Engine, RepoRuntime } from "./engine.js";
 import { runNotifier } from "./notifier-scripts.js";
 import { probeMcp } from "./mcp-probe.js";
-import { HttpError, entriesOf, snapshot, problemsFor } from "./registry-store.js";
+import { HttpError, entriesOf, snapshot, problemsFor, layersFor } from "./registry-store.js";
 import { runTool } from "./tool-run.js";
 import { type WatchDef, watchDef } from "./watch-defs.js";
 
@@ -128,9 +129,8 @@ function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
     return call.uses === "script" && typeof run === "string" ? run : undefined;
   }
   if ("run" in value) return value.run;
-  const t = "transform" in value ? value.transform : undefined;
-  if (t === undefined) return undefined;
-  return typeof t === "string" ? t : t.run;
+  const parser = "parser" in value ? value.parser : undefined;
+  return parser !== undefined && isScriptRef(parser) ? parser : undefined;
 }
 
 export async function testEntry(
@@ -144,7 +144,7 @@ export async function testEntry(
   const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
   if (!e) throw new HttpError(404, `unknown ${kind} ${id}`);
   const problems = problemsFor(kind, id, e.path, snap.problems);
-  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet).sets();
+  const kinds = new ActionRegistry(repo?.set ?? engine.baseSet, layersFor(engine, repo)).sets();
   switch (kind) {
     case "agents":
       return { ...testBot(engine, repo, e.value as Bot, body), problems };

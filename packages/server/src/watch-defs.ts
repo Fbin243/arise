@@ -103,7 +103,7 @@ function fromWatcherFile(file: WatcherFile): WatchDef {
     args: [],
     env: {},
     timeoutSec: 300,
-    params: Object.keys(file.params).map((name) => ({ name, description: "", required: false })),
+    params: file.params,
     deliver: file.deliver,
     every: file.every ?? DEFAULT_WATCH_EVERY,
     ttlMin: file.ttlMin ?? 120,
@@ -117,6 +117,7 @@ function cronEntry(entry: Entry<WatcherFile>, def: WatchDef): Entry<CronJob> {
     value: {
       id: def.id,
       description: def.description,
+      timezone: undefined,
       then: { uses: "script", with: { run: def.run } },
       enabled: entry.enabled,
       concurrency: "skip",

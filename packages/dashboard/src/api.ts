@@ -235,6 +235,15 @@ export const api = {
   saveIntegrationConfig: (id: string, scope: T.Scope, value: unknown) =>
     call<{ ok: boolean; reloadProblems: string[] }>("PUT", `/integrations/${encodeURIComponent(id)}/config${scopeQuery(scope)}`, { value }),
   configSchema: () => call<unknown>("GET", "/config/schema"),
+  registrySchemas: () => call<Record<string, unknown>>("GET", "/registry/schemas"),
+  registrySchema: (concept: string) => call<unknown>("GET", `/registry/schemas/${encodeURIComponent(concept)}`),
+  validateRegistry: (body: { path?: string; scope?: string; repo?: string }) =>
+    call<{
+      ok: boolean;
+      files: number;
+      problems: { file: string; line: number; col: number; path: string; message: string }[];
+      deprecations: string[];
+    }>("POST", "/registry/validate", body),
   config: (scope: T.Scope) => call<T.ConfigView>("GET", `/config${scopeQuery(scope)}`),
   saveConfig: (scope: T.Scope, value: unknown) => call<T.ConfigSaveResult>("PUT", `/config${scopeQuery(scope)}`, { value }),
   keys: () => call<T.KeyView[]>("GET", "/keys"),

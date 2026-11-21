@@ -3,7 +3,7 @@ import { parseConfig } from "../config.js";
 import { Store } from "../store/index.js";
 import { triggerFromDef } from "../triggers/compile.js";
 import { triggerAcquire } from "../triggers/gate.js";
-import { TriggerSchema } from "../triggers/schema.js";
+import { triggerDef } from "../__tests__/automation.js";
 import { type Hold, type HoldClock, HOLD_LEASE_MS, enterNamed, enterQuest, keepHolds, leave, leaveQuest } from "./holds.js";
 
 function fakeClock() {
@@ -148,6 +148,4 @@ test("a reclaimed job takes over its own trigger hold and the stale run cannot r
   expect(triggerAcquire(store, TRIGGER, "event-2", 7)).toBeDefined();
 });
 
-const TRIGGER = triggerFromDef(
-  TriggerSchema.parse(JSON.parse('{"id":"vip","when":"custom.a","concurrency":1,"then":{"uses":"event.emit"}}')),
-);
+const TRIGGER = triggerFromDef(triggerDef(JSON.parse('{"id":"vip","when":"custom.a","concurrency":1,"then":{"uses":"event.emit"}}')));

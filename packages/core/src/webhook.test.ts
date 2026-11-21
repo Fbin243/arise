@@ -1,5 +1,15 @@
 import { expect, test } from "bun:test";
-import { filterMatches, hmacHeader, lookup, mapPayload, renderBraces, verifyHmac, viewVars, webhookViewOf } from "./webhook.js";
+import {
+  filterMatches,
+  hmacHeader,
+  lookup,
+  mapPayload,
+  renderBraces,
+  renderTyped,
+  verifyHmac,
+  viewVars,
+  webhookViewOf,
+} from "./webhook.js";
 
 const view = { payload: { action: "opened", pr: { number: 7 } }, headers: { "x-event": "pull_request" }, repo: "proj" };
 
@@ -23,8 +33,16 @@ test("looks up payload fields, headers and repo", () => {
   expect(viewVars(view)["repo"]).toBe("proj");
 });
 
-test("renders brace and double-brace paths", () => {
-  expect(renderBraces("PR {pr.number} on {repo} ({missing})", view)).toBe("PR 7 on proj ({missing})");
+test("renders double-brace paths with fallbacks and leaves single braces and unknown paths alone", () => {
+  expect(renderBraces("PR {{ pr.number }} on {{repo}} ({{missing}}) {braces}", view)).toBe("PR 7 on proj ({{missing}}) {braces}");
+  expect(renderBraces("{{ event.action }} / {{ payload.action }} / {{ missing | repo }}", view)).toBe("opened / opened / proj");
+  expect(renderTyped("{{ pr.number }}", view)).toBe(7);
+  expect(renderTyped({ n: "{{ pr.number }}", text: "n={{ pr.number }}", list: ["{{ repo }}"], gone: "{{ nope }}" }, view)).toEqual({
+    n: 7,
+    text: "n=7",
+    list: ["proj"],
+    gone: "{{ nope }}",
+  });
 });
 
 test("webhookViewOf unwraps a stored delivery and falls back to a flat payload", () => {

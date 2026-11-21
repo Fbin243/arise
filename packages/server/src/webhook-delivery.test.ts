@@ -123,9 +123,10 @@ describe("webhook transform, deliver and agent actions", () => {
   it("deliverOnly renders the prompt template to the targets and never calls an agent", async () => {
     const dir = mkdtempSync(join(tmpdir(), "arise-sink-"));
     const sink = join(dir, "s.log");
+    process.env["SINK"] = sink;
     const { engine, agents } = setup({
       ...files,
-      "notifiers/sink.yaml": `run: echo-file.sh\nenv: { SINK: '${sink}' }\n`,
+      "notifiers/sink.yaml": "run: echo-file.sh\nenv: [SINK]\n",
       "webhooks/d.yaml":
         "prompt: 'Alert {name}: {detail.msg} ({{repo}})'\ndeliverOnly: true\ndeliver: [sink, local]\nactions:\n  - { agent: worker }\n",
     });

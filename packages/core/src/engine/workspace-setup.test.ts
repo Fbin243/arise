@@ -5,7 +5,7 @@ import { caps, defineAction, outcome, z } from "@arise/sdk/plugin";
 import { ActionRegistry } from "../actions/registry.js";
 import { parseConfig } from "../config.js";
 import { setup } from "../recovery/test-support.js";
-import { PipelineSchema } from "../registry/schemas.js";
+import { PipelineSchema } from "../registry/schemas/pipeline.js";
 import { disposeWorkdir, needsRepo, scratchRoot, startWorkdir } from "./workspace-setup.js";
 
 const AGENT = PipelineSchema.parse({ id: "p", steps: [{ id: "a", uses: "agent", with: { agent: "worker" } }] });

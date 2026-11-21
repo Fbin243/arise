@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/channels.schema.json",
+  "title": "arise channels",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "type": "string"
+    },
+    "send": {
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+      "type": "string",
+      "minLength": 1
+    },
+    "receive": {
+      "type": "string",
+      "minLength": 1
+    },
+    "args": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+          }
+        }
+      ]
+    },
+    "defaults": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "timeout": {
+      "x-arise": "duration",
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
+      "type": "string"
+    },
+    "events": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["send"],
+  "additionalProperties": false
+}

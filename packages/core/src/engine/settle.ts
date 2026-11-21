@@ -4,12 +4,14 @@ import { stepError } from "../fsm/errors.js";
 import type { Applied } from "../fsm/apply.js";
 import type { DeferredEffect, StepEvent, StepResult, Verdict } from "../fsm/types.js";
 import { isManualPause } from "../recovery/policy.js";
-import type { PipelineDef, Step } from "../registry/schemas.js";
+import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
 import { dependentsOf } from "./graph.js";
 import { block, bumpLoop, notify } from "./human.js";
 import { limitsOf } from "./limits.js";
 import { renderTemplate } from "./quest-vars.js";
+import { holdsFor } from "./step-expr.js";
+import { bindWait, startWaitWatch } from "./wait-binding.js";
 
 export type Inputs = Map<string, StepInput>;
 
@@ -89,8 +91,32 @@ function apply(s: Settling, event: StepEvent): Promise<boolean> {
   return drain(s, d.life.machine.step(questId, step.id, event, ctx));
 }
 
+export function rerouted(s: Settling, result: StepResult): StepResult {
+  if (result.kind !== "success") return result;
+  for (const kind of ["fail", "revise"] as const) {
+    const when = s.step.on[kind]?.when;
+    if (when !== undefined && holdsFor({ d: s.d, questId: s.questId, stepId: s.step.id }, when, `on.${kind}.when`)) {
+      return { kind, detail: result.detail };
+    }
+  }
+  return result;
+}
+
 export function settle(s: Settling, result: StepResult): Promise<boolean> {
-  return apply(s, eventOf(s.d, s.questId, result));
+  if (result.kind === "wait" && result.waitBinding !== undefined) {
+    const fresh = s.d.store.waits.forStep(s.questId, s.step.id) === undefined;
+    const binding = s.d.store.withTx(() => {
+      const bound = bindWait(
+        s.d,
+        { questId: s.questId, stepId: s.step.id, ...(s.step.maxWaitMin === undefined ? {} : { maxWaitMin: s.step.maxWaitMin }) },
+        result.waitBinding ?? { triggers: [] },
+      );
+      s.d.life.machine.step(s.questId, s.step.id, eventOf(s.d, s.questId, result), transitionCtx(s.d, s.questId, s.step));
+      return bound;
+    });
+    return (fresh ? startWaitWatch(s.d, binding) : Promise.resolve()).then(() => false);
+  }
+  return apply(s, eventOf(s.d, s.questId, rerouted(s, result)));
 }
 
 export function decide(s: Settling, verdict: Verdict, detail: string): Promise<boolean> {

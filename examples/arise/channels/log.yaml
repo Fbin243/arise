@@ -1,6 +1,4 @@
-id: log
+# yaml-language-server: $schema=../../../schemas/channels.schema.json
 description: Write notifications to a local file
-run: ../scripts/log-channel.py
-timeoutSec: 10
-events: []
-enabled: true
+send: scripts/log-channel.py
+timeout: 10s

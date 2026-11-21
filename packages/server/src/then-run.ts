@@ -1,4 +1,4 @@
-import { type ActionRegistry, type ExecResult, type JobSpec, invokeThen, recordOf, renderString } from "@arise/core";
+import { type ActionRegistry, type ExecResult, type JobSpec, invokeThen, recordOf, renderString, renderTyped } from "@arise/core";
 import type { ActionResult, Capability, QuestView, StepContext } from "@arise/sdk/plugin";
 import type { ShellCommand } from "@arise/sdk/ports";
 import { agentCap, channelsCap, eventsCap, humanCap, kernelCap, pipelinesCap, repoCap, runThenScript } from "./then-caps.js";
@@ -15,14 +15,6 @@ function renderValue(value: unknown, render: (template: string) => string): unkn
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renderValue(item, render)]));
   }
   return value;
-}
-
-function prepare(uses: string, options: Record<string, unknown>, render: (template: string) => string): Record<string, unknown> {
-  const rendered = recordOf(renderValue(options, render));
-  if (uses !== "event.emit") return rendered;
-  const mapped = recordOf(rendered["payloadMap"]);
-  const payload = Object.keys(mapped).length === 0 ? recordOf(rendered["payload"]) : mapped;
-  return { ...rendered, payload };
 }
 
 function questView(run: ThenRun): QuestView {
@@ -47,7 +39,7 @@ function contextOf(run: ThenRun, bag: ThenBag): StepContext {
   const requires = new Set(entry.def.requires.map((cap) => cap.id));
   const facts: Record<string, unknown> = {};
   const render = run.render ?? ((template: string) => renderString(template, run.vars));
-  const options = prepare(run.uses, run.options, render);
+  const options = recordOf(run.view === undefined ? renderValue(run.options, render) : renderTyped(run.options, run.view));
   const factories: Record<string, () => unknown> = {
     agents: () => agentCap(run, options),
     events: () => eventsCap(run, bag),

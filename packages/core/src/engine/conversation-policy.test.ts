@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseConfig } from "../config.js";
 import { Lifecycle } from "../lifecycle.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import { Store } from "../store/index.js";
 import { conversationSession, rememberConversation } from "./conversation-policy.js";
 import type { EngineDeps } from "./deps.js";

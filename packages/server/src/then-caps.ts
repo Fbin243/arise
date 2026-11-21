@@ -1,4 +1,13 @@
-import { type ActionRegistry, noRepoCap, recordOf, runScript, scriptDirs } from "@arise/core";
+import {
+  type ActionRegistry,
+  type WebhookView,
+  type WaitScope,
+  offerWaitResolution,
+  noRepoCap,
+  recordOf,
+  runScript,
+  scriptDirs,
+} from "@arise/core";
 import type { RepoCap } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { runAgentTask } from "./agent-task.js";
@@ -16,11 +25,13 @@ export interface ThenRun {
   repo: RepoRuntime | undefined;
   vars: Record<string, string>;
   render?: (template: string) => string;
+  view?: WebhookView;
   scriptInput?: Record<string, unknown>;
   deliver: string[];
   area: "cron" | "hooks";
   title: string;
   path?: string;
+  waitScope?: WaitScope;
 }
 
 export interface ThenBag {
@@ -167,12 +178,10 @@ export function kernelCap(run: ThenRun, render: (template: string) => string) {
       run: () => Promise.reject(thenUnavailable("kernel.watches")),
     },
     waiting: {
-      since: () => unavailable("kernel.waiting"),
-      setSince: () => unavailable("kernel.waiting"),
-      handled: () => unavailable("kernel.waiting"),
-      setHandled: () => unavailable("kernel.waiting"),
-      subscribe: () => unavailable("kernel.waiting"),
-      unsubscribe: () => undefined,
+      resolve: (outcome: "success" | "fail") => {
+        if (run.waitScope === undefined) throw new Error("wait.resolve is only available from an attempt-bound trigger");
+        offerWaitResolution(run.engine.store, run.waitScope, outcome);
+      },
     },
     loops: {
       bump: () => Promise.reject(thenUnavailable("kernel.loops")),

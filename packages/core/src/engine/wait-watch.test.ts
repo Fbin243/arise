@@ -18,4 +18,6 @@ test("ensure creates a quest-bound watch and drop stops it", () => {
   expect(inst?.lastRunAt).toBe(1000);
   bind.drop("q", "w");
   expect(store.watches.byKey(waitKey("q", "w"))?.status).toBe("stopped");
+  bind.ensure({ questId: "q", stepId: "w", every: "60s", watcher: "fx.next", with: { id: "B" } });
+  expect(store.watches.byKey(waitKey("q", "w"))).toMatchObject({ watcherId: "fx.next", params: { id: "B" }, state: {}, status: "active" });
 });

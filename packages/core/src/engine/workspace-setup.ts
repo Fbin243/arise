@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import { caps } from "@arise/sdk/plugin";
 import type { ActionRegistry } from "../actions/registry.js";
 import { join } from "node:path";
-import type { PipelineDef } from "../registry/schemas.js";
+import type { PipelineDef } from "../registry/schemas/pipeline.js";
 import type { OpenedWorkdir } from "../repo-port.js";
 import { planWorkdir } from "../workdir.js";
 import type { EngineDeps } from "./deps.js";

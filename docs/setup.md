@@ -29,24 +29,28 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
-| Path           | Content                                                                            |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `config.yaml`  | global config: limits, workspace, notify, `llm.providers`, `modules.<id>` settings |
-| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API          |
-| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt                |
-| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                 |
-| `tools/`       | `<id>.yaml` shell or script tools                                                  |
-| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only           |
-| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs)        |
-| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                            |
-| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events                |
-| `watchers/`    | `<id>.yaml` watchers (`params`, `emits`, `every`, `run`) that emit events          |
-| `triggers/`    | `<id>.yaml` event → then: rules (also implied from webhook/cron/watcher `then:`)   |
-| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers                 |
-| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                          |
-| `runtimes/`    | `<id>.yaml` ACP agent runtimes (`command`, `args`, `env`, `capabilities`)          |
-| `logs/`        | daemon and engine logs                                                             |
-| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below               |
+| Path           | Content                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `config.yaml`  | global config: `configVersion: 2`, limits, workspace, notify, `llm.providers`, `modules.<id>` |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API                     |
+| `agents/`      | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt (`bots/` is a v1 alias)   |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                            |
+| `tools/`       | `<id>.yaml` shell or script tools                                                             |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only                      |
+| `cron/`        | `<id>.yaml` cron jobs (`schedule` + `then: { uses, with }`)                                   |
+| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                                       |
+| `channels/`    | `<id>.yaml` channel send scripts (`notifiers/` is a v1 alias)                                 |
+| `watchers/`    | `<id>.yaml` watchers (`params`, `emits`, `every`, `run`) that emit events                     |
+| `triggers/`    | `<id>.yaml` event → then: rules (also implied from webhook/cron/watcher `then:`)              |
+| `actions/`     | `<id>.yaml` file-declared actions (`run` + JSON Schema `with`/`outputs`)                      |
+| `events/`      | `<id>.yaml` event payload JSON Schema plus `key`                                              |
+| `guardrails/`  | `<id>.yaml` guardrail scripts (`on`, `run`, `appliesTo`)                                      |
+| `scripts/`     | executables referenced by steps, cron jobs, webhooks and channels                             |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                                     |
+| `runtimes/`    | `<id>.yaml` ACP agent runtimes (`command`, `args`, `env`, `capabilities`)                     |
+| `schemas/`     | JSON Schema copies written by `arise init` for yaml-language-server                           |
+| `logs/`        | daemon and engine logs                                                                        |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below                          |
 
 `workspace.base` in `config.yaml` names the branch quest worktrees start from (default `main`; the older `workspace.baseBranch` is still read). `workspace.keep: true` keeps the scratch directory `~/.arise/workspaces/<quest-id>/` of a quest that has no repository after it ends (default: removed). `limits.byLabel.<key>.<value>.maxConcurrent` and `.maxCostPerDayUsd` limit quests by label; quests with a repo are labelled `repo: <name>`. `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
 
@@ -66,7 +70,7 @@ The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` (q
 
 ### Project overrides
 
-Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/config.yaml`; every key has a default.
+Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/arise/config.yaml` and `docs/config.md`. Every key has a default. `arise init` writes `configVersion: 2`, concept folders and editor schemas. `arise config validate [path]` checks a file or tree.
 
 ### Resolution order
 
@@ -104,7 +108,7 @@ Lines that still call dropped commands (`arise chronicle`, `arise watch`, …) a
 `bun run check` runs lint, format, typecheck, the ratchet, knip, the SDK API snapshot, tests with coverage, diff coverage and the dashboard build.
 
 - Ratchet: `scripts/quality-baseline.json` holds per-package violation counts and the phase at which each metric must reach 0; `scripts/phase.json` is the current phase. A count that goes up fails with `file:line`; a count that goes down prints a hint to run `bun run quality:update`, which rewrites the baselines (the check never lowers them itself). Metrics: git symbols, `as unknown as`, `.catch(() => undefined)`, file length, core and sdk files without a sibling test (`scripts/test-exempt.json` lists exemptions), the Biome rules in `biome.ratchet.json`, and `noPropertyAccessFromIndexSignature` (counted from a separate `tsc` run per project).
-- Coverage: `scripts/coverage-baseline.json` holds the line coverage per package; the floor is the baseline, never below the threshold for packages that reach it (core 80, sdk 90, others 60). `bun run coverage:diff` requires 90% line coverage on changed core and sdk lines and 70% elsewhere, measured against `git merge-base HEAD main`; it is skipped when there is no `main` ref.
+- Coverage: each package has a fixed floor (core 80, sdk 90, others 60). `cli` (44.2) and `dashboard` (57.4) keep P6 legacy exception floors in `scripts/coverage-baseline.json` (effective floor is that value minus 0.3 for measurement noise); those floors are not raised automatically. Diff coverage is unchanged: 90% of changed core and sdk lines and 70% elsewhere, measured against `git merge-base HEAD main`; it is skipped when there is no `main` ref.
 - `bun run audit` (CI only) runs `bun audit` for high severity runtime advisories.
 - `bun run mutation` runs StrykerJS with the command runner (`bun test`) on `packages/core/src/recovery/classify.ts` and `policy.ts`; it takes about a minute, reports a mutation score and is not part of `check`.
 

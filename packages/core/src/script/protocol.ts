@@ -36,9 +36,12 @@ export function scriptDirs(entryPath: string | undefined, home: string | null): 
 export function resolveRun(run: string, dirs: string[], exists: (path: string) => boolean = existsSync): string {
   if (isAbsolute(run)) return run;
   for (const dir of dirs) {
+    const rooted = join(dirname(dir), run);
+    if (run.includes("/") && exists(rooted)) return rooted;
     const candidate = join(dir, run);
     if (exists(candidate)) return candidate;
   }
+  if (run.startsWith("scripts/")) return join(dirname(dirs[0] ?? "./scripts"), run);
   if (run.includes("/")) return join(dirs[0] ?? ".", run);
   return run;
 }

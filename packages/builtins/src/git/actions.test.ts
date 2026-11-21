@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { type Capability, type RepoCap, type StepContext, caps } from "@arise/sdk";
-import { repoCommitAction, repoPushAction, repoRebaseAction } from "./actions.js";
+import { repoCommitAction, repoDiffAction, repoPushAction, repoRebaseAction } from "./actions.js";
 
 function ctxOf(repo: Partial<RepoCap>, options: Record<string, unknown> = {}): StepContext {
   const cap: RepoCap = {
@@ -78,4 +78,14 @@ test("every repo action fails clearly on a quest without a repository", async ()
     expect(result).toMatchObject({ kind: "fail" });
     expect(result.detail).toContain("needs a quest with a repository");
   }
+});
+
+test("repo.diff exposes the workspace diff as an output and is empty without a repository", async () => {
+  expect(await repoDiffAction.run(ctxOf({ diff: async () => "a\nb" }))).toMatchObject({ kind: "success", outputs: { diff: "a\nb" } });
+  expect(await repoDiffAction.run(ctxOf({ diff: async () => "" }))).toMatchObject({
+    kind: "success",
+    detail: "no changes",
+    outputs: { diff: "" },
+  });
+  expect(await repoDiffAction.run(ctxOf({ available: () => false }))).toMatchObject({ kind: "success", outputs: { diff: "" } });
 });

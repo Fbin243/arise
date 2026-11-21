@@ -5,8 +5,6 @@ import { questFields, questVars, eventVars, renderTemplate } from "./quest-vars.
 import { repoCap, switchRepo } from "./repo-cap.js";
 import type { StepScope } from "./step-scope.js";
 import type { Vars } from "./template.js";
-import type { EventRef } from "../registry/schemas.js";
-import { recordOf } from "../script/protocol.js";
 
 export interface WatchRequest {
   every: string;
@@ -21,12 +19,7 @@ export interface KernelCap {
     run(id: string, options: Record<string, unknown>): Promise<void>;
   };
   waiting: {
-    since(): number | undefined;
-    setSince(at: number): void;
-    handled(): string[];
-    setHandled(ids: string[]): void;
-    subscribe(refs: EventRef[]): void;
-    unsubscribe(): void;
+    resolve(outcome: "success" | "fail"): void;
   };
   loops: { bump(max: number, exhausted: string): Promise<boolean>; maxFixLoops(): number };
   finished(): boolean;
@@ -44,7 +37,6 @@ export const kernel = defineCapability<KernelCap>("kernel");
 export function kernelCap(s: StepScope): KernelCap {
   const { d, questId } = s;
   const stepId = s.step.id;
-  const { stepState } = d.store;
   return {
     watches: {
       ensure: (request) =>
@@ -66,17 +58,9 @@ export function kernelCap(s: StepScope): KernelCap {
       },
     },
     waiting: {
-      since: () => stepState.waitingSince(questId, stepId),
-      setSince: (at) => stepState.setWaitingSince(questId, stepId, at),
-      handled: () => stepState.handled(questId, stepId),
-      setHandled: (ids) => stepState.setHandled(questId, stepId, ids),
-      subscribe: (refs) => {
-        const cursor = d.store.events.maxRowid();
-        for (const item of subscriptionsOf(refs)) {
-          d.store.subscriptions.add({ questId, stepId, eventName: item.eventName, matchExpr: item.matchExpr, cursor });
-        }
+      resolve: () => {
+        throw new Error("wait.resolve is only available from an attempt-bound trigger");
       },
-      unsubscribe: () => d.store.subscriptions.dropStep(questId, stepId),
     },
     loops: { bump: (max, exhausted) => bumpLoop(d, questId, { max, exhausted }), maxFixLoops: () => maxFixLoops(d, questId) },
     finished: () => {
@@ -88,28 +72,10 @@ export function kernelCap(s: StepScope): KernelCap {
     questFields: () => questFields(d, questId),
     vars: (extra) => questVars(d, questId, extra),
     eventVars,
-    render: (template, extra) => renderTemplate(d, questId, template, extra),
+    render: (template, extra) => Promise.resolve(renderTemplate(d, questId, template, extra)),
     triggerCron: (id) => {
       if (d.triggerCron === undefined) throw new Error(`cron.run is unavailable`);
       d.triggerCron(id);
     },
   };
-}
-
-function matchOf(ref: EventRef): Record<string, unknown> {
-  if (ref.if !== undefined && typeof ref.if !== "string") return recordOf(ref.if);
-  return recordOf(ref.match);
-}
-
-function subscriptionsOf(refs: EventRef[]): Array<{ eventName: string; matchExpr: Record<string, unknown> }> {
-  const grouped = new Map<string, Record<string, unknown>>();
-  for (const ref of refs) {
-    const match = matchOf(ref);
-    if (!grouped.has(ref.event)) {
-      grouped.set(ref.event, match);
-      continue;
-    }
-    if (JSON.stringify(grouped.get(ref.event)) !== JSON.stringify(match)) grouped.set(ref.event, {});
-  }
-  return [...grouped].map(([eventName, matchExpr]) => ({ eventName, matchExpr }));
 }

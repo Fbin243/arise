@@ -5,6 +5,7 @@
   "css": { "parser": { "tailwindDirectives": true } },
   "overrides": [
     { "includes": ["vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } },
-    { "includes": ["src/**/*.tsx"], "linter": { "rules": { "style": { "useFilenamingConvention": "off" } } } }
+    { "includes": ["src/**/*.tsx"], "linter": { "rules": { "style": { "useFilenamingConvention": "off" } } } },
+    { "includes": ["src/pages/registry-configs.ts"], "linter": { "rules": { "suspicious": { "noThenProperty": "off" } } } }
   ]
 }

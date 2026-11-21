@@ -16,6 +16,7 @@ export interface TriggerRow {
   rateLimit: string | null;
   concurrency: number | null;
   then: Record<string, unknown>;
+  waitToken?: string | null;
 }
 
 export interface TriggerRunRow {
@@ -47,6 +48,7 @@ function toTrigger(r: Selectable<TriggersTable>): TriggerRow {
     rateLimit: r.rate_limit,
     concurrency: r.concurrency,
     then: recordFromText(r.then_json),
+    waitToken: r.wait_token,
   };
 }
 
@@ -59,13 +61,12 @@ export class TriggersRepo {
 
   replaceAll(rows: NewTrigger[]): void {
     withTx(this.db, () => {
-      this.db.run(this.db.qb.deleteFrom("trigger_when"));
-      this.db.run(this.db.qb.deleteFrom("triggers"));
+      this.db.run(this.db.qb.deleteFrom("triggers").where("wait_token", "is", null));
       for (const row of rows) this.insert(row);
     });
   }
 
-  private insert(row: NewTrigger): void {
+  insert(row: NewTrigger): void {
     this.db.run(
       this.db.qb.insertInto("triggers").values({
         id: row.id,
@@ -79,6 +80,7 @@ export class TriggersRepo {
         rate_limit: row.rateLimit,
         concurrency: row.concurrency,
         then_json: JSON.stringify(row.then),
+        wait_token: row.waitToken ?? null,
       }),
     );
     for (const name of row.when) {

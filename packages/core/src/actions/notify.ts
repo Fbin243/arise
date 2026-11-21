@@ -9,7 +9,7 @@ export const notifyAction = defineAction({
   requires: [caps.channels, kernel],
   parallelSafe: true,
   async run(ctx) {
-    const text = ctx.with.text ?? ctx.step.id;
+    const text = ctx.with.message ?? ctx.step.id;
     await ctx
       .use(caps.channels)
       .send({ kind: ctx.with.kind, text, ...(ctx.with.deliver === undefined ? {} : { deliver: ctx.with.deliver }) });

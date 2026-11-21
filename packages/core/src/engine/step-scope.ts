@@ -1,5 +1,5 @@
 import type { StepInput } from "@arise/sdk/plugin";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
 import type { StepRun } from "./step-runs.js";
 

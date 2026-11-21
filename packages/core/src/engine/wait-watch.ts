@@ -22,10 +22,15 @@ export function bindWaitWatch(input: { store: Store; watches: WatchService; work
       const everyMs = parseDuration(spec.every) ?? 60_000;
       const key = waitKey(spec.questId, spec.stepId);
       const watcherId = spec.watcher ?? STEP_WATCH;
+      const params = stringParams(spec.with);
+      const previous = input.store.watches.byKey(key);
+      if (previous !== undefined && (previous.watcherId !== watcherId || JSON.stringify(previous.params) !== JSON.stringify(params))) {
+        input.store.watches.bindParameters(previous.id, watcherId, params);
+      }
       const { instance } = input.watches.add({
         key,
         watcherId,
-        params: stringParams(spec.with),
+        params,
         origin: "agent",
         questId: spec.questId,
         everyMs,

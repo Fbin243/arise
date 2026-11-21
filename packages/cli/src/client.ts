@@ -112,9 +112,49 @@ export interface ClientOptions {
   fetchImpl?: FetchFn;
 }
 
+export interface ConfigProblem {
+  file: string;
+  line: number;
+  col: number;
+  path: string;
+  message: string;
+}
+
+export interface ValidateReport {
+  ok: boolean;
+  files: number;
+  problems: ConfigProblem[];
+  deprecations: string[];
+}
+
+export interface InitResult {
+  dir: string;
+  created: string[];
+  schemas: number;
+}
+
+export interface MigrateResult {
+  paths: string[];
+  written: boolean;
+  version: 1 | 2;
+  unsupported: string[];
+}
+
 export class AriseClient {
-  migrateConfig(options: { repo?: string; scope?: string; write: boolean }): Promise<{ paths: string[]; written: boolean }> {
+  migrateConfig(options: { repo?: string; scope?: string; write: boolean }): Promise<MigrateResult> {
     return this.call("POST", "/migrate-config", options);
+  }
+
+  validateConfig(options: { path?: string; repo?: string; scope?: string } = {}): Promise<ValidateReport> {
+    return this.call("POST", "/registry/validate", options);
+  }
+
+  initConfig(options: { path?: string; repo?: string; scope?: string } = {}): Promise<InitResult> {
+    return this.call("POST", "/registry/init", options);
+  }
+
+  registrySchema(concept: string): Promise<unknown> {
+    return this.call("GET", `/registry/schemas/${encodeURIComponent(concept)}`);
   }
   private readonly base: string;
   private readonly f: FetchFn;

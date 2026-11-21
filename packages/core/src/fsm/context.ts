@@ -1,6 +1,6 @@
 import type { AriseConfig } from "../config.js";
 import { backoffMs, retryPolicy } from "../recovery/policy.js";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 import type { Store } from "../store/index.js";
 import type { TransitionCtx } from "./types.js";
 

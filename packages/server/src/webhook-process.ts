@@ -1,4 +1,4 @@
-import { type Webhook, type WebhookView, eventsOf, renderBraces, runScript, scriptDirs, scriptFieldsOf } from "@arise/core";
+import { type Webhook, type WebhookView, eventsOf, isScriptRef, renderBraces, runScript, scriptDirs } from "@arise/core";
 import type { EmittedEvent } from "@arise/sdk/plugin";
 import { deliver } from "./deliver.js";
 import type { Engine } from "./engine.js";
@@ -40,12 +40,12 @@ export interface Transformed {
 const STRUCTURED = ["payload", "events", "notify", "repo", "ignore"];
 
 export async function transform(engine: Engine, r: Resolved, id: string, view: WebhookView, raw: string): Promise<Transformed> {
-  const ref = r.entry.value.transform;
+  const ref = r.entry.value.parser;
   const same: Transformed = { ignore: null, view, events: [], notify: "", failed: false };
-  if (ref === undefined) return same;
+  if (ref === undefined || !isScriptRef(ref)) return same;
   const out = await runScript(
     engine.ports.script,
-    scriptFieldsOf(ref),
+    { run: ref, args: [], env: {}, timeoutSec: 300 },
     {
       kind: "webhook",
       dirs: scriptDirs(r.entry.path, engine.home),
@@ -78,7 +78,7 @@ export async function parsed(
   secret: string | undefined,
   errors: string[],
 ) {
-  if (def.parser === undefined) return { view, events: 0, stop: false };
+  if (def.parser === undefined || isScriptRef(def.parser)) return { view, events: 0, stop: false };
   const provider = r.set.provider(def.parser);
   if (provider === undefined) throw new Error(r.set.explain("webhook provider", def.parser));
   try {

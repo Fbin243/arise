@@ -144,6 +144,15 @@ export class WatchRepo {
     this.db.run(this.db.qb.updateTable("watch_instances").set({ every_ms: everyMs, updated_at: at }).where("id", "=", id));
   }
 
+  bindParameters(id: string, watcherId: string, params: Record<string, string>): void {
+    this.db.run(
+      this.db.qb
+        .updateTable("watch_instances")
+        .set({ watcher_id: watcherId, params: JSON.stringify(params), state: "{}" })
+        .where("id", "=", id),
+    );
+  }
+
   resetState(id: string, at: number): void {
     this.db.run(this.db.qb.updateTable("watch_instances").set({ state: "{}", updated_at: at }).where("id", "=", id));
   }

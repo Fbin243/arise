@@ -35,6 +35,22 @@ export interface TriggersTable {
   rate_limit: string | null;
   concurrency: number | null;
   then_json: string;
+  wait_token: string | null;
+}
+
+export interface WaitBindingsTable {
+  token: string;
+  quest_id: string;
+  step_id: string;
+  cursor: number;
+  watch_json: string;
+}
+
+export interface WaitCandidatesTable {
+  token: string;
+  trigger_id: string;
+  event_id: string;
+  outcome: "success" | "fail";
 }
 
 export interface TriggerWhenTable {

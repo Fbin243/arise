@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ScriptRunArgs } from "@arise/sdk";
-import { defineAction, outcome, z } from "@arise/sdk/plugin";
+import { caps, defineAction, outcome, z } from "@arise/sdk/plugin";
 import { manifestAction } from "../actions/manifests.js";
 import { ActionRegistry } from "../actions/registry.js";
 import { parseConfig } from "../config.js";
@@ -59,7 +59,7 @@ function mappedActions() {
   });
   const consume = manifestAction({
     id: "demo.consume",
-    options: {
+    with: {
       type: "object",
       additionalProperties: false,
       required: ["n", "nested", "text"],
@@ -93,7 +93,8 @@ function runMapped(yaml: string, replies: Partial<{ stdout: string }>[] = []) {
     },
   });
   const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
-  const registries = loadRegistries(standardLayers(home, null));
+  const actions = mappedActions();
+  const registries = loadRegistries(standardLayers(home, null), {}, actions.sets());
   const store = new Store();
   const life = new Lifecycle(store);
   const engine = new QuestExecutor({
@@ -105,7 +106,7 @@ function runMapped(yaml: string, replies: Partial<{ stdout: string }>[] = []) {
     config: parseConfig(""),
     stopFileExists: () => false,
     registries,
-    actions: mappedActions(),
+    actions,
   });
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
   const status = () => Object.fromEntries(store.steps.list(questId).map((s) => [s.step_id, s.status]));
@@ -138,9 +139,18 @@ function textProduce() {
   });
 }
 
-function runCore(yaml: string) {
+function runCore(yaml: string, extra: Record<string, string> = {}) {
   const actions = new ActionRegistry();
   actions.register(textProduce());
+  actions.register(
+    defineAction({
+      id: "repo.diff",
+      options: z.object({}),
+      outputs: z.object({ diff: z.string() }),
+      requires: [caps.repo],
+      run: async (ctx) => outcome("success", "", { diff: await ctx.use(caps.repo).diff() }),
+    }),
+  );
   const fake = makeFakePorts();
   const commits: string[] = [];
   const save = fake.ports.repo.save.bind(fake.ports.repo);
@@ -154,7 +164,7 @@ function runCore(yaml: string) {
     shells.push(...commands.map((command) => command.run));
     return shellRun(dir, commands);
   };
-  const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
+  const home = tree({ ...(extra["config.yaml"] === undefined ? BOTS : {}), ...extra, "pipelines/p.yaml": yaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);
@@ -210,9 +220,18 @@ test("does not re-render generated text into a core agent prompt, commit, script
   expect(shell.shells).toEqual(["see {{title}}"]);
 });
 
-test("resolves {{diff}} once at the kernel boundary for core agent prompts", async () => {
-  const t = runCore("steps:\n  - { id: a, uses: agent, with: { agent: scout, prompt: '{{diff}}' } }\n");
+test("the diff reaches an agent prompt only through the output of a repo.diff step", async () => {
+  const t = runCore(
+    "steps:\n  - { id: d, uses: repo.diff }\n  - { id: a, uses: agent, needs: [d], with: { agent: scout, prompt: 'review {{ steps.d.outputs.diff }}' } }\n",
+  );
   await t.engine.run(t.questId);
-  expect(t.status()).toEqual({ a: "success" });
-  expect(t.fake.prompts[0]?.prompt).toBe("diff");
+  expect(t.status()).toEqual({ d: "success", a: "success" });
+  expect(t.fake.prompts[0]?.prompt).toBe("review diff");
+  const magic = runCore("steps:\n  - { id: a, uses: agent, with: { agent: scout, prompt: 'review {{repo.diff}}' } }\n", {
+    "config.yaml": "configVersion: 2\n",
+    "agents/scout.yaml": "model: test/read\n",
+  });
+  await magic.engine.run(magic.questId);
+  expect(magic.status()["a"]).toBe("success");
+  expect(magic.fake.prompts[0]?.prompt).toBe("review {{repo.diff}}");
 });

@@ -2,13 +2,14 @@ import type { ActionResult, SignalResult, StepInput, StepSignal } from "@arise/s
 import type { ActionEntry } from "../actions/registry.js";
 import { agentInfo, agentOf } from "../registry/agents.js";
 import { enterNamed, keepHolds, leave } from "./holds.js";
-import type { PipelineDef, Step } from "../registry/schemas.js";
+import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
 import { resolveWith } from "./quest-vars.js";
 import { stepContext } from "./step-context.js";
 import type { StepScope } from "./step-scope.js";
 import { applyGuardrails } from "./guardrails.js";
 import { z } from "zod";
+import { WaitOptionsSchema, type WaitOptions } from "../registry/action-options.js";
 
 const ResultSchema = z
   .object({
@@ -67,7 +68,7 @@ function takeStepHold(a: ActionRun, now: number): ReturnType<typeof enterNamed> 
   });
 }
 
-export async function runAction(a: ActionRun): Promise<ActionResult> {
+export async function runAction(a: ActionRun): Promise<ActionResult & { waitBinding?: WaitOptions }> {
   const taken = takeStepHold(a, Date.now());
   if ("blocked" in taken) return { kind: "retry", detail: `semaphore ${taken.blocked}` };
   const stopKeeping = keepHolds(a.d.store, taken.hold);
@@ -86,6 +87,7 @@ export async function runAction(a: ActionRun): Promise<ActionResult> {
       ...(checked.needsHuman === undefined ? {} : { needsHuman: checked.needsHuman }),
     };
     record(a, final.outputs);
+    if (a.step.uses === "wait" && final.kind === "wait") return { ...final, waitBinding: WaitOptionsSchema.parse(before.input) };
     return scope.run.needsHuman && final.kind === "wait" ? { ...final, needsHuman: true } : final;
   } finally {
     stopKeeping();

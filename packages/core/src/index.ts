@@ -4,7 +4,7 @@ export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, ty
 export { RuntimeRegistry } from "./runtime/registry.js";
 export { collectAgentRun, startRequestOf } from "./runtime/collect.js";
 export { BUILTIN_RUNTIME_CAPS, capsOfRuntime, needsOfAgent, runtimeProblems } from "./runtime/capabilities.js";
-export { RuntimeFileSchema, RuntimeCapabilitiesSchema, type RuntimeFile } from "./registry/runtime-schema.js";
+export { RuntimeFileSchema, RuntimeCapabilitiesSchema, type RuntimeFile } from "./registry/schemas/runtime.js";
 export { type Broadcast, type ChannelEntry, ChannelRegistry, consumeChannel } from "./engine/channels.js";
 export { RunningLedger } from "./engine/running-ledger.js";
 export { needsRepo } from "./engine/workspace-setup.js";
@@ -25,19 +25,32 @@ export type {
 export { invokeThen, invokeAction } from "./engine/then-call.js";
 export { questVars } from "./engine/quest-vars.js";
 export { normalizeConfig, normalizeEntry } from "./registry/normalize.js";
+export { Unsupported } from "./registry/normalize-support.js";
+export { manifestSchemas } from "./actions/manifests.js";
+export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
+export { ConceptFileError } from "./registry/concept-file.js";
+export { locateProblems } from "./registry/semantic.js";
+export { configJsonSchemas, conceptSchema, schemaViolations, type SchemaSources, type SchemaViolation } from "./registry/json-schemas.js";
+export { type Checked, type Strictness, checkDoc, checkEntry } from "./registry/check.js";
+export {
+  type ConfigProblem,
+  type YamlSource,
+  formatProblem,
+  locate,
+  parseSource,
+  problemAt,
+} from "./registry/yaml-source.js";
+export { ExprError, parseExpr, type Expr, EXPR_ROOTS } from "./expr/expr.js";
+export { templateIssues, TEMPLATE_FIELDS } from "./engine/template-syntax.js";
 export { CORE_ACTIONS, type ActionEntry, ActionRegistry } from "./actions/registry.js";
 export { aliasMap, resolveAgentId, agentOf, agentInfo, applyAgentOverrides } from "./registry/agents.js";
 export { required } from "./required.js";
 export {
-  AgentOverrideSchema,
-  type AgentOverride,
-  ConfigSchema,
-  type AriseConfig,
-  type LabelLimit,
   moduleSettings,
   parseConfig,
   parseConfigObject,
 } from "./config.js";
+export { AgentOverrideSchema, ConfigSchema, type AgentOverride, type AriseConfig, type LabelLimit } from "./registry/schemas/config.js";
 export {
   type Activity,
   type QuestFacts,
@@ -69,7 +82,8 @@ export { parseRateLimit, triggerRateOk, triggerAcquire } from "./triggers/gate.j
 export type { TriggerRow } from "./store/triggers.js";
 export type { JobRow } from "./store/jobs.js";
 export { TriggerEngine } from "./triggers/engine.js";
-export { TriggerSchema, WatcherFileSchema, type TriggerDef, type WatcherFile } from "./triggers/schema.js";
+export { TriggerSchema, type TriggerDef } from "./registry/schemas/trigger.js";
+export { WatcherFileSchema, lowerWatcher, type WatcherFile, type JobParam } from "./registry/schemas/watcher.js";
 export { triggerFromDef, triggersFromWebhook, triggerFromCron, triggerFromWatcher } from "./triggers/compile.js";
 export type { StepStatus, RunStatus, RunTrigger, WatchOrigin, WatchStatus } from "./store/schema.js";
 export type { QuestRow } from "./store/quests.js";
@@ -113,57 +127,37 @@ export {
   ModuleSet,
   buildSet,
 } from "./modules/set.js";
+export { WORKSPACE_ACCESS, AgentSchema, type Agent } from "./registry/schemas/agent.js";
+export { SkillSchema, type Skill } from "./registry/schemas/skill.js";
+export { ToolSchema, type Tool } from "./registry/schemas/tool.js";
+export { McpSchema, type Mcp } from "./registry/schemas/mcp.js";
 export {
-  WORKSPACE_ACCESS,
-  AgentSchema,
-  SkillSchema,
-  ToolSchema,
-  McpSchema,
   LoopRuleSchema,
-  EventRefSchema,
-  PollSchema,
-  ReactSchema,
-  RetrySchema,
-  type StepRules,
-  STEP_BASE_KEYS,
   StepSchema,
+  StepDocSchema,
+  PipelineDocSchema,
   PipelineLimitsSchema,
   PipelineSchema,
-  type Agent,
-  type Skill,
-  type Tool,
-  type Mcp,
-  type EventRef,
-  type Poll,
-  type ReactRule,
   type LoopRule,
-  type RetryPolicy,
-  type Step,
   type PipelineDef,
   type PipelineLimits,
+  type RetryPolicy,
+  type Step,
+  type StepRules,
+} from "./registry/schemas/pipeline.js";
+export {
   REGISTRY_KINDS,
+  SCHEMAS,
+  CONCEPT_SCHEMAS,
+  CONCEPTS,
+  type Concept,
   type RegistryKind,
   type RegistryValues,
-  SCHEMAS,
-} from "./registry/schemas.js";
-export {
-  CronThenSchema,
-  WebhookThenSchema,
-  JobParamSchema,
-  JobInstanceSchema,
-  CronSchema,
-  WebhookVerifySchema,
-  WebhookSchema,
-  NotifierSchema,
-  type JobParam,
-  type JobInstance,
-  type CronJob,
-  type CronThen,
-  type Webhook,
-  type WebhookThen,
-  type Notifier,
-} from "./registry/automation-schemas.js";
-export { ScriptFieldsSchema, ScriptRefSchema, type ScriptFields, type ScriptRef, scriptFieldsOf } from "./registry/script-fields.js";
+} from "./registry/schemas/kinds.js";
+export { CronSchema, lowerCron, type CronJob, type CronThen, type JobInstance } from "./registry/schemas/cron.js";
+export { WebhookSchema, WebhookVerifySchema, lowerWebhook, type Webhook, type WebhookThen } from "./registry/schemas/webhook.js";
+export { ChannelSchema, type Channel, type Notifier } from "./registry/schemas/channel.js";
+export type { ScriptFields } from "./registry/schemas/script.js";
 export {
   type Source,
   type Layer,
@@ -174,6 +168,7 @@ export {
   DEFAULTS_DIR,
   parseFrontmatter,
   type Loaded,
+  layerVersion,
   loadRegistriesUnchecked,
   standardLayers,
   enabledValues,
@@ -185,6 +180,7 @@ export {
   validateWebhook,
   validateRegistries,
   loadRegistries,
+  isScriptRef,
 } from "./registry/validate.js";
 export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./engine/binding.js";
 export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./engine/probes.js";
@@ -210,6 +206,7 @@ export {
   mapPayload,
   viewVars,
   renderBraces,
+  renderTyped,
   webhookViewOf,
 } from "./webhook.js";
 export {
@@ -259,3 +256,5 @@ export {
 export { watchHint } from "./engine/watch-hint.js";
 export { type FindingKind, type Finding, type ScanResult, type ScanArgs, scanQuests } from "./recovery/scan.js";
 export { type WatchHealthState, type WatchHealth, backoffFactor, evaluateHealth } from "./watch/health.js";
+export { JOB_WAIT_RESOLVE } from "./jobs/kinds.js";
+export { offerWaitResolution, finishWaitResolution, type WaitScope } from "./engine/wait-resolution.js";

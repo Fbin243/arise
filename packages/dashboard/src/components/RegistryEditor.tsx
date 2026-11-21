@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { findStep } from "../yaml-steps";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, RegistryKind, Scope } from "../api-types";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
+import { schemaFields } from "../schema-form";
 import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, primaryButton, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
@@ -37,6 +38,18 @@ interface Props {
 export function scopeLabel(scope: Scope, repoName: string | null): string {
   if (scope.scope === "project" && scope.repo !== null) return `project ${repoName ?? scope.repo} (.arise)`;
   return "user (~/.arise)";
+}
+
+const CONCEPT: Record<string, string> = { bots: "agents", notifiers: "channels" };
+
+function conceptOf(kind: RegistryKind): string {
+  return CONCEPT[kind] ?? kind;
+}
+
+function draftOf(entry: EntryDetail | null, template: Template): Json {
+  if (entry?.doc !== undefined && entry.doc !== null) return entry.doc;
+  if (entry) return entry.value;
+  return template.value;
 }
 
 function rawOf(entry: EntryDetail | null, template: Template): string {
@@ -88,9 +101,15 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
   const qc = useQueryClient();
   const toast = useToast();
   const { scope } = useScope();
+  const schema = useQuery({
+    queryKey: ["registry", "schema", kind],
+    queryFn: () => api.registrySchema(conceptOf(kind)),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const spec = fields ?? (schema.data === undefined ? null : schemaFields(schema.data));
   const [newId, setNewId] = useState("");
   const [mode, setMode] = useState<Mode>(fields === null ? "raw" : "form");
-  const [draft, setDraft] = useState<Json>(entry ? entry.value : template.value);
+  const [draft, setDraft] = useState<Json>(draftOf(entry, template));
   const [raw, setRaw] = useState(rawOf(entry, template));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
@@ -166,7 +185,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
         {entry && <SourceBadge source={entry.source} />}
         {entry && <EnabledBadge enabled={entry.enabled} />}
         <span className="flex flex-wrap gap-2 sm:ml-auto">
-          {fields !== null && (
+          {spec !== null && (
             <button
               type="button"
               className={ghostButton}
@@ -213,7 +232,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
       {entry && <WarningList warnings={entry.warnings} />}
       {entry && above?.(entry, ctx)}
-      {mode === "form" && fields !== null && <Body spec={fields} draft={draft} onChange={change} />}
+      {mode === "form" && spec !== null && <Body spec={spec} draft={draft} onChange={change} />}
       {mode === "raw" && (
         <label className="flex flex-col gap-1.5">
           <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>

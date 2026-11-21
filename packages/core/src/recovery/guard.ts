@@ -3,7 +3,7 @@ import type { StepResult } from "../fsm/types.js";
 import type { EngineDeps } from "../engine/deps.js";
 import { block } from "../engine/human.js";
 import { timeExceeded } from "../engine/limits.js";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";
 

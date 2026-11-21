@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { type RunRecord, type Webhook, expandSecret, nextRuns, parseSchedule, scriptFieldsOf, warnRegistries } from "@arise/core";
+import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, parseSchedule, warnRegistries } from "@arise/core";
 import type { Engine } from "./engine.js";
 import { cronEntries, findCron } from "./cron-jobs.js";
 import type { ModuleHost } from "./module-host.js";
@@ -172,7 +172,7 @@ function mountCron(api: Hono, d: ExtRouteDeps): void {
 
 function verifyLabel(w: Webhook): string | null {
   const v = w.verify;
-  if (v === undefined) return w.signature === undefined || w.signature === "none" ? null : w.signature;
+  if (v === undefined) return w.signature ?? null;
   return "kind" in v ? `${v.kind} ${v.header}` : v.provider;
 }
 
@@ -212,7 +212,7 @@ function webhookViews(d: ExtRouteDeps) {
       parser: w.parser ?? null,
       events: w.events,
       filter: w.filter,
-      transform: w.transform === undefined ? null : scriptFieldsOf(w.transform),
+      parserScript: w.parser !== undefined && isScriptRef(w.parser) ? w.parser : null,
       prompt: w.prompt ?? null,
       deliver: w.deliver,
       deliverOnly: w.deliverOnly,

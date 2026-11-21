@@ -84,13 +84,13 @@ describe("QuestExecutor run", () => {
     expect(t.pipeline.registries.pipelines.size).toBe(0);
   });
 
-  it("skips onlyOnLoop steps that nothing asked to redo", async () => {
+  it("skips a step whose when is false (the migrated onlyOnLoop)", async () => {
     const t = setup({
       pipelineYaml:
         "steps:\n  - { id: fix, kind: notify, with: { onlyOnLoop: true, text: x } }\n  - { id: done, kind: notify, needs: [fix], with: { text: y } }\n",
     });
     await t.dispatcher.idle();
-    expect(t.store.steps.list(t.questId).find((s) => s.step_id === "fix")?.detail).toBe("skipped: nothing to redo");
+    expect(t.store.steps.list(t.questId).find((s) => s.step_id === "fix")?.detail).toBe("skipped: when is false");
     expect(t.store.stepState.state(t.questId, "fix")).toBe("skipped");
     expect(t.store.stepState.state(t.questId, "done")).toBe("succeeded");
     expect(t.store.quests.must(t.questId).completed).toBe(1);

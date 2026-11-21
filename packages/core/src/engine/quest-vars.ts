@@ -2,17 +2,16 @@ import { recordOf } from "../script/protocol.js";
 import type { EngineDeps } from "./deps.js";
 import { type Vars, flatten, renderDeep, renderString, stringify } from "./template.js";
 
-const MARKS = ["{{repo.diff}}", "{{diff}}"];
-const DELTA_KEYS = ["repo.diff", "diff"];
-
 export function questValues(d: EngineDeps, questId: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const q = d.store.quests.must(questId);
+  const facts = d.store.facts.all(questId);
   const outputs: Record<string, unknown> = {};
   for (const [step, fields] of Object.entries(d.store.outputs.all(questId))) {
     for (const [field, value] of Object.entries(fields)) outputs[`steps.${step}.outputs.${field}`] = value;
   }
   return {
-    ...d.store.facts.all(questId),
+    ...facts,
+    ...Object.fromEntries(Object.entries(facts).map(([key, value]) => [`facts.${key}`, value])),
     ...outputs,
     "quest.id": q.id,
     "quest.title": q.title,
@@ -51,31 +50,10 @@ export async function workspaceDelta(d: EngineDeps, questId: string): Promise<st
   return await d.ports.repo.diff(q.workdir, d.config.workspace.base);
 }
 
-function eraseMarks(value: unknown): unknown {
-  if (typeof value === "string") return MARKS.reduce((text, mark) => text.replaceAll(mark, ""), value);
-  if (Array.isArray(value)) return value.map(eraseMarks);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, eraseMarks(item)]));
-  }
-  return value;
+export function resolveWith(d: EngineDeps, questId: string, value: Record<string, unknown>): Record<string, unknown> {
+  return recordOf(renderDeep(value, questValues(d, questId)));
 }
 
-async function attachDelta(d: EngineDeps, questId: string, values: Record<string, unknown>, source: unknown): Promise<unknown> {
-  const text = JSON.stringify(source);
-  if (!MARKS.some((mark) => text.includes(mark)) || values["repo.diff"] !== undefined) return source;
-  const delta = await workspaceDelta(d, questId);
-  if (delta === "") return eraseMarks(source);
-  for (const key of DELTA_KEYS) values[key] = delta;
-  return source;
-}
-
-export async function resolveWith(d: EngineDeps, questId: string, value: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const values = questValues(d, questId);
-  return recordOf(renderDeep(await attachDelta(d, questId, values, value), values));
-}
-
-export async function renderTemplate(d: EngineDeps, questId: string, tpl: string, extra: Vars = {}): Promise<string> {
-  const vars = questVars(d, questId, extra);
-  const source = await attachDelta(d, questId, vars, tpl);
-  return renderString(typeof source === "string" ? source : tpl, vars);
+export function renderTemplate(d: EngineDeps, questId: string, tpl: string, extra: Vars = {}): string {
+  return renderString(tpl, questVars(d, questId, extra));
 }

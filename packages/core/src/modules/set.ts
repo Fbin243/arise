@@ -1,5 +1,6 @@
 import { API_VERSION, type ActionDefinition, type Module, type Watcher, type WebhookParser, caps, z } from "@arise/sdk/plugin";
 import type { Layer } from "../registry/load.js";
+import { optionProblems } from "../registry/options-validation.js";
 
 export type ModuleSource = "builtin";
 export type ModuleStatus = "active" | "disabled" | "invalid";
@@ -34,8 +35,8 @@ export interface KindSets {
   events: ReadonlySet<string>;
   providers: ReadonlySet<string>;
   explain(category: string, id: string): string;
-  actionOptions(action: string, options: Record<string, unknown>): string[];
-  watcherOptions(watcher: string, options: Record<string, unknown>): string[];
+  actionOptions(action: string, options: Record<string, unknown>, deferTemplates?: boolean): string[];
+  watcherOptions(watcher: string, options: Record<string, unknown>, deferTemplates?: boolean): string[];
 }
 
 const ID = /^[a-z][a-z0-9-]*$/;
@@ -121,12 +122,6 @@ export function splitConfig(entry: Record<string, unknown> | undefined): { enabl
   return { enabled: enabled !== false, rest };
 }
 
-function issuesOf(schema: z.ZodTypeAny | undefined, options: Record<string, unknown>): string[] {
-  if (schema === undefined) return [];
-  const r = schema.safeParse(options);
-  return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
-}
-
 export class ModuleSet {
   private readonly actionMap = new Map<string, { ext: LoadedModule; def: ActionDefinition }>();
   private readonly watcherMap = new Map<string, { ext: LoadedModule; def: Watcher }>();
@@ -189,8 +184,9 @@ export class ModuleSet {
       events: new Set(this.eventMap.keys()),
       providers: new Set(this.providerMap.keys()),
       explain: (category, id) => this.explain(category, id),
-      actionOptions: (action, options) => issuesOf(this.actionMap.get(action)?.def.options, options),
-      watcherOptions: (watcher, options) => issuesOf(this.watcherMap.get(watcher)?.def.options, options),
+      actionOptions: (action, options, deferTemplates) => optionProblems(this.actionMap.get(action)?.def.options, options, deferTemplates),
+      watcherOptions: (watcher, options, deferTemplates) =>
+        optionProblems(this.watcherMap.get(watcher)?.def.options, options, deferTemplates),
     };
   }
 }

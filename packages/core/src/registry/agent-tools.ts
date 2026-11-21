@@ -1,4 +1,4 @@
-import type { Normalized, Raw } from "./normalize.js";
+import type { Normalized, Raw } from "./normalize-support.js";
 
 const MIGRATE_HINT = "run `arise migrate-config` to rewrite it";
 

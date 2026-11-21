@@ -1,6 +1,6 @@
 import type { AgentRunResult } from "@arise/sdk/ports";
 import type { AgentCall, AgentLink } from "../repo-port.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import type { EngineDeps } from "./deps.js";
 
 interface CallInput {

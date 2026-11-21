@@ -1,16 +1,5 @@
 import type { ExecResult, RunStatus, TriggerRow, WebhookView } from "@arise/core";
-import {
-  mapPayload,
-  recordOf,
-  renderBraces,
-  webhookViewOf,
-  runScript,
-  scriptDirs,
-  keepHolds,
-  leave,
-  triggerAcquire,
-  triggerRateOk,
-} from "@arise/core";
+import { recordOf, renderBraces, webhookViewOf, runScript, scriptDirs, keepHolds, leave, triggerAcquire, triggerRateOk } from "@arise/core";
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { Engine, RepoRuntime } from "./engine.js";
 import { findCron } from "./cron-jobs.js";
@@ -88,11 +77,6 @@ function stringsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function stringMap(value: unknown): Record<string, string> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (typeof item === "string" ? [[key, item]] : [])));
-}
-
 async function applyFilter(engine: Engine, row: TriggerRow, event: BusEvent): Promise<BusEvent | undefined> {
   if (row.filterScript === null || row.filterScript === "") return event;
   const out = await runScript(
@@ -116,7 +100,7 @@ async function applyFilter(engine: Engine, row: TriggerRow, event: BusEvent): Pr
   return { ...event, payload };
 }
 
-function optionsOf(row: TriggerRow, event: BusEvent): Record<string, unknown> {
+function optionsOf(row: TriggerRow): Record<string, unknown> {
   const uses = typeof row.then["uses"] === "string" ? row.then["uses"] : "";
   const raw = row.then["with"];
   const options: Record<string, unknown> = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? { ...raw } : {};
@@ -124,10 +108,7 @@ function optionsOf(row: TriggerRow, event: BusEvent): Record<string, unknown> {
   if (uses === "agent" && prompt !== undefined && (typeof options["prompt"] !== "string" || options["prompt"] === "")) {
     options["prompt"] = prompt;
   }
-  if (uses !== "event.emit") return options;
-  const map = stringMap(options["payloadMap"]);
-  const payload = Object.keys(map).length > 0 ? mapPayload(map, webhookViewOf(event.payload)) : recordOf(options["payload"]);
-  return { event: options["event"], payload, ...(typeof options["key"] === "string" ? { key: options["key"] } : {}) };
+  return options;
 }
 
 function cronRun(engine: Engine, row: TriggerRow, event: BusEvent): ThenRun | undefined {
@@ -150,12 +131,17 @@ function hookRepo(engine: Engine, row: TriggerRow, view: WebhookView): { actions
 
 function genericRun(engine: Engine, row: TriggerRow, event: BusEvent): ThenRun {
   const view = webhookViewOf(event.payload);
-  const { actionsRepo, repo } = hookRepo(engine, row, view);
+  const binding = row.waitToken == null ? undefined : engine.store.waits.get(row.waitToken);
+  const boundQuest = binding === undefined ? undefined : engine.store.quests.get(binding.questId);
+  const scopedRepo = boundQuest?.repo_id == null ? undefined : engine.repos.get(boundQuest.repo_id);
+  const { repo, actionsRepo } = binding === undefined ? hookRepo(engine, row, view) : { repo: scopedRepo, actionsRepo: scopedRepo?.id };
   return {
     engine,
+    ...(binding === undefined ? {} : { waitScope: { token: binding.token, triggerId: row.id, eventId: event.id } }),
     actions: actionsOf(engine, actionsRepo),
     uses: typeof row.then["uses"] === "string" ? row.then["uses"] : "",
-    options: optionsOf(row, event),
+    options: optionsOf(row),
+    view,
     source: row.source,
     repo,
     vars: Object.fromEntries(Object.entries(event.payload).flatMap(([key, value]) => (typeof value === "string" ? [[key, value]] : []))),

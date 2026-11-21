@@ -1,4 +1,4 @@
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import type { EngineDeps } from "./deps.js";
 
 export function conversationSession(d: EngineDeps, questId: string, agent: Agent, name: string | undefined): string | undefined {

@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import { waitAction, waitEventNames } from "./wait.js";
+import { waitAction, waitResolveAction } from "./wait.js";
+import { parse } from "yaml";
 
-test("wait collects event names from until, failOn and react", () => {
+test("wait declares scoped triggers and resolution is a separate strict action", () => {
   expect(waitAction.id).toBe("wait");
   expect(
-    waitEventNames({
-      until: { event: "custom.done", match: {} },
-      failOn: { event: "custom.fail", match: {} },
-      react: [{ event: "quest.steer", match: {}, agent: "worker", prompt: "x", publish: false }],
-    }),
-  ).toEqual(["custom.done", "custom.fail", "quest.steer"]);
+    waitAction.options.parse(parse("triggers: [{ when: custom.done, then: { uses: wait.resolve, with: { outcome: success } } }]")),
+  ).toMatchObject({
+    triggers: [{ when: "custom.done" }],
+  });
+  expect(waitResolveAction.options.safeParse({ outcome: "success", questId: "forbidden" }).success).toBe(false);
 });

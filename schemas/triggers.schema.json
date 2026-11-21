@@ -1,0 +1,1429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/triggers.schema.json",
+  "title": "arise triggers",
+  "type": "object",
+  "properties": {
+    "description": {
+      "default": "",
+      "type": "string"
+    },
+    "when": {
+      "anyOf": [
+        {
+          "x-arise": "event",
+          "description": "An event name such as acme.order.created (not an expression).",
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "x-arise": "event",
+            "description": "An event name such as acme.order.created (not an expression).",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "match": {
+      "description": "Equality match on fields: every listed field must equal the given literal.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      }
+    },
+    "if": {
+      "x-arise": "expr",
+      "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
+      "type": "string",
+      "minLength": 1
+    },
+    "filter": {
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+      "type": "string",
+      "minLength": 1
+    },
+    "dedupeKey": {
+      "x-arise": "template",
+      "description": "Text with {{ dotted.path | fallback }} lookups only.",
+      "type": "string"
+    },
+    "debounce": {
+      "x-arise": "duration",
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
+      "type": "string"
+    },
+    "rateLimit": {
+      "x-arise": "rate",
+      "pattern": "^\\d+\\s*/\\s*(s|m|h|min|sec|hour)$",
+      "type": "string"
+    },
+    "concurrency": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "then": {
+      "type": "object",
+      "properties": {
+        "uses": {
+          "type": "string",
+          "minLength": 1,
+          "examples": [
+            "agent",
+            "approval",
+            "channel.send",
+            "code.plan",
+            "code.verify",
+            "cron.run",
+            "event.emit",
+            "facts.set",
+            "github.merge",
+            "github.open-pr",
+            "intake.route",
+            "pipeline.start",
+            "repo.commit",
+            "repo.diff",
+            "repo.push",
+            "repo.rebase",
+            "script",
+            "wait"
+          ],
+          "not": {
+            "const": "wait.resolve"
+          }
+        },
+        "with": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["uses"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "agent"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "checkpoint": {
+                    "type": "string"
+                  },
+                  "outputs": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": []
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": []
+                  },
+                  "mcps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": []
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "workdir": {
+                    "type": "string"
+                  },
+                  "repo": {
+                    "type": "string"
+                  }
+                },
+                "required": ["agent"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "approval"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "default": "info"
+                  },
+                  "deliver": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "channel.send"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "default": "info"
+                  },
+                  "deliver": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "code.plan"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "default": "planner"
+                  },
+                  "researcher": {
+                    "type": "string"
+                  },
+                  "researchRounds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 2
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "code.verify"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "commands": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "run": {
+                          "type": "string"
+                        },
+                        "serial": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      },
+                      "required": ["name", "run"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "cron.run"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "cron": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["cron"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "event.emit"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "payload": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "default": {}
+                  },
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": ["event"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "facts.set"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": ["values"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "github.merge"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "github.open-pr"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "check": {
+                    "type": "string",
+                    "default": "arise/review"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "intake.route"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "default": "orchestrator"
+                  },
+                  "general": {
+                    "type": "string",
+                    "default": "general"
+                  },
+                  "maxQuestionRounds": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "default": 3
+                  },
+                  "retries": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 2
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "pipeline.start"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "pipeline": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repo": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "facts": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "default": {}
+                  },
+                  "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "default": {}
+                  }
+                },
+                "required": ["pipeline"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "repo.commit"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "repo.diff"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "repo.push"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "repo.rebase"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "script"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "type": "string"
+                  },
+                  "shell": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": []
+                  },
+                  "env": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string",
+                          "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                        }
+                      }
+                    ]
+                  },
+                  "timeout": {
+                    "type": "string"
+                  },
+                  "every": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "const": "wait"
+              }
+            },
+            "required": ["uses"]
+          },
+          "then": {
+            "properties": {
+              "with": {
+                "type": "object",
+                "properties": {
+                  "triggers": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "default": "",
+                          "type": "string"
+                        },
+                        "when": {
+                          "anyOf": [
+                            {
+                              "x-arise": "event",
+                              "description": "An event name such as acme.order.created (not an expression).",
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "x-arise": "event",
+                                "description": "An event name such as acme.order.created (not an expression).",
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          ]
+                        },
+                        "match": {
+                          "description": "Equality match on fields: every listed field must equal the given literal.",
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        },
+                        "if": {
+                          "x-arise": "expr",
+                          "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "filter": {
+                          "x-arise": "path",
+                          "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "dedupeKey": {
+                          "x-arise": "template",
+                          "description": "Text with {{ dotted.path | fallback }} lookups only.",
+                          "type": "string"
+                        },
+                        "debounce": {
+                          "x-arise": "duration",
+                          "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
+                          "type": "string"
+                        },
+                        "rateLimit": {
+                          "x-arise": "rate",
+                          "pattern": "^\\d+\\s*/\\s*(s|m|h|min|sec|hour)$",
+                          "type": "string"
+                        },
+                        "concurrency": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "then": {
+                          "type": "object",
+                          "properties": {
+                            "uses": {
+                              "type": "string",
+                              "minLength": 1,
+                              "examples": [
+                                "agent",
+                                "approval",
+                                "channel.send",
+                                "code.plan",
+                                "code.verify",
+                                "cron.run",
+                                "event.emit",
+                                "facts.set",
+                                "github.merge",
+                                "github.open-pr",
+                                "intake.route",
+                                "pipeline.start",
+                                "repo.commit",
+                                "repo.diff",
+                                "repo.push",
+                                "repo.rebase",
+                                "script",
+                                "wait.resolve"
+                              ]
+                            },
+                            "with": {
+                              "default": {},
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "required": ["uses"],
+                          "additionalProperties": false,
+                          "allOf": [
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "agent"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agent": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "prompt": {
+                                        "type": "string",
+                                        "default": ""
+                                      },
+                                      "checkpoint": {
+                                        "type": "string"
+                                      },
+                                      "outputs": {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                      },
+                                      "skills": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "default": []
+                                      },
+                                      "tools": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "default": []
+                                      },
+                                      "mcps": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "default": []
+                                      },
+                                      "model": {
+                                        "type": "string"
+                                      },
+                                      "workdir": {
+                                        "type": "string"
+                                      },
+                                      "repo": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["agent"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "approval"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "default": "info"
+                                      },
+                                      "deliver": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "channel.send"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "default": "info"
+                                      },
+                                      "deliver": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "code.plan"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agent": {
+                                        "type": "string",
+                                        "default": "planner"
+                                      },
+                                      "researcher": {
+                                        "type": "string"
+                                      },
+                                      "researchRounds": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "default": 2
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "code.verify"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "commands": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "run": {
+                                              "type": "string"
+                                            },
+                                            "serial": {
+                                              "type": "boolean",
+                                              "default": false
+                                            }
+                                          },
+                                          "required": ["name", "run"],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "cron.run"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cron": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": ["cron"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "event.emit"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "event": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "payload": {
+                                        "type": "object",
+                                        "additionalProperties": {},
+                                        "default": {}
+                                      },
+                                      "key": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["event"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "facts.set"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "values": {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                      }
+                                    },
+                                    "required": ["values"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "github.merge"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "github.open-pr"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "check": {
+                                        "type": "string",
+                                        "default": "arise/review"
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "intake.route"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agent": {
+                                        "type": "string",
+                                        "default": "orchestrator"
+                                      },
+                                      "general": {
+                                        "type": "string",
+                                        "default": "general"
+                                      },
+                                      "maxQuestionRounds": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "default": 3
+                                      },
+                                      "retries": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "default": 2
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "pipeline.start"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "pipeline": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "repo": {
+                                        "type": "string"
+                                      },
+                                      "prompt": {
+                                        "type": "string",
+                                        "default": ""
+                                      },
+                                      "facts": {
+                                        "type": "object",
+                                        "additionalProperties": {},
+                                        "default": {}
+                                      },
+                                      "labels": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        },
+                                        "default": {}
+                                      }
+                                    },
+                                    "required": ["pipeline"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "repo.commit"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "message": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "repo.diff"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "repo.push"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "repo.rebase"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "script"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "run": {
+                                        "type": "string"
+                                      },
+                                      "shell": {
+                                        "type": "string"
+                                      },
+                                      "args": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "default": []
+                                      },
+                                      "env": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                            }
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string",
+                                              "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "timeout": {
+                                        "type": "string"
+                                      },
+                                      "every": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "uses": {
+                                    "const": "wait.resolve"
+                                  }
+                                },
+                                "required": ["uses"]
+                              },
+                              "then": {
+                                "properties": {
+                                  "with": {
+                                    "type": "object",
+                                    "properties": {
+                                      "outcome": {
+                                        "type": "string",
+                                        "enum": ["success", "fail"]
+                                      }
+                                    },
+                                    "required": ["outcome"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["when", "then"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "watch": {
+                    "type": "object",
+                    "properties": {
+                      "uses": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "with": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "default": {}
+                      },
+                      "every": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["uses"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["triggers"],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["when", "then"],
+  "additionalProperties": false
+}

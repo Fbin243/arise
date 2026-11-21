@@ -19,13 +19,14 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "ratchet": "bun scripts/ratchet.ts",
-    "quality:update": "bun run test:coverage && bun scripts/ratchet.ts --update && bun scripts/coverage.ts --update",
+    "quality:update": "bun run test:coverage && bun scripts/ratchet.ts --update",
     "knip": "knip",
     "sdk:api": "bun scripts/sdk-api.ts",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run ratchet && bun run knip && bun run sdk:api && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run ratchet && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
     "denylist": "bun scripts/denylist.ts",
     "audit": "bun audit --audit-level=high --prod",
-    "mutation": "stryker run"
+    "mutation": "stryker run",
+    "config:schema": "bun scripts/config-schema.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

@@ -1,5 +1,5 @@
 import type { AriseConfig } from "../config.js";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 
 export interface ResolvedRetry {
   max: number;

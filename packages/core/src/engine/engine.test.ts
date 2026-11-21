@@ -8,7 +8,7 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
 import { BOTS, tree } from "../test-support.js";
-import { PipelineSchema } from "../registry/schemas.js";
+import { PipelineSchema } from "../registry/schemas/pipeline.js";
 
 function setup(pipeline: string, yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}) {
   const home = tree({ ...BOTS, [`pipelines/${pipeline}.yaml`]: yaml });

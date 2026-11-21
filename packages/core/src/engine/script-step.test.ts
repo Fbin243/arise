@@ -19,7 +19,7 @@ const PIPELINE = [
   "    kind: script",
   "    run: build.sh",
   "    args: ['{{title}}', fixed]",
-  `    env: { TOKEN: '\${TOKEN}', BRANCH: '{{branch}}' }`,
+  `    env: { TOKEN: '\${TOKEN}' }`,
   "    every: 30s",
   "    on: { changes: { goto: build, prompt: 'retry: {{detail}}', maxLoops: 2 } }",
   "  - { id: after, kind: notify, needs: [build], with: { text: finished } }",

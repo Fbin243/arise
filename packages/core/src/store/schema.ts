@@ -6,6 +6,8 @@ import type {
   TriggerRunsTable,
   TriggerWhenTable,
   TriggersTable,
+  WaitBindingsTable,
+  WaitCandidatesTable,
 } from "./durable-tables.js";
 
 export type StepStatus = "pending" | "running" | "success" | "fail" | "changes" | "wait" | "halted" | "timeout";
@@ -236,6 +238,8 @@ export interface Schema {
   jobs: JobsTable;
   subscriptions: SubscriptionsTable;
   triggers: TriggersTable;
+  wait_bindings: WaitBindingsTable;
+  wait_candidates: WaitCandidatesTable;
   trigger_when: TriggerWhenTable;
   trigger_runs: TriggerRunsTable;
   semaphore_holds: SemaphoreHoldsTable;

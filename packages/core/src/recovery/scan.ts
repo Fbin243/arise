@@ -1,6 +1,6 @@
 import type { AriseConfig } from "../config.js";
 import type { QuestExecutor } from "../quest-executor.js";
-import type { PipelineDef } from "../registry/schemas.js";
+import type { PipelineDef } from "../registry/schemas/pipeline.js";
 import type { Store } from "../store/index.js";
 import { QUEST_SCOPE } from "../store/reserved-keys.js";
 import type { QuestRow } from "../store/quests.js";

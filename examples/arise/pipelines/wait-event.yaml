@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
+description: Wait for an external event correlated to this quest.
+steps:
+  - id: reviewed
+    uses: wait
+    with:
+      triggers:
+        - when: custom.reviewed
+          match: { quest: "{{ quest.id }}", approved: true }
+          then: { uses: wait.resolve, with: { outcome: success } }
+        - when: custom.reviewed
+          match: { quest: "{{ quest.id }}", approved: false }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+  - id: announce
+    needs: [reviewed]
+    uses: channel.send
+    with: { message: "Reviewed {{ quest.title }}" }

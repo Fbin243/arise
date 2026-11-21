@@ -8,7 +8,7 @@ import { Store } from "../store/index.js";
 import type { EngineDeps } from "./deps.js";
 import { stepContext } from "./step-context.js";
 import { StepRuns } from "./step-runs.js";
-import { StepSchema } from "../registry/schemas.js";
+import { StepSchema } from "../registry/schemas/pipeline.js";
 
 test("refuses capabilities that the action did not declare", () => {
   const store = new Store();

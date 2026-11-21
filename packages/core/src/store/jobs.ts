@@ -121,6 +121,7 @@ export class JobsRepo {
         .where("run_at", "<=", now)
         .where("failed", "=", 0)
         .where((eb) => eb.or([eb("lease_until", "is", null), eb("lease_until", "<", now)]))
+        .orderBy(sql<number>`CASE WHEN kind = 'wait.resolve' THEN 1 ELSE 0 END`)
         .orderBy("run_at")
         .orderBy("id")
         .limit(1),

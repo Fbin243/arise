@@ -7,7 +7,7 @@ test("loads a file-declared action from YAML", () => {
   const dir = tree({
     "actions/demo.echo.yaml": [
       "id: demo.echo",
-      "options: { type: object, properties: { text: { type: string } } }",
+      "with: { type: object, properties: { text: { type: string } } }",
       "outputs: { type: object, properties: { text: { type: string } } }",
       "run: echo.py",
     ].join("\n"),
@@ -16,15 +16,13 @@ test("loads a file-declared action from YAML", () => {
   const [action] = loadActionManifests([{ dir, source: "user" }]);
   expect(action?.id).toBe("demo.echo");
   expect(action?.requires.map((c) => c.id)).toContain("scripts");
-  expect(manifestAction({ id: "demo.echo", options: { type: "object" }, outputs: { type: "object" }, run: "echo.py" }).id).toBe(
-    "demo.echo",
-  );
+  expect(manifestAction({ id: "demo.echo", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py" }).id).toBe("demo.echo");
 });
 
 test("manifest run maps script results to outcomes", async () => {
   const action = manifestAction({
     id: "demo.echo",
-    options: { type: "object" },
+    with: { type: "object" },
     outputs: { type: "object" },
     run: "echo.py",
     requires: ["events"],
@@ -67,7 +65,7 @@ test("manifest run maps script results to outcomes", async () => {
   await expect(run({ kind: "text", text: "nope" })).rejects.toThrow("structured");
   await expect(run({ kind: "json", value: { outcome: "nope" } })).rejects.toThrow("invalid outcome");
   expect(() =>
-    manifestAction({ id: "demo.echo", options: { type: "object" }, outputs: { type: "object" }, run: "echo.py", requires: ["missing"] }),
+    manifestAction({ id: "demo.echo", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py", requires: ["missing"] }),
   ).toThrow("unknown capability");
   expect(loadActionManifests([{ dir: tree({}), source: "user" }])).toEqual([]);
 });

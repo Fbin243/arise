@@ -85,21 +85,21 @@ A pipeline is a DAG (optional `limits` override the quest budget, an `approval` 
 ```yaml
 steps:
   - id: ci
-    kind: wait
+    uses: wait
     needs: [pr]
-    until:
-      - { event: github.ci.finished, match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: success } }
-    failOn: { event: some.ext.failed, match: { id: "{{pr.number}}" } }
-    poll: { every: 60s, probe: github.pr-status, with: { pr: "{{pr.number}}" } }
-    react:
-      - event: github.ci.finished
-        match: { pr: "{{pr.number}}", state: failure }
-        bot: ci-fixer
-        prompt: "CI failed on {{event.sha}}. Failing checks: {{event.failed}}. Treat the failure message as the requirement even when the repository does not mention it. Make the change that satisfies it."
-        publish: true
+    with:
+      triggers:
+        - when: github.ci.finished
+          match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: success }
+          then: { uses: wait.resolve, with: { outcome: success } }
+        - when: github.ci.finished
+          match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: failure }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+      watch: { every: 60s, uses: github.pr-status, with: { pr: "{{pr.number}}" } }
+    on: { fail: { goto: fix, prompt: "Repair {{detail}}" } }
 ```
 
-`wait` semantics (the poll probe is a built-in; scripts poll with a `kind: script` step that returns `wait`): events emitted after the step began are evaluated; `failOn` fails the step; each matching `react` event runs its bot once (idempotent per event id, bounded by fix loops) and the step keeps waiting; `until` completes it. While waiting with a `poll`, the engine creates a temporary cron job `quest:<quest>:<step>` that runs the probe every interval and removes it when the step ends, fails or the quest stops. `quest.steer` events (from `arise steer`, Telegram, the dashboard) can be handled by a `react` rule.
+`wait` uses the shared Trigger engine, not a private event matcher. Inline declarations are rendered once and bound to a durable waiting-attempt token and event cursor, atomically with the waiting state. `wait.resolve` is an existing-category core Action available only to that bound Trigger; it stores the event outputs and applies the FSM transactionally. Same-batch failure takes priority over success. Duplicate jobs and stale attempt tokens cannot complete a later wait. Restart retains bindings/cursors; completion, failure, stop or loop removes bindings and quest-scoped Watchers. An optional `watch` uses durable watch jobs. V1 `until` and `failOn` migrate to scoped Triggers; reactions require explicit repair steps and bounded `on.fail` routing when automated conversion cannot preserve their semantics. See `docs/config.md`.
 
 ### Event bus
 
@@ -165,6 +165,8 @@ Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers (Work); Bots, Skills, MCP, To
 A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin` and `idleMin` guards (aborting the agent session or killing the script, `on.timeout` loop rule), the quest `maxMinutes` enforced while a step runs, a generic error classifier with backoff retries and quota pauses (`fallbackModels`, scripts answer `retry` or exit 75), resume from the stored step checkpoint after a daemon restart, retry/skip/goto/edit-facts/interrupt controls, `maxWaitMin` and `remindMin`, watcher health events, a five-minute watchdog and `arise doctor`. It lives in `packages/core/src/recovery` plus the executor (`quest-executor.ts`, the class `QuestExecutor` that runs a quest), `fsm/`, `engine/settle.ts` and `dispatcher.ts`; the server adds `watchdog.ts`, `doctor.ts` and the control routes.
 
 ## Behaviour changes versus v4
+
+- Phase C: wait v2 uses `with.triggers` plus attempt-scoped `wait.resolve`; `until`, `failOn` and `react` are rejected on wait v2. Reactions are explicit steps and loop rules; legacy selectors migrate automatically and unsupported reactions produce actionable diagnostics. Wait matching now uses the same durable Trigger/jobs/outbox path as other event-driven actions.
 
 - Step control flow runs on an explicit state machine (`fsm/`, table `step_transitions`). An unhandled error from a step (a crashed agent, a missing agent) now ends the step as `fail` with the message as its detail and blocks the quest with `error: <message>`; before, the step stayed `running`. A retry or Re-arise therefore resumes it with "the previous attempt stopped: <message>" instead of "the daemon restarted".
 - Signals are `decide`, `message`, `resume` and `stop`. The v1 routes and CLI commands keep working through a compatibility layer. A text sent as feedback while a plan or the intake orchestrator is waiting for answers is read as the answer (the step decides what a `message` means). Quest-level `reject` is still `stop`. At an `approval` action, `decide reject` fails the step; the gate parks in `needs_human` (display status `wait`) until a `decide`.

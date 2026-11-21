@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeFakePorts } from "@arise/core";
 import { Engine } from "./engine.js";
+import { pump } from "./automation-support.js";
 
 const PIPELINE = [
   "id: build",
@@ -11,6 +12,79 @@ const PIPELINE = [
   "  - { id: build, kind: agent, bot: worker, prompt: build, resume: true }",
   "  - { id: check, kind: notify, needs: [build], with: { text: done } }",
 ].join("\n");
+
+for (const boundary of ["before-enqueue", "after-enqueue", "before-apply", "after-apply"] as const) {
+  test(`SIGKILL ${boundary} preserves a scoped wait and resolves it exactly once after restart`, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "arise-wait-kill-"));
+    const home = join(dir, "home");
+    const dbPath = join(dir, "arise.db");
+    const marker = join(dir, "ready");
+    mkdirSync(join(home, "pipelines"), { recursive: true });
+    writeFileSync(join(home, "config.yaml"), "configVersion: 2\npipeline: bound\n");
+    writeFileSync(
+      join(home, "pipelines", "bound.yaml"),
+      "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.finished\n          match: { ok: true }\n          then: { uses: wait.resolve, with: { outcome: success } }\n  - { id: done, uses: facts.set, needs: [w], with: { values: { done: true } } }\n",
+    );
+    const childSrc = join(dir, "child.ts");
+    writeFileSync(
+      childSrc,
+      `
+import { writeFileSync } from "node:fs";
+import { makeFakePorts, JOB_WAIT_RESOLVE, finishWaitResolution } from ${JSON.stringify(join(import.meta.dir, "../../core/src/index.ts"))};
+import { Engine } from ${JSON.stringify(join(import.meta.dir, "engine.ts"))};
+const fake = makeFakePorts();
+const engine = new Engine({ dbPath: ${JSON.stringify(dbPath)}, home: ${JSON.stringify(home)}, stopFile: ${JSON.stringify(join(dir, "STOP"))}, ports: fake.ports, runtimeRegistry: fake.runtimeRegistry });
+setInterval(() => {}, 10000);
+const id = engine.life.createQuest(null, "wait", "bound");
+await engine.base.pipeline.run(id);
+const binding = engine.store.waits.forStep(id, "w");
+const ready = () => writeFileSync(${JSON.stringify(marker)}, JSON.stringify({ id, binding }));
+if (${JSON.stringify(boundary)} === "before-enqueue") { engine.store.afterTx = undefined; engine.bus.afterEmit = undefined; }
+if (${JSON.stringify(boundary)}.endsWith("apply")) engine.worker.handle(JOB_WAIT_RESOLVE, async () => {
+  if (${JSON.stringify(boundary)} === "after-apply") await finishWaitResolution(engine.base.pipeline.engineDeps, engine.base.pipeline.definition(id), binding.token);
+  ready();
+  await new Promise(() => {});
+});
+engine.bus.emit("custom.finished", { ok: true }, { key: "finish-once" });
+if (${JSON.stringify(boundary)}.endsWith("apply")) await engine.worker.tick(Date.now() + 1000);
+else ready();
+await new Promise(() => {});
+`,
+    );
+    const errLog = join(dir, "child.err");
+    const child = Bun.spawn([process.execPath, childSrc], { stdout: "ignore", stderr: Bun.file(errLog) });
+    let saved: { id: string; binding: { token: string; cursor: number } } | undefined;
+    try {
+      for (let n = 0; n < 500; n++) {
+        try {
+          saved = JSON.parse(readFileSync(marker, "utf8"));
+          break;
+        } catch {
+          await Bun.sleep(20);
+        }
+      }
+      if (saved === undefined) throw new Error(`child never reached ${boundary}: ${readFileSync(errLog, "utf8")}`);
+    } finally {
+      child.kill("SIGKILL");
+      await child.exited;
+    }
+    const fake = makeFakePorts();
+    const engine = new Engine({ dbPath, home, stopFile: join(dir, "STOP"), ports: fake.ports, runtimeRegistry: fake.runtimeRegistry });
+    if (boundary !== "after-apply") {
+      expect(engine.store.waits.forStep(saved.id, "w")?.token).toBe(saved.binding.token);
+      expect(engine.store.waits.forStep(saved.id, "w")?.cursor).toBe(saved.binding.cursor);
+    }
+    await engine.recover();
+    await engine.worker.tick(Date.now() + 60_000);
+    await pump(engine);
+    await engine.base.dispatcher.idle();
+    expect(engine.store.quests.must(saved.id).completed).toBe(1);
+    expect(engine.store.outputs.field(saved.id, "w", "payload")).toEqual({ ok: true });
+    expect(engine.store.transitions.list(saved.id).filter((row) => row.stepId === "w" && row.event === "outcome:success")).toHaveLength(1);
+    expect(engine.store.waits.forStep(saved.id, "w")).toBeUndefined();
+    engine.close();
+  }, 20_000);
+}
 
 test("SIGKILL mid-run still completes the quest on a restarted engine", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arise-engine-kill-"));

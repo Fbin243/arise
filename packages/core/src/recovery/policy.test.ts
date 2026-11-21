@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
-import { type Step, StepSchema } from "../registry/schemas.js";
+import { type Step, StepSchema } from "../registry/schemas/pipeline.js";
 import { backoffMs, isManualPause, parsePause, retryPolicy, stepTimeouts } from "./policy.js";
 
 function stepOf(extra: Record<string, unknown> = {}): Step {
@@ -16,7 +16,7 @@ describe("retryPolicy", () => {
 
   it("lets a step override each field on its own", () => {
     expect(retryPolicy(stepOf({ retry: { max: 1 } }), config)).toEqual({ max: 1, backoffSec: [5, 10] });
-    expect(retryPolicy(stepOf({ retry: { backoffSec: [7] } }), config)).toEqual({ max: 4, backoffSec: [7] });
+    expect(retryPolicy(stepOf({ retry: { backoff: "7s" } }), config)).toEqual({ max: 4, backoffSec: [7] });
   });
 });
 
@@ -42,7 +42,7 @@ describe("backoffMs", () => {
 describe("stepTimeouts", () => {
   it("converts configured minutes and honours step overrides", () => {
     expect(stepTimeouts(stepOf(), config)).toEqual({ timeoutMs: 600_000, idleMs: 120_000 });
-    expect(stepTimeouts(stepOf({ timeoutMin: 1, idleMin: 0 }), config)).toEqual({ timeoutMs: 60_000, idleMs: 0 });
+    expect(stepTimeouts(stepOf({ timeout: "1m", idle: "0s" }), config)).toEqual({ timeoutMs: 60_000, idleMs: 0 });
   });
 });
 

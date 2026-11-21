@@ -21,7 +21,7 @@ test("previews, rewrites and idempotently migrates agents and action calls", () 
   expect(readFileSync(join(dir, "pipelines/p.yaml"), "utf8")).toContain("uses: agent");
   expect(readFileSync(join(dir, "cron/j.yaml"), "utf8")).toContain("uses: script");
   expect(readFileSync(join(dir, "webhooks/h.yaml"), "utf8")).toContain("uses: event.emit");
-  expect(migrateConfig(dir, true)).toEqual({ paths: [], written: true });
+  expect(migrateConfig(dir, true)).toEqual({ paths: [], written: true, version: 2, unsupported: [] });
 });
 
 test("refuses collisions, invalid YAML, removed watchers and writes into source", () => {
@@ -48,7 +48,44 @@ test("rewrites legacy config sections and workspace keys, and is idempotent", ()
   expect(config).not.toContain("extensions");
   expect(config).toContain("base: trunk");
   const pipeline = readFileSync(join(dir, "pipelines/p.yaml"), "utf8");
-  expect(pipeline).toContain("{{repo.diff}}");
+  expect(pipeline).toContain("uses: repo.diff");
+  expect(pipeline).toContain("{{ steps.r-diff.outputs.diff }}");
+  expect(config).toContain("configVersion: 2");
   expect(pipeline).toContain("checkpoint: save");
-  expect(migrateConfig(dir, true)).toEqual({ paths: [], written: true });
+  expect(migrateConfig(dir, true)).toEqual({ paths: [], written: true, version: 2, unsupported: [] });
+});
+
+test("reports what cannot be migrated with file and line, keeps the layer on v1 and still converts the rest", () => {
+  const dir = tree({
+    "agents/a.yaml": "model: test/model\naccess: read-only\n",
+    "pipelines/review.yaml": "steps:\n  - { id: r, uses: agent, with: { agent: a, verdict: APPROVE } }\n",
+    "pipelines/wait.yaml": "steps:\n  - id: w\n    kind: wait\n    until: { event: custom.x }\n    react: [{ event: custom.y, bot: a }]\n",
+    "webhooks/h.yaml": "transform: t.sh\nparser: github.hooks\n",
+  });
+  const preview = migrateConfig(dir, false);
+  expect(preview.version).toBe(1);
+  expect(preview.unsupported).toHaveLength(3);
+  expect(preview.unsupported.join("\n")).toContain("review.yaml:2:45: steps.r.with.verdict");
+  expect(preview.unsupported.join("\n")).toContain("wait.react was removed");
+  expect(preview.unsupported.join("\n")).toContain("transform and parser cannot be combined");
+  const written = migrateConfig(dir, true);
+  expect(written).toMatchObject({ written: true, version: 1 });
+  expect(readFileSync(join(dir, "agents/a.yaml"), "utf8")).toContain("workspace: read");
+  expect(existsSync(join(dir, "config.yaml"))).toBe(false);
+});
+
+test("a fully migrated tree validates strictly and is marked configVersion 2", () => {
+  const dir = tree({
+    "agents/a.yaml": "model: test/model\naccess: read-only\n",
+    "pipelines/p.yaml": "limits: { maxFixLoops: 2 }\nsteps:\n  - { id: s, kind: shell, with: { run: ls }, timeoutMin: 3 }\n",
+    "webhooks/h.yaml":
+      "secret: S\nsignature: github\nfilter: { action: opened }\nactions:\n  - { emit: custom.x, payloadMap: { n: pr.number } }\n",
+    "channels/c.yaml": "run: send.sh\ntimeoutSec: 10\n",
+  });
+  const out = migrateConfig(dir, true);
+  expect(out).toMatchObject({ written: true, version: 2, unsupported: [] });
+  expect(readFileSync(join(dir, "config.yaml"), "utf8")).toContain("configVersion: 2");
+  expect(readFileSync(join(dir, "pipelines/p.yaml"), "utf8")).toContain("timeout: 3m");
+  expect(readFileSync(join(dir, "webhooks/h.yaml"), "utf8")).toContain("hmac-sha256");
+  expect(migrateConfig(dir, true).paths).toEqual([]);
 });

@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/tools.schema.json
+description: Run the repository linter and print its summary.
+command: bun
+args: [run, lint]

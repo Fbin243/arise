@@ -3,7 +3,7 @@ import { dependentsOf } from "../engine/graph.js";
 import type { Inputs } from "../engine/settle.js";
 import type { StepEvent, StepState } from "../fsm/types.js";
 import { agentOf } from "../registry/agents.js";
-import type { PipelineDef, Step } from "../registry/schemas.js";
+import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import { type PauseInfo, parsePause } from "./policy.js";
 
 export interface ContinueOpts {

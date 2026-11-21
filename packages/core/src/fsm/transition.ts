@@ -20,7 +20,7 @@ export const ALLOWED_EVENTS: Record<StepState, readonly EventType[]> = {
   failed: ADMIN,
   retry_wait: ["timer", ...ADMIN],
   paused: ["resume", ...ADMIN],
-  waiting: ["outcome", "failure", "timeout", "suspend", "decided", "matched", ...ADMIN],
+  waiting: ["outcome", "failure", "timeout", "suspend", "decided", "matched", "cancel", ...ADMIN],
   needs_human: ["decided", ...ADMIN],
   skipped: ADMIN,
   cancelled: ADMIN,

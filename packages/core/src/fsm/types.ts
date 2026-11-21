@@ -34,7 +34,7 @@ export interface StepFailure {
   error: StepError;
 }
 
-export type StepResult = ActionResult | StepFailure;
+export type StepResult = (ActionResult & { waitBinding?: import("../registry/action-options.js").WaitOptions }) | StepFailure;
 
 export type LoopOutcome = "fail" | "revise" | "timeout";
 export type ResetCause = "restart" | "loop" | "rewind" | "goto" | "resume" | "guidance";

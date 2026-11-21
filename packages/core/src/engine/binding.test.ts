@@ -7,7 +7,7 @@ import type { AgentRunArgs } from "@arise/sdk";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { AgentSchema } from "../registry/schemas.js";
+import { agentDef } from "../__tests__/automation.js";
 import { bindingIds, renderSystem, resolveBinding } from "./binding.js";
 import { tree } from "../test-support.js";
 
@@ -81,7 +81,7 @@ describe("runtime binding", () => {
   });
 
   it("does not treat disabled opencode tools as arise tools", () => {
-    const agent = AgentSchema.parse({
+    const agent = agentDef({
       id: "w",
       model: "p/m",
       runtimeOptions: { opencode: { tools: { bash: false, lint: true, missing: true } } },

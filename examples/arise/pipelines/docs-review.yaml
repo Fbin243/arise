@@ -1,20 +1,23 @@
-id: docs-review
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
 description: Three read-only reviewers inspect the docs in parallel, then a summary is posted.
 steps:
   - id: accuracy
-    kind: agent
-    bot: reviewer
-    prompt: "Review the documentation for factual accuracy against the code. List concrete problems."
+    uses: agent
+    with:
+      agent: reviewer
+      prompt: Review the documentation for factual accuracy against the code. List concrete problems.
   - id: clarity
-    kind: agent
-    bot: reviewer
-    prompt: "Review the documentation for clarity and structure. List concrete problems."
+    uses: agent
+    with:
+      agent: reviewer
+      prompt: Review the documentation for clarity and structure. List concrete problems.
   - id: gaps
-    kind: agent
-    bot: researcher
-    prompt: "Find undocumented public behaviour and list what is missing."
+    uses: agent
+    with:
+      agent: researcher
+      prompt: Find undocumented public behaviour and list what is missing.
   - id: summary
-    kind: notify
+    uses: channel.send
     needs: [accuracy, clarity, gaps]
     with:
-      text: "Docs review finished for {{title}}"
+      message: "Docs review finished for {{ title }}"

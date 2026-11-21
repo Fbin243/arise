@@ -17,6 +17,9 @@ const legacyFiles = [
   /^packages\/core\/src\/migrations\.ts$/,
   /^packages\/core\/src\/store\/migrations\//,
   /^packages\/core\/src\/registry\/normalize\.ts$/,
+  /^packages\/core\/src\/registry\/normalize-automation\.ts$/,
+  /^packages\/core\/src\/registry\/normalize-pipeline\.ts$/,
+  /^packages\/core\/src\/registry\/normalize-with\.ts$/,
 ];
 const arrayReceivers = new Set(["workspace", "ws"]);
 const identifier = /[A-Za-z_$][\w$]*/g;

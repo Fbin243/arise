@@ -3,7 +3,7 @@ import { makeFakePorts } from "../__tests__/fakes.js";
 import { parseConfig } from "../config.js";
 import { ChannelRegistry } from "./channels.js";
 import { Lifecycle } from "../lifecycle.js";
-import { StepSchema } from "../registry/schemas.js";
+import { StepSchema } from "../registry/schemas/pipeline.js";
 import { Store } from "../store/index.js";
 import type { EngineDeps } from "./deps.js";
 import { noRepoCap, repoCap, shellCap, switchRepo } from "./repo-cap.js";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { setup } from "../recovery/test-support.js";
-import { PipelineSchema } from "../registry/schemas.js";
+import { PipelineSchema } from "../registry/schemas/pipeline.js";
 import {
   assumeAncestors,
   beginSteps,
@@ -8,7 +8,7 @@ import {
   readySteps,
   resetSteps,
   statesOf,
-  untriggered,
+  skippedByWhen,
   waitExpired,
   waitingSteps,
 } from "./step-batch.js";
@@ -53,13 +53,47 @@ test("assuming ancestors settles everything a step needs", () => {
   expect(statesOf(t.d, t.questId).get("check")).toBe("succeeded");
 });
 
-test("steps that only run on a loop wait for an input or a forced run", () => {
+test("a step whose when is false is skipped unless an input or a forced run asks for it", () => {
   const t = rig();
   const fix = t.def.steps.filter((s) => s.id === "fix");
+  expect(fix[0]?.when).toBe("input.given == true");
   const plan = { inputs: new Map(), force: new Set<string>(), resumed: new Set<string>() };
-  expect(untriggered(t.d, { questId: t.questId, def: t.def }, fix, plan).map((s) => s.id)).toEqual(["fix"]);
-  expect(untriggered(t.d, { questId: t.questId, def: t.def }, fix, { ...plan, force: new Set(["fix"]) })).toEqual([]);
-  expect(untriggered(t.d, { questId: t.questId, def: t.def }, fix, { ...plan, inputs: new Map([["fix", { prompt: "p" }]]) })).toEqual([]);
+  const at = { questId: t.questId, def: t.def };
+  expect(skippedByWhen(t.d, at, fix, plan).map((s) => s.id)).toEqual(["fix"]);
+  expect(skippedByWhen(t.d, at, fix, { ...plan, force: new Set(["fix"]) })).toEqual([]);
+  expect(skippedByWhen(t.d, at, fix, { ...plan, inputs: new Map([["fix", { prompt: "p" }]]) })).toEqual([]);
+  expect(
+    skippedByWhen(
+      t.d,
+      at,
+      t.def.steps.filter((s) => s.id === "build"),
+      plan,
+    ),
+  ).toEqual([]);
+});
+
+test("when reads labels, facts, quest fields and the state and outputs of earlier steps, and reports bad expressions", () => {
+  const t = rig(
+    [
+      "steps:",
+      "  - { id: a, uses: script, with: { shell: ok } }",
+      "  - { id: b, uses: script, needs: [a], when: \"labels.env == 'prod' && facts.n == 3 && steps.a.state == 'succeeded'\", with: { shell: ok } }",
+      '  - { id: c, uses: script, needs: [a], when: "steps.a.outputs.score >= 2", with: { shell: ok } }',
+      '  - { id: d, uses: script, needs: [a], when: "has(labels.team) && quest.fixLoops == 0", with: { shell: ok } }',
+      "  - { id: e, uses: script, needs: [a], when: \"labels.missing == 'x'\", with: { shell: ok } }",
+    ].join("\n"),
+  );
+  const plan = { inputs: new Map(), force: new Set<string>(), resumed: new Set<string>() };
+  const at = { questId: t.questId, def: t.def };
+  const [b, c, d, e] = ["b", "c", "d", "e"].map((id) => t.def.steps.filter((s) => s.id === id));
+  t.store.labels.set(t.questId, "env", "prod");
+  t.store.facts.set(t.questId, "n", 3);
+  t.store.outputs.setAll(t.questId, "a", 1, { score: 5 });
+  t.d.life.machine.step(t.questId, "a", { type: "assume" });
+  expect(skippedByWhen(t.d, at, b ?? [], plan)).toEqual([]);
+  expect(skippedByWhen(t.d, at, c ?? [], plan)).toEqual([]);
+  expect(skippedByWhen(t.d, at, d ?? [], plan).map((s) => s.id)).toEqual(["d"]);
+  expect(() => skippedByWhen(t.d, at, e ?? [], plan)).toThrow("step e when:");
 });
 
 test("a quest stops when finished, blocked for a human or paused by hand", () => {

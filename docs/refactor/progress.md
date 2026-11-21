@@ -14,7 +14,7 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 | P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Xong                | `refactor(core): run quests without a repository and move git into builtins` |
 | P5    | Agent runtime trung lập                            | Xong; parent accept | `1935d1d`                                                                    |
 | P6    | Durable execution, event, Trigger và Watcher       | Xong; parent accept | `refactor(core): persist jobs events triggers and watcher execution`         |
-| PC    | Định dạng cấu hình YAML                            | Chưa làm            |                                                                              |
+| PC    | Định dạng cấu hình YAML                            | Xong; parent accept | `refactor(config): adopt per-concept yaml v2 and shared wait triggers`       |
 | P7    | Điều khiển luồng                                   | Chưa làm            |                                                                              |
 | P8    | Application layer và server                        | Chưa làm            |                                                                              |
 | P9    | Observability                                      | Chưa làm            |                                                                              |
@@ -25,9 +25,11 @@ Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 �
 
 ## Bước tiếp theo
 
-Người dùng duyệt nâng giới hạn file lên 500 dòng: hard limit `rules.ts` và metric `file-lines` core/server. Giữ giới hạn độ phức tạp hàm, test và coverage; không tự gom file P6 trong thay đổi này. Quyết định này thay giới hạn 250 dòng đã chốt ở P4.
+Phase C đã được parent accept và commit (chưa push). Parent kiểm tra độc lập 2026-11-21: `bun run check` PASS (1398 tests, 0 fail, 15 snapshots, 4989 expects; ratchet phase P6; SDK unchanged; 15 schemas up to date; diff coverage core+sdk 98.4%), denylist sạch, `git diff --check` sạch. Chi tiết tại `phase-c/progress.md`.
 
-P6 đã được parent review độc lập và accept: check PASS (1306 tests, 0 fail, 15 snapshots), denylist và diff check sạch. Các blocker đã có regression test, gồm recurring job, claim token, cron/webhook outbox và semaphore heartbeat. Bước tiếp: subagent Sonnet 5.5 mới cho Phase C; không push.
+Tiếp theo: subagent mới (Sonnet 5.5) làm P7 theo `plan.md` Phase 7. Lưu ý: P7 bước 4 còn nhắc `until` của step `wait`; theo quyết định A (mục "Hợp đồng wait + Trigger" của PC) điều kiện wait là `if` của scoped Trigger, không khôi phục `until`. Không push.
+
+Coverage package: sàn cố định core 80 / sdk 90 / khác 60; ngoại lệ P6 `cli` 44.2 và `dashboard` 57.4. Diff coverage không đổi.
 
 ## Chi tiết từng phase đã làm
 
@@ -91,6 +93,8 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 
 ## Nhật ký quyết định
 
+- 2026-11-21: Người dùng chọn phương án A cho PC bước 8: `wait.with.triggers` dùng chung Trigger engine; `wait.resolve` có binding/token/cursor bền vững theo lượt chờ, fail ưu tiên trong cùng batch. Không thêm extension point; không chọn phương án giữ `until/failOn` và sửa giảm yêu cầu.
+
 | Ngày         | Quyết định                                                                                                                                                                                                                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11      | Mô hình khái niệm v2: 6 điểm mở rộng Watcher, Webhook, Action, Runtime, Guardrail, Channel; cấu hình Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema; dữ liệu Quest, Facts, Outputs, Labels, step_state, quest_links.                                                                                                                          |
@@ -103,10 +107,11 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 | 2026-11-20   | Chấp thuận ngoại lệ P3 hẹp cho `noBarrelFile`: chỉ exact public entrypoint paths trong `package.json.exports`. SDK entrypoints được miễn `noReExportAll` theo plan; package khác vẫn export tên tường minh. Không miễn glob index hay internal barrel, không tăng baseline. Lý do: public API tường minh bắt buộc trong P3 vẫn bị Biome nhận là barrel. |
 | 2026-11 (P4) | Ngoại lệ hẹp cho metric git-symbols: `migrations.ts`, `store/migrations/*` và `registry/normalize.ts` (SQL/normalizer lịch sử của v1, có test). Builtin `repo` là nhóm nội bộ, không phải điểm mở rộng; service nền của builtin (`Builtin.service`) nằm ngoài SDK.                                                                                      |
 | 2026-11-20   | Bỏ fitness "Core ≤ 30 file" (không khả thi, core > 100 file); giữ giới hạn 250 dòng/file. Pipeline `general` giữ đúng plan: scratch dir bị xóa khi quest xong trừ khi `workspace.keep: true`.                                                                                                                                                           |
+| 2026-11-20   | Coverage package: bỏ ratchet high-water. Sàn cố định core 80 / sdk 90 / khác 60. Chỉ `cli` 44.2 và `dashboard` 57.4 giữ ngoại lệ P6 trong `coverage-baseline.json`; không tự tăng khi coverage thật cao hơn. Diff coverage không đổi (90 core+sdk / 70 khác). Quality-baseline lint/architecture vẫn chỉ được giảm.                                     |
 
 ## Câu hỏi mở
 
-- Không có.
+- Không còn câu hỏi thiết kế mở cho PC bước 8: người dùng đã chọn A, implementation/evidence tại `phase-c/progress.md`; chờ parent review độc lập.
 
 ## Kiểm chứng bản bàn giao (P6)
 

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { ConfigSchema, moduleSettings, parseConfig, parseConfigObject } from "./config.js";
+import { moduleSettings, parseConfig, parseConfigObject } from "./config.js";
+import { ConfigSchema } from "./registry/schemas/config.js";
 
 test("defaults keep a main base, discard scratch dirs and have no label limits", () => {
   const config = parseConfig("");
@@ -41,8 +42,18 @@ test("reads the legacy workspace base key", () => {
   expect(parseConfigObject({ workspace: { base: "dev" } }).notes).toEqual([]);
 });
 
-test("agent overrides accept the legacy access values", () => {
-  expect(parseConfig("agents:\n  w: { access: worktree-write }\n  r: { access: read-only }\n").agents["w"]?.access).toBe("worktree-write");
+test("agent overrides fold the legacy access values into permissions", () => {
+  expect(parseConfig("agents:\n  w: { access: worktree-write }\n  r: { access: read-only }\n").agents["w"]?.permissions).toEqual({
+    workspace: "write",
+  });
   expect(() => parseConfig("agents:\n  w: { access: root }\n")).toThrow();
   expect(parseConfigObject("nope").config.modules).toEqual({});
+});
+
+test("configVersion 2 is strict and ignores unknown keys on v1", () => {
+  expect(parseConfigObject({ configVersion: 2, pipeline: "p" }).notes).toEqual([]);
+  expect(() => parseConfigObject({ configVersion: 2, extra: true })).toThrow("config invalid");
+  const { notes } = parseConfigObject({ mystery: 1, limits: { maxConcurrent: 3 } });
+  expect(notes.join("\n")).toContain("mystery");
+  expect(() => parseConfigObject({ limits: { maxConcurrent: -1 } })).toThrow("config invalid");
 });

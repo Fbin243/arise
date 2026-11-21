@@ -7,6 +7,19 @@ function lacksRepo(ctx: StepContext, action: string): ActionResult | undefined {
   return ctx.use(caps.repo).available() ? undefined : outcome("fail", `${action} needs a quest with a repository; this quest has none`);
 }
 
+export const repoDiffAction = defineAction({
+  id: "repo.diff",
+  options: NoOptions,
+  outputs: z.object({ diff: z.string() }),
+  requires: [caps.repo],
+  parallelSafe: true,
+  async run(ctx) {
+    const repo = ctx.use(caps.repo);
+    const diff = repo.available() ? await repo.diff() : "";
+    return outcome("success", diff === "" ? "no changes" : `${String(diff.split("\n").length)} lines`, { diff });
+  },
+});
+
 export const repoCommitAction = defineAction({
   id: "repo.commit",
   options: CommitOptions,

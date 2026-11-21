@@ -22,6 +22,7 @@ import { SemaphoresRepo } from "./semaphores.js";
 import { SubscriptionsRepo } from "./subscriptions.js";
 import { TriggersRepo } from "./triggers.js";
 import { WatchRepo } from "./watches.js";
+import { WaitBindingsRepo } from "./wait-bindings.js";
 
 export interface StoreOptions {
   outputKeys?: readonly string[];
@@ -49,6 +50,7 @@ export class Store implements StorePort {
   readonly jobs: JobsRepo;
   readonly subscriptions: SubscriptionsRepo;
   readonly triggers: TriggersRepo;
+  readonly waits: WaitBindingsRepo;
   readonly semaphores: SemaphoresRepo;
   afterTx: (() => void) | undefined;
   private applying = false;
@@ -75,6 +77,7 @@ export class Store implements StorePort {
     this.jobs = new JobsRepo(this.db);
     this.subscriptions = new SubscriptionsRepo(this.db);
     this.triggers = new TriggersRepo(this.db);
+    this.waits = new WaitBindingsRepo(this.db);
     this.semaphores = new SemaphoresRepo(this.db);
   }
 

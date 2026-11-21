@@ -1,4 +1,4 @@
-import type { PipelineDef } from "../registry/schemas.js";
+import type { PipelineDef } from "../registry/schemas/pipeline.js";
 
 export function dependentsOf(def: PipelineDef, id: string): string[] {
   const out = new Set<string>([id]);

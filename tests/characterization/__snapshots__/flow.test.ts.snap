@@ -268,12 +268,13 @@ exports[`characterization: step flow stops looping at maxLoops and parks the que
 }
 `;
 
-exports[`characterization: step flow waits for events, reacts to flaky and steer events, completes on the matching event 1`] = `
+exports[`characterization: step flow waits for events, loops through the fix step on flaky and steer events, completes on the matching event 1`] = `
 {
   "log": [
     "timeline queued: ship it",
     "timeline stage: build",
     "step build pending",
+    "step fix pending",
     "step ci pending",
     "step tell pending",
     "timeline stage: build",
@@ -282,34 +283,40 @@ exports[`characterization: step flow waits for events, reacts to flaky and steer
     "agent worker -> worker done",
     "timeline agent:worker: worker done",
     "step build success | worker done",
+    "step fix success | skipped: when is false",
     "timeline stage: ci",
     "step ci running",
     "step ci wait | waiting for custom.ci, quest.steer",
     "bus custom.ci key=noise new {"quest":"other","state":"green"}",
-    "step ci pending",
-    "timeline stage: ci",
-    "step ci running",
-    "step ci wait | waiting for custom.ci, quest.steer",
     "bus custom.ci key=f1 new {"quest":"<id1>","state":"flaky","note":"n1"}",
+    "step ci fail | custom.ci: {"quest":"<id1>","state":"flaky","note":"n1"}",
+    "step fix pending",
     "step ci pending",
-    "timeline stage: ci",
-    "step ci running",
-    "agent worker: rerun n1",
+    "step tell pending",
+    "timeline stage: fix",
+    "step fix running",
+    "agent worker: handle custom.ci: {"quest":"<id1>","state":"flaky","note":"n1"}",
     "agent worker -> worker done",
     "timeline agent:worker: worker done",
+    "step fix success | worker done",
+    "timeline stage: ci",
+    "step ci running",
     "step ci wait | waiting for custom.ci, quest.steer",
     "bus quest.steer key=steer:<id1>:<id2> new {"quest":"<id1>","text":"go left"}",
+    "step ci fail | quest.steer: go left",
+    "step fix pending",
     "step ci pending",
-    "timeline stage: ci",
-    "step ci running",
-    "agent worker: steer go left",
+    "step tell pending",
+    "timeline stage: fix",
+    "step fix running",
+    "agent worker: handle quest.steer: go left",
     "agent worker -> worker done",
     "timeline agent:worker: worker done",
-    "step ci wait | waiting for custom.ci, quest.steer",
-    "bus custom.ci key=g1 new {"quest":"<id1>","state":"green"}",
-    "step ci pending",
+    "step fix success | worker done",
     "timeline stage: ci",
     "step ci running",
+    "step ci wait | waiting for custom.ci, quest.steer",
+    "bus custom.ci key=g1 new {"quest":"<id1>","state":"green"}",
     "step ci success | custom.ci",
     "timeline stage: tell",
     "step tell running",
@@ -332,6 +339,10 @@ exports[`characterization: step flow waits for events, reacts to flaky and steer
           "status": "success",
         },
         {
+          "id": "fix",
+          "status": "success",
+        },
+        {
           "id": "ci",
           "status": "success",
         },
@@ -347,12 +358,13 @@ exports[`characterization: step flow waits for events, reacts to flaky and steer
 }
 `;
 
-exports[`characterization: step flow fails the wait step on a failOn event 1`] = `
+exports[`characterization: step flow parks the quest when a failOn event arrives and the step has no fail rule 1`] = `
 {
   "log": [
     "timeline queued: ship it",
     "timeline stage: build",
     "step build pending",
+    "step fix pending",
     "step ci pending",
     "step tell pending",
     "timeline stage: build",
@@ -361,29 +373,31 @@ exports[`characterization: step flow fails the wait step on a failOn event 1`] =
     "agent worker -> worker done",
     "timeline agent:worker: worker done",
     "step build success | worker done",
+    "step fix success | skipped: when is false",
     "timeline stage: ci",
     "step ci running",
     "step ci wait | waiting for custom.ci, quest.steer",
     "bus custom.ci key=r1 new {"quest":"<id1>","state":"red"}",
-    "step ci pending",
-    "timeline stage: ci",
-    "step ci running",
-    "step ci fail | custom.ci",
-    "timeline quest.blocked: ci fail: custom.ci",
-    "bus quest.blocked new {"quest":"<id1>","reason":"ci fail: custom.ci"}",
-    "notify needs_human: ci fail: custom.ci",
+    "step ci fail | custom.ci: {"quest":"<id1>","state":"red"}",
+    "timeline quest.blocked: ci fail: custom.ci: {"quest":"<id1>","state":"red"}",
+    "bus quest.blocked new {"quest":"<id1>","reason":"ci fail: custom.ci: {\\"quest\\":\\"<id1>\\",\\"state\\":\\"red\\"}"}",
+    "notify needs_human: ci fail: custom.ci: {"quest":"<id1>","state":"red"}",
   ],
   "quests": [
     {
       "facts": {},
       "fixLoops": 0,
       "lane": "needs_you",
-      "needsHumanReason": "ci fail: custom.ci",
+      "needsHumanReason": "ci fail: custom.ci: {"quest":"<id1>","state":"red"}",
       "pause": null,
-      "pipeline": "waiting",
+      "pipeline": "bare",
       "progress": [
         {
           "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "fix",
           "status": "success",
         },
         {

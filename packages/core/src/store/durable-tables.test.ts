@@ -33,6 +33,7 @@ test("durable table shapes include lease, cursor and unique run keys", () => {
     cursor: 0,
   };
   const trigger: TriggersTable = {
+    wait_token: null,
     id: "t",
     source: "yaml",
     when_json: "[]",

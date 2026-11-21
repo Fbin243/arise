@@ -12,7 +12,7 @@ export const approvalAction = defineAction({
   requires: [caps.human, kernel],
   async run(ctx) {
     if (ctx.entering) {
-      const text = ctx.with.text ?? `${ctx.step.id}: approval required`;
+      const text = ctx.with.message ?? `${ctx.step.id}: approval required`;
       await ctx.use(caps.human).approve(text);
     }
     return outcome("wait", "awaiting approval");

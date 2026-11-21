@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import { setup } from "../recovery/test-support.js";
 import type { AgentLink } from "../repo-port.js";
 import { afterAgent, agentCall, aroundAgent } from "./agent-links.js";

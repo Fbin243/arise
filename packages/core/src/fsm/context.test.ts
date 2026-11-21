@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { parseConfig } from "../config.js";
-import type { Step } from "../registry/schemas.js";
-import { StepSchema } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
+import { StepSchema } from "../registry/schemas/pipeline.js";
 import { Lifecycle } from "../lifecycle.js";
 import { Store } from "../store/index.js";
 import { transitionCtx } from "./context.js";
@@ -39,7 +39,7 @@ describe("transitionCtx", () => {
     const ctx = transitionCtx(
       { store, config: parseConfig(""), random: () => 0.5 },
       quest(store),
-      step({ retry: { max: 1, backoffSec: [2] }, on: { changes: { goto: "build" } } }),
+      step({ retry: { max: 1, backoff: "2s" }, on: { revise: { goto: "build" } } }),
     );
     expect(ctx.retry).toMatchObject({ attempts: 0, max: 1, delayMs: 2000 });
     expect(ctx.rules.revise).toBe(true);

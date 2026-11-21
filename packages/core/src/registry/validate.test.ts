@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import { tree } from "../test-support.js";
 import { standardLayers } from "./load.js";
 import { cronJob } from "../__tests__/automation.js";
-import { WebhookSchema } from "./automation-schemas.js";
-import { PipelineSchema } from "./schemas.js";
+import { webhookDef } from "../__tests__/automation.js";
+import { PipelineSchema } from "./schemas/pipeline.js";
 import { loadRegistries, validateCron, validatePipeline, validateRegistries, validateWebhook, warnRegistries } from "./validate.js";
+import { ActionRegistry } from "../actions/registry.js";
+import { RegistryError } from "./load.js";
 
 function registries(files: Record<string, string> = {}) {
   const home = tree({ "agents/a.yaml": "model: p/m\n", ...files });
@@ -50,14 +52,13 @@ test("cron jobs check their schedule, call and delivery targets", () => {
   expect(validateCron(wait, r).join()).toContain('"wait" is unavailable from then');
 });
 
-test("webhooks need a secret for signatures and a prompt for delivery-only mode", () => {
+test("webhooks need a prompt and targets for delivery-only mode", () => {
   const r = registries();
-  const hook = (extra: Record<string, unknown>) => WebhookSchema.parse({ id: "h", ...extra });
+  const hook = (extra: Record<string, unknown>) => webhookDef({ id: "h", ...extra });
   expect(validateWebhook(hook({}), r)).toEqual([]);
-  expect(validateWebhook(hook({ signature: "github" }), r).join()).toContain("needs secret");
-  expect(validateWebhook(hook({ signature: "github", secret: "S", verify: { provider: "x" } }), r).join()).toContain(
-    "either signature or verify",
-  );
+  expect(validateWebhook(hook({ verify: { provider: "x", secret: "S" } }), r)).toEqual([]);
+  expect(validateWebhook(hook({ verify: { "hmac-sha256": { secret: "S", header: "x-sig" } }, parser: "scripts/p.py" }), r)).toEqual([]);
+  expect(validateWebhook(hook({ deliverOnly: true, prompt: "x" }), r).join()).toContain("deliverOnly needs deliver targets");
   expect(validateWebhook(hook({ deliverOnly: true }), r).join()).toContain("deliverOnly needs a prompt");
 });
 
@@ -90,4 +91,23 @@ test("whole registries validate and disabled notifier targets only warn", () => 
   const r = loadRegistries(standardLayers(home, null, "/nonexistent"));
   expect(validateRegistries(r)).toEqual([]);
   expect(warnRegistries(r)).toEqual(['cron j: notifier "off" is disabled, deliveries to it are skipped']);
+});
+
+test("the production loader rejects static option errors beside templates with file positions", () => {
+  const home = tree({
+    "config.yaml": "configVersion: 2\n",
+    "agents/a.yaml": "model: p/m\n",
+    "pipelines/p.yaml":
+      'steps:\n  - id: s\n    uses: agent\n    with:\n      agent: a\n      prompt: "{{ quest.prompt }}"\n      typo: true\n',
+  });
+  let caught: unknown;
+  try {
+    loadRegistries(standardLayers(home, null, "/nonexistent"), {}, new ActionRegistry().sets());
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(RegistryError);
+  if (!(caught instanceof RegistryError)) return;
+  expect(caught.message).toContain("p.yaml:7:7");
+  expect(caught.diagnostics).toMatchObject([{ path: "steps.s.with.typo", line: 7, col: 7 }]);
 });

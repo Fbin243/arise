@@ -59,6 +59,9 @@ export interface HarnessOptions extends FakeOptions {
   stop?: boolean;
 }
 
+export const APPROVED = JSON.stringify({ approved: true, feedback: "looks good" });
+export const CHANGES = JSON.stringify({ approved: false, feedback: "rename the helper" });
+
 export const DIRECT = "modules:\n  code:\n    plan:\n      mode: direct\n";
 
 export async function makeHarness(opts: HarnessOptions = {}) {
@@ -73,7 +76,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),
     env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
   });
-  const fake = makeFakePorts({ fallback: { reviewer: "VERDICT: APPROVE", planner: "PLAN: planner done" }, ...opts });
+  const fake = makeFakePorts({ fallback: { reviewer: APPROVED, planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
   const engine = new Engine({

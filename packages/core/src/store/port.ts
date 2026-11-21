@@ -18,6 +18,7 @@ import type { DeliveriesRepo, WebhookDeliveriesRepo } from "./deliveries.js";
 import type { ChangesRepo } from "./changes.js";
 import type { CronRepo } from "./cron.js";
 import type { WatchRepo } from "./watches.js";
+import type { WaitBindingsRepo } from "./wait-bindings.js";
 
 export interface StorePort {
   repos: ReposRepo;
@@ -40,6 +41,7 @@ export interface StorePort {
   jobs: JobsRepo;
   subscriptions: SubscriptionsRepo;
   triggers: TriggersRepo;
+  waits: WaitBindingsRepo;
   semaphores: SemaphoresRepo;
   id(): string;
   inTransaction(): boolean;

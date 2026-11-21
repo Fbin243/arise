@@ -61,7 +61,7 @@ describe("registries", () => {
       "skills/style/SKILL.md": "---\ndescription: house style\n---\nUse tabs.",
     });
     const project = tree({ ".arise/bots/reviewer.yaml": "description: project reviewer\n" });
-    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin" }]));
+    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin", version: 1 }]));
     const reviewer = r.agents.get("reviewer");
     expect(reviewer?.source).toBe("project");
     expect(reviewer?.value).toMatchObject({
@@ -77,7 +77,9 @@ describe("registries", () => {
 
   it("applies config agent overrides through aliases", () => {
     const ext = tree({ ...BOTS });
-    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin" }]), { igris: { model: "openai/fast" } });
+    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin", version: 1 }]), {
+      igris: { model: "openai/fast" },
+    });
     expect(r.agents.get("implementer")?.value.model).toBe("openai/fast");
     expect(r.agents.get("implementer")?.value.permissions.workspace).toBe("write");
   });
@@ -164,19 +166,16 @@ describe("wait, cron and webhook validation", () => {
     expect(p.join("\n")).toContain("watchers: on steps is no longer supported; start a watch bound to the quest");
   });
 
-  it("requires until on wait steps and rejects wait fields elsewhere", () => {
-    expect(check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait }\n" })).toContain(
-      "pipeline w step a: with (root): wait needs until: { event, if }",
-    );
+  it("requires triggers on wait steps and rejects wait fields elsewhere", () => {
+    expect(check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait }\n" }).join()).toContain("with triggers:");
     const p = check({ "pipelines/n.yaml": "steps:\n  - { id: a, kind: notify, until: { event: custom.x } }\n" });
     expect(p.join("\n")).toContain("Unrecognized key(s) in object: 'until'");
   });
 
-  it("accepts custom and quest events and validates poll durations", () => {
+  it("accepts custom and quest events and validates watch durations", () => {
     expect(
       check({
-        "pipelines/ok.yaml":
-          "steps:\n  - { id: a, kind: wait, until: { event: custom.go }, react: [{ event: quest.steer, bot: planner }] }\n",
+        "pipelines/ok.yaml": "steps:\n  - { id: a, kind: wait, until: { event: custom.go }, failOn: { event: quest.steer } }\n",
       }),
     ).toEqual([]);
     const p = check({
@@ -203,9 +202,9 @@ describe("wait, cron and webhook validation", () => {
     expect(p.join("\n")).toContain('unknown event "nope.thing"');
     expect(p).toContain('webhook h: unknown cron job "ghost"');
     expect(p).toContain('webhook h: unknown pipeline "ghost"');
-    expect(check({ "webhooks/v.yaml": "verify: { kind: hmac-sha256, header: x-sig }\n" })).toContain(
-      `webhook v: signature needs secret (\${KEY} or an env var name)`,
-    );
+    const bare = check({ "webhooks/v.yaml": "verify: { kind: hmac-sha256, header: x-sig }\n" }).join("\n");
+    expect(bare).toContain("webhooks/v.yaml:1:9: verify.hmac-sha256.secret");
+    expect(bare).toContain("expected string");
   });
 
   it("rejects sub-pipelines with a clear message", () => {
@@ -223,12 +222,33 @@ describe("examples", () => {
       { dir: join(root, "packages", "builtins", "assets", "github"), source: "builtin" as const },
     ];
     const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
-    expect([...r.pipelines.keys()].sort()).toEqual(["code-quest", "deploy-and-wait", "docs-review", "release-gate", "shell-checks"]);
-    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "k8s-pods", "nightly-checks"]);
+    expect([...r.pipelines.keys()].sort()).toEqual([
+      "code-quest",
+      "deploy-and-wait",
+      "docs-review",
+      "release-gate",
+      "shell-checks",
+      "wait-event",
+    ]);
+    expect([...r.cron.keys()].sort()).toEqual(["daily-digest", "k8s-crashloop", "nightly-checks"]);
     expect(r.cron.get("nightly-checks")?.value.schedule).toBe("0 3 * * *");
-    expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr"]);
+    expect([...r.webhooks.keys()].sort()).toEqual(["alert", "github", "gitlab-mr", "stripe"]);
     expect(r.webhooks.get("github")?.value.then).toHaveLength(1);
-    expect([...r.notifiers.keys()]).toEqual(["teams"]);
-    expect([...r.agents.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer"]);
+    expect(r.webhooks.get("gitlab-mr")?.value).toMatchObject({
+      parser: "scripts/gitlab-mr-transform.sh",
+      signature: "gitlab",
+      rateLimitPerMin: 60,
+      coalesce: { windowSec: 20, maxWaitSec: 120 },
+    });
+    expect(r.webhooks.get("stripe")?.value.then[0]?.when).toBe("stripe.payment.failed");
+    expect([...r.channels.keys()].sort()).toEqual(["log", "teams"]);
+    expect([...r.watchers.keys()].sort()).toEqual(["acme.http-status", "k8s-pods"]);
+    expect([...r.triggers.keys()]).toEqual(["vip-ticket"]);
+    expect([...r.runtimes.keys()]).toEqual(["echo"]);
+    expect([...r.agents.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer", "scribe"]);
+    expect(r.agents.get("scribe")?.value.system).toContain("short, factual summaries");
+    expect([...r.skills.keys()]).toEqual(["house-style"]);
+    expect([...r.mcps.keys()]).toEqual(["github"]);
+    expect([...r.tools.keys()]).toEqual(["lint"]);
   });
 });

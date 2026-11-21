@@ -4,6 +4,7 @@ import { moveOutputFacts } from "./store/migrations/m17-output-facts.js";
 import { DURABLE_SQL } from "./store/migrations/m18-durable.js";
 import { JOBS_NEXT_SQL } from "./store/migrations/m19-jobs-next.js";
 import type { Migration } from "./store/migrations/types.js";
+import { WAIT_BINDINGS_SQL } from "./store/migrations/m21-wait-bindings.js";
 
 const QUEST_COLUMNS =
   "id, repo_id, title, prompt, slug, branch, worktree, stage, activity, terminated, completed, needs_human, needs_human_reason, session_id, fix_loops, pushed, created_at, started_at, updated_at, wait_since, pipeline";
@@ -90,4 +91,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   DURABLE_SQL,
   JOBS_NEXT_SQL,
   "ALTER TABLE triggers ADD COLUMN max_wait_ms INTEGER;",
+  WAIT_BINDINGS_SQL,
 ];

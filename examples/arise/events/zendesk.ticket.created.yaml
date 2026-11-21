@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../schemas/events.schema.json
+description: A support ticket was created in Zendesk.
+key: id
+schema:
+  type: object
+  required: [id, priority]
+  properties:
+    id: { type: string }
+    priority: { type: string }
+    tags: { type: array, items: { type: string } }

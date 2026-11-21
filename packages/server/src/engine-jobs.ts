@@ -7,6 +7,8 @@ import {
   JOB_QUEST_TIMER,
   JOB_TRIGGER,
   JOB_WATCH,
+  JOB_WAIT_RESOLVE,
+  finishWaitResolution,
   JobWorker,
   Outbox,
   TriggerEngine,
@@ -110,8 +112,22 @@ export function bindEngineJobs(engine: JobEngine): void {
   engine.worker.handle(JOB_CRON, (job) => onCron(engine, job.payload));
   engine.worker.handle(JOB_WATCH, (job) => onWatch(engine, job.payload));
   engine.worker.handle(JOB_HANDLER, (job) => onHandler(engine, job.payload));
+  engine.worker.handle(JOB_WAIT_RESOLVE, (job) => onWaitResolve(engine as Engine, job.payload));
   engine.bus.afterEmit = () => flush(engine);
   engine.store.afterTx = () => flush(engine);
+}
+
+async function onWaitResolve(engine: Engine, payload: Record<string, unknown>): Promise<void> {
+  const token = payload["token"];
+  if (typeof token !== "string") return;
+  const binding = engine.store.waits.get(token);
+  if (binding === undefined) return;
+  const runtime = engine.runtimeOf(binding.questId);
+  if (runtime.dispatcher.busy(binding.questId)) {
+    engine.worker.enqueue({ kind: JOB_WAIT_RESOLVE, payload: { token }, runAt: Date.now() + 1000, dedupeKey: `resolve:${token}` });
+    return;
+  }
+  await finishWaitResolution(runtime.pipeline.engineDeps, runtime.pipeline.definition(binding.questId), token);
 }
 
 async function onMatched(engine: JobEngine, payload: Record<string, unknown>): Promise<void> {

@@ -17,12 +17,14 @@ import {
   readySteps,
   resetSteps,
   statesOf,
-  untriggered,
+  skippedByWhen,
   waitExpired,
   waitingSteps,
   wokenSteps,
+  restoreInputs,
 } from "./engine/step-batch.js";
 import { StepRuns } from "./engine/step-runs.js";
+import { startWaitWatch } from "./engine/wait-binding.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
 import { allSettled } from "./fsm/quest.js";
 import type { StepResult } from "./fsm/types.js";
@@ -32,7 +34,7 @@ import { toStepError } from "./recovery/classify.js";
 import { ChannelRegistry } from "./engine/channels.js";
 import { disposeWorkdir, startWorkdir } from "./engine/workspace-setup.js";
 import { type Registries, standardLayers } from "./registry/load.js";
-import type { PipelineDef, Step } from "./registry/schemas.js";
+import type { PipelineDef, Step } from "./registry/schemas/pipeline.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
 
@@ -166,18 +168,28 @@ export class QuestExecutor {
       const def = this.definition(questId);
       const waiting = waitingSteps(this.d, questId, def);
       const woken = wokenSteps(this.d, questId, def);
-      if (!waiting.length && !woken.size) return;
+      if (!waiting.length && !woken.size && store.stepState.mark(questId, "@quest", "wait_ready") !== true) return;
       const inputs: Inputs = new Map();
       for (const step of waiting) {
-        const result = waitExpired(this.d, questId, step)
-          ? outcome("timeout", `waited longer than ${String(step.maxWaitMin)} min`)
-          : await this.exec(questId, def, { step, input: undefined, entering: false });
-        if (!(await settle({ d: this.d, questId, def, step, inputs }, result))) return;
+        if (!(await this.resumeWaiting(questId, def, step, inputs))) return;
       }
       await this.loop(questId, def, { ...emptyPlan(), inputs, resumed: woken });
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
     }
+  }
+
+  private async resumeWaiting(questId: string, def: PipelineDef, step: Step, inputs: Inputs): Promise<boolean> {
+    const { store } = this.d;
+    const binding = store.waits.forStep(questId, step.id);
+    if (step.uses === "wait" && binding !== undefined && !waitExpired(this.d, questId, step)) {
+      if (store.watches.byKey(`quest:${questId}:${step.id}`) === undefined) await startWaitWatch(this.d, binding);
+      return true;
+    }
+    const result = waitExpired(this.d, questId, step)
+      ? outcome("timeout", `waited longer than ${String(step.maxWaitMin)} min`)
+      : await this.exec(questId, def, { step, input: undefined, entering: false });
+    return settle({ d: this.d, questId, def, step, inputs }, result);
   }
 
   private async exec(questId: string, def: PipelineDef, call: StepCall): Promise<StepResult> {
@@ -221,6 +233,8 @@ export class QuestExecutor {
   private async loop(questId: string, def: PipelineDef, plan: ContinuePlan): Promise<void> {
     const { machine } = this.d.life;
     const { inputs, force, resumed } = plan;
+    restoreInputs(this.d, questId, def, inputs);
+    this.d.store.stepState.setMark(questId, "@quest", "wait_ready", null);
     for (let first = true; ; first = false) {
       if (isStopped(this.d, questId)) return;
       if (!first && (await bail(this.d, questId))) return;
@@ -230,9 +244,9 @@ export class QuestExecutor {
         await this.finishIfDone(questId, def);
         return;
       }
-      const skipped = untriggered(this.d, { questId, def }, batch, plan);
+      const skipped = skippedByWhen(this.d, { questId, def }, batch, plan);
       if (skipped.length > 0) {
-        for (const step of skipped) machine.step(questId, step.id, { type: "skip", reason: "nothing to redo" });
+        for (const step of skipped) machine.step(questId, step.id, { type: "skip", reason: "when is false" });
         continue;
       }
       this.d.life.setStage(questId, lead.stage ?? lead.id);
@@ -240,6 +254,7 @@ export class QuestExecutor {
       const outs = await Promise.all(
         batch.map((step) => {
           const input = inputs.get(step.id);
+          this.d.store.stepState.setMark(questId, step.id, "next_input", null);
           inputs.delete(step.id);
           force.delete(step.id);
           const entering = !resumed.delete(step.id);

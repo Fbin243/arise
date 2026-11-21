@@ -15,24 +15,14 @@ function promptOf(
   return write && ctx.quest.sessionId !== null ? ctx.input.prompt : `${base}\n\n${ctx.input.prompt}`;
 }
 
-function finishAgent(
-  ctx: { with: { outputs?: Record<string, unknown> | undefined; verdict?: string | undefined } },
-  id: string,
-  name: string | undefined,
-  text: string,
-) {
-  if (ctx.with.outputs !== undefined) {
-    try {
-      const outputs: unknown = JSON.parse(text);
-      return outcome("success", text.slice(0, OUTPUT_LIMIT), jsonSchema(ctx.with.outputs).parse(outputs));
-    } catch (error) {
-      throw new PolicyError(`invalid structured agent output: ${error instanceof Error ? error.message : String(error)}`, false);
-    }
+function finishAgent(ctx: { with: { outputs?: Record<string, unknown> | undefined } }, text: string) {
+  if (ctx.with.outputs === undefined) return outcome("success", text.slice(0, OUTPUT_LIMIT), { text });
+  try {
+    const outputs: unknown = JSON.parse(text);
+    return outcome("success", text.slice(0, OUTPUT_LIMIT), jsonSchema(ctx.with.outputs).parse(outputs));
+  } catch (error) {
+    throw new PolicyError(`invalid structured agent output: ${error instanceof Error ? error.message : String(error)}`, false);
   }
-  const { verdict } = ctx.with;
-  if (verdict === undefined) return outcome("success", text.slice(0, OUTPUT_LIMIT), { text });
-  if (new RegExp(verdict, "i").test(text)) return outcome("success", `${name ?? id} approved`, { text, approved: true });
-  return outcome("revise", text, { text, approved: false });
 }
 
 export const agentAction = defineAction({
@@ -62,6 +52,6 @@ export const agentAction = defineAction({
       ...(ctx.with.outputs === undefined ? {} : { outputSchema: ctx.with.outputs }),
     });
     if (await ctx.use(caps.human).bail()) return outcome("halt");
-    return finishAgent(ctx, info.id, info.name, text);
+    return finishAgent(ctx, text);
   },
 });

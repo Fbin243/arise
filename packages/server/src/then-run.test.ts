@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ActionRegistry, ChannelRegistry } from "@arise/core";
+import { ActionRegistry, ChannelRegistry, renderBraces } from "@arise/core";
 import { caps, defineAction, outcome, z } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { actionsOf, runThen } from "./then-run.js";
@@ -65,6 +65,129 @@ test("then refuses wait and approval", async () => {
   const actions = new ActionRegistry();
   await expect(runThen(runOf(actions, "wait", engineOf()))).rejects.toThrow("unavailable from then");
   await expect(runThen(runOf(actions, "approval", engineOf()))).rejects.toThrow("unavailable from then");
+});
+
+test("custom then options preserve native exact lookups, nested values and literal template text in one pass", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const actions = new ActionRegistry();
+  actions.register(
+    defineAction({
+      id: "demo.typed",
+      options: z
+        .object({
+          n: z.number(),
+          enabled: z.boolean(),
+          meta: z.object({ literal: z.string() }),
+          items: z.array(z.number()),
+          nested: z.object({ n: z.number() }),
+          text: z.string(),
+          mixed: z.string(),
+          legacy: z.number(),
+          bare: z.number(),
+          header: z.string(),
+          repo: z.string(),
+        })
+        .strict(),
+      run: (ctx) => {
+        seen.push(ctx.with);
+        return Promise.resolve(outcome("success"));
+      },
+    }),
+  );
+  const view = {
+    payload: { n: 3, enabled: false, meta: { literal: "{{ event.n }}" }, items: [1, 2], text: "{{ event.n }}" },
+    headers: { "x-id": "7" },
+    repo: "project",
+  };
+  const options = {
+    n: "{{ event.n }}",
+    enabled: "{{ event.enabled }}",
+    meta: "{{ event.meta }}",
+    items: "{{ event.items }}",
+    nested: { n: "{{ event.n }}" },
+    text: "{{ event.text }}",
+    mixed: "count={{ event.n }}",
+    legacy: "{{ payload.n }}",
+    bare: "{{ n }}",
+    header: "{{ headers.x-id }}",
+    repo: "{{ repo }}",
+  };
+  await runThen(runOf(actions, "demo.typed", engineOf(), { view, render: (value) => renderBraces(value, view), options }));
+  expect(seen).toEqual([
+    {
+      n: 3,
+      enabled: false,
+      meta: { literal: "{{ event.n }}" },
+      items: [1, 2],
+      nested: { n: 3 },
+      text: "{{ event.n }}",
+      mixed: "count=3",
+      legacy: 3,
+      bare: 3,
+      header: "7",
+      repo: "project",
+    },
+  ]);
+  await expect(
+    runThen(runOf(actions, "demo.typed", engineOf(), { view, options: { ...options, n: "{{ event.missing }}" } })),
+  ).rejects.toThrow();
+  await expect(
+    runThen(runOf(actions, "demo.typed", engineOf(), { view, options: { ...options, n: "count={{ event.n }}" } })),
+  ).rejects.toThrow();
+  expect(seen).toHaveLength(1);
+});
+
+test("pipeline.start then facts retain event types without rendering inserted text twice", async () => {
+  const starts: Record<string, unknown>[] = [];
+  const engine = engineOf(new ChannelRegistry(), {
+    quest: (_repo: string, _prompt: string, extra: Record<string, unknown>) => {
+      starts.push(extra);
+      return Promise.resolve("q1");
+    },
+  });
+  const view = { payload: { n: 3, enabled: false, object: { note: "{{ event.n }}" }, items: [1, 2] }, headers: {}, repo: "" };
+  await runThen(
+    runOf(new ActionRegistry(), "pipeline.start", engine, {
+      view,
+      options: {
+        pipeline: "p",
+        repo: "project",
+        facts: { n: "{{ event.n }}", enabled: "{{ event.enabled }}", object: "{{ event.object }}", items: "{{ event.items }}" },
+      },
+    }),
+  );
+  await runThen(
+    runOf(new ActionRegistry(), "pipeline.start", engine, {
+      view,
+      options: { pipeline: "p", repo: "project", facts: "{{ event.object }}" },
+    }),
+  );
+  expect(starts).toEqual([
+    { pipeline: "p", facts: { n: 3, enabled: false, object: { note: "{{ event.n }}" }, items: [1, 2] } },
+    { pipeline: "p", facts: { note: "{{ event.n }}" } },
+  ]);
+});
+
+test("cron then keeps string variables and does not re-render an inserted template", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const actions = new ActionRegistry();
+  actions.register(
+    defineAction({
+      id: "demo.cron",
+      options: z.object({ job: z.string(), text: z.string(), mixed: z.string() }),
+      run: (ctx) => {
+        seen.push(ctx.with);
+        return Promise.resolve(outcome("success"));
+      },
+    }),
+  );
+  await runThen(
+    runOf(actions, "demo.cron", engineOf(), {
+      vars: { job: "3", text: "{{ job }}" },
+      options: { job: "{{ job }}", text: "{{ text }}", mixed: "job={{ job }}" },
+    }),
+  );
+  expect(seen).toEqual([{ job: "3", text: "{{ job }}", mixed: "job=3" }]);
 });
 
 test("then refuses human.ask even when declared", async () => {
@@ -208,4 +331,11 @@ test("then publish fails unavailable before any repository call", async () => {
     "repo.publish is unavailable from then",
   );
   expect(calls).toEqual([]);
+});
+test("wait.resolve refuses free synthetic then contexts and arbitrary targets", async () => {
+  const actions = new ActionRegistry();
+  expect(actions.must("wait.resolve").def.options.safeParse({ outcome: "success", questId: "other" }).success).toBe(false);
+  const action = actions.must("wait.resolve").def;
+  expect(action.requires.map((cap) => cap.id)).toEqual(["kernel"]);
+  await expect(runThen(runOf(actions, "wait.resolve", engineOf(), { options: { outcome: "success" } }))).rejects.toThrow("attempt-bound");
 });

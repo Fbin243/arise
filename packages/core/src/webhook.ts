@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getPath, renderPaths, same, stringify } from "./engine/template.js";
+import { getPath, same, stringify } from "./engine/template.js";
 
 export interface WebhookView {
   payload: unknown;
@@ -33,6 +33,7 @@ export function lookup(view: WebhookView, path: string): unknown {
 }
 
 function resolveRoot(view: WebhookView, path: string): unknown {
+  if (path.startsWith("event.")) return getPath(view.payload, path.slice("event.".length));
   return path.startsWith("payload.") || path.startsWith("headers.") || path === "repo" ? getPath(view, path) : getPath(view.payload, path);
 }
 
@@ -48,9 +49,32 @@ export function viewVars(view: WebhookView): Record<string, string> {
   return { repo: view.repo, payload: stringify(view.payload) };
 }
 
+const TEMPLATE = /\{\{([^{}]+)\}\}/g;
+
+function firstValue(expr: string, view: WebhookView): unknown {
+  for (const name of expr.split("|")) {
+    const value = resolveRoot(view, name.trim());
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return undefined;
+}
+
 export function renderBraces(tpl: string, view: WebhookView): string {
-  return renderPaths(tpl, view).replace(/(?<!\{)\{([A-Za-z0-9_.-]+)\}(?!\})/g, (whole, path: string) => {
-    const v = stringify(resolveRoot(view, path));
-    return v === "" ? whole : v;
+  return tpl.replace(TEMPLATE, (whole, expr: string) => {
+    const text = stringify(firstValue(expr, view));
+    return text === "" ? whole : text;
   });
+}
+
+export function renderTyped(value: unknown, view: WebhookView): unknown {
+  if (typeof value === "string") {
+    const exact = /^\{\{([^{}]+)\}\}$/.exec(value.trim());
+    if (exact === null) return renderBraces(value, view);
+    return firstValue(exact[1] ?? "", view) ?? value;
+  }
+  if (Array.isArray(value)) return value.map((item) => renderTyped(item, view));
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renderTyped(item, view)]));
+  }
+  return value;
 }

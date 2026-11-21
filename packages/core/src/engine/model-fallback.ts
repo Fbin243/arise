@@ -1,7 +1,7 @@
 import type { AgentBinding, AgentRunResult, AgentRuntime } from "@arise/sdk/ports";
 import { messageOf } from "../fsm/errors.js";
 import { classifyStepError } from "../recovery/classify.js";
-import type { Agent } from "../registry/schemas.js";
+import type { Agent } from "../registry/schemas/agent.js";
 import { collectAgentRun, startRequestOf } from "../runtime/collect.js";
 import type { EngineDeps } from "./deps.js";
 import { agentCall, aroundAgent } from "./agent-links.js";

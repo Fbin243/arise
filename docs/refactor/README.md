@@ -8,7 +8,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 | `plan.md`     | Kế hoạch theo phase, mô hình khái niệm v2 đã chốt, fitness function, thứ tự PR.               | Sửa khi người dùng chốt một quyết định mới                     |
 | `progress.md` | Trạng thái từng phase, commit, phần đã giao, phần hoãn, quyết định phát sinh, bước tiếp theo. | Cập nhật ở mỗi commit hoàn thành một phase hoặc một phần phase |
 
-**Handoff hiện tại:** P0 đến P6 đã được parent accept và commit (chưa push). Bước tiếp: subagent mới cho Phase C theo plan. Không re-apply `phase-3/wip.patch`.
+**Handoff hiện tại:** P0 đến P6 và PC đã được parent accept và commit (chưa push). Bước tiếp: subagent mới cho P7 theo plan. Không re-apply `phase-3/wip.patch`.
 
 ## Khi bắt đầu một session
 
@@ -23,7 +23,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 - Một phase gồm một hoặc vài commit, mỗi commit phải qua `bun run check` và `bun run denylist`.
 - Giữ hành vi: snapshot trong `tests/characterization` chỉ được đổi khi có chủ ý, và lý do ghi vào `progress.md` ở mục phase đó.
 - Đổi API của SDK: chạy `bun run sdk:api --update` và mô tả thay đổi trong `progress.md`.
-- Ratchet chỉ đi xuống: chạy `bun run quality:update` sau khi sửa vi phạm. Khi xong phase, đặt `scripts/phase.json` thành phase đó; mọi metric gắn phase đó phải về 0.
+- Ratchet lint/architecture chỉ đi xuống: chạy `bun run quality:update` sau khi sửa vi phạm. Coverage package dùng sàn cố định, không nâng baseline khi coverage tăng. Khi xong phase, đặt `scripts/phase.json` thành phase đó; mọi metric gắn phase đó phải về 0.
 - Cập nhật tài liệu người dùng (`docs/plan.md`, `docs/scripts.md`, `docs/api.md`, `docs/setup.md`, `docs/recovery.md`) trong cùng commit với thay đổi hành vi.
 - Đổi tên hay đổi định dạng cấu hình theo kiểu parallel change: bản cũ vẫn đọc được kèm cảnh báo deprecated, có đường chuyển đổi (`arise migrate-config`).
 - Không tự mở rộng phạm vi: việc không có trong plan thì ghi vào mục "Câu hỏi mở" của `progress.md` và hỏi người dùng.

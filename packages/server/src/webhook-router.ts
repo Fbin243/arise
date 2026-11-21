@@ -6,6 +6,7 @@ import {
   expandSecret,
   filterMatches,
   getPath,
+  isScriptRef,
   renderBraces,
   verifyHmac,
 } from "@arise/core";
@@ -130,7 +131,7 @@ async function admit(engine: Engine, r: Resolved, id: string, headers: Record<st
   if (!skip && !engine.hooks.allow(id, def.rateLimitPerMin)) return early(429, "rate limited", "rejected");
   const secret = expandSecret(def.secret, (name) => process.env[name]);
   if (!skip && !(await verified(r, headers, raw, secret))) return early(401, "bad signature", "rejected");
-  const body = parsePayload(raw, def.transform !== undefined);
+  const body = parsePayload(raw, def.parser !== undefined && isScriptRef(def.parser));
   if (!body.ok) return early(400, "invalid json", "error");
   if (def.events.length > 0) {
     const wanted = def.events.map((e) => e.toLowerCase());

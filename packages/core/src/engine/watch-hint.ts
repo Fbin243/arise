@@ -1,5 +1,5 @@
 import type { Registry } from "../registry/load.js";
-import type { CronJob } from "../registry/automation-schemas.js";
+import type { CronJob } from "../registry/schemas/cron.js";
 import { isTemplate, ttlOf } from "../watch/params.js";
 
 function line(w: CronJob): string {
