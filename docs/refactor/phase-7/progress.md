@@ -24,7 +24,9 @@ Xong; parent accept 2026-11-21 (check PASS 1440 tests, 15 snapshots không đổ
 - Ví dụ: `examples/arise/pipelines/{research,research-topic,call-review}.yaml`, `examples/arise/scripts/list-topics.py`.
 - Tài liệu: `docs/config.md` mục "Flow control", `docs/scripts.md`, `docs/recovery.md`, `docs/plan.md` (intake).
 
-## Quyết định thiết kế (ghi nhận để parent xác nhận)
+## Quyết định thiết kế
+
+Người dùng xác nhận giữ nguyên (2026-11-21): `map` cho nhóm step qua `pipeline.call`, `map.over` là đường dẫn có dấu chấm, `map` bị từ chối trên `agent`/`wait`/`wait.resolve`/`approval`, lỗi phần tử chạy hết rồi mới fail (không fail-fast).
 
 1. **`until` không được khôi phục.** Plan Phase 7 bước 4 nhắc `until` của wait, mâu thuẫn quyết định A. Đã sửa plan.md; điều kiện wait là `if`/`match` của Trigger có scope. Ghi vào bảng nhật ký quyết định ở `progress.md`.
 2. **`map.over` là đường dẫn có dấu chấm** (kiểu `steps.topics.outputs.items`), không phải template hay biểu thức, để không mở rộng danh sách field nhận template/expr của PC. Kiểm tra lúc nạp: nếu trỏ `steps.<id>.` thì step đó phải nằm trong `needs` (bắc cầu).
@@ -60,7 +62,7 @@ Xong; parent accept 2026-11-21 (check PASS 1440 tests, 15 snapshots không đổ
 
 ## Hoãn / ghi chú mở
 
-- Nhóm step inline cho `map` (chưa có; dùng `pipeline.call`). Fail-fast cho `map` (hiện chạy hết rồi báo lỗi).
+- Nhóm step inline cho `map` và fail-fast: không làm (người dùng chọn giữ thiết kế hiện tại). Nếu cần tiết kiệm token có thể thêm tuỳ chọn opt-in `failFast` sau, ngoài plan.
 - Dashboard form chưa có trường riêng cho `map`/`on.cancel` (YAML thô + JSON Schema đã bao phủ; dashboard thuộc P8).
 - Cảnh báo cấu hình: pipeline có `pipeline.call` rồi còn step phía sau có thể bị `bail` theo `maxMinutes` của cha sau khi con xong nếu con chạy lâu; chỉnh `limits.maxMinutes` trên cha.
 - `step_transitions` cho các step bù trừ xuất hiện trong danh sách step quest dưới dạng hàng ngoài định nghĩa; hiển thị đẹp thuộc P8.
