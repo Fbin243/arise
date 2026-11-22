@@ -7,7 +7,7 @@ A pack distributes configuration and scripts. It is not another extension point:
 Start the daemon, then inspect and confirm:
 
 ```sh
-arise pack add github:Fbin243/arise-packs/support-triage@v1.0.0
+arise pack add github:Fbin243/arise-packs/support-triage@v1.0.1
 arise pack add git+https://example.com/team/packs.git@v1.0.0#triage
 arise pack add ./my-pack
 arise pack add https://example.com/packs/triage.tar.gz
@@ -112,8 +112,8 @@ Discovery combines GitHub's `arise-pack` topic with custom JSON indexes (`--inde
     {
       "id": "arise-examples/support-triage",
       "description": "Support ticket triage",
-      "source": "github:Fbin243/arise-packs/support-triage@v1.0.0",
-      "version": "1.0.0",
+      "source": "github:Fbin243/arise-packs/support-triage@v1.0.1",
+      "version": "1.0.1",
       "tags": ["support"]
     }
   ]

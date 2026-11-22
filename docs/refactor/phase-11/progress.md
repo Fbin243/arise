@@ -146,3 +146,9 @@ Bốn sửa nhỏ, không commit/push, không đụng remote `Fbin243/arise-pack
 4. **Hai warning `noCommaOperator` (đã sửa)** trong `packages/core/src/runtime/sessions.test.ts` bằng thân hàm khối; chỉ file test của core, không đổi production core.
 
 Kiểm chứng follow-up: `bun run check` PASS — 1781 pass, 0 fail, 15 snapshots không đổi, 6291 expects, 357 files; lint không còn warning (0 warnings, 0 errors), ratchet mọi metric 0, SDK API unchanged, 15 schemas current, coverage trên sàn, diff coverage core+sdk 98.7% / khác 87.7%, build PASS. `bun run denylist` clean, `git diff --check` sạch, `bunx biome format --write docs/refactor` không đổi gì. Core chỉ đổi `runtime/sessions.test.ts`; SDK, baseline, migrations không đổi.
+
+Parent accept follow-up (2026-11-22): check độc lập PASS (1781 pass, 0 fail, 15 snapshots), denylist và `git diff --check` sạch; commit `01b13c4 fix(server): drain in-flight work before closing the store on shutdown` đã push.
+
+## Republish 1.0.1 (parent, 2026-11-22)
+
+Người dùng chọn bump `1.0.1`. Ba pack trong `examples/packs` lên `1.0.1` (lockstep), README/docs/tests cập nhật. `Fbin243/arise-packs` commit `9525b58` "fix: drop repo-relative schema modelines and release 1.0.1": `pack validate` ok ×3, `pack test` 4/4 pass, `arise pack publish support-triage` tạo tag `v1.0.1` (hint in đúng `github:<owner>/<repo>/support-triage@v1.0.1`), push `main` + `v1.0.1`; `v1.0.0` giữ nguyên. Home trống: `arise pack add github:Fbin243/arise-packs/<pack>@v1.0.1 --yes` cài cả 3, `packs.lock` pin commit `9525b58` version `1.0.1`, `pack verify` ok ×3, `pack test` trên thư mục đã cài 4/4 pass, không còn modeline trong pack đã cài.
