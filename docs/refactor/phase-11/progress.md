@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-**Local: parent accept (2026-11-22)** — parent check độc lập PASS 1776 tests, 0 fail, 15 snapshots không đổi, ratchet P11, SDK API không đổi, diff core+sdk 98.7%; denylist và `git diff --check` sạch. Remote publish/fresh install GitHub do parent làm sau commit. Shutdown hazard (đóng DB khi dispatcher chạy) hoãn, cần quyết định riêng. Lịch sử worker: HEAD `02a61d4`, không commit/push. WIP của worker trước được tiếp quản, không reset/stash hoặc reimplement. Người dùng đã duyệt seam core guardrail generic (option A, 2026-11-22) và chọn repo mẫu `https://github.com/Fbin243/arise-packs`. Không đổi SDK hoặc sửa remote. Tiêu chí publication/fresh install thật từ GitHub vẫn MỞ cho parent sau accept.
+**Local: parent accept (2026-11-22)** — parent check độc lập PASS 1776 tests, 0 fail, 15 snapshots không đổi, ratchet P11, SDK API không đổi, diff core+sdk 98.7%; denylist và `git diff --check` sạch. Remote publish/fresh install GitHub: đạt (xem mục Remote publication). Shutdown hazard (đóng DB khi dispatcher chạy) hoãn, cần quyết định riêng. Lịch sử worker: HEAD `02a61d4`, không commit/push. WIP của worker trước được tiếp quản, không reset/stash hoặc reimplement. Người dùng đã duyệt seam core guardrail generic (option A, 2026-11-22) và chọn repo mẫu `https://github.com/Fbin243/arise-packs`. Không đổi SDK hoặc sửa remote. Tiêu chí publication/fresh install thật từ GitHub vẫn MỞ cho parent sau accept.
 
 ## Blocker và hiện trạng (đọc từ source, trước khi sửa)
 
@@ -122,3 +122,11 @@
 - **Production hazard xác nhận, KHÔNG sửa:** diagnostic barrier gọi `QuestService.close()` khi dispatcher busy, rồi release script → exit 1, `RangeError: Cannot use a closed database`, stack `semaphores.release → holds.leave → Dispatcher.drop → dispatcher.ts:157`. `quest-service.ts:186-189` đóng store sync; `boot/daemon.ts:245-254` gọi cùng path không await jobs/dispatchers. Cần parent quyết định riêng async shutdown (stop admission/producers, abort/drain work, rồi close DB); test cleanup không biến lỗi này thành hành vi đúng. Script tái hiện tại evidence directory `shutdown-repro.ts`.
 - Báo cáo Standard theo đúng scope test integration: `unit-test-review.md`. Skill không có knowledge pack TypeScript/arise; không suy diễn từ Go hoặc query Jira. Current branch/HEAD giữ nguyên `refactor/core-kernel` / `02a61d4`.
 - Typecheck và 2 helper regressions PASS; verification dưới concurrent full-check load và final gates đang chạy. Không commit/push/remote.
+
+## Remote publication (parent, 2026-11-22)
+
+- Copy `examples/packs/.` vào root của `https://github.com/Fbin243/arise-packs`. README của repo mẫu thay mục nội bộ "Publish (not done yet)" bằng "Install" và "Publish a new version" (cùng nội dung ở `examples/packs/README.md`).
+- Daemon tạm (`ARISE_HOME` riêng, port 7791, tunnel tắt): `arise pack validate` ba pack ok (research cảnh báo đúng: binary `research-agent` không có trên PATH, pack ghi vào workspace); `arise pack test` pass 4/4 scenario. Commit `73e788e feat: publish sample packs`, `arise pack publish support-triage` tạo tag chung `v1.0.0`, push `main` và `v1.0.0`.
+- Fresh home (`ARISE_HOME` rỗng, daemon port 7792): `arise pack add github:Fbin243/arise-packs/<pack>@v1.0.0 --yes` cho cả ba pack hiển thị trust (scripts, permissions, secrets, binaries, cảnh báo không sandbox) rồi cài; `packs.lock` ghi source, commit `73e788e…`, hash sha256. `arise pack verify` ok cả ba; `arise pack test` trên thư mục đã cài pass 4/4 scenario (fake runtime, không LLM trả phí).
+- Tiêu chí done-when P11 về repo GitHub mẫu và fresh install: **đạt**.
+- Quan sát nhỏ, không chặn: gợi ý cuối của `pack publish` in `github:<owner>/<repo>@v1.0.0` thiếu subdir pack; modeline `$schema=../../../schemas/...` trong YAML pack không còn đúng khi pack nằm ở repo khác (chỉ ảnh hưởng gợi ý editor).
