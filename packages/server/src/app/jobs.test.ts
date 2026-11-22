@@ -109,7 +109,7 @@ test("bindEngineJobs matches waiting steps without scanning every quest", async 
   expect(engine.advanced).toContain("q");
 });
 
-test("reloadTriggers writes compiled rows and pumping only drains the worker", () => {
+test("reloadTriggers writes compiled rows and pumping only drains the worker", async () => {
   const store = new Store();
   const bus = new EventBus(store);
   const engine = host(store, bus);
@@ -122,7 +122,7 @@ test("reloadTriggers writes compiled rows and pumping only drains the worker", (
   });
   expect(store.triggers.list().map((t) => t.id)).toEqual(["cron:c"]);
   armScheduled(engine);
-  pumpEngine(engine);
+  expect(await pumpEngine(engine)).toEqual([]);
   expect(engine.ticks).toContain("arm");
   expect(engine.ticks.filter((x) => x === "cron")).toEqual([]);
   expect(engine.store.triggers.get("cron:c")?.source).toBe("cron:c");

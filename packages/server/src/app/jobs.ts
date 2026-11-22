@@ -241,9 +241,9 @@ export function armScheduled(engine: JobEngine, at: number = Date.now()): void {
   }
 }
 
-export function pumpEngine(engine: JobEngine): void {
+export function pumpEngine(engine: JobEngine): Promise<string[]> {
   engine.outbox.drain();
-  void engine.worker.tick();
+  return engine.worker.tick();
 }
 
 export function reloadTriggers(

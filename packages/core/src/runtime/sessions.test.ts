@@ -108,11 +108,19 @@ test("when no registered runtime can be pinged the default port is probed", asyn
 test("a message goes to the session's owner, to the default port for unknown sessions, and fails when nobody can send", async () => {
   const sent: string[] = [];
   const store = new Store();
-  const withSend = fakeRuntime("chat", { send: (id: string, text: string) => (sent.push(`chat:${id}:${text}`), Promise.resolve()) });
+  const withSend = fakeRuntime("chat", {
+    send: (id: string, text: string) => {
+      sent.push(`chat:${id}:${text}`);
+      return Promise.resolve();
+    },
+  });
   const registry = new RuntimeRegistry().register(withSend).register(fakeRuntime("mute"));
   const fallback: RuntimePort = {
     abort: () => Promise.resolve(),
-    send: (id, text) => (sent.push(`default:${id}:${text}`), Promise.resolve()),
+    send: (id, text) => {
+      sent.push(`default:${id}:${text}`);
+      return Promise.resolve();
+    },
   };
   const scope = runtimeScope({ store, runtimeRegistry: registry, ports: { runtime: fallback } });
   store.agentSessions.bind("a", "chat", "q");

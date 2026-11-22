@@ -39,7 +39,9 @@ export async function publishPack(dir: string, options: ValidateOptions & { tag?
   if (dirty.out !== "") return fail(["the pack has uncommitted changes; commit them before publishing", ...dirty.out.split("\n")], base);
   const head = await git(root, ["rev-parse", "HEAD"]);
   const existing = await git(root, ["rev-parse", "-q", "--verify", `refs/tags/${tag}^{commit}`]);
-  const next = [`git push origin ${tag}`, `arise pack add github:<owner>/<repo>@${tag}`];
+  const prefix = await git(root, ["rev-parse", "--show-prefix"]);
+  const subdir = prefix.out.replace(/\/+$/, "");
+  const next = [`git push origin ${tag}`, `arise pack add github:<owner>/<repo>${subdir === "" ? "" : `/${subdir}`}@${tag}`];
   if (existing.code === 0 && existing.out !== head.out)
     return fail([`tag ${tag} already exists at ${existing.out}, not at HEAD ${head.out}`], base);
   if (existing.code === 0) return { ok: true, ...base, created: false, commit: head.out, problems: [], next };

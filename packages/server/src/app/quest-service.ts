@@ -28,6 +28,8 @@ import { RecoveryService } from "./recovery-service.js";
 export type { RepoRuntime } from "./config-runtime.js";
 export type { ServiceOptions } from "./options.js";
 
+export const SHUTDOWN_GRACE_MS = 10_000;
+
 export class QuestService {
   readonly config: ConfigRuntime;
   readonly automation: AutomationService;
@@ -37,6 +39,7 @@ export class QuestService {
   readonly packs: PackManager;
   private readonly kernel: Kernel;
   private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
+  private closed = false;
 
   constructor(given: ServiceOptions, doctor: DoctorContext = defaultDoctorContext(given.stopFile)) {
     const options: ServiceOptions = {
@@ -183,7 +186,19 @@ export class QuestService {
     return this.config.registerRepo(path);
   }
 
+  quiesce(graceMs: number = SHUTDOWN_GRACE_MS): Promise<boolean> {
+    return this.automation.quiesce(graceMs);
+  }
+
+  async shutdown(graceMs: number = SHUTDOWN_GRACE_MS): Promise<boolean> {
+    const drained = await this.quiesce(graceMs);
+    if (drained) this.close();
+    return drained;
+  }
+
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.automation.close();
     this.kernel.store.close();
   }

@@ -303,6 +303,8 @@ describe("scope and scaffold", () => {
     expect(existsSync(join(made.dir, "scripts", "hello.sh"))).toBe(true);
     expect(readFileSync(join(made.dir, "arise-pack.yaml"), "utf8")).toContain("version: 0.1.0");
     expect(readFileSync(join(made.dir, "actions", "my-pack.hello.yaml"), "utf8")).toContain("scripts/hello.sh");
+    for (const file of made.files.filter((path) => path.endsWith(".yaml")))
+      expect(readFileSync(join(made.dir, file), "utf8")).not.toContain("yaml-language-server");
     expect(() => scaffoldPack(made.dir, undefined)).toThrow(/not empty/);
     expect(() => scaffoldPack(join(parent, "x"), "Bad Id")).toThrow(/owner\/name/);
     const given = scaffoldPack(join(parent, "other"), "acme/other");

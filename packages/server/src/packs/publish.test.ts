@@ -14,7 +14,7 @@ describe("pack publish", () => {
     const result = await publishPack(join(dir, "hello"), options);
     expect(result).toMatchObject({ ok: true, id: "acme/hello", version: "1.0.0", tag: "v1.0.0", created: true });
     expect(runGit(dir, "tag")).toBe("v1.0.0");
-    expect(result.next[0]).toBe("git push origin v1.0.0");
+    expect(result.next).toEqual(["git push origin v1.0.0", "arise pack add github:<owner>/<repo>/hello@v1.0.0"]);
     expect(await publishPack(join(dir, "hello"), options)).toMatchObject({ ok: true, created: false });
     expect(await publishPack(join(dir, "hello"), { ...options, tag: "other", dryRun: true })).toMatchObject({
       ok: true,
@@ -22,6 +22,17 @@ describe("pack publish", () => {
       tag: "other",
     });
     expect(runGit(dir, "tag")).toBe("v1.0.0");
+  });
+
+  test("prints the install hint without a subdirectory when the pack is the repository root and with the full path when nested", async () => {
+    const root = join(tempDir(), "single");
+    makeRepo(root, [{ files: helloFiles() }]);
+    expect((await publishPack(root, { ...options, dryRun: true })).next[1]).toBe("arise pack add github:<owner>/<repo>@v1.0.0");
+    const nested = join(tempDir(), "deep");
+    makeRepo(nested, [{ files: Object.fromEntries(Object.entries(helloFiles()).map(([k, v]) => [`packs/team/hello/${k}`, v])) }]);
+    expect((await publishPack(join(nested, "packs", "team", "hello"), { ...options, dryRun: true })).next[1]).toBe(
+      "arise pack add github:<owner>/<repo>/packs/team/hello@v1.0.0",
+    );
   });
 
   test("refuses invalid packs, dirty trees, a tag elsewhere, a bad tag and non-repositories", async () => {

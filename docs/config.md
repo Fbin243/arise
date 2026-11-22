@@ -2,7 +2,7 @@
 
 YAML is configuration: declarations and wiring. Values computed from data belong in a script (or in a TypeScript built-in / pack). Expressions are allowed only on `if`, `when` and `until`. Templates are dotted-path lookups with `|` fallbacks.
 
-`arise config validate [path]` and `POST /api/registry/validate` report the same positional errors (`file:line:col: path message`). `bun run config:schema` writes JSON Schema for editors; `arise init` adds `# yaml-language-server: $schema=…` modelines and copies those schemas next to the config tree. Pack scaffolding (`arise pack init`) is Phase 11.
+`arise config validate [path]` and `POST /api/registry/validate` report the same positional errors (`file:line:col: path message`). `bun run config:schema` writes JSON Schema for editors; `arise init` adds `# yaml-language-server: $schema=…` modelines and copies those schemas next to the config tree. Pack YAML (`arise pack init` output and `examples/packs`) carries no modeline: a relative `$schema` path cannot resolve for an installed or standalone pack, so editor schemas apply only inside a home or project config tree written by `arise init`.
 
 ## Boundary
 

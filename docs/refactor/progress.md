@@ -95,6 +95,7 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 - P8: xong theo review (xem phase-8/progress.md). Còn lại: dashboard exactOptionalPropertyTypes, form dashboard cho `map`/`on.cancel`. Port runtime theo phạm vi đã làm ở P9 (`agent_sessions`, `core/runtime/sessions.ts`).
 - P9: parent accept (xem phase-9/progress.md). Mở: seam telemetry ở core thay vì port sdk, ngữ cảnh log qua AsyncLocalStorage, metric trong bộ nhớ, abort giữa lượt của runtime `llm`/`acp`, `run_id` hai nghĩa.
 - P10: parent accept cả follow-up quan sát 1 đến 3; mở: `quest.completed` thiếu pipeline/labels, API không lộ `step_outputs`, ví dụ `examples/arise` không boot được trong QuestService thật, đánh thức ngay khi nhả semaphore (xem phase-10/progress.md).
+- P11 follow-up (2026-11-22): đã sửa shutdown DB-close hazard (quiesce có thứ tự), hint `pack publish` có subdir, bỏ modeline schema khỏi `examples/packs`, hai warning comma operator; chi tiết ở phase-11/progress.md. Cần republish arise-packs.
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 

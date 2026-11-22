@@ -12,6 +12,7 @@ import { runTriggerThen } from "./trigger-run.js";
 import { HookState } from "./webhook-state.js";
 
 const PUMP_MS = 2000;
+const DRAIN_ROUNDS = 3;
 
 export interface DeliveryResult {
   at: number;
@@ -27,6 +28,8 @@ export class AutomationService {
   private cronService: CronService | undefined;
   private watchService: WatchService | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private closing = false;
+  private readonly ticks = new Set<Promise<void>>();
   private readonly consume: ChannelConsume = { abort: new AbortController(), ids: new Set() };
 
   constructor(
@@ -51,17 +54,27 @@ export class AutomationService {
   }
 
   pump(): void {
-    pumpEngine(this.context());
+    if (this.closing) return;
+    const run = pumpEngine(this.context()).then(
+      () => undefined,
+      (e: unknown) => {
+        this.k.telemetry.log.error({ err: e instanceof Error ? e.message : String(e) }, "job pump failed");
+      },
+    );
+    this.ticks.add(run);
+    void run.finally(() => this.ticks.delete(run));
   }
 
   arm(at?: number): void {
+    if (this.closing) return;
     armScheduled(this.context(), at);
   }
 
   startTimers(): void {
     this.stopTimers();
+    if (this.closing) return;
     this.arm();
-    this.timer = setInterval(() => pumpEngine(this.context()), PUMP_MS);
+    this.timer = setInterval(() => this.pump(), PUMP_MS);
   }
 
   stopTimers(): void {
@@ -80,7 +93,33 @@ export class AutomationService {
     rebuildChannels(app, this.consume);
   }
 
+  async quiesce(graceMs: number): Promise<boolean> {
+    this.closing = true;
+    this.consume.abort.abort();
+    this.stopTimers();
+    this.watches.stopTimer();
+    this.hooks.close();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), graceMs);
+    });
+    try {
+      return await Promise.race([this.drain().then(() => true as const), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async drain(): Promise<void> {
+    for (let round = 0; round < DRAIN_ROUNDS; round++) {
+      await Promise.allSettled([...this.ticks]);
+      await Promise.allSettled([this.hooks.drain(), this.k.worker.idle(), this.cron.idle(), this.watches.idle()]);
+      await Promise.allSettled(this.config.runtimes().map((rt) => rt.dispatcher.idle()));
+    }
+  }
+
   close(): void {
+    this.closing = true;
     this.consume.abort.abort();
     this.stopTimers();
     this.watches.stopTimer();

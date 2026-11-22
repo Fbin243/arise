@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scaffoldPack } from "../packages/cli/src/pack-scaffold.js";
@@ -25,6 +25,13 @@ function git(cwd: string, ...args: string[]): string {
   if (run.exitCode !== 0) throw new Error(run.stderr.toString());
   return run.stdout.toString().trim();
 }
+
+test("sample pack YAML carries no schema modeline that only resolves inside the arise repository", () => {
+  const root = join(import.meta.dir, "..", "examples", "packs");
+  const files = [...new Bun.Glob("**/*.yaml").scanSync({ cwd: root })];
+  expect(files.length).toBeGreaterThan(20);
+  expect(files.filter((file) => readFileSync(join(root, file), "utf8").includes("yaml-language-server"))).toEqual([]);
+});
 
 test(
   "a pack made by arise pack init validates, passes its scenario, publishes a tag and installs from that repository",

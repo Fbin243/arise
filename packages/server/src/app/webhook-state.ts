@@ -58,6 +58,10 @@ export class HookState {
       await Promise.allSettled([...this.background, new Promise((r) => setTimeout(r, 10))]);
   }
 
+  async drain(): Promise<void> {
+    while (this.background.size > 0) await Promise.allSettled([...this.background]);
+  }
+
   pendingCount(): number {
     return this.pending.size;
   }

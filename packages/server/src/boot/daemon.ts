@@ -249,8 +249,10 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       tunnel?.stop();
       await moduleHost.stopAll();
       await server.stop(true);
+      const drained = await service.quiesce();
       await runtime.close();
-      service.close();
+      if (drained) service.close();
+      else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
       await otlp?.shutdown();
     },
   };
