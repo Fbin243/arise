@@ -41,6 +41,10 @@ export type WebhookView = Data<R["webhooks"]["$get"]>["items"][number];
 export type DeliveryView = Data<R["webhooks"][":id"]["deliveries"]["$get"]>["deliveries"][number];
 export type ModuleView = Data<R["integrations"]["$get"]>["items"][number];
 export type ConfigView = Data<R["config"]["$get"]>;
+export type PacksView = Data<R["packs"]["$get"]>;
+export type PackView = PacksView["packs"][number];
+export type InspectionView = Data<R["packs"]["inspect"]["$post"]>;
+export type PlannedPackView = InspectionView["packs"][number];
 export type LogsView = Data<R["logs"]["$get"]>;
 export type LogEntry = Omit<LogsView["entries"][number], "fields"> & { fields: Record<string, unknown> };
 export type LogLevel = LogEntry["level"];
@@ -194,6 +198,20 @@ export const api = {
     unwrap(http().api.integrations[":id"].$patch({ param: { id }, query: scopeQuery(scope), json: { enabled } })),
   saveIntegrationConfig: (id: string, scope: Scope, value: unknown) =>
     unwrap(http().api.integrations[":id"].config.$put({ param: { id }, query: scopeQuery(scope), json: { value } })),
+  packs: (repo: string | null) => unwrap(http().api.packs.$get({ query: repoQuery(repo) })),
+  inspectPack: (source: string, scope: Scope) => unwrap(http().api.packs.inspect.$post({ json: { source, ...scopeQuery(scope) } })),
+  inspectPackUpdate: (id: string, scope: Scope) => unwrap(http().api.packs.update.$post({ json: { id, ...scopeQuery(scope) } })),
+  installPack: (token: string) => unwrap(http().api.packs.install.$post({ json: { token, confirm: token } })),
+  cancelPack: (token: string) => unwrap(http().api.packs.cancel.$post({ json: { token } })),
+  removePack: (id: string, scope: Scope) => {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(http().api.packs[":owner"][":name"].$delete({ param: { owner, name }, query: scopeQuery(scope) }));
+  },
+  savePackSettings: (id: string, scope: Scope, body: { enabled?: boolean; config?: Record<string, unknown> }) => {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(http().api.packs[":owner"][":name"].settings.$put({ param: { owner, name }, query: scopeQuery(scope), json: body }));
+  },
+  outdatedPacks: (scope: Scope) => unwrap(http().api.packs.outdated.$get({ query: scopeQuery(scope) })),
   configSchema: () => unwrap(http().api.config.schema.$get()),
   registrySchemas: () => unwrap(http().api.registry.schemas.$get()),
   registrySchema: (concept: string) => unwrap(http().api.registry.schemas[":concept"].$get({ param: { concept } })),

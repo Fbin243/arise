@@ -2,6 +2,10 @@ import { type Builtin, type ServiceHandle, builtinModules } from "@arise/builtin
 import { type Candidate, type ModuleSet, type LoadedModule, buildSet, candidateOf } from "@arise/core";
 import type { AriseClient, Channel, ClientContext, ClientPart, ClientParts } from "@arise/sdk/plugin";
 import { ignoreFailure } from "@arise/sdk/ports";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { PackSettings } from "../packs/discover.js";
+import { readManifest } from "../packs/manifest.js";
 
 export interface ClientBinding {
   parts: ClientParts;
@@ -94,8 +98,15 @@ export class ModuleHost {
     this.binding = factory;
   }
 
-  setFor(config: Record<string, Record<string, unknown>>): ModuleSet {
-    return buildSet(this.candidates, config, this.env);
+  setFor(config: Record<string, Record<string, unknown>>, settings: PackSettings = {}): ModuleSet {
+    const combined = { ...config };
+    for (const candidate of this.candidates) {
+      if (!existsSync(join(candidate.dir, "arise-pack.yaml"))) continue;
+      const manifest = readManifest(candidate.dir).manifest;
+      const setting = manifest === undefined ? undefined : settings[manifest.id];
+      if (setting !== undefined) combined[candidate.id] = { ...config[candidate.id], ...setting.config, enabled: setting.enabled };
+    }
+    return buildSet(this.candidates, combined, this.env);
   }
 
   async reconcile(sets: ModuleSet[]): Promise<void> {

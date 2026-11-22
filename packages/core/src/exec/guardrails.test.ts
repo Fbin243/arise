@@ -9,6 +9,9 @@ import { tree } from "../test-support.js";
 import type { EngineDeps } from "./deps.js";
 import { applyGuardrails } from "./guardrails.js";
 import { StepRuns } from "./step-runs.js";
+import { join } from "node:path";
+import { makeFakePorts } from "../__tests__/fakes.js";
+import { QuestExecutor } from "../quest-executor.js";
 
 test("loads a guardrail script decision and rejects unknown ids", async () => {
   const home = tree({ "guardrails/ok.yaml": "points: [beforeStep]\nrun: ok.py\n" });
@@ -33,6 +36,53 @@ test("loads a guardrail script decision and rejects unknown ids", async () => {
   expect(allowed.input).toEqual({ text: "x" });
   d.config = parseConfig("guardrails: [missing]\n");
   await expect(applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input: {} })).rejects.toBeInstanceOf(ConfigError);
+  d.config = parseConfig("guardrails: [invalid/id]\n");
+  await expect(applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input: {} })).rejects.toThrow(
+    "invalid guardrail id invalid/id",
+  );
+});
+
+test("an injected file resolver accepts qualified ids and preserves the definition script root", async () => {
+  const root = tree({ "guardrails/ok.yaml": "points: [beforeStep]\nrun: scripts/ok.py\n" });
+  const store = new Store();
+  const life = new Lifecycle(store);
+  const fake = makeFakePorts();
+  const seen: string[] = [];
+  const calls: string[][] = [];
+  const engine = new QuestExecutor({
+    store,
+    life,
+    config: parseConfig("guardrails: [owner/name:ok]\n"),
+    ports: {
+      ...fake.ports,
+      script: {
+        async run(args) {
+          seen.push(args.path);
+          return { exitCode: 0, stdout: '{"decision":"allow"}', stderr: "", timedOut: false, truncated: false };
+        },
+      },
+    },
+    runtimeRegistry: fake.runtimeRegistry,
+    stopFileExists: () => false,
+    guardrailFile: (questId, id) => {
+      calls.push([questId, id]);
+      return id === "owner/name:ok" ? join(root, "guardrails/ok.yaml") : undefined;
+    },
+  });
+  try {
+    const questId = life.createQuest(null, "do it", "p");
+    const d = engine.engineDeps;
+    const input = { text: "x" };
+    expect(await applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input })).toEqual({ input, retry: undefined });
+    expect(calls).toEqual([[questId, "owner/name:ok"]]);
+    expect(seen).toEqual([join(root, "scripts/ok.py")]);
+    d.config = parseConfig("guardrails: [owner/name:missing]\n");
+    await expect(applyGuardrails({ d, questId, stepId: "a", point: "beforeStep", input })).rejects.toThrow(
+      "unknown guardrail owner/name:missing",
+    );
+  } finally {
+    store.close();
+  }
 });
 
 test("a blocking decision is counted per guardrail and point and logged as a warning", async () => {

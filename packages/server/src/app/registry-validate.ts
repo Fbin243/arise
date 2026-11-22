@@ -3,16 +3,14 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
   type ConfigProblem,
   type ValidateReport,
-  ActionRegistry,
   ConceptFileError,
   conceptOfPath,
-  loadRegistriesUnchecked,
   locateProblems,
   validateFile,
-  validateRegistries,
   validateTree,
 } from "@arise/core";
 import type { QuestService } from "./quest-service.js";
+import { isPacksKeyProblem, packsConfigProblems } from "../packs/config-check.js";
 import { HttpError, layersFor, targetOf } from "./registry-store.js";
 
 export interface ValidateBody {
@@ -43,15 +41,13 @@ function semantic(engine: QuestService, root: string, only: string | undefined):
   const repo = [...engine.config.repos.values()].find((rt) => join(rt.path, ".arise") === root);
   const layers = layersFor(engine, repo);
   const extra = layers.some((layer) => layer.dir === root) ? [] : [{ dir: root, source: "user" as const }];
-  const effective = [...layers, ...extra];
-  const { registries, diagnostics } = loadRegistriesUnchecked(effective);
   let located: ConfigProblem[];
   try {
-    const kinds = new ActionRegistry(repo?.set ?? engine.config.baseSet, effective).sets();
-    located = [...diagnostics, ...locateProblems(validateRegistries(registries, kinds), registries)];
+    const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, { agents: {} }, extra);
+    located = [...resolved.diagnostics, ...locateProblems(resolved.semantic, resolved.registries)];
   } catch (error) {
     if (!(error instanceof ConceptFileError)) throw error;
-    located = [...diagnostics, ...error.problems];
+    located = [...error.problems];
   }
   return located
     .filter((p) => p.file === "" || p.file.startsWith(root))
@@ -72,7 +68,11 @@ function targets(engine: QuestService, body: ValidateBody): string[] {
 export function validateRequest(engine: QuestService, body: ValidateBody): ValidateReport {
   const reports = targets(engine, body).map((path) => {
     const isFile = statSync(path).isFile();
-    const structural = isFile ? validateFile(path) : validateTree(path);
+    const raw = isFile ? validateFile(path) : validateTree(path);
+    const configFile = isFile ? path : join(path, "config.yaml");
+    const known = raw.problems.filter((problem) => !isPacksKeyProblem(problem));
+    const own = /(?:^|[\\/])config\.ya?ml$/.test(configFile) ? packsConfigProblems(configFile) : [];
+    const structural = { ...raw, problems: [...known, ...own], ok: known.length + own.length === 0 };
     if (!structural.ok) return structural;
     const problems = [...structural.problems, ...semantic(engine, rootOf(path, isFile), isFile ? path : undefined)];
     return { ...structural, problems, ok: problems.length === 0 };

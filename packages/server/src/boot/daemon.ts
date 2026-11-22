@@ -211,7 +211,15 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
     publicUrl: () => url.current,
     transcript: runtime,
     log: fileLog,
-    onRegistryChange: () => log.info("registries reloaded"),
+    onRegistryChange: () => {
+      registerDeclaredRuntimes(
+        service.agentRuntimes(),
+        service.config.baseRegistries,
+        (name) => service.env(name),
+        () => infra.env.inherited(),
+      );
+      log.info("registries reloaded");
+    },
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
     restart: () => {
       setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);

@@ -8,6 +8,27 @@ const root = new URL("..", import.meta.url).pathname;
 const dir = join(root, "schemas");
 const check = process.argv.includes("--check");
 
+const PACKS_SCHEMA = {
+  type: "object",
+  description: "Per pack settings, keyed by pack id (owner/name). config is validated by the schema in the pack's arise-pack.yaml.",
+  propertyNames: { pattern: "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$" },
+  additionalProperties: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      enabled: { type: "boolean", default: true },
+      config: { type: "object" },
+    },
+  },
+};
+
+function withPacks(schema: unknown): unknown {
+  if (typeof schema !== "object" || schema === null || !("properties" in schema)) return schema;
+  const properties = schema.properties;
+  if (typeof properties !== "object" || properties === null) return schema;
+  return { ...schema, properties: { ...properties, packs: PACKS_SCHEMA } };
+}
+
 function render(): Map<string, string> {
   const modules = builtinModules(() => {
     throw new Error("schema generation never talks to GitHub");
@@ -21,7 +42,8 @@ function render(): Map<string, string> {
     const violations = schemaViolations(concept, schema);
     if (violations.length > 0)
       throw new Error(`${concept} schema breaks the config rules:\n${violations.map((v) => `  ${v.path}: ${v.message}`).join("\n")}`);
-    out.set(`${concept}.schema.json`, `${JSON.stringify(schema, null, 2)}\n`);
+    const final = concept === "config" ? withPacks(schema) : schema;
+    out.set(`${concept}.schema.json`, `${JSON.stringify(final, null, 2)}\n`);
   }
   return out;
 }

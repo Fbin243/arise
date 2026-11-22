@@ -1,0 +1,34 @@
+id: arise/github
+version: 1.0.0
+arise: ">=2.0 <3"
+description: The GitHub webhook route. The parser, pull-request actions and watchers are registered by the TypeScript module.
+requires:
+  env: [GITHUB_WEBHOOK_SECRET]
+permissions:
+  network: [api.github.com]
+  workspace: none
+  repo: true
+  secrets: [GITHUB_WEBHOOK_SECRET]
+config:
+  type: object
+  additionalProperties: false
+  properties:
+    merge:
+      type: object
+      additionalProperties: false
+      properties:
+        auto: { type: boolean }
+        maxDiffLines: { type: integer, minimum: 1 }
+        protectedPaths: { type: array, items: { type: string } }
+        requireReview: { type: boolean }
+        requireVerify: { type: boolean }
+        ciOptional: { type: boolean }
+        requiredChecks: { type: array, items: { type: string } }
+    postMerge:
+      type: object
+      additionalProperties: false
+      properties:
+        revertOnDeployFailure: { type: boolean }
+        autoMergeRevert: { type: boolean }
+exports:
+  webhooks: [github]

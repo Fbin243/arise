@@ -77,6 +77,14 @@ function stringsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+function filterDirs(engine: QuestService, row: TriggerRow): string[] {
+  const path = engine.config
+    .runtimes()
+    .map((rt) => rt.pipeline.registries.triggers.get(row.id)?.path)
+    .find((found) => found !== undefined);
+  return scriptDirs(path, engine.home);
+}
+
 async function applyFilter(engine: QuestService, row: TriggerRow, event: BusEvent): Promise<BusEvent | undefined> {
   if (row.filterScript === null || row.filterScript === "") return event;
   const out = await runScript(
@@ -84,7 +92,7 @@ async function applyFilter(engine: QuestService, row: TriggerRow, event: BusEven
     { run: row.filterScript, args: [], env: {}, timeoutSec: 300 },
     {
       kind: "webhook",
-      dirs: scriptDirs(undefined, engine.home),
+      dirs: filterDirs(engine, row),
       cwd: engine.home ?? process.cwd(),
       home: engine.home,
       key: (name) => engine.env(name),

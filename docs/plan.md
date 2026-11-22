@@ -167,6 +167,8 @@ A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin`
 
 ## Behaviour changes versus v4
 
+- P11: configuration/script bundles install as packs, with deterministic locks, trust review, namespace/layer resolution and per-pack settings. Bundled code/github/intake assets are builtin packs; Telegram remains a Channel/client. See [Packs](packs.md). The only core change is an optional generic guardrail file resolver; without it, the previous filesystem lookup is unchanged.
+
 - Phase C: wait v2 uses `with.triggers` plus attempt-scoped `wait.resolve`; `until`, `failOn` and `react` are rejected on wait v2. Reactions are explicit steps and loop rules; legacy selectors migrate automatically and unsupported reactions produce actionable diagnostics. Wait matching now uses the same durable Trigger/jobs/outbox path as other event-driven actions.
 
 - Step control flow runs on an explicit state machine (`fsm/`, table `step_transitions`). An unhandled error from a step (a crashed agent, a missing agent) now ends the step as `fail` with the message as its detail and blocks the quest with `error: <message>`; before, the step stayed `running`. A retry or Re-arise therefore resumes it with "the previous attempt stopped: <message>" instead of "the daemon restarted".

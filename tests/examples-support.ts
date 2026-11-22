@@ -1,10 +1,9 @@
 import { createHmac } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
-import { RuntimeRegistry, formatProblem, makeFakePorts, validateTree } from "@arise/core";
-import { expect } from "bun:test";
+import { RuntimeRegistry, makeFakePorts } from "@arise/core";
 import { QuestService, createApp, createEnv, readProcessEnv } from "@arise/server";
 import { registerDeclaredRuntimes } from "../packages/server/src/boot/runtime-setup.js";
 import { ActivityHub } from "../packages/server/src/infra/activity.js";
@@ -46,6 +45,49 @@ export function startRecorder(): Recorder {
   return { url: `http://127.0.0.1:${String(server.port)}`, posts, stop: () => void server.stop(true) };
 }
 
+export const PACKS_ROOT = join(ROOT, "examples", "packs");
+export const PACK_OWNER = "Fbin243";
+export const PACK_REPO = "arise-packs";
+export const PACK_TAG = "v1.0.0";
+
+function git(cwd: string, ...args: string[]): string {
+  const run = Bun.spawnSync(["git", ...args], {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "arise",
+      GIT_AUTHOR_EMAIL: "arise@example.com",
+      GIT_COMMITTER_NAME: "arise",
+      GIT_COMMITTER_EMAIL: "arise@example.com",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+    },
+  });
+  if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr.toString()}`);
+  return run.stdout.toString().trim();
+}
+
+export interface SampleRemote {
+  base: string;
+  commit: string;
+}
+
+export function sampleRemote(dir: string): SampleRemote {
+  const base = join(dir, "remote");
+  const repo = join(base, PACK_OWNER, `${PACK_REPO}.git`);
+  mkdirSync(repo, { recursive: true });
+  cpSync(PACKS_ROOT, repo, { recursive: true });
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "sample packs");
+  git(repo, "tag", PACK_TAG);
+  return { base: `file://${base}`, commit: git(repo, "rev-parse", "HEAD") };
+}
+
+export function packSource(name: string): string {
+  return `github:${PACK_OWNER}/${PACK_REPO}/${name}@${PACK_TAG}`;
+}
+
 export interface Api {
   url: string;
   stop(): void;
@@ -72,6 +114,9 @@ export interface RigOptions {
   example: string;
   runtimes: AgentRuntime[];
   env: Record<string, string>;
+  packs?: string[];
+  config?: string;
+  remote?: SampleRemote;
 }
 
 export interface Rig {
@@ -95,7 +140,10 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   const dir = mkdtempSync(join(tmpdir(), `arise-example-${options.example}-`));
   const home = join(dir, "home");
   mkdirSync(home, { recursive: true });
-  cpSync(join(ROOT, "examples", options.example), home, { recursive: true });
+  const packs = options.packs ?? [];
+  if (options.packs === undefined) cpSync(join(ROOT, "examples", options.example), home, { recursive: true });
+  else writeFileSync(join(home, "config.yaml"), options.config ?? "configVersion: 2\n");
+  const remote = options.packs === undefined ? undefined : (options.remote ?? sampleRemote(dir));
   const env = createEnv({ ...readProcessEnv(), ...options.env });
   const fake = makeFakePorts();
   const registry = new RuntimeRegistry();
@@ -107,16 +155,19 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     home,
     env,
     runtimes: () => registry,
+    ...(remote === undefined ? {} : { packs: { githubBase: remote.base } }),
   });
   engine.config.loadRepos();
   const problems = engine.reloadAll();
   if (problems.length > 0) throw new Error(problems.join("\n"));
-  registerDeclaredRuntimes(
-    engine.agentRuntimes(),
-    engine.config.baseRegistries,
-    (name) => engine.env(name),
-    () => env.inherited(),
-  );
+  const declare = () =>
+    registerDeclaredRuntimes(
+      engine.agentRuntimes(),
+      engine.config.baseRegistries,
+      (name) => engine.env(name),
+      () => env.inherited(),
+    );
+  declare();
   await engine.reconcileIntegrations();
   await engine.recover();
   const app = createApp({
@@ -133,9 +184,11 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     activity: new ActivityHub(),
     allowedOrigins: [],
     stopFile: join(dir, "STOP"),
+    onRegistryChange: declare,
   });
   const server = Bun.serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
   const url = `http://127.0.0.1:${String(server.port)}`;
+  for (const name of packs) await installPack(url, packSource(name));
   const pump = async () => {
     engine.outbox.drain();
     await engine.worker.tick(Date.now() + 1000);
@@ -168,6 +221,21 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
       engine.close();
     },
   };
+}
+
+export async function installPack(url: string, source: string, scope: Record<string, string> = {}): Promise<string[]> {
+  const inspected = await fetch(`${url}/api/packs/inspect`, { method: "POST", body: JSON.stringify({ source, ...scope }) });
+  const view = (await inspected.json()) as { token?: string; problems?: string[]; error?: string };
+  if (view.token === undefined) throw new Error(`inspect ${source}: ${view.error ?? "no token"}`);
+  if ((view.problems ?? []).length > 0) throw new Error(`blocked ${source}: ${(view.problems ?? []).join("; ")}`);
+  const installed = await fetch(`${url}/api/packs/install`, {
+    method: "POST",
+    body: JSON.stringify({ token: view.token, confirm: view.token }),
+  });
+  const done = (await installed.json()) as { installed?: string[]; reloadProblems?: string[]; error?: string };
+  if (done.installed === undefined) throw new Error(`install ${source}: ${done.error ?? "failed"}`);
+  if ((done.reloadProblems ?? []).length > 0) throw new Error(`install ${source}: ${(done.reloadProblems ?? []).join("; ")}`);
+  return done.installed;
 }
 
 function diagnosis(engine: QuestService): string {
@@ -208,11 +276,4 @@ export function skewedClock(): SkewedClock {
       Date.now = real;
     },
   };
-}
-
-export function expectValidExample(name: string): void {
-  const report = validateTree(join(ROOT, "examples", name));
-  expect(report.problems.map(formatProblem)).toEqual([]);
-  expect(report.ok).toBe(true);
-  expect(report.files).toBeGreaterThan(5);
 }

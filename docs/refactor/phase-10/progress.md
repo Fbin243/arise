@@ -18,6 +18,8 @@ Dữ liệu cấu hình và script chung (không dự án cụ thể, không sec
 | Báo cáo dữ liệu định kỳ | `examples/data-report/`    | `tests/examples-data-report.test.ts`    |
 | Nghiên cứu nhiều agent  | `examples/research/`       | `tests/examples-research.test.ts`       |
 
+Các đường dẫn trong bảng là lịch sử tại checkpoint P10. P11 đã chuyển cả ba ví dụ sang `examples/packs/<name>/` và test sang `tests/packs-*.test.ts`, không giữ standalone duplicate; support-triage vẫn giữ thiết kế guardrail `beforeAgent` gắn ở agent như mô tả dưới đây.
+
 Hạ tầng test dùng chung: `tests/examples-support.ts` (`bootExample`: sao chép ví dụ vào home tạm, dựng `QuestService` đúng trình tự boot của daemon `loadRepos → reloadAll → registerDeclaredRuntimes → reconcileIntegrations → recover`, Hono app trên `Bun.serve` cổng 0, script runner thật, fake runtime registry), `tests/acp-research-agent.ts` (tiến trình ACP giả qua stdio, chỉ ở ranh giới runtime).
 
 ### 1. Support triage

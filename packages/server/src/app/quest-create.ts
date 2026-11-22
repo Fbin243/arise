@@ -38,7 +38,7 @@ export async function startQuest(scope: StartScope, repoRef: string | null, prom
   if (rt === undefined && needsRepo(runtime.pipeline.actions, def.value)) {
     throw new Error(`pipeline ${pipeline} needs a repository; start it with a repo`);
   }
-  const id = kernel.life.createQuest(rt?.id ?? null, prompt, pipeline, {
+  const id = kernel.life.createQuest(rt?.id ?? null, prompt, def.id, {
     ...(opts.facts === undefined ? {} : { facts: opts.facts }),
     ...(opts.labels === undefined ? {} : { labels: opts.labels }),
     ...(opts.parent === undefined ? {} : { parent: opts.parent }),

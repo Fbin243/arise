@@ -549,3 +549,15 @@ Older quests contribute their stored session ids with `runs: 0`. Load the conten
 Delivers a payload to the webhook registered as `:id`. The body is raw JSON (any body when the route has a `transform`). The checks that run before the response, in order: per-route rate limit, signature, JSON parse, `events` filter, delivery-id dedupe, `filter`. Responses: `429 rate limited`, `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 event not subscribed`, `200 duplicate`, `200 filtered`, and `202 accepted` once the work (transform, actions, agent, deliveries) has been queued; `202 coalesced (<n> pending)` when the route coalesces bursts. The queued work finishes in the background and updates the delivery record (`ok`, `ignored`, `error`). Signature schemes (`signature:`): `github` (`X-Hub-Signature-256`), `gitlab` (`X-Gitlab-Token` equals the secret), `generic` (HMAC-SHA256 hex in `signatureHeader`, default `x-signature`, after `signaturePrefix`), `none`; the legacy `verify: { kind: hmac-sha256 }` and `verify: { provider }` forms still work. `secret` is `${KEY}` (a key from `~/.arise/.env`) or an env var name. See `docs/scripts.md`.
 
 The webhook shipped with the built-in GitHub integration is `POST /hooks/github` (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`, parser `github.hooks` from the built-in GitHub integration). The old `POST /webhooks/github` alias was removed; `ensureWebhook` re-registers existing repository hooks at `/hooks/github` when the tunnel URL changes.
+
+## Pack API
+
+See [Packs](packs.md) for the trust/configuration model. Pack routes use the daemon's existing loopback HTTP API:
+
+- `GET /api/packs?repo=...`: effective builtin/user/project catalog, origin, config schema and permissions.
+- `POST /api/packs/inspect` (`source`, optional `scope`, `repo`), `POST /api/packs/update` (`id`, scope), `POST /api/packs/restore` (scope): stage and return a token, script/manifest changes and trust report; no execution/activation.
+- `POST /api/packs/install` (`token`, `confirm` equal to that token): activate reviewed content, then reload. `POST /api/packs/cancel` (`token`) discards it.
+- `GET /api/packs/outdated`, `GET /api/packs/verify`: scoped update/integrity reports.
+- `GET /api/packs/:owner/:name`, `PUT /api/packs/:owner/:name/settings` (`enabled`, `config`), `DELETE /api/packs/:owner/:name`: inspect, configure or remove a pack. Mutations accept `scope=user|project`, `repo`; removal optionally accepts `force=true`.
+- `GET /api/packs/search?q=...&index=...&github=true`: GitHub topic/custom index discovery.
+- `POST /api/packs/validate`, `/api/packs/test`, `/api/packs/publish`: local daemon-machine `path`; publish additionally accepts `tag`, `dryRun` and never pushes.

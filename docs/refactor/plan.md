@@ -1351,7 +1351,9 @@ Cấu hình (Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema) chỉ là
 
 **Không làm:** registry server riêng, publish lên npm, cho phép pack chứa TypeScript được daemon nạp vào.
 
-**Xong khi:** 3 use case của P10 được đóng gói thành 3 pack trên một repo GitHub mẫu. Một máy mới cài được bằng `arise pack add github:<owner>/<repo>/<pack>@v1`, chạy được ngay sau khi cấp secret, và không có diff nào trong `packages/core` hay `packages/sdk`.
+**Ngoại lệ được người dùng duyệt 2026-11-22 (option A):** P11 được thêm đúng một seam generic hẹp `guardrailFile?: (questId, id) => string | undefined` trong core executor dependencies. Resolver do server cung cấp để tìm guardrail theo namespace/layer và giữ đường script của definition; khi không có resolver, core giữ nguyên regex, thứ tự repo/home và lỗi hiện tại. Lý do: lookup filesystem đóng trong core không thể tới guardrail của pack bằng hợp đồng cũ. Không đổi SDK, không thêm extension point, không mở rộng core sang quản lý pack.
+
+**Xong khi:** 3 use case của P10 được đóng gói thành 3 pack trên repo GitHub mẫu `Fbin243/arise-packs` (người dùng chọn 2026-11-22, topic `arise-pack`). Một máy mới cài được bằng `arise pack add github:Fbin243/arise-packs/<pack>@v1.0.0`, chạy được ngay sau khi cấp secret, và không có diff trong `packages/sdk`; diff `packages/core` chỉ gồm seam guardrail generic đã duyệt ở trên và test liên quan. Parent publish và kiểm tra fresh install thật sau accept P11 local; worker không tự push hoặc tag remote để đóng tiêu chí này.
 
 ---
 

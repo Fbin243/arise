@@ -212,3 +212,7 @@ Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists
 - `arise-tunnel`: the quick tunnel.
 
 Agent sessions are not arise processes; they live in the OpenCode service.
+
+## Packs
+
+Install shareable workflows through the daemon with `arise pack add <source>`. See [Packs](packs.md) for trust review, sources, project scope, locks, config, fake-runtime tests and sample publication.

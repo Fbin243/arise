@@ -19,6 +19,7 @@ test("unknown triggers and rate limits skip then execution", async () => {
         },
       },
       repos: new Map(),
+      runtimes: () => [],
     },
     home: null,
     env: () => undefined,
@@ -51,7 +52,7 @@ test("filterScript transforms payload, skips silent, and retries failures", asyn
   const engine = {
     store,
     bus,
-    config: { baseActions: new ActionRegistry(), repos: new Map() },
+    config: { baseActions: new ActionRegistry(), repos: new Map(), runtimes: () => [] },
     home: "/tmp",
     env: () => undefined,
     ports: {
@@ -100,7 +101,7 @@ test("a trigger whose filter script blocks for ten minutes keeps its concurrency
   const engine = {
     store,
     bus,
-    config: { baseActions: new ActionRegistry(), repos: new Map() },
+    config: { baseActions: new ActionRegistry(), repos: new Map(), runtimes: () => [] },
     home: "/tmp",
     env: () => undefined,
     ports: {

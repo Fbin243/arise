@@ -186,7 +186,7 @@ A `then: { uses: pipeline.start }` of a Trigger, Cron job, Webhook or Watcher st
 
 ## Worked examples
 
-Three complete configurations with no repository and no code changes to arise live in `examples/`, each with an end-to-end test that uses a fake runtime and local HTTP stand-ins: `support-triage` (webhook, Trigger, `runtime: llm` with typed `outputs`, `when`, `approval` on a Slack-like Channel, PII guardrail), `data-report` (Cron, file-declared Python action, `map`, summarising agent, email Channel) and `research` (Watcher, `pipeline.call` with `map`, model semaphore, ACP runtime, Trigger on `quest.completed`).
+Three complete configurations with no repository live as packs in `examples/packs/`, each with an end-to-end test that uses a fake runtime and local HTTP stand-ins: `support-triage` (webhook, Trigger, `runtime: llm` with typed `outputs`, `when`, `approval` on a Slack-like Channel, agent-attached `beforeAgent` PII guardrail), `data-report` (Cron, file-declared Python action, `map`, summarising agent, email Channel) and `research` (Watcher, `pipeline.call` with `map`, model semaphore, ACP runtime, Trigger on `quest.completed`). See [Packs](packs.md) for installation, namespaced references and per-pack configuration. All three standalone examples and their regression suites have moved to packs and `tests/packs-*.test.ts`.
 
 ## Moving logic out of YAML
 

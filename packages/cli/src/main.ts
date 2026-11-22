@@ -8,6 +8,7 @@ import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuest
 import { recoveryCommands } from "./recovery-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
+import { packCommand } from "./pack-command.js";
 import { watchCommand } from "./watch-command.js";
 import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion } from "./version.js";
@@ -338,6 +339,7 @@ const main = defineCommand({
     script: scriptCommand(client),
     cron,
     watch: watchCommand(client),
+    pack: packCommand(client),
     skills: skillsCommand,
     model: modelCommand(client),
     login: loginCommand(client),

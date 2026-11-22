@@ -19,6 +19,7 @@ const defs = [
   { id: "go.tools", label: "Go to Tools", group: "Navigate", binding: "g t", tab: "tools" },
   { id: "go.mcps", label: "Go to MCP", group: "Navigate", binding: "g m", tab: "mcps" },
   { id: "go.integrations", label: "Go to Integrations", group: "Navigate", binding: "g i", tab: "integrations" },
+  { id: "go.packs", label: "Go to Packs", group: "Navigate", binding: "g u", tab: "packs" },
   { id: "go.cron", label: "Go to Cron", group: "Navigate", binding: "g j", tab: "cron" },
   { id: "go.webhooks", label: "Go to Webhooks", group: "Navigate", binding: "g w", tab: "webhooks" },
   { id: "go.notifiers", label: "Go to Notifiers", group: "Navigate", binding: "g n", tab: "notifiers" },

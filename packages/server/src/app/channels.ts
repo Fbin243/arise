@@ -3,7 +3,7 @@ import { type Channel, type Signal, questOf } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { type DeliverItem, writeLocal } from "../infra/deliver.js";
 import type { QuestService } from "./quest-service.js";
-import { notifierEntries, runNotifier, scriptBroadcast } from "./notifier-scripts.js";
+import { channelBroadcast, notifierEntries, runNotifier } from "./notifier-scripts.js";
 
 export interface ChannelConsume {
   abort: AbortController;
@@ -50,16 +50,15 @@ function liveChannels(engine: QuestService): ChannelEntry[] {
   for (const found of notifierEntries(engine)) {
     if (!found.entry.enabled) continue;
     const id = found.entry.id;
-    live.push({
-      channel: {
-        id,
-        send: async (message) => {
-          const err = await runNotifier(engine, id, message, found.repoId ?? undefined);
-          if (err !== null) throw new Error(err);
-        },
-      },
-      broadcast: scriptBroadcast(engine, found),
-    });
+    const send =
+      (target: string): Channel["send"] =>
+      async (message) => {
+        const repoId = engine.store.quests.get(message.questId)?.repo_id ?? undefined;
+        const err = await runNotifier(engine, target, message, repoId);
+        if (err !== null) throw new Error(err);
+      };
+    live.push({ channel: { id, send: send(id) }, broadcast: channelBroadcast(engine, id) });
+    for (const alias of found.aliases) live.push({ channel: { id: alias, send: send(alias) } });
   }
   for (const channel of engine.modules?.channels() ?? []) live.push({ channel, broadcast: true });
   return live;

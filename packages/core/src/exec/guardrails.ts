@@ -28,6 +28,11 @@ function appliesTo(required: Record<string, string>, labels: Record<string, stri
 }
 
 function find(d: EngineDeps, questId: string, id: string): string {
+  if (d.guardrailFile !== undefined) {
+    const path = d.guardrailFile(questId, id);
+    if (path !== undefined) return path;
+    throw new ConfigError(`unknown guardrail ${id}`);
+  }
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) throw new ConfigError(`invalid guardrail id ${id}`);
   const quest = d.store.quests.must(questId);
   const repo = quest.repo_id === null ? undefined : d.store.repos.must(quest.repo_id);

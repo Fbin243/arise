@@ -4,26 +4,28 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 
 ## Tổng quan
 
-| Phase | Tên                                                | Trạng thái          | Commit                                                                        |
-| ----- | -------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
-| P0    | Lưới an toàn                                       | Xong                | `0748298`                                                                     |
-| P1    | Persistence: Repository và Unit of Work            | Xong                | `0e94a27`                                                                     |
-| PQ    | Cổng chất lượng                                    | Xong                | `872a414`                                                                     |
-| P2    | Máy trạng thái tường minh                          | Xong                | `a60feec`                                                                     |
-| P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept | `refactor(core): introduce sdk v2 actions and capabilities`                   |
-| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Xong                | `refactor(core): run quests without a repository and move git into builtins`  |
-| P5    | Agent runtime trung lập                            | Xong; parent accept | `1935d1d`                                                                     |
-| P6    | Durable execution, event, Trigger và Watcher       | Xong; parent accept | `refactor(core): persist jobs events triggers and watcher execution`          |
-| PC    | Định dạng cấu hình YAML                            | Xong; parent accept | `refactor(config): adopt per-concept yaml v2 and shared wait triggers`        |
-| P7    | Điều khiển luồng                                   | Xong; parent accept | `refactor(core): add when map pipeline.call and structured cancellation`      |
-| P8    | Application layer và server                        | Xong; parent accept | `refactor(server): split engine into application services and typed http api` |
-| P9    | Observability                                      | Xong; parent accept | `refactor(server): add correlated logs traces metrics and quest timeline`     |
-| P10   | Kiểm chứng 3 use case không phải code              | Xong; parent accept | `test(examples): validate three non-code use cases end to end`                |
-| P11   | Pack                                               | Chưa làm            |                                                                               |
+| Phase | Tên                                                | Trạng thái                | Commit                                                                        |
+| ----- | -------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
+| P0    | Lưới an toàn                                       | Xong                      | `0748298`                                                                     |
+| P1    | Persistence: Repository và Unit of Work            | Xong                      | `0e94a27`                                                                     |
+| PQ    | Cổng chất lượng                                    | Xong                      | `872a414`                                                                     |
+| P2    | Máy trạng thái tường minh                          | Xong                      | `a60feec`                                                                     |
+| P3    | SDK v2: Action, capability, output có kiểu         | Xong; parent accept       | `refactor(core): introduce sdk v2 actions and capabilities`                   |
+| P4    | Microkernel: repo không bắt buộc, git ra khỏi core | Xong                      | `refactor(core): run quests without a repository and move git into builtins`  |
+| P5    | Agent runtime trung lập                            | Xong; parent accept       | `1935d1d`                                                                     |
+| P6    | Durable execution, event, Trigger và Watcher       | Xong; parent accept       | `refactor(core): persist jobs events triggers and watcher execution`          |
+| PC    | Định dạng cấu hình YAML                            | Xong; parent accept       | `refactor(config): adopt per-concept yaml v2 and shared wait triggers`        |
+| P7    | Điều khiển luồng                                   | Xong; parent accept       | `refactor(core): add when map pipeline.call and structured cancellation`      |
+| P8    | Application layer và server                        | Xong; parent accept       | `refactor(server): split engine into application services and typed http api` |
+| P9    | Observability                                      | Xong; parent accept       | `refactor(server): add correlated logs traces metrics and quest timeline`     |
+| P10   | Kiểm chứng 3 use case không phải code              | Xong; parent accept       | `test(examples): validate three non-code use cases end to end`                |
+| P11   | Pack                                               | Local xong; parent accept | `refactor(server): add packs with namespaced layers, lockfile and trust`      |
 
 Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 → PC → P7 → P8 → P9 → P10 → P11 (xem flowchart trong `plan.md` mục 0).
 
 ## Bước tiếp theo
+
+P11 local **parent accept** (2026-11-22): parent check độc lập PASS (**1776 tests, 0 fail, 15 snapshots không đổi**, ratchet P11 mọi metric 0, SDK API không đổi, diff coverage core+sdk 98.7%), denylist và `git diff --check` sạch, sau khi test pack (`resolve.test.ts`, `deps.test.ts`) được làm ổn định dưới tải (fixture git một lần mỗi file, timeout E2E rõ ràng, teardown đóng store sau khi dispatcher dừng). Bước tiếp: parent publish `examples/packs/` lên `Fbin243/arise-packs` tag `v1.0.0` và kiểm tra fresh install từ GitHub. Hoãn (cần quyết định riêng, không thuộc P11): daemon shutdown đóng DB khi dispatcher còn chạy (`quest-service.ts` close đồng bộ, `boot/daemon.ts` không chờ jobs/dispatcher) gây `Cannot use a closed database`; bằng chứng ở `phase-11/progress.md`. Lịch sử worker: final follow-up `bun run check` PASS (**1774 tests, 0 fail, 15 snapshots không đổi, 6254 expects**), denylist/diff check PASS, phase P11 mọi metric 0, SDK API và baseline không đổi. Parent review yêu cầu khôi phục PII guardrail `beforeAgent` gắn ở `triager` và bỏ standalone duplicate: đã sửa, installed-pack E2E quan sát script thật trả `modify` trước fake runtime; cả ba use case chỉ còn dưới `examples/packs/`. Đã có regression production cho seam guardrail generic được duyệt, namespace/override, project watcher/channel/config scope, builtin TS aliases và staging/archive integrity. Người dùng chọn `https://github.com/Fbin243/arise-packs` (parent tạo empty public repo, topic `arise-pack`); `examples/packs/` chuẩn bị để copy nguyên nội dung lên repo root với tag chung `v1.0.0`. Worker không commit/push/publish. Tiêu chí remote/fresh install thật còn MỞ cho parent sau accept. Chi tiết và command evidence: [phase-11/progress.md](phase-11/progress.md).
 
 P10 đã được parent accept, commit và push. Follow-up 2026-11-22: người dùng chọn sửa quan sát 1 đến 3 trước P11; parent đã accept sau review và check độc lập PASS (1624 test, 15 snapshot không đổi, SDK API không đổi, ratchet P10 mọi metric bằng 0; diff coverage core+sdk 98.7%, khác 82.5%; denylist và `git diff --check` sạch). Commit: `fix(core): validate scoped events and queue semaphore contention`. Event schema theo đúng project phát event, contention không tiêu hao retry, biểu thức id có gạch ngang có hướng dẫn bracket access. Bước tiếp: P11 bằng subagent mới; triển khai và kiểm thử local trước, chờ người dùng chọn repo GitHub để publish pack mẫu. Chi tiết và phần hoãn: [phase-10/progress.md](phase-10/progress.md).
 
@@ -97,6 +99,9 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 
 ## Nhật ký quyết định
+
+- 2026-11-22 (P11): Người dùng duyệt option A: thêm duy nhất seam core generic `guardrailFile` để server resolve guardrail theo namespace/layer, giữ fallback repo/home hiện tại khi không có resolver. Không đổi SDK hoặc thêm extension point. Ngoại lệ done-when P11 ghi trong plan; remote sample publication vẫn MỞ.
+- 2026-11-22 (P11): Người dùng chọn public repo mẫu `Fbin243/arise-packs` (topic `arise-pack`), một pack mỗi subdirectory, tag chung `v1.0.0`. Parent publish sau accept P11; worker chỉ chuẩn bị local, không ghi remote.
 
 - 2026-11-21: Người dùng chọn phương án A cho PC bước 8: `wait.with.triggers` dùng chung Trigger engine; `wait.resolve` có binding/token/cursor bền vững theo lượt chờ, fail ưu tiên trong cùng batch. Không thêm extension point; không chọn phương án giữ `until/failOn` và sửa giảm yêu cầu.
 

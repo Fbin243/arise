@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
       { tab: "mcps", label: "MCP" },
       { tab: "tools", label: "Tools" },
       { tab: "integrations", label: "Integrations" },
+      { tab: "packs", label: "Packs" },
     ],
   },
   {

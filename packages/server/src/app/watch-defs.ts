@@ -11,6 +11,7 @@ import {
   resolveParams,
   ttlOf,
 } from "@arise/core";
+import { originOf } from "../packs/registry.js";
 import type { QuestService } from "./quest-service.js";
 
 export interface WatchDef {
@@ -92,6 +93,11 @@ export function watcherEntries(engine: QuestService): WatcherEntry[] {
     out.push({ entry: cronEntry(entry, def), def, repoId, repoName, problems: problems.filter((p) => p.includes(entry.id)) });
   };
   for (const entry of engine.config.baseRegistries.watchers.values()) addFile(entry, null, null, engine.config.baseProblems);
+  for (const rt of engine.config.repos.values()) {
+    for (const entry of rt.pipeline.registries.watchers.values()) {
+      if (entry.source === "project") addFile(entry, rt.id, rt.name, rt.problems);
+    }
+  }
   return out;
 }
 
@@ -131,11 +137,25 @@ function cronEntry(entry: Entry<WatcherFile>, def: WatchDef): Entry<CronJob> {
   };
 }
 
+function shortMatch(all: WatcherEntry[], id: string): WatcherEntry | undefined {
+  const found = all.filter((w) => originOf(w.entry)?.short === id);
+  const [only] = found;
+  return found.length === 1 ? only : undefined;
+}
+
 export function findWatcher(engine: QuestService, id: string, questId?: string | null): WatcherEntry | undefined {
   const all = watcherEntries(engine);
   const repoId = questId === undefined || questId === null ? undefined : (engine.store.quests.get(questId)?.repo_id ?? undefined);
-  const scoped = repoId === undefined ? undefined : all.find((w) => w.entry.id === id && w.repoId === repoId);
-  return scoped ?? all.find((w) => w.entry.id === id && w.repoId === null) ?? all.find((w) => w.entry.id === id);
+  const registry = repoId === undefined ? engine.config.baseRegistries : engine.config.repos.get(repoId)?.pipeline.registries;
+  const canonical = registry?.watchers.get(id)?.id ?? registry?.cron.get(id)?.id ?? id;
+  const scoped = repoId === undefined ? [] : all.filter((w) => w.repoId === repoId);
+  const base = all.filter((w) => w.repoId === null);
+  return (
+    scoped.find((w) => w.entry.id === canonical) ??
+    base.find((w) => w.entry.id === canonical) ??
+    shortMatch(scoped, id) ??
+    shortMatch(base, id)
+  );
 }
 
 export function backgroundSpecs(engine: QuestService): BackgroundSpec[] {

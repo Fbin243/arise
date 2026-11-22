@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { type AriseConfig, normalizeConfig, parseConfigObject } from "@arise/core";
+import { withoutPacks } from "../packs/settings.js";
 
 function isPlain(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -26,6 +27,10 @@ export function readYamlFile(file: string): Record<string, unknown> {
   return isPlain(doc) ? doc : {};
 }
 
+function readCoreConfig(file: string): Record<string, unknown> {
+  return withoutPacks(readYamlFile(file));
+}
+
 export function userConfigPath(home: string): string {
   return join(home, "config.yaml");
 }
@@ -35,12 +40,12 @@ export function projectConfigPath(repoPath: string): string {
 }
 
 export function loadConfigFile(file: string): { config: AriseConfig; notes: string[] } {
-  return parseConfigObject(readYamlFile(file));
+  return parseConfigObject(readCoreConfig(file));
 }
 
 export function loadRepoConfig(path: string, home?: string): { config: AriseConfig; notes: string[] } {
-  const user = home === undefined ? { raw: {}, notes: [] } : parseNotes(readYamlFile(userConfigPath(home)));
-  const project = parseNotes(readYamlFile(projectConfigPath(path)));
+  const user = home === undefined ? { raw: {}, notes: [] } : parseNotes(readCoreConfig(userConfigPath(home)));
+  const project = parseNotes(readCoreConfig(projectConfigPath(path)));
   const merged = parseConfigObject(deepMerge(user.raw, project.raw));
   return { config: merged.config, notes: [...new Set([...user.notes, ...project.notes])] };
 }

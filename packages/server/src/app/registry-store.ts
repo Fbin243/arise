@@ -4,24 +4,20 @@ import { parse, stringify } from "yaml";
 import {
   DEFAULTS_DIR,
   type Entry,
-  ActionRegistry,
   type Layer,
   type Registries,
   type RegistryKind,
   Unsupported,
-  applyAgentOverrides,
   checkEntry,
   formatProblem,
   layerVersion,
-  loadRegistriesUnchecked,
   normalizeEntry,
   parseSource,
   problemAt,
   parseFrontmatter,
   standardLayers,
-  validateRegistries,
-  warnRegistries,
 } from "@arise/core";
+import { originOf } from "../packs/registry.js";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 
 export type Scope = "user" | "project";
@@ -110,10 +106,8 @@ export interface Snapshot {
 }
 
 export function snapshot(engine: QuestService, repo: RepoRuntime | undefined): Snapshot {
-  const { registries, problems } = loadRegistriesUnchecked(layersFor(engine, repo));
-  const merged = { ...registries, agents: applyAgentOverrides(registries.agents, repo?.config.agents ?? {}) };
-  const kinds = new ActionRegistry(repo?.set ?? engine.config.baseSet, layersFor(engine, repo)).sets();
-  return { registries: merged, problems: [...problems, ...validateRegistries(merged, kinds)], warnings: warnRegistries(merged) };
+  const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, { agents: repo?.config.agents ?? {} });
+  return { registries: resolved.registries, problems: resolved.problems, warnings: resolved.warnings };
 }
 
 export function problemsFor(kind: RegistryKind, id: string, path: string, problems: string[]): string[] {
@@ -124,6 +118,7 @@ export function problemsFor(kind: RegistryKind, id: string, path: string, proble
 export interface EntryView {
   id: string;
   source: Entry<unknown>["source"];
+  origin: string | null;
   enabled: boolean;
   path: string;
   value: Record<string, unknown>;
@@ -135,6 +130,7 @@ function view(kind: RegistryKind, e: Entry<unknown>, problems: string[], warning
   return {
     id: e.id,
     source: e.source,
+    origin: originOf(e)?.origin ?? null,
     enabled: e.enabled,
     path: e.path,
     value: typeof e.value === "object" && e.value !== null && !Array.isArray(e.value) ? Object.fromEntries(Object.entries(e.value)) : {},
@@ -160,9 +156,14 @@ export function listEntries(
   return { items, problems: snap.problems, warnings: snap.warnings };
 }
 
+function lookup(r: Registries, kind: RegistryKind, id: string): Entry<unknown> | undefined {
+  const reg: Map<string, Entry<unknown>> = r[kind];
+  return reg.get(id);
+}
+
 export function getEntry(engine: QuestService, kind: RegistryKind, id: string, repo: RepoRuntime | undefined) {
   const snap = snapshot(engine, repo);
-  const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
+  const e = lookup(snap.registries, kind, id);
   if (!e) throw new HttpError(404, `unknown ${LABELS[kind]} ${id}`);
   const files: Record<string, string> = {};
   for (const f of [e.path, ...(kind === "agents" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
@@ -324,8 +325,14 @@ function rawDocOf(kind: RegistryKind, path: string, dir: string): Record<string,
 export function setEnabled(engine: QuestService, ref: EntryRef, enabled: boolean): SaveResult {
   const { kind, id, target: t } = ref;
   const snap = snapshot(engine, t.repo);
-  const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
+  const e = lookup(snap.registries, kind, id);
   if (!e) throw new HttpError(404, `unknown ${LABELS[kind]} ${id}`);
+  const pack = e.source === "builtin" ? undefined : originOf(e);
+  if (pack !== undefined)
+    throw new HttpError(
+      409,
+      `${LABELS[kind]} ${e.id} belongs to ${pack.origin}; disable the pack or define a ${LABELS[kind]} ${pack.short} of your own to override it`,
+    );
   const own = rawDocOf(kind, e.path, t.dir) ?? {};
   const files = serialize(kind, t.dir, id, { ...own, enabled });
   const reloadProblems = commit(engine, t, files);
@@ -341,7 +348,9 @@ export function deleteEntry(
   const present = entryPaths(kind, t.dir, id).filter((p) => existsSync(p));
   if (present.length === 0) {
     const snap = snapshot(engine, t.repo);
-    const e = entriesOf(snap.registries, kind).find((x) => x.id === id);
+    const e = lookup(snap.registries, kind, id);
+    const pack = e === undefined || e.source === "builtin" ? undefined : originOf(e);
+    if (pack !== undefined) throw new HttpError(409, `${LABELS[kind]} ${id} belongs to ${pack.origin}; remove the pack to remove it`);
     if (e?.source === "builtin") throw new HttpError(409, `${LABELS[kind]} ${id} is builtin; disable it instead`);
     throw new HttpError(404, `${LABELS[kind]} ${id} has no ${t.scope} file`);
   }

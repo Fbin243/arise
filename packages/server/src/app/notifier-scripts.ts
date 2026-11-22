@@ -1,4 +1,5 @@
-import { type Broadcast, type Entry, type Notifier, runScript, scriptDirs } from "@arise/core";
+import { type Broadcast, type Entry, type Notifier, type Registry, runScript, scriptDirs } from "@arise/core";
+import { aliasesOf } from "../packs/registry.js";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import type { QuestService } from "./quest-service.js";
 
@@ -6,17 +7,25 @@ export interface NotifierEntry {
   entry: Entry<Notifier>;
   repoId: string | null;
   repoName: string | null;
+  aliases: string[];
+}
+
+function aliasNames(registry: Registry<Notifier>, id: string): string[] {
+  return [...aliasesOf(registry)].filter(([, full]) => full === id).map(([short]) => short);
 }
 
 export function notifierEntries(engine: QuestService): NotifierEntry[] {
-  const out: NotifierEntry[] = [...engine.config.baseRegistries.channels.values()].map((entry) => ({
+  const base = engine.config.baseRegistries.channels;
+  const out: NotifierEntry[] = [...base.values()].map((entry) => ({
     entry,
     repoId: null,
     repoName: null,
+    aliases: aliasNames(base, entry.id),
   }));
   for (const rt of engine.config.repos.values()) {
-    for (const entry of rt.pipeline.registries.channels.values()) {
-      if (entry.source === "project") out.push({ entry, repoId: rt.id, repoName: rt.name });
+    const own = rt.pipeline.registries.channels;
+    for (const entry of own.values()) {
+      if (entry.source === "project") out.push({ entry, repoId: rt.id, repoName: rt.name, aliases: aliasNames(own, entry.id) });
     }
   }
   return out;
@@ -24,7 +33,12 @@ export function notifierEntries(engine: QuestService): NotifierEntry[] {
 
 function findNotifier(engine: QuestService, id: string, repoId: string | undefined): NotifierEntry | undefined {
   const all = notifierEntries(engine);
-  return all.find((n) => n.entry.id === id && n.repoId === (repoId ?? null)) ?? all.find((n) => n.entry.id === id);
+  const own = repoId === undefined ? undefined : engine.config.repos.get(repoId);
+  const registry = own?.pipeline.registries.channels ?? engine.config.baseRegistries.channels;
+  const canonical = registry.get(id);
+  if (canonical === undefined) return undefined;
+  const matches = (entry: NotifierEntry) => entry.entry.id === canonical.id && entry.entry.path === canonical.path;
+  return all.find((n) => matches(n) && n.repoId === (repoId ?? null)) ?? all.find((n) => matches(n) && n.repoId === null);
 }
 
 export function isNotifierDisabled(engine: QuestService, id: string, repoId: string | undefined): boolean {
@@ -84,5 +98,13 @@ export function scriptBroadcast(engine: QuestService, found: NotifierEntry): Bro
     const repoId = engine.store.quests.get(e.questId)?.repo_id;
     const scoped = found.repoId === null || found.repoId === repoId;
     return found.entry.enabled && scoped && acceptsKind(found.entry.value.events, e.kind);
+  };
+}
+
+export function channelBroadcast(engine: QuestService, id: string): Broadcast {
+  return (event) => {
+    const repoId = engine.store.quests.get(event.questId)?.repo_id ?? undefined;
+    const active = findNotifier(engine, id, repoId);
+    return active !== undefined && scriptBroadcast(engine, active)(event);
   };
 }

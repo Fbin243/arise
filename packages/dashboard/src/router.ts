@@ -14,6 +14,7 @@ export type Tab =
   | "config"
   | "keys"
   | "integrations"
+  | "packs"
   | "settings";
 
 export interface Route {
@@ -37,6 +38,7 @@ export const TABS: Tab[] = [
   "config",
   "keys",
   "integrations",
+  "packs",
   "settings",
 ];
 

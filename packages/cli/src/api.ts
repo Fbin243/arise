@@ -29,6 +29,20 @@ export type ModelsView = Data<Route["models"]["$get"]>;
 export type ProviderView = Data<Route["providers"]["$get"]>[number];
 export type OauthView = Data<Route["providers"][":id"]["oauth"]["$post"]>;
 
+export type PackListView = Data<Route["packs"]["$get"]>;
+export type PackView = PackListView["packs"][number];
+export type InspectionView = Data<Route["packs"]["inspect"]["$post"]>;
+export type PackToolReport = Data<Route["packs"]["validate"]["$post"]>;
+export type PackTestReport = Data<Route["packs"]["test"]["$post"]>;
+export type PackPublishReport = Data<Route["packs"]["publish"]["$post"]>;
+export type PackOutdatedReport = Data<Route["packs"]["outdated"]["$get"]>;
+export type PackVerifyReport = Data<Route["packs"]["verify"]["$get"]>;
+
+export interface PackScopeArgs {
+  scope?: "user" | "project";
+  repo?: string;
+}
+
 export type WorktreeSwitchResult = { needsConfirm: true; reasons: string[] } | { needsConfirm: false; worktree: string; branch: string };
 
 export class AriseApi {
@@ -65,6 +79,59 @@ export class AriseApi {
     }
     const ok = await unwrap(res);
     return { needsConfirm: false, worktree: "worktree" in ok ? ok.worktree : "", branch: "branch" in ok ? ok.branch : "" };
+  }
+  packs(repo?: string) {
+    return unwrap(this.api.packs.$get({ query: repo === undefined ? {} : { repo } }));
+  }
+  inspectPack(source: string, where: PackScopeArgs = {}) {
+    return unwrap(this.api.packs.inspect.$post({ json: { source, ...where } }));
+  }
+  inspectPackUpdate(id: string, where: PackScopeArgs = {}) {
+    return unwrap(this.api.packs.update.$post({ json: { id, ...where } }));
+  }
+  inspectPackRestore(where: PackScopeArgs = {}) {
+    return unwrap(this.api.packs.restore.$post({ json: where }));
+  }
+  installPack(token: string, confirm: string) {
+    return unwrap(this.api.packs.install.$post({ json: { token, confirm } }));
+  }
+  cancelPack(token: string) {
+    return unwrap(this.api.packs.cancel.$post({ json: { token } }));
+  }
+  removePack(id: string, where: PackScopeArgs = {}, force = false) {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(
+      this.api.packs[":owner"][":name"].$delete({
+        param: { owner, name },
+        query: { ...where, ...(force ? { force: "true" as const } : {}) },
+      }),
+    );
+  }
+  packSettings(id: string, body: { enabled?: boolean; config?: Record<string, unknown> }, where: PackScopeArgs = {}) {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(this.api.packs[":owner"][":name"].settings.$put({ param: { owner, name }, query: where, json: body }));
+  }
+  outdatedPacks(where: PackScopeArgs = {}) {
+    return unwrap(this.api.packs.outdated.$get({ query: where }));
+  }
+  verifyPacks(where: PackScopeArgs = {}) {
+    return unwrap(this.api.packs.verify.$get({ query: where }));
+  }
+  searchPacks(query: string, indexes: string[], github = true) {
+    return unwrap(
+      this.api.packs.search.$get({
+        query: { q: query, ...(indexes.length === 0 ? {} : { index: indexes.join(",") }), github: github ? "true" : "false" },
+      }),
+    );
+  }
+  validatePack(path: string) {
+    return unwrap(this.api.packs.validate.$post({ json: { path } }));
+  }
+  testPack(path: string) {
+    return unwrap(this.api.packs.test.$post({ json: { path } }));
+  }
+  publishPack(path: string, options: { tag?: string; dryRun?: boolean } = {}) {
+    return unwrap(this.api.packs.publish.$post({ json: { path, ...options } }));
   }
   integrations() {
     return unwrap(this.api.integrations.$get({ query: {} }));

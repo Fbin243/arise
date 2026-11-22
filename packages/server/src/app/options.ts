@@ -4,6 +4,14 @@ import type { Channel } from "@arise/sdk/plugin";
 import type { AppEnv } from "./env.js";
 import type { ModuleHost } from "./module-host.js";
 
+export interface PackOptions {
+  githubBase?: string;
+  githubApi?: string;
+  git?: string;
+  fetch?: (url: string) => Promise<Response>;
+  indexes?: string[];
+}
+
 export type LlmProviders = () => Record<string, LlmProviderConfig>;
 
 export interface ServiceOptions {
@@ -20,4 +28,5 @@ export interface ServiceOptions {
   random?: () => number;
   runtimes: (providers: LlmProviders) => RuntimeRegistry;
   telemetry?: Telemetry;
+  packs?: PackOptions;
 }

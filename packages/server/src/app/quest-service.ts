@@ -14,6 +14,9 @@ import type {
 import type { AppEnv } from "./env.js";
 import { AutomationService } from "./automation-service.js";
 import { ConfigRuntime, type RepoRuntime } from "./config-runtime.js";
+import { API_VERSION } from "@arise/sdk/plugin";
+import { PackManager } from "../packs/manager.js";
+import { packScriptPort, scriptQuestId } from "../packs/script-env.js";
 import { type DoctorContext, defaultDoctorContext } from "./doctor.js";
 import { runtimeFactory } from "./executors.js";
 import { type Kernel, createKernel, runtimeScopeOf } from "./kernel.js";
@@ -31,10 +34,28 @@ export class QuestService {
   readonly commands: QuestCommands;
   readonly queries: QuestQueries;
   readonly recovery: RecoveryService;
+  readonly packs: PackManager;
   private readonly kernel: Kernel;
   private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
 
-  constructor(options: ServiceOptions, doctor: DoctorContext = defaultDoctorContext(options.stopFile)) {
+  constructor(given: ServiceOptions, doctor: DoctorContext = defaultDoctorContext(given.stopFile)) {
+    const options: ServiceOptions = {
+      ...given,
+      ports: {
+        ...given.ports,
+        script: packScriptPort(given.ports.script, (args) => {
+          const questId = scriptQuestId(args.input);
+          if (questId !== undefined && this.kernel.store.quests.get(questId) !== undefined) return this.config.runtimeOf(questId).packs;
+          return this.config.repoByPath(args.cwd)?.packs ?? this.config.allPacks();
+        }),
+      },
+    };
+    const fetcher = options.packs?.fetch ?? ((url: string) => fetch(url));
+    this.packs = new PackManager({
+      source: { githubBase: options.packs?.githubBase ?? "https://github.com", git: options.packs?.git ?? "git", fetch: fetcher },
+      inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin) },
+      cwd: options.home ?? process.cwd(),
+    });
     this.config = new ConfigRuntime(options);
     this.kernel = createKernel(options, () => this.config.baseConfig.llm.providers);
     this.config.attach(this.kernel);
@@ -50,6 +71,14 @@ export class QuestService {
         for (const fn of [...this.repoListeners]) await fn(path);
       },
     });
+  }
+
+  get packOptions(): NonNullable<ServiceOptions["packs"]> {
+    return this.kernel.options.packs ?? {};
+  }
+
+  get packFetch(): (url: string) => Promise<Response> {
+    return this.packOptions.fetch ?? ((url) => fetch(url));
   }
 
   get store(): Store {

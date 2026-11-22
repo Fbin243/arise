@@ -352,6 +352,26 @@
         }
       },
       "additionalProperties": false
+    },
+    "packs": {
+      "type": "object",
+      "description": "Per pack settings, keyed by pack id (owner/name). config is validated by the schema in the pack's arise-pack.yaml.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "config": {
+            "type": "object"
+          }
+        }
+      }
     }
   },
   "additionalProperties": false

@@ -3,26 +3,26 @@ import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   type ActionRegistry as ActionSet,
-  ActionRegistry,
   type AriseConfig,
   ConfigSchema,
   DEFAULTS_DIR,
   type Dispatcher,
   type Entry,
   type EventDecl,
+  type Layer,
   ModuleSet,
   type QuestExecutor,
   type QuestRow,
   type Registries,
-  applyAgentOverrides,
   eventPayloadProblem,
-  loadRegistriesUnchecked,
   moduleSettings,
   needsRepo,
-  standardLayers,
-  validateRegistries,
 } from "@arise/core";
+import { API_VERSION } from "@arise/sdk/plugin";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
+import type { LoadedPack } from "../packs/discover.js";
+import { type Resolved, resolveRegistries } from "../packs/resolve.js";
+import { readPackSettings } from "../packs/settings.js";
 import type { Kernel } from "./kernel.js";
 import { reloadTriggers } from "./jobs.js";
 import type { ServiceOptions } from "./options.js";
@@ -41,6 +41,7 @@ export interface QuestRuntime {
   dispatcher: Dispatcher;
   set: ModuleSet;
   problems: string[];
+  packs: LoadedPack[];
 }
 
 export interface RepoRuntime extends QuestRuntime {
@@ -52,8 +53,10 @@ export interface RepoRuntime extends QuestRuntime {
 export interface Loaded {
   config: AriseConfig;
   registries: Registries;
+  actions: ActionSet;
   set: ModuleSet;
   problems: string[];
+  packs: LoadedPack[];
 }
 
 export interface RuntimeFactory {
@@ -75,7 +78,8 @@ export class ConfigRuntime {
   baseConfig: AriseConfig;
   baseSet: ModuleSet;
   baseRegistries: Registries;
-  baseActions: ActionRegistry;
+  baseActions: ActionSet;
+  basePacks: LoadedPack[];
   baseProblems: string[] = [];
   configNotes: string[] = [];
   private baseRt: QuestRuntime | undefined;
@@ -85,9 +89,28 @@ export class ConfigRuntime {
   constructor(private readonly o: ServiceOptions) {
     this.baseConfig = this.loadBaseConfig();
     this.baseSet = this.setFor(this.baseConfig);
-    const layers = standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers());
-    this.baseActions = new ActionRegistry(this.baseSet, layers);
-    this.baseRegistries = loadRegistriesUnchecked(layers).registries;
+    const resolved = this.resolveFor(null, this.baseSet, this.baseConfig);
+    this.baseActions = resolved.actions;
+    this.baseRegistries = resolved.registries;
+    this.basePacks = resolved.packs;
+  }
+
+  resolveFor(projectDir: string | null, set: ModuleSet, config: Pick<AriseConfig, "agents">, extraLayers: Layer[] = []): Resolved {
+    return resolveRegistries({
+      home: this.o.home ?? null,
+      projectDir,
+      defaultsDir: DEFAULTS_DIR,
+      moduleLayers: set.list.filter((entry) => entry.dir !== "").map((entry) => ({ dir: entry.dir, source: entry.source })),
+      moduleStates: new Map(set.list.map((entry) => [entry.dir, { enabled: entry.status === "active", problems: entry.problems }])),
+      set,
+      agentOverrides: config.agents,
+      apiVersion: API_VERSION,
+      extraLayers,
+    });
+  }
+
+  allPacks(): LoadedPack[] {
+    return [this.basePacks, ...[...this.repos.values()].map((rt) => rt.packs)].flat();
   }
 
   attach(kernel: Kernel): void {
@@ -99,7 +122,14 @@ export class ConfigRuntime {
     this.links = links;
     this.reloadBase();
     this.baseRt = links.factory.base(
-      { config: this.baseConfig, registries: this.baseRegistries, set: this.baseSet, problems: this.baseProblems },
+      {
+        config: this.baseConfig,
+        registries: this.baseRegistries,
+        actions: this.baseActions,
+        set: this.baseSet,
+        problems: this.baseProblems,
+        packs: this.basePacks,
+      },
       this.baseActions,
     );
   }
@@ -183,16 +213,17 @@ export class ConfigRuntime {
     const k = this.must();
     this.baseConfig = this.loadBaseConfig();
     this.baseSet = this.setFor(this.baseConfig);
-    const layers = standardLayers(this.o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers());
-    this.baseActions = new ActionRegistry(this.baseSet, layers);
-    const { registries, problems } = loadRegistriesUnchecked(layers);
-    this.baseRegistries = { ...registries, agents: applyAgentOverrides(registries.agents, this.baseConfig.agents) };
-    this.baseProblems = [...problems, ...validateRegistries(this.baseRegistries, this.baseActions.sets())];
+    const resolved = this.resolveFor(null, this.baseSet, this.baseConfig);
+    this.baseActions = resolved.actions;
+    this.baseRegistries = resolved.registries;
+    this.basePacks = resolved.packs;
+    this.baseProblems = resolved.problems;
     reloadTriggers(k.store, this.baseRegistries);
     if (this.baseRt !== undefined) {
       this.baseRt.config = this.baseConfig;
       this.baseRt.set = this.baseSet;
       this.baseRt.problems = this.baseProblems;
+      this.baseRt.packs = this.basePacks;
       this.baseRt.pipeline.reload(this.baseConfig, this.baseRegistries, this.baseActions);
     }
   }
@@ -200,12 +231,9 @@ export class ConfigRuntime {
   loadFor(path: string): Loaded {
     const { config, notes } = loadRepoConfig(path, this.o.home);
     this.configNotes = [...new Set([...this.configNotes, ...notes])];
-    const set = this.setFor(config);
-    const layers = standardLayers(this.o.home ?? null, path, DEFAULTS_DIR, set.layers());
-    const kinds = new ActionRegistry(set, layers);
-    const loaded = loadRegistriesUnchecked(layers);
-    const registries = { ...loaded.registries, agents: applyAgentOverrides(loaded.registries.agents, config.agents) };
-    return { config, registries, set, problems: [...loaded.problems, ...validateRegistries(registries, kinds.sets())] };
+    const set = this.setFor(config, path);
+    const resolved = this.resolveFor(path, set, config);
+    return { config, registries: resolved.registries, actions: resolved.actions, set, problems: resolved.problems, packs: resolved.packs };
   }
 
   reloadAll(): string[] {
@@ -232,15 +260,12 @@ export class ConfigRuntime {
   }
 
   private reloadRepo(rt: RepoRuntime): void {
-    const { config, registries, set, problems } = this.loadFor(rt.path);
+    const { config, registries, actions, set, problems, packs } = this.loadFor(rt.path);
     rt.config = config;
     rt.set = set;
     rt.problems = problems;
-    rt.pipeline.reload(
-      config,
-      registries,
-      new ActionRegistry(set, standardLayers(this.o.home ?? null, rt.path, DEFAULTS_DIR, set.layers())),
-    );
+    rt.packs = packs;
+    rt.pipeline.reload(config, registries, actions);
   }
 
   private allRegistries(): Parameters<typeof reloadTriggers>[1] {
@@ -305,9 +330,9 @@ export class ConfigRuntime {
     return loaded.config;
   }
 
-  private setFor(config: AriseConfig): ModuleSet {
+  private setFor(config: AriseConfig, projectDir: string | null = null): ModuleSet {
     const host = this.o.modules;
-    return host === undefined ? new ModuleSet([]) : host.setFor(moduleSettings(config));
+    return host === undefined ? new ModuleSet([]) : host.setFor(moduleSettings(config), readPackSettings(this.home, projectDir).settings);
   }
 
   private must(): Kernel {

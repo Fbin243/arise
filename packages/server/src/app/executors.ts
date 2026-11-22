@@ -1,16 +1,8 @@
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
-import {
-  type ActionRegistry,
-  ActionRegistry as Actions,
-  type ChildStart,
-  DEFAULTS_DIR,
-  Dispatcher,
-  QuestExecutor,
-  bindWaitWatch,
-  standardLayers,
-} from "@arise/core";
+import { type ActionRegistry, type ChildStart, Dispatcher, QuestExecutor, bindWaitWatch } from "@arise/core";
 import type { PipelineStart } from "@arise/sdk/plugin";
+import { guardrailEntry } from "../packs/guardrails.js";
 import type { AutomationService } from "./automation-service.js";
 import type { ConfigRuntime, Loaded, QuestRuntime, RepoRuntime, RuntimeFactory } from "./config-runtime.js";
 import { cronJobs } from "./cron-jobs.js";
@@ -50,6 +42,10 @@ function executorFor(scope: ExecutorScope, loaded: Loaded, actions: ActionRegist
     watches: bindWaitWatch({ store: kernel.store, watches: automation.watches, worker: kernel.worker }),
     env: (name) => options.env.get(name),
     home: options.home ?? null,
+    guardrailFile: (questId, id) => {
+      const runtime = config.runtimeOf(questId);
+      return guardrailEntry(runtime.packs, config.home, runtime.path, id)?.path;
+    },
     store: kernel.store,
     life: kernel.life,
     ports: options.ports,
@@ -72,7 +68,6 @@ function executorFor(scope: ExecutorScope, loaded: Loaded, actions: ActionRegist
 
 export function runtimeFactory(scope: ExecutorScope): RuntimeFactory {
   const { kernel } = scope;
-  const home = kernel.options.home ?? null;
   return {
     base(loaded, actions): QuestRuntime {
       const pipeline = executorFor(scope, loaded, actions, null);
@@ -82,18 +77,27 @@ export function runtimeFactory(scope: ExecutorScope): RuntimeFactory {
         repoId: null,
         ledger: kernel.ledger,
       });
-      return { path: null, config: loaded.config, pipeline, dispatcher, set: loaded.set, problems: loaded.problems };
+      return { path: null, config: loaded.config, pipeline, dispatcher, set: loaded.set, problems: loaded.problems, packs: loaded.packs };
     },
     repo(path, loaded): RepoRuntime {
       const id = kernel.store.repos.add(path, basename(path));
-      const actions = new Actions(loaded.set, standardLayers(home, path, DEFAULTS_DIR, loaded.set.layers()));
-      const pipeline = executorFor(scope, loaded, actions, id);
+      const pipeline = executorFor(scope, loaded, loaded.actions, id);
       const dispatcher = new Dispatcher(kernel.store, kernel.life, pipeline, {
         maxConcurrent: loaded.config.limits.maxConcurrent,
         repoId: id,
         ledger: kernel.ledger,
       });
-      return { id, path, name: basename(path), config: loaded.config, pipeline, dispatcher, set: loaded.set, problems: loaded.problems };
+      return {
+        id,
+        path,
+        name: basename(path),
+        config: loaded.config,
+        pipeline,
+        dispatcher,
+        set: loaded.set,
+        problems: loaded.problems,
+        packs: loaded.packs,
+      };
     },
   };
 }

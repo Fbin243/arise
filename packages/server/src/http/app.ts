@@ -5,14 +5,15 @@ import type { ModuleHost } from "../app/module-host.js";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
 import { handleHook } from "../app/webhook-router.js";
-import type { ActivityHub } from "../infra/activity.js";
-import type { ChangeBroadcaster } from "../infra/cdc.js";
+import { ActivityHub } from "../infra/activity.js";
+import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
 import { accountRoutes } from "./accounts-routes.js";
 import { isAllowedOrigin } from "./origin.js";
 import { automationRoutes } from "./routes-automation.js";
 import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
+import { packRoutes } from "./routes-packs.js";
 import { questViewRoutes } from "./routes-quest-views.js";
 import { questRoutes } from "./routes-quests.js";
 import { recoveryRoutes } from "./routes-recovery.js";
@@ -35,6 +36,27 @@ export interface HttpDeps {
   log?: FileLog | undefined;
   onRegistryChange?: (() => void) | undefined;
   restart?: (() => void) | undefined;
+}
+
+const unavailable = () => Promise.reject(new Error("not available in pack tests"));
+
+export function scenarioApi(engine: QuestService, dir: string): (request: Request) => Response | Promise<Response> {
+  const app = createApp({
+    engine,
+    accounts: {
+      models: () => Promise.resolve([]),
+      providers: () => Promise.resolve([]),
+      connectKey: () => Promise.resolve(),
+      startOauth: unavailable,
+      oauthStatus: unavailable,
+      completeOauth: () => Promise.resolve(),
+    },
+    cdc: new ChangeBroadcaster(engine.store),
+    activity: new ActivityHub(),
+    allowedOrigins: [],
+    stopFile: `${dir}/STOP`,
+  });
+  return (request) => app.fetch(request);
 }
 
 export function createApi(d: HttpDeps) {
@@ -68,6 +90,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", registryRoutes({ engine: d.engine, onChange: d.onRegistryChange }))
+    .route("/", packRoutes({ engine: d.engine, onChange: d.onRegistryChange, scenarioApi }))
     .route("/", recoveryRoutes({ engine: d.engine }))
     .route("/", scriptRoutes(d.engine))
     .route("/", watchRoutes(d.engine))

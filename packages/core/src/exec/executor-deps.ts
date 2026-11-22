@@ -22,6 +22,7 @@ export interface QuestExecutorDeps {
   watches?: WatchBind;
   env?: (name: string) => string | undefined;
   home?: string | null;
+  guardrailFile?: (questId: string, id: string) => string | undefined;
   random?: () => number;
   watchdogTickMs?: number;
   useRepo?: (path: string) => Promise<string>;

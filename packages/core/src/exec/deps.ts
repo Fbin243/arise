@@ -37,6 +37,7 @@ export interface EngineDeps extends Registries {
   runs: StepRuns;
   env: (name: string) => string | undefined;
   home: string | null;
+  guardrailFile?: (questId: string, id: string) => string | undefined;
   random: () => number;
   stopFileExists: () => boolean;
   channelSet: ChannelRegistry;
