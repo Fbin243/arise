@@ -1,4 +1,4 @@
-import type { PipelineTest } from "../api-types";
+import type { PipelineTest } from "../api";
 import type { DagNode } from "../dag";
 import { useDagLayout } from "../use-dag-layout";
 import { GraphView } from "./GraphView";

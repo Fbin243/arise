@@ -1,4 +1,4 @@
-import type { RegistryKind } from "./api-types";
+import type { RegistryKind } from "./api";
 
 export type FieldKind = "text" | "number" | "textarea" | "select" | "bool" | "list" | "map" | "json" | "refs" | "ref" | "model";
 

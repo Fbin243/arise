@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { WatcherDefView } from "../api-types";
+import type { WatcherDefView } from "../api";
 import { asRecord, asString, isRecord } from "../json";
 import { button, field, fieldLabel, ghostButton } from "../ui";
 import { useToast } from "./Toast";
@@ -14,13 +14,13 @@ interface ParamSpec {
 }
 
 export function paramsOf(entry: WatcherDefView): ParamSpec[] {
-  const raw = asRecord(entry.value).params;
+  const raw = asRecord(entry.value)["params"];
   if (!Array.isArray(raw)) return [];
   return raw.filter(isRecord).map((p) => ({
-    name: asString(p.name),
-    description: asString(p.description),
-    required: p.required === true,
-    fallback: asString(p.default),
+    name: asString(p["name"]),
+    description: asString(p["description"]),
+    required: p["required"] === true,
+    fallback: asString(p["default"]),
   }));
 }
 
@@ -92,7 +92,7 @@ export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDon
           <input
             className={`${field} font-mono`}
             value={ttl}
-            placeholder={String(asRecord(current.value).ttlMin ?? 120)}
+            placeholder={String(asRecord(current.value)["ttlMin"] ?? 120)}
             onChange={(e) => setTtl(e.target.value)}
           />
         </label>
@@ -101,7 +101,7 @@ export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDon
           <input
             className={`${field} font-mono`}
             value={every}
-            placeholder={asString(asRecord(current.value).every, "1m")}
+            placeholder={asString(asRecord(current.value)["every"], "1m")}
             onChange={(e) => setEvery(e.target.value)}
           />
         </label>

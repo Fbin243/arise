@@ -3,16 +3,8 @@ import { defineCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { scriptCommand } from "./script-command.js";
-import {
-  AriseClient,
-  formatCron,
-  formatCronRun,
-  formatDoctor,
-  formatIntegration,
-  formatQuestLine,
-  formatStep,
-  formatWorktree,
-} from "./client.js";
+import { AriseApi } from "./api.js";
+import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuestLine, formatStep, formatWorktree } from "./format.js";
 import { recoveryCommands } from "./recovery-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
@@ -20,7 +12,7 @@ import { watchCommand } from "./watch-command.js";
 import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion } from "./version.js";
 
-const client = new AriseClient();
+const client = new AriseApi();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
@@ -160,7 +152,7 @@ const repo = defineCommand({
       meta: { name: "add", description: "Register a repository" },
       args: { path: { type: "positional", required: true, description: "path to the repository" } },
       async run({ args }) {
-        const r = await client.addRepo(resolve(String(args.path)));
+        const r = await client.addRepo(resolve(String(args["path"])));
         console.log(`registered ${r.name}`);
       },
     }),

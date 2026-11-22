@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { DeliveryView, WebhookView } from "../api-types";
+import type { DeliveryView, WebhookView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
@@ -102,10 +102,10 @@ function SendTest({ id }: { id: string }) {
 function details(hook: WebhookView): string {
   const parts: string[] = [];
   if (hook.events.length > 0) parts.push(`events ${hook.events.join(", ")}`);
-  if (hook.transform !== null) parts.push(`transform ${hook.transform.run}`);
-  if (hook.coalesce !== null) parts.push(`coalesce ${String(hook.coalesce.windowSec)}s`);
+  if (hook.parser !== null) parts.push(`parser ${hook.parser}`);
+  if (hook.coalesce !== null && hook.coalesce !== undefined) parts.push(`coalesce ${String(hook.coalesce.windowSec)}s`);
   if (hook.rateLimitPerMin !== null) parts.push(`${String(hook.rateLimitPerMin)}/min`);
-  parts.push(hook.deliverOnly ? "deliver only" : `${String(hook.actions.length)} actions`);
+  parts.push(hook.deliverOnly ? "deliver only" : `${String(hook.then.length)} actions`);
   if (hook.deliver.length > 0) parts.push(`deliver ${hook.deliver.join(", ")}`);
   return parts.join(" · ");
 }

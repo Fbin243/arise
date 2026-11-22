@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
-import type { EntryView } from "../api-types";
+import type { EntryView } from "../api";
 import { Badge, EnabledBadge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";

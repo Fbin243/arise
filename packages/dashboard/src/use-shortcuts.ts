@@ -262,6 +262,41 @@ function otherModalOpen(): boolean {
   return document.querySelector("dialog[open]:not([data-shortcut-help])") !== null;
 }
 
+interface Machine {
+  state: { current: MatchState };
+  timer: { current: number | null };
+  setHint: (hint: Hint[] | null) => void;
+  handlers: ShortcutHandlers;
+}
+
+function clearHint(m: Machine): void {
+  if (m.timer.current !== null) window.clearTimeout(m.timer.current);
+  m.timer.current = null;
+  m.setHint(null);
+}
+
+function onChord(m: Machine, event: KeyboardEvent, bindings: Bindings): void {
+  const chord = chordOf(event);
+  if (consumedByField(event, chord)) return;
+  const active = acceptedBindings(event, chord, bindings);
+  if (active === null || chord === null) return;
+  const result = advance(m.state.current, chord, active, { now: Date.now() });
+  m.state.current = result.state;
+  if (result.action === null && !result.pending) {
+    clearHint(m);
+    return;
+  }
+  event.preventDefault();
+  clearHint(m);
+  if (result.action === null) {
+    m.setHint(continuations(result.state.buffer, active));
+    m.timer.current = window.setTimeout(() => clearHint(m), SEQUENCE_TIMEOUT_MS);
+    return;
+  }
+  if (closesHelp(result.action)) m.handlers.onCloseHelp();
+  run(result.action, m.handlers);
+}
+
 export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
   const settings = useSettings();
   const state = useRef<MatchState>(IDLE);
@@ -272,38 +307,13 @@ export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
   useEffect(() => {
     if (!shortcutsEnabled) return;
     const bindings = effectiveBindings(shortcuts);
-    const clear = () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      timer.current = null;
-      setHint(null);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      const chord = chordOf(event);
-      if (consumedByField(event, chord)) return;
-      const active = acceptedBindings(event, chord, bindings);
-      if (active === null || chord === null) return;
-      const result = advance(state.current, chord, active, Date.now());
-      state.current = result.state;
-      if (result.action === null && !result.pending) {
-        clear();
-        return;
-      }
-      event.preventDefault();
-      if (result.action === null) {
-        clear();
-        setHint(continuations(result.state.buffer, active));
-        timer.current = window.setTimeout(clear, SEQUENCE_TIMEOUT_MS);
-        return;
-      }
-      clear();
-      if (closesHelp(result.action)) onCloseHelp();
-      run(result.action, { onHelp, onCloseHelp, onPalette, onModels });
-    };
+    const machine: Machine = { state, timer, setHint, handlers: { onHelp, onCloseHelp, onPalette, onModels } };
+    const onKey = (event: KeyboardEvent) => onChord(machine, event, bindings);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       state.current = IDLE;
-      clear();
+      clearHint(machine);
     };
   }, [shortcutsEnabled, shortcuts, onHelp, onCloseHelp, onPalette, onModels]);
   return hint;

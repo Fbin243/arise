@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { defineCommand } from "citty";
-import type { AriseClient } from "./client.js";
+import type { AriseApi } from "./api.js";
 import { flagValues } from "./script-command.js";
 
 type Resolve = (prefix: string) => Promise<string>;
@@ -29,7 +29,7 @@ function factsFromFile(path: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-function stepCommand(client: AriseClient, resolve: Resolve) {
+function stepCommand(client: AriseApi, resolve: Resolve) {
   return defineCommand({
     meta: { name: "step", description: "Control one step of a quest" },
     subCommands: {
@@ -45,7 +45,11 @@ function stepCommand(client: AriseClient, resolve: Resolve) {
         meta: { name: "skip", description: "Mark a step successful without running it" },
         args: { ...stepArg, reason: { type: "string", description: "why it is skipped (recorded on the timeline)" } },
         async run({ args }) {
-          await client.skipStep(await resolve(String(args.id)), String(args.step), typeof args.reason === "string" ? args.reason : "");
+          await client.skipStep(
+            await resolve(String(args["id"])),
+            String(args["step"]),
+            typeof args["reason"] === "string" ? args["reason"] : "",
+          );
           console.log("ok");
         },
       }),
@@ -54,9 +58,9 @@ function stepCommand(client: AriseClient, resolve: Resolve) {
         args: { ...stepArg, text: { type: "string", description: "guidance handed to the step" } },
         async run({ args }) {
           await client.gotoStep(
-            await resolve(String(args.id)),
-            String(args.step),
-            typeof args.text === "string" && args.text !== "" ? args.text : undefined,
+            await resolve(String(args["id"])),
+            String(args["step"]),
+            typeof args["text"] === "string" && args["text"] !== "" ? args["text"] : undefined,
           );
           console.log("ok");
         },
@@ -65,7 +69,7 @@ function stepCommand(client: AriseClient, resolve: Resolve) {
   });
 }
 
-function factsCommand(client: AriseClient, resolve: Resolve) {
+function factsCommand(client: AriseApi, resolve: Resolve) {
   return defineCommand({
     meta: { name: "facts", description: "Show or edit the facts of a quest" },
     args: {
@@ -89,7 +93,7 @@ function factsCommand(client: AriseClient, resolve: Resolve) {
   });
 }
 
-export function recoveryCommands(client: AriseClient, resolve: Resolve) {
+export function recoveryCommands(client: AriseApi, resolve: Resolve) {
   return {
     retry: defineCommand({
       meta: { name: "retry", description: "Re-arise a quest from the step that failed or was interrupted" },

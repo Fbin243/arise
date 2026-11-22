@@ -57,3 +57,8 @@ test("configVersion 2 is strict and ignores unknown keys on v1", () => {
   expect(notes.join("\n")).toContain("mystery");
   expect(() => parseConfigObject({ limits: { maxConcurrent: -1 } })).toThrow("config invalid");
 });
+
+test("the notification locale has no hardcoded non-English default", () => {
+  expect(parseConfig("").notify.locale).toBe("en");
+  expect(parseConfig("notify:\n  locale: vi\n").notify.locale).toBe("vi");
+});

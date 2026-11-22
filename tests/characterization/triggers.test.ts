@@ -26,13 +26,13 @@ const START = JSON.stringify({
 });
 
 function noteRuns(rig: Rig, key: string): void {
-  for (const r of rig.engine.cron.runs(key).reverse()) rig.log.push(`cron run ${r.trigger} ${r.status}: ${r.detail}`);
+  for (const r of rig.engine.automation.cron.runs(key).reverse()) rig.log.push(`cron run ${r.trigger} ${r.status}: ${r.detail}`);
 }
 
 const WATCH_FILES = { "pipelines/quick.yaml": QUICK, "cron/tickets.yaml": TICKETS };
 
 function addWatch(rig: Rig): string {
-  const added = rig.engine.watches.add({
+  const added = rig.engine.automation.watches.add({
     watcherId: "tickets",
     params: { project: "p1" },
     origin: "agent",
@@ -44,14 +44,14 @@ function addWatch(rig: Rig): string {
 }
 
 function noteWatchRuns(rig: Rig, id: string): void {
-  for (const r of rig.engine.watches.records.runs(id, 10).reverse())
+  for (const r of rig.engine.automation.watches.records.runs(id, 10).reverse())
     rig.log.push(`watch run ${r.status}: ${r.detail.replaceAll("\n", " / ")}`);
 }
 
 async function runJobs(rig: Rig): Promise<void> {
   rig.engine.outbox.drain();
   await rig.engine.worker.tick();
-  await rig.engine.watches.idle();
+  await rig.engine.automation.watches.idle();
   await sleep(40);
 }
 
@@ -59,8 +59,8 @@ describe("characterization: triggers", () => {
   it("starts a quest from a cron job when its schedule fires", async () => {
     const rig = makeRig({ tree: { "pipelines/quick.yaml": QUICK, "cron/nightly.yaml": NIGHTLY } });
     const t0 = Date.now();
-    expect(rig.engine.cron.tick(t0)).toEqual([]);
-    expect(rig.engine.cron.tick(t0 + 61_000)).toEqual(["nightly"]);
+    expect(rig.engine.automation.cron.tick(t0)).toEqual([]);
+    expect(rig.engine.automation.cron.tick(t0 + 61_000)).toEqual(["nightly"]);
     await rig.settle();
     noteRuns(rig, "nightly");
     expect(rig.snapshot()).toMatchSnapshot();

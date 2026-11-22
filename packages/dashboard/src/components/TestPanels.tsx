@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, CronTest, EntryDetail, McpTest, NotifierTest, SkillTest, ToolTest } from "../api-types";
+import type { BotTest, EntryDetail } from "../api";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { formatSchedule } from "../time";
@@ -31,7 +31,7 @@ function Verdict({ ok, label: text }: { ok: boolean; label: string }) {
 
 export function SkillTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<SkillTest>("skills", entry.id, scope.repo) });
+  const run = useMutation({ mutationFn: () => api.testSkill(entry.id, scope.repo) });
   return (
     <Panel title="Check skill">
       <div className="flex items-center gap-3">
@@ -51,7 +51,7 @@ function BotBadges({ data }: { data: BotTest }) {
       <Verdict ok={data.ok} label={data.ok ? "resolves" : "fails"} />
       {data.model && <RankBadge model={data.model} />}
       {data.model && <Badge tone="info">{data.model}</Badge>}
-      {data.access && <Badge>{data.access}</Badge>}
+      {data.permissions.workspace && <Badge>{data.permissions.workspace}</Badge>}
       {(data.skills ?? []).map((s) => (
         <Badge key={`s-${s}`} tone="accent">
           skill {s}
@@ -74,7 +74,7 @@ function BotBadges({ data }: { data: BotTest }) {
 export function BotTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
   const [prompt, setPrompt] = useState("");
-  const run = useMutation({ mutationFn: () => api.registryTest<BotTest>("bots", entry.id, scope.repo, { prompt }) });
+  const run = useMutation({ mutationFn: () => api.testBot(entry.id, scope.repo, prompt) });
   return (
     <Panel title="Preview resolved bot">
       <div className="flex gap-2">
@@ -99,7 +99,7 @@ export function BotTestPanel({ entry }: { entry: EntryDetail }) {
 
 function templateArgs(entry: EntryDetail): string[] {
   const names = new Set<string>();
-  for (const arg of asStrings(entry.value.args)) {
+  for (const arg of asStrings(entry.value["args"])) {
     for (const m of arg.matchAll(/\{\{\s*([\w-]+)\s*\}\}/g)) {
       const name = m[1];
       if (name !== undefined) names.add(name);
@@ -112,7 +112,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
   const names = templateArgs(entry);
   const [args, setArgs] = useState<Record<string, string>>({});
-  const run = useMutation({ mutationFn: () => api.registryTest<ToolTest>("tools", entry.id, scope.repo, { args }) });
+  const run = useMutation({ mutationFn: () => api.testTool(entry.id, scope.repo, args) });
   const exit = run.data?.timedOut ? "timed out" : `exit ${String(run.data?.exitCode)} · ${String(run.data?.durationMs)}ms`;
   return (
     <Panel title="Test run">
@@ -141,7 +141,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
 
 export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<McpTest>("mcps", entry.id, scope.repo) });
+  const run = useMutation({ mutationFn: () => api.testMcp(entry.id, scope.repo) });
   return (
     <Panel title="Connection">
       <div className="flex items-center gap-3">
@@ -168,7 +168,7 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
 
 export function CronTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<CronTest>("cron", entry.id, scope.repo) });
+  const run = useMutation({ mutationFn: () => api.testCron(entry.id, scope.repo) });
   return (
     <Panel title="Validate cron job">
       <div className="flex items-center gap-3">
@@ -181,7 +181,7 @@ export function CronTestPanel({ entry }: { entry: EntryDetail }) {
       {run.data && <ProblemList problems={run.data.problems} />}
       {run.data && (
         <ul className="m-0 list-none p-0 font-mono text-sm text-muted">
-          {run.data.nextRuns.map((t) => (
+          {(run.data.nextRuns ?? []).map((t) => (
             <li key={t}>{formatSchedule(t)}</li>
           ))}
         </ul>
@@ -192,7 +192,7 @@ export function CronTestPanel({ entry }: { entry: EntryDetail }) {
 
 export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.registryTest<{ ok: boolean; problems: string[] }>("webhooks", entry.id, scope.repo) });
+  const run = useMutation({ mutationFn: () => api.validateWebhook(entry.id, scope.repo) });
   return (
     <Panel title="Validate webhook">
       <div className="flex items-center gap-3">
@@ -209,7 +209,7 @@ export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
 
 export function NotifierTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const check = useMutation({ mutationFn: (send: boolean) => api.registryTest<NotifierTest>("notifiers", entry.id, scope.repo, { send }) });
+  const check = useMutation({ mutationFn: (send: boolean) => api.testNotifier(entry.id, scope.repo, send) });
   return (
     <Panel title="Check notifier">
       <div className="flex items-center gap-3">

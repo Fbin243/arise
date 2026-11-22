@@ -1,17 +1,17 @@
-import { type AriseClient, formatQuestLine, formatWorktree, type QuestView } from "@arise/cli";
+import { type AriseApi, formatQuestLine, formatWorktree, type QuestView } from "@arise/cli";
 
 export interface ToolContext {
-  client: AriseClient;
+  client: AriseApi;
 }
 
-export async function resolveQuestId(client: AriseClient, prefix: string): Promise<string> {
+export async function resolveQuestId(client: AriseApi, prefix: string): Promise<string> {
   const hits = (await client.quests()).filter((q) => q.id.startsWith(prefix));
   const [hit] = hits;
   if (hits.length !== 1 || hit === undefined) throw new Error(hits.length > 0 ? `ambiguous quest id ${prefix}` : `no quest ${prefix}`);
   return hit.id;
 }
 
-export async function listQuests(client: AriseClient): Promise<string> {
+export async function listQuests(client: AriseApi): Promise<string> {
   const list = await client.quests();
   return list.length === 0 ? "no quests" : list.map(formatQuestLine).join("\n");
 }
@@ -27,17 +27,17 @@ export function describeQuest(q: QuestView & { events: { kind: string; detail: s
   return lines.join("\n");
 }
 
-export async function showQuest(client: AriseClient, prefix: string): Promise<string> {
+export async function showQuest(client: AriseApi, prefix: string): Promise<string> {
   return describeQuest(await client.quest(await resolveQuestId(client, prefix)));
 }
 
-export async function questLogs(client: AriseClient, prefix: string): Promise<string> {
+export async function questLogs(client: AriseApi, prefix: string): Promise<string> {
   const lines = await client.activity(await resolveQuestId(client, prefix));
   return lines.length === 0 ? "no activity yet" : lines.map((l) => `${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text}`).join("\n");
 }
 
 export async function startQuest(
-  client: AriseClient,
+  client: AriseApi,
   prompt: string,
   repo: string | undefined,
   planMode?: "grill" | "direct",
@@ -48,7 +48,7 @@ export async function startQuest(
 
 export type QuestAction = "approve" | "reject" | "stop" | "retry";
 
-export async function actOnQuest(client: AriseClient, action: QuestAction, prefix: string): Promise<string> {
+export async function actOnQuest(client: AriseApi, action: QuestAction, prefix: string): Promise<string> {
   const id = await resolveQuestId(client, prefix);
   if (action === "approve") await client.approve(id);
   else if (action === "reject") await client.reject(id);
@@ -59,7 +59,7 @@ export async function actOnQuest(client: AriseClient, action: QuestAction, prefi
 
 export type SayKind = "answer" | "feedback" | "steer";
 
-export async function sayToQuest(client: AriseClient, kind: SayKind, prefix: string, text: string): Promise<string> {
+export async function sayToQuest(client: AriseApi, kind: SayKind, prefix: string, text: string): Promise<string> {
   const id = await resolveQuestId(client, prefix);
   if (kind === "answer") await client.answer(id, text);
   else if (kind === "feedback") await client.feedback(id, text);
@@ -67,27 +67,27 @@ export async function sayToQuest(client: AriseClient, kind: SayKind, prefix: str
   return `${kind} sent to ${id.slice(0, 8)}`;
 }
 
-export async function listRepos(client: AriseClient): Promise<string> {
+export async function listRepos(client: AriseApi): Promise<string> {
   const repos = await client.repos();
   return repos.length === 0 ? "no repos" : repos.map((r) => `${r.name}  ${r.path}`).join("\n");
 }
 
-export async function listModels(client: AriseClient): Promise<string> {
+export async function listModels(client: AriseApi): Promise<string> {
   const { available } = await client.models();
   return available.map((m) => `${m.ref}  ${m.name}`).join("\n");
 }
 
-export async function listWorktrees(client: AriseClient, prefix: string): Promise<string> {
+export async function listWorktrees(client: AriseApi, prefix: string): Promise<string> {
   const list = await client.worktrees(await resolveQuestId(client, prefix));
   return list.map(formatWorktree).join("\n");
 }
 
-export async function stopAll(client: AriseClient): Promise<string> {
+export async function stopAll(client: AriseApi): Promise<string> {
   await client.stopAll();
   return "STOP file written; all quests halted";
 }
 
-export async function resume(client: AriseClient): Promise<string> {
+export async function resume(client: AriseApi): Promise<string> {
   await client.resume();
   return "resumed";
 }

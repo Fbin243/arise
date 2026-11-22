@@ -25,6 +25,16 @@ class Mutex {
   }
 }
 
+async function summarize(raw: string, summarizer: Summarizer | undefined): Promise<string> {
+  const fallback = raw.slice(-3000);
+  if (summarizer === undefined) return fallback;
+  try {
+    return await summarizer(raw);
+  } catch {
+    return fallback;
+  }
+}
+
 export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string> } = {}): ShellPort {
   const serial = new Mutex();
   const timeout = opts.timeoutMs ?? 15 * 60_000;
@@ -42,16 +52,7 @@ export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: nu
         if (!ok) break;
       }
       if (!failures.length) return { ok: true, summary: `all ${results.length} checks passed`, results };
-      const raw = failures.join("\n\n");
-      let summary = raw.slice(-3000);
-      if (opts.summarize) {
-        try {
-          summary = await opts.summarize(raw);
-        } catch {
-          summary = raw.slice(-3000);
-        }
-      }
-      return { ok: false, summary, results };
+      return { ok: false, summary: await summarize(failures.join("\n\n"), opts.summarize), results };
     },
   };
 }

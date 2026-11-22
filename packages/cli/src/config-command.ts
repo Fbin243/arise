@@ -1,5 +1,5 @@
 import { defineCommand } from "citty";
-import type { AriseClient, ConfigProblem, ValidateReport } from "./client.js";
+import type { AriseApi, ConfigProblem, ValidateReport } from "./api.js";
 
 export function formatProblem(p: ConfigProblem): string {
   return `${p.file}:${String(p.line)}:${String(p.col)}: ${p.path === "" ? "" : `${p.path} `}${p.message}`;
@@ -35,17 +35,17 @@ const SCOPE_ARGS = {
   scope: { type: "string", description: "user or project" },
 } as const;
 
-export async function runValidate(client: AriseClient, args: ScopeArgs): Promise<void> {
+export async function runValidate(client: AriseApi, args: ScopeArgs): Promise<void> {
   printReport(await client.validateConfig(pickScope(args)));
 }
 
-export async function runInit(client: AriseClient, args: ScopeArgs): Promise<void> {
+export async function runInit(client: AriseApi, args: ScopeArgs): Promise<void> {
   const result = await client.initConfig(pickScope(args));
   console.log(`initialised ${result.dir} (${String(result.schemas)} schemas, ${String(result.created.length)} created)`);
   for (const created of result.created) console.log(created);
 }
 
-export function configCommand(client: AriseClient) {
+export function configCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "config", description: "Validate arise YAML configuration" },
     subCommands: {
@@ -60,7 +60,7 @@ export function configCommand(client: AriseClient) {
   });
 }
 
-export function initCommand(client: AriseClient) {
+export function initCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "init", description: "Create configVersion 2 folders, config.yaml and editor schemas" },
     args: {

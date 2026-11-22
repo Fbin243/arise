@@ -153,14 +153,14 @@ describe("webhook delivery completes a waiting quest", () => {
       "x-github-delivery": "dlv-1",
       "x-hub-signature-256": signatureOf("hooksecret", raw),
     };
-    const bad = await handleHook(h.engine, "github", { ...headers, "x-hub-signature-256": "sha256=00" }, raw);
+    const bad = await handleHook(h.engine, "github", { headers: { ...headers, "x-hub-signature-256": "sha256=00" }, raw: raw });
     expect(bad.status).toBe(401);
-    const r = await handleHook(h.engine, "github", headers, raw, { wait: true });
+    const r = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(r).toMatchObject({ status: 200, outcome: "ok", events: 2 });
     await h.settle();
     expect(h.status(id).merge).toBe("success");
-    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("cleared");
-    const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    const dup = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(dup.outcome).toBe("duplicate");
   });
 });

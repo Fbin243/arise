@@ -61,7 +61,7 @@ export const ConfigSchema = z.strictObject({
   summarizer: z.strictObject({ model: z.string().default("anthropic/claude-haiku-5-5") }).prefault({}),
   limits: LimitsSchema.prefault({}),
   recovery: RecoverySchema.prefault({}),
-  notify: z.strictObject({ locale: z.string().default("vi") }).prefault({}),
+  notify: z.strictObject({ locale: z.string().default("en") }).prefault({}),
   modules: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
   llm: z
     .strictObject({

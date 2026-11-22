@@ -1,0 +1,286 @@
+import { existsSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import {
+  type ActionRegistry as ActionSet,
+  ActionRegistry,
+  type AriseConfig,
+  ConfigSchema,
+  DEFAULTS_DIR,
+  type Dispatcher,
+  type Entry,
+  ModuleSet,
+  type QuestExecutor,
+  type QuestRow,
+  type Registries,
+  applyAgentOverrides,
+  loadRegistriesUnchecked,
+  moduleSettings,
+  needsRepo,
+  standardLayers,
+  validateRegistries,
+} from "@arise/core";
+import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
+import type { Kernel } from "./kernel.js";
+import { reloadTriggers } from "./jobs.js";
+import type { ServiceOptions } from "./options.js";
+import { defaultRepo } from "./workspace-repo.js";
+
+export interface QuestRuntime {
+  path: string | null;
+  config: AriseConfig;
+  pipeline: QuestExecutor;
+  dispatcher: Dispatcher;
+  set: ModuleSet;
+  problems: string[];
+}
+
+export interface RepoRuntime extends QuestRuntime {
+  id: string;
+  path: string;
+  name: string;
+}
+
+export interface Loaded {
+  config: AriseConfig;
+  registries: Registries;
+  set: ModuleSet;
+  problems: string[];
+}
+
+export interface RuntimeFactory {
+  base(loaded: Loaded, actions: ActionSet): QuestRuntime;
+  repo(path: string, loaded: Loaded): RepoRuntime;
+}
+
+export interface ConfigLinks {
+  factory: RuntimeFactory;
+  repoAdded(path: string): Promise<void>;
+}
+
+function overlay<T>(into: Map<string, Entry<T>>, from: Map<string, Entry<T>>, prefix: string): void {
+  for (const [id, e] of from) if (e.source === "project") into.set(`${prefix}:${id}`, e);
+}
+
+export class ConfigRuntime {
+  readonly repos = new Map<string, RepoRuntime>();
+  baseConfig: AriseConfig;
+  baseSet: ModuleSet;
+  baseRegistries: Registries;
+  baseActions: ActionRegistry;
+  baseProblems: string[] = [];
+  configNotes: string[] = [];
+  private baseRt: QuestRuntime | undefined;
+  private kernel: Kernel | undefined;
+  private links: ConfigLinks | undefined;
+
+  constructor(private readonly o: ServiceOptions) {
+    this.baseConfig = this.loadBaseConfig();
+    this.baseSet = this.setFor(this.baseConfig);
+    const layers = standardLayers(o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers());
+    this.baseActions = new ActionRegistry(this.baseSet, layers);
+    this.baseRegistries = loadRegistriesUnchecked(layers).registries;
+  }
+
+  attach(kernel: Kernel): void {
+    this.kernel = kernel;
+    kernel.bus.validate = (name, payload) => this.validateEvent(name, payload);
+  }
+
+  boot(links: ConfigLinks): void {
+    this.links = links;
+    this.reloadBase();
+    this.baseRt = links.factory.base(
+      { config: this.baseConfig, registries: this.baseRegistries, set: this.baseSet, problems: this.baseProblems },
+      this.baseActions,
+    );
+  }
+
+  get workspaceOverride(): string | undefined {
+    return this.o.workspace;
+  }
+
+  get home(): string | null {
+    return this.o.home ?? null;
+  }
+
+  get base(): QuestRuntime {
+    if (this.baseRt === undefined) throw new Error("engine is not ready");
+    return this.baseRt;
+  }
+
+  runtimes(): QuestRuntime[] {
+    return [this.base, ...this.repos.values()];
+  }
+
+  runtimeOf(questId: string): QuestRuntime {
+    const q = this.must().store.quests.get(questId);
+    if (!q) throw new Error(`unknown quest ${questId}`);
+    const rt = this.runtimeFor(q);
+    if (!rt) throw new Error(`repo not loaded for quest ${questId}`);
+    return rt;
+  }
+
+  runtimeFor(q: Pick<QuestRow, "repo_id"> | undefined): QuestRuntime | undefined {
+    if (q === undefined) return undefined;
+    return q.repo_id === null ? this.base : this.repos.get(q.repo_id);
+  }
+
+  repoRuntimeOf(questId: string): RepoRuntime {
+    const q = this.must().store.quests.must(questId);
+    const rt = q.repo_id === null ? undefined : this.repos.get(q.repo_id);
+    if (rt === undefined) throw new Error(`quest ${questId} has no repository`);
+    return rt;
+  }
+
+  repoByRef(ref: string): RepoRuntime {
+    const hit = [...this.repos.values()].find((r) => r.id === ref || r.name === ref || r.path === ref);
+    if (!hit) throw new Error(`unknown repo ${ref}`);
+    return hit;
+  }
+
+  repoByPath(path: string): RepoRuntime | undefined {
+    return [...this.repos.values()].find((r) => r.path === path);
+  }
+
+  resolveRepo(repoRef: string | undefined, pipeline: string | undefined): RepoRuntime | undefined {
+    if (repoRef !== undefined && repoRef !== "") return this.repoByRef(repoRef);
+    const name = pipeline ?? this.base.config.pipeline;
+    const def = name === undefined ? undefined : this.base.pipeline.registries.pipelines.get(name);
+    return def?.enabled === true && needsRepo(this.base.pipeline.actions, def.value) ? defaultRepo(this) : undefined;
+  }
+
+  registerRepo(path: string): RepoRuntime {
+    const rt = this.link().factory.repo(path, this.loadFor(path));
+    this.repos.set(rt.id, rt);
+    return rt;
+  }
+
+  async adoptRepo(path: string): Promise<string> {
+    const known = this.repoByPath(path);
+    if (known !== undefined) return known.id;
+    if (!isAbsolute(path) || !existsSync(join(path, ".git"))) throw new Error(`not a git repository: ${path}`);
+    const rt = this.registerRepo(path);
+    await this.link().repoAdded(path);
+    return rt.id;
+  }
+
+  loadRepos(): void {
+    for (const r of this.must().store.repos.all()) {
+      if (existsSync(r.path)) this.registerRepo(r.path);
+    }
+  }
+
+  reloadBase(): void {
+    const k = this.must();
+    this.baseConfig = this.loadBaseConfig();
+    this.baseSet = this.setFor(this.baseConfig);
+    const layers = standardLayers(this.o.home ?? null, null, DEFAULTS_DIR, this.baseSet.layers());
+    this.baseActions = new ActionRegistry(this.baseSet, layers);
+    const { registries, problems } = loadRegistriesUnchecked(layers);
+    this.baseRegistries = { ...registries, agents: applyAgentOverrides(registries.agents, this.baseConfig.agents) };
+    this.baseProblems = [...problems, ...validateRegistries(this.baseRegistries, this.baseActions.sets())];
+    reloadTriggers(k.store, this.baseRegistries);
+    if (this.baseRt !== undefined) {
+      this.baseRt.config = this.baseConfig;
+      this.baseRt.set = this.baseSet;
+      this.baseRt.problems = this.baseProblems;
+      this.baseRt.pipeline.reload(this.baseConfig, this.baseRegistries, this.baseActions);
+    }
+  }
+
+  loadFor(path: string): Loaded {
+    const { config, notes } = loadRepoConfig(path, this.o.home);
+    this.configNotes = [...new Set([...this.configNotes, ...notes])];
+    const set = this.setFor(config);
+    const layers = standardLayers(this.o.home ?? null, path, DEFAULTS_DIR, set.layers());
+    const kinds = new ActionRegistry(set, layers);
+    const loaded = loadRegistriesUnchecked(layers);
+    const registries = { ...loaded.registries, agents: applyAgentOverrides(loaded.registries.agents, config.agents) };
+    return { config, registries, set, problems: [...loaded.problems, ...validateRegistries(registries, kinds.sets())] };
+  }
+
+  reloadAll(): string[] {
+    this.reloadBase();
+    const problems: string[] = this.baseProblems.map((p) => `base: ${p}`);
+    for (const rt of this.repos.values()) {
+      try {
+        this.reloadRepo(rt);
+        problems.push(...rt.problems.map((p) => `${rt.name}: ${p}`));
+      } catch (e) {
+        problems.push(`${rt.name}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    reloadTriggers(this.must().store, this.allRegistries());
+    return problems;
+  }
+
+  hasCronProblems(): boolean {
+    return [...this.baseProblems, ...[...this.repos.values()].flatMap((rt) => rt.problems)].some((p) => p.includes("cron "));
+  }
+
+  moduleSets(): ModuleSet[] {
+    return [this.baseSet, ...[...this.repos.values()].map((r) => r.set)];
+  }
+
+  private reloadRepo(rt: RepoRuntime): void {
+    const { config, registries, set, problems } = this.loadFor(rt.path);
+    rt.config = config;
+    rt.set = set;
+    rt.problems = problems;
+    rt.pipeline.reload(
+      config,
+      registries,
+      new ActionRegistry(set, standardLayers(this.o.home ?? null, rt.path, DEFAULTS_DIR, set.layers())),
+    );
+  }
+
+  private allRegistries(): Parameters<typeof reloadTriggers>[1] {
+    const all = {
+      webhooks: new Map(this.baseRegistries.webhooks),
+      cron: new Map(this.baseRegistries.cron),
+      watchers: new Map(this.baseRegistries.watchers),
+      triggers: new Map(this.baseRegistries.triggers),
+    };
+    for (const rt of this.repos.values()) {
+      const own = rt.pipeline.registries;
+      overlay(all.webhooks, own.webhooks, rt.id);
+      overlay(all.cron, own.cron, rt.id);
+      overlay(all.watchers, own.watchers, rt.id);
+      overlay(all.triggers, own.triggers, rt.id);
+    }
+    return all;
+  }
+
+  private validateEvent(name: string, payload: Record<string, unknown>): string | null {
+    if (/^(?:quest|custom|arise|hook|cron|watch)\./.test(name)) return null;
+    for (const set of this.moduleSets()) {
+      const entry = set.event(name);
+      if (entry === undefined) continue;
+      const r = entry.schema.safeParse(payload);
+      return r.success ? null : r.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+    }
+    return `undeclared event (declare it in an integration or use the custom. prefix)`;
+  }
+
+  private loadBaseConfig(): AriseConfig {
+    const loaded =
+      this.o.home === undefined ? { config: ConfigSchema.parse({}), notes: [] as string[] } : loadConfigFile(userConfigPath(this.o.home));
+    this.configNotes = loaded.notes;
+    return loaded.config;
+  }
+
+  private setFor(config: AriseConfig): ModuleSet {
+    const host = this.o.modules;
+    return host === undefined ? new ModuleSet([]) : host.setFor(moduleSettings(config));
+  }
+
+  private must(): Kernel {
+    if (this.kernel === undefined) throw new Error("config runtime is not attached");
+    return this.kernel;
+  }
+
+  private link(): ConfigLinks {
+    if (this.links === undefined) throw new Error("config runtime is not booted");
+    return this.links;
+  }
+}

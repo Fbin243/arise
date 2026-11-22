@@ -1,5 +1,5 @@
 import { InlineKeyboard } from "grammy";
-import type { ClientControl } from "@arise/sdk";
+import type { ChatBackend } from "./backend.js";
 import { parseWorktreeList } from "./worktree-format.js";
 
 export interface WorktreeUi {
@@ -9,7 +9,7 @@ export interface WorktreeUi {
 }
 
 export interface WorktreeUiDeps {
-  control: Pick<ClientControl, "workdirs" | "switchWorkdir">;
+  control: Pick<ChatBackend, "workdirs" | "switchWorkdir">;
   confirmLabel: string;
   send(text: string, markup?: InlineKeyboard): Promise<void>;
 }

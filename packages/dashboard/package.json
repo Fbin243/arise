@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@arise/client": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-table": "8",
     "elkjs": "^0.12.1",

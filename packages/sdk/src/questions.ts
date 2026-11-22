@@ -28,21 +28,27 @@ export function parseQuestions(body: string): Question[] {
   let current: Question | undefined;
   for (const line of body.split("\n")) {
     const q = QUESTION_LINE.exec(line);
-    const o = OPTION_LINE.exec(line);
-    const r = RECOMMENDED_LINE.exec(line);
     if (q !== null) {
       current = { number: Number(q[1]), text: q[2] ?? "", options: [], recommended: null };
       questions.push(current);
-    } else if (current !== undefined && o !== null) {
-      current.options.push({ key: (o[1] ?? "").toUpperCase(), label: (o[2] ?? "").trim() });
-    } else if (current !== undefined && r !== null) {
-      const raw = (r[1] ?? "").trim();
-      current.recommended = recommendedKey(current.options, raw) ?? raw;
-    } else if (current !== undefined && line.trim() !== "" && current.options.length === 0) {
-      current.text = `${current.text} ${line.trim()}`;
+    } else if (current !== undefined) {
+      extend(current, line);
     }
   }
   return questions;
+}
+
+function extend(current: Question, line: string): void {
+  const o = OPTION_LINE.exec(line);
+  const r = RECOMMENDED_LINE.exec(line);
+  if (o !== null) {
+    current.options.push({ key: (o[1] ?? "").toUpperCase(), label: (o[2] ?? "").trim() });
+  } else if (r !== null) {
+    const raw = (r[1] ?? "").trim();
+    current.recommended = recommendedKey(current.options, raw) ?? raw;
+  } else if (line.trim() !== "" && current.options.length === 0) {
+    current.text = `${current.text} ${line.trim()}`;
+  }
 }
 
 function answerFor(question: Question, option: string | undefined, custom: string | undefined): string {

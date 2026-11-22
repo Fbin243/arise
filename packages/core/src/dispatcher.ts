@@ -6,13 +6,13 @@ import type { QuestExecutor } from "./quest-executor.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
 import { parsePause } from "./recovery/policy.js";
-import { RunningLedger } from "./engine/running-ledger.js";
+import { RunningLedger } from "./exec/running-ledger.js";
 import type { QuestExtra } from "./lifecycle.js";
 import type { Store } from "./store/index.js";
 import type { QuestRow } from "./store/quests.js";
 import { QUEST_SCOPE } from "./store/reserved-keys.js";
 import { recordOf } from "./script/protocol.js";
-import { type Hold, enterQuest, keepHolds, leave, leaveQuest } from "./engine/holds.js";
+import { type Hold, enterQuest, keepHolds, leave, leaveQuest } from "./exec/holds.js";
 
 export interface DispatcherLimits {
   maxConcurrent: number;
@@ -195,23 +195,29 @@ export class Dispatcher {
     this.releaseHolds();
     const max = this.pipeline.engineDeps.config.recovery.maxAutoResume;
     for (const q of this.store.quests.all()) {
-      if (!this.mine(q) || q.completed || q.terminated || q.needs_human) continue;
-      if (this.store.stepState.pause(q.id) !== undefined) continue;
-      if (this.store.stepState.rerun(q.id) || q.stage === "queued") {
-        this.enqueue(q.id);
-        continue;
-      }
-      const states = this.life.machine.states(q.id);
-      const running = [...states].filter(([, state]) => state === "running").map(([stepId]) => stepId);
-      if (running.length > 0) {
-        await this.resumeInterrupted(q, running, max);
-        continue;
-      }
-      const present = new Set(states.values());
-      if (present.has("waiting")) await this.advance(q.id);
-      else if (present.has("needs_human")) continue;
-      else this.continueQuest(q.id);
+      if (this.recoverable(q)) await this.recoverOne(q, max);
     }
+  }
+
+  private recoverable(q: QuestRow): boolean {
+    if (!this.mine(q) || q.completed || q.terminated || q.needs_human) return false;
+    return this.store.stepState.pause(q.id) === undefined;
+  }
+
+  private async recoverOne(q: QuestRow, max: number): Promise<void> {
+    if (this.store.stepState.rerun(q.id) || q.stage === "queued") {
+      this.enqueue(q.id);
+      return;
+    }
+    const states = this.life.machine.states(q.id);
+    const running = [...states].filter(([, state]) => state === "running").map(([stepId]) => stepId);
+    if (running.length > 0) {
+      await this.resumeInterrupted(q, running, max);
+      return;
+    }
+    const present = new Set(states.values());
+    if (present.has("waiting")) await this.advance(q.id);
+    else if (!present.has("needs_human")) this.continueQuest(q.id);
   }
 
   private async resumeInterrupted(q: QuestRow, running: string[], max: number): Promise<void> {

@@ -1,5 +1,5 @@
 import { defineAction, outcome } from "@arise/sdk/plugin";
-import { kernel } from "../engine/kernel-cap.js";
+import { kernel } from "../exec/kernel-cap.js";
 import { WaitOptionsSchema, WaitOutputsSchema, WaitResolveOptionsSchema } from "../registry/action-options.js";
 import { z } from "zod";
 

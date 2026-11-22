@@ -28,7 +28,7 @@ export function mcpServerName(id: string): string {
   return `arise-${id}`;
 }
 
-export function createMcpAttacher(host: Host, lookup: EnvLookup = (n) => process.env[n]) {
+export function createMcpAttacher(host: Host, lookup: EnvLookup) {
   const attached = new Map<string, string>();
   return async function attach(directory: string, mcps: BoundMcp[]): Promise<void> {
     for (const m of mcps) {

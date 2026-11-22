@@ -13,7 +13,7 @@
 - Never reference any consumer project in this repo.
 - Migrations in `packages/core/src/migrations.ts` are append-only. All SQL lives in `packages/core/src/store/` (repositories on Kysely); nothing else calls `prepare`.
 - Display status is derived at read time and never stored.
-- Layering: `@arise/sdk` imports nothing from arise; core imports only sdk; adapters import only core and sdk; `@arise/builtins` imports only sdk; server imports core, adapters, builtins and sdk; cli and mcp talk to the daemon over HTTP only.
+- Layering: `@arise/sdk` imports nothing from arise; core imports only sdk; adapters import only core and sdk; `@arise/builtins` imports only sdk and `@arise/client`; `@arise/client` imports only sdk and the `AppType` type from `@arise/server/api`; server imports core, adapters, builtins and sdk; cli and mcp talk to the daemon over HTTP only.
 - Core stays generic: no GitHub, VCS, PR, merge, plan, verify, bot-name or chat-tool words in `packages/core/src` (`scripts/rules.ts` enforces it). Domain behaviour goes in a built-in integration (`packages/builtins`); user-defined behaviour is a script, never code that arise loads.
 - No `any`, no non-null assertions (`!`), no enums, no default exports, no `console` outside the cli, no nested ternaries.
 - No `biome-ignore` or inline config of any kind; it counts as a comment. Fix the code instead.

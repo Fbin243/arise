@@ -69,7 +69,7 @@ function tail(text: string, max = 2000): string {
   return t.length > max ? `…${t.slice(-max)}` : t;
 }
 
-export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
+function failure(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
   if (r.timedOut) {
     return {
       kind: "failed",
@@ -77,24 +77,28 @@ export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutpu
       detail: `timed out after ${timeoutSec}s${r.stderr.trim() === "" ? "" : `: ${tail(r.stderr)}`}`,
     };
   }
-  if (r.exitCode !== 0) {
-    const text = r.stderr.trim() === "" ? r.stdout : r.stderr;
-    const detail = `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}`;
-    return { kind: "failed", detail, ...(r.exitCode === EX_TEMPFAIL ? { transient: true } : {}) };
-  }
-  const out = r.stdout.trim();
-  if (out === "" || out === SILENT) return { kind: "silent" };
-  if (out.startsWith("{")) {
-    try {
-      const parsed: unknown = JSON.parse(out);
-      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-        return { kind: "json", value: parsed as Record<string, unknown> };
-      }
-    } catch {
-      return { kind: "text", text: out };
+  const text = r.stderr.trim() === "" ? r.stdout : r.stderr;
+  const detail = `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}`;
+  return { kind: "failed", detail, ...(r.exitCode === EX_TEMPFAIL ? { transient: true } : {}) };
+}
+
+function structured(out: string): ScriptOutput {
+  if (!out.startsWith("{")) return { kind: "text", text: out };
+  try {
+    const parsed: unknown = JSON.parse(out);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return { kind: "json", value: parsed as Record<string, unknown> };
     }
+  } catch {
+    return { kind: "text", text: out };
   }
   return { kind: "text", text: out };
+}
+
+export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
+  if (r.timedOut || r.exitCode !== 0) return failure(r, timeoutSec);
+  const out = r.stdout.trim();
+  return out === "" || out === SILENT ? { kind: "silent" } : structured(out);
 }
 
 export async function runScript(

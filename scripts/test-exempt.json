@@ -1,7 +1,7 @@
 {
   "basenames": ["index.ts"],
   "files": [
-    "packages/core/src/engine/executor-deps.ts",
+    "packages/core/src/exec/executor-deps.ts",
     "packages/core/src/repo-port.ts",
     "packages/core/src/store/migrations/types.ts",
     "packages/core/src/store/schema.ts",

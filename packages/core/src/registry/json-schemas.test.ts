@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { CORE_ACTIONS } from "../actions/registry.js";
 import { CONCEPTS } from "./schemas/kinds.js";
 import { conceptSchema, configJsonSchemas, schemaViolations } from "./json-schemas.js";
-import { getPath } from "../engine/template.js";
+import { getPath } from "../exec/template.js";
 
 test("emits a JSON Schema for every concept except the notifiers alias", () => {
   const docs = configJsonSchemas({ actions: CORE_ACTIONS });

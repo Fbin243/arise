@@ -19,12 +19,9 @@ export {
 } from "./tools.js";
 export {
   REGISTRY_KINDS,
-  RegistryClient,
   getRegistry,
   listRegistry,
   runPipeline,
   saveRegistry,
   testRegistry,
-  type FetchLike,
-  type RegistryClientOptions,
 } from "./registry-tools.js";

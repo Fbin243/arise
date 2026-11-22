@@ -1,0 +1,139 @@
+import { expect, test } from "bun:test";
+import { type Builtin, builtinModules } from "@arise/builtins";
+import { API_VERSION, type ClientContext, type ClientParts } from "@arise/sdk";
+import { ModuleHost } from "./module-host.js";
+
+const stubParts: ClientParts = {
+  control: {
+    create: async () => "id",
+    decide: async () => undefined,
+    message: async () => undefined,
+    stop: async () => undefined,
+    restart: async () => undefined,
+  },
+  reader: { list: async () => [], get: async () => undefined, logs: async () => [], repos: async () => [] },
+  events: { emit: () => true, onEvent: () => () => undefined, notify: async () => undefined, annotate: () => undefined },
+  feed: {
+    onQuestChange: () => () => undefined,
+    onActivity: () => () => undefined,
+    onRepoAdded: () => () => undefined,
+    onPublicUrl: () => () => undefined,
+    publicUrl: () => undefined,
+  },
+};
+
+const stubContext: ClientContext = {
+  secrets: { get: () => undefined },
+  log: { info() {}, warn() {} },
+  locale: "en",
+  providers: {
+    models: async () => [],
+    providers: async () => [],
+    connectKey: async () => undefined,
+    startOauth: async () => ({ attemptId: "a", url: "", instructions: "", needsCode: false }),
+    oauthStatus: async () => ({ status: "pending" }),
+    completeOauth: async () => undefined,
+  },
+  apiUrl: "http://127.0.0.1:1",
+};
+
+function rig() {
+  const log: string[] = [];
+  const builtins: Builtin[] = [
+    {
+      def: { id: "svc", apiVersion: API_VERSION, outputs: ["svc.out"], channels: [{ id: "static", send: async () => undefined }] },
+      assets: "",
+      service: {
+        requires: [],
+        start: async () => {
+          log.push("start");
+          return { stop: async () => void log.push("stop"), channels: [{ id: "live", send: async () => undefined }] };
+        },
+      },
+    },
+    { def: { id: "plain", apiVersion: API_VERSION }, assets: "" },
+    {
+      def: { id: "broken", apiVersion: API_VERSION },
+      assets: "",
+      service: {
+        requires: [],
+        start: async () => {
+          throw new Error("no token");
+        },
+      },
+    },
+  ];
+  const host = new ModuleHost({ builtins, env: () => undefined, log: { info: (m) => void log.push(m), warn: (m) => void log.push(m) } });
+  host.bindClient(() => ({ parts: stubParts, context: stubContext }));
+  return { host, log };
+}
+
+test("starts the services of active modules once and stops them when the module goes away", async () => {
+  const { host, log } = rig();
+  const set = host.setFor({});
+  await host.reconcile([set]);
+  await host.reconcile([set]);
+  expect(log.filter((l) => l === "start")).toHaveLength(1);
+  expect(
+    host
+      .channels()
+      .map((c) => c.id)
+      .sort(),
+  ).toEqual(["live", "static"]);
+  expect(host.channelOf("live")?.id).toBe("live");
+  expect(host.outputKeys()).toEqual(["svc.out"]);
+  const view = host.view(
+    set.get("svc") ??
+      (() => {
+        throw new Error("missing");
+      })(),
+  );
+  expect(view).toMatchObject({ id: "svc", running: true, runtimeError: null });
+  await host.reconcile([host.setFor({ svc: { enabled: false } })]);
+  expect(log).toContain("stop");
+  expect(host.channels().map((c) => c.id)).toEqual(["static"]);
+});
+
+test("a failing service is reported on the module view and does not block the others", async () => {
+  const { host, log } = rig();
+  const set = host.setFor({});
+  await host.reconcile([set]);
+  const broken = set.get("broken");
+  expect(broken && host.view(broken)).toMatchObject({ running: false, runtimeError: "no token" });
+  expect(log.some((l) => l.includes("broken failed to start"))).toBe(true);
+  await host.stopAll();
+  expect(log.filter((l) => l === "stop")).toHaveLength(1);
+});
+
+test("the bundled builtins expose their services without any setup in the module contract", () => {
+  const host = new ModuleHost({ builtins: builtinModules(), env: () => undefined });
+  const ids = host.setFor({}).list.map((m) => m.id);
+  expect(ids).toEqual(["intake", "repo", "code", "github", "telegram"]);
+});
+
+test("a service only reaches the client parts it declared", async () => {
+  const seen: string[] = [];
+  const builtins: Builtin[] = [
+    {
+      def: { id: "narrow", apiVersion: API_VERSION },
+      assets: "",
+      service: {
+        requires: ["reader"],
+        start: async (client) => {
+          seen.push(`repos:${String((await client.reader.repos()).length)}`);
+          try {
+            client.control.create("x", {});
+          } catch (e) {
+            seen.push(e instanceof Error ? e.message : String(e));
+          }
+          return { stop: async () => undefined };
+        },
+      },
+    },
+  ];
+  const host = new ModuleHost({ builtins, env: () => undefined });
+  host.bindClient(() => ({ parts: stubParts, context: stubContext }));
+  await host.reconcile([host.setFor({})]);
+  expect(seen[0]).toBe("repos:0");
+  expect(seen[1]).toContain("module narrow did not declare client part control");
+});

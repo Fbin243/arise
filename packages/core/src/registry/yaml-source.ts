@@ -1,5 +1,5 @@
 import { type Document, LineCounter, type Node, isMap, isScalar, isSeq, parseDocument } from "yaml";
-import { TEMPLATE_FIELDS } from "../engine/template-syntax.js";
+import { TEMPLATE_FIELDS } from "../exec/template-syntax.js";
 
 export type PathKey = string | number;
 

@@ -1,0 +1,60 @@
+import { type QuestRow, type Store, type StepFacts, displayOf, parsePause } from "@arise/core";
+import { planView } from "./plan-view.js";
+import type { questSteps } from "./quest-steps.js";
+
+type StepList = (questId: string) => ReturnType<typeof questSteps>;
+type FactsOf = (q: QuestRow) => StepFacts;
+
+function progressOf(steps: StepList, q: QuestRow) {
+  return steps(q.id)
+    .filter((s) => s.kind !== null)
+    .map((s) => ({ id: s.id, status: s.status }));
+}
+
+export function questView(store: Store, factsOf: FactsOf, steps: StepList, q: QuestRow) {
+  const display = displayOf(store, q.id, factsOf(q));
+  const facts = store.facts.all(q.id);
+  return {
+    id: q.id,
+    repoId: q.repo_id,
+    title: q.title,
+    branch: q.ref,
+    worktree: q.workdir,
+    slug: q.slug,
+    stage: q.stage,
+    activity: q.activity,
+    status: display.status,
+    lane: display.lane,
+    needsHumanReason: q.needs_human_reason,
+    pause: parsePause(store.stepState.pause(q.id)) ?? null,
+    progress: progressOf(steps, q),
+    fixLoops: q.fix_loops,
+    costUsd: store.costs.ofQuest(q.id),
+    facts,
+    labels: store.labels.all(q.id),
+    plan: planView(facts),
+    createdAt: q.created_at,
+    startedAt: q.started_at,
+    updatedAt: q.updated_at,
+  };
+}
+
+type ViewOf = (q: QuestRow) => ReturnType<typeof questView>;
+
+export function questDetail(store: Store, viewOf: ViewOf, steps: StepList, questId: string) {
+  const q = store.quests.get(questId);
+  if (!q) return null;
+  const costs = store.costs.byAgent(questId);
+  const named = store.stepState.sessions(questId).map((s) => s.sessionId);
+  const sessions = [...new Set([q.session_id, ...named, ...store.costs.sessionIds(questId)].filter((x): x is string => x !== null))];
+  return {
+    ...viewOf(q),
+    sessions,
+    prompt: q.prompt,
+    sessionId: q.session_id,
+    pipeline: q.pipeline,
+    events: store.questEvents.list(questId),
+    costs,
+    steps: steps(questId),
+  };
+}

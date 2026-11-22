@@ -32,6 +32,26 @@ function hasCycle(p: PipelineDef): boolean {
   return p.steps.some((s) => visit(s.id));
 }
 
+function checkWaitCalls(rep: Report, s: PipelineDef["steps"][number], r: Registries, kinds: KindSets | undefined): void {
+  const wait = s.uses === "wait" ? WaitOptionsSchema.safeParse(s.with) : undefined;
+  if (!wait?.success) return;
+  wait.data.triggers.forEach((trigger, index) =>
+    checkCall(
+      rep,
+      { uses: trigger.then.uses, options: trigger.then.with, path: `with.triggers.${index}.then.with`, scoped: true },
+      r,
+      kinds,
+    ),
+  );
+}
+
+function checkEdges(rep: Report, s: PipelineDef["steps"][number], ids: Set<string>): void {
+  for (const n of s.needs) if (!ids.has(n)) rep.add(`needs unknown step "${n}"`);
+  for (const rule of [s.on.fail, s.on.revise, s.on.timeout]) {
+    if (rule && !ids.has(rule.goto)) rep.add(`goto unknown step "${rule.goto}"`);
+  }
+}
+
 export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
@@ -42,25 +62,10 @@ export function validatePipeline(p: PipelineDef, r: Registries, kinds?: KindSets
     checkAction(rep, s, kinds);
     checkStepRefs(rep, s, r);
     checkWait(rep, s, kinds, r);
-    const wait = s.uses === "wait" ? WaitOptionsSchema.safeParse(s.with) : undefined;
-    if (wait?.success)
-      wait.data.triggers.forEach((trigger, index) =>
-        checkCall(
-          rep,
-          { uses: trigger.then.uses, options: trigger.then.with, path: `with.triggers.${index}.then.with`, scoped: true },
-          r,
-          kinds,
-        ),
-      );
+    checkWaitCalls(rep, s, r, kinds);
     checkRecovery(rep, s);
   }
-  for (const s of p.steps) {
-    const rep = new Report(`pipeline ${p.id} step ${s.id}`, problems);
-    for (const n of s.needs) if (!ids.has(n)) rep.add(`needs unknown step "${n}"`);
-    for (const rule of [s.on.fail, s.on.revise, s.on.timeout]) {
-      if (rule && !ids.has(rule.goto)) rep.add(`goto unknown step "${rule.goto}"`);
-    }
-  }
+  for (const s of p.steps) checkEdges(new Report(`pipeline ${p.id} step ${s.id}`, problems), s, ids);
   checkFlow(problems, p, r, kinds);
   if (p.steps.filter((s) => s.resume).length > 1) problems.push(`pipeline ${p.id}: more than one resume step`);
   if (hasCycle(p)) problems.push(`pipeline ${p.id}: needs form a cycle`);
@@ -134,29 +139,36 @@ function checkCallRefs(
   r: Registries,
   kinds: KindSets | undefined,
 ): void {
-  if (uses === "pipeline.start") {
-    const pipeline = textField(options, "pipeline");
-    if (pipeline !== undefined) checkPipelineRef(rep, pipeline, r);
-    return;
+  switch (uses) {
+    case "pipeline.start": {
+      const pipeline = textField(options, "pipeline");
+      if (pipeline !== undefined) checkPipelineRef(rep, pipeline, r);
+      return;
+    }
+    case "agent": {
+      const agent = textField(options, "agent");
+      if (agent !== undefined) checkAgentRef(rep, agent, r);
+      checkRefs(rep, "skill", strings(options["skills"]), r.skills);
+      return;
+    }
+    case "event.emit": {
+      const event = textField(options, "event");
+      if (kinds !== undefined && event !== undefined && !eventKnown(event, kinds)) rep.add(kinds.explain("event", event));
+      return;
+    }
+    case "cron.run":
+      checkCronRef(rep, textField(options, "cron"), r);
+      return;
+    default:
+      return;
   }
-  if (uses === "agent") {
-    const agent = textField(options, "agent");
-    if (agent !== undefined) checkAgentRef(rep, agent, r);
-    checkRefs(rep, "skill", strings(options["skills"]), r.skills);
-    return;
-  }
-  if (uses === "event.emit") {
-    const event = textField(options, "event");
-    if (kinds !== undefined && event !== undefined && !eventKnown(event, kinds)) rep.add(kinds.explain("event", event));
-    return;
-  }
-  if (uses === "cron.run") {
-    const cron = textField(options, "cron");
-    if (cron === undefined) return;
-    const target = r.cron.get(cron);
-    if (target === undefined) rep.add(`unknown cron job "${cron}"`);
-    else if (isTemplate(target.value)) rep.add(`cron job "${cron}" runs as watch instances and cannot be triggered directly`);
-  }
+}
+
+function checkCronRef(rep: Report, cron: string | undefined, r: Registries): void {
+  if (cron === undefined) return;
+  const target = r.cron.get(cron);
+  if (target === undefined) rep.add(`unknown cron job "${cron}"`);
+  else if (isTemplate(target.value)) rep.add(`cron job "${cron}" runs as watch instances and cannot be triggered directly`);
 }
 
 export function validateCron(c: CronJob, r: Registries, kinds?: KindSets): string[] {
@@ -171,20 +183,22 @@ export function validateCron(c: CronJob, r: Registries, kinds?: KindSets): strin
   return rep.problems;
 }
 
+function checkProviders(rep: Report, w: Webhook, kinds: KindSets): void {
+  if (w.parser !== undefined && !isScriptRef(w.parser) && !kinds.providers.has(w.parser)) {
+    rep.add(kinds.explain("webhook provider", w.parser));
+  }
+  if (w.verify !== undefined && "provider" in w.verify && !kinds.providers.has(w.verify.provider)) {
+    rep.add(kinds.explain("webhook provider", w.verify.provider));
+  }
+}
+
 export function validateWebhook(w: Webhook, r: Registries, kinds?: KindSets): string[] {
   const rep = new Report(`webhook ${w.id}`, []);
   const needsSecret = (w.verify !== undefined && "kind" in w.verify) || w.signature !== undefined;
   if (needsSecret && (w.secret ?? "") === "") rep.add("verify needs a secret (the name of an environment variable)");
   if (w.deliverOnly && (w.prompt ?? "") === "") rep.add("deliverOnly needs a prompt template");
   if (w.deliverOnly && w.deliver.length === 0) rep.add("deliverOnly needs deliver targets");
-  if (kinds !== undefined) {
-    if (w.parser !== undefined && !isScriptRef(w.parser) && !kinds.providers.has(w.parser)) {
-      rep.add(kinds.explain("webhook provider", w.parser));
-    }
-    if (w.verify !== undefined && "provider" in w.verify && !kinds.providers.has(w.verify.provider)) {
-      rep.add(kinds.explain("webhook provider", w.verify.provider));
-    }
-  }
+  if (kinds !== undefined) checkProviders(rep, w, kinds);
   checkDeliver(rep, w.deliver, r);
   w.then.forEach((a, index) => checkCall(rep, { uses: a.uses, options: a.with, path: `then.${index}.with` }, r, kinds));
   return rep.problems;

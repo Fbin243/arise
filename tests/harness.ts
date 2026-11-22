@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { builtinModules } from "@arise/builtins";
 import { type FakeOptions, makeFakePorts } from "@arise/core";
-import { Engine, ModuleHost } from "@arise/server";
+import { QuestService, ModuleHost, createEnv } from "@arise/server";
 import type { ChangedFile, GithubClient, PrSnapshot } from "../packages/builtins/src/github/types.js";
 
 export interface FakeGithub {
@@ -79,14 +79,15 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   const fake = makeFakePorts({ fallback: { reviewer: APPROVED, planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
-  const engine = new Engine({
+  const engine = new QuestService({
     dbPath: ":memory:",
     ports: fake.ports,
     channels: [fake.channel],
     stopFile,
     home,
     modules: integrations,
-    runtimeRegistry: fake.runtimeRegistry,
+    env: createEnv(process.env),
+    runtimes: () => fake.runtimeRegistry,
   });
   const rt = engine.addRepo(repo);
   let clock = Date.now();
@@ -95,26 +96,26 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     engine.outbox.drain();
     await engine.worker.tick();
     await rt.dispatcher.idle();
-    await engine.cron.idle();
-    await engine.watches.idle();
+    await engine.automation.cron.idle();
+    await engine.automation.watches.idle();
     await engine.worker.idle();
     await sleep(40);
     await rt.dispatcher.idle();
   };
   const pollNow = async () => {
     clock += 61_000;
-    engine.watches.tick(clock);
-    await engine.watches.idle();
+    engine.automation.watches.tick(clock);
+    await engine.automation.watches.idle();
     engine.outbox.drain();
     await engine.worker.tick(clock);
-    await engine.advanceWaiting();
+    await engine.recovery.advanceWaiting();
     await settle();
     engine.outbox.drain();
     await engine.worker.tick(clock);
     await settle();
   };
   const questId = async (prompt = "add a feature", facts?: Record<string, unknown>) => {
-    const id = await engine.quest(rt.name, prompt, { pipeline: "code-quest", ...(facts === undefined ? {} : { facts }) });
+    const id = await engine.commands.start(rt.name, prompt, { pipeline: "code-quest", ...(facts === undefined ? {} : { facts }) });
     await settle();
     return id;
   };

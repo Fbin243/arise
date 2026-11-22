@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { EntryDetail, EntryView, RegistryKind } from "../api-types";
+import type { EntryDetail, EntryView, RegistryKind } from "../api";
 import type { FieldSpec } from "../fields";
 import { navigate, type Tab } from "../router";
 import { useScope } from "../scope";

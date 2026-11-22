@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { AriseClient } from "@arise/cli";
-import { RegistryClient, registerRegistryTools } from "./registry-tools.js";
+import { ApiError } from "@arise/client";
+import type { AriseApi } from "@arise/cli";
+import { registerRegistryTools } from "./registry-tools.js";
 import { registerWatchTools } from "./watch-tools.js";
 import {
   actOnQuest,
@@ -24,15 +25,20 @@ const textShape = { ...idShape, text: z.string().min(1) };
 
 type Run = () => Promise<string>;
 
+function failureText(e: unknown): string {
+  if (e instanceof ApiError && e.problems.length > 0) return `${e.message}\n${e.problems.map((p) => `- ${p}`).join("\n")}`;
+  return e instanceof Error ? e.message : String(e);
+}
+
 async function respond(run: Run): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }> {
   try {
     return { content: [{ type: "text", text: await run() }] };
   } catch (e) {
-    return { content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true };
+    return { content: [{ type: "text", text: failureText(e) }], isError: true };
   }
 }
 
-function registerReads(server: McpServer, client: AriseClient): void {
+function registerReads(server: McpServer, client: AriseApi): void {
   server.registerTool("arise_status", { description: "List all quests with lane, status, cost and PR" }, () =>
     respond(() => listQuests(client)),
   );
@@ -55,7 +61,7 @@ function registerReads(server: McpServer, client: AriseClient): void {
   );
 }
 
-function registerQuestWrites(server: McpServer, client: AriseClient): void {
+function registerQuestWrites(server: McpServer, client: AriseApi): void {
   server.registerTool(
     "arise_start_quest",
     {
@@ -88,17 +94,17 @@ function registerQuestWrites(server: McpServer, client: AriseClient): void {
   }
 }
 
-function registerControls(server: McpServer, client: AriseClient): void {
+function registerControls(server: McpServer, client: AriseApi): void {
   server.registerTool("arise_stop_all", { description: "Emergency stop: halt every quest" }, () => respond(() => stopAll(client)));
   server.registerTool("arise_resume", { description: "Clear the emergency stop" }, () => respond(() => resume(client)));
 }
 
-export function createServer(client: AriseClient, registry: RegistryClient = new RegistryClient()): McpServer {
+export function createServer(client: AriseApi): McpServer {
   const server = new McpServer({ name: "arise", version: "0.0.0" });
   registerReads(server, client);
   registerQuestWrites(server, client);
   registerControls(server, client);
   registerWatchTools(server, client, respond);
-  registerRegistryTools(server, registry, respond);
+  registerRegistryTools(server, client.hc, respond);
   return server;
 }

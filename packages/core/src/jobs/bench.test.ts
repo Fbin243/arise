@@ -13,7 +13,7 @@ import { JOB_TRIGGER, JOB_WAIT_RESOLVE, JOB_QUEST_ADVANCE } from "./kinds.js";
 import { Outbox } from "./outbox.js";
 import { JobWorker } from "./worker.js";
 import { TriggerEngine } from "../triggers/engine.js";
-import { offerWaitResolution, finishWaitResolution } from "../engine/wait-resolution.js";
+import { offerWaitResolution, finishWaitResolution } from "../exec/wait-resolution.js";
 
 const PIPELINE = [
   "steps:",

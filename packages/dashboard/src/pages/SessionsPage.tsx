@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { SessionView } from "../api-types";
+import type { SessionView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Pager, usePaging } from "../components/Pager";

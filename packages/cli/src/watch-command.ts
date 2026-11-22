@@ -1,5 +1,6 @@
 import { defineCommand } from "citty";
-import type { AriseClient, WatchAddBody } from "./client.js";
+import type { AriseApi, WatchAddBody } from "./api.js";
+import { envVar } from "./env.js";
 import { flagValues } from "./script-command.js";
 import { formatWatch, formatWatchRun, formatWatcherDef } from "./watch-format.js";
 
@@ -16,23 +17,23 @@ export function parseParamFlags(values: string[]): Record<string, string> {
 function sessionOf(args: { session?: unknown; here?: unknown }): string | undefined {
   if (typeof args.session === "string" && args.session !== "") return args.session;
   if (args.here !== true) return undefined;
-  const id = process.env.OPENCODE_SESSION_ID;
+  const id = envVar("OPENCODE_SESSION_ID");
   if (id === undefined || id === "") throw new Error("--here needs OPENCODE_SESSION_ID in the environment; pass --session <id> instead");
   return id;
 }
 
 function addBody(args: Record<string, unknown>): WatchAddBody {
-  const ttl = typeof args.ttl === "string" && args.ttl !== "" ? Number(args.ttl) : undefined;
+  const ttl = typeof args["ttl"] === "string" && args["ttl"] !== "" ? Number(args["ttl"]) : undefined;
   if (ttl !== undefined && !(ttl > 0)) throw new Error("--ttl expects minutes");
   const session = sessionOf(args);
-  const deliver = flagValues(args.deliver);
+  const deliver = flagValues(args["deliver"]);
   return {
-    watcher: String(args.watcher),
-    params: parseParamFlags(flagValues(args.param)),
-    origin: args.agent === true || session !== undefined ? "agent" : "user",
+    watcher: String(args["watcher"]),
+    params: parseParamFlags(flagValues(args["param"])),
+    origin: args["agent"] === true || session !== undefined ? "agent" : "user",
     ...(ttl === undefined ? {} : { ttlMin: ttl }),
-    ...(typeof args.every === "string" && args.every !== "" ? { every: args.every } : {}),
-    ...(typeof args.quest === "string" && args.quest !== "" ? { quest: args.quest } : {}),
+    ...(typeof args["every"] === "string" && args["every"] !== "" ? { every: args["every"] } : {}),
+    ...(typeof args["quest"] === "string" && args["quest"] !== "" ? { quest: args["quest"] } : {}),
     ...(session === undefined ? {} : { session }),
     ...(deliver.length === 0 ? {} : { deliver }),
   };
@@ -40,7 +41,7 @@ function addBody(args: Record<string, unknown>): WatchAddBody {
 
 const idArg = { id: { type: "positional", required: true, description: "watch id (prefix is enough)" } } as const;
 
-export function watchCommand(client: AriseClient) {
+export function watchCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "watch", description: "Start, list and stop watchers (script monitors, background or on demand)" },
     subCommands: {
@@ -74,7 +75,7 @@ export function watchCommand(client: AriseClient) {
         meta: { name: "ls", description: "List active watches (--all includes stopped, expired and failed)" },
         args: { all: { type: "boolean", description: "include finished watches" } },
         async run({ args }) {
-          const { items } = await client.watches(args.all ? undefined : "active");
+          const { items } = await client.watches(args["all"] ? undefined : "active");
           if (!items.length) console.log("no watches");
           items.forEach((w) => console.log(formatWatch(w)));
         },

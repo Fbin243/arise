@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { defineCommand } from "citty";
-import type { AriseClient, ScriptTestResult } from "./client.js";
+import type { AriseApi, ScriptTestBody, ScriptTestResult } from "./api.js";
 
 export function formatScriptResult(r: ScriptTestResult): string {
   switch (r.result.kind) {
@@ -13,6 +13,14 @@ export function formatScriptResult(r: ScriptTestResult): string {
     case "failed":
       return `failed: ${r.result.detail}`;
   }
+}
+
+const KINDS = ["step", "cron", "webhook", "notify", "guardrail", "watch"] as const satisfies readonly ScriptTestBody["kind"][];
+
+function kindOf(value: unknown): ScriptTestBody["kind"] {
+  const found = KINDS.find((k) => k === value);
+  if (found === undefined) throw new Error(`--kind must be one of ${KINDS.join(", ")}`);
+  return found;
 }
 
 export function flagValues(value: unknown): string[] {
@@ -30,7 +38,7 @@ export function parseEnvFlags(values: string[]): Record<string, string> {
   return env;
 }
 
-export function scriptCommand(client: AriseClient) {
+export function scriptCommand(client: AriseApi) {
   const test = defineCommand({
     meta: { name: "test", description: "Run a script the way arise would and show how its output is read" },
     args: {
@@ -49,7 +57,7 @@ export function scriptCommand(client: AriseClient) {
       const input = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
       const r = await client.testScript({
         run: String(args.path),
-        kind: String(args.kind),
+        kind: kindOf(args.kind),
         input,
         args: flagValues(args.arg),
         env: parseEnvFlags(flagValues(args.env)),

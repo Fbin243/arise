@@ -204,13 +204,9 @@ function resolve(buffer: string[], bindings: Bindings, now: number): MatchResult
   return prefix ? { state: { buffer, at: now }, action: null, pending: true } : null;
 }
 
-export function advance(
-  state: MatchState,
-  chord: string,
-  bindings: Bindings,
-  now: number,
-  timeout: number = SEQUENCE_TIMEOUT_MS,
-): MatchResult {
+export function advance(state: MatchState, chord: string, bindings: Bindings, timing: { now: number; timeout?: number }): MatchResult {
+  const { now } = timing;
+  const timeout = timing.timeout ?? SEQUENCE_TIMEOUT_MS;
   const base = now - state.at > timeout ? [] : state.buffer;
   const direct = resolve([...base, chord], bindings, now);
   if (direct) return direct;

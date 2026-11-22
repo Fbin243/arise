@@ -21,7 +21,7 @@ function rec(v: unknown): Record<string, unknown> {
 }
 
 function numbersOf(v: unknown): number[] {
-  return Array.isArray(v) ? v.flatMap((x) => (typeof rec(x).number === "number" ? [rec(x).number as number] : [])) : [];
+  return Array.isArray(v) ? v.flatMap((x) => (typeof rec(x)["number"] === "number" ? [rec(x)["number"] as number] : [])) : [];
 }
 
 export function signatureOf(secret: string, raw: string): string {
@@ -41,24 +41,26 @@ function prNumbers(event: string, p: Record<string, unknown>): number[] {
     case "pull_request":
     case "pull_request_review":
     case "pull_request_review_comment": {
-      const n = rec(p.pull_request).number ?? p.number;
+      const n = rec(p["pull_request"])["number"] ?? p["number"];
       return typeof n === "number" ? [n] : [];
     }
     case "check_suite":
-      return numbersOf(rec(p.check_suite).pull_requests);
+      return numbersOf(rec(p["check_suite"])["pull_requests"]);
     case "check_run":
-      return numbersOf(rec(p.check_run).pull_requests);
+      return numbersOf(rec(p["check_run"])["pull_requests"]);
     default:
       return [];
   }
 }
 
 function deploymentEvent(full: string, p: Record<string, unknown>): EmittedEvent[] {
-  const status = rec(p.deployment_status);
-  if (status.state !== "failure" && status.state !== "error") return [];
-  const sha = typeof rec(p.deployment).sha === "string" ? (rec(p.deployment).sha as string) : "";
-  const reason = typeof status.description === "string" && status.description !== "" ? status.description : "deployment failed";
-  return [{ name: "github.deployment.failed", payload: { repo: full, sha, reason }, key: `${full}@${sha}:${String(status.id ?? reason)}` }];
+  const status = rec(p["deployment_status"]);
+  if (status["state"] !== "failure" && status["state"] !== "error") return [];
+  const sha = typeof rec(p["deployment"])["sha"] === "string" ? (rec(p["deployment"])["sha"] as string) : "";
+  const reason = typeof status["description"] === "string" && status["description"] !== "" ? status["description"] : "deployment failed";
+  return [
+    { name: "github.deployment.failed", payload: { repo: full, sha, reason }, key: `${full}@${sha}:${String(status["id"] ?? reason)}` },
+  ];
 }
 
 function localPath(ctx: WebhookParseContext<GithubConfig>, full: string, slugs: Map<string, string>): string | undefined {
@@ -83,7 +85,7 @@ export function githubHooks(clientOf: ClientFactory): WebhookParser {
       const p = rec(req.payload);
       const event = req.headers["x-github-event"] ?? "";
       const deliveryId = req.headers["x-github-delivery"];
-      const full = typeof rec(p.repository).full_name === "string" ? (rec(p.repository).full_name as string) : "";
+      const full = typeof rec(p["repository"])["full_name"] === "string" ? (rec(p["repository"])["full_name"] as string) : "";
       await refresh(ctx);
       const repoPath = full === "" ? undefined : localPath(ctx, full, slugs);
       const base = { ...(deliveryId === undefined ? {} : { deliveryId }), ...(repoPath === undefined ? {} : { repoPath }) };

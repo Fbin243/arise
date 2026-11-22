@@ -1,4 +1,4 @@
-import type { WatchHealth, WatchInstanceView } from "./api-types";
+import type { WatchHealth, WatchInstanceView } from "./api";
 
 const healthTone: Record<WatchHealth["state"], { dot: string; text: string; label: string }> = {
   ok: { dot: "bg-ok", text: "text-ok", label: "healthy" },

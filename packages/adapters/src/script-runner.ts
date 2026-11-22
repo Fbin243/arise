@@ -58,14 +58,16 @@ function collect(stream: ReadableStream<Uint8Array> | undefined, max: number): C
 
 const text = (c: Collector): string => Buffer.concat(c.chunks).toString("utf8");
 
-export function createScriptRunner(): ScriptPort {
+export type InheritedEnv = () => Record<string, string | undefined>;
+
+export function createScriptRunner(inherited: InheritedEnv): ScriptPort {
   return {
     async run(a: ScriptRunArgs): Promise<ScriptRunResult> {
       const max = a.maxOutputBytes ?? DEFAULT_MAX_BYTES;
       const proc = Bun.spawn(commandFor(a.path, a.args), {
         argv0: procName("script", procId(a.path)),
         cwd: a.cwd,
-        env: { ...process.env, ...a.env },
+        env: { ...inherited(), ...a.env },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",

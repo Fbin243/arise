@@ -14,17 +14,17 @@ describe("zoom", () => {
   });
 
   it("fits and centres without upscaling", () => {
-    const v = fitView(500, 200, 1000, 600);
+    const v = fitView({ width: 500, height: 200 }, { w: 1000, h: 600 });
     expect(v.k).toBe(1);
     expect(v.x).toBe(250);
-    expect(fitView(2000, 200, 1000, 600).k).toBeLessThan(1);
-    expect(fitView(0, 0, 100, 100)).toEqual({ k: 1, x: 0, y: 0 });
+    expect(fitView({ width: 2000, height: 200 }, { w: 1000, h: 600 }).k).toBeLessThan(1);
+    expect(fitView({ width: 0, height: 0 }, { w: 100, h: 100 })).toEqual({ k: 1, x: 0, y: 0 });
   });
 
   it("reveals an off-screen rectangle", () => {
-    const v = revealView({ k: 1, x: 0, y: 0 }, { x: 900, y: 10, w: 100, h: 50 }, 500, 300);
+    const v = revealView({ k: 1, x: 0, y: 0 }, { x: 900, y: 10, w: 100, h: 50 }, { w: 500, h: 300 });
     expect(v.x).toBeLessThan(0);
-    const same = revealView({ k: 1, x: 0, y: 0 }, { x: 50, y: 50, w: 100, h: 50 }, 500, 300);
+    const same = revealView({ k: 1, x: 0, y: 0 }, { x: 50, y: 50, w: 100, h: 50 }, { w: 500, h: 300 });
     expect(same).toEqual({ k: 1, x: 0, y: 0 });
   });
 

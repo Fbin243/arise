@@ -19,7 +19,7 @@ import { eventCard } from "./card.js";
 import { createTypingLoop } from "./typing.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
-import type { ClientControl } from "@arise/sdk";
+import type { ChatBackend } from "./backend.js";
 import type { NotifyEvent, ProviderAuthPort } from "@arise/sdk";
 
 export interface LiveStatus {
@@ -42,7 +42,7 @@ export interface TelegramNotifier {
 
 type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "login" | "worktrees" | "worktree" }>;
 
-async function run(command: ControlCommand, control: ClientControl, locale: string): Promise<string> {
+async function run(command: ControlCommand, control: ChatBackend, locale: string): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
@@ -81,7 +81,7 @@ const CUSTOM_PROMPT = /^\[([0-9a-f]{8})\] Q(\d+):/;
 interface Session {
   bot: Bot;
   chatId: number;
-  control: ClientControl;
+  control: ChatBackend;
   locale: string;
   warn: (message: string) => void;
   accounts: AccountsUi;
@@ -272,19 +272,23 @@ async function onMessage(session: Session, locale: string, incoming: Incoming): 
   await sendHtml(session, await session.control.say("reply", prefix, incoming.text).catch(errorText));
 }
 
-export function createTelegramNotifier(opts: {
+interface NotifierOptions {
   token: string;
   chatId: number;
   locale: string;
-  control: ClientControl;
+  control: ChatBackend;
   accounts: ProviderAuthPort;
   warn: (message: string) => void;
-}): TelegramNotifier {
-  const bot = new Bot(opts.token);
-  const vi = opts.locale === "vi";
-  const label: Record<TelegramAction, string> = vi
+}
+
+function actionLabels(vi: boolean): Record<TelegramAction, string> {
+  return vi
     ? { approve: "Duyệt", reject: "Từ chối", stop: "Dừng", accept: "Chấp nhận gợi ý", retry: "Thử lại" }
     : { approve: "Approve", reject: "Reject", stop: "Stop", accept: "Accept recommendations", retry: "Retry" };
+}
+
+function newSession(bot: Bot, opts: NotifierOptions, label: Record<TelegramAction, string>): Session {
+  const vi = opts.locale === "vi";
   const session: Session = {
     bot,
     chatId: opts.chatId,
@@ -318,7 +322,10 @@ export function createTelegramNotifier(opts: {
     grills: new Map(),
     live: new Map(),
   };
+  return session;
+}
 
+function wireHandlers(bot: Bot, session: Session, opts: NotifierOptions): void {
   bot.catch((err: unknown) => {
     opts.warn(errorText(err));
   });
@@ -346,44 +353,58 @@ export function createTelegramNotifier(opts: {
       },
     });
   });
+}
 
+async function progressMessage(
+  session: Session,
+  questId: string,
+  update: { head: string; lines: string[]; live: LiveStatus },
+): Promise<void> {
+  const { head, lines, live } = update;
+  const { bot, chatId } = session;
+  const existing = session.live.get(questId);
+  const state: LiveState = { head, lines, page: existing?.state.page ?? 0, working: live.working, agent: live.agent };
+  const view = renderProgress(questId.slice(0, 8), state, session.locale);
+  const options = { parse_mode: "HTML" as const, reply_markup: view.keyboard };
+  if (existing !== undefined) {
+    existing.state = state;
+    const edited = await bot.api.editMessageText(chatId, existing.messageId, view.text, options).then(
+      () => true,
+      (err: unknown) => errorText(err).includes("not modified"),
+    );
+    if (edited) return;
+  }
+  const sent = await bot.api.sendMessage(chatId, view.text, options);
+  session.live.set(questId, { messageId: sent.message_id, state, questId });
+}
+
+async function notifyEvent(session: Session, label: Record<TelegramAction, string>, e: NotifyEvent): Promise<void> {
+  const id8 = e.questId.slice(0, 8);
+  const grill = e.kind === "question" ? startGrill(e.questId, e.text) : undefined;
+  if (grill !== undefined) {
+    await closeGrills(session, e.questId);
+    session.grills.set(id8, grill);
+    await sendHtml(session, eventCard({ ...e, text: "" }, session.locale));
+    await askNext(session, id8, grill);
+    return;
+  }
+  const kb = new InlineKeyboard();
+  for (const a of e.actions ?? []) kb.text(Object.entries(label).find(([key]) => key === a)?.[1] ?? a, `act:${a}:${e.questId}`);
+  await sendHtml(session, eventCard(e, session.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
+}
+
+export function createTelegramNotifier(opts: NotifierOptions): TelegramNotifier {
+  const bot = new Bot(opts.token);
+  const label = actionLabels(opts.locale === "vi");
+  const session = newSession(bot, opts, label);
+  wireHandlers(bot, session, opts);
   const typingLoop = createTypingLoop(async () => {
     await bot.api.sendChatAction(opts.chatId, "typing");
   }, opts.warn);
 
-  async function progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void> {
-    const existing = session.live.get(questId);
-    const state: LiveState = { head, lines, page: existing?.state.page ?? 0, working: live.working, agent: live.agent };
-    const view = renderProgress(questId.slice(0, 8), state, opts.locale);
-    const options = { parse_mode: "HTML" as const, reply_markup: view.keyboard };
-    if (existing !== undefined) {
-      existing.state = state;
-      const edited = await bot.api.editMessageText(opts.chatId, existing.messageId, view.text, options).then(
-        () => true,
-        (err: unknown) => errorText(err).includes("not modified"),
-      );
-      if (edited) return;
-    }
-    const sent = await bot.api.sendMessage(opts.chatId, view.text, options);
-    session.live.set(questId, { messageId: sent.message_id, state, questId });
-  }
-
   return {
-    async notify(e) {
-      const id8 = e.questId.slice(0, 8);
-      const grill = e.kind === "question" ? startGrill(e.questId, e.text) : undefined;
-      if (grill !== undefined) {
-        await closeGrills(session, e.questId);
-        session.grills.set(id8, grill);
-        await sendHtml(session, eventCard({ ...e, text: "" }, opts.locale));
-        await askNext(session, id8, grill);
-        return;
-      }
-      const kb = new InlineKeyboard();
-      for (const a of e.actions ?? []) kb.text(Object.entries(label).find(([key]) => key === a)?.[1] ?? a, `act:${a}:${e.questId}`);
-      await sendHtml(session, eventCard(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
-    },
-    progress,
+    notify: (e) => notifyEvent(session, label, e),
+    progress: (questId, head, lines, live) => progressMessage(session, questId, { head, lines, live }),
     typing(questId, on) {
       typingLoop.set(questId, on);
     },

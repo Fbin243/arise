@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../api";
+import { api, http } from "../api";
 import { ghostButton } from "../ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -9,7 +9,7 @@ const GIVE_UP_MS = 60000;
 
 async function alive(): Promise<boolean> {
   try {
-    return (await fetch("/api/health", { cache: "no-store" })).ok;
+    return (await http().api.health.$get(undefined, { init: { cache: "no-store" } })).ok;
   } catch {
     return false;
   }

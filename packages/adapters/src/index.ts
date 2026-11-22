@@ -8,5 +8,5 @@ export { createOpenCodeRuntime, type Completer, type OpenCodeRuntime, type OpenC
 export { createLlmRuntime, type LlmRuntimeOptions } from "./runtime-llm.js";
 export { resolveLlmModel, type LlmProviderConfig } from "./llm-model.js";
 export { createAcpRuntime, resolveAcpEnv, type AcpRuntimeSpec } from "./runtime-acp.js";
-export { commandFor, createScriptRunner } from "./script-runner.js";
+export { commandFor, createScriptRunner, type InheritedEnv } from "./script-runner.js";
 export { completionSummarizer, createShellRunner, type Summarizer } from "./shell-runner.js";

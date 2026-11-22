@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "./api";
 import { Collapsible } from "./components/Collapsible";
 import { subscribe } from "./sse";
 import { liveAgent, liveLine, livePanel, liveText, liveTone } from "./ui";
@@ -17,11 +18,9 @@ function useActivity(questId: string): ActivityLine[] {
   const [lines, setLines] = useState<ActivityLine[]>([]);
   useEffect(() => {
     let alive = true;
-    void fetch(`/api/quests/${questId}/activity`)
-      .then((r) => r.json() as Promise<ActivityLine[]>)
-      .then((initial) => {
-        if (alive) setLines((cur) => [...initial, ...cur].slice(-KEEP));
-      });
+    void api.activity(questId).then((initial) => {
+      if (alive) setLines((cur) => [...initial, ...cur].slice(-KEEP));
+    });
     const off = subscribe("activity", (data) => {
       const line = JSON.parse(data) as ActivityLine;
       if (line.questId === questId) setLines((cur) => [...cur, line].slice(-KEEP));

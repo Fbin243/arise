@@ -36,6 +36,18 @@ export class TransitionsRepo {
     );
   }
 
+  since(afterId: number, limit = 500): TransitionRow[] {
+    return this.db
+      .all(this.db.qb.selectFrom("step_transitions").selectAll().where("id", ">", afterId).orderBy("id").limit(limit))
+      .map(toRow);
+  }
+
+  latest(): number {
+    return (
+      this.db.get(this.db.qb.selectFrom("step_transitions").select((eb) => eb.fn.coalesce(eb.fn.max("id"), eb.lit(0)).as("id")))?.id ?? 0
+    );
+  }
+
   list(questId: string): TransitionRow[] {
     return this.db.all(this.db.qb.selectFrom("step_transitions").selectAll().where("quest_id", "=", questId).orderBy("id")).map(toRow);
   }

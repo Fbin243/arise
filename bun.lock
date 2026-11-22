@@ -29,6 +29,7 @@
       "name": "@arise/builtins",
       "version": "0.0.0",
       "dependencies": {
+        "@arise/client": "workspace:*",
         "@arise/sdk": "workspace:*",
         "@octokit/rest": "^21.0.0",
         "execa": "^9.5.0",
@@ -43,8 +44,20 @@
         "arise": "./src/main.ts",
       },
       "dependencies": {
+        "@arise/client": "workspace:*",
         "@arise/server": "workspace:*",
         "citty": "^0.1.6",
+      },
+    },
+    "packages/client": {
+      "name": "@arise/client",
+      "version": "0.0.0",
+      "dependencies": {
+        "@arise/sdk": "workspace:*",
+        "hono": "^4.6.0",
+      },
+      "devDependencies": {
+        "@arise/server": "workspace:*",
       },
     },
     "packages/core": {
@@ -65,6 +78,7 @@
       "name": "@arise/dashboard",
       "version": "0.0.0",
       "dependencies": {
+        "@arise/client": "workspace:*",
         "@tanstack/react-query": "^5.107.1",
         "@tanstack/react-table": "8",
         "elkjs": "^0.12.1",
@@ -90,6 +104,7 @@
       },
       "dependencies": {
         "@arise/cli": "workspace:*",
+        "@arise/client": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "zod": "^3.25.0",
       },
@@ -105,13 +120,15 @@
       "name": "@arise/server",
       "version": "0.0.0",
       "bin": {
-        "arise-daemon": "./src/main.ts",
+        "arise-daemon": "./src/boot/main.ts",
       },
       "dependencies": {
         "@arise/adapters": "workspace:*",
         "@arise/builtins": "workspace:*",
+        "@arise/client": "workspace:*",
         "@arise/core": "workspace:*",
         "@arise/sdk": "workspace:*",
+        "@hono/zod-validator": "^0.9.1",
         "hono": "^4.6.0",
         "pino": "^9.5.0",
         "yaml": "^2.6.0",
@@ -124,6 +141,7 @@
       "dependencies": {
         "@arise/adapters": "workspace:*",
         "@arise/builtins": "workspace:*",
+        "@arise/client": "workspace:*",
         "@arise/core": "workspace:*",
         "@arise/server": "workspace:*",
       },
@@ -143,6 +161,8 @@
     "@arise/builtins": ["@arise/builtins@workspace:packages/builtins"],
 
     "@arise/cli": ["@arise/cli@workspace:packages/cli"],
+
+    "@arise/client": ["@arise/client@workspace:packages/client"],
 
     "@arise/core": ["@arise/core@workspace:packages/core"],
 
@@ -261,6 +281,8 @@
     "@grammyjs/types": ["@grammyjs/types@5.0.0", "", {}, "sha512-iq1Qrq1iPKkB8yAa0qSuIURMZOCuqTY5pWy5gHpCeL1oQ+GPadGhw/cDTVE8waJwuCzacUzuIjRv1sESvk7u7A=="],
 
     "@hono/node-server": ["@hono/node-server@2.1.8", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-jdf7FHh6A1lzjpHHQUgxsg2GeER2vMetnAOfeActzcoli6jamlK+NAwL6Dsr5Fl3BS3tYUQzCdtZjU8Qxv7bEA=="],
+
+    "@hono/zod-validator": ["@hono/zod-validator@0.9.1", "", { "peerDependencies": { "hono": ">=4.11.2", "zod": "^3.25.0 || ^4.0.0" } }, "sha512-iiv6w0qrIc0arfvCtUqBWsvl4fXjzaTcQcCJTTtCnkawF9HHGE+KjEl0ox3gQJ6rKZEgE3mLExlQCF72M+mNuw=="],
 
     "@inquirer/ansi": ["@inquirer/ansi@2.1.0", "", {}, "sha512-63GU5AD9KhNbWM0jlhHoMJTEFck2upFOPxHlnCKf3xYTV3rjTUUQfodihmTnfYQzMLS29oy8lK/gA1eJgu4bhA=="],
 

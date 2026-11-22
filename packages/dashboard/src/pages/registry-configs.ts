@@ -8,7 +8,7 @@ export const botsConfig: RegistryConfig = {
   kind: "bots",
   title: "Bots",
   noun: "bot",
-  describe: (e) => `${asString(e.value.role)} · ${asString(e.value.model)}`,
+  describe: (e) => `${asString(e.value["role"])} · ${asString(e.value["model"])}`,
   fields: [
     { key: "name", label: "display name", kind: "text" },
     { key: "role", label: "role", kind: "text" },
@@ -31,7 +31,7 @@ export const skillsConfig: RegistryConfig = {
   kind: "skills",
   title: "Skills",
   noun: "skill",
-  describe: (e) => asString(e.value.description),
+  describe: (e) => asString(e.value["description"]),
   fields: [
     { key: "name", label: "name", kind: "text" },
     { key: "description", label: "description", kind: "text", wide: true },
@@ -48,7 +48,7 @@ export const mcpsConfig: RegistryConfig = {
   kind: "mcps",
   title: "MCP servers",
   noun: "server",
-  describe: (e) => (asString(e.value.url) !== "" ? `http · ${asString(e.value.url)}` : `stdio · ${asString(e.value.command)}`),
+  describe: (e) => (asString(e.value["url"]) !== "" ? `http · ${asString(e.value["url"])}` : `stdio · ${asString(e.value["command"])}`),
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "command", label: "command (stdio)", kind: "text", mono: true },
@@ -68,7 +68,7 @@ export const toolsConfig: RegistryConfig = {
   kind: "tools",
   title: "Tools",
   noun: "tool",
-  describe: (e) => `${asString(e.value.command)} ${asStrings(e.value.args).join(" ")}`.trim(),
+  describe: (e) => `${asString(e.value["command"])} ${asStrings(e.value["args"]).join(" ")}`.trim(),
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "command", label: "command", kind: "text", mono: true },
@@ -86,7 +86,7 @@ export const cronConfig: RegistryConfig = {
   kind: "cron",
   title: "Cron jobs",
   noun: "job",
-  describe: (e) => `${asString(e.value.schedule) || "manual"} · ${asString((e.value.then as { uses?: unknown } | undefined)?.uses)}`,
+  describe: (e) => `${asString(e.value["schedule"]) || "manual"} · ${asString((e.value["then"] as { uses?: unknown } | undefined)?.uses)}`,
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     {
@@ -155,7 +155,7 @@ export const notifiersConfig: RegistryConfig = {
   kind: "notifiers",
   title: "Notifiers",
   noun: "notifier",
-  describe: (e) => `${asString(e.value.run) || asString(e.value.send)} ${asStrings(e.value.args).join(" ")}`.trim(),
+  describe: (e) => `${asString(e.value["run"]) || asString(e.value["send"])} ${asStrings(e.value["args"]).join(" ")}`.trim(),
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "send", label: "send script", kind: "text", mono: true, placeholder: "scripts/notify.py" },
@@ -177,7 +177,7 @@ export const pipelinesConfig: RegistryConfig = {
   kind: "pipelines",
   title: "Pipelines",
   noun: "pipeline",
-  describe: (e) => `${String(Array.isArray(e.value.steps) ? e.value.steps.length : 0)} steps`,
+  describe: (e) => `${String(Array.isArray(e.value["steps"]) ? e.value["steps"].length : 0)} steps`,
   fields: null,
   template: {
     value: {},

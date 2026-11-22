@@ -1,0 +1,151 @@
+import type {
+  ChannelRegistry,
+  EnginePorts,
+  EventBus,
+  JobWorker,
+  Lifecycle,
+  Outbox,
+  RuntimeRegistry,
+  Store,
+  TriggerEngine,
+} from "@arise/core";
+import type { AppEnv } from "./env.js";
+import { AutomationService } from "./automation-service.js";
+import { ConfigRuntime, type RepoRuntime } from "./config-runtime.js";
+import { type DoctorContext, defaultDoctorContext } from "./doctor.js";
+import { runtimeFactory } from "./executors.js";
+import { type Kernel, createKernel } from "./kernel.js";
+import type { ServiceOptions } from "./options.js";
+import { QuestCommands } from "./quest-commands.js";
+import { QuestQueries } from "./quest-queries.js";
+import { RecoveryService } from "./recovery-service.js";
+
+export type { RepoRuntime } from "./config-runtime.js";
+export type { ServiceOptions } from "./options.js";
+
+export class QuestService {
+  readonly config: ConfigRuntime;
+  readonly automation: AutomationService;
+  readonly commands: QuestCommands;
+  readonly queries: QuestQueries;
+  readonly recovery: RecoveryService;
+  private readonly kernel: Kernel;
+  private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
+
+  constructor(options: ServiceOptions, doctor: DoctorContext = defaultDoctorContext(options.stopFile)) {
+    this.config = new ConfigRuntime(options);
+    this.kernel = createKernel(options, () => this.config.baseConfig.llm.providers);
+    this.config.attach(this.kernel);
+    this.automation = new AutomationService(this.kernel, this.config);
+    this.commands = new QuestCommands(this.kernel, this.config, this.automation);
+    this.queries = new QuestQueries(this.kernel, this.config);
+    this.recovery = new RecoveryService(this.kernel, this.config, this.automation, doctor);
+    this.automation.wire(this);
+    this.config.boot({
+      factory: runtimeFactory({ kernel: this.kernel, config: this.config, automation: this.automation, commands: this.commands }),
+      repoAdded: async (path) => {
+        await this.automation.reconcileIntegrations(this);
+        for (const fn of [...this.repoListeners]) await fn(path);
+      },
+    });
+  }
+
+  get store(): Store {
+    return this.kernel.store;
+  }
+
+  get life(): Lifecycle {
+    return this.kernel.life;
+  }
+
+  get bus(): EventBus {
+    return this.kernel.bus;
+  }
+
+  get channels(): ChannelRegistry {
+    return this.kernel.channels;
+  }
+
+  get worker(): JobWorker {
+    return this.kernel.worker;
+  }
+
+  get outbox(): Outbox {
+    return this.kernel.outbox;
+  }
+
+  get triggers(): TriggerEngine {
+    return this.kernel.triggers;
+  }
+
+  get ports(): EnginePorts {
+    return this.kernel.options.ports;
+  }
+
+  get home(): string | null {
+    return this.kernel.options.home ?? null;
+  }
+
+  get stopFile(): string {
+    return this.kernel.options.stopFile;
+  }
+
+  get modules(): ServiceOptions["modules"] {
+    return this.kernel.options.modules;
+  }
+
+  get extraChannels(): NonNullable<ServiceOptions["channels"]> {
+    return this.kernel.options.channels ?? [];
+  }
+
+  agentRuntimes(): RuntimeRegistry {
+    return this.kernel.runtimes;
+  }
+
+  get secrets(): AppEnv {
+    return this.kernel.options.env;
+  }
+
+  env(name: string): string | undefined {
+    return this.kernel.options.env.get(name);
+  }
+
+  reloadAll(): string[] {
+    const problems = this.config.reloadAll();
+    this.automation.reconcile(this);
+    return problems;
+  }
+
+  async recover(): Promise<void> {
+    await this.recovery.recover();
+  }
+
+  reconcileIntegrations(): Promise<void> {
+    return this.automation.reconcileIntegrations(this);
+  }
+
+  adoptRepo(path: string): Promise<string> {
+    return this.config.adoptRepo(path);
+  }
+
+  async connectRepo(path: string): Promise<RepoRuntime> {
+    const rt = this.config.registerRepo(path);
+    await this.automation.reconcileIntegrations(this);
+    for (const fn of [...this.repoListeners]) await fn(path);
+    return rt;
+  }
+
+  onRepoAdded(listener: (path: string) => void | Promise<void>): () => void {
+    this.repoListeners.add(listener);
+    return () => this.repoListeners.delete(listener);
+  }
+
+  addRepo(path: string): RepoRuntime {
+    return this.config.registerRepo(path);
+  }
+
+  close(): void {
+    this.automation.close();
+    this.kernel.store.close();
+  }
+}

@@ -1,5 +1,5 @@
 import type { Lifecycle } from "../lifecycle.js";
-import { dependentsOf } from "../engine/graph.js";
+import { dependentsOf } from "../exec/graph.js";
 import type { QuestExecutor } from "../quest-executor.js";
 import type { Step } from "../registry/schemas/pipeline.js";
 import type { Store } from "../store/index.js";
@@ -61,22 +61,26 @@ export class QuestControls {
     this.d.resume(questId, { goto: stepId, ...(text === undefined ? {} : { text }) });
   }
 
+  private applyFact(questId: string, key: string, value: unknown, before: Record<string, unknown>): string | undefined {
+    const { store } = this.d;
+    if (value === null) {
+      if (!(key in before)) return undefined;
+      store.facts.remove(questId, key);
+      return `-${key}`;
+    }
+    if (JSON.stringify(before[key]) === JSON.stringify(value)) return undefined;
+    store.facts.set(questId, key, value);
+    return key in before ? key : `+${key}`;
+  }
+
   editFacts(questId: string, facts: Record<string, unknown>, replace = false): string[] {
     const { store, life } = this.d;
     store.quests.must(questId);
     const before = store.facts.all(questId);
     const changed: string[] = [];
     for (const [key, value] of Object.entries(facts)) {
-      if (value === null) {
-        if (key in before) {
-          store.facts.remove(questId, key);
-          changed.push(`-${key}`);
-        }
-        continue;
-      }
-      if (JSON.stringify(before[key]) === JSON.stringify(value)) continue;
-      store.facts.set(questId, key, value);
-      changed.push(key in before ? key : `+${key}`);
+      const mark = this.applyFact(questId, key, value, before);
+      if (mark !== undefined) changed.push(mark);
     }
     if (replace) {
       for (const key of Object.keys(before)) {

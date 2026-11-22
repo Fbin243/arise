@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { LogEntry, LogLevel } from "../api-types";
+import type { LogEntry, LogLevel } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageTitle, Segmented } from "../components/Page";
@@ -26,9 +26,9 @@ export function parseLogEvent(data: string): LogEntry | null {
   try {
     const raw: unknown = JSON.parse(data);
     if (!isRecord(raw)) return null;
-    const level = LEVELS.find((l) => l === raw.level);
-    if (level === undefined || typeof raw.ts !== "number") return null;
-    return { ts: raw.ts, level, msg: asString(raw.msg), fields: isRecord(raw.fields) ? raw.fields : {} };
+    const level = LEVELS.find((l) => l === raw["level"]);
+    if (level === undefined || typeof raw["ts"] !== "number") return null;
+    return { ts: raw["ts"], level, msg: asString(raw["msg"]), fields: isRecord(raw["fields"]) ? raw["fields"] : {} };
   } catch {
     return null;
   }
@@ -79,7 +79,7 @@ export function LogsPage() {
     <div className="flex flex-col gap-4">
       <PageTitle
         title="Logs"
-        blurb={query.data?.path}
+        blurb={query.data?.path ?? undefined}
         actions={
           <div className="flex flex-wrap gap-2">
             <FilterSelect label="Min level" value={level} options={LEVELS} onChange={setLevel} />

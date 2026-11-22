@@ -39,14 +39,10 @@ function Sidebar({ route }: { route: Route }) {
         onKeyDown={(e) => {
           if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
           const horizontal = getComputedStyle(e.currentTarget).flexDirection === "row";
-          const next = horizontal ? "ArrowRight" : "ArrowDown";
-          const prev = horizontal ? "ArrowLeft" : "ArrowUp";
-          if (e.key === next) stepSidebar(1);
-          else if (e.key === prev) stepSidebar(-1);
-          else if (e.key === "Home") stepSidebar("first");
-          else if (e.key === "End") stepSidebar("last");
-          else if (e.key === "Enter" || (!horizontal && e.key === "ArrowRight")) enterPage();
-          else return;
+          const intent = sidebarIntent(e.key, horizontal);
+          if (intent === undefined) return;
+          if (intent === "enter") enterPage();
+          else stepSidebar(intent);
           e.preventDefault();
         }}
         onFocus={() => setInside(true)}
@@ -83,6 +79,16 @@ function Sidebar({ route }: { route: Route }) {
       )}
     </>
   );
+}
+
+export function sidebarIntent(key: string, horizontal: boolean): 1 | -1 | "first" | "last" | "enter" | undefined {
+  const next = horizontal ? "ArrowRight" : "ArrowDown";
+  const prev = horizontal ? "ArrowLeft" : "ArrowUp";
+  if (key === next) return 1;
+  if (key === prev) return -1;
+  if (key === "Home") return "first";
+  if (key === "End") return "last";
+  return key === "Enter" || (!horizontal && key === "ArrowRight") ? "enter" : undefined;
 }
 
 function ScopeBar() {

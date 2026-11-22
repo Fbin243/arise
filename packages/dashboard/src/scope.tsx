@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Scope, ScopeName } from "./api-types";
+import type { Scope, ScopeName } from "./api";
 
 interface ScopeApi {
   scope: Scope;

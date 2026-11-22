@@ -6,7 +6,7 @@ import type { JobRow } from "../store/jobs.js";
 import type { RunStart, TriggerRow } from "../store/triggers.js";
 import { triggerIfMatches } from "./match.js";
 import { triggerRateOk } from "./gate.js";
-import { renderString } from "../engine/template.js";
+import { renderString } from "../exec/template.js";
 import { renderBraces, webhookViewOf } from "../webhook.js";
 
 const DEFAULT_MAX_WAIT_FACTOR = 10;

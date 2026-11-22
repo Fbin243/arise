@@ -2,7 +2,7 @@ import type { ActionDefinition } from "@arise/sdk/plugin";
 import { ActionRegistry } from "../actions/registry.js";
 import { parseConfig } from "../config.js";
 import { Dispatcher } from "../dispatcher.js";
-import { type FlowHost, onChildDone, onQuestCancelled, onQuestStop } from "../engine/flow-jobs.js";
+import { type FlowHost, onChildDone, onQuestCancelled, onQuestStop } from "../exec/flow-jobs.js";
 import { JOB_CHILD_DONE, JOB_QUEST_CANCELLED, JOB_QUEST_STOP } from "../jobs/kinds.js";
 import { JobWorker } from "../jobs/worker.js";
 import { makeFakePorts, type FakeRuntime } from "../__tests__/fakes.js";

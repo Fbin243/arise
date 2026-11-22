@@ -11,7 +11,7 @@ import type {
   TranscriptSession,
 } from "@arise/sdk/ports";
 import { FULL_RUNTIME_CAPS } from "@arise/sdk/ports";
-import { ChannelRegistry } from "../engine/channels.js";
+import { ChannelRegistry } from "../exec/channels.js";
 import type { EnginePorts, RepoDir, RepoPort } from "../repo-port.js";
 import { RuntimeRegistry } from "../runtime/registry.js";
 
@@ -101,7 +101,10 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     async release() {
       return { removed: true };
     },
-    vars: (ref) => (ref === null ? {} : { branch: ref, "quest.branch": ref, "repo.branch": ref }),
+    vars: (ref): Record<string, string> => {
+      if (ref === null) return {};
+      return { branch: ref, "quest.branch": ref, "repo.branch": ref };
+    },
     links: [
       {
         id: "fake.autoSave",

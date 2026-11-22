@@ -13,12 +13,12 @@ const rankFacet: Facet = {
   label: "Rank",
   values: ["S", "A", "B", "C", "?"],
   names: { S: "S", A: "A", B: "B", C: "C", "?": "Unrated" },
-  of: (e) => rankOf(asString(e.value.model)) ?? "?",
+  of: (e) => rankOf(asString(e.value["model"])) ?? "?",
 };
 
 const bots: RegistryConfig = {
   ...botsConfig,
-  mark: (e) => <RankBadge model={asString(e.value.model)} />,
+  mark: (e) => <RankBadge model={asString(e.value["model"])} />,
   facet: rankFacet,
   below: (e) => <BotTestPanel entry={e} />,
 };

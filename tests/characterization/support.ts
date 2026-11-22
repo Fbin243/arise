@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type FakeOptions, type QuestRow, makeFakePorts } from "@arise/core";
-import { Engine } from "@arise/server";
+import { QuestService, createEnv } from "@arise/server";
 
 export const WORKER_BOT = "id: worker\nmodel: test/work\naccess: worktree-write\n";
 
@@ -31,8 +31,8 @@ export interface Rig {
   dbPath: string;
   log: string[];
   fake: ReturnType<typeof makeFakePorts>;
-  engine: Engine;
-  rt: ReturnType<Engine["registerRepo"]>;
+  engine: QuestService;
+  rt: ReturnType<QuestService["config"]["registerRepo"]>;
   settle: () => Promise<void>;
   boot: () => Rig;
   summary: () => unknown[];
@@ -95,7 +95,7 @@ function instrumentPorts(fake: ReturnType<typeof makeFakePorts>, log: string[], 
   };
 }
 
-function instrumentEngine(engine: Engine, log: string[]): void {
+function instrumentEngine(engine: QuestService, log: string[]): void {
   const { store, life } = engine;
   const setStep = store.steps.set.bind(store.steps);
   store.steps.set = (questId, stepId, status, detail = null) => {
@@ -116,7 +116,7 @@ function instrumentEngine(engine: Engine, log: string[]): void {
   };
 }
 
-function questIds(engine: Engine): string[] {
+function questIds(engine: QuestService): string[] {
   return engine.store.quests.ids();
 }
 
@@ -151,8 +151,8 @@ export function normalize<T>(value: T, known: string[]): T {
   return walk(value, ids) as T;
 }
 
-function describe(engine: Engine, q: QuestRow): unknown {
-  const v = engine.view(q);
+function describe(engine: QuestService, q: QuestRow): unknown {
+  const v = engine.queries.view(q);
   return {
     pipeline: q.pipeline,
     stage: v.stage,
@@ -171,23 +171,24 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
   const repo = join(dir, "proj");
   const dbPath = o.persistent === true ? join(dir, "arise.db") : ":memory:";
   mkdirSync(repo, { recursive: true });
-  const engine = new Engine({
+  const engine = new QuestService({
     dbPath,
     ports: fake.ports,
-    runtimeRegistry: fake.runtimeRegistry,
+    env: createEnv(process.env),
+    runtimes: () => fake.runtimeRegistry,
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,
     random: () => 0.5,
   });
   instrumentEngine(engine, log);
-  const rt = engine.registerRepo(repo);
+  const rt = engine.config.registerRepo(repo);
   const settle = async () => {
     engine.outbox.drain();
     await engine.worker.tick();
     await rt.dispatcher.idle();
-    await engine.cron.idle();
-    await engine.watches.idle();
+    await engine.automation.cron.idle();
+    await engine.automation.watches.idle();
     await engine.worker.idle();
     await sleep(40);
     await rt.dispatcher.idle();

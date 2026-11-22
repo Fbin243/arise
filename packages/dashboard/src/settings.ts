@@ -130,12 +130,13 @@ function parseShortcuts(pass: Pass): ShortcutOverrides {
       pass.problems.push(`shortcuts.${key}: unknown action`);
       continue;
     }
-    accept(pass, next, effective, key, value);
+    accept(pass, { next, effective }, key, value);
   }
   return next;
 }
 
-function accept(pass: Pass, next: ShortcutOverrides, effective: Bindings, id: ActionId, value: unknown): void {
+function accept(pass: Pass, target: { next: ShortcutOverrides; effective: Bindings }, id: ActionId, value: unknown): void {
+  const { next, effective } = target;
   if (value === null) {
     next[id] = null;
     effective[id] = null;

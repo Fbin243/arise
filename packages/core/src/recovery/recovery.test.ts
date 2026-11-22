@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { timeExceeded } from "../engine/limits.js";
+import { timeExceeded } from "../exec/limits.js";
 import { classifyStepError } from "./classify.js";
 import { backoffMs, parsePause } from "./policy.js";
 import { BUILD, hang, setup } from "./test-support.js";

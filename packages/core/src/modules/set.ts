@@ -129,13 +129,15 @@ export class ModuleSet {
   private readonly providerMap = new Map<string, { ext: LoadedModule; def: WebhookParser }>();
 
   constructor(readonly list: LoadedModule[]) {
-    for (const ext of list) {
-      if (ext.status !== "active" || ext.def === undefined) continue;
-      for (const def of ext.def.actions ?? []) this.actionMap.set(def.id, { ext, def });
-      for (const def of ext.def.watchers ?? []) this.watcherMap.set(def.id, { ext, def });
-      for (const [id, schema] of Object.entries(ext.def.events ?? {})) this.eventMap.set(id, { ext, schema });
-      for (const [id, def] of Object.entries(ext.def.webhooks ?? {})) this.providerMap.set(id, { ext, def });
-    }
+    for (const ext of list) this.index(ext);
+  }
+
+  private index(ext: LoadedModule): void {
+    if (ext.status !== "active" || ext.def === undefined) return;
+    for (const def of ext.def.actions ?? []) this.actionMap.set(def.id, { ext, def });
+    for (const def of ext.def.watchers ?? []) this.watcherMap.set(def.id, { ext, def });
+    for (const [id, schema] of Object.entries(ext.def.events ?? {})) this.eventMap.set(id, { ext, schema });
+    for (const [id, def] of Object.entries(ext.def.webhooks ?? {})) this.providerMap.set(id, { ext, def });
   }
 
   get active(): LoadedModule[] {

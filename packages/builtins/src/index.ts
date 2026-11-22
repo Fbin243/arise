@@ -27,6 +27,8 @@ export function builtinModules(github: ClientFactory = lazyClientFactory()): Bui
   ];
 }
 
+export { type ChatBackend, createChatBackend, createHttpAccounts } from "./telegram/backend.js";
+export { type TelegramClient, setupTelegram } from "./telegram/setup.js";
 export { type WorktreeListItem, formatWorktreeList } from "./telegram/worktree-format.js";
 export { AUTO_BASE } from "./git/base.js";
 export { createGitRepo } from "./git/repo.js";

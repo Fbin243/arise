@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { EntryDetail, PipelineTest } from "../api-types";
+import type { EntryDetail } from "../api";
 import { DagView } from "../components/DagView";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Panel } from "../components/TestPanels";
@@ -19,7 +19,7 @@ export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onRevea
   const { scope } = useScope();
   const query = useQuery({
     queryKey: ["registry", "test", "pipelines", entry.id, scope.repo, entry.path],
-    queryFn: () => api.registryTest<PipelineTest>("pipelines", entry.id, scope.repo),
+    queryFn: () => api.testPipeline(entry.id, scope.repo),
   });
   return (
     <Panel title="Graph">

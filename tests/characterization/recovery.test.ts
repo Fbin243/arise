@@ -20,7 +20,7 @@ describe("characterization: recovery", () => {
       config: FAST,
       agentBehavior: (call) => (call <= 2 ? new Error("agent worker failed: 503 Service Unavailable") : undefined),
     });
-    const id = await rig.engine.quest(rig.rt.id, "retry me", { pipeline: "build" });
+    const id = await rig.engine.commands.start(rig.rt.id, "retry me", { pipeline: "build" });
     await rig.settle();
     rig.rt.dispatcher.tick(Date.now() + 1000);
     await rig.settle();
@@ -32,7 +32,7 @@ describe("characterization: recovery", () => {
 
   it("gives up after the retry budget and asks for a human", async () => {
     const rig = makeRig({ tree, config: FAST, agentBehavior: () => new Error("agent worker failed: ECONNRESET") });
-    const id = await rig.engine.quest(rig.rt.id, "always down", { pipeline: "build" });
+    const id = await rig.engine.commands.start(rig.rt.id, "always down", { pipeline: "build" });
     await rig.settle();
     for (let i = 0; i < 4; i++) {
       rig.rt.dispatcher.tick(Date.now() + 1000);
@@ -49,7 +49,7 @@ describe("characterization: recovery", () => {
       config: QUOTA,
       agentBehavior: () => (broke ? new Error("You exceeded your current quota") : undefined),
     });
-    const id = await rig.engine.quest(rig.rt.id, "needs credits", { pipeline: "build" });
+    const id = await rig.engine.commands.start(rig.rt.id, "needs credits", { pipeline: "build" });
     await rig.settle();
     rig.rt.dispatcher.tick(Date.now() + MINUTE);
     await rig.settle();
@@ -68,7 +68,7 @@ describe("characterization: recovery", () => {
       persistent: true,
       agentBehavior: () => (broke ? new Error("insufficient_quota") : undefined),
     });
-    const id = await rig.engine.quest(rig.rt.id, "needs credits", { pipeline: "build" });
+    const id = await rig.engine.commands.start(rig.rt.id, "needs credits", { pipeline: "build" });
     await rig.settle();
     rig.engine.close();
     const next = rig.boot();
@@ -85,7 +85,7 @@ describe("characterization: recovery", () => {
 
   it("resumes a step interrupted by a restart on the new engine", async () => {
     const rig = makeRig({ tree, persistent: true, agentBehavior: (call) => (call === 1 ? "hang" : undefined) });
-    const id = await rig.engine.quest(rig.rt.id, "interrupted", { pipeline: "build" });
+    const id = await rig.engine.commands.start(rig.rt.id, "interrupted", { pipeline: "build" });
     await sleep(60);
     rig.engine.store.quests.patch(id, { session_id: "sess-1" });
     const next = rig.boot();

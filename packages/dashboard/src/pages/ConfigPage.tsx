@@ -9,7 +9,7 @@ import { getPath, setPath, unsetPath, type Json } from "../json";
 import { groupFields, schemaFields } from "../schema-form";
 import { useScope } from "../scope";
 import { label, meta, primaryButton, surface } from "../ui";
-import type { ConfigView } from "../api-types";
+import type { ConfigView } from "../api";
 import type { FieldSpec } from "../fields";
 
 function Form({ view, fields }: { view: ConfigView; fields: FieldSpec[] }) {

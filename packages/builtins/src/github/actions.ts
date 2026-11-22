@@ -57,7 +57,7 @@ export function openPrAction(clientOf: ClientFactory) {
         body: prBody(q.title, plan, q.id),
       });
       const sha = await repo.headSha();
-      await client.setCheck(repo.path(), sha, ctx.with.check, "success", "review approved");
+      await client.setCheck(repo.path(), { sha, name: ctx.with.check, state: "success", summary: "review approved" });
       const full = `${slug.owner}/${slug.repo}`;
       ctx.use(caps.facts).set("pr.number", pr.number);
       ctx.use(caps.facts).set("pr.url", pr.url);
@@ -83,13 +83,12 @@ async function carryReview(ctx: Ctx<unknown>, client: GithubClient, snap: PrSnap
   if (snap.changesRequested) return false;
   const reviewed = str(ctx.facts.get("pr.reviewedSha")) ?? "unknown";
   if (reviewed === snap.headSha) return false;
-  await client.setCheck(
-    ctx.use(caps.repo).path(),
-    snap.headSha,
-    REVIEW_CONTEXT,
-    "success",
-    `review approved on ${reviewed.slice(0, 7)}, follow-up commits by the quest`,
-  );
+  await client.setCheck(ctx.use(caps.repo).path(), {
+    sha: snap.headSha,
+    name: REVIEW_CONTEXT,
+    state: "success",
+    summary: `review approved on ${reviewed.slice(0, 7)}, follow-up commits by the quest`,
+  });
   ctx.use(caps.events).record("review_carried", `review approval carried from ${reviewed.slice(0, 7)} to ${snap.headSha.slice(0, 7)}`);
   return true;
 }

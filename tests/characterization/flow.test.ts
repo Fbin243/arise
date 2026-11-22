@@ -45,10 +45,10 @@ const tree = { "pipelines/flow.yaml": FLOW, "pipelines/loop.yaml": LOOP, "pipeli
 describe("characterization: step flow", () => {
   it("runs agent, shell, approval and notify through to done", async () => {
     const rig = makeRig({ tree });
-    const id = await rig.engine.quest(rig.rt.id, "add feature", { pipeline: "flow" });
+    const id = await rig.engine.commands.start(rig.rt.id, "add feature", { pipeline: "flow" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot("parked at approval");
-    await rig.engine.approve(id);
+    await rig.engine.commands.decide(id, "approve");
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot("approved");
     expect(rig.engine.store.quests.must(id).completed).toBe(1);
@@ -56,7 +56,7 @@ describe("characterization: step flow", () => {
 
   it("loops back on fail and finishes once the check goes green", async () => {
     const rig = makeRig({ tree, shellResults: [false, true] });
-    const id = await rig.engine.quest(rig.rt.id, "fix it", { pipeline: "loop" });
+    const id = await rig.engine.commands.start(rig.rt.id, "fix it", { pipeline: "loop" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
     expect(rig.engine.store.quests.must(id).completed).toBe(1);
@@ -64,7 +64,7 @@ describe("characterization: step flow", () => {
 
   it("stops looping at maxLoops and parks the quest for a human", async () => {
     const rig = makeRig({ tree, shellResults: [false, false, false, false] });
-    const id = await rig.engine.quest(rig.rt.id, "never green", { pipeline: "loop" });
+    const id = await rig.engine.commands.start(rig.rt.id, "never green", { pipeline: "loop" });
     await rig.settle();
     expect(rig.snapshot()).toMatchSnapshot();
     expect(rig.engine.store.quests.must(id).needs_human).toBe(1);
@@ -72,13 +72,13 @@ describe("characterization: step flow", () => {
 
   it("waits for events, loops through the fix step on flaky and steer events, completes on the matching event", async () => {
     const rig = makeRig({ tree });
-    const id = await rig.engine.quest(rig.rt.id, "ship it", { pipeline: "waiting" });
+    const id = await rig.engine.commands.start(rig.rt.id, "ship it", { pipeline: "waiting" });
     await rig.settle();
     rig.engine.bus.emit("custom.ci", { quest: "other", state: "green" }, { key: "noise" });
     await rig.settle();
     rig.engine.bus.emit("custom.ci", { quest: id, state: "flaky", note: "n1" }, { key: "f1" });
     await rig.settle();
-    await rig.engine.steer(id, "go left");
+    await rig.engine.commands.message(id, "go left");
     await rig.settle();
     rig.engine.bus.emit("custom.ci", { quest: id, state: "green" }, { key: "g1" });
     await rig.settle();
@@ -95,7 +95,7 @@ describe("characterization: step flow", () => {
         ),
       },
     });
-    const id = await rig.engine.quest(rig.rt.id, "ship it", { pipeline: "bare" });
+    const id = await rig.engine.commands.start(rig.rt.id, "ship it", { pipeline: "bare" });
     await rig.settle();
     rig.engine.bus.emit("custom.ci", { quest: id, state: "red" }, { key: "r1" });
     await rig.settle();

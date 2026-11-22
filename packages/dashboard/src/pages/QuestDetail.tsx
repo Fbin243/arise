@@ -51,12 +51,224 @@ function elapsedEnd(data: { stage: string; updatedAt: number; pause?: { reason: 
   return now;
 }
 
-export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+interface Flags {
+  pr: ReturnType<typeof prOf>;
+  planState: string | undefined;
+  blocked: boolean;
+  needsGuidance: boolean;
+  paused: boolean;
+  canPause: boolean;
+  canApprove: boolean;
+}
+
+function flagsOf(data: QuestDetail): Flags {
+  const pr = prOf(data);
+  const planState = data.plan?.state;
+  const awaitingApproval = data.status === "awaiting_approval";
+  const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
+  const paused = data.pause !== null && data.pause !== undefined;
+  return {
+    pr,
+    planState,
+    blocked,
+    needsGuidance: blocked && pr === null,
+    paused,
+    canPause: !paused && !blocked && data.lane !== "cleared" && data.stage !== "done",
+    canApprove: data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval),
+  };
+}
+
+function useQuestActions(id: string, reset: { text: () => void; guidance: () => void; restart: () => void }) {
   const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries();
+  const act = useMutation({ mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
+  const steer = useMutation({
+    mutationFn: (t: string) => api.steer(id, t),
+    onSuccess: () => {
+      reset.text();
+      refresh();
+    },
+  });
+  const restart = useMutation({
+    mutationFn: () => api.restartQuest(id),
+    onSuccess: () => {
+      reset.restart();
+      refresh();
+    },
+  });
+  const pauseQuest = useMutation({ mutationFn: () => api.pause(id), onSuccess: refresh });
+  const resume = useMutation({
+    mutationFn: (t: string) => api.resumeQuest(id, t),
+    onSuccess: () => {
+      reset.guidance();
+      refresh();
+    },
+  });
+  return { act, steer, restart, pauseQuest, resume };
+}
+
+type QuestActions = ReturnType<typeof useQuestActions>;
+
+function ActionBar({
+  data,
+  flags,
+  actions: m,
+  onRestart,
+}: {
+  data: QuestDetail;
+  flags: Flags;
+  actions: QuestActions;
+  onRestart: () => void;
+}) {
+  const { pr, planState, blocked, paused, canPause, canApprove } = flags;
+  return (
+    <div className={actions}>
+      {canApprove && (
+        <button type="button" className={primaryButton} onClick={() => m.act.mutate("approve")}>
+          {planState === "approval" ? "Approve plan" : "Approve"}
+        </button>
+      )}
+      {(blocked || paused) && (
+        <button type="button" className={button} onClick={() => m.act.mutate("retry")}>
+          {paused ? "Resume now" : "Re-arise"}
+        </button>
+      )}
+      {canPause && <PauseButton pending={m.pauseQuest.isPending} onPause={() => m.pauseQuest.mutate()} />}
+      {(blocked || paused) && (
+        <button type="button" className={ghostButton} onClick={onRestart}>
+          Restart from beginning
+        </button>
+      )}
+      <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
+        Reject
+      </button>
+      <button type="button" className={dangerButton} onClick={() => m.act.mutate("stop")}>
+        Stop
+      </button>
+      {pr && (
+        <a href={pr.url} target="_blank" rel="noreferrer">
+          Open PR
+        </a>
+      )}
+      {data.sessionId && <a href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</a>}
+    </div>
+  );
+}
+
+function GuidanceForm({ value, onChange, resume }: { value: string; onChange: (v: string) => void; resume: QuestActions["resume"] }) {
+  return (
+    <form
+      className="my-3.5 flex flex-col gap-2"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        if (value.trim()) resume.mutate(value);
+      }}
+    >
+      <textarea
+        className={`${field} w-full resize-y`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Guidance for the agent"
+        aria-label="Guidance for the agent"
+        rows={3}
+      />
+      <button type="submit" className={primaryButton} disabled={resume.isPending}>
+        Resume
+      </button>
+      {resume.error && <span className={reason}>{resume.error.message}</span>}
+    </form>
+  );
+}
+
+function SteerForm({ value, onChange, steer }: { value: string; onChange: (v: string) => void; steer: QuestActions["steer"] }) {
+  return (
+    <form
+      className="my-3 flex gap-2"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        if (value.trim()) steer.mutate(value);
+      }}
+    >
+      <input
+        className={`${field} flex-1`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Steer the agent"
+        aria-label="Steer the agent"
+      />
+      <button type="submit" className={primaryButton}>
+        Send
+      </button>
+    </form>
+  );
+}
+
+function Loading() {
+  return (
+    <aside className={panelFull} aria-label="Quest" data-scroll-panel>
+      <div className={panelBody}>
+        <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
+      </div>
+    </aside>
+  );
+}
+
+function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] }) {
+  const now = useNow();
   const [text, setText] = useState("");
   const [guidance, setGuidance] = useState("");
   const [confirmRestart, setConfirmRestart] = useState(false);
-  const now = useNow();
+  const m = useQuestActions(data.id, { text: () => setText(""), guidance: () => setGuidance(""), restart: () => setConfirmRestart(false) });
+  const flags = flagsOf(data);
+  return (
+    <>
+      <QuestProgress data={data} now={now} />
+      <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
+        <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
+        <span>${data.costUsd.toFixed(2)}</span>
+        <span className="select-all wrap-anywhere">quest {data.id}</span>
+        {sessions.map((sid) => (
+          <span key={sid} className="select-all wrap-anywhere">
+            session {sid}
+          </span>
+        ))}
+        {data.startedAt !== null && <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>}
+      </p>
+      {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
+      <ActionBar data={data} flags={flags} actions={m} onRestart={() => setConfirmRestart(true)} />
+      {flags.needsGuidance && <GuidanceForm value={guidance} onChange={setGuidance} resume={m.resume} />}
+      <Collapsible title="Details">
+        <DetailLinks facts={data.facts} />
+        <div className="border border-line bg-bg px-4 py-3">
+          <Markdown text={data.prompt} />
+        </div>
+      </Collapsible>
+      <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
+      <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
+      <SteerForm value={text} onChange={setText} steer={m.steer} />
+      <PlanPanel data={data} />
+      <Costs data={data} />
+      <FactsPanel questId={data.id} facts={data.facts} />
+      <Collapsible title="Events">
+        <EventsTable events={data.events} />
+      </Collapsible>
+      {confirmRestart && (
+        <ConfirmDialog
+          title="Restart from the beginning?"
+          confirmLabel="Restart"
+          danger
+          disabled={m.restart.isPending}
+          onConfirm={() => m.restart.mutate()}
+          onCancel={() => setConfirmRestart(false)}
+        >
+          <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   useLockPageScroll();
   const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
   const transcript = useQuery({
@@ -65,52 +277,8 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   });
-  const act = useMutation({
-    mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-  const steer = useMutation({
-    mutationFn: (t: string) => api.steer(id, t),
-    onSuccess: () => {
-      setText("");
-      void qc.invalidateQueries();
-    },
-  });
-  const restart = useMutation({
-    mutationFn: () => api.restartQuest(id),
-    onSuccess: () => {
-      setConfirmRestart(false);
-      void qc.invalidateQueries();
-    },
-  });
-  const pauseQuest = useMutation({
-    mutationFn: () => api.pause(id),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-  const resume = useMutation({
-    mutationFn: (t: string) => api.resumeQuest(id, t),
-    onSuccess: () => {
-      setGuidance("");
-      void qc.invalidateQueries();
-    },
-  });
-  if (!data)
-    return (
-      <aside className={panelFull} aria-label="Quest" data-scroll-panel>
-        <div className={panelBody}>
-          <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
-        </div>
-      </aside>
-    );
-  const sessionIds = [...new Set([...data.sessions, ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
-  const pr = prOf(data);
-  const planState = data.plan?.state;
-  const awaitingApproval = data.status === "awaiting_approval";
-  const blocked = data.lane === "needs_you" && planState !== "asking" && planState !== "approval" && !awaitingApproval;
-  const needsGuidance = blocked && pr === null;
-  const paused = data.pause !== null && data.pause !== undefined;
-  const canPause = !paused && !blocked && data.lane !== "cleared" && data.stage !== "done";
-  const canApprove = data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval);
+  if (!data) return <Loading />;
+  const sessions = [...new Set([...data.sessions, ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
   return (
     <aside className={panelFull} aria-label="Quest" data-scroll-panel>
       <div className={panelBody}>
@@ -123,115 +291,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
           <CloseButton label="Close quest" onClick={onClose} />
         </header>
-        <QuestProgress data={data} now={now} />
-        <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
-          <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
-          <span>${data.costUsd.toFixed(2)}</span>
-          <span className="select-all wrap-anywhere">quest {data.id}</span>
-          {sessionIds.map((sid) => (
-            <span key={sid} className="select-all wrap-anywhere">
-              session {sid}
-            </span>
-          ))}
-          {data.startedAt !== null && <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>}
-        </p>
-        {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
-        <div className={actions}>
-          {canApprove && (
-            <button type="button" className={primaryButton} onClick={() => act.mutate("approve")}>
-              {planState === "approval" ? "Approve plan" : "Approve"}
-            </button>
-          )}
-          {(blocked || paused) && (
-            <button type="button" className={button} onClick={() => act.mutate("retry")}>
-              {paused ? "Resume now" : "Re-arise"}
-            </button>
-          )}
-          {canPause && <PauseButton pending={pauseQuest.isPending} onPause={() => pauseQuest.mutate()} />}
-          {(blocked || paused) && (
-            <button type="button" className={ghostButton} onClick={() => setConfirmRestart(true)}>
-              Restart from beginning
-            </button>
-          )}
-          <button type="button" className={ghostButton} onClick={() => act.mutate("reject")}>
-            Reject
-          </button>
-          <button type="button" className={dangerButton} onClick={() => act.mutate("stop")}>
-            Stop
-          </button>
-          {pr && (
-            <a href={pr.url} target="_blank" rel="noreferrer">
-              Open PR
-            </a>
-          )}
-          {data.sessionId && <a href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</a>}
-        </div>
-        {needsGuidance && (
-          <form
-            className="my-3.5 flex flex-col gap-2"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              if (guidance.trim()) resume.mutate(guidance);
-            }}
-          >
-            <textarea
-              className={`${field} w-full resize-y`}
-              value={guidance}
-              onChange={(e) => setGuidance(e.target.value)}
-              placeholder="Guidance for the agent"
-              aria-label="Guidance for the agent"
-              rows={3}
-            />
-            <button type="submit" className={primaryButton} disabled={resume.isPending}>
-              Resume
-            </button>
-            {resume.error && <span className={reason}>{resume.error.message}</span>}
-          </form>
-        )}
-        <Collapsible title="Details">
-          <DetailLinks facts={data.facts} />
-          <div className="border border-line bg-bg px-4 py-3">
-            <Markdown text={data.prompt} />
-          </div>
-        </Collapsible>
-        <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
-        <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
-        <form
-          className="my-3 flex gap-2"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            if (text.trim()) steer.mutate(text);
-          }}
-        >
-          <input
-            className={`${field} flex-1`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Steer the agent"
-            aria-label="Steer the agent"
-          />
-          <button type="submit" className={primaryButton}>
-            Send
-          </button>
-        </form>
-        <PlanPanel data={data} />
-        <Costs data={data} />
-        <FactsPanel questId={data.id} facts={data.facts} />
-        <Collapsible title="Events">
-          <EventsTable events={data.events} />
-        </Collapsible>
-        {confirmRestart && (
-          <ConfirmDialog
-            title="Restart from the beginning?"
-            confirmLabel="Restart"
-            danger
-            disabled={restart.isPending}
-            onConfirm={() => restart.mutate()}
-            onCancel={() => setConfirmRestart(false)}
-          >
-            <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
-          </ConfirmDialog>
-        )}
+        <DetailBody data={data} sessions={sessions} />
       </div>
     </aside>
   );

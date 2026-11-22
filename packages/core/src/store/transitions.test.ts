@@ -21,6 +21,18 @@ describe("TransitionsRepo", () => {
     expect(rows[0]?.id).toBeLessThan(rows[1]?.id ?? 0);
   });
 
+  it("reads the log from a watermark and reports the latest id", () => {
+    const { store, questId } = rig();
+    expect(store.transitions.latest()).toBe(0);
+    store.transitions.add({ questId, stepId: "a", from: "pending", to: "ready", event: "ready", at: 1 });
+    store.transitions.add({ questId, stepId: "a", from: "ready", to: "running", event: "start", at: 2 });
+    const first = store.transitions.since(0);
+    expect(first.map((r) => r.to)).toEqual(["ready", "running"]);
+    expect(store.transitions.since(first[0]?.id ?? 0).map((r) => r.to)).toEqual(["running"]);
+    expect(store.transitions.since(0, 1)).toHaveLength(1);
+    expect(store.transitions.latest()).toBe(first[1]?.id ?? -1);
+  });
+
   it("keeps quests apart", () => {
     const { store, questId } = rig();
     store.transitions.add({ questId, stepId: "a", from: "pending", to: "ready", event: "ready", at: 1 });

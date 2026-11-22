@@ -37,7 +37,7 @@ function go(rig: ReturnType<typeof makeRig>, topic: string): void {
 describe("flow control end to end (no agent)", () => {
   it("fans out bounded calls, survives a restart, skips a false when and gathers the child outputs", async () => {
     const rig = makeRig({ tree, persistent: true });
-    const id = await rig.engine.quest(rig.rt.id, "research", { pipeline: "fan" });
+    const id = await rig.engine.commands.start(rig.rt.id, "research", { pipeline: "fan" });
     await rig.settle();
     const kids = (r: typeof rig) => r.engine.store.links.callChildrenOf(id);
     expect(kids(rig)).toHaveLength(2);
@@ -69,11 +69,11 @@ describe("flow control end to end (no agent)", () => {
 
   it("stops every child and runs the compensation step when the parent is stopped", async () => {
     const rig = makeRig({ tree });
-    const id = await rig.engine.quest(rig.rt.id, "research", { pipeline: "fan" });
+    const id = await rig.engine.commands.start(rig.rt.id, "research", { pipeline: "fan" });
     await rig.settle();
     const kids = rig.engine.store.links.callChildrenOf(id);
     expect(kids).toHaveLength(2);
-    await rig.engine.stop(id, "stopped by test");
+    await rig.engine.commands.stop(id, "stopped by test");
     for (let n = 0; n < 3; n++) await rig.settle();
     const store = rig.engine.store;
     expect(kids.map((kid) => store.quests.must(kid).terminated)).toEqual([1, 1]);

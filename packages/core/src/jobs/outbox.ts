@@ -1,6 +1,6 @@
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { EventBus } from "../bus.js";
-import { matches } from "../engine/template.js";
+import { matches } from "../exec/template.js";
 import type { Store } from "../store/index.js";
 import type { StoredEvent } from "../store/events.js";
 import type { SubscriptionRow } from "../store/subscriptions.js";

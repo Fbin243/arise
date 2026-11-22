@@ -22,6 +22,7 @@ import { join } from "node:path";
 export interface OpenCodeRuntimeOptions {
   onActivity?: (line: ActivityLine) => void;
   host?: Host;
+  env?: (name: string) => string | undefined;
 }
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
@@ -121,33 +122,49 @@ async function waitPatiently(host: Host, sessionID: string): Promise<void> {
   }
 }
 
-export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): Promise<OpenCodeRuntime> {
-  const host = opts.host ?? (await connectService());
-  const lastCost = new Map<string, number>();
-  const lastTokens = new Map<string, number>();
-  const owners = new Map<string, Owner>();
-  const touched = new Map<string, number>();
-  const sessions = new Map<string, string>();
-  const buffers = new Map<string, { push(item: AgentEvent): void }>();
-  const transcripts = createOpenCodeTranscript(host);
-  const attachMcps = createMcpAttacher(host);
-  watchActivity(host, {
-    owners,
-    buffers,
-    touched,
-    activityState: createActivityState(),
-    agentState: createActivityState(),
-    emit: opts.onActivity,
-  });
+function textOf(content: { type: string; text?: string | undefined }[] | undefined): string {
+  return (content ?? [])
+    .filter((c) => c.type === "text")
+    .map((c) => c.text ?? "")
+    .join("\n");
+}
 
-  async function sessionFor(a: AgentRunArgs): Promise<string> {
+class OpenCodeSessions implements OpenCodeRuntime {
+  readonly id = "opencode";
+  readonly capabilities = FULL_RUNTIME_CAPS;
+  private readonly lastCost = new Map<string, number>();
+  private readonly lastTokens = new Map<string, number>();
+  private readonly owners = new Map<string, Owner>();
+  private readonly touched = new Map<string, number>();
+  private readonly sessions = new Map<string, string>();
+  private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
+  private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
+  private readonly attachMcps: ReturnType<typeof createMcpAttacher>;
+
+  constructor(
+    private readonly host: Host,
+    opts: OpenCodeRuntimeOptions,
+  ) {
+    this.transcripts = createOpenCodeTranscript(host);
+    this.attachMcps = createMcpAttacher(host, opts.env ?? (() => undefined));
+    watchActivity(host, {
+      owners: this.owners,
+      buffers: this.buffers,
+      touched: this.touched,
+      activityState: createActivityState(),
+      agentState: createActivityState(),
+      emit: opts.onActivity,
+    });
+  }
+
+  private async sessionFor(a: AgentRunArgs): Promise<string> {
     const model = splitModel(a.model);
-    await attachMcps(a.directory, a.binding.mcps);
+    await this.attachMcps(a.directory, a.binding.mcps);
     if (a.sessionId !== undefined) {
-      await host.sessions.switchModel({ sessionID: a.sessionId, model });
+      await this.host.sessions.switchModel({ sessionID: a.sessionId, model });
       return a.sessionId;
     }
-    const created = await host.sessions.create({
+    const created = await this.host.sessions.create({
       title: `${a.agent}:${a.questId.slice(0, 8)}`,
       model,
       location: { directory: a.directory },
@@ -163,20 +180,16 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): 
     return created.id;
   }
 
-  async function resultOf(a: AgentRunArgs, sessionID: string): Promise<AgentRunResult> {
-    const info = await host.sessions.get({ sessionID });
+  private async resultOf(a: AgentRunArgs, sessionID: string): Promise<AgentRunResult> {
+    const info = await this.host.sessions.get({ sessionID });
     const totalTokens = info.tokens.input + info.tokens.output + info.tokens.reasoning;
-    const costDelta = info.cost - (lastCost.get(sessionID) ?? 0);
-    const tokenDelta = totalTokens - (lastTokens.get(sessionID) ?? 0);
-    lastCost.set(sessionID, info.cost);
-    lastTokens.set(sessionID, totalTokens);
-    const messages = contextMessages(await host.sessions.context({ sessionID }));
+    const costDelta = info.cost - (this.lastCost.get(sessionID) ?? 0);
+    const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
+    this.lastCost.set(sessionID, info.cost);
+    this.lastTokens.set(sessionID, totalTokens);
+    const messages = contextMessages(await this.host.sessions.context({ sessionID }));
     const assistants = messages.filter((m) => m.type === "assistant");
-    const last = assistants[assistants.length - 1];
-    const text = (last?.content ?? [])
-      .filter((c) => c.type === "text")
-      .map((c) => c.text ?? "")
-      .join("\n");
+    const text = textOf(assistants[assistants.length - 1]?.content);
     if (info.outcome === "failed") {
       const failure = [...messages].reverse().find((m) => m.error !== undefined)?.error;
       throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
@@ -191,83 +204,83 @@ export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): 
     };
   }
 
-  async function run(req: AgentStartRequest, stream: { emit(item: AgentEvent): void }): Promise<void> {
+  private async run(req: AgentStartRequest, stream: { emit(item: AgentEvent): void }): Promise<void> {
     const a = argsOf(req);
-    const sessionID = await sessionFor(a);
-    sessions.set(req.runId, sessionID);
-    owners.set(sessionID, { questId: a.questId, agent: a.agent });
-    touched.set(sessionID, Date.now());
+    const sessionID = await this.sessionFor(a);
+    this.sessions.set(req.runId, sessionID);
+    this.owners.set(sessionID, { questId: a.questId, agent: a.agent });
+    this.touched.set(sessionID, Date.now());
     let sawText = false;
-    const live = {
+    this.buffers.set(sessionID, {
       push(item: AgentEvent) {
         if (item.type === "text") sawText = true;
         stream.emit(item);
       },
-    };
-    buffers.set(sessionID, live);
+    });
     a.onSession?.(sessionID);
     const system = renderSystem(a.binding);
-    await host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
-    await waitPatiently(host, sessionID);
-    const result = await resultOf(a, sessionID);
-    buffers.delete(sessionID);
+    await this.host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
+    await waitPatiently(this.host, sessionID);
+    const result = await this.resultOf(a, sessionID);
+    this.buffers.delete(sessionID);
     if (!sawText && result.text !== "") stream.emit({ type: "text", text: result.text });
     stream.emit({ type: "cost", usd: result.costUsd, tokens: result.tokens });
     if (result.needsInput === true) stream.emit({ type: "needs_input", question: result.text });
     stream.emit({ type: "done", runId: result.sessionId });
   }
 
-  async function complete(modelRef: string, prompt: string): Promise<string> {
+  complete = async (modelRef: string, prompt: string): Promise<string> => {
     const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
     const sessionID: string = (
-      await host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })
+      await this.host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })
     ).id;
-    await host.sessions.prompt({ sessionID, text: prompt });
-    await host.sessions.wait({ sessionID });
-    const messages = contextMessages(await host.sessions.context({ sessionID }));
+    await this.host.sessions.prompt({ sessionID, text: prompt });
+    await this.host.sessions.wait({ sessionID });
+    const messages = contextMessages(await this.host.sessions.context({ sessionID }));
     const last = messages.filter((m) => m.type === "assistant").pop();
     await rm(dir, { recursive: true, force: true });
-    return (last?.content ?? [])
-      .filter((c) => c.type === "text")
-      .map((c) => c.text ?? "")
-      .join("\n");
+    return textOf(last?.content);
+  };
+
+  start(req: AgentStartRequest) {
+    const stream = createEventStream<AgentEvent>();
+    void this.run(req, stream).then(
+      () => {
+        stream.close();
+      },
+      (error: unknown) => {
+        stream.emit({ type: "error", message: errorText(error) });
+        stream.emit({ type: "done", runId: req.runId });
+        stream.close();
+      },
+    );
+    return stream;
   }
 
-  return {
-    id: "opencode",
-    capabilities: FULL_RUNTIME_CAPS,
-    complete,
-    start(req) {
-      const stream = createEventStream<AgentEvent>();
-      void run(req, stream).then(
-        () => {
-          stream.close();
-        },
-        (error: unknown) => {
-          stream.emit({ type: "error", message: errorText(error) });
-          stream.emit({ type: "done", runId: req.runId });
-          stream.close();
-        },
-      );
-      return stream;
-    },
-    transcript: (questId, known) => transcripts.transcript(questId, known),
-    async send(sessionId, text) {
-      await host.sessions.prompt({ sessionID: sessionId, text });
-    },
-    activityAt: (sessionId) => touched.get(sessionId),
-    async ping() {
-      const limit = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("opencode did not answer within 5s")), PING_TIMEOUT_MS).unref(),
-      );
-      await Promise.race([host.sessions.list({ limit: 1 }), limit]);
-    },
-    async abort(sessionId) {
-      const id = sessions.get(sessionId) ?? sessionId;
-      await host.sessions.interrupt({ sessionID: id });
-    },
-    async close() {
-      await host.close();
-    },
-  };
+  transcript = (questId: string, known: string[]) => this.transcripts.transcript(questId, known);
+
+  async send(sessionId: string, text: string): Promise<void> {
+    await this.host.sessions.prompt({ sessionID: sessionId, text });
+  }
+
+  activityAt = (sessionId: string): number | undefined => this.touched.get(sessionId);
+
+  async ping(): Promise<void> {
+    const limit = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("opencode did not answer within 5s")), PING_TIMEOUT_MS).unref(),
+    );
+    await Promise.race([this.host.sessions.list({ limit: 1 }), limit]);
+  }
+
+  async abort(sessionId: string): Promise<void> {
+    await this.host.sessions.interrupt({ sessionID: this.sessions.get(sessionId) ?? sessionId });
+  }
+
+  async close(): Promise<void> {
+    await this.host.close();
+  }
+}
+
+export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): Promise<OpenCodeRuntime> {
+  return new OpenCodeSessions(opts.host ?? (await connectService()), opts);
 }

@@ -1,14 +1,6 @@
 export {
-  AriseClient,
-  LANE_LABEL,
-  formatCron,
-  formatCronRun,
-  formatDoctor,
-  formatIntegration,
-  formatQuestLine,
-  formatStep,
-  formatWorktree,
-  type ClientOptions,
+  AriseApi,
+  type ApiOptions,
   type CronRunView,
   type CronView,
   type DoctorReport,
@@ -27,6 +19,16 @@ export {
   type WatcherDefView,
   type WorktreeSwitchResult,
   type WorktreeView,
-} from "./client.js";
+} from "./api.js";
+export {
+  LANE_LABEL,
+  formatCron,
+  formatCronRun,
+  formatDoctor,
+  formatIntegration,
+  formatQuestLine,
+  formatStep,
+  formatWorktree,
+} from "./format.js";
 export { cliVersion, parseVersion } from "./version.js";
 export { formatWatch, formatWatchRun, formatWatcherDef } from "./watch-format.js";

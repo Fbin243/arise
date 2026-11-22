@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { RegistryKind } from "../api-types";
+import type { RegistryKind } from "../api";
 import { stepIndex } from "../dropdown";
 import { itemEntries, staticEntries, visibleEntries, type PaletteEntry, type PaletteItem } from "../palette";
 import { useScope } from "../scope";

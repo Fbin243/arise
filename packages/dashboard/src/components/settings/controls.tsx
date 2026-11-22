@@ -77,7 +77,7 @@ export function Stepper({
     const parsed = parseEntry(text);
     if (parsed !== null) onChange(clampTo(parsed, min, max));
   };
-  const move = (direction: 1 | -1) => onChange(stepBy(value, direction, min, max, step));
+  const move = (direction: 1 | -1) => onChange(stepBy(value, direction, { min, max, step }));
   return (
     <div className="flex flex-wrap items-center gap-2">
       <fieldset className="m-0 inline-flex min-w-0 items-stretch border-0 p-0">

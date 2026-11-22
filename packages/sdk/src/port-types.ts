@@ -154,3 +154,16 @@ export interface Ports {
   runtime: RuntimePort;
   shell: ShellPort;
 }
+
+export interface SecretsPort {
+  get(name: string): string | undefined;
+}
+
+export interface ChangeNotice {
+  seq: number;
+  entity: string;
+  entity_id: string;
+  op: string;
+  ts: number;
+  questId: string | null;
+}

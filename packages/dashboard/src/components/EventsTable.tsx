@@ -43,7 +43,7 @@ const columns = [
     size: 208,
     cell: (c) => (
       <span className="flex items-start gap-2">
-        <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rotate-45 ${DOT[toneOf(c.getValue())] ?? DOT.plain}`} />
+        <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rotate-45 ${DOT[toneOf(c.getValue())] ?? DOT["plain"]}`} />
         <span className="min-w-0 font-mono text-md font-medium wrap-anywhere">{c.getValue()}</span>
       </span>
     ),

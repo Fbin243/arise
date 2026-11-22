@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import type { QuestStep } from "../api-types";
+import type { QuestStep } from "../api";
 import type { DagNode } from "../dag";
 import { formatDuration } from "../lanes";
 import { questGraph, STEP_TONE, type StepTone, stepSummary } from "../progress";

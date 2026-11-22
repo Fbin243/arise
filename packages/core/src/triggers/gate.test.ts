@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { leave } from "../engine/holds.js";
+import { leave } from "../exec/holds.js";
 import { Store } from "../store/index.js";
 import { parseRateLimit, triggerAcquire, triggerRateOk } from "./gate.js";
 

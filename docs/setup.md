@@ -134,7 +134,7 @@ Override per quest with `arise quest --grill "..."` or `--direct "..."` (this se
 
 ## Secrets
 
-`GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing.
+`GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing and stored in `~/.arise/state/webhook-secret` (mode 600); the daemon never writes `~/.arise/.env` and never changes its own process environment. Environment variables are read once at start by `boot/env.ts`; `~/.arise/.env` values fill what the environment does not set.
 
 ## Webhooks
 
@@ -154,7 +154,7 @@ GitHub, code planning and Telegram are built into arise. They are not extension 
 
 To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 
-Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat.
+Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat. It is a Channel plus an HTTP client of the daemon (`hc<AppType>()` and the `/api/events` stream): it has no direct access to the store. By default the daemon starts it against its own loopback API; to run it as a separate process set `integrations.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts` (`ARISE_API_URL` or `ARISE_PORT` selects the daemon). `ARISE_LOCALE` (or `notify.locale`, default `en`) selects the language.
 
 ## MCP server
 
@@ -187,7 +187,7 @@ Step timeouts, automatic retries, quota pauses, resume after a daemon restart, w
 
 Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists them all.
 
-- `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/main.ts` to restart automatically on source changes.
+- `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/boot/main.ts` to restart automatically on source changes.
 - `arise-script:<file>`: a script run by a watcher, cron job, webhook, notifier or pipeline step.
 - `arise-tool:<command>`: a tool run from the registry.
 - `arise-mcp:<command>`: an MCP connection test.

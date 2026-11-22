@@ -2,13 +2,13 @@ import { type StepInput, type StepSignal, outcome } from "@arise/sdk/plugin";
 import { ActionRegistry } from "./actions/registry.js";
 import { EventBus } from "./bus.js";
 import type { AriseConfig } from "./config.js";
-import type { EngineDeps, WatchBind } from "./engine/deps.js";
-import { dependentsOf } from "./engine/graph.js";
-import { bail, block } from "./engine/human.js";
-import { runAction, signalAction } from "./engine/run-action.js";
-import { type Inputs, settle } from "./engine/settle.js";
-import type { QuestExecutorDeps } from "./engine/executor-deps.js";
-import { type SignalOutcome, applySignal } from "./engine/signal-flow.js";
+import type { EngineDeps, WatchBind } from "./exec/deps.js";
+import { dependentsOf } from "./exec/graph.js";
+import { bail, block } from "./exec/human.js";
+import { runAction, signalAction } from "./exec/run-action.js";
+import { type Inputs, settle } from "./exec/settle.js";
+import type { QuestExecutorDeps } from "./exec/executor-deps.js";
+import { type SignalOutcome, applySignal } from "./exec/signal-flow.js";
 import {
   assumeAncestors,
   beginSteps,
@@ -22,18 +22,18 @@ import {
   waitingSteps,
   wokenSteps,
   restoreInputs,
-} from "./engine/step-batch.js";
-import { StepRuns } from "./engine/step-runs.js";
-import { startWaitWatch } from "./engine/wait-binding.js";
+} from "./exec/step-batch.js";
+import { StepRuns } from "./exec/step-runs.js";
+import { startWaitWatch } from "./exec/wait-binding.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
 import { allSettled } from "./fsm/quest.js";
 import type { StepResult } from "./fsm/types.js";
 import { type ContinueOpts, type ContinuePlan, planContinue } from "./recovery/continue.js";
 import { GuardSet, guardedRun } from "./recovery/guard.js";
 import { toStepError } from "./recovery/classify.js";
-import { ChannelRegistry } from "./engine/channels.js";
-import { hasCompensation, runCompensation } from "./engine/compensate.js";
-import { disposeWorkdir, startWorkdir } from "./engine/workspace-setup.js";
+import { ChannelRegistry } from "./exec/channels.js";
+import { hasCompensation, runCompensation } from "./exec/compensate.js";
+import { disposeWorkdir, startWorkdir } from "./exec/workspace-setup.js";
 import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas/pipeline.js";
 import { loadRegistries } from "./registry/validate.js";
@@ -59,7 +59,7 @@ export class QuestExecutor {
       runs: new StepRuns(),
       bus: bus ?? new EventBus(deps.store),
       watches: watches ?? NO_WATCHES,
-      env: env ?? ((name) => process.env[name]),
+      env: env ?? (() => undefined),
       home: home ?? null,
       random: random ?? Math.random,
       channelSet: channelSet ?? new ChannelRegistry(),
@@ -243,38 +243,44 @@ export class QuestExecutor {
   }
 
   private async loop(questId: string, def: PipelineDef, plan: ContinuePlan): Promise<void> {
-    const { machine } = this.d.life;
-    const { inputs, force, resumed } = plan;
-    restoreInputs(this.d, questId, def, inputs);
+    restoreInputs(this.d, questId, def, plan.inputs);
     this.d.store.stepState.setMark(questId, "@quest", "wait_ready", null);
-    for (let first = true; ; first = false) {
-      if (isStopped(this.d, questId)) return;
-      if (!first && (await bail(this.d, questId))) return;
-      const batch = readySteps(this.d, questId, def);
-      const lead = batch[0];
-      if (!lead) {
-        await this.finishIfDone(questId, def);
-        return;
-      }
-      const skipped = skippedByWhen(this.d, { questId, def }, batch, plan);
-      if (skipped.length > 0) {
-        for (const step of skipped) machine.step(questId, step.id, { type: "skip", reason: "when is false" });
-        continue;
-      }
-      this.d.life.setStage(questId, lead.stage ?? lead.id);
-      beginSteps(this.d, questId, batch);
-      const outs = await Promise.all(
-        batch.map((step) => {
-          const input = inputs.get(step.id);
-          this.d.store.stepState.setMark(questId, step.id, "next_input", null);
-          inputs.delete(step.id);
-          force.delete(step.id);
-          const entering = !resumed.delete(step.id);
-          return this.exec(questId, def, { step, input, entering });
-        }),
-      );
-      if (!(await settleBatch(this.d, { questId, def }, { batch, outs }, inputs))) return;
+    let first = true;
+    while (await this.round(questId, def, plan, first)) first = false;
+  }
+
+  private async round(questId: string, def: PipelineDef, plan: ContinuePlan, first: boolean): Promise<boolean> {
+    if (isStopped(this.d, questId)) return false;
+    if (!first && (await bail(this.d, questId))) return false;
+    const batch = readySteps(this.d, questId, def);
+    const lead = batch[0];
+    if (!lead) {
+      await this.finishIfDone(questId, def);
+      return false;
     }
+    const skipped = skippedByWhen(this.d, { questId, def }, batch, plan);
+    if (skipped.length > 0) {
+      for (const step of skipped) this.d.life.machine.step(questId, step.id, { type: "skip", reason: "when is false" });
+      return true;
+    }
+    this.d.life.setStage(questId, lead.stage ?? lead.id);
+    return await this.runBatch(questId, def, plan, batch);
+  }
+
+  private async runBatch(questId: string, def: PipelineDef, plan: ContinuePlan, batch: Step[]): Promise<boolean> {
+    const { inputs, force, resumed } = plan;
+    beginSteps(this.d, questId, batch);
+    const outs = await Promise.all(
+      batch.map((step) => {
+        const input = inputs.get(step.id);
+        this.d.store.stepState.setMark(questId, step.id, "next_input", null);
+        inputs.delete(step.id);
+        force.delete(step.id);
+        const entering = !resumed.delete(step.id);
+        return this.exec(questId, def, { step, input, entering });
+      }),
+    );
+    return await settleBatch(this.d, { questId, def }, { batch, outs }, inputs);
   }
 
   private async finishIfDone(questId: string, def: PipelineDef): Promise<void> {

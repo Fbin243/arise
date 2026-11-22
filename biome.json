@@ -86,15 +86,15 @@
         "packages/core/src/store/triggers.ts",
         "packages/core/src/store/triggers.test.ts",
         "packages/core/src/jobs/outbox.test.ts",
-        "packages/server/src/cron-jobs.ts",
-        "packages/server/src/routes-automation.ts",
-        "packages/server/src/engine-jobs.test.ts",
-        "packages/server/src/watch-defs.ts",
+        "packages/server/src/app/cron-jobs.ts",
+        "packages/server/src/http/routes-automation.ts",
+        "packages/server/src/app/jobs.test.ts",
+        "packages/server/src/app/watch-defs.ts",
         "packages/core/src/triggers/gate.test.ts",
-        "packages/server/src/trigger-run.ts",
-        "packages/server/src/trigger-run.test.ts",
-        "packages/server/src/webhook-process.ts",
-        "packages/server/src/then-run.ts"
+        "packages/server/src/app/trigger-run.ts",
+        "packages/server/src/app/trigger-run.test.ts",
+        "packages/server/src/app/webhook-process.ts",
+        "packages/server/src/app/then-run.ts"
       ],
       "linter": { "rules": { "suspicious": { "noThenProperty": "off" } } }
     }

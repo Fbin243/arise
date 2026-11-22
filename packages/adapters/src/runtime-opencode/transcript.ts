@@ -86,46 +86,46 @@ function isString(value: unknown): boolean {
 
 function isTime(value: unknown): boolean {
   const r = asRecord(value);
-  return r !== null && typeof r.created === "number";
+  return r !== null && typeof r["created"] === "number";
 }
 
 function isMessageError(value: unknown): boolean {
   const r = asRecord(value);
-  return r !== null && typeof r.message === "string";
+  return r !== null && typeof r["message"] === "string";
 }
 
 function isContent(value: unknown): value is RawContent {
   const r = asRecord(value);
-  return r !== null && typeof r.type === "string" && optional(r.text, isString);
+  return r !== null && typeof r["type"] === "string" && optional(r["text"], isString);
 }
 
 function isToolState(value: unknown): boolean {
   const r = asRecord(value);
-  if (r === null || typeof r.status !== "string") return false;
-  const content = r.content;
-  return optional(r.error, isMessageError) && optional(content, Array.isArray) && (!Array.isArray(content) || content.every(isContent));
+  if (r === null || typeof r["status"] !== "string") return false;
+  const content = r["content"];
+  return optional(r["error"], isMessageError) && optional(content, Array.isArray) && (!Array.isArray(content) || content.every(isContent));
 }
 
 function isRawPart(value: unknown): value is RawPart {
   const r = asRecord(value);
   return (
     r !== null &&
-    typeof r.type === "string" &&
-    optional(r.text, isString) &&
-    optional(r.name, isString) &&
-    optional(r.time, isTime) &&
-    optional(r.state, isToolState)
+    typeof r["type"] === "string" &&
+    optional(r["text"], isString) &&
+    optional(r["name"], isString) &&
+    optional(r["time"], isTime) &&
+    optional(r["state"], isToolState)
   );
 }
 
 export function isRawMessage(value: unknown): value is RawMessage {
   const r = asRecord(value);
-  if (r === null || typeof r.type !== "string") return false;
-  const content = r.content;
+  if (r === null || typeof r["type"] !== "string") return false;
+  const content = r["content"];
   return (
-    optional(r.text, isString) &&
-    optional(r.time, isTime) &&
-    optional(r.error, isMessageError) &&
+    optional(r["text"], isString) &&
+    optional(r["time"], isTime) &&
+    optional(r["error"], isMessageError) &&
     optional(content, Array.isArray) &&
     (!Array.isArray(content) || content.every(isRawPart))
   );

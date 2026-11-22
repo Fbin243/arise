@@ -1,5 +1,5 @@
 import { caps, defineAction, outcome } from "@arise/sdk/plugin";
-import { kernel } from "../engine/kernel-cap.js";
+import { kernel } from "../exec/kernel-cap.js";
 import { ConfigError, PolicyError } from "../fsm/errors.js";
 import { AgentOptionsSchema, AgentOutputsSchema } from "../registry/action-options.js";
 import { jsonSchema } from "./json-schema.js";

@@ -48,7 +48,8 @@ packages/sdk          @arise/sdk: internal contract: ports (incl. ScriptPort), h
 packages/core         DAG engine, quests, store + migrations, event bus, cron service, script protocol, webhook helpers, registries, built-in validation
 packages/adapters     opencode runtime, scratch directories, log channel, shell runner, script runner (Bun.spawn)
 packages/builtins     github, code and telegram integrations plus their bots, pipelines and webhook (assets/)
-packages/server       daemon, REST + SSE, webhook router, cron executor, notifier fan-out, integration host, registry store
+packages/server       boot/ (composition root, daemon), app/ (QuestService facade over QuestCommands, QuestQueries, ConfigRuntime, AutomationService, RecoveryService), http/ (Hono routes, `AppType`, SSE), infra/ (tunnel, log file, watchdog, CDC)
+packages/client       @arise/client: `hc<AppType>()` client, SSE subscriber; the only package that knows `AppType` besides the server
 packages/dashboard    console UI
 packages/cli          thin HTTP client
 packages/mcp          MCP server
@@ -56,7 +57,7 @@ defaults/             generic tools, skills, MCP definitions
 examples/arise        sample YAML, examples/scripts sample scripts
 ```
 
-Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `builtins` import only `sdk`; `server` imports `core`, `adapters`, `builtins`, `sdk`; `cli` and `mcp` talk to the daemon over HTTP only. Core keeps no domain words, no vcs/verify/plan code, no config sections for them, and never spawns processes: it talks to scripts through `ScriptPort`. Core and the SDK do not mention git at all (`scripts/rules.ts` and the ratchet metrics `git-symbols-core` and `git-symbols-sdk` fail on `git`, `commit`, `rebase`, `worktree`, `branch` or `push`); everything git lives in `packages/builtins/src/git/`.
+Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `builtins` import only `sdk` and `@arise/client`; `server` imports `core`, `adapters`, `builtins`, `sdk`; `@arise/client` imports only the `AppType` type of the server (`@arise/server/api`); `cli`, `mcp`, `dashboard` and the Telegram builtin talk to the daemon over HTTP only, through `@arise/client`. Core keeps no domain words, no vcs/verify/plan code, no config sections for them, and never spawns processes: it talks to scripts through `ScriptPort`. Core and the SDK do not mention git at all (`scripts/rules.ts` and the ratchet metrics `git-symbols-core` and `git-symbols-sdk` fail on `git`, `commit`, `rebase`, `worktree`, `branch` or `push`); everything git lives in `packages/builtins/src/git/`.
 
 ### Ports
 
@@ -154,7 +155,7 @@ Migrations stay append-only. The generic migration adds `quest_facts`, `events`,
   Pull request body: the quest title, the first part of the plan (at most 1500 characters, cut on a paragraph boundary and ended with `...`) and `Quest <id>`; the full plan stays in the quest.
 - `intake`: the default pipeline. Step `intake.route` asks the `orchestrator` bot to either ask questions (`QUESTIONS:`, answered through the same grill flow as the code planner: `plan.state`/`plan.questions`, `answer`/`accept` signals, at most 3 rounds) or route (`ROUTE:` with pipeline, title and prompt, checked against the enabled pipelines, retried twice; the orchestrator never picks a repository, the routed pipeline does). The route step outputs `pipeline`, `title`, `prompt` and the original `facts`; the `dispatch` step of the `intake` pipeline is a `pipeline.call` that starts the child quest with those facts, links it to the intake quest in `quest_links` (kind `call:dispatch:<token>`) and keeps the intake quest waiting until the child finishes; stopping the intake quest stops the child. There is no `intake.dispatch` event or intake service any more. Script start requests without a pipeline set `intake.mode: autonomous` so the orchestrator decides alone. Pipeline `general` with bot `general` handles requests no specific pipeline fits. A start request without a repo still runs `code-quest` on the workspace repository (`~/.arise/workspace`); pipelines that do not use git run without one.
 - `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `modules.code.verify`); bots `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer` (Solo Leveling display names and aliases `bellion jima igris tusk beru`); pipeline `code-quest`.
-- `telegram`: notifier, live progress, quest control commands and model settings, started by its service.
+- `telegram`: a Channel (notifications, buttons) plus an HTTP client of the daemon (quest commands, live progress, model settings); it declares `requires: []` and gets no in-process parts. Plugins declare the client parts they need (`control`, `reader`, `events`, `feed`) and `ModuleHost` hands over only those.
 
 ## Dashboard
 
@@ -191,7 +192,8 @@ A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin`
 - Schedule and webhook triggers became cron jobs and webhooks. Starting a quest from a labelled GitHub issue is now an explicit webhook action (`examples/arise/webhooks/github.yaml`).
 - Telegram is a built-in integration (`integrations.telegram`); `arise plugin` became `arise integration`.
 - Waiting steps are woken by events and by their poll, not by a 15 s global reconcile loop.
-- `POST /webhooks/github` remains as an alias of `POST /hooks/github`.
+- The default notification locale is `en` (was `vi`); set `notify.locale` or `ARISE_LOCALE` for another language. The daemon no longer writes `process.env` or `~/.arise/.env`.
+- `POST /webhooks/github` was removed (Phase 8): every webhook goes through `POST /hooks/:id`.
 
 ## Deferred
 

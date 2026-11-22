@@ -8,16 +8,16 @@ describe("code-quest end to end", () => {
     const h = await makeHarness();
     const id = await h.questId();
     expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
-    expect(h.engine.view(h.engine.store.quests.must(id)).lane).toBe("waiting");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).lane).toBe("waiting");
     expect(h.engine.store.facts.get(id, "pr.number")).toBe(1);
-    expect(h.engine.watches.records.list({ questId: id, status: "active" }).map((j) => j.key)).toEqual([`quest:${id}:ci`]);
+    expect(h.engine.automation.watches.records.list({ questId: id, status: "active" }).map((j) => j.key)).toEqual([`quest:${id}:ci`]);
     h.gh.pr.ciState = "success";
     await h.pollNow();
     expect(Object.keys(h.status(id))).toEqual(STEPS);
     expect(Object.values(h.status(id)).every((s) => s === "success")).toBe(true);
     expect(h.gh.calls).toContain("merge");
-    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("cleared");
-    expect(h.engine.watches.records.list({ questId: id, status: "active" })).toEqual([]);
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    expect(h.engine.automation.watches.records.list({ questId: id, status: "active" })).toEqual([]);
   });
 
   it("keeps waiting while a required check is missing, merges once it succeeds", async () => {
@@ -92,7 +92,7 @@ describe("code-quest end to end", () => {
     expect(h.engine.store.quests.must(id).needs_human).toBe(1);
     h.gh.pr.approved = true;
     h.gh.pr.changesRequested = false;
-    h.engine.reArise(id);
+    h.engine.commands.restart(id);
     await h.settle();
     await h.pollNow();
     expect(h.status(id).merge).toBe("success");
@@ -150,7 +150,7 @@ describe("code-quest end to end", () => {
   it("hands a steer message to the implementer while waiting", async () => {
     const h = await makeHarness();
     const id = await h.questId();
-    await h.engine.steer(id, "also add docs");
+    await h.engine.commands.message(id, "also add docs");
     await h.settle();
     expect(h.fake.prompts.some((p) => p.agent === "implementer" && p.prompt.includes("quest.steer: also add docs"))).toBe(true);
   });
@@ -160,7 +160,7 @@ describe("code-quest end to end", () => {
     const id = await h.questId();
     expect(h.engine.store.quests.must(id).needs_human_reason).toContain("no changes produced");
     expect(h.gh.calls).not.toContain("openPr");
-    await h.engine.reply(id.slice(0, 8), "touch src/index.js");
+    await h.engine.commands.message(id, "touch src/index.js");
     await h.settle();
     expect(h.fake.prompts.filter((p) => p.agent === "implementer").at(-1)?.prompt).toBe("User guidance: touch src/index.js");
     expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
@@ -200,15 +200,15 @@ describe("code-quest planning", () => {
       replies: { planner: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
     });
     const id = await h.questId();
-    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
     expect(h.fake.notes.at(-1)?.kind).toBe("question");
     expect(h.fake.calls).not.toContain("agent:implementer");
-    await h.engine.accept(id);
+    await h.engine.commands.decide(id, "accept");
     await h.settle();
-    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("awaiting_plan");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_plan");
     expect(h.engine.store.facts.get(id, "plan.text")).toContain("use sqlite");
     expect(h.fake.calls).not.toContain("agent:implementer");
-    await h.engine.approve(id);
+    await h.engine.commands.decide(id, "approve");
     await h.settle();
     expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
     expect(h.fake.calls).toContain("agent:implementer");
@@ -218,10 +218,10 @@ describe("code-quest planning", () => {
     const h = await makeHarness({ config: AUTO, replies: { planner: ["PLAN: v1", "PLAN: v2"] } });
     const id = await h.questId();
     expect(h.engine.store.facts.get(id, "plan.text")).toBe("v1");
-    await h.engine.feedback(id, "smaller");
+    await h.engine.commands.signal(id, { kind: "message", text: "smaller" });
     await h.settle();
     expect(h.engine.store.facts.get(id, "plan.text")).toBe("v2");
-    await expect(h.engine.feedback(id, "again")).rejects.toThrow("revision limit");
+    await expect(h.engine.commands.signal(id, { kind: "message", text: "again" })).rejects.toThrow("revision limit");
   });
 
   it("direct mode from quest facts skips questions and approval", async () => {
@@ -234,7 +234,7 @@ describe("code-quest planning", () => {
     const h = await makeHarness({ config: AUTO, replies: { planner: ["PLAN: v1"] } });
     const id = await h.questId();
     h.engine.store.quests.patch(id, { wait_since: Date.now() - 3_600_000, started_at: Date.now() - 3_600_000 });
-    await h.engine.approve(id);
+    await h.engine.commands.decide(id, "approve");
     await h.settle();
     expect(Date.now() - (h.engine.store.quests.must(id).started_at ?? 0)).toBeLessThan(60_000);
   });
@@ -247,7 +247,7 @@ describe("code-quest planning", () => {
     const id = await h.questId();
     await h.engine.recover();
     expect(h.engine.store.quests.must(id).needs_human).toBe(0);
-    expect(h.engine.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
   });
 });
 

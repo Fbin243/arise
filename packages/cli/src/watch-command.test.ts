@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { AriseClient } from "./client.js";
+import { AriseApi } from "./api.js";
 import { formatWatch, formatWatcherDef } from "./watch-format.js";
 import { parseParamFlags } from "./watch-command.js";
 
@@ -12,7 +12,6 @@ describe("watch command", () => {
   it("formats watches and watcher definitions", () => {
     const line = formatWatch(
       {
-        id: "abcdef12-0000",
         short: "abcdef12",
         watcherId: "k8s-pods",
         params: { namespace: "dev" },
@@ -24,9 +23,7 @@ describe("watch command", () => {
         status: "active",
         stopReason: null,
         lastError: null,
-        runs: 2,
-        nextRunAt: null,
-        lastRun: { id: "r", status: "success", startedAt: 1, finishedAt: 2, detail: "", events: 0 },
+        lastRun: { status: "success" },
       },
       1_000_000,
     );
@@ -37,17 +34,14 @@ describe("watch command", () => {
     expect(line).toContain("session ses_1");
     const def = formatWatcherDef({
       id: "k8s-pods",
-      source: "user",
       enabled: true,
-      problems: [],
       value: {
         description: "pod health",
         every: "1m",
         ttlMin: 120,
-        deliver: ["local"],
         params: [
-          { name: "namespace", description: "", required: true },
-          { name: "level", description: "", required: false, default: "ERROR" },
+          { name: "namespace", required: true },
+          { name: "level", required: false, default: "ERROR" },
         ],
         background: [],
       },
@@ -57,7 +51,7 @@ describe("watch command", () => {
 
   it("posts a watch with params, ttl and binding", async () => {
     let seen: { url: string; method: string; body: string } | undefined;
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, method: init.method ?? "", body: init.body as string };

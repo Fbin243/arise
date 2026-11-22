@@ -1,5 +1,5 @@
 import { caps, defineAction, outcome } from "@arise/sdk/plugin";
-import { kernel } from "../engine/kernel-cap.js";
+import { kernel } from "../exec/kernel-cap.js";
 import { TextOptionsSchema, TextOutputsSchema } from "../registry/action-options.js";
 
 export const notifyAction = defineAction({

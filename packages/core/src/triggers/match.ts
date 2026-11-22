@@ -1,5 +1,5 @@
 import type { BusEvent } from "@arise/sdk/plugin";
-import { matches } from "../engine/template.js";
+import { matches } from "../exec/template.js";
 import { ExprError, parseExpr } from "../expr/expr.js";
 import { recordOf } from "../script/protocol.js";
 import { filterMatches, webhookViewOf } from "../webhook.js";

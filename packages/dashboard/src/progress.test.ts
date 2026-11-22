@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { QuestStep } from "./api-types";
+import type { QuestStep } from "./api";
 import { currentStep, inStepMs, limitNote, pauseNote, progressStates, questGraph, stepSummary } from "./progress";
 
 const step = (over: Partial<QuestStep> & { id: string }): QuestStep => ({

@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { templateIssues } from "../../engine/template-syntax.js";
+import { templateIssues } from "../../exec/template-syntax.js";
 import { exprProblem } from "../../expr/expr.js";
 
 export const ARISE_KIND = "x-arise";

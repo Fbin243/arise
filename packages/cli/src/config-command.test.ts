@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { AriseClient } from "./client.js";
+import type { AriseApi } from "./api.js";
 import { formatProblem, runInit, runValidate } from "./config-command.js";
 
 test("formats positional config problems the same way as the API", () => {
@@ -27,7 +27,7 @@ test("config validate and init call the daemon with the given path", async () =>
       seen.push(body);
       return { dir: "/home", created: ["/home/config.yaml"], schemas: 3 };
     },
-  } as unknown as AriseClient;
+  } as unknown as AriseApi;
   await runValidate(client, { path: "p.yaml", repo: "r", scope: "project" });
   expect(seen[0]).toEqual({ path: "p.yaml", repo: "r", scope: "project" });
   await runInit(client, { path: "/tmp/x" });
@@ -35,7 +35,7 @@ test("config validate and init call the daemon with the given path", async () =>
   const ok = {
     validateConfig: async () => ({ ok: true, files: 2, problems: [], deprecations: [] }),
     initConfig: async () => ({ dir: "/d", created: [], schemas: 1 }),
-  } as unknown as AriseClient;
+  } as unknown as AriseApi;
   await runValidate(ok, {});
   process.exitCode = 0;
 });

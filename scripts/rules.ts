@@ -19,10 +19,12 @@ const layers: Record<string, string[]> = {
   server: ["cli", "dashboard", "mcp"],
   cli: ["server", "adapters", "builtins", "dashboard", "mcp", "core", "sdk"],
   mcp: ["core", "server", "adapters", "builtins", "dashboard", "sdk"],
+  client: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp"],
 };
 
 const allowedImports: Record<string, string[]> = {
   cli: ["@arise/server/main"],
+  client: ["@arise/server/api"],
 };
 
 const coreDomainWords =
@@ -64,8 +66,8 @@ function checkBuiltin(file: string, src: string): Violation[] {
   for (const match of src.matchAll(importFrom)) {
     const spec = match[1] ?? "";
     if (spec.startsWith(".")) continue;
-    if (spec.startsWith("@arise/") && spec !== "@arise/sdk")
-      out.push({ file, line: lineAt(src, match.index), message: `builtins may import only @arise/sdk, not ${spec}` });
+    if (spec.startsWith("@arise/") && spec !== "@arise/sdk" && spec !== "@arise/client")
+      out.push({ file, line: lineAt(src, match.index), message: `builtins may import only @arise/sdk and @arise/client, not ${spec}` });
   }
   return out;
 }

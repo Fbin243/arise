@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "arise-daemon": "./src/main.ts"
+    "arise-daemon": "./src/boot/main.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -11,8 +11,10 @@
   "dependencies": {
     "@arise/adapters": "workspace:*",
     "@arise/builtins": "workspace:*",
+    "@arise/client": "workspace:*",
     "@arise/core": "workspace:*",
     "@arise/sdk": "workspace:*",
+    "@hono/zod-validator": "^0.9.1",
     "hono": "^4.6.0",
     "pino": "^9.5.0",
     "yaml": "^2.6.0",
@@ -20,6 +22,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./main": "./src/main.ts"
+    "./main": "./src/boot/main.ts",
+    "./api": "./src/http/api-type.ts",
+    "./telegram": "./src/boot/telegram-main.ts"
   }
 }

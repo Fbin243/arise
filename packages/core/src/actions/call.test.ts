@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Capability, StepContext } from "@arise/sdk/plugin";
-import type { CallState } from "../engine/calls.js";
+import type { CallState } from "../exec/calls.js";
 import { callAction } from "./call.js";
 
 function ctx(withValue: unknown, state: CallState, seen: unknown[] = []): StepContext {

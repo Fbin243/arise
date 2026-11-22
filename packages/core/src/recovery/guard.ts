@@ -1,8 +1,8 @@
 import { outcome } from "@arise/sdk/plugin";
 import type { StepResult } from "../fsm/types.js";
-import type { EngineDeps } from "../engine/deps.js";
-import { block } from "../engine/human.js";
-import { timeExceeded } from "../engine/limits.js";
+import type { EngineDeps } from "../exec/deps.js";
+import { block } from "../exec/human.js";
+import { timeExceeded } from "../exec/limits.js";
 import type { Step } from "../registry/schemas/pipeline.js";
 import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";

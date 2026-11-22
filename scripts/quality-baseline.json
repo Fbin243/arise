@@ -66,13 +66,7 @@
     "no-process-env": {
       "description": "biome style/noProcessEnv",
       "zeroAt": "P8",
-      "counts": {
-        "adapters": 2,
-        "cli": 3,
-        "core": 1,
-        "mcp": 1,
-        "server": 32
-      }
+      "counts": {}
     },
     "max-params-4": {
       "description": "biome complexity/useMaxParams (4)",
@@ -81,32 +75,17 @@
         "sdk": "P3",
         "*": "P8"
       },
-      "counts": {
-        "builtins": 1,
-        "dashboard": 5,
-        "server": 10
-      }
+      "counts": {}
     },
     "function-lines-80": {
       "description": "biome complexity/noExcessiveLinesPerFunction (80)",
       "zeroAt": "P8",
-      "counts": {
-        "adapters": 1,
-        "builtins": 3,
-        "dashboard": 5,
-        "server": 3
-      }
+      "counts": {}
     },
     "cognitive-complexity-15": {
       "description": "biome complexity/noExcessiveCognitiveComplexity (15)",
       "zeroAt": "P8",
-      "counts": {
-        "adapters": 1,
-        "core": 10,
-        "dashboard": 9,
-        "sdk": 1,
-        "server": 5
-      }
+      "counts": {}
     },
     "index-signature-access": {
       "description": "tsc noPropertyAccessFromIndexSignature (TS4111)",
@@ -115,14 +94,7 @@
         "sdk": "P3",
         "*": "P8"
       },
-      "counts": {
-        "adapters": 17,
-        "builtins": 29,
-        "cli": 26,
-        "dashboard": 44,
-        "mcp": 1,
-        "server": 110
-      }
+      "counts": {}
     }
   }
 }

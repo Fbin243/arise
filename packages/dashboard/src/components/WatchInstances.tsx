@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { WatchInstanceView, WatchRun } from "../api-types";
+import type { WatchInstanceView, WatchRun } from "../api";
 import { Badge, type BadgeTone } from "./Badge";
 import { ErrorState, Skeleton } from "./EmptyState";
 import { Pager, usePaging } from "./Pager";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeFakePorts, RuntimeRegistry } from "@arise/core";
 import { createLlmRuntime } from "@arise/adapters";
-import { Engine } from "@arise/server";
+import { QuestService, createEnv } from "@arise/server";
 
 const PIPELINE = [
   "id: classify",
@@ -27,16 +27,17 @@ test("an agent with runtime llm runs in a pipeline that has no repository", asyn
     completeObject: async () => ({ label: "docs" }),
   });
   const runtimes = new RuntimeRegistry().register(llm);
-  const engine = new Engine({
+  const engine = new QuestService({
     dbPath: ":memory:",
     ports: fake.ports,
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,
-    runtimeRegistry: runtimes,
+    env: createEnv(process.env),
+    runtimes: () => runtimes,
   });
-  const id = await engine.quest(null, "a docs ticket", { pipeline: "classify" });
-  await engine.base.dispatcher.idle();
+  const id = await engine.commands.start(null, "a docs ticket", { pipeline: "classify" });
+  await engine.config.base.dispatcher.idle();
   const q = engine.store.quests.must(id);
   expect(q).toMatchObject({ repo_id: null, completed: 1 });
   expect(fake.notes.map((n) => n.text)).toContain("docs");

@@ -1,0 +1,119 @@
+import { CronService, WatchService } from "@arise/core";
+import type { BusEvent } from "@arise/sdk/plugin";
+import { backgroundSpecs } from "./watch-defs.js";
+import { type ChannelConsume, rebuildChannels } from "./channels.js";
+import type { ConfigRuntime } from "./config-runtime.js";
+import { findCron } from "./cron-jobs.js";
+import { type JobEngine, armScheduled, bindEngineJobs, pumpEngine } from "./jobs.js";
+import type { Kernel } from "./kernel.js";
+import type { QuestService } from "./quest-service.js";
+import { cronOptions, watchOptions } from "./schedule-options.js";
+import { runTriggerThen } from "./trigger-run.js";
+import { HookState } from "./webhook-state.js";
+
+const PUMP_MS = 2000;
+
+export interface DeliveryResult {
+  at: number;
+  ok: boolean;
+  detail: string;
+}
+
+export class AutomationService {
+  readonly hooks = new HookState();
+  readonly notifierResults = new Map<string, DeliveryResult>();
+  readonly channelReceive = new Map<string, DeliveryResult>();
+  private bound: QuestService | undefined;
+  private cronService: CronService | undefined;
+  private watchService: WatchService | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly consume: ChannelConsume = { abort: new AbortController(), ids: new Set() };
+
+  constructor(
+    private readonly k: Kernel,
+    private readonly config: ConfigRuntime,
+  ) {}
+
+  wire(app: QuestService): void {
+    this.cronService = new CronService(this.k.store, cronOptions(app));
+    this.watchService = new WatchService(this.k.store, watchOptions(app));
+    bindEngineJobs(this.context(app));
+  }
+
+  get cron(): CronService {
+    if (this.cronService === undefined) throw new Error("automation is not wired");
+    return this.cronService;
+  }
+
+  get watches(): WatchService {
+    if (this.watchService === undefined) throw new Error("automation is not wired");
+    return this.watchService;
+  }
+
+  pump(): void {
+    pumpEngine(this.context());
+  }
+
+  arm(at?: number): void {
+    armScheduled(this.context(), at);
+  }
+
+  startTimers(): void {
+    this.stopTimers();
+    this.arm();
+    this.timer = setInterval(() => pumpEngine(this.context()), PUMP_MS);
+  }
+
+  stopTimers(): void {
+    if (this.timer !== undefined) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  reconcile(app: QuestService): void {
+    this.watches.reconcile(backgroundSpecs(app), !this.config.hasCronProblems());
+    this.cron.armAll();
+    rebuildChannels(app, this.consume);
+  }
+
+  async reconcileIntegrations(app: QuestService): Promise<void> {
+    await this.k.options.modules?.reconcile(this.config.moduleSets());
+    rebuildChannels(app, this.consume);
+  }
+
+  close(): void {
+    this.consume.abort.abort();
+    this.stopTimers();
+    this.watches.stopTimer();
+    this.hooks.close();
+  }
+
+  private context(app?: QuestService): JobEngine {
+    if (app !== undefined) this.bound = app;
+    const bound = this.bound;
+    if (bound === undefined) throw new Error("automation is not wired");
+    return {
+      store: this.k.store,
+      bus: this.k.bus,
+      worker: this.k.worker,
+      outbox: this.k.outbox,
+      life: this.k.life,
+      cron: this.cron,
+      watches: this.watches,
+      runtimes: () => this.config.runtimes(),
+      runtimeFor: (q: Parameters<ConfigRuntime["runtimeFor"]>[0]) => this.config.runtimeFor(q),
+      links: {
+        stop: (questId: string, reason: string) => bound.commands.stop(questId, reason),
+        runTrigger: async (id: string, event: BusEvent, count: number) => {
+          await runTriggerThen(bound, id, event, count);
+        },
+        findCron: (key: string) => findCron(this.config, key),
+        runtimeOf: (questId: string) => this.config.runtimeOf(questId),
+        flowHost: () => ({
+          store: this.k.store,
+          runtimeFor: (quest) => this.config.runtimeFor(quest),
+          stop: (questId, reason) => bound.commands.stop(questId, reason),
+        }),
+      },
+    };
+  }
+}

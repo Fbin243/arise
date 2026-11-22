@@ -13,4 +13,4 @@ COPY --from=build /app /app
 ENV ARISE_HOME=/data ARISE_PORT=7777 ARISE_TUNNEL=quick
 VOLUME ["/data", "/workspaces"]
 EXPOSE 7777
-CMD ["bun", "packages/server/src/main.ts"]
+CMD ["bun", "packages/server/src/boot/main.ts"]

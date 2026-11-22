@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeFakePorts } from "@arise/core";
-import { Engine } from "@arise/server";
+import { QuestService, createEnv } from "@arise/server";
 
 const PIPELINE = [
   "id: writer",
@@ -34,21 +34,22 @@ function rig(config: string) {
     checked.push(readFileSync(join(cwd, "report.txt"), "utf8"));
     return { ok: commands.length > 0, summary: "ok", results: [] };
   };
-  const engine = new Engine({
+  const engine = new QuestService({
     dbPath: ":memory:",
     ports: fake.ports,
     channels: [fake.channel],
     stopFile: join(dir, "STOP"),
     home,
-    runtimeRegistry: fake.runtimeRegistry,
+    env: createEnv(process.env),
+    runtimes: () => fake.runtimeRegistry,
   });
   return { engine, fake, home, written, checked };
 }
 
 test("a pipeline without a repo runs end to end: the agent writes into a temporary directory that is removed afterwards", async () => {
   const t = rig("{}\n");
-  const id = await t.engine.quest(null, "report please", { pipeline: "writer" });
-  await t.engine.base.dispatcher.idle();
+  const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
+  await t.engine.config.base.dispatcher.idle();
   const q = t.engine.store.quests.must(id);
   expect(q).toMatchObject({ repo_id: null, ref: null, completed: 1 });
   expect(t.written).toEqual([join(t.home, "workspaces", id)]);
@@ -63,8 +64,8 @@ test("a pipeline without a repo runs end to end: the agent writes into a tempora
 
 test("workspace.keep leaves the produced files in place", async () => {
   const t = rig("workspace:\n  keep: true\n");
-  const id = await t.engine.quest(null, "report please", { pipeline: "writer" });
-  await t.engine.base.dispatcher.idle();
+  const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
+  await t.engine.config.base.dispatcher.idle();
   expect(readFileSync(join(t.home, "workspaces", id, "report.txt"), "utf8")).toBe("hello from the agent\n");
   t.engine.close();
 });

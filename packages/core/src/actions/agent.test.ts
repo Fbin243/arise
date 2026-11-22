@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { type Capability, caps } from "@arise/sdk/plugin";
-import { kernel } from "../engine/kernel-cap.js";
+import { kernel } from "../exec/kernel-cap.js";
 import { agentAction } from "./agent.js";
 
 test("agent action is write-unsafe unless the agent is read-only", () => {

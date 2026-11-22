@@ -9,4 +9,7 @@ export const telegram: Module = {
   requiredEnv: ["ARISE_TELEGRAM_TOKEN", "ARISE_TELEGRAM_CHAT_ID"],
 };
 
-export const telegramService: BuiltinService = (host) => setupTelegram(host);
+export const telegramService: BuiltinService = {
+  requires: [],
+  start: (client) => setupTelegram(client),
+};

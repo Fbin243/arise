@@ -6,26 +6,26 @@ function labelOf(key: string): string {
 }
 
 function typeOf(node: Json): string {
-  const raw = node.type;
+  const raw = node["type"];
   if (typeof raw === "string") return raw;
   if (Array.isArray(raw)) return asStrings(raw).find((t) => t !== "null") ?? "";
   return "";
 }
 
 function hintOf(node: Json): string | undefined {
-  const description = asString(node.description);
+  const description = asString(node["description"]);
   return description === "" ? undefined : description;
 }
 
 function placeholderOf(node: Json): string | undefined {
-  const fallback = node.default;
+  const fallback = node["default"];
   if (fallback === undefined || isRecord(fallback)) return undefined;
   return Array.isArray(fallback) ? fallback.join(", ") : String(fallback);
 }
 
 function leaf(path: string, node: Json): FieldSpec {
   const base = { key: path, label: labelOf(path.split(".").at(-1) ?? path), hint: hintOf(node), placeholder: placeholderOf(node) };
-  const options = asStrings(node.enum);
+  const options = asStrings(node["enum"]);
   if (options.length > 0) return { ...base, kind: "select", options };
   switch (typeOf(node)) {
     case "boolean":
@@ -36,19 +36,19 @@ function leaf(path: string, node: Json): FieldSpec {
     case "string":
       return { ...base, kind: "text" };
     case "array":
-      return asString(asRecord(node.items).type) === "string" ? { ...base, kind: "list" } : { ...base, kind: "json", mono: true };
+      return asString(asRecord(node["items"])["type"]) === "string" ? { ...base, kind: "list" } : { ...base, kind: "json", mono: true };
     default:
       return { ...base, kind: "json", mono: true };
   }
 }
 
 function walk(node: Json, prefix: string): FieldSpec[] {
-  const props = asRecord(node.properties);
+  const props = asRecord(node["properties"]);
   const out: FieldSpec[] = [];
   for (const [key, child] of Object.entries(props)) {
     const path = prefix === "" ? key : `${prefix}.${key}`;
     const childNode = asRecord(child);
-    const hasProps = isRecord(childNode.properties) && Object.keys(childNode.properties).length > 0;
+    const hasProps = isRecord(childNode["properties"]) && Object.keys(childNode["properties"]).length > 0;
     if (typeOf(childNode) === "object" && hasProps) out.push(...walk(childNode, path));
     else out.push(leaf(path, childNode));
   }

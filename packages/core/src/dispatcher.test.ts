@@ -1,6 +1,6 @@
 import { expect, jest, test } from "bun:test";
 import { Dispatcher } from "./dispatcher.js";
-import { RunningLedger } from "./engine/running-ledger.js";
+import { RunningLedger } from "./exec/running-ledger.js";
 import { setup } from "./recovery/test-support.js";
 
 const PIPELINE = "steps:\n  - { id: a, uses: agent, with: { agent: worker } }\n";

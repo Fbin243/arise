@@ -37,7 +37,10 @@ export interface GithubClient {
   openPr(a: { repoPath: string; branch: string; base: string; title: string; body: string }): Promise<{ number: number; url: string }>;
   getPr(repoPath: string, number: number): Promise<PrSnapshot>;
   merge(repoPath: string, number: number): Promise<void>;
-  setCheck(repoPath: string, sha: string, name: string, state: "success" | "failure" | "pending", summary: string): Promise<void>;
+  setCheck(
+    repoPath: string,
+    check: { sha: string; name: string; state: "success" | "failure" | "pending"; summary: string },
+  ): Promise<void>;
   openRevertPr(repoPath: string, number: number, reason: string): Promise<{ number: number; url: string }>;
   ensureWebhook(repoPath: string, publicUrl: string, secret: string): Promise<void>;
 }

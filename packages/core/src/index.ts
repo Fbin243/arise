@@ -1,14 +1,14 @@
-export type { WatchSpec, WatchBind, EngineDeps } from "./engine/deps.js";
-export { bindWaitWatch, waitKey, STEP_WATCH } from "./engine/wait-watch.js";
-export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, type Hold, type HoldClock } from "./engine/holds.js";
+export type { WatchSpec, WatchBind, EngineDeps } from "./exec/deps.js";
+export { bindWaitWatch, waitKey, STEP_WATCH } from "./exec/wait-watch.js";
+export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, type Hold, type HoldClock } from "./exec/holds.js";
 export { RuntimeRegistry } from "./runtime/registry.js";
 export { collectAgentRun, startRequestOf } from "./runtime/collect.js";
 export { BUILTIN_RUNTIME_CAPS, capsOfRuntime, needsOfAgent, runtimeProblems } from "./runtime/capabilities.js";
 export { RuntimeFileSchema, RuntimeCapabilitiesSchema, type RuntimeFile } from "./registry/schemas/runtime.js";
-export { type Broadcast, type ChannelEntry, ChannelRegistry, consumeChannel } from "./engine/channels.js";
-export { RunningLedger } from "./engine/running-ledger.js";
-export { needsRepo } from "./engine/workspace-setup.js";
-export { noRepoCap } from "./engine/repo-cap.js";
+export { type Broadcast, type ChannelEntry, ChannelRegistry, consumeChannel } from "./exec/channels.js";
+export { RunningLedger } from "./exec/running-ledger.js";
+export { needsRepo } from "./exec/workspace-setup.js";
+export { noRepoCap } from "./exec/repo-cap.js";
 export type {
   AgentCall,
   AgentLink,
@@ -22,8 +22,8 @@ export type {
   UpdateInput,
   WorkdirPort,
 } from "./repo-port.js";
-export { invokeThen, invokeAction } from "./engine/then-call.js";
-export { questVars } from "./engine/quest-vars.js";
+export { invokeThen, invokeAction } from "./exec/then-call.js";
+export { questVars } from "./exec/quest-vars.js";
 export { normalizeConfig, normalizeEntry } from "./registry/normalize.js";
 export { Unsupported } from "./registry/normalize-support.js";
 export { manifestSchemas } from "./actions/manifests.js";
@@ -41,7 +41,7 @@ export {
   problemAt,
 } from "./registry/yaml-source.js";
 export { ExprError, parseExpr, type Expr, EXPR_ROOTS } from "./expr/expr.js";
-export { templateIssues, TEMPLATE_FIELDS } from "./engine/template-syntax.js";
+export { templateIssues, TEMPLATE_FIELDS } from "./exec/template-syntax.js";
 export { CORE_ACTIONS, type ActionEntry, ActionRegistry } from "./actions/registry.js";
 export { aliasMap, resolveAgentId, agentOf, agentInfo, applyAgentOverrides } from "./registry/agents.js";
 export { required } from "./required.js";
@@ -92,9 +92,9 @@ export type { CostGroup, CostGroupRow, CostSessionRow } from "./store/costs.js";
 export { COST_GROUPS } from "./store/costs.js";
 export { type Stage, type CostMeta, type QuestExtra, REPO_LABEL, titleOf, Lifecycle, factsOf, displayOf } from "./lifecycle.js";
 export { QuestExecutor } from "./quest-executor.js";
-export type { QuestExecutorDeps } from "./engine/executor-deps.js";
-export type { ChildStart } from "./engine/deps.js";
-export type { SignalOutcome } from "./engine/signal-flow.js";
+export type { QuestExecutorDeps } from "./exec/executor-deps.js";
+export type { ChildStart } from "./exec/deps.js";
+export type { SignalOutcome } from "./exec/signal-flow.js";
 export { type LegacySignal, legacySignal } from "./signals.js";
 export type { StepError, StepState } from "./fsm/types.js";
 export { classifyStepError, toStepError } from "./recovery/classify.js";
@@ -183,9 +183,9 @@ export {
   loadRegistries,
   isScriptRef,
 } from "./registry/validate.js";
-export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./engine/binding.js";
-export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./engine/probes.js";
-export { type WatcherDeps, type WatcherScope, type WatcherRun, runWatcher } from "./engine/watchers.js";
+export { type BindingRegistries, type StepBindings, mergeIds, bindingIds, resolveBinding, renderSystem } from "./exec/binding.js";
+export { type ProbeDeps, type ProbeScope, type ProbeRun, runProbe } from "./exec/probes.js";
+export { type WatcherDeps, type WatcherScope, type WatcherRun, runWatcher } from "./exec/watchers.js";
 export {
   type Vars,
   stringify,
@@ -197,7 +197,7 @@ export {
   flatten,
   renderPaths,
   renderPathsDeep,
-} from "./engine/template.js";
+} from "./exec/template.js";
 export {
   type WebhookView,
   hmacHeader,
@@ -254,9 +254,9 @@ export {
   type ReconcileSummary,
   WatchService,
 } from "./watch/service.js";
-export { watchHint } from "./engine/watch-hint.js";
+export { watchHint } from "./exec/watch-hint.js";
 export { type FindingKind, type Finding, type ScanResult, type ScanArgs, scanQuests } from "./recovery/scan.js";
 export { type WatchHealthState, type WatchHealth, backoffFactor, evaluateHealth } from "./watch/health.js";
 export { JOB_WAIT_RESOLVE, JOB_CHILD_DONE, JOB_QUEST_STOP, JOB_QUEST_CANCELLED } from "./jobs/kinds.js";
-export { offerWaitResolution, finishWaitResolution, type WaitScope } from "./engine/wait-resolution.js";
-export { onChildDone, onQuestCancelled, onQuestStop, type FlowHost, type FlowRuntime } from "./engine/flow-jobs.js";
+export { offerWaitResolution, finishWaitResolution, type WaitScope } from "./exec/wait-resolution.js";
+export { onChildDone, onQuestCancelled, onQuestStop, type FlowHost, type FlowRuntime } from "./exec/flow-jobs.js";

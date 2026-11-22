@@ -1,16 +1,18 @@
-export { ChangeBroadcaster, type Change } from "./cdc.js";
-export { createCronDispatch } from "./cron-exec.js";
-export { cronEntries, cronJobs, findCron, type CronEntry } from "./cron-jobs.js";
-export { startDaemon, type DaemonHandle } from "./daemon.js";
-export { Engine, type EngineOptions, type RepoRuntime } from "./engine.js";
-export { createControl, createHost, createHostBus, resolveQuestId, showQuest, type HostBus } from "./host.js";
-export { createApp, type HttpDeps } from "./http.js";
-export { ModuleHost, type ModuleHostOptions, type ModuleView } from "./module-host.js";
-export { completionNamer } from "./namer.js";
-export { defaultOrigins, isAllowedOrigin } from "./origin.js";
-export { ariseHome, loadEnv, parseEnv, stopFilePath } from "./paths.js";
-export { createStaticHandler } from "./static.js";
-export { startQuickTunnel, type Tunnel } from "./tunnel.js";
+export { ActivityHub } from "./infra/activity.js";
+export { ChangeBroadcaster, type Change } from "./infra/cdc.js";
+export { createCronDispatch } from "./app/cron-exec.js";
+export { cronEntries, cronJobs, findCron, type CronEntry } from "./app/cron-jobs.js";
+export { startDaemon, type DaemonHandle } from "./boot/daemon.js";
+export { type AppEnv, createEnv, parseEnv } from "./app/env.js";
+export { QuestService, type RepoRuntime, type ServiceOptions } from "./app/quest-service.js";
+export { announceUrl, createClientParts, createPublicUrl, type PublicUrl } from "./app/client-parts.js";
+export { createApp, createApi, createRpc, type HttpDeps } from "./http/app.js";
+export { ModuleHost, type ClientBinding, type ModuleHostOptions, type ModuleView } from "./app/module-host.js";
+export { completionNamer } from "./infra/namer.js";
+export { defaultOrigins, isAllowedOrigin } from "./http/origin.js";
+export { bootConfig, readProcessEnv, stopFilePath } from "./boot/env.js";
+export { createStaticHandler } from "./http/static.js";
+export { startQuickTunnel, type Tunnel } from "./infra/tunnel.js";
 export {
   deliveries,
   handleHook,
@@ -20,4 +22,4 @@ export {
   type HookOptions,
   type HookResult,
   type Resolved,
-} from "./webhook-router.js";
+} from "./app/webhook-router.js";
