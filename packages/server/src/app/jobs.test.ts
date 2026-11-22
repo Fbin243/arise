@@ -128,6 +128,24 @@ test("reloadTriggers writes compiled rows and pumping only drains the worker", a
   expect(engine.store.triggers.get("cron:c")?.source).toBe("cron:c");
 });
 
+test("a quest timer claimed before the pause ends is rescheduled instead of dropped", async () => {
+  const store = new Store();
+  store.quests.insert({ id: "q", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 1 });
+  const until = Date.now() + 60_000;
+  store.stepState.setPause("q", { reason: "retry", step: "s", detail: "waiting for semaphore", until, at: 1, queued: true });
+  const bus = new EventBus(store);
+  const engine = host(store, bus);
+  bindEngineJobs(engine);
+  engine.worker.enqueue({ kind: "quest.timer", payload: { questId: "q", stepId: "s" }, runAt: until, dedupeKey: "quest.timer:q:s" });
+  await engine.worker.tick(until);
+  expect(engine.ticks).not.toContain("continue:q");
+  expect(store.jobs.due(until).map((j) => [j.kind, j.runAt])).toEqual([["quest.timer", until]]);
+  store.stepState.clearPause("q");
+  await engine.worker.tick(until);
+  expect(engine.ticks).toContain("continue:q");
+  expect(store.jobs.due(until)).toEqual([]);
+});
+
 test("onMatched ignores incomplete payloads", async () => {
   const store = new Store();
   const bus = new EventBus(store);

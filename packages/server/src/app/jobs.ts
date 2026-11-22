@@ -167,7 +167,12 @@ function onTimer(engine: JobEngine, payload: Record<string, unknown>): Promise<v
   const questId = payload["questId"];
   if (typeof questId !== "string") return Promise.resolve();
   const pause = parsePause(engine.store.stepState.pause(questId));
-  if (pause !== undefined && pause.until !== null && pause.until > Date.now()) return Promise.resolve();
+  if (pause !== undefined && pause.until !== null && pause.until > Date.now()) {
+    const stepId = payload["stepId"];
+    const scope = typeof stepId === "string" ? `:${stepId}` : "";
+    engine.worker.enqueue({ kind: JOB_QUEST_TIMER, payload, runAt: pause.until, dedupeKey: `${JOB_QUEST_TIMER}:${questId}${scope}` });
+    return Promise.resolve();
+  }
   engine.runtimeFor(engine.store.quests.get(questId))?.dispatcher.continueQuest(questId);
   return Promise.resolve();
 }
