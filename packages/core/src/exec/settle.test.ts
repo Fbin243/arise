@@ -3,6 +3,7 @@ import { outcome } from "@arise/sdk";
 import { parsePause } from "../recovery/policy.js";
 import { setup } from "../recovery/test-support.js";
 import type { StepResult } from "../fsm/types.js";
+import { captureTelemetry } from "../telemetry/test-support.js";
 import { type Inputs, settle } from "./settle.js";
 
 const CONFIG = "recovery:\n  retry: { max: 2, backoffSec: [1, 2] }\n  quotaCooldownMin: 5\n  maxQuotaPauses: 1\n";
@@ -18,11 +19,16 @@ const PIPELINE = [
 ].join("\n");
 
 async function rig(pipelineYaml = PIPELINE) {
+  const cap = captureTelemetry();
   const t = setup({ pipelineYaml, config: CONFIG });
   await t.dispatcher.idle();
   const deps = t.pipeline.engineDeps;
   const dropped: string[] = [];
-  const patched = { ...deps, watches: { ensure: () => undefined, drop: (_q: string, stepId: string) => void dropped.push(stepId) } };
+  const patched = {
+    ...deps,
+    telemetry: cap.telemetry,
+    watches: { ensure: () => undefined, drop: (_q: string, stepId: string) => void dropped.push(stepId) },
+  };
   const def = t.pipeline.definition(t.questId);
   const step = (id: string) => {
     const found = def.steps.find((s) => s.id === id);
@@ -33,7 +39,7 @@ async function rig(pipelineYaml = PIPELINE) {
     t.seed(id, entering ? "running" : "waiting");
     return settle({ d: patched, questId: t.questId, def, step: step(id), inputs }, out);
   };
-  return { t, dropped, run };
+  return { t, dropped, run, cap };
 }
 
 describe("settle", () => {
@@ -65,6 +71,19 @@ describe("settle", () => {
     expect(pause?.reason).toBe("retry");
     expect(pause?.step).toBe("build");
     expect(t.kinds()).toContain("retry");
+  });
+
+  it("counts retries and quota pauses by StepError kind", async () => {
+    const { t, run, cap } = await rig();
+    await run("build", outcome("retry", "ECONNRESET"));
+    await run("check", outcome("pause", "insufficient_quota"));
+    const kinds = cap.telemetry.metrics.snapshot().find((f) => f.name === "arise_step_retries_total")?.samples;
+    expect(kinds?.map((s) => `${s.labels["error_kind"] ?? ""}=${String(s.value)}`).sort()).toEqual(["quota=1", "transient=1"]);
+    expect(cap.lines.find((l) => l.message === "step will be retried")?.bindings).toMatchObject({
+      step_id: "build",
+      quest_id: t.questId,
+      labels: { repo: "repo" },
+    });
   });
 
   it("keeps a waiting step waiting when a retry happens mid wait", async () => {

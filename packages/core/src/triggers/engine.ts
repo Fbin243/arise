@@ -6,6 +6,8 @@ import type { JobRow } from "../store/jobs.js";
 import type { RunStart, TriggerRow } from "../store/triggers.js";
 import { triggerIfMatches } from "./match.js";
 import { triggerRateOk } from "./gate.js";
+import { METRICS } from "../telemetry/metrics.js";
+import { Telemetry } from "../telemetry/telemetry.js";
 import { renderString } from "../exec/template.js";
 import { renderBraces, webhookViewOf } from "../webhook.js";
 
@@ -41,7 +43,13 @@ export class TriggerEngine {
   constructor(
     private readonly store: Store,
     private readonly worker: JobWorker,
+    private readonly telemetry: Telemetry = Telemetry.silent(),
   ) {}
+
+  private suppressed(row: TriggerRow, event: BusEvent, reason: "dedupe" | "rate_limit"): void {
+    this.telemetry.metrics.count(METRICS.triggerSuppressed, { trigger: row.id, reason });
+    this.telemetry.log.info({ trigger: row.id, event: event.name, event_id: event.id, reason }, "trigger suppressed");
+  }
 
   consider(event: BusEvent, now: number = Date.now()): string[] {
     const queued: string[] = [];
@@ -51,7 +59,10 @@ export class TriggerEngine {
         const binding = this.store.waits.get(row.waitToken);
         if (binding === undefined || this.store.events.position(event.id) <= binding.cursor) continue;
       }
-      if (!triggerRateOk(this.store, row, now)) continue;
+      if (!triggerRateOk(this.store, row, now)) {
+        this.suppressed(row, event, "rate_limit");
+        continue;
+      }
       const id = this.queue(row, event, now);
       if (id !== undefined) queued.push(id);
     }
@@ -66,7 +77,10 @@ export class TriggerEngine {
       const state = this.store.triggers.beginRun({ triggerId: row.id, eventId: event.id, dedupeKey, at: now, rearm: coalescing });
       const have = this.store.jobs.byDedupe(jobKey);
       const duplicate = state === "seen" || (state === "pending" && have !== undefined && !coalescing);
-      if (duplicate) return;
+      if (duplicate) {
+        this.suppressed(row, event, "dedupe");
+        return;
+      }
       const first = state === "pending" ? (this.store.triggers.runOf(row.id, dedupeKey)?.at ?? now) : now;
       return this.worker.enqueue({
         kind: JOB_TRIGGER,

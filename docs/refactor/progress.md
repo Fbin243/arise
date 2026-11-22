@@ -17,13 +17,15 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 | PC    | Định dạng cấu hình YAML                            | Xong; parent accept | `refactor(config): adopt per-concept yaml v2 and shared wait triggers`        |
 | P7    | Điều khiển luồng                                   | Xong; parent accept | `refactor(core): add when map pipeline.call and structured cancellation`      |
 | P8    | Application layer và server                        | Xong; parent accept | `refactor(server): split engine into application services and typed http api` |
-| P9    | Observability                                      | Chưa làm            |                                                                               |
+| P9    | Observability                                      | Xong; parent accept | `refactor(server): add correlated logs traces metrics and quest timeline`     |
 | P10   | Kiểm chứng 3 use case không phải code              | Chưa làm            |                                                                               |
 | P11   | Pack                                               | Chưa làm            |                                                                               |
 
 Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 → PC → P7 → P8 → P9 → P10 → P11 (xem flowchart trong `plan.md` mục 0).
 
 ## Bước tiếp theo
+
+P9 (Observability) đã được parent accept, commit và push: `bun run check` PASS (1598 test, 15 snapshot không đổi, ratchet phase P9, sdk api không đổi), denylist và `git diff --check` sạch. Parent chấp nhận các quyết định mở (seam telemetry ở core, AsyncLocalStorage, metric trong bộ nhớ, OTLP chỉ trace, `run_id` hai nghĩa; abort giữa lượt của `llm`/`acp` để sau). Bước tiếp: P10 bằng subagent mới.
 
 P8 đã được parent accept, commit và push: `bun run check` PASS (1553 test, 15 snapshot không đổi, ratchet phase P8 mọi metric bằng 0), denylist và `git diff --check` sạch. Chi tiết, quyết định mở (port theo phạm vi, layering `@arise/client`, override `noProcessEnv` hẹp, zod-openapi bỏ qua, form dashboard cho `map`/`on.cancel` chưa làm) tại [phase-8/progress.md](phase-8/progress.md). Không re-apply `phase-3/wip.patch`. Parent chấp nhận các quyết định mở: package `@arise/client` (builtins được import, ghi vào AGENTS.md layering), override `noProcessEnv` chỉ cho `server/src/boot/env.ts` và `cli/src/env.ts`, `QuestControl.restart`, Keys API ghi `~/.arise/.env` chỉ khi người dùng gọi. Port runtime theo phạm vi (abort theo runtime sở hữu session) chuyển sang P9. Bước tiếp: P9 (Observability) bằng subagent mới.
 
@@ -86,7 +88,8 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 - P5: parent đã review độc lập (check, denylist, diff --check PASS, 1220 tests) và accept qua 3 pass; bước tiếp: subagent mới cho P6. Producer `needs_input` qua event `NeedsInput`.
 - P6: parent đã accept sau review các luồng production và gates độc lập. Postgres không làm ở P6. Biểu thức CEL và schema cấu hình thuộc Phase C kế tiếp.
 - P7: parent accept. Ngoài phạm vi và để sau: nhóm step inline cho `map` (dùng `pipeline.call`), fail-fast cho `map`, trường form riêng cho `map`/`on.cancel` ở dashboard (P8).
-- P8: xong theo review (xem phase-8/progress.md). Còn lại: dashboard exactOptionalPropertyTypes, form dashboard cho `map`/`on.cancel`, port runtime theo phạm vi (abort theo runtime sở hữu session).
+- P8: xong theo review (xem phase-8/progress.md). Còn lại: dashboard exactOptionalPropertyTypes, form dashboard cho `map`/`on.cancel`. Port runtime theo phạm vi đã làm ở P9 (`agent_sessions`, `core/runtime/sessions.ts`).
+- P9: parent accept (xem phase-9/progress.md). Mở: seam telemetry ở core thay vì port sdk, ngữ cảnh log qua AsyncLocalStorage, metric trong bộ nhớ, abort giữa lượt của runtime `llm`/`acp`, `run_id` hai nghĩa.
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 

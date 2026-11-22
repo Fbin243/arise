@@ -19,6 +19,14 @@ export interface JobRow {
   lastError: string | null;
 }
 
+export type JobState = "ready" | "scheduled" | "running" | "failed";
+
+export interface JobDepthRow {
+  kind: string;
+  state: JobState;
+  count: number;
+}
+
 export interface NewJob {
   kind: string;
   payload: Record<string, unknown>;
@@ -106,6 +114,22 @@ export class JobsRepo {
       return;
     }
     this.db.run(this.db.qb.updateTable("jobs").set({ payload, run_at: job.runAt }).where("id", "=", existing.id));
+  }
+
+  depth(now: number): JobDepthRow[] {
+    const state = sql<JobState>`CASE
+      WHEN failed <> 0 THEN 'failed'
+      WHEN lease_owner IS NOT NULL AND lease_until >= ${now} THEN 'running'
+      WHEN run_at <= ${now} THEN 'ready'
+      ELSE 'scheduled' END`;
+    return this.db.all(
+      this.db.qb
+        .selectFrom("jobs")
+        .select(["kind", state.as("state"), sql<number>`COUNT(*)`.as("count")])
+        .groupBy(["kind", sql`2`])
+        .orderBy("kind")
+        .orderBy(sql`2`),
+    );
   }
 
   get(id: string): JobRow | undefined {

@@ -12,6 +12,7 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import type { StepState } from "../fsm/types.js";
 import { Store } from "../store/index.js";
+import type { Telemetry } from "../telemetry/telemetry.js";
 import type { StepStatus } from "../store/schema.js";
 import { BOTS, tree } from "../test-support.js";
 
@@ -38,6 +39,7 @@ export interface Setup {
   bots?: Record<string, string>;
   files?: Record<string, string>;
   children?: boolean;
+  telemetry?: Telemetry;
   actions?: ActionDefinition[];
 }
 
@@ -64,6 +66,7 @@ export function setup(s: Setup) {
     registries,
     ...(s.actions === undefined ? {} : { actions: customActions(s.actions) }),
     runtimeRegistry: fake.runtimeRegistry,
+    ...(s.telemetry === undefined ? {} : { telemetry: s.telemetry }),
     random: () => 0.5,
     watchdogTickMs: 10,
     ...(s.children === true
@@ -93,11 +96,15 @@ export function setup(s: Setup) {
       return Promise.resolve();
     },
   };
-  const worker = new JobWorker(store, {
-    [JOB_CHILD_DONE]: (job) => onChildDone(host, job.payload),
-    [JOB_QUEST_STOP]: (job) => onQuestStop(host, job.payload),
-    [JOB_QUEST_CANCELLED]: (job) => onQuestCancelled(host, job.payload),
-  });
+  const worker = new JobWorker(
+    store,
+    {
+      [JOB_CHILD_DONE]: (job) => onChildDone(host, job.payload),
+      [JOB_QUEST_STOP]: (job) => onQuestStop(host, job.payload),
+      [JOB_QUEST_CANCELLED]: (job) => onQuestCancelled(host, job.payload),
+    },
+    s.telemetry === undefined ? {} : { telemetry: s.telemetry },
+  );
   const drain = async (rounds = 6) => {
     for (let n = 0; n < rounds; n++) {
       await dispatcher.idle();

@@ -52,6 +52,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["gotoStep", () => api.gotoStep("q", "s", "t"), "POST /api/quests/q/steps/s/goto"],
   ["editFacts", () => api.editFacts("q", { a: 1 }), "PUT /api/quests/q/facts"],
   ["doctor", () => api.doctor(), "GET /api/health/doctor"],
+  ["timeline", () => api.timeline("q"), "GET /api/quests/q/timeline"],
   ["steer", () => api.steer("q", "t"), "POST /api/quests/q/message"],
   ["stopAll", () => api.stopAll(), "POST /api/stop"],
   ["restartServer", () => api.restartServer(), "POST /api/restart"],

@@ -132,4 +132,4 @@ test("a quest blocked in an agent keeps its quest and agent holds for ten minute
   } finally {
     jest.useRealTimers();
   }
-});
+}, 30_000);

@@ -6,7 +6,9 @@ import type {
   Lifecycle,
   Outbox,
   RuntimeRegistry,
+  RuntimeScope,
   Store,
+  Telemetry,
   TriggerEngine,
 } from "@arise/core";
 import type { AppEnv } from "./env.js";
@@ -14,7 +16,7 @@ import { AutomationService } from "./automation-service.js";
 import { ConfigRuntime, type RepoRuntime } from "./config-runtime.js";
 import { type DoctorContext, defaultDoctorContext } from "./doctor.js";
 import { runtimeFactory } from "./executors.js";
-import { type Kernel, createKernel } from "./kernel.js";
+import { type Kernel, createKernel, runtimeScopeOf } from "./kernel.js";
 import type { ServiceOptions } from "./options.js";
 import { QuestCommands } from "./quest-commands.js";
 import { QuestQueries } from "./quest-queries.js";
@@ -78,6 +80,10 @@ export class QuestService {
     return this.kernel.triggers;
   }
 
+  get telemetry(): Telemetry {
+    return this.kernel.telemetry;
+  }
+
   get ports(): EnginePorts {
     return this.kernel.options.ports;
   }
@@ -96,6 +102,10 @@ export class QuestService {
 
   get extraChannels(): NonNullable<ServiceOptions["channels"]> {
     return this.kernel.options.channels ?? [];
+  }
+
+  get runtimeScope(): RuntimeScope {
+    return runtimeScopeOf(this.kernel);
   }
 
   agentRuntimes(): RuntimeRegistry {

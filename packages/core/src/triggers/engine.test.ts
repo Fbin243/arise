@@ -6,6 +6,7 @@ import { Store } from "../store/index.js";
 import { triggerFromDef } from "./compile.js";
 import { TriggerEngine } from "./engine.js";
 import { triggerDef } from "../__tests__/automation.js";
+import { captureTelemetry } from "../telemetry/test-support.js";
 
 test("queues a then: job for matching events and dedupes", () => {
   const store = new Store();
@@ -136,4 +137,32 @@ test("without debounce a repeated dedupe key runs once, even after it finished, 
   expect(engine.consider(e3, 4)).toEqual([]);
   store.triggers.finishRun("once", e1.id, "fail", 5);
   expect(engine.consider(e3, 6)).toHaveLength(1);
+});
+
+test("dedupe and rate limit suppressions are counted per trigger", () => {
+  const store = new Store();
+  const cap = captureTelemetry();
+  const worker = new JobWorker(store, {}, { now: () => 10 });
+  const engine = new TriggerEngine(store, worker, cap.telemetry);
+  store.triggers.replaceAll([
+    triggerFromDef(
+      triggerDef({ id: "once", when: ["custom.d"], dedupeKey: "{{ id }}", then: { uses: "event.emit", with: { event: "custom.out" } } }),
+    ),
+    triggerFromDef(
+      triggerDef({ id: "slow", when: ["custom.r"], rateLimit: "1/m", then: { uses: "event.emit", with: { event: "custom.out" } } }),
+    ),
+  ]);
+  const bus = new EventBus(store);
+  const fresh = { id: "", name: "", key: null, payload: {}, source: "", createdAt: 0 };
+  engine.consider(bus.emit("custom.d", { id: "1" }, { source: "t" }) ?? fresh, 10);
+  engine.consider(bus.emit("custom.d", { id: "1", n: 2 }, { source: "t" }) ?? fresh, 11);
+  engine.consider(bus.emit("custom.r", { n: 1 }, { source: "t" }) ?? fresh, 10);
+  expect(store.triggers.countSince("slow", 0)).toBe(1);
+  engine.consider(bus.emit("custom.r", { n: 2 }, { source: "t" }) ?? fresh, 20);
+  const samples = cap.telemetry.metrics.snapshot().find((f) => f.name === "arise_trigger_suppressed_total")?.samples ?? [];
+  expect(samples.map((s) => `${s.labels["trigger"] ?? ""}:${s.labels["reason"] ?? ""}=${String(s.value)}`).sort()).toEqual([
+    "once:dedupe=1",
+    "slow:rate_limit=1",
+  ]);
+  expect(cap.lines.map((l) => l.message)).toEqual(["trigger suppressed", "trigger suppressed"]);
 });

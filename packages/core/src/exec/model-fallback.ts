@@ -35,6 +35,59 @@ function optionsOf(agent: Agent): Record<string, unknown> | undefined {
   return value as Record<string, unknown>;
 }
 
+function track(d: EngineDeps, agent: Agent, job: AgentJob, id: string): void {
+  job.run.sessions.add(id);
+  d.store.agentSessions.bind(id, agent.runtime, job.questId);
+}
+
+interface ModelRun {
+  runtime: AgentRuntime;
+  model: string;
+  directory: string;
+  options: Record<string, unknown> | undefined;
+  fallback: boolean;
+}
+
+function runOnModel(d: EngineDeps, agent: Agent, job: AgentJob, m: ModelRun): Promise<AgentRunResult> {
+  const runId = job.sessionId ?? `${job.questId}:${job.stepId}:${m.model}`;
+  const args = {
+    questId: job.questId,
+    directory: m.directory,
+    agent: agent.id,
+    model: m.model,
+    prompt: job.prompt,
+    binding: job.binding,
+    step: job.stepId,
+    ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
+    ...(job.outputSchema === undefined ? {} : { outputSchema: job.outputSchema }),
+    ...(m.options === undefined ? {} : { runtimeOptions: m.options }),
+    onSession: (id: string) => track(d, agent, job, id),
+    ...(m.fallback ? { fallback: true } : {}),
+  };
+  const { telemetry } = d;
+  return telemetry.scoped(
+    "agent.run",
+    {
+      bindings: { run_id: runId },
+      attributes: {
+        "agent.id": agent.id,
+        "agent.model": m.model,
+        "agent.runtime": agent.runtime,
+        "agent.run_id": runId,
+        "quest.id": job.questId,
+      },
+    },
+    async (span) => {
+      telemetry.log.info({ agent: agent.id, model: m.model, runtime: agent.runtime }, "agent run started");
+      const res = await collectAgentRun(m.runtime, startRequestOf(args, runId));
+      span.set("agent.cost_usd", res.costUsd);
+      span.set("agent.tokens", res.tokens);
+      telemetry.log.info({ agent: agent.id, model: m.model, cost_usd: res.costUsd, tokens: res.tokens }, "agent run finished");
+      return res;
+    },
+  );
+}
+
 export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob): Promise<Attempted> {
   const models = [agent.model, ...agent.fallbackModels];
   const directory = questDir(d, job.questId);
@@ -43,25 +96,8 @@ export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob):
   const options = optionsOf(agent);
   for (const [i, model] of models.entries()) {
     try {
-      const res = await aroundAgent(d, call, () => {
-        const args = {
-          questId: job.questId,
-          directory,
-          agent: agent.id,
-          model,
-          prompt: job.prompt,
-          binding: job.binding,
-          step: job.stepId,
-          ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
-          ...(job.outputSchema === undefined ? {} : { outputSchema: job.outputSchema }),
-          ...(options === undefined ? {} : { runtimeOptions: options }),
-          onSession: (id: string) => job.run.sessions.add(id),
-          ...(i === 0 ? {} : { fallback: true }),
-        };
-        const runId = job.sessionId ?? `${job.questId}:${job.stepId}:${model}`;
-        return collectAgentRun(runtime, startRequestOf(args, runId));
-      });
-      job.run.sessions.add(res.sessionId);
+      const res = await aroundAgent(d, call, () => runOnModel(d, agent, job, { runtime, model, directory, options, fallback: i > 0 }));
+      track(d, agent, job, res.sessionId);
       return { res, used: model };
     } catch (e) {
       if (job.run.cancelled) throw new StepCancelled(job.run.owner);

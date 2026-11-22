@@ -4,6 +4,7 @@ import type { EngineDeps } from "../exec/deps.js";
 import { block } from "../exec/human.js";
 import { timeExceeded } from "../exec/limits.js";
 import type { Step } from "../registry/schemas/pipeline.js";
+import { abortSession, runtimeScope, sessionActivityAt } from "../runtime/sessions.js";
 import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";
 
@@ -41,7 +42,8 @@ function minutes(ms: number): string {
 type Breach = { kind: "timeout"; detail: string } | { kind: "budget" };
 
 async function abortSessions(d: EngineDeps, ids: string[]): Promise<void> {
-  const aborts = Promise.allSettled(ids.map((id) => d.ports.runtime.abort(id)));
+  const scope = runtimeScope(d);
+  const aborts = Promise.allSettled(ids.map((id) => abortSession(scope, id)));
   await Promise.race([aborts, new Promise((r) => setTimeout(r, ABORT_WAIT_MS))]);
 }
 
@@ -72,10 +74,10 @@ export function guardedRun(a: GuardArgs): Promise<StepResult> {
     if (limits.timeoutMs > 0 && now - started >= limits.timeoutMs) {
       return { kind: "timeout", detail: `step ${step.id} exceeded its ${minutes(limits.timeoutMs)} timeout` };
     }
-    const activityAt = d.ports.runtime.activityAt?.bind(d.ports.runtime);
     const sessions = [...stepRun.sessions];
-    if (limits.idleMs > 0 && activityAt !== undefined && sessions.length > 0) {
-      const last = Math.max(started, ...sessions.map((s) => activityAt(s) ?? 0));
+    if (limits.idleMs > 0 && sessions.length > 0) {
+      const scope = runtimeScope(d);
+      const last = Math.max(started, ...sessions.map((s) => sessionActivityAt(scope, s) ?? 0));
       if (now - last >= limits.idleMs)
         return { kind: "timeout", detail: `step ${step.id} had no agent activity for ${minutes(now - last)}` };
     }

@@ -3,6 +3,8 @@ import { transitionCtx } from "../fsm/context.js";
 import { stepError } from "../fsm/errors.js";
 import type { Applied } from "../fsm/apply.js";
 import type { DeferredEffect, StepEvent, StepResult, Verdict } from "../fsm/types.js";
+import { questBindings } from "../telemetry/bindings.js";
+import { METRICS } from "../telemetry/metrics.js";
 import { isManualPause } from "../recovery/policy.js";
 import type { PipelineDef, Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
@@ -85,10 +87,22 @@ async function drain(s: Settling, applied: Applied): Promise<boolean> {
   return go;
 }
 
+function countRetry(s: Settling, event: StepEvent, applied: Applied): void {
+  const { d, questId, step } = s;
+  if (event.type !== "failure" || (applied.to !== "retry_wait" && applied.to !== "paused")) return;
+  d.telemetry.metrics.count(METRICS.stepRetries, { error_kind: event.error.kind });
+  const bindings = { ...questBindings(d.store, questId), step_id: step.id, attempt: d.store.steps.attempts(questId, step.id) };
+  d.telemetry.log
+    .child(bindings)
+    .warn({ error_kind: event.error.kind, to: applied.to, error: event.error.message }, "step will be retried");
+}
+
 function apply(s: Settling, event: StepEvent): Promise<boolean> {
   const { d, questId, step } = s;
   const ctx = transitionCtx(d, questId, step);
-  return drain(s, d.life.machine.step(questId, step.id, event, ctx));
+  const applied = d.life.machine.step(questId, step.id, event, ctx);
+  countRetry(s, event, applied);
+  return drain(s, applied);
 }
 
 export function rerouted(s: Settling, result: StepResult): StepResult {

@@ -17,6 +17,7 @@ import {
   onQuestCancelled,
   onQuestStop,
   Outbox,
+  Telemetry,
   TriggerEngine,
   parsePause,
   triggerFromCron,
@@ -35,8 +36,12 @@ import {
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { QuestRuntime } from "./config-runtime.js";
 
-export function createJobs(store: Store, bus: EventBus): { worker: JobWorker; outbox: Outbox; triggers: TriggerEngine } {
-  const worker = new JobWorker(store, {});
+export function createJobs(
+  store: Store,
+  bus: EventBus,
+  telemetry: Telemetry = Telemetry.silent(),
+): { worker: JobWorker; outbox: Outbox; triggers: TriggerEngine } {
+  const worker = new JobWorker(store, {}, { telemetry });
   worker.onFail = (job, detail) => {
     bus.emit(
       "arise.job.failed",
@@ -44,7 +49,7 @@ export function createJobs(store: Store, bus: EventBus): { worker: JobWorker; ou
       { source: "jobs" },
     );
   };
-  const triggers = new TriggerEngine(store, worker);
+  const triggers = new TriggerEngine(store, worker, telemetry);
   const outbox = new Outbox(store, bus, worker, triggers);
   return { worker, outbox, triggers };
 }

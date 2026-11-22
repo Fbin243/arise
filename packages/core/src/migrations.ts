@@ -4,6 +4,7 @@ import { moveOutputFacts } from "./store/migrations/m17-output-facts.js";
 import { DURABLE_SQL } from "./store/migrations/m18-durable.js";
 import { JOBS_NEXT_SQL } from "./store/migrations/m19-jobs-next.js";
 import type { Migration } from "./store/migrations/types.js";
+import { AGENT_SESSIONS_SQL } from "./store/migrations/m22-agent-sessions.js";
 import { WAIT_BINDINGS_SQL } from "./store/migrations/m21-wait-bindings.js";
 
 const QUEST_COLUMNS =
@@ -92,4 +93,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   JOBS_NEXT_SQL,
   "ALTER TABLE triggers ADD COLUMN max_wait_ms INTEGER;",
   WAIT_BINDINGS_SQL,
+  AGENT_SESSIONS_SQL,
 ];

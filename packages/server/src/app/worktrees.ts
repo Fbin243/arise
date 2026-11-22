@@ -1,6 +1,6 @@
 import { type WorktreeListItem, type WorktreeSwitchPlan, planWorktreeSwitch } from "@arise/builtins";
 import { fallbackValue, ignoreFailure } from "@arise/sdk/ports";
-import type { QuestRow } from "@arise/core";
+import { abortSession, type QuestRow } from "@arise/core";
 import type { QuestService } from "./quest-service.js";
 
 function worktreesInUse(engine: QuestService, q: QuestRow): Map<string, string> {
@@ -22,7 +22,7 @@ export async function listWorktrees(engine: QuestService, questId: string): Prom
 export async function switchWorktree(engine: QuestService, questId: string, target: string, confirm: boolean): Promise<WorktreeSwitchPlan> {
   const q = engine.store.quests.must(questId);
   const rt = engine.config.repoRuntimeOf(questId);
-  const { repo, runtime } = engine.ports;
+  const { repo } = engine.ports;
   const listed = await repo.workdirs(rt.path);
   const dirty =
     q.workdir === null
@@ -41,7 +41,7 @@ export async function switchWorktree(engine: QuestService, questId: string, targ
   });
   if (plan.kind !== "switch") return plan;
   if (plan.abort && q.session_id)
-    await ignoreFailure(runtime.abort(q.session_id), (message) => {
+    await ignoreFailure(abortSession(engine.runtimeScope, q.session_id), (message) => {
       engine.life.event(questId, "runtime.abort", message);
     });
   engine.life.switchWorkdir(questId, plan.dir, plan.branch);

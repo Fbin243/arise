@@ -3,7 +3,7 @@ import { createEnv } from "./env.js";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type FakeOptions, makeFakePorts } from "@arise/core";
+import { type FakeOptions, type Telemetry, makeFakePorts } from "@arise/core";
 import type { ProviderAuthPort as AccountsPort, TranscriptPort } from "@arise/sdk/ports";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
@@ -28,7 +28,7 @@ const SIMPLE = [
   "  - { id: done, kind: notify, needs: [gate], with: { text: shipped } }",
 ].join("\n");
 
-export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extraFiles: Record<string, string> = {}) {
+export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extraFiles: Record<string, string> = {}, telemetry?: Telemetry) {
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const home = join(dir, "home");
   mkdirSync(join(home, "bots"), { recursive: true });
@@ -51,6 +51,7 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
     home,
     env: createEnv(readProcessEnv()),
     runtimes: () => fake.runtimeRegistry,
+    ...(telemetry === undefined ? {} : { telemetry }),
   });
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);

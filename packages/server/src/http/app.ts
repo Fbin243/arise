@@ -11,7 +11,9 @@ import type { FileLog } from "../infra/logger.js";
 import { accountRoutes } from "./accounts-routes.js";
 import { isAllowedOrigin } from "./origin.js";
 import { automationRoutes } from "./routes-automation.js";
+import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
+import { questViewRoutes } from "./routes-quest-views.js";
 import { questRoutes } from "./routes-quests.js";
 import { recoveryRoutes } from "./routes-recovery.js";
 import { registryRoutes } from "./routes-registry.js";
@@ -53,7 +55,8 @@ export function createApi(d: HttpDeps) {
   });
   return guard
     .route("/", systemRoutes({ stopFile: d.stopFile, cdc: d.cdc, activity: d.activity, restart: d.restart ?? (() => undefined) }))
-    .route("/", questRoutes({ engine: d.engine, activity: d.activity, transcript: d.transcript }))
+    .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
+    .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript }))
     .route("/", accountRoutes(d.accounts))
     .route(
       "/",
@@ -68,7 +71,8 @@ export function createApi(d: HttpDeps) {
     .route("/", recoveryRoutes({ engine: d.engine }))
     .route("/", scriptRoutes(d.engine))
     .route("/", watchRoutes(d.engine))
-    .route("/", opsRoutes({ engine: d.engine, log: d.log, onChange: d.onRegistryChange }));
+    .route("/", opsRoutes({ engine: d.engine, log: d.log, onChange: d.onRegistryChange }))
+    .route("/", metricsRoutes(d.engine));
 }
 
 export function createRpc(d: HttpDeps) {

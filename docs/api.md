@@ -133,6 +133,16 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
 
 `on`, `status` and `loops` keep the v1 key `changes` for the revise outcome. `kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
 
+### `GET /api/quests/:id/timeline`
+
+The quest's step transitions in order, read from `step_transitions` (`404` for an unknown quest):
+
+```json
+{ "transitions": [{ "id": 1, "stepId": "build", "from": "pending", "to": "running", "event": "start", "at": 0, "sinceStart": 0 }] }
+```
+
+`from` and `to` are step states (`pending|ready|running|succeeded|failed|retry_wait|paused|waiting|needs_human|skipped|cancelled`), `event` is the state-machine event that caused the transition (`start`, `outcome:success`, `failure:transient`, `reset:loop`, ...), `at` is epoch milliseconds and `sinceStart` is `at` minus the first transition. The dashboard draws one lane per step from this list.
+
 ### Quest actions
 
 All return `{ "ok": true }` unless noted.
@@ -444,6 +454,8 @@ Stored in `~/.arise/.env` with mode `0600`. Values are never returned. This is t
 
 The daemon writes JSON lines to `~/.arise/logs/daemon.log` (rotated at 5 MB, 3 files kept).
 
+Lines written while a job, a step, an agent run or a script runs carry correlation fields in `fields`: `quest_id`, `labels` (the quest's key/value labels), `step_id`, `attempt`, `run_id` and `job_id`, whichever apply. `run_id` is a per-run id on step lines and the runtime's run id on agent lines. Filter a quest's whole history with `quest_id`.
+
 ### `GET /api/logs?level=&tail=`
 
 `level`: `trace|debug|info|warn|error|fatal` (minimum level, default all). `tail`: 1..5000 (default 200).
@@ -455,6 +467,41 @@ The daemon writes JSON lines to `~/.arise/logs/daemon.log` (rotated at 5 MB, 3 f
 ### `GET /api/logs/stream?level=` (SSE)
 
 Events: `ready`, `log` (one entry as above), `ping` every 15 s.
+
+## Metrics
+
+### `GET /api/metrics?format=json|prometheus`
+
+Runtime metrics (default `format=json`; any other value is `400`).
+
+```json
+{
+  "families": [
+    {
+      "name": "arise_jobs_total",
+      "help": "text",
+      "kind": "counter|gauge|histogram",
+      "samples": [{ "name": "arise_jobs_total", "labels": { "kind": "quest.run", "outcome": "ok" }, "value": 3 }]
+    }
+  ]
+}
+```
+
+`format=prometheus` returns the same data in the Prometheus text exposition format (`text/plain; version=0.0.4`). Counters and histograms are kept in memory and restart from zero with the daemon; the queue and cost families are read from the database on each request.
+
+| Family                           | Kind      | Labels                    | Meaning                                                                           |
+| -------------------------------- | --------- | ------------------------- | --------------------------------------------------------------------------------- |
+| `arise_queue_depth`              | gauge     | `kind`, `state`           | Jobs in the durable queue; `state` is `ready`, `scheduled`, `running` or `failed` |
+| `arise_jobs_total`               | counter   | `kind`, `outcome`         | Jobs executed; `outcome` is `ok`, `retry` or `failed`                             |
+| `arise_job_run_seconds`          | histogram | `kind`                    | Time a job handler ran                                                            |
+| `arise_job_wait_seconds`         | histogram | `kind`                    | Time between a job being due and being claimed                                    |
+| `arise_step_retries_total`       | counter   | `error_kind`              | Step failures that led to a retry or quota pause, by StepError kind               |
+| `arise_trigger_suppressed_total` | counter   | `trigger`, `reason`       | Trigger firings dropped; `reason` is `dedupe` or `rate_limit`                     |
+| `arise_guardrail_blocks_total`   | counter   | `guardrail`, `point`      | Guardrail decisions that blocked work                                             |
+| `arise_cost_usd_total`           | counter   | `agent`, `model`, `label` | Agent spend; `label` is `key=value` of a quest label, empty for a quest with none |
+| `arise_cost_tokens_total`        | counter   | `agent`, `model`, `label` | Agent tokens, same labels                                                         |
+
+A quest with several labels appears under each of its labels in the cost families, so sum over `agent` and `model` for a single label, not over `label`.
 
 ## Analytics
 

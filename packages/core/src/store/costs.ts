@@ -22,6 +22,14 @@ export interface CostGroupRow {
   runs: number;
 }
 
+export interface CostDimensionRow {
+  agent: string;
+  model: string;
+  label: string;
+  usd: number;
+  tokens: number;
+}
+
 export interface CostSessionRow {
   sessionId: string;
   questId: string;
@@ -109,6 +117,25 @@ export class CostsRepo {
         .select(["agent", sql<number>`SUM(usd)`.as("usd"), sql<number>`SUM(tokens)`.as("tokens"), sql<number>`COUNT(*)`.as("runs")])
         .where("quest_id", "=", questId)
         .groupBy("agent"),
+    );
+  }
+
+  byDimension(): CostDimensionRow[] {
+    return this.db.all(
+      this.db.qb
+        .selectFrom("costs as c")
+        .leftJoin("quest_labels as l", "l.quest_id", "c.quest_id")
+        .select([
+          "c.agent as agent",
+          sql<string>`COALESCE(c.model, 'unknown')`.as("model"),
+          sql<string>`COALESCE(l.key || '=' || l.value, '')`.as("label"),
+          sql<number>`SUM(c.usd)`.as("usd"),
+          sql<number>`SUM(c.tokens)`.as("tokens"),
+        ])
+        .groupBy(["c.agent", sql`COALESCE(c.model, 'unknown')`, sql`COALESCE(l.key || '=' || l.value, '')`])
+        .orderBy("c.agent")
+        .orderBy(sql`2`)
+        .orderBy(sql`3`),
     );
   }
 

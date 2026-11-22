@@ -10,6 +10,7 @@ import {
   runScript,
   runWatcher,
   scriptDirs,
+  sendToSession,
 } from "@arise/core";
 import { deliver } from "../infra/deliver.js";
 import type { QuestService } from "./quest-service.js";
@@ -34,10 +35,8 @@ function toQuest(engine: QuestService, def: WatchDef, inst: WatchInstance, text:
 }
 
 async function toSession(engine: QuestService, def: WatchDef, inst: WatchInstance, text: string): Promise<string> {
-  const runtime = engine.ports.runtime;
-  if (runtime.send === undefined) throw new Error("the runtime cannot send to sessions");
   const sessionId = inst.sessionId ?? "";
-  await runtime.send(sessionId, sessionText(def, inst, text));
+  await sendToSession(engine.runtimeScope, sessionId, sessionText(def, inst, text));
   return `sent to session ${sessionId}`;
 }
 

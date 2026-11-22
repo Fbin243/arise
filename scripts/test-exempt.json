@@ -5,6 +5,7 @@
     "packages/core/src/repo-port.ts",
     "packages/core/src/store/migrations/types.ts",
     "packages/core/src/store/schema.ts",
+    "packages/core/src/telemetry/types.ts",
     "packages/sdk/src/client.ts",
     "packages/sdk/src/plugin.ts",
     "packages/sdk/src/port-types.ts",

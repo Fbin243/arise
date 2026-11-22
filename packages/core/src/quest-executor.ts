@@ -23,6 +23,7 @@ import {
   wokenSteps,
   restoreInputs,
 } from "./exec/step-batch.js";
+import { observeStep } from "./exec/step-observe.js";
 import { StepRuns } from "./exec/step-runs.js";
 import { startWaitWatch } from "./exec/wait-binding.js";
 import { ConfigError, messageOf } from "./fsm/errors.js";
@@ -38,6 +39,7 @@ import { type Registries, standardLayers } from "./registry/load.js";
 import type { PipelineDef, Step } from "./registry/schemas/pipeline.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
+import { Telemetry } from "./telemetry/telemetry.js";
 
 const NO_WATCHES: WatchBind = { ensure: () => undefined, drop: () => undefined };
 
@@ -50,7 +52,20 @@ export class QuestExecutor {
 
   constructor(deps: QuestExecutorDeps) {
     const r = deps.registries ?? loadRegistries(standardLayers(null, null), deps.config.agents);
-    const { registries: _, actions, bus, watches, env, home, random, watchdogTickMs, channelSet, runtimeRegistry, ...rest } = deps;
+    const {
+      registries: _,
+      actions,
+      bus,
+      watches,
+      env,
+      home,
+      random,
+      watchdogTickMs,
+      channelSet,
+      runtimeRegistry,
+      telemetry,
+      ...rest
+    } = deps;
     this.tickMs = watchdogTickMs ?? 2000;
     this.d = {
       ...rest,
@@ -64,6 +79,7 @@ export class QuestExecutor {
       random: random ?? Math.random,
       channelSet: channelSet ?? new ChannelRegistry(),
       runtimeRegistry: required(runtimeRegistry, "runtime registry"),
+      telemetry: telemetry ?? Telemetry.silent(),
     };
   }
 
@@ -203,21 +219,23 @@ export class QuestExecutor {
     await runCompensation(this.d, { questId, def }, (step) => this.exec(questId, def, { step, input: undefined, entering: true }, false));
   }
 
-  private async exec(questId: string, def: PipelineDef, call: StepCall, budget = true): Promise<StepResult> {
+  private exec(questId: string, def: PipelineDef, call: StepCall, budget = true): Promise<StepResult> {
     const { step, input, entering } = call;
-    try {
-      return await guardedRun({
-        d: this.d,
-        questId,
-        step,
-        guards: this.guards,
-        tickMs: this.tickMs,
-        budget,
-        run: () => runAction({ d: this.d, questId, step, def, input, entering }),
-      });
-    } catch (e) {
-      return { kind: "error", error: toStepError(e) };
-    }
+    return observeStep(this.d, { questId, stepId: step.id, uses: step.uses }, async () => {
+      try {
+        return await guardedRun({
+          d: this.d,
+          questId,
+          step,
+          guards: this.guards,
+          tickMs: this.tickMs,
+          budget,
+          run: () => runAction({ d: this.d, questId, step, def, input, entering }),
+        });
+      } catch (e) {
+        return { kind: "error", error: toStepError(e) };
+      }
+    });
   }
 
   hasWaiting(questId: string): boolean {

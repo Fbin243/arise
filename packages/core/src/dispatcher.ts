@@ -6,6 +6,7 @@ import type { QuestExecutor } from "./quest-executor.js";
 import { QuestControls } from "./recovery/controls.js";
 import type { ContinueOpts } from "./recovery/continue.js";
 import { parsePause } from "./recovery/policy.js";
+import { abortSession, runtimeScope } from "./runtime/sessions.js";
 import { RunningLedger } from "./exec/running-ledger.js";
 import type { QuestExtra } from "./lifecycle.js";
 import type { Store } from "./store/index.js";
@@ -233,7 +234,7 @@ export class Dispatcher {
     const names = running.join(", ");
     this.life.event(q.id, "resume", `daemon restarted during ${names}; resuming from there`);
     if (q.session_id !== null)
-      await ignoreFailure(this.pipeline.engineDeps.ports.runtime.abort(q.session_id), (message) => {
+      await ignoreFailure(abortSession(runtimeScope(this.pipeline.engineDeps), q.session_id), (message) => {
         this.life.event(q.id, "runtime.abort", message);
       });
     this.continueQuest(q.id);

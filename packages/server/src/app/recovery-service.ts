@@ -3,7 +3,7 @@ import { ignoreFailure } from "@arise/sdk/ports";
 import type { AutomationService } from "./automation-service.js";
 import type { ConfigRuntime } from "./config-runtime.js";
 import { type CheckStatus, type DoctorContext, type DoctorReport, runDoctor } from "./doctor.js";
-import type { Kernel } from "./kernel.js";
+import { type Kernel, runtimeScopeOf } from "./kernel.js";
 
 export interface WatchdogSummary {
   findings: number;
@@ -48,7 +48,7 @@ export class RecoveryService {
       {
         store: this.k.store,
         home: this.config.home,
-        runtime: this.k.options.ports.runtime,
+        runtimes: runtimeScopeOf(this.k),
         config: this.config,
         watches: this.automation.watches,
       },

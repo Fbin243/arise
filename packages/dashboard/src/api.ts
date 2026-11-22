@@ -9,6 +9,7 @@ export type Lane = Quest["lane"];
 export type PlanView = NonNullable<Quest["plan"]>;
 export type PlanQuestion = PlanView["questions"][number];
 export type QuestStep = QuestDetail["steps"][number];
+export type TimelineTransition = Data<R["quests"][":id"]["timeline"]["$get"]>["transitions"][number];
 export type StepStatus = QuestStep["status"];
 export type QuestPause = NonNullable<Quest["pause"]>;
 export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["sessions"][number];
@@ -128,6 +129,7 @@ export const api = {
   pause: (id: string) => unwrap(http().api.quests[":id"].pause.$post({ param: { id }, json: {} })),
   unpause: (id: string) => unwrap(http().api.quests[":id"].unpause.$post({ param: { id } })),
   interrupt: (id: string) => unwrap(http().api.quests[":id"].interrupt.$post({ param: { id }, json: {} })),
+  timeline: (id: string) => unwrap(http().api.quests[":id"].timeline.$get({ param: { id } })),
   retryStep: (id: string, step: string) => unwrap(http().api.quests[":id"].steps[":step"].retry.$post({ param: { id, step } })),
   skipStep: (id: string, step: string, reason: string) =>
     unwrap(http().api.quests[":id"].steps[":step"].skip.$post({ param: { id, step }, json: { reason } })),

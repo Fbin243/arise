@@ -4,6 +4,7 @@ import { GuardrailDecisionSchema, type GuardrailPoint } from "@arise/sdk/plugin"
 import { ConfigError, PolicyError } from "../fsm/errors.js";
 import { ConceptFileError, readGuardrail } from "../registry/concept-file.js";
 import { lowerGuardrail } from "../registry/schemas/guardrail.js";
+import { METRICS } from "../telemetry/metrics.js";
 import { runScript, scriptDirs } from "../script/protocol.js";
 import type { EngineDeps } from "./deps.js";
 import { questDir } from "./quest-dir.js";
@@ -85,6 +86,8 @@ export async function applyGuardrails(a: GuardrailRun): Promise<GuardedInput> {
       case "allow":
         break;
       case "block":
+        d.telemetry.metrics.count(METRICS.guardrailBlocks, { guardrail: id, point: a.point });
+        d.telemetry.log.warn({ guardrail: id, point: a.point, reason: decision.reason }, "guardrail blocked");
         throw new PolicyError(decision.reason, decision.needsHuman === true);
       case "modify":
         input = decision.input;

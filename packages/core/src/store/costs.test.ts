@@ -37,3 +37,14 @@ test("groups cost by agent and lists sessions", () => {
   expect(store.costs.sessionRows({ repoId: repo, questId: null })).toMatchObject([{ sessionId: "x1", runs: 2, usd: 3, questTitle: "one" }]);
   expect(store.costs.sessionRows({ repoId: null, questId: "q2" })).toEqual([]);
 });
+
+test("groups cost by agent, model and quest label for metrics", () => {
+  const { store } = rig();
+  store.labels.set("q1", "team", "core");
+  store.labels.set("q1", "tier", "gold");
+  expect(store.costs.byDimension()).toEqual([
+    { agent: "r", model: "unknown", label: "", usd: 4, tokens: 40 },
+    { agent: "w", model: "m1", label: "team=core", usd: 3, tokens: 30 },
+    { agent: "w", model: "m1", label: "tier=gold", usd: 3, tokens: 30 },
+  ]);
+});

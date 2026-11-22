@@ -52,6 +52,17 @@ const RecoverySchema = z.strictObject({
   watchdogMin: z.number().positive().default(5),
 });
 
+const ObservabilitySchema = z.strictObject({
+  otlp: z
+    .strictObject({
+      enabled: z.boolean().default(false),
+      endpoint: z.string().optional(),
+      serviceName: z.string().default("arise"),
+      headerEnv: z.record(z.string(), z.string()).default({}),
+    })
+    .prefault({}),
+});
+
 export const ConfigSchema = z.strictObject({
   configVersion: z.literal(CONFIG_VERSION).optional(),
   guardrails: z.array(z.string()).default([]),
@@ -62,6 +73,7 @@ export const ConfigSchema = z.strictObject({
   limits: LimitsSchema.prefault({}),
   recovery: RecoverySchema.prefault({}),
   notify: z.strictObject({ locale: z.string().default("en") }).prefault({}),
+  observability: ObservabilitySchema.prefault({}),
   modules: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
   llm: z
     .strictObject({

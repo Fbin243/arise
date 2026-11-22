@@ -1,5 +1,5 @@
 import type { LlmProviderConfig } from "@arise/adapters";
-import type { EnginePorts, RuntimeRegistry } from "@arise/core";
+import type { EnginePorts, RuntimeRegistry, Telemetry } from "@arise/core";
 import type { Channel } from "@arise/sdk/plugin";
 import type { AppEnv } from "./env.js";
 import type { ModuleHost } from "./module-host.js";
@@ -19,4 +19,5 @@ export interface ServiceOptions {
   tickMs?: number;
   random?: () => number;
   runtimes: (providers: LlmProviders) => RuntimeRegistry;
+  telemetry?: Telemetry;
 }

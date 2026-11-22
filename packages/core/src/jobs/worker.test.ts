@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Store } from "../store/index.js";
+import { captureTelemetry } from "../telemetry/test-support.js";
 import { JOB_QUEST_RUN } from "./kinds.js";
 import { JobWorker } from "./worker.js";
 
@@ -172,4 +173,65 @@ test("a retry is scheduled from the moment the handler failed, not from the mome
   const id = worker.enqueue({ kind: "slow", payload: {}, runAt: 0 });
   await worker.tick();
   expect(store.jobs.get(id ?? "")?.runAt).toBe(6000);
+});
+
+function samples(cap: ReturnType<typeof captureTelemetry>, name: string) {
+  return cap.telemetry.metrics.snapshot().find((f) => f.name === name)?.samples ?? [];
+}
+
+test("a job runs inside a job.run span and a logger carrying job, quest and label bindings", async () => {
+  const store = new Store();
+  store.quests.insert({ id: "q1", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 1 });
+  store.labels.set("q1", "team", "core");
+  const cap = captureTelemetry();
+  const worker = new JobWorker(
+    store,
+    {
+      [JOB_QUEST_RUN]: async () => {
+        cap.telemetry.log.info({}, "inside handler");
+      },
+    },
+    { now: () => 1000, telemetry: cap.telemetry },
+  );
+  const id = worker.enqueue({ kind: JOB_QUEST_RUN, payload: { questId: "q1" }, runAt: 400 });
+  await worker.tick(1000);
+  expect(cap.spans).toEqual([{ name: "job.run", attributes: { "job.id": id ?? "", "job.kind": JOB_QUEST_RUN, "job.attempt": 1 } }]);
+  expect(cap.lines.find((l) => l.message === "inside handler")?.bindings).toEqual({
+    quest_id: "q1",
+    labels: { team: "core" },
+    job_id: id ?? "",
+    attempt: 1,
+  });
+  expect(samples(cap, "arise_jobs_total")).toEqual([
+    { name: "arise_jobs_total", labels: { kind: JOB_QUEST_RUN, outcome: "ok" }, value: 1 },
+  ]);
+  const wait = samples(cap, "arise_job_wait_seconds").find((s) => s.name.endsWith("_sum"));
+  expect(wait?.value).toBeCloseTo(0.6);
+  expect(samples(cap, "arise_job_run_seconds").find((s) => s.name.endsWith("_count"))?.value).toBe(1);
+});
+
+test("retries and permanent failures are counted and logged with the job's bindings", async () => {
+  const store = new Store();
+  const cap = captureTelemetry();
+  const worker = new JobWorker(
+    store,
+    {
+      flaky: async () => {
+        throw new Error("nope");
+      },
+    },
+    { now: () => 1, random: () => 0, maxAttempts: 2, telemetry: cap.telemetry },
+  );
+  const id = worker.enqueue({ kind: "flaky", payload: {} });
+  await worker.tick(1);
+  const due = store.jobs.get(id ?? "")?.runAt ?? 0;
+  await worker.tick(due);
+  worker.enqueue({ kind: "missing", payload: {} });
+  await worker.tick(due);
+  const outcomes = samples(cap, "arise_jobs_total").map((s) => `${s.labels["kind"] ?? ""}:${s.labels["outcome"] ?? ""}=${String(s.value)}`);
+  expect(outcomes.sort()).toEqual(["flaky:failed=1", "flaky:retry=1", "missing:failed=1"]);
+  expect(cap.spans.filter((s) => s.name === "job.run" && s.error === "nope")).toHaveLength(2);
+  const retry = cap.lines.find((l) => l.message === "job will be retried");
+  expect(retry).toMatchObject({ level: "warn", bindings: { job_id: id ?? "", attempt: 1 } });
+  expect(cap.lines.find((l) => l.message === "job failed for good")?.level).toBe("error");
 });

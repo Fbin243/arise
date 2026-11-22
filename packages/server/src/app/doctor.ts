@@ -1,12 +1,12 @@
 import { existsSync, statfsSync } from "node:fs";
-import { evaluateHealth, parsePause, scanQuests } from "@arise/core";
-import type { EnginePorts, Store, WatchService } from "@arise/core";
+import { evaluateHealth, parsePause, probeRuntimes, scanQuests } from "@arise/core";
+import type { RuntimeScope, Store, WatchService } from "@arise/core";
 import type { ConfigRuntime } from "./config-runtime.js";
 
 export interface DoctorScope {
   store: Store;
   home: string | null;
-  runtime: EnginePorts["runtime"];
+  runtimes: RuntimeScope;
   config: ConfigRuntime;
   watches: WatchService;
 }
@@ -72,14 +72,16 @@ function disk(scope: DoctorScope): DoctorCheck {
 }
 
 async function runtime(scope: DoctorScope): Promise<DoctorCheck> {
-  const ping = scope.runtime.ping?.bind(scope.runtime);
-  if (ping === undefined) return check("runtime", "Agent runtime", "ok", "no probe available");
-  try {
-    await ping();
-    return check("runtime", "Agent runtime", "ok", "reachable");
-  } catch (e) {
-    return check("runtime", "Agent runtime", "fail", e instanceof Error ? e.message : String(e));
-  }
+  const probes = await probeRuntimes(scope.runtimes);
+  if (probes.length === 0) return check("runtime", "Agent runtime", "ok", "no probe available");
+  const down = probes.filter((p) => !p.ok);
+  if (down.length === 0) return check("runtime", "Agent runtime", "ok", "reachable");
+  return check(
+    "runtime",
+    "Agent runtime",
+    "fail",
+    down.map((p) => (probes.length === 1 ? p.detail : `${p.runtime}: ${p.detail}`)).join("; "),
+  );
 }
 
 function quests(scope: DoctorScope, now: number): DoctorCheck[] {

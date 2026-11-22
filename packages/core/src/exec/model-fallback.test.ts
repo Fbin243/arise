@@ -5,6 +5,7 @@ import { Lifecycle } from "../lifecycle.js";
 import type { Agent } from "../registry/schemas/agent.js";
 import { RuntimeRegistry } from "../runtime/registry.js";
 import { Store } from "../store/index.js";
+import { Telemetry } from "../telemetry/telemetry.js";
 import type { EngineDeps } from "./deps.js";
 import { attemptModels } from "./model-fallback.js";
 import { StepRuns } from "./step-runs.js";
@@ -53,6 +54,7 @@ test("falls back to the next model after a quota error", async () => {
     config: parseConfig(""),
     ports: { repo: { links: [] }, runtime: { async abort() {} } },
     runtimeRegistry: new RuntimeRegistry().register(fake),
+    telemetry: Telemetry.silent(),
   } as unknown as EngineDeps;
   const result = await attemptModels(d, agent, {
     questId,

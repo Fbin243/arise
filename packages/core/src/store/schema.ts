@@ -216,7 +216,15 @@ export interface WatchInstancesTable {
   updated_at: number;
 }
 
+export interface AgentSessionsTable {
+  session_id: string;
+  runtime: string;
+  quest_id: string;
+  created_at: number;
+}
+
 export interface Schema {
+  agent_sessions: AgentSessionsTable;
   repos: ReposTable;
   quests: QuestsTable;
   quest_steps: QuestStepsTable;

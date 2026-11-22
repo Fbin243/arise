@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { AgentSessionsRepo } from "./agent-sessions.js";
 import { ChangesRepo } from "./changes.js";
 import { CostsRepo } from "./costs.js";
 import { CronRepo } from "./cron.js";
@@ -52,6 +53,7 @@ export class Store implements StorePort {
   readonly triggers: TriggersRepo;
   readonly waits: WaitBindingsRepo;
   readonly semaphores: SemaphoresRepo;
+  readonly agentSessions: AgentSessionsRepo;
   afterTx: (() => void) | undefined;
   private applying = false;
 
@@ -79,6 +81,7 @@ export class Store implements StorePort {
     this.triggers = new TriggersRepo(this.db);
     this.waits = new WaitBindingsRepo(this.db);
     this.semaphores = new SemaphoresRepo(this.db);
+    this.agentSessions = new AgentSessionsRepo(this.db);
   }
 
   id(): string {

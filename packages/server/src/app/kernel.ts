@@ -5,6 +5,8 @@ import {
   Lifecycle,
   type Outbox,
   type RuntimeRegistry,
+  type RuntimeScope,
+  Telemetry,
   RunningLedger,
   Store,
   type TriggerEngine,
@@ -24,6 +26,11 @@ export interface Kernel {
   readonly outbox: Outbox;
   readonly triggers: TriggerEngine;
   readonly runtimes: RuntimeRegistry;
+  readonly telemetry: Telemetry;
+}
+
+export function runtimeScopeOf(kernel: Kernel): RuntimeScope {
+  return { store: kernel.store, registry: kernel.runtimes, fallback: kernel.options.ports.runtime };
 }
 
 export function createKernel(options: ServiceOptions, providers: LlmProviders): Kernel {
@@ -32,7 +39,8 @@ export function createKernel(options: ServiceOptions, providers: LlmProviders): 
   const channels = new ChannelRegistry();
   channels.register(localChannel(options.home ?? null));
   for (const channel of options.channels ?? []) channels.register(channel, true);
-  const jobs = createJobs(store, bus);
+  const telemetry = options.telemetry ?? Telemetry.silent();
+  const jobs = createJobs(store, bus, telemetry);
   return {
     options,
     store,
@@ -44,5 +52,6 @@ export function createKernel(options: ServiceOptions, providers: LlmProviders): 
     outbox: jobs.outbox,
     triggers: jobs.triggers,
     runtimes: options.runtimes(providers),
+    telemetry,
   };
 }

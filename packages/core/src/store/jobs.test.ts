@@ -70,3 +70,22 @@ test("renew extends only the owner's lease and a failed job with a successor con
   expect(store.jobs.fail(lone ?? "", "dead", "w1")).toBe("failed");
   expect(store.jobs.failed().map((j) => j.lastError)).toEqual(["dead"]);
 });
+
+test("depth separates ready, scheduled, running and failed jobs per kind", () => {
+  const store = new Store();
+  store.jobs.enqueue({ kind: "a", payload: {}, runAt: 1 });
+  store.jobs.enqueue({ kind: "a", payload: {}, runAt: 2 });
+  store.jobs.enqueue({ kind: "a", payload: {}, runAt: 500 });
+  store.jobs.enqueue({ kind: "b", payload: {}, runAt: 3 });
+  const claimed = store.jobs.claim("w", 10, 1000);
+  expect(claimed?.kind).toBe("a");
+  const failing = store.jobs.claim("w", 10, 1000);
+  store.jobs.fail(failing?.id ?? "", "boom", "w");
+  expect(store.jobs.depth(10)).toEqual([
+    { kind: "a", state: "failed", count: 1 },
+    { kind: "a", state: "running", count: 1 },
+    { kind: "a", state: "scheduled", count: 1 },
+    { kind: "b", state: "ready", count: 1 },
+  ]);
+  store.close();
+});

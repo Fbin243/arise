@@ -1,3 +1,4 @@
+import type { AgentSessionsRepo } from "./agent-sessions.js";
 import type { JobsRepo } from "./jobs.js";
 import type { EventsRepo } from "./events.js";
 import type { SubscriptionsRepo } from "./subscriptions.js";
@@ -43,6 +44,7 @@ export interface StorePort {
   triggers: TriggersRepo;
   waits: WaitBindingsRepo;
   semaphores: SemaphoresRepo;
+  agentSessions: AgentSessionsRepo;
   id(): string;
   inTransaction(): boolean;
   withTx<T>(fn: () => T): T;

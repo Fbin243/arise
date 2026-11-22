@@ -7,6 +7,7 @@ import type { Registries } from "../registry/load.js";
 import type { Store } from "../store/index.js";
 import type { RuntimeRegistry } from "../runtime/registry.js";
 import type { ChannelRegistry } from "./channels.js";
+import type { Telemetry } from "../telemetry/telemetry.js";
 import type { StepRuns } from "./step-runs.js";
 import type { PipelineStart } from "@arise/sdk/plugin";
 
@@ -40,6 +41,7 @@ export interface EngineDeps extends Registries {
   stopFileExists: () => boolean;
   channelSet: ChannelRegistry;
   runtimeRegistry: RuntimeRegistry;
+  telemetry: Telemetry;
   useRepo?: (path: string) => Promise<string>;
   startPipeline?: (request: ChildStart) => Promise<string>;
   triggerCron?: (id: string) => void;

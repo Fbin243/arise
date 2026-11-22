@@ -1,7 +1,23 @@
 export type { WatchSpec, WatchBind, EngineDeps } from "./exec/deps.js";
 export { bindWaitWatch, waitKey, STEP_WATCH } from "./exec/wait-watch.js";
 export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, type Hold, type HoldClock } from "./exec/holds.js";
+export { questBindings } from "./telemetry/bindings.js";
+export { METRICS, Metrics, type MetricFamily, type MetricSample } from "./telemetry/metrics.js";
+export { captureTelemetry, type Capture, type CapturedLine, type CapturedSpan } from "./telemetry/test-support.js";
+export { instrumentScripts } from "./telemetry/scripts.js";
+export { storeMetrics } from "./telemetry/store-metrics.js";
+export { Telemetry } from "./telemetry/telemetry.js";
+export type { LogBindings, LogSink, SpanAttributes, SpanHandle, SpanValue, TelemetrySinks, TraceSink } from "./telemetry/types.js";
 export { RuntimeRegistry } from "./runtime/registry.js";
+export {
+  abortSession,
+  probeRuntimes,
+  runtimeScope,
+  sendToSession,
+  sessionActivityAt,
+  type RuntimeProbe,
+  type RuntimeScope,
+} from "./runtime/sessions.js";
 export { collectAgentRun, startRequestOf } from "./runtime/collect.js";
 export { BUILTIN_RUNTIME_CAPS, capsOfRuntime, needsOfAgent, runtimeProblems } from "./runtime/capabilities.js";
 export { RuntimeFileSchema, RuntimeCapabilitiesSchema, type RuntimeFile } from "./registry/schemas/runtime.js";

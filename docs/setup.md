@@ -179,6 +179,24 @@ Mount repositories under `./workspaces` and register them with `arise repo add /
 
 Step timeouts, automatic retries, quota pauses, resume after a daemon restart, wait deadlines, the watchdog and `arise doctor` are described in `docs/recovery.md`. Tune them with `limits.stepTimeoutMin`, `limits.stepIdleMin` and the `recovery` section of `config.yaml`. After upgrading the daemon, restart it: quests that were mid-step resume on their own from that step.
 
+## Observability
+
+- **Logs.** `~/.arise/logs/daemon.log` and stdout carry JSON lines. Everything logged while a job, step, agent run or script executes includes `quest_id`, `labels`, `step_id`, `attempt`, `run_id` and `job_id` where they apply, for example `jq 'select(.quest_id == "<id>")' ~/.arise/logs/daemon.log`.
+- **Traces.** The daemon emits OpenTelemetry spans `job.run`, `step.run`, `agent.run` and `script.exec`, nested in that order. Nothing is exported by default. To export over OTLP/HTTP, set in `config.yaml` (user scope; restart the daemon after changing it):
+
+  ```yaml
+  observability:
+    otlp:
+      enabled: true
+      endpoint: http://localhost:4318/v1/traces
+      serviceName: arise
+      headerEnv: { authorization: OTLP_AUTH }
+  ```
+
+  `endpoint` is the full traces URL; omit it to use the standard `OTEL_EXPORTER_OTLP_*` environment variables. `headerEnv` maps a header name to the name of a secret (`~/.arise/.env` or the environment), so tokens never sit in the config file.
+- **Metrics.** `GET /api/metrics` (JSON) and `GET /api/metrics?format=prometheus` expose queue depth, job latency, retries by StepError, trigger dedupe and rate-limit counts, guardrail blocks and cost by agent, model and label. See `docs/api.md`.
+- **Timeline.** The quest page shows a per-step timeline built from the step state transitions (`GET /api/quests/:id/timeline`).
+
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.

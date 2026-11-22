@@ -32,7 +32,7 @@ Skip marks the step `success` with detail `skipped: <reason>`. Go to resets the 
 | `idleMin`    | step; default `limits.stepIdleMin` (30)    | an agent that produced no runtime activity (tool calls, text, steps) for this long; `0` disables                                                 |
 | `maxMinutes` | pipeline `limits` / config                 | quest wall clock, now enforced **while a step runs** and not only between steps; time paused by gates and waits (the pause clock) does not count |
 
-On a breach the agent session is aborted through `RuntimePort.abort`, a running script gets `SIGTERM` then `SIGKILL` (the runner honours an abort signal), the step ends with status `timeout` and the quest follows `on.timeout` if the step has one, otherwise it needs a human with `<step> timed out: <reason>`. A quest-wide `maxMinutes` breach blocks with "quest time limit reached".
+On a breach each agent session is aborted on the runtime that owns it (the runtime id is stored with the session in `agent_sessions`; a session recorded before that table existed falls back to the default OpenCode runtime), a running script gets `SIGTERM` then `SIGKILL` (the runner honours an abort signal), the step ends with status `timeout` and the quest follows `on.timeout` if the step has one, otherwise it needs a human with `<step> timed out: <reason>`. A quest-wide `maxMinutes` breach blocks with "quest time limit reached".
 
 ```yaml
 - id: build
@@ -80,7 +80,7 @@ The daemon runs a watchdog every `recovery.watchdogMin` minutes (default 5). It
 - advances waiting steps whose `maxWaitMin` passed,
 - evaluates watcher health (above) and the doctor (below), notifying once when a check starts to fail and once when it recovers (`arise.doctor.failed`).
 
-`arise doctor` (exit code 1 on `fail`) and `GET /api/health/doctor` return `{ status, at, checks: [{ id, label, status, detail }] }`, each status `ok`, `warn` or `fail`: `daemon`, `database` (integrity check), `disk` (free space, warn under 5 GB, fail under 1 GB), `runtime` (OpenCode reachable), `stuck`, `waiting` (blocked, paused or approval reminders due), `watchers`, `registry` (problems) and `stop` (the STOP file). The dashboard header shows the system state with the worst check and opens the same list. `POST /api/health/doctor/scan` runs the watchdog now.
+`arise doctor` (exit code 1 on `fail`) and `GET /api/health/doctor` return `{ status, at, checks: [{ id, label, status, detail }] }`, each status `ok`, `warn` or `fail`: `daemon`, `database` (integrity check), `disk` (free space, warn under 5 GB, fail under 1 GB), `runtime` (every registered runtime that can be probed is reachable; OpenCode by default), `stuck`, `waiting` (blocked, paused or approval reminders due), `watchers`, `registry` (problems) and `stop` (the STOP file). The dashboard header shows the system state with the worst check and opens the same list. `POST /api/health/doctor/scan` runs the watchdog now.
 
 ## Config reference
 

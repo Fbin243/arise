@@ -21,6 +21,12 @@ export class QuestQueries {
     return questSteps({ store: this.k.store, config: this.config }, questId);
   }
 
+  timeline(questId: string) {
+    const rows = this.k.store.transitions.list(questId);
+    const first = rows[0]?.at ?? 0;
+    return rows.map((r) => ({ id: r.id, stepId: r.stepId, from: r.from, to: r.to, event: r.event, at: r.at, sinceStart: r.at - first }));
+  }
+
   view(q: QuestRow) {
     return questView(
       this.k.store,

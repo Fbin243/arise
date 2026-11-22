@@ -13,6 +13,7 @@ import { FactsPanel } from "../components/FactsPanel";
 import { EventsTable } from "../components/EventsTable";
 import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
+import { QuestTimeline } from "../components/QuestTimeline";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
 import { useLockPageScroll } from "../use-lock-page-scroll";
@@ -247,6 +248,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
       <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
       <SteerForm value={text} onChange={setText} steer={m.steer} />
       <PlanPanel data={data} />
+      <QuestTimeline questId={data.id} live={data.stage !== "done" && data.stage !== "failed"} now={now} />
       <Costs data={data} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">

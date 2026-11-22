@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { FULL_RUNTIME_CAPS, type AgentRuntime } from "@arise/sdk/ports";
 import { timeExceeded } from "../exec/limits.js";
 import { classifyStepError } from "./classify.js";
 import { backoffMs, parsePause } from "./policy.js";
@@ -38,6 +39,36 @@ describe("step timeout", () => {
     expect(q.needs_human).toBe(1);
     expect(q.needs_human_reason).toContain("build timed out");
     expect(t.kinds()).toContain("timeout");
+  });
+
+  it("aborts a hung agent on the runtime that owns its session, not on the default one", async () => {
+    const t = setup({
+      pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: remote, prompt: build, timeoutMin: 0.0005 }\n",
+      bots: { "bots/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\naccess: worktree-write\n" },
+      files: { "runtimes/remote.yaml": "id: remote\ncommand: remote-agent\n" },
+    });
+    const aborted: string[] = [];
+    const remote: AgentRuntime = {
+      id: "remote",
+      capabilities: FULL_RUNTIME_CAPS,
+      async *start(req) {
+        req.onSession?.("remote-1");
+        await new Promise(() => undefined);
+        yield { type: "done", runId: req.runId };
+      },
+      abort: (id) => {
+        aborted.push(id);
+        return Promise.resolve();
+      },
+    };
+    t.fake.runtimeRegistry.register(remote);
+    const defaultAborted = hang(t.runtime, 0);
+    t.store.quests.patch(t.questId, { completed: 0 });
+    t.dispatcher.reArise(t.questId, { fromStart: true });
+    await t.dispatcher.idle();
+    expect(aborted).toEqual(["remote-1"]);
+    expect(defaultAborted).toEqual([]);
+    expect(t.status()["build"]).toBe("timeout");
   });
 
   it("follows on.timeout with a bounded loop", async () => {

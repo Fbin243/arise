@@ -66,6 +66,7 @@ function executorFor(scope: ExecutorScope, loaded: Loaded, actions: ActionRegist
     ...(options.tickMs === undefined ? {} : { watchdogTickMs: options.tickMs }),
     ...(options.random === undefined ? {} : { random: options.random }),
     runtimeRegistry: kernel.runtimes,
+    telemetry: kernel.telemetry,
   });
 }
 

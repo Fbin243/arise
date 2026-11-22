@@ -278,6 +278,41 @@
       },
       "additionalProperties": false
     },
+    "observability": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "otlp": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "serviceName": {
+              "default": "arise",
+              "type": "string"
+            },
+            "headerEnv": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "modules": {
       "default": {},
       "type": "object",

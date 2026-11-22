@@ -12,7 +12,7 @@ import {
   type OpenCodeRuntime,
 } from "@arise/adapters";
 import { createGitRepo, resolveGithubToken } from "@arise/builtins";
-import { type EnginePorts, parseConfig, warnRegistries } from "@arise/core";
+import { type EnginePorts, Telemetry, instrumentScripts, parseConfig, warnRegistries } from "@arise/core";
 import type { ProviderAuthPort } from "@arise/sdk/ports";
 import { announceUrl, createClientParts, createPublicUrl } from "../app/client-parts.js";
 import { defaultDoctorContext } from "../app/doctor.js";
@@ -26,6 +26,8 @@ import { createStaticHandler } from "../http/static.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import { loadConfigFile, userConfigPath } from "../infra/config-files.js";
+import { type OtlpHandle, startOtlp } from "../infra/otlp.js";
+import { otelTraceSink, pinoSink } from "../infra/telemetry.js";
 import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
@@ -83,6 +85,8 @@ interface Infrastructure {
   activity: ActivityHub;
   ports: EnginePorts;
   moduleHost: ModuleHost;
+  telemetry: Telemetry;
+  otlp: OtlpHandle | undefined;
 }
 
 async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
@@ -90,7 +94,10 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
   const { log, fileLog } = createLogger(cfg);
   const env = await loadSecrets(cfg.home, vars, resolveGithubToken);
-  const locale = cfg.locale ?? loadConfigFile(userConfigPath(cfg.home)).config.notify.locale;
+  const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
+  const locale = cfg.locale ?? userConfig.notify.locale;
+  const otlp = startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
+  const telemetry = new Telemetry({ log: pinoSink(log), trace: otelTraceSink() });
   const defaults = parseConfig("");
   const activity = new ActivityHub();
   const runtime = await createOpenCodeRuntime({
@@ -101,14 +108,30 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   });
   mkdirSync(cfg.worktreeRoot, { recursive: true });
   const ports: EnginePorts = {
-    script: createScriptRunner(() => env.inherited()),
+    script: instrumentScripts(
+      createScriptRunner(() => env.inherited()),
+      telemetry,
+    ),
     runtime,
     repo: createGitRepo(cfg.worktreeRoot),
     workdir: createScratchDirs(),
     shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
   };
   const moduleHost = new ModuleHost({ env: (name) => env.get(name), log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
-  return { cfg, env, log, fileLog, locale, runtime, accounts: await createOpenCodeAccounts(), activity, ports, moduleHost };
+  return {
+    cfg,
+    env,
+    log,
+    fileLog,
+    locale,
+    runtime,
+    accounts: await createOpenCodeAccounts(),
+    activity,
+    ports,
+    moduleHost,
+    telemetry,
+    otlp,
+  };
 }
 
 function buildService(infra: Infrastructure): QuestService {
@@ -126,6 +149,7 @@ function buildService(infra: Infrastructure): QuestService {
       modules: moduleHost,
       channels: [createLogChannel((line) => log.info(line), infra.locale)],
       namer: completionNamer(runtime.complete, defaults.summarizer.model),
+      telemetry: infra.telemetry,
     },
     { ...defaultDoctorContext(stopFilePath(cfg.home)) },
   );
@@ -147,7 +171,7 @@ function prepare(service: QuestService, infra: Infrastructure): void {
 
 export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
-  const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
+  const { cfg, log, fileLog, activity, accounts, runtime, moduleHost, otlp } = infra;
   const service = buildService(infra);
   const cdc = new ChangeBroadcaster(service.store);
   const url = createPublicUrl();
@@ -214,6 +238,7 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       await server.stop(true);
       await runtime.close();
       service.close();
+      await otlp?.shutdown();
     },
   };
 }

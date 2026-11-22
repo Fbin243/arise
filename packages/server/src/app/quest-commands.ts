@@ -1,8 +1,8 @@
 import type { Signal } from "@arise/sdk/plugin";
 import { ignoreFailure } from "@arise/sdk/ports";
-import type { WatchService } from "@arise/core";
+import { abortSession, type WatchService } from "@arise/core";
 import type { ConfigRuntime } from "./config-runtime.js";
-import type { Kernel } from "./kernel.js";
+import { type Kernel, runtimeScopeOf } from "./kernel.js";
 import { type QuestOptions, startQuest } from "./quest-create.js";
 
 export class QuestCommands {
@@ -60,7 +60,7 @@ export class QuestCommands {
     const q = store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
     if (q.session_id)
-      await ignoreFailure(this.k.options.ports.runtime.abort(q.session_id), (message) => {
+      await ignoreFailure(abortSession(runtimeScopeOf(this.k), q.session_id), (message) => {
         life.event(questId, "runtime.abort", message);
       });
     this.automation.watches.stopQuest(questId, "quest stopped");
