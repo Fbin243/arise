@@ -37,7 +37,7 @@ function eventOf(d: EngineDeps, questId: string, result: StepResult): StepEvent 
       if (isManualPause(d.store.stepState.pause(questId))) return { type: "suspend", detail: "paused by hand" };
       return { type: "timeout", detail: result.detail };
     case "retry":
-      return { type: "failure", error: stepError("transient", result.detail) };
+      return { type: "failure", error: stepError(result.contended === undefined ? "transient" : "contended", result.detail) };
     case "pause":
       return { type: "failure", error: stepError("quota", result.detail) };
     case "error":
@@ -89,7 +89,7 @@ async function drain(s: Settling, applied: Applied): Promise<boolean> {
 
 function countRetry(s: Settling, event: StepEvent, applied: Applied): void {
   const { d, questId, step } = s;
-  if (event.type !== "failure" || (applied.to !== "retry_wait" && applied.to !== "paused")) return;
+  if (event.type !== "failure" || event.error.kind === "contended" || (applied.to !== "retry_wait" && applied.to !== "paused")) return;
   d.telemetry.metrics.count(METRICS.stepRetries, { error_kind: event.error.kind });
   const bindings = { ...questBindings(d.store, questId), step_id: step.id, attempt: d.store.steps.attempts(questId, step.id) };
   d.telemetry.log

@@ -7,10 +7,6 @@ limits:
   semaphores:
     model:
       research-agent/deep: 2
-recovery:
-  retry:
-    max: 8
-    backoffSec: [1, 5, 15]
 llm:
   providers:
     openai:

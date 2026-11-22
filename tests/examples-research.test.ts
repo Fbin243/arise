@@ -130,6 +130,10 @@ describe.skipIf(PYTHON === null)("multi-agent research (watcher, trigger, pipeli
       const children = byPipeline("research-topic").map((q) => stepStates(engine, q.id));
       expect(children.every((s) => s["gather"] === "succeeded" && s["edit"] === "succeeded")).toBe(true);
 
+      const timelines = quests().flatMap((q) => engine.store.questEvents.list(q.id).map((e) => e.kind));
+      expect(timelines).not.toContain("retry");
+      expect(timelines).not.toContain("resumed");
+
       const first = turns(agent.log);
       expect(
         first

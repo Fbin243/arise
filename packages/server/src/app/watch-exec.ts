@@ -6,6 +6,7 @@ import {
   paramEnv,
   recordOf,
   renderString,
+  repoScope,
   resolveParams,
   runScript,
   runWatcher,
@@ -64,7 +65,11 @@ function emitAll(engine: QuestService, inst: WatchInstance, raw: unknown): { emi
   const problems: string[] = [];
   for (const ev of eventsOf(raw)) {
     try {
-      const made = engine.bus.emit(ev.name, ev.payload, { source: `watch:${inst.id}`, ...(ev.key === undefined ? {} : { key: ev.key }) });
+      const made = engine.bus.emit(ev.name, ev.payload, {
+        source: `watch:${inst.id}`,
+        ...repoScope(inst.questId === null ? undefined : engine.store.quests.get(inst.questId)?.repo_id),
+        ...(ev.key === undefined ? {} : { key: ev.key }),
+      });
       if (made !== undefined) emitted++;
     } catch (e) {
       problems.push(errorText(e));

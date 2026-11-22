@@ -35,6 +35,24 @@ test("conceptOfPath reads the parent folder and reports positional errors", () =
   expect(report.problems[0]?.message).toContain("extra");
 });
 
+test("a hyphenated step id in when is reported at its line with the bracket form", () => {
+  const dir = tree({
+    "config.yaml": "configVersion: 2\n",
+    "pipelines/p.yaml":
+      "steps:\n  - { id: approve-reply, uses: script }\n  - { id: next, uses: script, needs: [approve-reply], when: \"steps.approve-reply.state == 'succeeded'\" }\n",
+  });
+  const report = validateFile(join(dir, "pipelines/p.yaml"));
+  expect(report.ok).toBe(false);
+  expect(report.problems[0]?.line).toBe(3);
+  expect(report.problems[0]?.message).toContain('steps["approve-reply"].state');
+  const bracket = tree({
+    "config.yaml": "configVersion: 2\n",
+    "pipelines/p.yaml":
+      "steps:\n  - { id: approve-reply, uses: script }\n  - { id: next, uses: script, needs: [approve-reply], when: \"steps['approve-reply'].state == 'succeeded'\" }\n",
+  });
+  expect(validateFile(join(bracket, "pipelines/p.yaml")).problems).toEqual([]);
+});
+
 test("reads skills, legacy folders, v1 normalize and id mismatches", () => {
   const v1 = tree({
     "bots/a.yaml": "model: p/m\naccess: read-only\n",

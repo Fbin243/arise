@@ -64,7 +64,7 @@ export async function runWebhookStage(engine: QuestService, row: { source: strin
   const p = await parsed(engine, input, t.view, errors);
   if (t.notify !== "" && def.deliver.length > 0)
     await deliver(engine, def.deliver, { area: "hooks", source: id, title: id, text: t.notify });
-  const events = emitAll(engine, id, t.events, errors) + p.events;
+  const events = emitAll(engine, { id, repoId: r.repo?.id }, t.events, errors) + p.events;
   engine.bus.emit(
     `hook.${id}.ready`,
     {

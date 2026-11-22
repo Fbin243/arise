@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   type ActionRegistry as ActionSet,
   ActionRegistry,
@@ -8,11 +9,13 @@ import {
   DEFAULTS_DIR,
   type Dispatcher,
   type Entry,
+  type EventDecl,
   ModuleSet,
   type QuestExecutor,
   type QuestRow,
   type Registries,
   applyAgentOverrides,
+  eventPayloadProblem,
   loadRegistriesUnchecked,
   moduleSettings,
   needsRepo,
@@ -24,6 +27,12 @@ import type { Kernel } from "./kernel.js";
 import { reloadTriggers } from "./jobs.js";
 import type { ServiceOptions } from "./options.js";
 import { defaultRepo } from "./workspace-repo.js";
+
+type Declared = { decl: EventDecl } | { problem: string };
+
+function declaredProblem(declared: Declared, payload: Record<string, unknown>): string | null {
+  return "problem" in declared ? declared.problem : eventPayloadProblem(declared.decl, payload);
+}
 
 export interface QuestRuntime {
   path: string | null;
@@ -83,7 +92,7 @@ export class ConfigRuntime {
 
   attach(kernel: Kernel): void {
     this.kernel = kernel;
-    kernel.bus.validate = (name, payload) => this.validateEvent(name, payload);
+    kernel.bus.validate = (name, payload, repoId) => this.validateEvent(name, payload, repoId);
   }
 
   boot(links: ConfigLinks): void {
@@ -251,15 +260,42 @@ export class ConfigRuntime {
     return all;
   }
 
-  private validateEvent(name: string, payload: Record<string, unknown>): string | null {
-    if (/^(?:quest|custom|arise|hook|cron|watch)\./.test(name)) return null;
+  private validateEvent(name: string, payload: Record<string, unknown>, repoId?: string): string | null {
+    if (/^(?:quest|arise|hook|cron|watch)\./.test(name)) return null;
+    const declared = this.declaredEvent(name, repoId);
+    if (name.startsWith("custom.")) return declared === undefined ? null : declaredProblem(declared, payload);
     for (const set of this.moduleSets()) {
       const entry = set.event(name);
       if (entry === undefined) continue;
       const r = entry.schema.safeParse(payload);
       return r.success ? null : r.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     }
-    return `undeclared event (declare it in an integration or use the custom. prefix)`;
+    if (declared !== undefined) return declaredProblem(declared, payload);
+    return `undeclared event (declare it in an integration or an events/${name}.yaml file, or use the custom. prefix)`;
+  }
+
+  private declaredEvent(name: string, repoId: string | undefined): Declared | undefined {
+    const own = repoId === undefined ? undefined : this.repos.get(repoId);
+    if (own !== undefined) {
+      const decl = own.pipeline.actions.eventDecl(name);
+      return decl === undefined ? undefined : { decl };
+    }
+    const base = this.baseActions.eventDecl(name);
+    if (base !== undefined) return { decl: base };
+    const found = [...this.repos.values()].flatMap((rt) => {
+      const decl = rt.pipeline.actions.eventDecl(name);
+      return decl === undefined ? [] : [{ project: rt.name, decl }];
+    });
+    const [first, ...rest] = found;
+    if (first === undefined) return undefined;
+    if (rest.every((other) => isDeepStrictEqual(other.decl.definition, first.decl.definition))) return { decl: first.decl };
+    const projects = found
+      .map((entry) => entry.project)
+      .sort()
+      .join(", ");
+    return {
+      problem: `${name} is declared differently by projects ${projects}; emit it from a quest of one project or declare it once in the user layer`,
+    };
   }
 
   private loadBaseConfig(): AriseConfig {

@@ -1,4 +1,4 @@
-import { type WebhookView, eventsOf, isScriptRef, renderBraces, runScript, scriptDirs } from "@arise/core";
+import { type WebhookView, eventsOf, isScriptRef, renderBraces, repoScope, runScript, scriptDirs } from "@arise/core";
 import type { EmittedEvent } from "@arise/sdk/plugin";
 import { deliver } from "../infra/deliver.js";
 import type { QuestService } from "./quest-service.js";
@@ -16,11 +16,20 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function emitAll(engine: QuestService, webhookId: string, events: EmittedEvent[], errors: string[]): number {
+export interface HookSource {
+  id: string;
+  repoId?: string | undefined;
+}
+
+export function emitAll(engine: QuestService, hook: HookSource, events: EmittedEvent[], errors: string[]): number {
   let n = 0;
   for (const ev of events) {
     try {
-      const done = engine.bus.emit(ev.name, ev.payload, { source: `hook:${webhookId}`, ...(ev.key === undefined ? {} : { key: ev.key }) });
+      const done = engine.bus.emit(ev.name, ev.payload, {
+        source: `hook:${hook.id}`,
+        ...repoScope(hook.repoId),
+        ...(ev.key === undefined ? {} : { key: ev.key }),
+      });
       if (done !== undefined) n++;
     } catch (e) {
       errors.push(message(e));
@@ -101,7 +110,7 @@ export async function parsed(engine: QuestService, input: DeliveryInput, view: W
       },
     );
     const next = { ...view, repo: res.repoPath ?? "" };
-    const events = emitAll(engine, id, res.events, errors);
+    const events = emitAll(engine, { id, repoId: r.repo?.id }, res.events, errors);
     return { view: next, events, stop: res.repoPath === undefined && def.then.length === 0 };
   } catch (e) {
     errors.push(message(e));
@@ -115,7 +124,7 @@ export async function processDelivery(engine: QuestService, input: DeliveryInput
   const errors: string[] = [];
   const t = await transform(engine, input, start);
   if (t.ignore !== null) return { status: 200, body: `ignored: ${t.ignore}`, outcome: "ignored", events: 0, actions: 0 };
-  let events = emitAll(engine, id, t.events, errors);
+  let events = emitAll(engine, { id, repoId: r.repo?.id }, t.events, errors);
   if (t.notify !== "" && def.deliver.length > 0)
     await deliver(engine, def.deliver, { area: "hooks", source: id, title: id, text: t.notify });
   if (def.deliverOnly) {

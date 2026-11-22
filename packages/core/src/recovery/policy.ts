@@ -37,6 +37,7 @@ export interface PauseInfo {
   detail: string;
   until: number | null;
   at: number;
+  queued?: true;
 }
 
 export function parsePause(v: unknown): PauseInfo | undefined {
@@ -49,6 +50,7 @@ export function parsePause(v: unknown): PauseInfo | undefined {
     detail: typeof r["detail"] === "string" ? r["detail"] : "",
     until: typeof r["until"] === "number" ? r["until"] : null,
     at: typeof r["at"] === "number" ? r["at"] : 0,
+    ...(r["queued"] === true ? { queued: true as const } : {}),
   };
 }
 

@@ -43,6 +43,7 @@ export { questVars } from "./exec/quest-vars.js";
 export { normalizeConfig, normalizeEntry } from "./registry/normalize.js";
 export { Unsupported } from "./registry/normalize-support.js";
 export { manifestSchemas } from "./actions/manifests.js";
+export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
 export { ConceptFileError } from "./registry/concept-file.js";
 export { locateProblems } from "./registry/semantic.js";
@@ -129,7 +130,7 @@ export { type ControlDeps, QuestControls } from "./recovery/controls.js";
 export { GuardSet, type GuardArgs, guardedRun } from "./recovery/guard.js";
 export { type DispatcherLimits, Dispatcher } from "./dispatcher.js";
 export { createFakeTranscript, type FakeOptions, makeFakePorts } from "./__tests__/fakes.js";
-export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus } from "./bus.js";
+export { type EventListener, CORE_EVENT_PREFIX, FREE_EVENT_PREFIX, type EventValidator, EventBus, repoScope } from "./bus.js";
 export { type Schedule, type ParsedSchedule, parseDuration, parseSchedule, nextRun, followUp, nextRuns } from "./cron/schedule.js";
 export { type JobSpec, type RunRecord, type ExecResult, type CronOptions, CronService } from "./cron/service.js";
 export {

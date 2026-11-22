@@ -32,6 +32,8 @@ interface Next {
   effects: Effect[];
 }
 
+export const CONTENTION_RETRY_MS = 1_000;
+
 const clip = (text: string): string => text.slice(0, DETAIL_MAX);
 
 const seconds = (ms: number): string => `${String(Math.round(ms / 1000))}s`;
@@ -114,6 +116,20 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
   };
 }
 
+function contended(state: StepState, message: string, ctx: TransitionCtx): Next {
+  if (state === "waiting") return { state: "waiting", effects: [{ type: "project", status: "wait", detail: clip(`queued: ${message}`) }] };
+  const until = ctx.now + CONTENTION_RETRY_MS;
+  const pause: PauseInfo = { reason: "retry", step: ctx.stepId, detail: message.slice(0, 500), until, at: ctx.now, queued: true };
+  return {
+    state: "retry_wait",
+    effects: [
+      { type: "project", status: "pending", detail: clip(`queued: ${message}`) },
+      { type: "setPause", pause },
+      { type: "schedule", kind: "quest.timer", runAt: until },
+    ],
+  };
+}
+
 function quota(message: string, ctx: TransitionCtx): Next {
   const { count, max, cooldownMin } = ctx.quota;
   const n = count + 1;
@@ -152,6 +168,8 @@ function failureOf(state: StepState, event: Extract<StepEvent, { type: "failure"
   switch (event.error.kind) {
     case "transient":
       return transient(state, message, ctx);
+    case "contended":
+      return contended(state, message, ctx);
     case "quota":
       return quota(message, ctx);
     case "needs_input":

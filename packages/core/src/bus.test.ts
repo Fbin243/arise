@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { EventBus } from "./bus.js";
+import { EventBus, repoScope } from "./bus.js";
 import { Store } from "./store/index.js";
 
 test("stores events without notifying until publish, and dedupes by key", () => {
@@ -31,4 +31,18 @@ test("validates payloads and records a failing listener as an error to retry", (
   const errors = bus.publish(event ?? { id: "", name: "", key: null, payload: {}, source: "", createdAt: 0 });
   expect(errors.map((e) => e.message)).toEqual(["listener"]);
   expect(bus.listenerErrors).toBe(1);
+});
+
+test("hands the producing repo to the validator and leaves unscoped emits unscoped", () => {
+  const bus = new EventBus(new Store());
+  const seen: Array<string | undefined> = [];
+  bus.validate = (_name, _payload, repoId) => {
+    seen.push(repoId);
+    return null;
+  };
+  bus.emit("custom.a", {});
+  bus.emit("custom.a", {}, { repoId: "r1" });
+  bus.emit("custom.a", {}, repoScope(null));
+  bus.emit("custom.a", {}, repoScope("r2"));
+  expect(seen).toEqual([undefined, "r1", undefined, "r2"]);
 });

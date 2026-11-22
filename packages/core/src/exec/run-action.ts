@@ -10,7 +10,8 @@ import { stepContext } from "./step-context.js";
 import type { StepScope } from "./step-scope.js";
 import { applyGuardrails } from "./guardrails.js";
 import { z } from "zod";
-import { WaitOptionsSchema, type WaitOptions } from "../registry/action-options.js";
+import { WaitOptionsSchema } from "../registry/action-options.js";
+import type { ActionStepResult } from "../fsm/types.js";
 
 const ResultSchema = z
   .object({
@@ -70,9 +71,9 @@ function takeStepHold(a: ActionRun, now: number, slot?: Slot): ReturnType<typeof
   });
 }
 
-async function runOne(a: ActionRun, slot?: Slot): Promise<ActionResult & { waitBinding?: WaitOptions }> {
+async function runOne(a: ActionRun, slot?: Slot): Promise<ActionStepResult> {
   const taken = takeStepHold(a, Date.now(), slot);
-  if ("blocked" in taken) return { kind: "retry", detail: `semaphore ${taken.blocked}` };
+  if ("blocked" in taken) return { kind: "retry", detail: `waiting for semaphore ${taken.blocked}`, contended: taken.blocked };
   const stopKeeping = keepHolds(a.d.store, taken.hold);
   try {
     const entry = a.d.actions.must(a.step.uses);
@@ -97,7 +98,7 @@ async function runOne(a: ActionRun, slot?: Slot): Promise<ActionResult & { waitB
   }
 }
 
-export async function runAction(a: ActionRun): Promise<ActionResult & { waitBinding?: WaitOptions }> {
+export async function runAction(a: ActionRun): Promise<ActionStepResult> {
   if (a.step.map === undefined) return runOne(a);
   const result = await runMap({ d: a.d, questId: a.questId, step: a.step, parallel: parallelSafe(a.d, a.step) }, (slot) => runOne(a, slot));
   record(a, result.outputs);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { ALLOWED_EVENTS, forgetsChildren, isAllowed, transition } from "./transition.js";
+import { ALLOWED_EVENTS, CONTENTION_RETRY_MS, forgetsChildren, isAllowed, transition } from "./transition.js";
 import { plainCtx } from "./apply.js";
 import { EVENT_TYPES, type Effect, type StepEvent, STEP_STATES, type StepState, type TransitionCtx } from "./types.js";
 
@@ -28,7 +28,7 @@ interface Case {
 }
 
 const done = (kind: "success" | "fail" | "revise" | "wait" | "halt", detail = "d"): StepEvent => ({ type: "outcome", kind, detail });
-const error = (kind: "transient" | "quota" | "needs_input" | "config" | "fatal"): StepEvent => ({
+const error = (kind: "transient" | "contended" | "quota" | "needs_input" | "config" | "fatal"): StepEvent => ({
   type: "failure",
   error: { kind, message: "boom" },
 });
@@ -108,6 +108,15 @@ const CASES: Case[] = [
     to: "waiting",
     effects: ["counter", "timeline", "project"],
   },
+  {
+    name: "contention queues a running step without touching the retry budget",
+    from: "running",
+    event: error("contended"),
+    to: "retry_wait",
+    effects: ["project", "setPause", "schedule"],
+    ctx: SPENT_RETRY,
+  },
+  { name: "contention keeps a waiting step waiting", from: "waiting", event: error("contended"), to: "waiting", effects: ["project"] },
   { name: "interrupted by a restart", from: "running", event: { type: "interrupted" }, to: "running", effects: ["counter"] },
   { name: "cancelled", from: "running", event: { type: "cancel", reason: "stopped" }, to: "cancelled", effects: ["project"] },
   { name: "cancel waiting", from: "waiting", event: { type: "cancel", reason: "stopped" }, to: "cancelled", effects: ["project"] },
@@ -249,6 +258,18 @@ describe("transition effects", () => {
     });
     expect(list[3]).toEqual({ type: "schedule", kind: "quest.timer", runAt: NOW + 30_000 });
     expect(list[4]).toEqual({ type: "timeline", kind: "retry", detail: "build: transient error, retry 1/2 in 30s: boom" });
+  });
+
+  it("queues a contended step for a short durable timer without a retry count, log row or timeline event", () => {
+    expect(effects("running", error("contended"), SPENT_RETRY)).toEqual([
+      { type: "project", status: "pending", detail: "queued: boom" },
+      {
+        type: "setPause",
+        pause: { reason: "retry", step: "build", detail: "boom", until: NOW + CONTENTION_RETRY_MS, at: NOW, queued: true },
+      },
+      { type: "schedule", kind: "quest.timer", runAt: NOW + CONTENTION_RETRY_MS },
+    ]);
+    expect(CONTENTION_RETRY_MS).toBeLessThanOrEqual(5_000);
   });
 
   it("keeps waiting steps waiting while counting the retry", () => {

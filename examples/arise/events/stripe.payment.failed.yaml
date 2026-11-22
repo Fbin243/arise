@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../schemas/events.schema.json
+description: A Stripe invoice payment failed.
+key: invoice
+schema:
+  type: object
+  required: [customer, invoice]
+  properties:
+    customer: { type: string }
+    invoice: { type: string }

@@ -71,7 +71,7 @@ function endPause(d: EngineDeps, questId: string, pause: PauseInfo | undefined):
   d.life.machine.clearPause(questId);
   if (pause.reason !== "retry") d.life.resumeClock(questId);
   const ended = { quota: "quota pause ended", manual: "resumed by hand", retry: "retry backoff elapsed" };
-  d.life.event(questId, "resumed", ended[pause.reason]);
+  if (pause.queued !== true) d.life.event(questId, "resumed", ended[pause.reason]);
 }
 
 export function planContinue(d: EngineDeps, id: string, def: PipelineDef, opts: ContinueOpts = {}): ContinuePlan {

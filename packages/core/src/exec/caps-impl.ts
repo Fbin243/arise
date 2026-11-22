@@ -5,6 +5,7 @@ import { runAgent } from "./agent-run.js";
 import { bail, block, needsHuman, notify } from "./human.js";
 import type { StepScope } from "./step-scope.js";
 import { ConfigError } from "../fsm/errors.js";
+import { repoScope } from "../bus.js";
 
 export function agentsCap(s: StepScope): AgentsCap {
   const { d, questId } = s;
@@ -18,7 +19,11 @@ export function eventsCap(s: StepScope): EventsCap {
   const { d, questId } = s;
   return {
     emit: (name, payload, options) =>
-      d.bus.emit(name, payload, { source: s.source, ...(options?.key === undefined ? {} : { key: options.key }) }) !== undefined,
+      d.bus.emit(name, payload, {
+        source: s.source,
+        ...repoScope(d.store.quests.get(questId)?.repo_id),
+        ...(options?.key === undefined ? {} : { key: options.key }),
+      }) !== undefined,
     record: (kind, detail) => d.life.event(questId, kind, detail),
     since: (names, after) => d.store.events.bus(names, after),
   };

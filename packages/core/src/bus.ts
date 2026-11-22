@@ -6,7 +6,11 @@ export type EventListener = (event: BusEvent) => void;
 export const CORE_EVENT_PREFIX = "quest.";
 export const FREE_EVENT_PREFIX = "custom.";
 
-export type EventValidator = (name: string, payload: Record<string, unknown>) => string | null;
+export type EventValidator = (name: string, payload: Record<string, unknown>, repoId?: string) => string | null;
+
+export function repoScope(repoId: string | null | undefined): { repoId?: string } {
+  return repoId === null || repoId === undefined ? {} : { repoId };
+}
 
 export class EventBus {
   private readonly listeners = new Map<string, Set<EventListener>>();
@@ -16,8 +20,12 @@ export class EventBus {
 
   constructor(private readonly store: Store) {}
 
-  emit(name: string, payload: Record<string, unknown>, opts: { key?: string; source?: string } = {}): BusEvent | undefined {
-    const problem = this.validate(name, payload);
+  emit(
+    name: string,
+    payload: Record<string, unknown>,
+    opts: { key?: string; source?: string; repoId?: string } = {},
+  ): BusEvent | undefined {
+    const problem = this.validate(name, payload, opts.repoId);
     if (problem !== null) throw new Error(`event ${name}: ${problem}`);
     const event = this.store.events.add({
       name,

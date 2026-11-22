@@ -44,6 +44,24 @@ describe("Expr", () => {
     }
   });
 
+  it("reads a hyphenated id through brackets and points dotted attempts at that form", () => {
+    const hyphenated = { steps: { "approve-reply": { state: "succeeded", outputs: { "next-step": "a" } } } };
+    expect(parseExpr('steps["approve-reply"].state == "succeeded"').evaluate(hyphenated)).toBe(true);
+    expect(parseExpr('steps["approve-reply"].outputs["next-step"] == "a"').evaluate(hyphenated)).toBe(true);
+    expect(parseExpr('steps["approve-reply"].state != "skipped"').evaluate(hyphenated)).toBe(true);
+    expect(exprProblem("steps.approve-reply.state == 'succeeded'")).toContain('steps["approve-reply"].state');
+    expect(exprProblem("steps.a-b-c.outputs.next-step == 'x'")).toContain('steps["a-b-c"].outputs["next-step"]');
+    expect(exprProblem("event.n - 1 == 2")).not.toContain("brackets");
+    expect(exprProblem("event.n - 1 == 2")).toContain("arithmetic (-)");
+    expect(exprProblem("steps.a - 1 == 2")).not.toContain("brackets");
+    expect(exprProblem("steps.approve-reply.state == 'x'")).toContain("arithmetic (-)");
+    try {
+      parseExpr("steps.approve-reply.state == 'x'");
+    } catch (error) {
+      expect((error as ExprError).offset).toBe(0);
+    }
+  });
+
   it("rejects syntax errors, empty, oversized and over-deep expressions", () => {
     expect(exprProblem("event.n ==")).toBeDefined();
     expect(exprProblem("   ")).toContain("empty");

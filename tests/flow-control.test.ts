@@ -30,6 +30,8 @@ const TOPIC = [
 
 const tree = { "pipelines/fan.yaml": FAN, "pipelines/topic.yaml": TOPIC };
 
+const CANCEL_RETRY_MS = 1000;
+
 function go(rig: ReturnType<typeof makeRig>, topic: string): void {
   rig.engine.bus.emit("custom.topic.go", { topic }, { key: `go:${topic}`, source: "test" });
 }
@@ -74,7 +76,11 @@ describe("flow control end to end (no agent)", () => {
     const kids = rig.engine.store.links.callChildrenOf(id);
     expect(kids).toHaveLength(2);
     await rig.engine.commands.stop(id, "stopped by test");
-    for (let n = 0; n < 3; n++) await rig.settle();
+    for (let n = 0; n < 3; n++) {
+      await rig.settle();
+      await rig.engine.worker.tick(Date.now() + CANCEL_RETRY_MS * 2);
+    }
+    await rig.settle();
     const store = rig.engine.store;
     expect(kids.map((kid) => store.quests.must(kid).terminated)).toEqual([1, 1]);
     expect(store.stepState.state(id, "undo")).toBe("succeeded");

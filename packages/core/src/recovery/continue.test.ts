@@ -81,6 +81,21 @@ describe("planContinue", () => {
     expect(t.store.questEvents.list(t.questId).some((e) => e.kind === "resumed" && e.detail === "retry backoff elapsed")).toBe(true);
   });
 
+  it("does not log a resumed event when a queued step wakes", async () => {
+    const { t, plan } = await rig();
+    t.store.stepState.setPause(t.questId, {
+      reason: "retry",
+      step: "check",
+      detail: "waiting for semaphore",
+      until: 1,
+      at: 1,
+      queued: true,
+    });
+    expect([...plan().force]).toEqual(["check"]);
+    expect(t.store.stepState.pause(t.questId)).toBeUndefined();
+    expect(t.store.questEvents.list(t.questId).some((e) => e.kind === "resumed")).toBe(false);
+  });
+
   it("describes how each pause ended", async () => {
     for (const [reason, text] of [
       ["quota", "quota pause ended"],

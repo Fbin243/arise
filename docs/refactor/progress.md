@@ -25,7 +25,7 @@ Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 �
 
 ## Bước tiếp theo
 
-P10 (kiểm chứng 3 use case) đã được parent accept, commit và push (parent check độc lập PASS: 1610 test, 15 snapshot không đổi, ratchet P10, diff core+sdk 98.6%; denylist và `git diff --check` sạch): ba use case chạy end-to-end với `git diff --stat HEAD -- packages/core packages/sdk` rỗng; hai lỗi lộ ra được sửa ở `server` (`then: pipeline.start` không repo và `labels`) và `adapters` (env của runtime ACP), sáu quan sát mở nằm ở [phase-10/progress.md](phase-10/progress.md). Bước tiếp: người dùng quyết định có sửa các quan sát mở trước P11 hay không, rồi P11 bằng subagent mới.
+P10 đã được parent accept, commit và push. Follow-up 2026-11-22: người dùng chọn sửa quan sát 1 đến 3 trước P11; parent đã accept sau review và check độc lập PASS (1624 test, 15 snapshot không đổi, SDK API không đổi, ratchet P10 mọi metric bằng 0; diff coverage core+sdk 98.7%, khác 82.5%; denylist và `git diff --check` sạch). Commit: `fix(core): validate scoped events and queue semaphore contention`. Event schema theo đúng project phát event, contention không tiêu hao retry, biểu thức id có gạch ngang có hướng dẫn bracket access. Bước tiếp: P11 bằng subagent mới; triển khai và kiểm thử local trước, chờ người dùng chọn repo GitHub để publish pack mẫu. Chi tiết và phần hoãn: [phase-10/progress.md](phase-10/progress.md).
 
 P9 (Observability) đã được parent accept, commit và push: `bun run check` PASS (1598 test, 15 snapshot không đổi, ratchet phase P9, sdk api không đổi), denylist và `git diff --check` sạch. Parent chấp nhận các quyết định mở (seam telemetry ở core, AsyncLocalStorage, metric trong bộ nhớ, OTLP chỉ trace, `run_id` hai nghĩa; abort giữa lượt của `llm`/`acp` để sau). Bước tiếp: P10 bằng subagent mới.
 
@@ -92,7 +92,7 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 - P7: parent accept. Ngoài phạm vi và để sau: nhóm step inline cho `map` (dùng `pipeline.call`), fail-fast cho `map`, trường form riêng cho `map`/`on.cancel` ở dashboard (P8).
 - P8: xong theo review (xem phase-8/progress.md). Còn lại: dashboard exactOptionalPropertyTypes, form dashboard cho `map`/`on.cancel`. Port runtime theo phạm vi đã làm ở P9 (`agent_sessions`, `core/runtime/sessions.ts`).
 - P9: parent accept (xem phase-9/progress.md). Mở: seam telemetry ở core thay vì port sdk, ngữ cảnh log qua AsyncLocalStorage, metric trong bộ nhớ, abort giữa lượt của runtime `llm`/`acp`, `run_id` hai nghĩa.
-- P10: parent review; mở: id step có `-` trong biểu thức, `events/*.yaml` không được bus áp dụng, chặn semaphore tính là retry, `quest.completed` thiếu pipeline/labels, ví dụ `examples/arise` không boot được trong QuestService thật (xem phase-10/progress.md).
+- P10: parent accept cả follow-up quan sát 1 đến 3; mở: `quest.completed` thiếu pipeline/labels, API không lộ `step_outputs`, ví dụ `examples/arise` không boot được trong QuestService thật, đánh thức ngay khi nhả semaphore (xem phase-10/progress.md).
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 
@@ -114,6 +114,8 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 | 2026-11-20      | Bỏ fitness "Core ≤ 30 file" (không khả thi, core > 100 file); giữ giới hạn 250 dòng/file. Pipeline `general` giữ đúng plan: scratch dir bị xóa khi quest xong trừ khi `workspace.keep: true`.                                                                                                                                                                         |
 | 2026-11-20      | Coverage package: bỏ ratchet high-water. Sàn cố định core 80 / sdk 90 / khác 60. Chỉ `cli` 44.2 và `dashboard` 57.4 giữ ngoại lệ P6 trong `coverage-baseline.json`; không tự tăng khi coverage thật cao hơn. Diff coverage không đổi (90 core+sdk / 70 khác). Quality-baseline lint/architecture vẫn chỉ được giảm.                                                   |
 | 2026-11-21 (P7) | Biểu thức chỉ ở `when` (step, và `when` của luật `on.<outcome>`) và `if` (Trigger). `until` của step `wait` không được khôi phục (theo quyết định A của PC); plan.md Phase 7 bước 4 và các dòng liệt kê `if/when/until` đã sửa, `EXPR_FIELDS` bỏ `until`. `pipeline.call` là action core, `map`/`when`/`on.cancel` là field schema pipeline, không thêm điểm mở rộng. |
+
+| 2026-11-22 (P10) | Người dùng chọn sửa quan sát 1 đến 3 của P10 trước P11 (id step có `-` trong biểu thức, event khai báo bằng file, chặn semaphore không tính retry); các quan sát khác hoãn. Chi tiết và bằng chứng ở `phase-10/progress.md` mục Follow-up. |
 
 ## Câu hỏi mở
 

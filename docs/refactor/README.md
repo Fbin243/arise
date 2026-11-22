@@ -8,7 +8,7 @@ Thư mục này là nguồn sự thật duy nhất cho đợt refactor arise th�
 | `plan.md`     | Kế hoạch theo phase, mô hình khái niệm v2 đã chốt, fitness function, thứ tự PR.               | Sửa khi người dùng chốt một quyết định mới                     |
 | `progress.md` | Trạng thái từng phase, commit, phần đã giao, phần hoãn, quyết định phát sinh, bước tiếp theo. | Cập nhật ở mỗi commit hoàn thành một phase hoặc một phần phase |
 
-**Handoff hiện tại:** P0 đến P10 (kể cả PC) đã được parent accept, commit và push. Bước tiếp: subagent mới cho P11 (sau quyết định về quan sát mở của P10). Không re-apply `phase-3/wip.patch`.
+**Handoff hiện tại:** P0 đến P10 (kể cả PC) và follow-up quan sát 1–3 của P10 đã được parent accept. Follow-up: `fix(core): validate scoped events and queue semaphore contention`. Bước tiếp: subagent mới cho P11; nơi publish repo pack mẫu đang chờ người dùng chọn, không chặn triển khai local. Không re-apply `phase-3/wip.patch`.
 
 ## Khi bắt đầu một session
 

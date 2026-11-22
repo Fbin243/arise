@@ -178,7 +178,7 @@ appliesTo: { labels: { team: support } }
 
 The script may return `allow`, `block` (with a reason), `modify` (new input) or `retry`.
 
-**Event schema** (`events/zendesk.ticket.created.yaml`): JSON Schema of the payload plus `key`, a dotted path used as the idempotency field (for example `id`).
+**Event schema** (`events/zendesk.ticket.created.yaml`): JSON Schema of the payload plus `key`, a dotted path used as the idempotency field (for example `id`). The file name is the event name. The bus accepts a declared event only when the payload satisfies the schema, and an event with no declaration and no `custom.` prefix is rejected. Layers resolve builtin, module, user, project (later wins), and the schema applied is the producer's: an emit from a quest, a step script, a Trigger/Cron/Webhook `then` or a watch bound to a project uses that project's effective declaration, so a project file overrides a user file of the same name for its own emits and never affects another project. An emit with no project (a base-level webhook, cron or watch, or an integration) uses the base declaration (builtin, module, user); a name declared only by projects is accepted when every project declares the same schema, and is rejected with a message naming the projects when they differ (declare it once in the user layer, or emit it from a project quest). A `custom.*` event is free unless a file declares it, in which case the schema applies. Events declared by a module keep their own schema and take precedence. `quest.`, `arise.`, `hook.`, `cron.` and `watch.` events are the kernel's and are never validated. An invalid event file is reported by `arise validate` and ignored at runtime.
 
 **MCP** (`mcps/github.yaml`) and **Skill** (`skills/<id>/SKILL.md`) keep their current shapes.
 
@@ -295,6 +295,8 @@ Templates parse at load. Only dotted paths and `|` fallbacks are accepted; opera
 Expressions appear only in `when` (a step), `if` (a Trigger and `on.<outcome>.when`). A `wait` step has no `until`; its conditions are the `if` and `match` of scoped Triggers. Prefer `match:` (equality on payload fields) whenever it is enough.
 
 Expressions are a CEL subset. After parse, the AST may only contain field reads, literals, `== != < <= > >=`, `in`, `&& || !`, and `has()`. Other calls, macros (`map`, `filter`, `exists`), arithmetic and string concatenation are rejected. Length and depth are capped.
+
+A name containing `-` (a step id such as `approve-reply`, or an output key) cannot be written with dots, because `steps.approve-reply.state` is read as a subtraction. Index it with a quoted literal instead: `steps["approve-reply"].state == "succeeded"` (single quotes work too, and so does `steps["a-b"].outputs["next-step"]`). The index must be a literal. A rejected dotted attempt reports the bracket form to use. Arithmetic stays rejected.
 
 ## Editor schemas
 

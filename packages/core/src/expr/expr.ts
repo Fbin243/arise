@@ -26,6 +26,40 @@ interface Walk {
   fail: (message: string, node: ASTNode) => never;
 }
 
+function segmentsOf(node: ASTNode): string[] | undefined {
+  if (node.op === "id") return [String(node.args)];
+  if (node.op !== ".") return undefined;
+  const head = segmentsOf(node.args[0]);
+  return head === undefined ? undefined : [...head, String(node.args[1])];
+}
+
+function operandsOf(node: ASTNode): ASTNode[] {
+  if (node.op !== "-") return [node];
+  const [left, right] = node.args as [ASTNode, ASTNode];
+  return [...operandsOf(left), right];
+}
+
+function hyphenHint(node: ASTNode): string {
+  const paths = operandsOf(node).map(segmentsOf);
+  const [first, ...rest] = paths;
+  if (first === undefined || first.length < 2 || !(EXPR_ROOTS as readonly string[]).includes(first[0] ?? "")) return "";
+  const merged = [...first];
+  for (const path of rest) {
+    if (path === undefined) return "";
+    merged[merged.length - 1] = `${merged[merged.length - 1] ?? ""}-${path[0] ?? ""}`;
+    merged.push(...path.slice(1));
+  }
+  const written = merged
+    .slice(1)
+    .map((name) => (name.includes("-") ? `["${name}"]` : `.${name}`))
+    .join("");
+  return `; if "-" belongs to a name, read it with brackets: ${merged[0] ?? ""}${written}`;
+}
+
+function hint(node: ASTNode): string {
+  return node.op === "-" ? hyphenHint(node) : "";
+}
+
 function describe(node: ASTNode): string {
   switch (node.op) {
     case "call":
@@ -76,7 +110,7 @@ function select(node: ASTNode, walk: Walk, depth: number): void {
       walk.fail(`${describe(node)} is not allowed; only has(field.path)`, node);
       return;
     default:
-      walk.fail(`${describe(node)} is not allowed; only field reads and literals`, node);
+      walk.fail(`${describe(node)} is not allowed; only field reads and literals${hint(node)}`, node);
   }
 }
 
@@ -138,7 +172,7 @@ function visit(node: ASTNode, walk: Walk, depth: number, mode: "expr" | "field")
         operand(right, walk, depth + 1);
         return;
       }
-      walk.fail(`${describe(node)} is not allowed; use field reads, literals, == != < <= > >=, in, && || ! and has()`, node);
+      walk.fail(`${describe(node)} is not allowed; use field reads, literals, == != < <= > >=, in, && || ! and has()${hint(node)}`, node);
   }
 }
 

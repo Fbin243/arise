@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { defineAction, outcome, z } from "@arise/sdk/plugin";
+import { CONTENTION_RETRY_MS } from "../fsm/transition.js";
+import { JOB_QUEST_TIMER } from "../jobs/kinds.js";
 import { setup } from "../recovery/test-support.js";
 
 interface Probe {
@@ -12,7 +14,7 @@ interface Probe {
 function probeAction(shared: Probe) {
   return defineAction({
     id: "probe.work",
-    options: z.object({ name: z.string(), pause: z.number().default(15) }).strict(),
+    options: z.object({ name: z.string(), pause: z.number().default(15), agent: z.string().optional() }).strict(),
     outputs: z.object({ upper: z.string() }),
     parallelSafe: true,
     async run(ctx) {
@@ -143,5 +145,83 @@ describe("map with pipeline.call", () => {
     await t.drain();
     expect(t.stopped.sort()).toEqual([...kids].sort());
     expect(kids.map((id) => t.store.quests.must(id).terminated)).toEqual([1, 1]);
+  });
+});
+
+describe("semaphore contention", () => {
+  const LIMIT = "limits:\n  semaphores:\n    model: { test/work: 1 }\n";
+  const KEY = "model:test/work";
+  const SEED = "  - { id: seed, uses: facts.set, with: { values: { topics: [a, b, c] } } }";
+  const MAPPED = [
+    "steps:",
+    SEED,
+    "  - id: each",
+    "    needs: [seed]",
+    "    uses: probe.work",
+    "    map: { over: facts.topics, maxParallel: 2 }",
+    "    with: { name: '{{ item }}', agent: worker }",
+    "  - { id: after, needs: [each], uses: channel.send, with: { message: 'n={{ steps.each.outputs.count }}' } }",
+  ].join("\n");
+  const PLAIN = ["steps:", SEED, "  - { id: each, needs: [seed], uses: agent, with: { agent: worker, prompt: go } }"].join("\n");
+
+  async function contend(t: ReturnType<typeof setup>, rounds: number): Promise<void> {
+    const max = t.pipeline.engineDeps.config.recovery.retry.max;
+    expect(rounds).toBeGreaterThan(max);
+    for (let round = 0; round < rounds; round++) {
+      await t.dispatcher.idle();
+      const before = Date.now();
+      expect(t.store.stepState.state(t.questId, "each")).toBe("retry_wait");
+      expect(t.store.stepState.counter(t.questId, "each", "retry")).toBe(0);
+      expect(t.store.quests.must(t.questId).needs_human).toBe(0);
+      const timer = t.store.jobs.byDedupe(`${JOB_QUEST_TIMER}:${t.questId}:each`);
+      expect(timer?.runAt).toBeLessThanOrEqual(before + CONTENTION_RETRY_MS);
+      expect(timer?.runAt).toBeGreaterThan(before - 5_000);
+      t.dispatcher.continueQuest(t.questId);
+    }
+    await t.dispatcher.idle();
+    expect(t.store.stepState.state(t.questId, "each")).toBe("retry_wait");
+    expect(t.store.stepState.counter(t.questId, "each", "retry")).toBe(0);
+    expect(t.kinds()).not.toContain("retry");
+    expect(t.kinds()).not.toContain("resumed");
+  }
+
+  it("keeps a mapped step queued past retry.max without spending the failure budget, then completes after release", async () => {
+    const p = probe();
+    const t = setup({ actions: [probeAction(p)], config: LIMIT, pipelineYaml: MAPPED });
+    t.store.semaphores.acquire({ key: KEY, holder: "other", limit: 1, now: Date.now(), until: null });
+    await contend(t, 5);
+    expect(p.calls).toEqual({});
+    t.store.semaphores.releaseHolder("other");
+    for (let round = 0; round < 4 && t.store.quests.must(t.questId).completed === 0; round++) {
+      t.dispatcher.continueQuest(t.questId);
+      await t.dispatcher.idle();
+    }
+    expect(p.peak).toBe(1);
+    expect(t.store.stepState.counter(t.questId, "each", "retry")).toBe(0);
+    expect(p.calls).toEqual({ a: 1, b: 1, c: 1 });
+    expect(t.store.outputs.all(t.questId)["each"]?.["count"]).toBe(3);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
+    expect(t.store.semaphores.held(KEY, Date.now())).toBe(0);
+  });
+
+  it("keeps a plain agent step queued past retry.max and runs it once the holder leaves", async () => {
+    const t = setup({ config: LIMIT, pipelineYaml: PLAIN });
+    t.store.semaphores.acquire({ key: KEY, holder: "other", limit: 1, now: Date.now(), until: null });
+    await contend(t, 5);
+    expect(t.fake.prompts).toEqual([]);
+    t.store.semaphores.releaseHolder("other");
+    t.dispatcher.continueQuest(t.questId);
+    await t.dispatcher.idle();
+    expect(t.fake.prompts).toHaveLength(1);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
+  });
+
+  it("still spends the retry budget for a genuine transient failure", async () => {
+    const p = probe();
+    p.failOnce.add("a");
+    const t = setup({ actions: [probeAction(p)], config: LIMIT, pipelineYaml: MAPPED });
+    await t.dispatcher.idle();
+    expect(t.store.stepState.state(t.questId, "each")).toBe("retry_wait");
+    expect(t.store.stepState.counter(t.questId, "each", "retry")).toBe(1);
   });
 });

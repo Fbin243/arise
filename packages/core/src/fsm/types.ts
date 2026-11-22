@@ -25,7 +25,13 @@ export interface Tagged<K extends string> {
   message: string;
 }
 
-export type StepError = Tagged<"transient"> | Tagged<"quota"> | Tagged<"needs_input"> | Tagged<"config"> | Tagged<"fatal">;
+export type StepError =
+  | Tagged<"transient">
+  | Tagged<"contended">
+  | Tagged<"quota">
+  | Tagged<"needs_input">
+  | Tagged<"config">
+  | Tagged<"fatal">;
 
 export type StepErrorKind = StepError["kind"];
 
@@ -34,7 +40,9 @@ export interface StepFailure {
   error: StepError;
 }
 
-export type StepResult = (ActionResult & { waitBinding?: import("../registry/action-options.js").WaitOptions }) | StepFailure;
+export type ActionStepResult = ActionResult & { waitBinding?: import("../registry/action-options.js").WaitOptions; contended?: string };
+
+export type StepResult = ActionStepResult | StepFailure;
 
 export type LoopOutcome = "fail" | "revise" | "timeout";
 export type ResetCause = "restart" | "loop" | "rewind" | "goto" | "resume" | "guidance";

@@ -7,6 +7,7 @@ import { approvalAction } from "./approval.js";
 import { notifyAction } from "./notify.js";
 import { scriptAction } from "./script.js";
 import { waitAction, waitResolveAction } from "./wait.js";
+import { type EventDecl, loadEventDecls } from "../registry/event-files.js";
 import type { Layer } from "../registry/load.js";
 import { loadActionManifests } from "./manifests.js";
 import { caps } from "@arise/sdk/plugin";
@@ -35,12 +36,18 @@ export interface ActionEntry {
 
 export class ActionRegistry {
   private readonly core = new Map(CORE_ACTIONS.map((a) => [a.id, a]));
+  private readonly declared: Map<string, EventDecl>;
 
   constructor(
     readonly set: ModuleSet = new ModuleSet([]),
     layers: Layer[] = [],
   ) {
     for (const action of loadActionManifests(layers)) this.register(action);
+    this.declared = loadEventDecls(layers);
+  }
+
+  eventDecl(name: string): EventDecl | undefined {
+    return this.declared.get(name);
   }
 
   register(def: ActionDefinition): void {
@@ -78,6 +85,7 @@ export class ActionRegistry {
     return {
       ...base,
       actions: new Set([...this.core.keys(), ...base.actions]),
+      events: new Set([...this.declared.keys(), ...base.events]),
       actionOptions: (id, options, deferTemplates) => {
         const own = this.core.get(id);
         return own === undefined ? base.actionOptions(id, options, deferTemplates) : optionProblems(own.options, options, deferTemplates);

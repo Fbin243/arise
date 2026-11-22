@@ -1,4 +1,5 @@
-import { type ActionResult, outcome } from "@arise/sdk/plugin";
+import { outcome } from "@arise/sdk/plugin";
+import type { ActionStepResult } from "../fsm/types.js";
 import { ConfigError } from "../fsm/errors.js";
 import type { Step } from "../registry/schemas/pipeline.js";
 import type { EngineDeps } from "./deps.js";
@@ -26,7 +27,7 @@ interface Saved {
 }
 
 interface Tally {
-  blocked: number;
+  blocked: string | undefined;
 }
 
 type Verdict = "continue" | "stop";
@@ -69,14 +70,14 @@ function listOf(run: MapRun, over: string): unknown[] {
   return value;
 }
 
-function itemResult(result: ActionResult): ItemResult | "wait" | "blocked" {
+function itemResult(result: ActionStepResult): ItemResult | "wait" | { blocked: string } {
   switch (result.kind) {
     case "success":
       return { state: "done", outputs: result.outputs ?? {} };
     case "wait":
       return "wait";
     case "retry":
-      return result.detail.startsWith("semaphore ") ? "blocked" : { state: "failed", detail: result.detail };
+      return result.contended === undefined ? { state: "failed", detail: result.detail } : { blocked: result.contended };
     case "fail":
     case "revise":
     case "halt":
@@ -99,15 +100,17 @@ async function lanes(count: number, todo: number[], work: (index: number) => Pro
   if (failed?.status === "rejected") throw failed.reason;
 }
 
-function summarize(saved: Saved, tally: Tally, aborted: boolean): ActionResult {
+function summarize(saved: Saved, tally: Tally, aborted: boolean): ActionStepResult {
   const total = saved.items.length;
   const results = saved.items.map((_, index) => saved.results[String(index)]);
   const done = results.filter((result) => result?.state === "done").length;
   const queued = results.filter((result) => result === undefined).length;
   if (queued > 0) {
     if (aborted) return outcome("halt", `interrupted with ${String(queued)} items unfinished`);
-    if (tally.blocked > 0 && saved.started.length === 0)
-      return outcome("retry", `semaphore held by other work (${String(done)}/${String(total)} items done)`);
+    if (tally.blocked !== undefined && saved.started.length === 0) {
+      const detail = `waiting for semaphore ${tally.blocked} (${String(done)}/${String(total)} items done)`;
+      return { ...outcome("retry", detail), contended: tally.blocked };
+    }
     return outcome("wait", `${String(done)}/${String(total)} items done, ${String(saved.started.length)} running`);
   }
   const failures = results.flatMap((result, index) => (result?.state === "failed" ? [`#${String(index)}: ${result.detail}`] : []));
@@ -116,12 +119,12 @@ function summarize(saved: Saved, tally: Tally, aborted: boolean): ActionResult {
   return outcome("success", `${String(total)} items done`, { items, count: total });
 }
 
-export async function runMap(run: MapRun, one: (slot: Slot) => Promise<ActionResult>): Promise<ActionResult> {
+export async function runMap(run: MapRun, one: (slot: Slot) => Promise<ActionStepResult>): Promise<ActionStepResult> {
   const { d, questId, step } = run;
   const map = step.map;
   if (map === undefined) throw new ConfigError(`step ${step.id} has no map`);
   const saved = load(run) ?? { items: listOf(run, map.over), results: {}, started: [] };
-  const tally: Tally = { blocked: 0 };
+  const tally: Tally = { blocked: undefined };
   const signal = d.runs.of(questId, step.id).ctl.signal;
   const attempt = async (index: number): Promise<Verdict> => {
     if (signal.aborted) return "stop";
@@ -131,8 +134,8 @@ export async function runMap(run: MapRun, one: (slot: Slot) => Promise<ActionRes
       save(run, saved);
       return "stop";
     }
-    if (result === "blocked") {
-      tally.blocked++;
+    if (typeof result === "object" && "blocked" in result) {
+      tally.blocked ??= result.blocked;
       return "stop";
     }
     saved.results[String(index)] = result;

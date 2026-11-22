@@ -5,6 +5,7 @@ import {
   offerWaitResolution,
   noRepoCap,
   recordOf,
+  repoScope,
   runScript,
   scriptDirs,
 } from "@arise/core";
@@ -121,7 +122,11 @@ function thenUnavailable(name: string): Error {
 export function eventsCap(run: ThenRun, bag: ThenBag) {
   return {
     emit: (name: string, payload: Record<string, unknown>, extra?: { key?: string }) => {
-      const done = run.engine.bus.emit(name, payload, { source: run.source, ...(extra?.key === undefined ? {} : { key: extra.key }) });
+      const done = run.engine.bus.emit(name, payload, {
+        source: run.source,
+        ...repoScope(run.repo?.id),
+        ...(extra?.key === undefined ? {} : { key: extra.key }),
+      });
       if (done !== undefined) bag.events++;
       return done !== undefined;
     },

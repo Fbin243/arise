@@ -1,3 +1,4 @@
+import { repoScope } from "../bus.js";
 import type { EmittedEvent, WatcherInput } from "@arise/sdk/plugin";
 import type { EngineDeps } from "./deps.js";
 
@@ -51,7 +52,11 @@ export async function runWatcher(
   });
   let emitted = 0;
   for (const ev of out.events) {
-    const done = d.bus.emit(ev.name, ev.payload, { source: scope.source, ...(ev.key === undefined ? {} : { key: ev.key }) });
+    const done = d.bus.emit(ev.name, ev.payload, {
+      source: scope.source,
+      ...repoScope(scope.questId === undefined ? undefined : d.store.quests.get(scope.questId)?.repo_id),
+      ...(ev.key === undefined ? {} : { key: ev.key }),
+    });
     if (done !== undefined) emitted++;
   }
   return { emitted, events: out.events, state: out.state };
