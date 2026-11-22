@@ -18,12 +18,14 @@ Nhánh: `refactor/core-kernel`. Quy trình: `docs/refactor/README.md`. Kế ho�
 | P7    | Điều khiển luồng                                   | Xong; parent accept | `refactor(core): add when map pipeline.call and structured cancellation`      |
 | P8    | Application layer và server                        | Xong; parent accept | `refactor(server): split engine into application services and typed http api` |
 | P9    | Observability                                      | Xong; parent accept | `refactor(server): add correlated logs traces metrics and quest timeline`     |
-| P10   | Kiểm chứng 3 use case không phải code              | Chưa làm            |                                                                               |
+| P10   | Kiểm chứng 3 use case không phải code              | Xong; parent accept | `test(examples): validate three non-code use cases end to end`                |
 | P11   | Pack                                               | Chưa làm            |                                                                               |
 
 Thứ tự phụ thuộc: P0 → P1 → PQ → P2 → P3 → P4 → P5 → P6 → PC → P7 → P8 → P9 → P10 → P11 (xem flowchart trong `plan.md` mục 0).
 
 ## Bước tiếp theo
+
+P10 (kiểm chứng 3 use case) đã được parent accept, commit và push (parent check độc lập PASS: 1610 test, 15 snapshot không đổi, ratchet P10, diff core+sdk 98.6%; denylist và `git diff --check` sạch): ba use case chạy end-to-end với `git diff --stat HEAD -- packages/core packages/sdk` rỗng; hai lỗi lộ ra được sửa ở `server` (`then: pipeline.start` không repo và `labels`) và `adapters` (env của runtime ACP), sáu quan sát mở nằm ở [phase-10/progress.md](phase-10/progress.md). Bước tiếp: người dùng quyết định có sửa các quan sát mở trước P11 hay không, rồi P11 bằng subagent mới.
 
 P9 (Observability) đã được parent accept, commit và push: `bun run check` PASS (1598 test, 15 snapshot không đổi, ratchet phase P9, sdk api không đổi), denylist và `git diff --check` sạch. Parent chấp nhận các quyết định mở (seam telemetry ở core, AsyncLocalStorage, metric trong bộ nhớ, OTLP chỉ trace, `run_id` hai nghĩa; abort giữa lượt của `llm`/`acp` để sau). Bước tiếp: P10 bằng subagent mới.
 
@@ -90,6 +92,7 @@ Chi tiết: [phase-5/progress.md](phase-5/progress.md). Kernel chỉ `AgentRunti
 - P7: parent accept. Ngoài phạm vi và để sau: nhóm step inline cho `map` (dùng `pipeline.call`), fail-fast cho `map`, trường form riêng cho `map`/`on.cancel` ở dashboard (P8).
 - P8: xong theo review (xem phase-8/progress.md). Còn lại: dashboard exactOptionalPropertyTypes, form dashboard cho `map`/`on.cancel`. Port runtime theo phạm vi đã làm ở P9 (`agent_sessions`, `core/runtime/sessions.ts`).
 - P9: parent accept (xem phase-9/progress.md). Mở: seam telemetry ở core thay vì port sdk, ngữ cảnh log qua AsyncLocalStorage, metric trong bộ nhớ, abort giữa lượt của runtime `llm`/`acp`, `run_id` hai nghĩa.
+- P10: parent review; mở: id step có `-` trong biểu thức, `events/*.yaml` không được bus áp dụng, chặn semaphore tính là retry, `quest.completed` thiếu pipeline/labels, ví dụ `examples/arise` không boot được trong QuestService thật (xem phase-10/progress.md).
 - Nâng zod 4 để xử lý advisory GHSA-mrhx-c7xc-m3w5; kiểm tra lại bằng bun run audit.
 - Denylist: máy có file pattern; `bun run denylist` quét full tree (không ghi pattern).
 

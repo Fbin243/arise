@@ -182,6 +182,12 @@ The script may return `allow`, `block` (with a reason), `modify` (new input) or 
 
 **MCP** (`mcps/github.yaml`) and **Skill** (`skills/<id>/SKILL.md`) keep their current shapes.
 
+A `then: { uses: pipeline.start }` of a Trigger, Cron job, Webhook or Watcher starts a quest without a repository unless `repo` is given (or the source belongs to a repository); `labels` are applied.
+
+## Worked examples
+
+Three complete configurations with no repository and no code changes to arise live in `examples/`, each with an end-to-end test that uses a fake runtime and local HTTP stand-ins: `support-triage` (webhook, Trigger, `runtime: llm` with typed `outputs`, `when`, `approval` on a Slack-like Channel, PII guardrail), `data-report` (Cron, file-declared Python action, `map`, summarising agent, email Channel) and `research` (Watcher, `pipeline.call` with `map`, model semaphore, ACP runtime, Trigger on `quest.completed`).
+
 ## Moving logic out of YAML
 
 | Removed from configVersion 2             | Goes where                                                                                                                                  |

@@ -6,7 +6,13 @@ export interface AcpRuntimeSpec {
   command: string;
   args: string[];
   env: Record<string, string>;
+  inherited?: () => Record<string, string | undefined>;
   capabilities: RuntimeCapabilities;
+}
+
+function spawnEnv(spec: AcpRuntimeSpec): Record<string, string | undefined> | undefined {
+  if (spec.inherited !== undefined) return { ...spec.inherited(), ...spec.env };
+  return Object.keys(spec.env).length === 0 ? undefined : spec.env;
 }
 
 function errorText(err: unknown): string {
@@ -116,9 +122,10 @@ export function createAcpRuntime(spec: AcpRuntimeSpec): AgentRuntime {
     id: spec.id,
     capabilities: spec.capabilities,
     async *start(req: AgentStartRequest): AsyncIterable<AgentEvent> {
+      const env = spawnEnv(spec);
       const proc = Bun.spawn([spec.command, ...spec.args], {
         cwd: req.directory,
-        ...(Object.keys(spec.env).length === 0 ? {} : { env: spec.env }),
+        ...(env === undefined ? {} : { env }),
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",

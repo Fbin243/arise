@@ -22,6 +22,7 @@ export function registerDeclaredRuntimes(
   registry: RuntimeRegistry,
   registries: Registries,
   env: (name: string) => string | undefined,
+  inherited?: () => Record<string, string | undefined>,
 ): void {
   for (const entry of registries.runtimes.values()) {
     if (!entry.enabled || registry.has(entry.id)) continue;
@@ -31,6 +32,7 @@ export function registerDeclaredRuntimes(
         command: entry.value.command,
         args: [...entry.value.args],
         env: resolveAcpEnv(entry.value.env, env),
+        ...(inherited === undefined ? {} : { inherited }),
         capabilities: entry.value.capabilities,
       }),
     );

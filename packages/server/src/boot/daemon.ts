@@ -165,7 +165,12 @@ function prepare(service: QuestService, infra: Infrastructure): void {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
   for (const problem of service.reloadAll()) log.warn({ problem }, "registry problem");
-  registerDeclaredRuntimes(service.agentRuntimes(), service.config.baseRegistries, (name) => service.env(name));
+  registerDeclaredRuntimes(
+    service.agentRuntimes(),
+    service.config.baseRegistries,
+    (name) => service.env(name),
+    () => infra.env.inherited(),
+  );
   for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 

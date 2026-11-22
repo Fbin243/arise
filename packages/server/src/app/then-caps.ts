@@ -156,12 +156,18 @@ export function pipelinesCap(run: ThenRun) {
       [...(run.repo?.pipeline.registries ?? run.engine.config.baseRegistries).pipelines.values()]
         .filter((e) => e.enabled)
         .map((e) => ({ id: e.id, description: e.value.description })),
-    start: (request: { pipeline: string; prompt: string; repo?: string; facts?: Record<string, unknown> }) => {
-      const target = request.repo ?? run.repo?.id;
-      if (target === undefined) throw new Error("pipeline.start needs a repository");
-      return run.engine.commands.start(target, request.prompt, {
+    start: (request: {
+      pipeline: string;
+      prompt: string;
+      repo?: string;
+      facts?: Record<string, unknown>;
+      labels?: Record<string, string>;
+    }) => {
+      const labels = request.labels ?? {};
+      return run.engine.commands.start(request.repo ?? run.repo?.id ?? null, request.prompt, {
         pipeline: request.pipeline,
         ...(request.facts === undefined ? {} : { facts: request.facts }),
+        ...(Object.keys(labels).length === 0 ? {} : { labels }),
       });
     },
   };
