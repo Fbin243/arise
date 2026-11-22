@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseFacts } from "./facts";
-import { healthLook } from "./watchHealth";
+import { healthLook } from "./watch-health";
 
 describe("facts editor", () => {
   it("accepts a JSON object and rejects everything else", () => {

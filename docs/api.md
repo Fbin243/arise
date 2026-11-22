@@ -4,7 +4,8 @@ Base URL: `http://127.0.0.1:<ARISE_PORT>` (default port `7777`). Every route bel
 
 ## Conventions
 
-- Request and response bodies are JSON (`content-type: application/json`), except SSE streams (`text/event-stream`).
+- Request and response bodies are JSON (`content-type: application/json`), except SSE streams (`text/event-stream`). A body sent without a content type is read as JSON. Every route validates its input with `@hono/zod-validator`; malformed input is `400 { "error": "<reason>" }`.
+- One type source: `@arise/server/api` exports `AppType`, the type of the whole `/api` router. `@arise/client` wraps it as `hc<AppType>()` and the dashboard, CLI, MCP server and the Telegram client all call the daemon through it; there are no handwritten response types.
 - Requests from a browser must carry an allowed `Origin` (the daemon's own origin and the Vite dev server); others get `403 {"error":"origin not allowed"}`. Requests without `Origin` (curl, CLI, MCP) are allowed.
 - Errors: `{ "error": string, "problems"?: string[] }` with status `400` (bad input), `403` (write guard), `404` (unknown id), `409` (conflict, for example deleting a builtin), `422` (validation failed; `problems` lists every reason), `500` (anything else), `502`/`503` (an upstream is unavailable).
 - Timestamps are epoch milliseconds.
@@ -54,10 +55,11 @@ Array of `QuestView`:
 ```json
 {
   "id": "uuid",
-  "repoId": "uuid",
+  "repoId": "uuid|null",
   "title": "first line of prompt",
-  "branch": "arise/1234abcd",
+  "branch": "arise/1234abcd|null",
   "worktree": "/path/or/null",
+  "labels": { "repo": "my-repo", "team": "support" },
   "slug": "string|null",
   "stage": "step stage or id currently active",
   "activity": "active|idle|waiting_input",
@@ -83,11 +85,11 @@ Array of `QuestView`:
 }
 ```
 
-`pause` is `null` unless the quest waits out a transient-error backoff (`retry`, display status `retrying`) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
+`repoId`, `branch` and `worktree` are `null` for a quest without a repository (`worktree` is then the scratch directory `~/.arise/workspaces/<quest-id>/` when the pipeline has an `agent` step). `labels` are the quest's key/value labels; a quest with a repo always has `repo: <name>`. `pause` is `null` unless the quest waits out a transient-error backoff or a semaphore queue (`retry`, display status `retrying`; `queued: true` marks the semaphore case) or a quota pause (`quota`, display status `paused`, `until` is `null` when it waits for you). `progress` lists the pipeline's steps in order with their status. `status` and `lane` are derived at read time from generic facts (blocked, approval wait, waiting steps, completion) and an optional status hint stored in the quest facts (`hint: { status, lane }`). `facts` is the per-quest key/value store that built-in features and script steps write to (for example `pr.number`, `pr.url` from GitHub); step outputs that an integration declares in `outputs` (such as `pr.number`) are stored in `step_outputs` and still appear in `facts` and in templates, while the engine's own state (pause, hint, counters, sessions) is not part of `facts` and the keys `pause`, `hint`, `rerun`, `retry.*`, `resume.*`, `quota.*`, `loops.*`, `wait.*`, `session.*`, `remind.*` and `alert.*` are reserved; `plan` is a view of the `plan.*` facts written by the built-in code planning step and is `null` for other pipelines.
 
 ### `POST /api/quests`
 
-Body `{ "repo"?: string, "prompt": string, "pipeline"?: string, "facts"?: object }`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`; the orchestrator reads `intake.mode`: `interactive|autonomous`). `repo` defaults to the workspace repository. `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of the first enabled built-in (`intake`: the orchestrator clarifies the request and starts a child quest on the pipeline and repository it picks, `general` when nothing specific fits); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
+Body `{ "repo"?: string, "prompt": string, "pipeline"?: string, "facts"?: object, "labels"?: { [key]: string } }`. `labels` tag the quest for filtering and for `limits.byLabel`. `facts` seeds the quest facts (the built-in code planner reads `plan.mode`: `grill|direct|auto`; the orchestrator reads `intake.mode`: `interactive|autonomous`). Without `repo`, a pipeline that does not use git (no action with `requires: [repo]`) runs without a repository; a pipeline that needs git (for example `code-quest`) falls back to the workspace repository. `pipeline` defaults to the repo config's `pipeline`, else the default pipeline of the first enabled built-in (`intake`: the orchestrator clarifies the request and starts a child quest on the pipeline and repository it picks, `general` when nothing specific fits); unknown, disabled or invalid pipelines fail with `500`. Response `{ "id": string }`.
 
 ### `GET /api/quests/:id`
 
@@ -129,29 +131,42 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
 }
 ```
 
-`kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
+`on`, `status` and `loops` keep the v1 key `changes` for the revise outcome. `kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
+
+### `GET /api/quests/:id/timeline`
+
+The quest's step transitions in order, read from `step_transitions` (`404` for an unknown quest):
+
+```json
+{ "transitions": [{ "id": 1, "stepId": "build", "from": "pending", "to": "running", "event": "start", "at": 0, "sinceStart": 0 }] }
+```
+
+`from` and `to` are step states (`pending|ready|running|succeeded|failed|retry_wait|paused|waiting|needs_human|skipped|cancelled`), `event` is the state-machine event that caused the transition (`start`, `outcome:success`, `failure:transient`, `reset:loop`, ...), `at` is epoch milliseconds and `sinceStart` is `at` minus the first transition. The dashboard draws one lane per step from this list.
 
 ### Quest actions
 
 All return `{ "ok": true }` unless noted.
 
-| Route                                    | Body                                    | Effect                                                                                                                                          |
-| ---------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/quests/:id/approve`           | none                                    | approve plan, approval gate or merge                                                                                                            |
-| `POST /api/quests/:id/reject`            | none                                    | stop as rejected                                                                                                                                |
-| `POST /api/quests/:id/answer`            | `{ "text": string }`                    | answer planning questions                                                                                                                       |
-| `POST /api/quests/:id/feedback`          | `{ "text": string }`                    | ask for a plan revision                                                                                                                         |
-| `POST /api/quests/:id/resume`            | `{ "text": string }`                    | resume a blocked quest with guidance                                                                                                            |
-| `POST /api/quests/:id/steer`             | `{ "text": string }`                    | feedback to a waiting approval gate or plan; else nudge the resume step's bot                                                                   |
-| `POST /api/quests/:id/stop`              | none                                    | terminate                                                                                                                                       |
-| `POST /api/quests/:id/retry`             | `{ "fromStart"?: true }`                | continue from the failed, timed out or interrupted step; `fromStart` re-runs the whole pipeline; also resumes a paused quest now                |
-| `POST /api/quests/:id/pause`             | `{ "reason"?: string }`                 | pause by hand: aborts the running step, freezes the quest clock (`maxMinutes` and elapsed time) and stays paused across restarts until unpaused |
-| `POST /api/quests/:id/unpause`           | `{}`                                    | resume a paused quest from the interrupted step; the paused time is not counted                                                                 |
-| `POST /api/quests/:id/steps/:step/retry` | none                                    | reset the step and continue from it                                                                                                             |
-| `POST /api/quests/:id/steps/:step/skip`  | `{ "reason"?: string }`                 | mark the step successful (`skipped: <reason>`) and continue                                                                                     |
-| `POST /api/quests/:id/steps/:step/goto`  | `{ "text"?: string }`                   | reset the step and its dependents, continue from it with the text as guidance                                                                   |
-| `PUT /api/quests/:id/facts`              | `{ "facts": object, "replace"?: true }` | merge facts (`null` deletes); with `replace` remove the others → `{ "ok", "changed": ["+new", "-gone", "edited"] }`                             |
-| `POST /api/quests/:id/interrupt`         | `{ "reason"?: string }`                 | abort the running step (it ends as a timeout) → `{ "ok", "interrupted": boolean }`                                                              |
+| Route                                    | Body                                                                                                                                                                      | Effect                                                                                                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/quests/:id/signal`            | `{ "kind": "decide", "choice": string, "note"?: string }` or `{ "kind": "message", "text": string }` or `{ "kind": "resume" }` or `{ "kind": "stop", "reason"?: string }` | the four quest signals; `400` with the schema message for anything else. `decide` and `message` are the preferred routes; `approve`, `reject`, `answer`, `feedback`, `steer`, `resume`, `stop` and `retry` below stay as deprecated aliases |
+| `POST /api/quests/:id/decide`            | `{ "choice": string, "note"?: string }`                                                                                                                                   | `decide`: approve a plan, gate or merge (`approve`), accept recommendations (`accept`), answer planning questions (`answer` with `note`)                                                                                                    |
+| `POST /api/quests/:id/message`           | `{ "text": string }`                                                                                                                                                      | `message`: guidance for a blocked quest, feedback at a gate or plan, or a `quest.steer` event when nothing is waiting                                                                                                                       |
+| `POST /api/quests/:id/approve`           | none                                                                                                                                                                      | `decide approve`: approve plan, approval gate or merge                                                                                                                                                                                      |
+| `POST /api/quests/:id/reject`            | none                                                                                                                                                                      | `stop` with the reason `rejected by human`                                                                                                                                                                                                  |
+| `POST /api/quests/:id/answer`            | `{ "text": string }`                                                                                                                                                      | `decide answer` with the text as `note`: answer planning questions                                                                                                                                                                          |
+| `POST /api/quests/:id/feedback`          | `{ "text": string }`                                                                                                                                                      | `message`: ask for a plan revision, or request changes at an approval gate with `on.revise`                                                                                                                                                 |
+| `POST /api/quests/:id/resume`            | `{ "text": string }`                                                                                                                                                      | resume a blocked quest with guidance                                                                                                                                                                                                        |
+| `POST /api/quests/:id/steer`             | `{ "text": string }`                                                                                                                                                      | `message`: feedback to a waiting approval gate or plan; else nudge the resume step's bot                                                                                                                                                    |
+| `POST /api/quests/:id/stop`              | none                                                                                                                                                                      | terminate                                                                                                                                                                                                                                   |
+| `POST /api/quests/:id/retry`             | `{ "fromStart"?: true }`                                                                                                                                                  | continue from the failed, timed out or interrupted step; `fromStart` re-runs the whole pipeline; also resumes a paused quest now                                                                                                            |
+| `POST /api/quests/:id/pause`             | `{ "reason"?: string }`                                                                                                                                                   | pause by hand: aborts the running step, freezes the quest clock (`maxMinutes` and elapsed time) and stays paused across restarts until unpaused                                                                                             |
+| `POST /api/quests/:id/unpause`           | `{}`                                                                                                                                                                      | resume a paused quest from the interrupted step; the paused time is not counted                                                                                                                                                             |
+| `POST /api/quests/:id/steps/:step/retry` | none                                                                                                                                                                      | reset the step and continue from it                                                                                                                                                                                                         |
+| `POST /api/quests/:id/steps/:step/skip`  | `{ "reason"?: string }`                                                                                                                                                   | mark the step skipped (state `skipped`, detail `skipped: <reason>`) and continue                                                                                                                                                            |
+| `POST /api/quests/:id/steps/:step/goto`  | `{ "text"?: string }`                                                                                                                                                     | reset the step and its dependents, continue from it with the text as guidance                                                                                                                                                               |
+| `PUT /api/quests/:id/facts`              | `{ "facts": object, "replace"?: true }`                                                                                                                                   | merge facts (`null` deletes); with `replace` remove the others → `{ "ok", "changed": ["+new", "-gone", "edited"] }`                                                                                                                         |
+| `POST /api/quests/:id/interrupt`         | `{ "reason"?: string }`                                                                                                                                                   | abort the running step (it ends as a timeout) → `{ "ok", "interrupted": boolean }`                                                                                                                                                          |
 
 ### `GET /api/quests/:id/activity`
 
@@ -189,16 +204,18 @@ Errors: `404` unknown quest, `503` transcript unavailable, `502` upstream failur
 
 ### Worktrees
 
+Only quests that have a repository (the endpoints answer `500` with `quest <id> has no repository` otherwise).
+
 - `GET /api/quests/:id/worktrees` → `[{ "dir", "branch": "string|null", "head", "current": boolean, "usedBy": "questId|null" }]`
 - `POST /api/quests/:id/worktree` body `{ "target": string, "confirm"?: boolean }` → `200 { "ok": true, "worktree", "branch" }`, `409 { "needsConfirm": true, "reasons": string[] }`, `422 { "error" }`.
 
 ### `GET /api/events` (SSE)
 
-Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|events|cron_runs|webhook_deliveries|watch_instances", "entity_id", "op": "insert|update|delete", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
+Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_events|quest_steps|quest_facts|step_state|step_outputs|quest_links|events|cron_runs|webhook_deliveries|watch_instances", "entity_id", "op": "insert|update|delete", "ts" }]`), `activity` (one activity line), `ping` every 15 s.
 
 ## Registries
 
-Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; add `?entries=1` to either to get the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses. Every kind supports the same routes.
+Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; `GET /api/registry/entries/cron` and `GET /api/registry/entries/webhooks` return the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses (this replaces `?entries=1`). `POST /api/webhooks/:id/validate` validates a webhook entry without delivering anything. Every kind supports the same routes.
 
 ### Entry shape (`EntryView`)
 
@@ -273,7 +290,7 @@ Body depends on kind; every response includes `problems` (entry problems).
 
 ### `POST /api/pipelines/:id/run`
 
-Body `{ "repo": string, "prompt": string, "facts"?: object }`. Response `{ "id": questId }`.
+Body `{ "repo"?: string, "prompt": string, "facts"?: object, "labels"?: object }`. Response `{ "id": questId }`.
 
 ### Value shapes
 
@@ -285,7 +302,7 @@ bots:
     role,
     model: "provider/model",
     description,
-    access: read-only|worktree-write,
+    access: read-only|worktree-write (deprecated; use permissions.workspace: read|write),
     system,
     aliases: [],
     fallbackModels: [],
@@ -334,7 +351,7 @@ webhooks:
     rateLimitPerMin?,
     enabled,
   }
-notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|cleared|failed|info|question|review], enabled }
+notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|quest.completed|failed|info|question|review] (the legacy `cleared` still matches `quest.completed`), enabled }
 Step:
   {
     id,
@@ -357,7 +374,7 @@ Step:
     poll?: { every, probe, with },
     react: [ { event, match, bot, prompt, commit?, push? } ],
     with: {},
-    on: { fail?: LoopRule, changes?: LoopRule, timeout?: LoopRule },
+    on: { fail?: LoopRule, revise?: LoopRule, timeout?: LoopRule },   (v1 `changes` is read as `revise`)
   }
 LoopRule: { goto, prompt, commit?, maxLoops?, exhausted? }
 EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field": "value or {{template}}" } }
@@ -365,7 +382,7 @@ EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field"
 
 - `env`/`headers` values name variables in the daemon environment (`~/.arise/.env`), never secret values.
 - Core step kinds: `agent`, `shell`, `approval`, `wait`, `notify`, `script`. Built-in integrations add namespaced kinds (`github.open-pr`, `code.plan`, ...). The removed `watchers:` key is rejected with a migration message.
-- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|branch`, `title`, `prompt`, `branch`, and in `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
+- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, `{{repo.diff}}` (empty without a repo; `{{diff}}` is a deprecated alias), and for quests with a repo `{{branch}}`, `{{quest.branch}}` and `{{repo.branch}}`. In `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
 
 ## Integrations
 
@@ -373,8 +390,8 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 
 - `GET /api/integrations?repo=` → `{ "items": [IntegrationView] }` with `{ "id", "status": "active|disabled|invalid", "enabled", "description", "problems": string[], "requiredEnv", "missingEnv", "steps", "probes", "events", "webhooks", "config", "rawConfig", "running", "runtimeError", "dir" }`.
 - `GET /api/integrations/:id` → one `IntegrationView`.
-- `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `integrations.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
-- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `integrations.<id>` (keeping `enabled`). The legacy `extensions.<id>` section is still read and is migrated on write.
+- `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `modules.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
+- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `modules.<id>` (keeping `enabled`). The legacy `integrations.<id>` and `extensions.<id>` sections are still read (with a deprecation warning at startup) and are rewritten to `modules.<id>` on write and by `arise migrate-config`.
 
 ## Scripts
 
@@ -384,7 +401,7 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 
 ## Cron
 
-- `GET /api/cron` → `{ "items": [{ "key", "id", "repoId", "repoName", "source", "path", "schedule", "timezone", "enabled", "concurrency", "catchUp", "deliver", "action", "temp": { "questId", "stepId" }|null, "running", "nextRunAt": number|null, "upcoming": number[], "lastRun": CronRun|null, "problems" }] }`. Temporary jobs created by `wait.poll` appear with `temp` set and cannot be toggled.
+- `GET /api/cron` → `{ "items": [{ "key", "id", "repoId", "repoName", "source", "path", "schedule", "timezone", "enabled", "concurrency", "catchUp", "deliver", "action", "temp": { "questId", "stepId" }|null, "running", "nextRunAt": number|null, "upcoming": number[], "lastRun": CronRun|null, "problems" }] }`. Temporary jobs created by a waiting step's watch appear with `temp` set and cannot be toggled.
 - `POST /api/cron/:id/run` runs the job now, even when disabled, and waits up to 3 s → `{ "ok", "runId", "run": CronRun|null }`. `:id` is a key or an id; project jobs use `<repoId>:<id>`.
 - `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, Schedules accept a cron expression, `every 30m|2h|1d`, `in 30m` (one run, counted from when the job was created or its schedule edited), an ISO timestamp (one run), `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00` and `hourly`. Actions: `pipeline`, `agent` (`bot`, `prompt`, `model`, `skills`, `workdir`, `repo`) and `script` (`run`, `args`, `env`, `timeoutSec`, `repo`). `deliver` lists `local`, `telegram` and notifier ids (default `[local]`).
 - `CronRun = { "id", "jobKey", "jobId", "trigger": "scheduled|manual|webhook|quest", "status": "running|success|fail|skipped", "startedAt", "finishedAt", "detail", "events" }`.
@@ -427,15 +444,17 @@ Body `{ "value": { ...partial config } }`. Validated against the schema (`422` w
 
 ## Keys
 
-Stored in `~/.arise/.env` with mode `0600`. Values are never returned.
+Stored in `~/.arise/.env` with mode `0600`. Values are never returned. This is the only place the daemon writes `.env`, and only when you call it; the daemon never edits `process.env` (keys live in its `SecretsPort`) and never rewrites `.env` on its own.
 
 - `GET /api/keys` → `[{ "name": "GITHUB_TOKEN", "redacted": "gh…9f", "length": 40 }]` (values of 8 characters or fewer are fully masked).
-- `PUT /api/keys/:name` body `{ "value": string }` (single line, name `^[A-Za-z_][A-Za-z0-9_]*$`) → `{ "ok": true, "name", "created": boolean }`. Also updates the daemon environment.
+- `PUT /api/keys/:name` body `{ "value": string }` (single line, name `^[A-Za-z_][A-Za-z0-9_]*$`) → `{ "ok": true, "name", "created": boolean }`. Also updates the daemon secrets in memory.
 - `DELETE /api/keys/:name` → `{ "ok": true, "name" }`, `404` if absent.
 
 ## Logs
 
 The daemon writes JSON lines to `~/.arise/logs/daemon.log` (rotated at 5 MB, 3 files kept).
+
+Lines written while a job, a step, an agent run or a script runs carry correlation fields in `fields`: `quest_id`, `labels` (the quest's key/value labels), `step_id`, `attempt`, `run_id` and `job_id`, whichever apply. `run_id` is a per-run id on step lines and the runtime's run id on agent lines. Filter a quest's whole history with `quest_id`.
 
 ### `GET /api/logs?level=&tail=`
 
@@ -448,6 +467,41 @@ The daemon writes JSON lines to `~/.arise/logs/daemon.log` (rotated at 5 MB, 3 f
 ### `GET /api/logs/stream?level=` (SSE)
 
 Events: `ready`, `log` (one entry as above), `ping` every 15 s.
+
+## Metrics
+
+### `GET /api/metrics?format=json|prometheus`
+
+Runtime metrics (default `format=json`; any other value is `400`).
+
+```json
+{
+  "families": [
+    {
+      "name": "arise_jobs_total",
+      "help": "text",
+      "kind": "counter|gauge|histogram",
+      "samples": [{ "name": "arise_jobs_total", "labels": { "kind": "quest.run", "outcome": "ok" }, "value": 3 }]
+    }
+  ]
+}
+```
+
+`format=prometheus` returns the same data in the Prometheus text exposition format (`text/plain; version=0.0.4`). Counters and histograms are kept in memory and restart from zero with the daemon; the queue and cost families are read from the database on each request.
+
+| Family                           | Kind      | Labels                    | Meaning                                                                           |
+| -------------------------------- | --------- | ------------------------- | --------------------------------------------------------------------------------- |
+| `arise_queue_depth`              | gauge     | `kind`, `state`           | Jobs in the durable queue; `state` is `ready`, `scheduled`, `running` or `failed` |
+| `arise_jobs_total`               | counter   | `kind`, `outcome`         | Jobs executed; `outcome` is `ok`, `retry` or `failed`                             |
+| `arise_job_run_seconds`          | histogram | `kind`                    | Time a job handler ran                                                            |
+| `arise_job_wait_seconds`         | histogram | `kind`                    | Time between a job being due and being claimed                                    |
+| `arise_step_retries_total`       | counter   | `error_kind`              | Step failures that led to a retry or quota pause, by StepError kind               |
+| `arise_trigger_suppressed_total` | counter   | `trigger`, `reason`       | Trigger firings dropped; `reason` is `dedupe` or `rate_limit`                     |
+| `arise_guardrail_blocks_total`   | counter   | `guardrail`, `point`      | Guardrail decisions that blocked work                                             |
+| `arise_cost_usd_total`           | counter   | `agent`, `model`, `label` | Agent spend; `label` is `key=value` of a quest label, empty for a quest with none |
+| `arise_cost_tokens_total`        | counter   | `agent`, `model`, `label` | Agent tokens, same labels                                                         |
+
+A quest with several labels appears under each of its labels in the cost families, so sum over `agent` and `model` for a single label, not over `label`.
 
 ## Analytics
 
@@ -494,6 +548,16 @@ Older quests contribute their stored session ids with `runs: 0`. Load the conten
 
 Delivers a payload to the webhook registered as `:id`. The body is raw JSON (any body when the route has a `transform`). The checks that run before the response, in order: per-route rate limit, signature, JSON parse, `events` filter, delivery-id dedupe, `filter`. Responses: `429 rate limited`, `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 event not subscribed`, `200 duplicate`, `200 filtered`, and `202 accepted` once the work (transform, actions, agent, deliveries) has been queued; `202 coalesced (<n> pending)` when the route coalesces bursts. The queued work finishes in the background and updates the delivery record (`ok`, `ignored`, `error`). Signature schemes (`signature:`): `github` (`X-Hub-Signature-256`), `gitlab` (`X-Gitlab-Token` equals the secret), `generic` (HMAC-SHA256 hex in `signatureHeader`, default `x-signature`, after `signaturePrefix`), `none`; the legacy `verify: { kind: hmac-sha256 }` and `verify: { provider }` forms still work. `secret` is `${KEY}` (a key from `~/.arise/.env`) or an env var name. See `docs/scripts.md`.
 
-### `POST /webhooks/github`
+The webhook shipped with the built-in GitHub integration is `POST /hooks/github` (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`, parser `github.hooks` from the built-in GitHub integration). The old `POST /webhooks/github` alias was removed; `ensureWebhook` re-registers existing repository hooks at `/hooks/github` when the tunnel URL changes.
 
-Compatibility alias for `POST /hooks/github`, the webhook shipped with the built-in GitHub integration (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`).
+## Pack API
+
+See [Packs](packs.md) for the trust/configuration model. Pack routes use the daemon's existing loopback HTTP API:
+
+- `GET /api/packs?repo=...`: effective builtin/user/project catalog, origin, config schema and permissions.
+- `POST /api/packs/inspect` (`source`, optional `scope`, `repo`), `POST /api/packs/update` (`id`, scope), `POST /api/packs/restore` (scope): stage and return a token, script/manifest changes and trust report; no execution/activation.
+- `POST /api/packs/install` (`token`, `confirm` equal to that token): activate reviewed content, then reload. `POST /api/packs/cancel` (`token`) discards it.
+- `GET /api/packs/outdated`, `GET /api/packs/verify`: scoped update/integrity reports.
+- `GET /api/packs/:owner/:name`, `PUT /api/packs/:owner/:name/settings` (`enabled`, `config`), `DELETE /api/packs/:owner/:name`: inspect, configure or remove a pack. Mutations accept `scope=user|project`, `repo`; removal optionally accepts `force=true`.
+- `GET /api/packs/search?q=...&index=...&github=true`: GitHub topic/custom index discovery.
+- `POST /api/packs/validate`, `/api/packs/test`, `/api/packs/publish`: local daemon-machine `path`; publish additionally accepts `tag`, `dryRun` and never pushes.

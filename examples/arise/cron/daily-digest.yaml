@@ -1,12 +1,12 @@
-id: daily-digest
+# yaml-language-server: $schema=../../../schemas/cron.schema.json
 description: Every weekday morning an agent summarises the repository and the result is delivered.
 schedule: weekdays at 09:00
 timezone: UTC
-action:
-  kind: agent
-  bot: reviewer
-  model: anthropic/claude-sonnet-5-5
-  skills: []
-  repo: my-repo
-  prompt: "Summarise what changed in the last day and list anything that needs attention."
+then:
+  uses: agent
+  with:
+    agent: reviewer
+    model: anthropic/claude-sonnet-5-5
+    repo: my-repo
+    prompt: Summarise what changed in the last day and list anything that needs attention.
 deliver: [local, telegram]

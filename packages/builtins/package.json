@@ -6,6 +6,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@arise/client": "workspace:*",
     "@arise/sdk": "workspace:*",
     "@octokit/rest": "^21.0.0",
     "execa": "^9.5.0",

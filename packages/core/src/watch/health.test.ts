@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { Store } from "../store.js";
+import { Store } from "../store/index.js";
 import { backoffFactor } from "./health.js";
 import { type WatchOutcome, WatchService } from "./service.js";
 

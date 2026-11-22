@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../schemas/runtimes.schema.json
+description: A custom agent speaking ACP.
+protocol: acp
+command: echo-agent
+args: [--acp]
+env: [ECHO_AGENT_KEY]
+capabilities:
+  structuredOutput: false
+  tools: false
+  mcp: false
+  conversation: true
+  abort: true

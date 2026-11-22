@@ -1,0 +1,8 @@
+name: Triager
+role: support triage
+description: Classifies a support ticket and drafts a first reply.
+runtime: llm
+model: openai/gpt-5-mini
+guardrails: [arise-examples/support-triage:mask-pii]
+permissions:
+  workspace: read

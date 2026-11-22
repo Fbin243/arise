@@ -7,9 +7,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@arise/adapters": "workspace:*",
     "@arise/builtins": "workspace:*",
+    "@arise/client": "workspace:*",
     "@arise/core": "workspace:*",
-    "@arise/sdk": "workspace:*",
     "@arise/server": "workspace:*"
   }
 }

@@ -25,7 +25,7 @@ function key(k: string, mods: Partial<KeyLike> = {}): KeyLike {
 }
 
 function press(state: MatchState, chord: string, bindings: Bindings, now: number) {
-  return advance(state, chord, bindings, now);
+  return advance(state, chord, bindings, { now });
 }
 
 describe("chords", () => {

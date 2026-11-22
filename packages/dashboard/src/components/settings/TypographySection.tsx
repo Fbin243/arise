@@ -1,6 +1,6 @@
 import { Segmented } from "../Page";
 import { FONT_SIZE, LEADINGS, type MonoFont, type UiFont } from "../../settings";
-import { updateSettings, useSettings } from "../../settingsStore";
+import { updateSettings, useSettings } from "../../settings-store";
 import { Row, Section, Select, Stepper, Toggle } from "./controls";
 
 const UI_FONT_OPTIONS: readonly { value: UiFont; label: string }[] = [

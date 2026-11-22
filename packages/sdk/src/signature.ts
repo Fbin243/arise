@@ -22,11 +22,11 @@ export function hmacSha256(secret: string, raw: string): string {
   return createHmac("sha256", secret).update(raw).digest("hex");
 }
 
-export function verifySignature(check: SignatureCheck): boolean {
-  if (check.scheme === "none") return true;
-  const { secret, headers } = check;
-  if (secret === undefined || secret === "") return false;
+function matches(check: SignatureCheck, secret: string): boolean {
+  const { headers } = check;
   switch (check.scheme) {
+    case "none":
+      return true;
     case "github": {
       const given = headers["x-hub-signature-256"];
       return given !== undefined && safeEqual(given, `sha256=${hmacSha256(secret, check.raw)}`);
@@ -40,4 +40,11 @@ export function verifySignature(check: SignatureCheck): boolean {
       return given !== undefined && safeEqual(given, `${check.prefix ?? ""}${hmacSha256(secret, check.raw)}`);
     }
   }
+}
+
+export function verifySignature(check: SignatureCheck): boolean {
+  if (check.scheme === "none") return true;
+  const { secret } = check;
+  if (secret === undefined || secret === "") return false;
+  return matches(check, secret);
 }

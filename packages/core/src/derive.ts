@@ -1,4 +1,4 @@
-import type { Lane, StatusHint } from "@arise/sdk";
+import type { Lane, StatusHint } from "@arise/sdk/plugin";
 
 export type Activity = "active" | "idle" | "waiting_input" | "blocked" | "exited";
 

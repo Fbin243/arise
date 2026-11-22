@@ -44,8 +44,8 @@ export function stageIndex(stage: string): number {
 export type Tone = "bad" | "ok" | "agent" | "plain";
 
 export function toneOf(kind: string): Tone {
-  if (/fail|error|penalty|reject|stop|conflict/.test(kind)) return "bad";
-  if (/pass|approve|cleared|merged|done/.test(kind)) return "ok";
+  if (/fail|error|penalty|blocked|reject|stop|conflict/.test(kind)) return "bad";
+  if (/pass|approve|cleared|completed|merged|done/.test(kind)) return "ok";
   if (kind.startsWith("agent:")) return "agent";
   return "plain";
 }

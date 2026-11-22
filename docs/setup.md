@@ -10,7 +10,7 @@ bun run build
 cd packages/cli && bun link
 ```
 
-Packages run from `src`; only the dashboard is built. `bun install` also installs the git pre-commit hook (`simple-git-hooks`).
+Packages run from `src`; only the dashboard is built. `bun install` also installs the git hooks (`simple-git-hooks`): pre-commit (denylist, lint, format, typecheck) and commit-msg (Conventional Commits; it warns when a `fix:` commit stages no `*.test.ts`). Run `bunx simple-git-hooks` to reinstall them after changing the hook config in `package.json`.
 
 ## Run
 
@@ -29,30 +29,48 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
-| Path           | Content                                                                           |
-| -------------- | --------------------------------------------------------------------------------- |
-| `config.yaml`  | global config: limits, workspace, notify, `integrations.<id>` settings            |
-| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API         |
-| `bots/`        | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt               |
-| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                |
-| `tools/`       | `<id>.yaml` shell or script tools                                                 |
-| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only          |
-| `cron/`        | `<id>.yaml` cron jobs (scheduled or manual pipeline, agent and script runs)       |
-| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                           |
-| `notifiers/`   | `<id>.yaml` script notifiers that receive quest and delivery events               |
-| `watchers/`    | legacy `<id>.yaml` script monitors; read as cron watch templates (prefer `cron/`) |
-| `scripts/`     | executables referenced by steps, cron jobs, webhooks and notifiers                |
-| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                         |
-| `logs/`        | daemon and engine logs                                                            |
-| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below              |
+| Path           | Content                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `config.yaml`  | global config: `configVersion: 2`, limits, workspace, notify, `llm.providers`, `modules.<id>` |
+| `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API                     |
+| `agents/`      | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt (`bots/` is a v1 alias)   |
+| `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                            |
+| `tools/`       | `<id>.yaml` shell or script tools                                                             |
+| `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only                      |
+| `cron/`        | `<id>.yaml` cron jobs (`schedule` + `then: { uses, with }`)                                   |
+| `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                                       |
+| `channels/`    | `<id>.yaml` channel send scripts (`notifiers/` is a v1 alias)                                 |
+| `watchers/`    | `<id>.yaml` watchers (`params`, `emits`, `every`, `run`) that emit events                     |
+| `triggers/`    | `<id>.yaml` event → then: rules (also implied from webhook/cron/watcher `then:`)              |
+| `actions/`     | `<id>.yaml` file-declared actions (`run` + JSON Schema `with`/`outputs`)                      |
+| `events/`      | `<id>.yaml` event payload JSON Schema plus `key`                                              |
+| `guardrails/`  | `<id>.yaml` guardrail scripts (`on`, `run`, `appliesTo`)                                      |
+| `scripts/`     | executables referenced by steps, cron jobs, webhooks and channels                             |
+| `pipelines/`   | `<id>.yaml` pipeline DAGs                                                                     |
+| `runtimes/`    | `<id>.yaml` ACP agent runtimes (`command`, `args`, `env`, `capabilities`)                     |
+| `schemas/`     | JSON Schema copies written by `arise init` for yaml-language-server                           |
+| `logs/`        | daemon and engine logs                                                                        |
+| `denylist.txt` | names that must never appear in the arise repo (mode 600), see below                          |
 
-`workspace.baseBranch` in `config.yaml` names the branch quest worktrees start from (default `main`). `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
+`workspace.base` in `config.yaml` names the branch quest worktrees start from (default `main`; the older `workspace.baseBranch` is still read). `workspace.keep: true` keeps the scratch directory `~/.arise/workspaces/<quest-id>/` of a quest that has no repository after it ends (default: removed). `limits.byLabel.<key>.<value>.maxConcurrent` and `.maxCostPerDayUsd` limit quests by label; quests with a repo are labelled `repo: <name>`. `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
 
-The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` and the `STOP` file.
+`llm.providers.<id>` configures the built-in `runtime: llm` adapter (OpenAI-compatible HTTP). `baseURL` is the API root; `apiKey` is the **name** of an environment variable in `~/.arise/.env`, never the secret itself. Example:
+
+```yaml
+llm:
+  providers:
+    openai:
+      baseURL: https://api.openai.com/v1
+      apiKey: OPENAI_API_KEY
+```
+
+An agent with `runtime: llm` and `model: openai/gpt-4o` uses that provider. A missing provider or empty env value fails the run with an error event.
+
+The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` (quests with a repo), `workspaces/` (quests without one) and the `STOP` file.
 
 ### Project overrides
 
-Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/config.yaml`; every key has a default.
+Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/arise/config.yaml` and `docs/config.md`. Every key has a default. `arise init` writes `configVersion: 2`, concept folders and editor schemas. `arise config validate [path]` checks a file or tree.
 
 ### Resolution order
 
@@ -85,6 +103,15 @@ Every subfolder that contains `SKILL.md` is copied recursively. References to th
 
 Lines that still call dropped commands (`arise chronicle`, `arise watch`, …) are listed under `review` and left unchanged. Existing skills are skipped unless `--force` is given; `--dest <dir>` picks another destination.
 
+## Quality gate
+
+`bun run check` runs lint, format, typecheck, the ratchet, knip, the SDK API snapshot, tests with coverage, diff coverage and the dashboard build.
+
+- Ratchet: `scripts/quality-baseline.json` holds per-package violation counts and the phase at which each metric must reach 0; `scripts/phase.json` is the current phase. A count that goes up fails with `file:line`; a count that goes down prints a hint to run `bun run quality:update`, which rewrites the baselines (the check never lowers them itself). Metrics: git symbols, `as unknown as`, `.catch(() => undefined)`, file length, core and sdk files without a sibling test (`scripts/test-exempt.json` lists exemptions), the Biome rules in `biome.ratchet.json`, and `noPropertyAccessFromIndexSignature` (counted from a separate `tsc` run per project).
+- Coverage: each package has a fixed floor (core 80, sdk 90, others 60). `cli` (44.2) and `dashboard` (57.4) keep P6 legacy exception floors in `scripts/coverage-baseline.json` (effective floor is that value minus 0.3 for measurement noise); those floors are not raised automatically. Diff coverage is unchanged: 90% of changed core and sdk lines and 70% elsewhere, measured against `git merge-base HEAD main`; it is skipped when there is no `main` ref.
+- `bun run audit` (CI only) runs `bun audit` for high severity runtime advisories.
+- `bun run mutation` runs StrykerJS with the command runner (`bun test`) on `packages/core/src/recovery/classify.ts` and `policy.ts`; it takes about a minute, reports a mutation score and is not part of `check`.
+
 ## Denylist
 
 `~/.arise/denylist.txt` holds one case-insensitive pattern per line (`#` lines are comments): company names, internal hosts, user names. It stays on your machine.
@@ -107,7 +134,7 @@ Override per quest with `arise quest --grill "..."` or `--direct "..."` (this se
 
 ## Secrets
 
-`GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing.
+`GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing and stored in `~/.arise/state/webhook-secret` (mode 600); the daemon never writes `~/.arise/.env` and never changes its own process environment. Environment variables are read once at start by `boot/env.ts`; `~/.arise/.env` values fill what the environment does not set.
 
 ## Webhooks
 
@@ -123,11 +150,11 @@ Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttl
 
 ## Integrations
 
-GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `integrations.<id>` in `config.yaml` (the older `extensions.<id>` section is still read). An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
+GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `modules.<id>` in `config.yaml` (the older `integrations.<id>` and `extensions.<id>` sections are still read; run `arise migrate-config` to rewrite them). An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
 
 To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 
-Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat.
+Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat. It is a Channel plus an HTTP client of the daemon (`hc<AppType>()` and the `/api/events` stream): it has no direct access to the store. By default the daemon starts it against its own loopback API; to run it as a separate process set `integrations.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts` (`ARISE_API_URL` or `ARISE_PORT` selects the daemon). `ARISE_LOCALE` (or `notify.locale`, default `en`) selects the language.
 
 ## MCP server
 
@@ -152,6 +179,24 @@ Mount repositories under `./workspaces` and register them with `arise repo add /
 
 Step timeouts, automatic retries, quota pauses, resume after a daemon restart, wait deadlines, the watchdog and `arise doctor` are described in `docs/recovery.md`. Tune them with `limits.stepTimeoutMin`, `limits.stepIdleMin` and the `recovery` section of `config.yaml`. After upgrading the daemon, restart it: quests that were mid-step resume on their own from that step.
 
+## Observability
+
+- **Logs.** `~/.arise/logs/daemon.log` and stdout carry JSON lines. Everything logged while a job, step, agent run or script executes includes `quest_id`, `labels`, `step_id`, `attempt`, `run_id` and `job_id` where they apply, for example `jq 'select(.quest_id == "<id>")' ~/.arise/logs/daemon.log`.
+- **Traces.** The daemon emits OpenTelemetry spans `job.run`, `step.run`, `agent.run` and `script.exec`, nested in that order. Nothing is exported by default. To export over OTLP/HTTP, set in `config.yaml` (user scope; restart the daemon after changing it):
+
+  ```yaml
+  observability:
+    otlp:
+      enabled: true
+      endpoint: http://localhost:4318/v1/traces
+      serviceName: arise
+      headerEnv: { authorization: OTLP_AUTH }
+  ```
+
+  `endpoint` is the full traces URL; omit it to use the standard `OTEL_EXPORTER_OTLP_*` environment variables. `headerEnv` maps a header name to the name of a secret (`~/.arise/.env` or the environment), so tokens never sit in the config file.
+- **Metrics.** `GET /api/metrics` (JSON) and `GET /api/metrics?format=prometheus` expose queue depth, job latency, retries by StepError, trigger dedupe and rate-limit counts, guardrail blocks and cost by agent, model and label. See `docs/api.md`.
+- **Timeline.** The quest page shows a per-step timeline built from the step state transitions (`GET /api/quests/:id/timeline`).
+
 ## Emergency stop
 
 `arise stop --all` (or `touch ~/.arise/STOP`) halts every pipeline at its next guard; `arise resume` clears it.
@@ -160,10 +205,14 @@ Step timeouts, automatic retries, quota pauses, resume after a daemon restart, w
 
 Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists them all.
 
-- `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/main.ts` to restart automatically on source changes.
+- `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/boot/main.ts` to restart automatically on source changes.
 - `arise-script:<file>`: a script run by a watcher, cron job, webhook, notifier or pipeline step.
 - `arise-tool:<command>`: a tool run from the registry.
 - `arise-mcp:<command>`: an MCP connection test.
 - `arise-tunnel`: the quick tunnel.
 
 Agent sessions are not arise processes; they live in the OpenCode service.
+
+## Packs
+
+Install shareable workflows through the daemon with `arise pack add <source>`. See [Packs](packs.md) for trust review, sources, project scope, locks, config, fake-runtime tests and sample publication.

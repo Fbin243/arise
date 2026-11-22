@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-core.schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test packages/core/src/recovery/classify.test.ts packages/core/src/recovery/policy.test.ts packages/core/src/recovery/recovery.test.ts"
+  },
+  "mutate": ["packages/core/src/recovery/classify.ts", "packages/core/src/recovery/policy.ts"],
+  "reporters": ["clear-text"],
+  "coverageAnalysis": "off",
+  "concurrency": 2,
+  "cleanTempDir": true,
+  "ignorePatterns": ["coverage", "packages/dashboard", "node_modules/.cache"],
+  "disableTypeChecks": true
+}

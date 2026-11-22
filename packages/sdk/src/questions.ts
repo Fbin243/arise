@@ -28,21 +28,27 @@ export function parseQuestions(body: string): Question[] {
   let current: Question | undefined;
   for (const line of body.split("\n")) {
     const q = QUESTION_LINE.exec(line);
-    const o = OPTION_LINE.exec(line);
-    const r = RECOMMENDED_LINE.exec(line);
     if (q !== null) {
       current = { number: Number(q[1]), text: q[2] ?? "", options: [], recommended: null };
       questions.push(current);
-    } else if (current !== undefined && o !== null) {
-      current.options.push({ key: (o[1] ?? "").toUpperCase(), label: (o[2] ?? "").trim() });
-    } else if (current !== undefined && r !== null) {
-      const raw = (r[1] ?? "").trim();
-      current.recommended = recommendedKey(current.options, raw) ?? raw;
-    } else if (current !== undefined && line.trim() !== "" && current.options.length === 0) {
-      current.text = `${current.text} ${line.trim()}`;
+    } else if (current !== undefined) {
+      extend(current, line);
     }
   }
   return questions;
+}
+
+function extend(current: Question, line: string): void {
+  const o = OPTION_LINE.exec(line);
+  const r = RECOMMENDED_LINE.exec(line);
+  if (o !== null) {
+    current.options.push({ key: (o[1] ?? "").toUpperCase(), label: (o[2] ?? "").trim() });
+  } else if (r !== null) {
+    const raw = (r[1] ?? "").trim();
+    current.recommended = recommendedKey(current.options, raw) ?? raw;
+  } else if (line.trim() !== "" && current.options.length === 0) {
+    current.text = `${current.text} ${line.trim()}`;
+  }
 }
 
 function answerFor(question: Question, option: string | undefined, custom: string | undefined): string {
@@ -59,7 +65,7 @@ export function expandAnswers(questions: Question[], input: string): string {
     .filter((x) => x !== "");
   const matches = segments.map((x) => ANSWER_SEGMENT.exec(x));
   if (questions.length === 0 || segments.length === 0 || matches.some((m) => m === null)) return input;
-  const chosen = new Map<number, { option?: string; custom?: string }>();
+  const chosen = new Map<number, { option: string | undefined; custom: string | undefined }>();
   for (const m of matches) {
     if (m === null) continue;
     chosen.set(Number(m[1]), { option: m[3], custom: m[2] });

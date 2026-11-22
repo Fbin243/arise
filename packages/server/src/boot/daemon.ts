@@ -1,0 +1,259 @@
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import pino from "pino";
+import {
+  completionSummarizer,
+  createLogChannel,
+  createOpenCodeAccounts,
+  createOpenCodeRuntime,
+  createScratchDirs,
+  createScriptRunner,
+  createShellRunner,
+  type OpenCodeRuntime,
+} from "@arise/adapters";
+import { createGitRepo, resolveGithubToken } from "@arise/builtins";
+import { type EnginePorts, Telemetry, instrumentScripts, parseConfig, warnRegistries } from "@arise/core";
+import type { ProviderAuthPort } from "@arise/sdk/ports";
+import { announceUrl, createClientParts, createPublicUrl } from "../app/client-parts.js";
+import { defaultDoctorContext } from "../app/doctor.js";
+import type { AppEnv } from "../app/env.js";
+import { ModuleHost } from "../app/module-host.js";
+import { QuestService } from "../app/quest-service.js";
+import { ensureWorkspace, workspacePath } from "../app/workspace-repo.js";
+import { createApp } from "../http/app.js";
+import { defaultOrigins } from "../http/origin.js";
+import { createStaticHandler } from "../http/static.js";
+import { ActivityHub } from "../infra/activity.js";
+import { ChangeBroadcaster } from "../infra/cdc.js";
+import { loadConfigFile, userConfigPath } from "../infra/config-files.js";
+import { type OtlpHandle, startOtlp } from "../infra/otlp.js";
+import { otelTraceSink, pinoSink } from "../infra/telemetry.js";
+import { FileLog } from "../infra/logger.js";
+import { completionNamer } from "../infra/namer.js";
+import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
+import { Watchdog } from "../infra/watchdog.js";
+import { type BootConfig, type Vars, bootConfig, readProcessEnv, stopFilePath } from "./env.js";
+import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
+import { loadSecrets } from "./secrets.js";
+
+export interface DaemonHandle {
+  service: QuestService;
+  port: number;
+  tunnelUrl?: string | undefined;
+  stop(): Promise<void>;
+}
+
+type Logger = pino.Logger;
+
+function errMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+async function startTunnel(cfg: BootConfig, log: Logger): Promise<Tunnel | undefined> {
+  if (cfg.tunnel !== "quick") return undefined;
+  try {
+    const tunnel = await startQuickTunnel(`http://127.0.0.1:${cfg.port}`);
+    log.info({ url: tunnel.url }, "tunnel up");
+    return tunnel;
+  } catch (e) {
+    log.warn({ err: errMessage(e) }, "tunnel unavailable; relying on polling");
+    return undefined;
+  }
+}
+
+function createLogger(cfg: BootConfig): { log: Logger; fileLog: FileLog } {
+  const fileLog = new FileLog(join(cfg.home, "logs", "daemon.log"));
+  const level = cfg.logLevel;
+  const log = pino(
+    { level },
+    pino.multistream([
+      { stream: process.stdout, level },
+      { stream: fileLog, level },
+    ]),
+  );
+  return { log, fileLog };
+}
+
+interface Infrastructure {
+  cfg: BootConfig;
+  env: AppEnv;
+  log: Logger;
+  fileLog: FileLog;
+  locale: string;
+  runtime: OpenCodeRuntime;
+  accounts: ProviderAuthPort;
+  activity: ActivityHub;
+  ports: EnginePorts;
+  moduleHost: ModuleHost;
+  telemetry: Telemetry;
+  otlp: OtlpHandle | undefined;
+}
+
+async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
+  const cfg = bootConfig(vars);
+  mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
+  const { log, fileLog } = createLogger(cfg);
+  const env = await loadSecrets(cfg.home, vars, resolveGithubToken);
+  const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
+  const locale = cfg.locale ?? userConfig.notify.locale;
+  const otlp = startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
+  const telemetry = new Telemetry({ log: pinoSink(log), trace: otelTraceSink() });
+  const defaults = parseConfig("");
+  const activity = new ActivityHub();
+  const runtime = await createOpenCodeRuntime({
+    env: (name) => env.get(name),
+    onActivity: (line) => {
+      activity.push(line);
+    },
+  });
+  mkdirSync(cfg.worktreeRoot, { recursive: true });
+  const ports: EnginePorts = {
+    script: instrumentScripts(
+      createScriptRunner(() => env.inherited()),
+      telemetry,
+    ),
+    runtime,
+    repo: createGitRepo(cfg.worktreeRoot),
+    workdir: createScratchDirs(),
+    shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
+  };
+  const moduleHost = new ModuleHost({ env: (name) => env.get(name), log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
+  return {
+    cfg,
+    env,
+    log,
+    fileLog,
+    locale,
+    runtime,
+    accounts: await createOpenCodeAccounts(),
+    activity,
+    ports,
+    moduleHost,
+    telemetry,
+    otlp,
+  };
+}
+
+function buildService(infra: Infrastructure): QuestService {
+  const { cfg, env, log, runtime, ports, moduleHost } = infra;
+  const defaults = parseConfig("");
+  return new QuestService(
+    {
+      dbPath: join(cfg.home, "arise.db"),
+      ports,
+      stopFile: stopFilePath(cfg.home),
+      home: cfg.home,
+      ...(cfg.workspace === undefined ? {} : { workspace: cfg.workspace }),
+      env,
+      runtimes: (providers) => createRuntimeRegistry(runtime, { providers, env: (name) => env.get(name) }),
+      modules: moduleHost,
+      channels: [createLogChannel((line) => log.info(line), infra.locale)],
+      namer: completionNamer(runtime.complete, defaults.summarizer.model),
+      telemetry: infra.telemetry,
+    },
+    { ...defaultDoctorContext(stopFilePath(cfg.home)) },
+  );
+}
+
+function prepare(service: QuestService, infra: Infrastructure): void {
+  const { cfg, log } = infra;
+  service.config.loadRepos();
+  for (const note of service.config.configNotes) log.warn({ note }, "deprecated configuration");
+  try {
+    ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
+  } catch (e) {
+    log.warn({ err: errMessage(e) }, "workspace repository unavailable");
+  }
+  for (const problem of service.reloadAll()) log.warn({ problem }, "registry problem");
+  registerDeclaredRuntimes(
+    service.agentRuntimes(),
+    service.config.baseRegistries,
+    (name) => service.env(name),
+    () => infra.env.inherited(),
+  );
+  for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
+}
+
+export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
+  const infra = await buildInfrastructure(vars);
+  const { cfg, log, fileLog, activity, accounts, runtime, moduleHost, otlp } = infra;
+  const service = buildService(infra);
+  const cdc = new ChangeBroadcaster(service.store);
+  const url = createPublicUrl();
+  const watchdog = new Watchdog(
+    service.recovery,
+    () => service.config.baseConfig.recovery.watchdogMin,
+    (message) => service.life.event("watchdog", "error", message),
+  );
+
+  prepare(service, infra);
+  cdc.start();
+  moduleHost.bindClient(() => ({
+    parts: createClientParts({ app: service, activity, cdc, url }),
+    context: {
+      secrets: infra.env,
+      log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
+      locale: infra.locale,
+      providers: accounts,
+      apiUrl: `http://127.0.0.1:${cfg.port}`,
+    },
+  }));
+
+  const dashboardDir = cfg.dashboardDir ?? join(import.meta.dir, "../../../dashboard/dist");
+  const app = createApp({
+    engine: service,
+    accounts,
+    cdc,
+    activity,
+    allowedOrigins: defaultOrigins(cfg.port),
+    stopFile: service.stopFile,
+    integrations: moduleHost,
+    publicUrl: () => url.current,
+    transcript: runtime,
+    log: fileLog,
+    onRegistryChange: () => {
+      registerDeclaredRuntimes(
+        service.agentRuntimes(),
+        service.config.baseRegistries,
+        (name) => service.env(name),
+        () => infra.env.inherited(),
+      );
+      log.info("registries reloaded");
+    },
+    staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
+    restart: () => {
+      setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
+    },
+  });
+
+  const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: "127.0.0.1", idleTimeout: 0 });
+  log.info({ port: cfg.port }, "arise daemon listening on loopback");
+  const tunnel = await startTunnel(cfg, log);
+  if (tunnel !== undefined) announceUrl(url, tunnel.url);
+
+  await service.reconcileIntegrations();
+  await service.recover();
+  service.automation.cron.start();
+  service.automation.watches.start();
+  service.automation.startTimers();
+  watchdog.start();
+
+  return {
+    service,
+    port: cfg.port,
+    tunnelUrl: tunnel?.url,
+    async stop() {
+      service.automation.cron.stop();
+      watchdog.stop();
+      cdc.stop();
+      tunnel?.stop();
+      await moduleHost.stopAll();
+      await server.stop(true);
+      const drained = await service.quiesce();
+      await runtime.close();
+      if (drained) service.close();
+      else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
+      await otlp?.shutdown();
+    },
+  };
+}

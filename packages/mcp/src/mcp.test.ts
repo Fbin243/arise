@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { AriseClient } from "@arise/cli";
+import { AriseApi } from "@arise/cli";
 import { createServer } from "./server.js";
 
 interface Call {
@@ -36,7 +36,7 @@ async function connect(calls: Call[]): Promise<Client> {
     return new Response(JSON.stringify(body), { status: 200 });
   }) as never;
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer(new AriseClient({ baseUrl: "http://x", fetchImpl })).connect(a);
+  await createServer(new AriseApi({ baseUrl: "http://x", fetchImpl })).connect(a);
   const client = new Client({ name: "test", version: "0" });
   await client.connect(b);
   return client;
@@ -76,7 +76,7 @@ describe("arise mcp", () => {
     const client = await connect(calls);
     const text = textOf(await client.callTool({ name: "arise_start_quest", arguments: { prompt: "do it", repo: "r", planMode: "grill" } }));
     expect(text).toBe("quest 12345678 accepted");
-    expect(calls.at(-1)?.body).toBe(JSON.stringify({ repo: "r", prompt: "do it", facts: { "plan.mode": "grill" } }));
+    expect(JSON.parse(calls.at(-1)?.body ?? "{}")).toEqual({ repo: "r", prompt: "do it", facts: { "plan.mode": "grill" } });
   });
 
   it("starts quests without a repo", async () => {

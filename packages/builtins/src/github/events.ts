@@ -5,6 +5,9 @@ import type { PrSnapshot } from "./types.js";
 const base = { repo: z.string(), pr: z.coerce.number() };
 
 export const EVENTS = {
+  "github.checks.completed": z
+    .object({ ...base, sha: z.string(), state: z.enum(["success", "failure"]), url: z.string(), failed: z.string().optional() })
+    .passthrough(),
   "github.ci.finished": z
     .object({ ...base, sha: z.string(), state: z.enum(["success", "failure"]), url: z.string(), failed: z.string().optional() })
     .passthrough(),
@@ -19,13 +22,16 @@ export function eventsFromSnapshot(repo: string, snap: PrSnapshot, ciOptional: b
   const common = { repo, pr: snap.number, sha: snap.headSha, url: snap.url };
   const out: EmittedEvent[] = [];
   const green = snap.ciState === "success" || (snap.ciState === "none" && ciOptional);
-  if (green) out.push({ name: "github.ci.finished", payload: { ...common, state: "success" }, key: `${id}@${snap.headSha}:success` });
-  if (snap.ciState === "failure")
-    out.push({
-      name: "github.ci.finished",
-      payload: { ...common, state: "failure", failed: failedSummary(snap) },
-      key: `${id}@${snap.headSha}:failure`,
-    });
+  if (green) {
+    const payload = { ...common, state: "success" as const };
+    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:success` });
+    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:success` });
+  }
+  if (snap.ciState === "failure") {
+    const payload = { ...common, state: "failure" as const, failed: failedSummary(snap) };
+    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:failure` });
+    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:failure` });
+  }
   if (snap.changesRequested) out.push({ name: "github.review.changes", payload: common, key: `${id}@${snap.headSha}:review` });
   if (snap.conflict) out.push({ name: "github.pr.conflict", payload: common, key: `${id}@${snap.headSha}:conflict` });
   if (snap.merged) out.push({ name: "github.pr.merged", payload: { repo, pr: snap.number, url: snap.url }, key: `${id}:merged` });

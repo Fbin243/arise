@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptPort, type ScriptRunResult } from "@arise/sdk";
+import type { ScriptPort, ScriptRunResult } from "@arise/sdk/ports";
+import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptOutput } from "@arise/sdk/protocol";
 
 export const SILENT = "[SILENT]";
 export const MAX_OUTPUT_BYTES = 1_000_000;
@@ -25,12 +26,6 @@ export interface ScriptScope {
   signal?: AbortSignal;
 }
 
-export type ScriptOutput =
-  | { kind: "silent" }
-  | { kind: "text"; text: string }
-  | { kind: "json"; value: Record<string, unknown> }
-  | { kind: "failed"; detail: string; timedOut?: boolean; transient?: boolean };
-
 export function scriptDirs(entryPath: string | undefined, home: string | null): string[] {
   const dirs: string[] = [];
   if (entryPath !== undefined && entryPath !== "") dirs.push(join(dirname(dirname(entryPath)), "scripts"));
@@ -41,9 +36,12 @@ export function scriptDirs(entryPath: string | undefined, home: string | null): 
 export function resolveRun(run: string, dirs: string[], exists: (path: string) => boolean = existsSync): string {
   if (isAbsolute(run)) return run;
   for (const dir of dirs) {
+    const rooted = join(dirname(dir), run);
+    if (run.includes("/") && exists(rooted)) return rooted;
     const candidate = join(dir, run);
     if (exists(candidate)) return candidate;
   }
+  if (run.startsWith("scripts/")) return join(dirname(dirs[0] ?? "./scripts"), run);
   if (run.includes("/")) return join(dirs[0] ?? ".", run);
   return run;
 }
@@ -71,7 +69,7 @@ function tail(text: string, max = 2000): string {
   return t.length > max ? `…${t.slice(-max)}` : t;
 }
 
-export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
+function failure(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
   if (r.timedOut) {
     return {
       kind: "failed",
@@ -79,24 +77,28 @@ export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutpu
       detail: `timed out after ${timeoutSec}s${r.stderr.trim() === "" ? "" : `: ${tail(r.stderr)}`}`,
     };
   }
-  if (r.exitCode !== 0) {
-    const text = r.stderr.trim() === "" ? r.stdout : r.stderr;
-    const detail = `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}`;
-    return { kind: "failed", detail, ...(r.exitCode === EX_TEMPFAIL ? { transient: true } : {}) };
-  }
-  const out = r.stdout.trim();
-  if (out === "" || out === SILENT) return { kind: "silent" };
-  if (out.startsWith("{")) {
-    try {
-      const parsed: unknown = JSON.parse(out);
-      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-        return { kind: "json", value: parsed as Record<string, unknown> };
-      }
-    } catch {
-      return { kind: "text", text: out };
+  const text = r.stderr.trim() === "" ? r.stdout : r.stderr;
+  const detail = `exit ${String(r.exitCode)}${text.trim() === "" ? "" : `: ${tail(text)}`}`;
+  return { kind: "failed", detail, ...(r.exitCode === EX_TEMPFAIL ? { transient: true } : {}) };
+}
+
+function structured(out: string): ScriptOutput {
+  if (!out.startsWith("{")) return { kind: "text", text: out };
+  try {
+    const parsed: unknown = JSON.parse(out);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return { kind: "json", value: parsed as Record<string, unknown> };
     }
+  } catch {
+    return { kind: "text", text: out };
   }
   return { kind: "text", text: out };
+}
+
+export function parseOutput(r: ScriptRunResult, timeoutSec: number): ScriptOutput {
+  if (r.timedOut || r.exitCode !== 0) return failure(r, timeoutSec);
+  const out = r.stdout.trim();
+  return out === "" || out === SILENT ? { kind: "silent" } : structured(out);
 }
 
 export async function runScript(
@@ -150,8 +152,8 @@ export function eventsOf(v: unknown): ScriptEvent[] {
   const out: ScriptEvent[] = [];
   for (const item of v) {
     const r = recordOf(item);
-    if (typeof r.name !== "string" || r.name === "") continue;
-    out.push({ name: r.name, payload: recordOf(r.payload), ...(typeof r.key === "string" ? { key: r.key } : {}) });
+    if (typeof r["name"] !== "string" || r["name"] === "") continue;
+    out.push({ name: r["name"], payload: recordOf(r["payload"]), ...(typeof r["key"] === "string" ? { key: r["key"] } : {}) });
   }
   return out;
 }
@@ -161,6 +163,7 @@ export interface StartRequest {
   repo?: string;
   prompt: string;
   facts: Record<string, unknown>;
+  labels: Record<string, string>;
   dedupeKey?: string;
 }
 
@@ -169,13 +172,14 @@ export function startsOf(v: unknown): StartRequest[] {
   const out: StartRequest[] = [];
   for (const item of v) {
     const r = recordOf(item);
-    if (typeof r.prompt !== "string" || r.prompt.trim() === "") continue;
+    if (typeof r["prompt"] !== "string" || r["prompt"].trim() === "") continue;
     out.push({
-      ...(typeof r.pipeline === "string" && r.pipeline !== "" ? { pipeline: r.pipeline } : {}),
-      ...(typeof r.repo === "string" && r.repo !== "" ? { repo: r.repo } : {}),
-      prompt: r.prompt,
-      facts: recordOf(r.facts),
-      ...(typeof r.dedupeKey === "string" && r.dedupeKey !== "" ? { dedupeKey: r.dedupeKey } : {}),
+      ...(typeof r["pipeline"] === "string" && r["pipeline"] !== "" ? { pipeline: r["pipeline"] } : {}),
+      ...(typeof r["repo"] === "string" && r["repo"] !== "" ? { repo: r["repo"] } : {}),
+      prompt: r["prompt"],
+      facts: recordOf(r["facts"]),
+      labels: Object.fromEntries(Object.entries(recordOf(r["labels"])).filter((e): e is [string, string] => typeof e[1] === "string")),
+      ...(typeof r["dedupeKey"] === "string" && r["dedupeKey"] !== "" ? { dedupeKey: r["dedupeKey"] } : {}),
     });
   }
   return out;

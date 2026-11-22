@@ -1,0 +1,30 @@
+import { z } from "zod/v4";
+import { DESCRIPTION, ENABLED } from "./common.js";
+
+export const WORKSPACE_ACCESS = ["read", "write"] as const;
+
+const OpencodeOptions = z.strictObject({ tools: z.record(z.string(), z.boolean()).prefault({}) });
+
+export const AgentSchema = z.strictObject({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  role: z.string().default(""),
+  description: DESCRIPTION,
+  model: z.string(),
+  runtime: z.string().default("opencode"),
+  runtimeOptions: z
+    .object({ opencode: OpencodeOptions.prefault({}) })
+    .catchall(z.record(z.string(), z.unknown()))
+    .prefault({}),
+  fallbackModels: z.array(z.string()).default([]),
+  permissions: z.strictObject({ workspace: z.enum(WORKSPACE_ACCESS).default("read") }).prefault({}),
+  skills: z.array(z.string()).default([]),
+  mcps: z.array(z.string()).default([]),
+  guardrails: z.array(z.string()).default([]),
+  deliver: z.array(z.string()).default([]),
+  aliases: z.array(z.string()).default([]),
+  system: z.string().default(""),
+  enabled: ENABLED,
+});
+
+export type Agent = Omit<z.output<typeof AgentSchema>, "id"> & { id: string };

@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../../../schemas/mcps.schema.json
+description: GitHub MCP server for pull request and issue lookups.
+command: github-mcp-server
+args: [stdio]
+env:
+  GITHUB_PERSONAL_ACCESS_TOKEN: "${GITHUB_TOKEN}"

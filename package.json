@@ -12,19 +12,32 @@
     "build": "bun run --filter @arise/dashboard build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
+    "test:coverage": "bun test --ci --coverage --coverage-reporter=lcov --coverage-dir=coverage",
+    "coverage": "bun scripts/coverage.ts",
+    "coverage:diff": "bun scripts/diff-coverage.ts",
     "lint": "biome lint . && bun scripts/rules.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build",
-    "denylist": "bun scripts/denylist.ts"
+    "ratchet": "bun scripts/ratchet.ts",
+    "quality:update": "bun run test:coverage && bun scripts/ratchet.ts --update",
+    "knip": "knip",
+    "sdk:api": "bun scripts/sdk-api.ts",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run ratchet && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
+    "denylist": "bun scripts/denylist.ts",
+    "audit": "bun audit --audit-level=high --prod",
+    "mutation": "stryker run",
+    "config:schema": "bun scripts/config-schema.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
+    "@stryker-mutator/core": "^10.1.1",
     "@types/bun": "^1.4.4",
+    "knip": "^6.46.1",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "bun scripts/denylist.ts --staged && bun run lint && bun run format:check && bun run typecheck"
+    "pre-commit": "bun scripts/denylist.ts --staged && bun run lint && bun run format:check && bun run typecheck",
+    "commit-msg": "bun scripts/commit-msg.ts $1"
   }
 }

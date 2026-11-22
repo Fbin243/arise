@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { parseTelegramCommand } from "./telegram.js";
+import { parseTelegramCommand } from "./commands.js";
 import { createTypingLoop, type Every } from "./typing.js";
 import { COMMAND_MENU } from "./commands.js";
 import { createWorktreeUi } from "./worktrees.js";
@@ -68,8 +68,8 @@ function worktreeSetup(reply: { text: string; needsConfirm: boolean }[] = []) {
       return Promise.resolve();
     },
     control: {
-      worktrees: () => Promise.resolve(LIST),
-      switchWorktree: (id, target, confirm) => {
+      workdirs: () => Promise.resolve(LIST),
+      switchWorkdir: (id, target, confirm) => {
         switched.push(`${id}:${target}:${String(confirm)}`);
         return Promise.resolve(queue.shift() ?? { text: "switched", needsConfirm: false });
       },
@@ -169,7 +169,7 @@ describe("typing loop", () => {
   it("starts once and keeps going while any quest is on", async () => {
     const clock = fakeClock();
     const send = mock(() => Promise.resolve());
-    const loop = createTypingLoop(send, 4000, clock.every);
+    const loop = createTypingLoop(send, () => undefined, 4000, clock.every);
     loop.set("a", true);
     loop.set("b", true);
     expect(send).toHaveBeenCalledTimes(1);
@@ -185,7 +185,7 @@ describe("typing loop", () => {
   it("clears when all quests are off", async () => {
     const clock = fakeClock();
     const send = mock(() => Promise.resolve());
-    const loop = createTypingLoop(send, 4000, clock.every);
+    const loop = createTypingLoop(send, () => undefined, 4000, clock.every);
     loop.set("a", true);
     loop.set("a", false);
     expect(clock.count()).toBe(0);
@@ -197,13 +197,40 @@ describe("typing loop", () => {
     expect(clock.count()).toBe(0);
   });
 
-  it("swallows send errors", async () => {
+  it("keeps ticking after send errors and reports them", async () => {
     const clock = fakeClock();
     const send = mock(() => Promise.reject(new Error("net")));
-    const loop = createTypingLoop(send, 1000, clock.every);
+    const seen: string[] = [];
+    const loop = createTypingLoop(
+      send,
+      (text) => {
+        seen.push(text);
+      },
+      1000,
+      clock.every,
+    );
     loop.set("a", true);
     await clock.advance(3000);
     expect(send).toHaveBeenCalledTimes(4);
+    expect(seen.length).toBeGreaterThan(0);
+    loop.stop();
+  });
+
+  it("reports send errors through the named helper", async () => {
+    const clock = fakeClock();
+    const seen: string[] = [];
+    const send = mock(() => Promise.reject(new Error("net")));
+    const loop = createTypingLoop(
+      send,
+      (text) => {
+        seen.push(text);
+      },
+      1000,
+      clock.every,
+    );
+    loop.set("a", true);
+    await Promise.resolve();
+    expect(seen).toEqual(["net"]);
     loop.stop();
   });
 });

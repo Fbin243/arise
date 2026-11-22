@@ -45,17 +45,23 @@ describe("snapshot events", () => {
     expect(eventsFromSnapshot("o/p", snap, false)).toEqual([]);
     const green = eventsFromSnapshot("o/p", { ...snap, ciState: "success" }, false);
     expect(green[0]).toMatchObject({
-      name: "github.ci.finished",
+      name: "github.checks.completed",
       payload: { state: "success", pr: 1, repo: "o/p" },
-      key: "o/p#1@sha1:success",
+      key: "o/p#1@sha1:checks:success",
     });
     const names = eventsFromSnapshot(
       "o/p",
       { ...snap, ciState: "failure", changesRequested: true, conflict: true, merged: true },
       false,
     ).map((e) => e.name);
-    expect(names).toEqual(["github.ci.finished", "github.review.changes", "github.pr.conflict", "github.pr.merged"]);
-    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(1);
+    expect(names).toEqual([
+      "github.checks.completed",
+      "github.ci.finished",
+      "github.review.changes",
+      "github.pr.conflict",
+      "github.pr.merged",
+    ]);
+    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(2);
   });
   it("derives status hints", () => {
     expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
@@ -85,15 +91,51 @@ describe("github webhook provider", () => {
         secret: undefined,
         payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
       },
-      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: () => undefined,
+      },
     );
     expect(parsed).toMatchObject({ deliveryId: "d1", repoPath: "/repo" });
-    expect(parsed.events.map((e) => e.name)).toEqual(["github.ci.finished"]);
+    expect(parsed.events.map((e) => e.name)).toEqual(["github.checks.completed", "github.ci.finished"]);
     const none = await provider.parse(
       { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, payload: { repository: { full_name: "x/y" } } },
-      { config: GithubConfigSchema.parse({}), env: () => "t", repos: () => [{ id: "r", path: "/repo", name: "proj" }] },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: () => undefined,
+      },
     );
     expect(none.events).toEqual([]);
+  });
+
+  it("still maps a registered repo when slug lookup fails", async () => {
+    const gh = createFakeGithub();
+    gh.client.slugOf = () => Promise.reject(new Error("no git"));
+    gh.pr.ciState = "success";
+    const provider = githubHooks(() => gh.client);
+    const warnings: string[] = [];
+    const parsed = await provider.parse(
+      {
+        headers: { "x-github-event": "check_suite", "x-github-delivery": "d1" },
+        raw: "",
+        secret: undefined,
+        payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
+      },
+      {
+        config: GithubConfigSchema.parse({}),
+        env: () => "t",
+        repos: () => [{ id: "r", path: "/repo", name: "proj" }],
+        warn: (message) => {
+          warnings.push(message);
+        },
+      },
+    );
+    expect(parsed.events).toEqual([]);
+    expect(warnings.some((message) => message.includes("no git"))).toBe(true);
   });
 });
 
@@ -111,14 +153,14 @@ describe("webhook delivery completes a waiting quest", () => {
       "x-github-delivery": "dlv-1",
       "x-hub-signature-256": signatureOf("hooksecret", raw),
     };
-    const bad = await handleHook(h.engine, "github", { ...headers, "x-hub-signature-256": "sha256=00" }, raw);
+    const bad = await handleHook(h.engine, "github", { headers: { ...headers, "x-hub-signature-256": "sha256=00" }, raw: raw });
     expect(bad.status).toBe(401);
-    const r = await handleHook(h.engine, "github", headers, raw, { wait: true });
-    expect(r).toMatchObject({ status: 200, outcome: "ok", events: 1 });
+    const r = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
+    expect(r).toMatchObject({ status: 200, outcome: "ok", events: 2 });
     await h.settle();
     expect(h.status(id).merge).toBe("success");
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
-    const dup = await handleHook(h.engine, "github", headers, raw, { wait: true });
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    const dup = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(dup.outcome).toBe("duplicate");
   });
 });

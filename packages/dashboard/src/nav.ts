@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
       { tab: "mcps", label: "MCP" },
       { tab: "tools", label: "Tools" },
       { tab: "integrations", label: "Integrations" },
+      { tab: "packs", label: "Packs" },
     ],
   },
   {
@@ -51,9 +52,4 @@ export const NAV: NavGroup[] = [
 
 export function navTabOf(tab: Tab): Tab {
   return tab;
-}
-
-export function navGroupOf(tab: Tab): string | null {
-  const target = navTabOf(tab);
-  return NAV.find((g) => g.items.some((i) => i.tab === target))?.label ?? null;
 }

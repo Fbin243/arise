@@ -1,4 +1,4 @@
-import { scopeOf } from "./listNav";
+import { scopeOf } from "./list-nav";
 const ALPHABET = "asdfghjklqwertyuiopzxcvbnm";
 const SELECTOR = "button, a[href], input, select, textarea, summary, [role='button'], [role='tab'], [tabindex='0'], [data-nav-item]";
 
@@ -31,6 +31,17 @@ function onScreen(el: HTMLElement): boolean {
 }
 
 let active = false;
+
+function typedAfter(typed: string, e: KeyboardEvent): string | undefined {
+  if (e.key === "Backspace") return typed.slice(0, -1);
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return typed + e.key.toLowerCase();
+  return undefined;
+}
+
+function activate(target: HTMLElement): void {
+  target.focus();
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) target.click();
+}
 
 export function startHints(): void {
   if (active) return;
@@ -70,13 +81,9 @@ export function startHints(): void {
       finish();
       return;
     }
-    if (e.key === "Backspace") {
-      typed = typed.slice(0, -1);
-    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      typed += e.key.toLowerCase();
-    } else {
-      return;
-    }
+    const next = typedAfter(typed, e);
+    if (next === undefined) return;
+    typed = next;
     const hits = matchHints(labels, typed);
     if (hits.length === 0) {
       finish();
@@ -89,10 +96,7 @@ export function startHints(): void {
     if (hits.length !== 1 || only === undefined) return;
     const target = targets[only];
     finish();
-    if (target === undefined) return;
-    target.focus();
-    if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement))
-      target.click();
+    if (target !== undefined) activate(target);
   };
   document.addEventListener("keydown", onKey, true);
 }

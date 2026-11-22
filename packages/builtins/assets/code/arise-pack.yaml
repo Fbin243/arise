@@ -1,0 +1,35 @@
+id: arise/code
+version: 1.0.0
+arise: ">=2.0 <3"
+description: The code-quest pipeline with its planner, implementer, reviewer, researcher and ci-fixer agents. The plan and verify actions are registered by the TypeScript module.
+permissions:
+  workspace: write
+  repo: true
+config:
+  type: object
+  additionalProperties: false
+  properties:
+    verify:
+      type: object
+      additionalProperties: false
+      properties:
+        commands:
+          type: array
+          items:
+            type: object
+            required: [name, run]
+            additionalProperties: false
+            properties:
+              name: { type: string }
+              run: { type: string }
+              serial: { type: boolean }
+    plan:
+      type: object
+      additionalProperties: false
+      properties:
+        mode: { enum: [grill, direct, auto] }
+        maxQuestionRounds: { type: integer, minimum: 1 }
+        maxRevisionRounds: { type: integer, minimum: 1 }
+exports:
+  agents: [ci-fixer, implementer, planner, researcher, reviewer]
+  pipelines: [code-quest]

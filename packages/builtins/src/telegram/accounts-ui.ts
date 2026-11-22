@@ -2,7 +2,7 @@ import { type AccountsUi, type Options, STRINGS } from "./accounts-common.js";
 import { createLoginFlow } from "./accounts-login.js";
 import { createModelFlow } from "./accounts-models.js";
 
-export type { AccountsCommand, AccountsUi } from "./accounts-common.js";
+export type { AccountsUi } from "./accounts-common.js";
 
 export function createAccountsUi(opts: Options): AccountsUi {
   const t = opts.locale === "vi" ? STRINGS.vi : STRINGS.en;
@@ -18,10 +18,10 @@ export function createAccountsUi(opts: Options): AccountsUi {
     },
     async callback(parts, isPrivate) {
       const [kind, a, b] = parts;
-      if (kind === undefined) return undefined;
-      if (kind !== "lp" && kind !== "lm") return undefined;
+      if (kind === undefined) return;
+      if (kind !== "lp" && kind !== "lm") return;
       if (!isPrivate) return t.privateOnly;
-      return login.callback(kind, a, b);
+      return await login.callback(kind, a, b);
     },
     text: (text, origin) => login.text(text, origin),
   };

@@ -27,107 +27,137 @@ export function parseRemote(url: string): GithubSlug {
   return { owner, repo };
 }
 
-export function createOctokitClient(token: string): GithubClient {
-  const octokit = new Octokit({ auth: token });
-  const slugs = new Map<string, GithubSlug>();
+type Octo = InstanceType<typeof Octokit>;
 
-  async function slugOf(repoPath: string): Promise<GithubSlug> {
-    const hit = slugs.get(repoPath);
+function summarizeReviews(reviews: { user: { login: string } | null; state: string }[], reviewOk: boolean) {
+  const latest = new Map<string, string>();
+  for (const r of reviews) if (r.user && r.state !== "COMMENTED") latest.set(r.user.login, r.state);
+  const states = [...latest.values()];
+  const changesRequested = states.includes("CHANGES_REQUESTED");
+  const approved = reviewOk || states.includes("APPROVED");
+  return { changesRequested, approved };
+}
+
+class OctokitClient implements GithubClient {
+  private readonly octokit: Octo;
+  private readonly slugs = new Map<string, GithubSlug>();
+
+  constructor(token: string) {
+    this.octokit = new Octokit({ auth: token });
+  }
+
+  slugOf = async (repoPath: string): Promise<GithubSlug> => {
+    const hit = this.slugs.get(repoPath);
     if (hit) return hit;
     const r = await execa("git", ["remote", "get-url", "origin"], { cwd: repoPath });
     const slug = parseRemote(r.stdout);
-    slugs.set(repoPath, slug);
+    this.slugs.set(repoPath, slug);
     return slug;
+  };
+
+  async openPr({ repoPath, branch, base, title, body }: Parameters<GithubClient["openPr"]>[0]) {
+    const s = await this.slugOf(repoPath);
+    const existing = await this.octokit.pulls.list({ ...s, head: `${s.owner}:${branch}`, state: "open" });
+    if (existing.data[0]) return { number: existing.data[0].number, url: existing.data[0].html_url };
+    const r = await this.octokit.pulls.create({ ...s, head: branch, base, title, body });
+    return { number: r.data.number, url: r.data.html_url };
   }
 
-  return {
-    slugOf,
-    async openPr({ repoPath, branch, base, title, body }) {
-      const s = await slugOf(repoPath);
-      const existing = await octokit.pulls.list({ ...s, head: `${s.owner}:${branch}`, state: "open" });
-      if (existing.data[0]) return { number: existing.data[0].number, url: existing.data[0].html_url };
-      const r = await octokit.pulls.create({ ...s, head: branch, base, title, body });
-      return { number: r.data.number, url: r.data.html_url };
-    },
-    async getPr(repoPath, number): Promise<PrSnapshot> {
-      const s = await slugOf(repoPath);
-      const pr = (await octokit.pulls.get({ ...s, pull_number: number })).data;
-      const sha = pr.head.sha;
-      const [checks, suites, status, reviews, files] = await Promise.all([
-        octokit.checks.listForRef({ ...s, ref: sha, per_page: 100 }),
-        octokit.checks.listSuitesForRef({ ...s, ref: sha, per_page: 100 }),
-        octokit.repos.getCombinedStatusForRef({ ...s, ref: sha }),
-        octokit.pulls.listReviews({ ...s, pull_number: number, per_page: 100 }),
-        octokit.paginate(octokit.pulls.listFiles, { ...s, pull_number: number, per_page: 100 }),
-      ]);
-      const collected = collectChecks(
-        checks.data.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, title: c.output?.title })),
-        suites.data.check_suites.map((x) => ({ status: x.status, conclusion: x.conclusion, app: x.app?.slug ?? "unknown" })),
-        status.data.statuses.map((x) => ({ context: x.context, state: x.state, description: x.description })),
-        REVIEW_CONTEXT,
-      );
-      const infos = collected.checks;
-      const reviewOk = collected.reviewOk;
-      const latest = new Map<string, string>();
-      for (const r of reviews.data) if (r.user && r.state !== "COMMENTED") latest.set(r.user.login, r.state);
-      const states = [...latest.values()];
-      const changesRequested = states.includes("CHANGES_REQUESTED");
-      const approved = reviewOk || states.includes("APPROVED");
-      const changed: ChangedFile[] = files.map((f) => ({ path: f.filename, additions: f.additions, deletions: f.deletions }));
-      return {
-        number,
-        url: pr.html_url,
-        draft: pr.draft ?? false,
-        ciState: summarize(infos.map((i) => i.state)),
-        checks: infos,
-        changesRequested,
-        conflict: pr.mergeable === false || pr.mergeable_state === "dirty",
-        approved,
-        reviewPending: !approved && !changesRequested,
-        headSha: sha,
-        merged: pr.merged,
-        files: changed,
-      };
-    },
-    async merge(repoPath, number) {
-      const s = await slugOf(repoPath);
-      await octokit.pulls.merge({ ...s, pull_number: number, merge_method: "squash" });
-    },
-    async setCheck(repoPath, sha, name, state, summary) {
-      const s = await slugOf(repoPath);
-      await octokit.repos.createCommitStatus({ ...s, sha, state, context: name, description: summary.slice(0, 140) });
-    },
-    async openRevertPr(repoPath, number, reason) {
-      const s = await slugOf(repoPath);
-      const pr = (await octokit.pulls.get({ ...s, pull_number: number })).data;
-      if (!pr.merge_commit_sha) throw new Error("PR has no merge commit");
-      const base = pr.base.ref;
-      const branch = `arise/revert-${number}`;
-      const dir = await mkdtemp(join(tmpdir(), "arise-revert-"));
-      const run = (args: string[]) => execa("git", args, { cwd: repoPath });
-      await run(["fetch", "origin", base]);
-      await run(["worktree", "add", "-B", branch, dir, `origin/${base}`]);
-      try {
-        await execa("git", ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", pr.merge_commit_sha], {
-          cwd: dir,
-        });
-        await execa("git", ["push", "--force-with-lease", "-u", "origin", branch], { cwd: dir });
-      } finally {
-        await execa("git", ["worktree", "remove", "--force", dir], { cwd: repoPath, reject: false });
-      }
-      const r = await octokit.pulls.create({ ...s, head: branch, base, title: `Revert #${number}`, body: `Automatic revert: ${reason}` });
-      return { number: r.data.number, url: r.data.html_url };
-    },
-    async ensureWebhook(repoPath, publicUrl, secret) {
-      const s = await slugOf(repoPath);
-      const url = `${publicUrl.replace(/\/$/, "")}/hooks/github`;
-      const hooks = await octokit.repos.listWebhooks({ owner: s.owner, repo: s.repo });
-      const mine = hooks.data.find((h) => /\/(hooks|webhooks)\/github$/.test(h.config.url ?? ""));
-      const config = { url, content_type: "json", secret, insecure_ssl: "0" };
-      if (mine) await octokit.repos.updateWebhook({ ...s, hook_id: mine.id, config, events: HOOK_EVENTS, active: true });
-      else await octokit.repos.createWebhook({ ...s, config, events: HOOK_EVENTS, active: true });
-    },
-  };
+  async getPr(repoPath: string, number: number): Promise<PrSnapshot> {
+    const { octokit } = this;
+    const s = await this.slugOf(repoPath);
+    const pr = (await octokit.pulls.get({ ...s, pull_number: number })).data;
+    const sha = pr.head.sha;
+    const [checks, suites, status, reviews, files] = await Promise.all([
+      octokit.checks.listForRef({ ...s, ref: sha, per_page: 100 }),
+      octokit.checks.listSuitesForRef({ ...s, ref: sha, per_page: 100 }),
+      octokit.repos.getCombinedStatusForRef({ ...s, ref: sha }),
+      octokit.pulls.listReviews({ ...s, pull_number: number, per_page: 100 }),
+      octokit.paginate(octokit.pulls.listFiles, { ...s, pull_number: number, per_page: 100 }),
+    ]);
+    const collected = collectChecks(
+      checks.data.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, title: c.output?.title })),
+      suites.data.check_suites.map((x) => ({ status: x.status, conclusion: x.conclusion, app: x.app?.slug ?? "unknown" })),
+      status.data.statuses.map((x) => ({ context: x.context, state: x.state, description: x.description })),
+      REVIEW_CONTEXT,
+    );
+    const { changesRequested, approved } = summarizeReviews(reviews.data, collected.reviewOk);
+    const changed: ChangedFile[] = files.map((f) => ({ path: f.filename, additions: f.additions, deletions: f.deletions }));
+    return {
+      number,
+      url: pr.html_url,
+      draft: pr.draft ?? false,
+      ciState: summarize(collected.checks.map((i) => i.state)),
+      checks: collected.checks,
+      changesRequested,
+      conflict: pr.mergeable === false || pr.mergeable_state === "dirty",
+      approved,
+      reviewPending: !approved && !changesRequested,
+      headSha: sha,
+      merged: pr.merged,
+      files: changed,
+    };
+  }
+
+  async merge(repoPath: string, number: number): Promise<void> {
+    const s = await this.slugOf(repoPath);
+    await this.octokit.pulls.merge({ ...s, pull_number: number, merge_method: "squash" });
+  }
+
+  async setCheck(repoPath: string, check: Parameters<GithubClient["setCheck"]>[1]): Promise<void> {
+    const s = await this.slugOf(repoPath);
+    await this.octokit.repos.createCommitStatus({
+      ...s,
+      sha: check.sha,
+      state: check.state,
+      context: check.name,
+      description: check.summary.slice(0, 140),
+    });
+  }
+
+  async openRevertPr(repoPath: string, number: number, reason: string) {
+    const s = await this.slugOf(repoPath);
+    const pr = (await this.octokit.pulls.get({ ...s, pull_number: number })).data;
+    if (!pr.merge_commit_sha) throw new Error("PR has no merge commit");
+    const base = pr.base.ref;
+    const branch = `arise/revert-${number}`;
+    await this.pushRevert(repoPath, { base, branch, sha: pr.merge_commit_sha });
+    const r = await this.octokit.pulls.create({
+      ...s,
+      head: branch,
+      base,
+      title: `Revert #${number}`,
+      body: `Automatic revert: ${reason}`,
+    });
+    return { number: r.data.number, url: r.data.html_url };
+  }
+
+  private async pushRevert(repoPath: string, revert: { base: string; branch: string; sha: string }): Promise<void> {
+    const dir = await mkdtemp(join(tmpdir(), "arise-revert-"));
+    const run = (args: string[]) => execa("git", args, { cwd: repoPath });
+    await run(["fetch", "origin", revert.base]);
+    await run(["worktree", "add", "-B", revert.branch, dir, `origin/${revert.base}`]);
+    try {
+      await execa("git", ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", revert.sha], { cwd: dir });
+      await execa("git", ["push", "--force-with-lease", "-u", "origin", revert.branch], { cwd: dir });
+    } finally {
+      await execa("git", ["worktree", "remove", "--force", dir], { cwd: repoPath, reject: false });
+    }
+  }
+
+  async ensureWebhook(repoPath: string, publicUrl: string, secret: string): Promise<void> {
+    const s = await this.slugOf(repoPath);
+    const url = `${publicUrl.replace(/\/$/, "")}/hooks/github`;
+    const hooks = await this.octokit.repos.listWebhooks({ owner: s.owner, repo: s.repo });
+    const mine = hooks.data.find((h) => /\/(hooks|webhooks)\/github$/.test(h.config.url ?? ""));
+    const config = { url, content_type: "json", secret, insecure_ssl: "0" };
+    if (mine) await this.octokit.repos.updateWebhook({ ...s, hook_id: mine.id, config, events: HOOK_EVENTS, active: true });
+    else await this.octokit.repos.createWebhook({ ...s, config, events: HOOK_EVENTS, active: true });
+  }
+}
+
+export function createOctokitClient(token: string): GithubClient {
+  return new OctokitClient(token);
 }
 
 export function lazyClientFactory(): ClientFactory {

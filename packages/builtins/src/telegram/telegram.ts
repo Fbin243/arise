@@ -1,3 +1,4 @@
+import { ignoreFailure } from "@arise/sdk";
 import { Bot, InlineKeyboard, InputFile } from "grammy";
 import { clampPage, renderProgress, type LiveState } from "./live.js";
 import {
@@ -18,7 +19,8 @@ import { eventCard } from "./card.js";
 import { createTypingLoop } from "./typing.js";
 import { chunkText } from "./chunk.js";
 import { markdownToHtml } from "./markdown.js";
-import type { AccountsHost, HostControl, NotifierPort } from "@arise/sdk";
+import type { ChatBackend } from "./backend.js";
+import type { NotifyEvent, ProviderAuthPort } from "@arise/sdk";
 
 export interface LiveStatus {
   working: boolean;
@@ -30,9 +32,8 @@ export type TelegramAction = "approve" | "reject" | "stop" | "accept" | "retry";
 const MAX_TEXT = 3500;
 const ACTIONS: readonly string[] = ["approve", "reject", "stop", "accept", "retry"];
 
-export { parseTelegramCommand, type TelegramCommand } from "./commands.js";
-
-export interface TelegramNotifier extends NotifierPort {
+export interface TelegramNotifier {
+  notify(e: NotifyEvent): Promise<void>;
   progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void>;
   typing(questId: string, on: boolean): void;
   start(): void;
@@ -41,28 +42,28 @@ export interface TelegramNotifier extends NotifierPort {
 
 type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "login" | "worktrees" | "worktree" }>;
 
-async function run(command: ControlCommand, control: HostControl, locale: string): Promise<string> {
+async function run(command: ControlCommand, control: ChatBackend, locale: string): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
     case "status":
-      return control.status();
+      return await control.status();
     case "repos":
-      return control.repos();
+      return await control.repos();
     case "resume":
-      return control.resume();
+      return await control.resume();
     case "stopAll":
-      return control.stopAll();
+      return await control.stopAll();
     case "show":
-      return control.show(command.id);
+      return await control.show(command.id);
     case "logs":
-      return control.logs(command.id);
+      return await control.logs(command.id);
     case "act":
-      return control.act(command.action, command.id);
+      return await control.act(command.action, command.id);
     case "say":
-      return control.say(command.verb, command.id, command.text);
+      return await control.say(command.verb, command.id, command.text);
     case "quest":
-      return control.quest(command.prompt, {
+      return await control.quest(command.prompt, {
         ...(command.repo === undefined ? {} : { repo: command.repo }),
         ...(command.planMode === undefined ? {} : { facts: { "plan.mode": command.planMode } }),
       });
@@ -80,8 +81,9 @@ const CUSTOM_PROMPT = /^\[([0-9a-f]{8})\] Q(\d+):/;
 interface Session {
   bot: Bot;
   chatId: number;
-  control: HostControl;
+  control: ChatBackend;
   locale: string;
+  warn: (message: string) => void;
   accounts: AccountsUi;
   worktrees: WorktreeUi;
   labels: GrillLabels;
@@ -90,7 +92,7 @@ interface Session {
 }
 
 async function showTyping(session: Session): Promise<void> {
-  await session.bot.api.sendChatAction(session.chatId, "typing").catch(() => undefined);
+  await ignoreFailure(session.bot.api.sendChatAction(session.chatId, "typing"), session.warn);
 }
 
 function findLive(session: Session, id8: string): { messageId: number; state: LiveState; questId: string } | undefined {
@@ -108,7 +110,12 @@ async function repaint(session: Session, id8: string): Promise<void> {
   const view = renderProgress(id8, entry.state, session.locale);
   await session.bot.api
     .editMessageText(session.chatId, entry.messageId, view.text, { parse_mode: "HTML", reply_markup: view.keyboard })
-    .catch(() => undefined);
+    .then(
+      () => undefined,
+      (error: unknown) => {
+        session.warn(error instanceof Error ? error.message : String(error));
+      },
+    );
 }
 
 async function onPage(session: Session, id8: string, direction: string): Promise<void> {
@@ -119,9 +126,12 @@ async function onPage(session: Session, id8: string, direction: string): Promise
 }
 
 async function sendChunk(session: Session, text: string, extra: Record<string, unknown>): Promise<{ message_id: number }> {
-  return session.bot.api
-    .sendMessage(session.chatId, markdownToHtml(text), { parse_mode: "HTML", ...extra })
-    .catch(() => session.bot.api.sendMessage(session.chatId, text, extra));
+  try {
+    return await session.bot.api.sendMessage(session.chatId, markdownToHtml(text), { parse_mode: "HTML", ...extra });
+  } catch (error) {
+    session.warn(error instanceof Error ? error.message : String(error));
+    return await session.bot.api.sendMessage(session.chatId, text, extra);
+  }
 }
 
 async function sendHtml(session: Session, text: string, extra: Record<string, unknown> = {}): Promise<{ message_id: number }> {
@@ -154,7 +164,10 @@ async function markDone(session: Session, grill: GrillState, number: number): Pr
   const q = grill.questions.find((item) => item.number === number);
   const messageId = grill.messages.get(number);
   if (q === undefined || messageId === undefined) return;
-  await session.bot.api.editMessageText(session.chatId, messageId, answeredText(grill, q), { parse_mode: "HTML" }).catch(() => undefined);
+  await ignoreFailure(
+    session.bot.api.editMessageText(session.chatId, messageId, answeredText(grill, q), { parse_mode: "HTML" }),
+    session.warn,
+  );
 }
 
 async function closeGrills(session: Session, questId: string): Promise<void> {
@@ -162,7 +175,7 @@ async function closeGrills(session: Session, questId: string): Promise<void> {
     if (!questId.startsWith(id8)) continue;
     session.grills.delete(id8);
     for (const messageId of grill.messages.values()) {
-      await session.bot.api.editMessageReplyMarkup(session.chatId, messageId).catch(() => undefined);
+      await ignoreFailure(session.bot.api.editMessageReplyMarkup(session.chatId, messageId), session.warn);
     }
   }
 }
@@ -259,26 +272,33 @@ async function onMessage(session: Session, locale: string, incoming: Incoming): 
   await sendHtml(session, await session.control.say("reply", prefix, incoming.text).catch(errorText));
 }
 
-export function createTelegramNotifier(opts: {
+interface NotifierOptions {
   token: string;
   chatId: number;
   locale: string;
-  control: HostControl;
-  accounts: AccountsHost;
-}): TelegramNotifier {
-  const bot = new Bot(opts.token);
-  const vi = opts.locale === "vi";
-  const label: Record<TelegramAction, string> = vi
+  control: ChatBackend;
+  accounts: ProviderAuthPort;
+  warn: (message: string) => void;
+}
+
+function actionLabels(vi: boolean): Record<TelegramAction, string> {
+  return vi
     ? { approve: "Duyệt", reject: "Từ chối", stop: "Dừng", accept: "Chấp nhận gợi ý", retry: "Thử lại" }
     : { approve: "Approve", reject: "Reject", stop: "Stop", accept: "Accept recommendations", retry: "Retry" };
+}
+
+function newSession(bot: Bot, opts: NotifierOptions, label: Record<TelegramAction, string>): Session {
+  const vi = opts.locale === "vi";
   const session: Session = {
     bot,
     chatId: opts.chatId,
     control: opts.control,
     locale: opts.locale,
+    warn: opts.warn,
     accounts: createAccountsUi({
       accounts: opts.accounts,
       locale: opts.locale,
+      warn: opts.warn,
       send: async (text, markup) => {
         await sendHtml(session, text, markup === undefined ? {} : { reply_markup: markup });
       },
@@ -302,8 +322,13 @@ export function createTelegramNotifier(opts: {
     grills: new Map(),
     live: new Map(),
   };
+  return session;
+}
 
-  bot.catch(() => undefined);
+function wireHandlers(bot: Bot, session: Session, opts: NotifierOptions): void {
+  bot.catch((err: unknown) => {
+    opts.warn(errorText(err));
+  });
 
   bot.on("callback_query:data", async (ctx) => {
     if (ctx.from.id !== opts.chatId) return;
@@ -328,49 +353,63 @@ export function createTelegramNotifier(opts: {
       },
     });
   });
+}
 
+async function progressMessage(
+  session: Session,
+  questId: string,
+  update: { head: string; lines: string[]; live: LiveStatus },
+): Promise<void> {
+  const { head, lines, live } = update;
+  const { bot, chatId } = session;
+  const existing = session.live.get(questId);
+  const state: LiveState = { head, lines, page: existing?.state.page ?? 0, working: live.working, agent: live.agent };
+  const view = renderProgress(questId.slice(0, 8), state, session.locale);
+  const options = { parse_mode: "HTML" as const, reply_markup: view.keyboard };
+  if (existing !== undefined) {
+    existing.state = state;
+    const edited = await bot.api.editMessageText(chatId, existing.messageId, view.text, options).then(
+      () => true,
+      (err: unknown) => errorText(err).includes("not modified"),
+    );
+    if (edited) return;
+  }
+  const sent = await bot.api.sendMessage(chatId, view.text, options);
+  session.live.set(questId, { messageId: sent.message_id, state, questId });
+}
+
+async function notifyEvent(session: Session, label: Record<TelegramAction, string>, e: NotifyEvent): Promise<void> {
+  const id8 = e.questId.slice(0, 8);
+  const grill = e.kind === "question" ? startGrill(e.questId, e.text) : undefined;
+  if (grill !== undefined) {
+    await closeGrills(session, e.questId);
+    session.grills.set(id8, grill);
+    await sendHtml(session, eventCard({ ...e, text: "" }, session.locale));
+    await askNext(session, id8, grill);
+    return;
+  }
+  const kb = new InlineKeyboard();
+  for (const a of e.actions ?? []) kb.text(Object.entries(label).find(([key]) => key === a)?.[1] ?? a, `act:${a}:${e.questId}`);
+  await sendHtml(session, eventCard(e, session.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
+}
+
+export function createTelegramNotifier(opts: NotifierOptions): TelegramNotifier {
+  const bot = new Bot(opts.token);
+  const label = actionLabels(opts.locale === "vi");
+  const session = newSession(bot, opts, label);
+  wireHandlers(bot, session, opts);
   const typingLoop = createTypingLoop(async () => {
     await bot.api.sendChatAction(opts.chatId, "typing");
-  });
-
-  async function progress(questId: string, head: string, lines: string[], live: LiveStatus): Promise<void> {
-    const existing = session.live.get(questId);
-    const state: LiveState = { head, lines, page: existing?.state.page ?? 0, working: live.working, agent: live.agent };
-    const view = renderProgress(questId.slice(0, 8), state, opts.locale);
-    const options = { parse_mode: "HTML" as const, reply_markup: view.keyboard };
-    if (existing !== undefined) {
-      existing.state = state;
-      const edited = await bot.api.editMessageText(opts.chatId, existing.messageId, view.text, options).then(
-        () => true,
-        (err: unknown) => errorText(err).includes("not modified"),
-      );
-      if (edited) return;
-    }
-    const sent = await bot.api.sendMessage(opts.chatId, view.text, options);
-    session.live.set(questId, { messageId: sent.message_id, state, questId });
-  }
+  }, opts.warn);
 
   return {
-    async notify(e) {
-      const id8 = e.questId.slice(0, 8);
-      const grill = e.kind === "question" ? startGrill(e.questId, e.text) : undefined;
-      if (grill !== undefined) {
-        await closeGrills(session, e.questId);
-        session.grills.set(id8, grill);
-        await sendHtml(session, eventCard({ ...e, text: "" }, opts.locale));
-        await askNext(session, id8, grill);
-        return;
-      }
-      const kb = new InlineKeyboard();
-      for (const a of e.actions ?? []) kb.text(label[a], `act:${a}:${e.questId}`);
-      await sendHtml(session, eventCard(e, opts.locale), (e.actions?.length ?? 0) > 0 ? { reply_markup: kb } : {});
-    },
-    progress,
+    notify: (e) => notifyEvent(session, label, e),
+    progress: (questId, head, lines, live) => progressMessage(session, questId, { head, lines, live }),
     typing(questId, on) {
       typingLoop.set(questId, on);
     },
     start() {
-      void bot.api.setMyCommands([...COMMAND_MENU]).catch(() => undefined);
+      void ignoreFailure(bot.api.setMyCommands([...COMMAND_MENU]), opts.warn);
       void bot.start();
     },
     async stop() {

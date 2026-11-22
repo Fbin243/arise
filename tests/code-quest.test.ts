@@ -1,23 +1,23 @@
 import { describe, expect, it } from "bun:test";
-import { DIRECT, makeHarness } from "./harness.js";
+import { CHANGES, DIRECT, makeHarness } from "./harness.js";
 
-const STEPS = ["plan", "implement", "verify", "review", "pr", "ci", "merge"];
+const STEPS = ["plan", "implement", "verify", "review-diff", "review", "pr", "fix", "fix-push", "ci", "merge"];
 
 describe("code-quest end to end", () => {
   it("runs from plan to merge once CI is green", async () => {
     const h = await makeHarness();
     const id = await h.questId();
-    expect(h.engine.store.mustQuest(id).stage).toBe("ci_wait");
-    expect(h.engine.view(h.engine.store.mustQuest(id)).lane).toBe("waiting");
-    expect(h.engine.store.fact(id, "pr.number")).toBe(1);
-    expect(h.engine.cron.tempJobs().map((j) => j.key)).toEqual([`quest:${id}:ci`]);
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).lane).toBe("waiting");
+    expect(h.engine.store.facts.get(id, "pr.number")).toBe(1);
+    expect(h.engine.automation.watches.records.list({ questId: id, status: "active" }).map((j) => j.key)).toEqual([`quest:${id}:ci`]);
     h.gh.pr.ciState = "success";
     await h.pollNow();
     expect(Object.keys(h.status(id))).toEqual(STEPS);
     expect(Object.values(h.status(id)).every((s) => s === "success")).toBe(true);
     expect(h.gh.calls).toContain("merge");
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("cleared");
-    expect(h.engine.cron.tempJobs()).toEqual([]);
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    expect(h.engine.automation.watches.records.list({ questId: id, status: "active" })).toEqual([]);
   });
 
   it("keeps waiting while a required check is missing, merges once it succeeds", async () => {
@@ -37,13 +37,13 @@ describe("code-quest end to end", () => {
     expect(h.gh.calls).toContain("merge");
   });
 
-  it("sends the ci-fixer when a required check fails", async () => {
+  it("sends the implementer to fix a required check that fails", async () => {
     const h = await makeHarness({ config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [test]\n` });
     await h.questId();
     h.gh.pr.ciState = "success";
     h.gh.pr.checks = [{ name: "test", state: "failure" }];
     await h.pollNow();
-    expect(h.fake.calls.filter((c) => c === "agent:ci-fixer")).toHaveLength(1);
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
     expect(h.gh.calls).not.toContain("merge");
   });
 
@@ -57,7 +57,7 @@ describe("code-quest end to end", () => {
     await h.pollNow();
     expect(h.gh.calls).toContain("check");
     expect(h.status(id).merge).toBe("success");
-    expect(h.engine.store.events(id).some((e) => e.kind === "review_carried")).toBe(true);
+    expect(h.engine.store.questEvents.list(id).some((e) => e.kind === "review_carried")).toBe(true);
   });
 
   it("does not carry approval while changes are requested and parks for a human", async () => {
@@ -68,8 +68,13 @@ describe("code-quest end to end", () => {
     h.gh.pr.headSha = "sha2";
     h.gh.pr.ciState = "success";
     await h.pollNow();
+    expect(h.status(id).ci).toBe("wait");
+    const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
+    if (observed === undefined) throw new Error("missing CI observation");
+    h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
+    await h.settle();
     expect(h.gh.calls).not.toContain("merge");
-    expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(h.engine.store.quests.must(id).needs_human).toBe(1);
   });
 
   it("a retry after a denied merge completes the wait on the unchanged green CI", async () => {
@@ -79,10 +84,15 @@ describe("code-quest end to end", () => {
     h.gh.pr.approved = false;
     h.gh.pr.changesRequested = true;
     await h.pollNow();
-    expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(h.status(id).ci).toBe("wait");
+    const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
+    if (observed === undefined) throw new Error("missing CI observation");
+    h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
+    await h.settle();
+    expect(h.engine.store.quests.must(id).needs_human).toBe(1);
     h.gh.pr.approved = true;
     h.gh.pr.changesRequested = false;
-    h.engine.reArise(id);
+    h.engine.commands.restart(id);
     await h.settle();
     await h.pollNow();
     expect(h.status(id).merge).toBe("success");
@@ -93,13 +103,13 @@ describe("code-quest end to end", () => {
     const h = await makeHarness({ shellResults: [false, true] });
     const id = await h.questId();
     expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
-    expect(h.engine.store.mustQuest(id).fix_loops).toBe(1);
+    expect(h.engine.store.quests.must(id).fix_loops).toBe(1);
   });
 
   it("parks in the penalty zone when fix loops run out", async () => {
     const h = await makeHarness({ shellResults: [false, false, false, false, false] });
     const id = await h.questId();
-    const q = h.engine.store.mustQuest(id);
+    const q = h.engine.store.quests.must(id);
     expect(q.needs_human).toBe(1);
     expect(q.needs_human_reason).toBe("verify failed after max fix loops");
   });
@@ -109,17 +119,17 @@ describe("code-quest end to end", () => {
     const id = await h.questId();
     h.gh.pr.ciState = "success";
     await h.pollNow();
-    expect(h.engine.store.mustQuest(id).needs_human).toBe(1);
+    expect(h.engine.store.quests.must(id).needs_human).toBe(1);
     expect(h.gh.calls).not.toContain("merge");
   });
 
-  it("sends the ci-fixer once per failing sha and waits for the next result", async () => {
+  it("fixes once per failing sha and waits for the next result", async () => {
     const h = await makeHarness();
     const id = await h.questId();
     h.gh.pr.ciState = "failure";
     await h.pollNow();
     await h.pollNow();
-    expect(h.fake.calls.filter((c) => c === "agent:ci-fixer")).toHaveLength(1);
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
     expect(h.fake.calls).toContain("ws:push");
     expect(h.status(id).ci).toBe("wait");
     h.gh.pr.headSha = "sha2";
@@ -134,50 +144,50 @@ describe("code-quest end to end", () => {
     h.gh.pr.changesRequested = true;
     await h.pollNow();
     const impl = h.fake.prompts.filter((p) => p.agent === "implementer").at(-1);
-    expect(impl?.prompt).toBe("Changes requested on PR #1. Address review comments.");
+    expect(impl?.prompt).toContain("github.review.changes");
   });
 
   it("hands a steer message to the implementer while waiting", async () => {
     const h = await makeHarness();
     const id = await h.questId();
-    await h.engine.steer(id, "also add docs");
+    await h.engine.commands.message(id, "also add docs");
     await h.settle();
-    expect(h.fake.prompts.some((p) => p.agent === "implementer" && p.prompt === "also add docs")).toBe(true);
+    expect(h.fake.prompts.some((p) => p.agent === "implementer" && p.prompt.includes("quest.steer: also add docs"))).toBe(true);
   });
 
   it("stops at an empty branch and resumes with guidance", async () => {
-    const h = await makeHarness({ commitCounts: [0] });
+    const h = await makeHarness({ aheadCounts: [0] });
     const id = await h.questId();
-    expect(h.engine.store.mustQuest(id).needs_human_reason).toContain("no changes produced");
+    expect(h.engine.store.quests.must(id).needs_human_reason).toContain("no changes produced");
     expect(h.gh.calls).not.toContain("openPr");
-    await h.engine.reply(id.slice(0, 8), "touch src/index.js");
+    await h.engine.commands.message(id, "touch src/index.js");
     await h.settle();
     expect(h.fake.prompts.filter((p) => p.agent === "implementer").at(-1)?.prompt).toBe("User guidance: touch src/index.js");
-    expect(h.engine.store.mustQuest(id).stage).toBe("ci_wait");
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
   });
 
   it("rebase conflicts and the stop file block the quest", async () => {
-    const a = await makeHarness({ rebaseConflict: true });
+    const a = await makeHarness({ publishConflict: true });
     const ida = await a.questId();
-    expect(a.engine.store.mustQuest(ida).needs_human_reason).toBe("rebase conflict");
+    expect(a.engine.store.quests.must(ida).needs_human_reason).toBe("rebase conflict");
     const b = await makeHarness({ stop: true });
     const idb = await b.questId();
-    expect(b.engine.store.mustQuest(idb).needs_human_reason).toBe("STOP file present");
+    expect(b.engine.store.quests.must(idb).needs_human_reason).toBe("STOP file present");
   });
 
   it("agent errors and requests for input notify", async () => {
     const a = await makeHarness({ throwOnAgent: "implementer" });
     const ida = await a.questId();
-    expect(a.engine.store.mustQuest(ida).needs_human_reason).toBe("error: implementer crashed");
+    expect(a.engine.store.quests.must(ida).needs_human_reason).toBe("error: implementer crashed");
     const b = await makeHarness({ needsInputAgents: ["implementer"] });
     await b.questId();
     expect(b.fake.notes.filter((n) => n.kind === "needs_human").map((n) => n.text)).toEqual(["implementer needs input"]);
   });
 
   it("a review that asks for changes loops and exhausts", async () => {
-    const h = await makeHarness({ fallback: { reviewer: "VERDICT: CHANGES" } });
+    const h = await makeHarness({ fallback: { reviewer: CHANGES } });
     const id = await h.questId();
-    expect(h.engine.store.mustQuest(id).needs_human_reason).toBe("review loop limit exceeded");
+    expect(h.engine.store.quests.must(id).needs_human_reason).toBe("review loop limit exceeded");
   });
 });
 
@@ -190,45 +200,43 @@ describe("code-quest planning", () => {
       replies: { planner: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
     });
     const id = await h.questId();
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("awaiting_answers");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
     expect(h.fake.notes.at(-1)?.kind).toBe("question");
     expect(h.fake.calls).not.toContain("agent:implementer");
-    await h.engine.accept(id);
+    await h.engine.commands.decide(id, "accept");
     await h.settle();
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("awaiting_plan");
-    expect(h.engine.store.fact(id, "plan.text")).toContain("use sqlite");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_plan");
+    expect(h.engine.store.facts.get(id, "plan.text")).toContain("use sqlite");
     expect(h.fake.calls).not.toContain("agent:implementer");
-    await h.engine.approve(id);
+    await h.engine.commands.decide(id, "approve");
     await h.settle();
-    expect(h.engine.store.mustQuest(id).stage).toBe("ci_wait");
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
     expect(h.fake.calls).toContain("agent:implementer");
   });
 
   it("revises on feedback and caps revisions", async () => {
     const h = await makeHarness({ config: AUTO, replies: { planner: ["PLAN: v1", "PLAN: v2"] } });
     const id = await h.questId();
-    expect(h.engine.store.fact(id, "plan.text")).toBe("v1");
-    await h.engine.feedback(id, "smaller");
+    expect(h.engine.store.facts.get(id, "plan.text")).toBe("v1");
+    await h.engine.commands.signal(id, { kind: "message", text: "smaller" });
     await h.settle();
-    expect(h.engine.store.fact(id, "plan.text")).toBe("v2");
-    await expect(h.engine.feedback(id, "again")).rejects.toThrow("revision limit");
+    expect(h.engine.store.facts.get(id, "plan.text")).toBe("v2");
+    await expect(h.engine.commands.signal(id, { kind: "message", text: "again" })).rejects.toThrow("revision limit");
   });
 
   it("direct mode from quest facts skips questions and approval", async () => {
     const h = await makeHarness({ config: AUTO });
     const id = await h.questId("x", { "plan.mode": "direct" });
-    expect(h.engine.store.mustQuest(id).stage).toBe("ci_wait");
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
   });
 
   it("waiting for the user does not consume the time budget", async () => {
     const h = await makeHarness({ config: AUTO, replies: { planner: ["PLAN: v1"] } });
     const id = await h.questId();
-    h.engine.store.db
-      .prepare("UPDATE quests SET wait_since = ?, started_at = ? WHERE id = ?")
-      .run(Date.now() - 3_600_000, Date.now() - 3_600_000, id);
-    await h.engine.approve(id);
+    h.engine.store.quests.patch(id, { wait_since: Date.now() - 3_600_000, started_at: Date.now() - 3_600_000 });
+    await h.engine.commands.decide(id, "approve");
     await h.settle();
-    expect(Date.now() - (h.engine.store.mustQuest(id).started_at ?? 0)).toBeLessThan(60_000);
+    expect(Date.now() - (h.engine.store.quests.must(id).started_at ?? 0)).toBeLessThan(60_000);
   });
 
   it("recovery keeps quests waiting on the user parked", async () => {
@@ -238,8 +246,8 @@ describe("code-quest planning", () => {
     });
     const id = await h.questId();
     await h.engine.recover();
-    expect(h.engine.store.mustQuest(id).needs_human).toBe(0);
-    expect(h.engine.view(h.engine.store.mustQuest(id)).status).toBe("awaiting_answers");
+    expect(h.engine.store.quests.must(id).needs_human).toBe(0);
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("awaiting_answers");
   });
 });
 

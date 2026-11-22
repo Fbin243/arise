@@ -1,0 +1,180 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: triggers starts a quest from a cron job when its schedule fires 1`] = `
+{
+  "log": [
+    "bus cron.nightly new {"job":"nightly","key":"nightly","trigger":"scheduled","runId":"<id2>","date":"<date>","time":"<iso>","repo":"","title":"nightly <date>"}",
+    "timeline queued: nightly run",
+    "timeline stage: build",
+    "step build pending",
+    "step tell pending",
+    "timeline stage: build",
+    "step build running",
+    "agent worker: build nightly run",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: tell",
+    "step tell running",
+    "notify info: done",
+    "step tell success | done",
+    "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
+    "cron run scheduled success: quest <id1:short> started on proj",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "quick",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "tell",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;
+
+exports[`characterization: triggers starts a quest from a watch run and starts again once the first quest ended 1`] = `
+{
+  "log": [
+    "script tickets.sh exit=0",
+    "bus custom.ticket key=t7 new {"id":7}",
+    "timeline queued: triage ticket 7",
+    "timeline stage: build",
+    "step build pending",
+    "step tell pending",
+    "timeline stage: build",
+    "step build running",
+    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
+    "agent worker: build triage ticket 7",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: tell",
+    "step tell running",
+    "notify info: done",
+    "step tell success | done",
+    "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id1>"}",
+    "script tickets.sh exit=0",
+    "bus custom.ticket key=t7 deduped {"id":7}",
+    "timeline queued: triage ticket 7",
+    "timeline stage: build",
+    "step build pending",
+    "step tell pending",
+    "timeline stage: build",
+    "step build running",
+    "bus quest.start key=quick:t7 new {"quest":"<id2>","pipeline":"quick","repo":"proj"}",
+    "agent worker: build triage ticket 7",
+    "agent worker -> worker done",
+    "timeline agent:worker: worker done",
+    "step build success | worker done",
+    "timeline stage: tell",
+    "step tell running",
+    "notify info: done",
+    "step tell success | done",
+    "timeline quest.completed: quest cleared",
+    "bus quest.completed new {"quest":"<id2>"}",
+    "watch run success: events 1 / quest <id1:short> started on proj",
+    "watch run success: events 0 / quest <id2:short> started on proj",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "quick",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "tell",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "cleared",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "quick",
+      "progress": [
+        {
+          "id": "build",
+          "status": "success",
+        },
+        {
+          "id": "tell",
+          "status": "success",
+        },
+      ],
+      "stage": "done",
+      "status": "cleared",
+    },
+  ],
+}
+`;
+
+exports[`characterization: triggers dedupes a watch start while the first quest is still running 1`] = `
+{
+  "log": [
+    "script tickets.sh exit=0",
+    "bus custom.ticket key=t7 new {"id":7}",
+    "timeline queued: triage ticket 7",
+    "timeline stage: build",
+    "step build pending",
+    "step tell pending",
+    "timeline stage: build",
+    "step build running",
+    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
+    "agent worker: build triage ticket 7",
+    "script tickets.sh exit=0",
+    "bus custom.ticket key=t7 deduped {"id":7}",
+    "watch run success: events 1 / quest <id1:short> started on proj",
+    "watch run silent: silent",
+  ],
+  "quests": [
+    {
+      "facts": {},
+      "fixLoops": 0,
+      "lane": "working",
+      "needsHumanReason": null,
+      "pause": null,
+      "pipeline": "quick",
+      "progress": [
+        {
+          "id": "build",
+          "status": "running",
+        },
+        {
+          "id": "tell",
+          "status": "pending",
+        },
+      ],
+      "stage": "build",
+      "status": "working",
+    },
+  ],
+}
+`;

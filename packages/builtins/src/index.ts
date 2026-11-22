@@ -1,24 +1,38 @@
 import { resolve } from "node:path";
-import type { Integration } from "@arise/sdk";
-import { integration as code } from "./code/index.js";
+import type { Module } from "@arise/sdk";
+import { code } from "./code/index.js";
+import { repo } from "./git/module.js";
 import { lazyClientFactory } from "./github/client.js";
-import { createGithubIntegration } from "./github/index.js";
+import { createGithubModule, githubService } from "./github/index.js";
 import type { ClientFactory } from "./github/types.js";
-import { integration as intake } from "./intake/index.js";
-import { integration as telegram } from "./telegram/index.js";
+import { intake } from "./intake/index.js";
+import { telegram, telegramService } from "./telegram/index.js";
+import type { BuiltinService } from "./service.js";
 
 export const ASSETS_DIR = resolve(import.meta.dir, "../assets");
 
 export interface Builtin {
-  def: Integration;
+  def: Module;
   assets: string;
+  service?: BuiltinService;
 }
 
-export function builtinIntegrations(github: ClientFactory = lazyClientFactory()): Builtin[] {
+export function builtinModules(github: ClientFactory = lazyClientFactory()): Builtin[] {
   return [
     { def: intake, assets: resolve(ASSETS_DIR, "intake") },
+    { def: repo, assets: "" },
     { def: code, assets: resolve(ASSETS_DIR, "code") },
-    { def: createGithubIntegration(github), assets: resolve(ASSETS_DIR, "github") },
-    { def: telegram, assets: "" },
+    { def: createGithubModule(github), assets: resolve(ASSETS_DIR, "github"), service: githubService(github) },
+    { def: telegram, assets: "", service: telegramService },
   ];
 }
+
+export { type ChatBackend, createChatBackend, createHttpAccounts } from "./telegram/backend.js";
+export { type TelegramClient, setupTelegram } from "./telegram/setup.js";
+export { type WorktreeListItem, formatWorktreeList } from "./telegram/worktree-format.js";
+export { AUTO_BASE } from "./git/base.js";
+export { createGitRepo } from "./git/repo.js";
+export { planWorktreeSwitch, resolveWorktree, type WorktreeSwitchInput, type WorktreeSwitchPlan } from "./git/switch.js";
+export type { AgentCall, AgentLink, GitRepo, RepoDir } from "./git/types.js";
+export type { BuiltinService, ServiceHandle } from "./service.js";
+export { resolveGithubToken } from "./github/token.js";

@@ -2,14 +2,16 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
+  type RefObject,
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { filterIndexes, matchIndex, placeMenu, SEARCH_MIN, stepIndex, type Placement } from "../dropdown";
+import { classifyKey, filterIndexes, matchIndex, placeMenu, SEARCH_MIN, stepIndex, type Placement } from "../dropdown";
 import { field } from "../ui";
 
 export interface DropdownOption {
@@ -58,54 +60,23 @@ function Group({ id, name, children }: { id: string; name: string | null; childr
 
 const TYPEAHEAD_MS = 700;
 
-export function Dropdown({ value, options, label, onChange, className = "" }: Props) {
-  const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const searchBox = useRef<HTMLInputElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const typed = useRef({ text: "", timer: 0 });
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const [place, setPlace] = useState<Placement | null>(null);
-  const selected = options.findIndex((o) => o.value === value);
-  const current = options[selected];
-  const searchable = options.length >= SEARCH_MIN;
-  const visible = filterIndexes(options, query);
-  const move = (key: string) => {
-    const at = visible.indexOf(active);
-    const next = stepIndex(key, Math.max(at, 0), visible.length);
-    const target = visible[next];
-    if (target !== undefined) setActive(target);
-  };
+interface Refs {
+  trigger: RefObject<HTMLButtonElement | null>;
+  menu: RefObject<HTMLDivElement | null>;
+}
 
-  const show = useCallback((at: number) => {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (rect === undefined) return;
-    setPlace(placeMenu(rect, window.innerHeight));
-    setActive(Math.max(at, 0));
-    setQuery("");
-    setOpen(true);
-  }, []);
-  const close = useCallback(() => setOpen(false), []);
-  const pick = (index: number) => {
-    const option = options[index];
-    if (option !== undefined) onChange(option.value);
-    setOpen(false);
-    trigger.current?.focus();
-  };
+function inside(refs: Refs, target: EventTarget | null): boolean {
+  return target instanceof Node && (refs.menu.current?.contains(target) === true || refs.trigger.current?.contains(target) === true);
+}
 
+function useDismiss(open: boolean, refs: Refs, close: () => void): void {
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
-      const target = e.target;
-      if (!(target instanceof Node)) return;
-      if (menu.current?.contains(target) === true || trigger.current?.contains(target) === true) return;
-      setOpen(false);
+      if (!inside(refs, e.target)) close();
     };
     const away = (e: Event) => {
-      if (e.target instanceof Node && menu.current?.contains(e.target) === true) return;
-      setOpen(false);
+      if (!(e.target instanceof Node && refs.menu.current?.contains(e.target) === true)) close();
     };
     document.addEventListener("pointerdown", outside);
     window.addEventListener("scroll", away, true);
@@ -115,96 +86,275 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
       window.removeEventListener("scroll", away, true);
       window.removeEventListener("resize", close);
     };
-  }, [open, close]);
+  }, [open, close, refs]);
+}
 
-  useEffect(() => {
-    if (open && searchable) searchBox.current?.focus();
-  }, [open, searchable]);
-
-  useEffect(() => {
-    if (open) document.getElementById(`${id}-${String(active)}`)?.scrollIntoView({ block: "nearest" });
-  }, [open, active, id]);
-
-  const search = (char: string) => {
+function useTypeahead(find: (text: string) => void) {
+  const typed = useRef({ text: "", timer: 0 });
+  return (char: string) => {
     window.clearTimeout(typed.current.timer);
     typed.current.text += char;
     typed.current.timer = window.setTimeout(() => {
       typed.current.text = "";
     }, TYPEAHEAD_MS);
+    find(typed.current.text);
+  };
+}
+
+interface ListProps {
+  id: string;
+  label: string;
+  options: readonly DropdownOption[];
+  visible: readonly number[];
+  selected: number;
+  active: number;
+  searchable: boolean;
+  query: string;
+  style: CSSProperties | undefined;
+  menu: RefObject<HTMLDivElement | null>;
+  searchBox: RefObject<HTMLInputElement | null>;
+  onQuery: (next: string) => void;
+  onSearchKey: (e: KeyboardEvent<HTMLInputElement>) => void;
+  onLeave: (e: FocusEvent<HTMLElement>) => void;
+  onActive: (index: number) => void;
+  onPick: (index: number) => void;
+}
+
+function OptionRow({
+  id,
+  option,
+  index,
+  selected,
+  active,
+  onActive,
+  onPick,
+}: Pick<ListProps, "id" | "selected" | "active" | "onActive" | "onPick"> & {
+  option: DropdownOption;
+  index: number;
+}) {
+  return (
+    <div
+      id={`${id}-${String(index)}`}
+      role="option"
+      tabIndex={-1}
+      aria-selected={index === selected}
+      onMouseDown={(e) => e.preventDefault()}
+      onMouseMove={() => onActive(index)}
+      onClick={() => onPick(index)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onPick(index);
+      }}
+      className={`flex min-h-8 cursor-pointer items-center gap-2 px-3 py-1.5 text-md text-fg ${index === active ? "bg-panel-2" : ""}`}
+    >
+      <span aria-hidden="true" className={`w-3 shrink-0 text-accent ${index === selected ? "" : "invisible"}`}>
+        ✓
+      </span>
+      <span className="min-w-0 wrap-anywhere">{option.label}</span>
+    </div>
+  );
+}
+
+function DropdownList(p: ListProps) {
+  return (
+    <div
+      ref={p.menu}
+      id={`${p.id}-list`}
+      role="listbox"
+      aria-label={p.label}
+      tabIndex={-1}
+      style={p.style}
+      className="z-60 overflow-y-auto border border-edge bg-panel py-1 text-fg shadow-lg"
+    >
+      {p.searchable && (
+        <input
+          ref={p.searchBox}
+          type="search"
+          value={p.query}
+          aria-label={`Search ${p.label}`}
+          placeholder="Search…"
+          autoComplete="off"
+          onChange={(e) => p.onQuery(e.target.value)}
+          onKeyDown={p.onSearchKey}
+          onBlur={p.onLeave}
+          className={`${field} sticky top-0 z-10 mx-2 mb-1 w-[calc(100%-1rem)]`}
+        />
+      )}
+      {p.visible.length === 0 && <div className="px-3 py-2 text-md text-muted">No matches</div>}
+      {segments(p.options, p.visible).map((seg) => (
+        <Group key={seg.group ?? "none"} id={`${p.id}-g-${seg.group ?? ""}`} name={seg.group}>
+          {seg.items.map(({ option, index }) => (
+            <OptionRow
+              key={option.value}
+              id={p.id}
+              option={option}
+              index={index}
+              selected={p.selected}
+              active={p.active}
+              onActive={p.onActive}
+              onPick={p.onPick}
+            />
+          ))}
+        </Group>
+      ))}
+    </div>
+  );
+}
+
+interface MenuState {
+  id: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  query: string;
+  setQuery: (query: string) => void;
+  active: number;
+  setActive: (index: number) => void;
+  place: Placement | null;
+  selected: number;
+  searchable: boolean;
+  visible: number[];
+  show: (at: number) => void;
+  pick: (index: number) => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+  menu: RefObject<HTMLDivElement | null>;
+  searchBox: RefObject<HTMLInputElement | null>;
+  refs: Refs;
+}
+
+function useMenuState({ value, options, onChange }: Pick<Props, "value" | "options" | "onChange">): MenuState {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const refs = useMemo(() => ({ trigger, menu }), []);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [place, setPlace] = useState<Placement | null>(null);
+  const selected = options.findIndex((o) => o.value === value);
+  const searchable = options.length >= SEARCH_MIN;
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, refs, close);
+  useEffect(() => {
+    if (open && searchable) searchBox.current?.focus();
+  }, [open, searchable]);
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-${String(active)}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, id]);
+  const show = (at: number) => {
+    const rect = trigger.current?.getBoundingClientRect();
+    if (rect === undefined) return;
+    setPlace(placeMenu(rect, window.innerHeight));
+    setActive(Math.max(at, 0));
+    setQuery("");
+    setOpen(true);
+  };
+  const pick = (index: number) => {
+    const option = options[index];
+    if (option !== undefined) onChange(option.value);
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const visible = filterIndexes(options, query);
+  return {
+    id,
+    open,
+    setOpen,
+    query,
+    setQuery,
+    active,
+    setActive,
+    place,
+    selected,
+    searchable,
+    visible,
+    show,
+    pick,
+    trigger,
+    menu,
+    searchBox,
+    refs,
+  };
+}
+
+function useMenuKeys(m: MenuState, { value, options, onChange }: Pick<Props, "value" | "options" | "onChange">) {
+  const search = useTypeahead((text) => {
     const found = matchIndex(
       options.map((o) => o.label),
-      open ? active : selected,
-      typed.current.text,
+      m.open ? m.active : m.selected,
+      text,
     );
     if (found < 0) return;
-    if (open) setActive(found);
+    if (m.open) m.setActive(found);
     else onChange(options[found]?.value ?? value);
-  };
-
+  });
   const onQuery = (next: string) => {
-    setQuery(next);
+    m.setQuery(next);
     const first = filterIndexes(options, next)[0];
-    if (first !== undefined) setActive(first);
+    if (first !== undefined) m.setActive(first);
   };
-
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (["ArrowDown", "ArrowUp"].includes(e.key)) {
       e.preventDefault();
-      move(e.key);
+      const target = m.visible[stepIndex(e.key, Math.max(m.visible.indexOf(m.active), 0), m.visible.length)];
+      if (target !== undefined) m.setActive(target);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (visible.includes(active)) pick(active);
+      if (m.visible.includes(m.active)) m.pick(m.active);
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
+      m.setOpen(false);
+      m.trigger.current?.focus();
     } else if (e.key === "Tab") {
-      setOpen(false);
+      m.setOpen(false);
     }
   };
-
-  const leave = (e: FocusEvent<HTMLElement>) => {
-    const next = e.relatedTarget;
-    if (next instanceof Node && (menu.current?.contains(next) === true || trigger.current?.contains(next) === true)) return;
-    close();
-  };
-
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const nav = ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key);
-    if (!open) {
-      if (nav || e.key === "Enter" || e.key === " ") {
+    switch (classifyKey(e, { open: m.open, searchable: m.searchable })) {
+      case "open":
         e.preventDefault();
-        show(selected);
-      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (searchable) {
-          e.preventDefault();
-          show(selected);
-          onQuery(e.key);
-        } else {
-          search(e.key);
-        }
-      }
-      return;
-    }
-    if (nav) {
-      e.preventDefault();
-      setActive(stepIndex(e.key, active, options.length));
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      pick(active);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    } else if (e.key === "Tab") {
-      setOpen(false);
-    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      search(e.key);
+        m.show(m.selected);
+        return;
+      case "open-query":
+        e.preventDefault();
+        m.show(m.selected);
+        onQuery(e.key);
+        return;
+      case "navigate":
+        e.preventDefault();
+        m.setActive(stepIndex(e.key, m.active, options.length));
+        return;
+      case "pick":
+        e.preventDefault();
+        m.pick(m.active);
+        return;
+      case "escape":
+        e.preventDefault();
+        e.stopPropagation();
+        m.setOpen(false);
+        return;
+      case "tab":
+        m.setOpen(false);
+        return;
+      case "type":
+        search(e.key);
+        return;
+      case "none":
+        return;
     }
   };
+  return { onQuery, onSearchKey, onKey };
+}
 
-  const style: CSSProperties | undefined = place === null ? undefined : { ...place, position: "fixed" };
+export function Dropdown(props: Props) {
+  const { value, options, label, className = "" } = props;
+  const m = useMenuState(props);
+  const keys = useMenuKeys(m, props);
+  const { id, open, selected, active, trigger } = m;
+  const leave = (e: FocusEvent<HTMLElement>) => {
+    if (!inside(m.refs, e.relatedTarget)) m.setOpen(false);
+  };
+
   return (
     <div className={`relative inline-block min-w-0 ${className}`}>
       <button
@@ -217,66 +367,34 @@ export function Dropdown({ value, options, label, onChange, className = "" }: Pr
         aria-controls={`${id}-list`}
         aria-activedescendant={open ? `${id}-${String(active)}` : undefined}
         className={`${field} flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left`}
-        onClick={() => (open ? setOpen(false) : show(selected))}
-        onKeyDown={onKey}
+        onClick={() => (open ? m.setOpen(false) : m.show(selected))}
+        onKeyDown={keys.onKey}
         onBlur={leave}
       >
-        <span className="min-w-0 truncate">{current?.label ?? value}</span>
+        <span className="min-w-0 truncate">{options[selected]?.label ?? value}</span>
         <svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6" className="shrink-0 text-muted">
           <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && (
-        <div
-          ref={menu}
-          id={`${id}-list`}
-          role="listbox"
-          aria-label={label}
-          tabIndex={-1}
-          style={style}
-          className="z-60 overflow-y-auto border border-edge bg-panel py-1 text-fg shadow-lg"
-        >
-          {searchable && (
-            <input
-              ref={searchBox}
-              type="search"
-              value={query}
-              aria-label={`Search ${label}`}
-              placeholder="Search…"
-              autoComplete="off"
-              onChange={(e) => onQuery(e.target.value)}
-              onKeyDown={onSearchKey}
-              onBlur={leave}
-              className={`${field} sticky top-0 z-10 mx-2 mb-1 w-[calc(100%-1rem)]`}
-            />
-          )}
-          {visible.length === 0 && <div className="px-3 py-2 text-md text-muted">No matches</div>}
-          {segments(options, visible).map((seg) => (
-            <Group key={seg.group ?? "none"} id={`${id}-g-${seg.group ?? ""}`} name={seg.group}>
-              {seg.items.map(({ option, index }) => (
-                <div
-                  key={option.value}
-                  id={`${id}-${String(index)}`}
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={index === selected}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseMove={() => setActive(index)}
-                  onClick={() => pick(index)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") pick(index);
-                  }}
-                  className={`flex min-h-8 cursor-pointer items-center gap-2 px-3 py-1.5 text-md text-fg ${index === active ? "bg-panel-2" : ""}`}
-                >
-                  <span aria-hidden="true" className={`w-3 shrink-0 text-accent ${index === selected ? "" : "invisible"}`}>
-                    ✓
-                  </span>
-                  <span className="min-w-0 wrap-anywhere">{option.label}</span>
-                </div>
-              ))}
-            </Group>
-          ))}
-        </div>
+        <DropdownList
+          id={id}
+          label={label}
+          options={options}
+          visible={m.visible}
+          selected={selected}
+          active={active}
+          searchable={m.searchable}
+          query={m.query}
+          style={m.place === null ? undefined : { ...m.place, position: "fixed" }}
+          menu={m.menu}
+          searchBox={m.searchBox}
+          onQuery={keys.onQuery}
+          onSearchKey={keys.onSearchKey}
+          onLeave={leave}
+          onActive={m.setActive}
+          onPick={m.pick}
+        />
       )}
     </div>
   );

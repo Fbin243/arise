@@ -1,8 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { AriseClient } from "@arise/cli";
-import { RegistryClient } from "./registry-tools.js";
+import { AriseApi } from "@arise/cli";
 import { createServer } from "./server.js";
 
 interface Call {
@@ -30,9 +29,7 @@ async function connect(calls: Call[]): Promise<Client> {
     return new Response(JSON.stringify(r.body), { status: r.status });
   }) as never;
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer(new AriseClient({ baseUrl: "http://x", fetchImpl }), new RegistryClient({ baseUrl: "http://x", fetchImpl })).connect(
-    a,
-  );
+  await createServer(new AriseApi({ baseUrl: "http://x", fetchImpl })).connect(a);
   const client = new Client({ name: "test", version: "0" });
   await client.connect(b);
   return client;

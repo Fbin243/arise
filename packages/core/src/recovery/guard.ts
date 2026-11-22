@@ -1,7 +1,11 @@
-import { type StepOutcome, outcome } from "@arise/sdk";
-import type { EngineDeps, QuestOps } from "../engine/context.js";
-import type { Step } from "../registry/schemas.js";
-import { classifyError } from "./classify.js";
+import { outcome } from "@arise/sdk/plugin";
+import type { StepResult } from "../fsm/types.js";
+import type { EngineDeps } from "../exec/deps.js";
+import { block } from "../exec/human.js";
+import { timeExceeded } from "../exec/limits.js";
+import type { Step } from "../registry/schemas/pipeline.js";
+import { abortSession, runtimeScope, sessionActivityAt } from "../runtime/sessions.js";
+import { toStepError } from "./classify.js";
 import { stepTimeouts } from "./policy.js";
 
 const ABORT_WAIT_MS = 5000;
@@ -30,10 +34,6 @@ export class GuardSet {
   }
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 function minutes(ms: number): string {
   const m = ms / 60000;
   return m >= 1 ? `${String(Math.round(m * 10) / 10)}m` : `${String(Math.round(ms / 1000))}s`;
@@ -42,89 +42,90 @@ function minutes(ms: number): string {
 type Breach = { kind: "timeout"; detail: string } | { kind: "budget" };
 
 async function abortSessions(d: EngineDeps, ids: string[]): Promise<void> {
-  const aborts = Promise.allSettled(ids.map((id) => d.ports.runtime.abort(id)));
+  const scope = runtimeScope(d);
+  const aborts = Promise.allSettled(ids.map((id) => abortSession(scope, id)));
   await Promise.race([aborts, new Promise((r) => setTimeout(r, ABORT_WAIT_MS))]);
 }
 
-function classified(e: unknown): StepOutcome | undefined {
-  const text = messageOf(e);
-  const kind = classifyError(text);
-  if (kind === "transient") return outcome("retry", text.slice(0, 500));
-  if (kind === "quota") return outcome("pause", text.slice(0, 500));
-  return undefined;
+function failed(e: unknown): StepResult {
+  return { kind: "error", error: toStepError(e) };
 }
 
 export interface GuardArgs {
   d: EngineDeps;
-  ops: QuestOps;
+  questId: string;
   step: Step;
   guards: GuardSet;
   tickMs: number;
-  run: () => Promise<StepOutcome>;
+  budget?: boolean;
+  run: () => Promise<StepResult>;
 }
 
-export function guardedRun(a: GuardArgs): Promise<StepOutcome> {
-  const { d, ops, step } = a;
+export function guardedRun(a: GuardArgs): Promise<StepResult> {
+  const { d, questId, step } = a;
   const started = Date.now();
-  const stepRun = ops.begin(step.id);
+  const stepRun = d.runs.begin(questId, step.id);
   const limits = stepTimeouts(step, d.config);
   let forced: string | undefined;
   const check = (): Breach | undefined => {
     const now = Date.now();
     if (forced !== undefined) return { kind: "timeout", detail: forced };
-    if (ops.timeExceeded()) return { kind: "budget" };
+    if (a.budget !== false && timeExceeded(d, questId)) return { kind: "budget" };
     if (limits.timeoutMs > 0 && now - started >= limits.timeoutMs) {
       return { kind: "timeout", detail: `step ${step.id} exceeded its ${minutes(limits.timeoutMs)} timeout` };
     }
-    const activityAt = d.ports.runtime.activityAt?.bind(d.ports.runtime);
     const sessions = [...stepRun.sessions];
-    if (limits.idleMs > 0 && activityAt !== undefined && sessions.length > 0) {
-      const last = Math.max(started, ...sessions.map((s) => activityAt(s) ?? 0));
+    if (limits.idleMs > 0 && sessions.length > 0) {
+      const scope = runtimeScope(d);
+      const last = Math.max(started, ...sessions.map((s) => sessionActivityAt(scope, s) ?? 0));
       if (now - last >= limits.idleMs)
         return { kind: "timeout", detail: `step ${step.id} had no agent activity for ${minutes(now - last)}` };
     }
     return undefined;
   };
-  return new Promise<StepOutcome>((resolve, reject) => {
+  return new Promise<StepResult>((resolve, reject) => {
     let settled = false;
     const finish = (fn: () => void): void => {
       if (settled) return;
       settled = true;
-      clearInterval(timer);
+      if (timer !== undefined) clearTimeout(timer);
       off();
       fn();
     };
     const breach = (b: Breach): void => {
       finish(() => {
         const sessions = [...stepRun.sessions];
-        ops.cancel(stepRun);
+        d.runs.cancel(stepRun);
         const stop = abortSessions(d, sessions);
         if (b.kind === "timeout") {
           void stop.then(() => resolve(outcome("timeout", b.detail)));
           return;
         }
         void stop
-          .then(() => ops.block("quest time limit reached"))
+          .then(() => block(d, questId, "quest time limit reached"))
           .then(() => resolve(outcome("halt")))
           .catch(reject);
       });
     };
-    const timer = setInterval(() => {
-      const b = check();
-      if (b !== undefined) breach(b);
-    }, a.tickMs);
-    const off = a.guards.add(ops.questId, (reason) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (): void => {
+      timer = setTimeout(() => {
+        const b = check();
+        if (b !== undefined) {
+          breach(b);
+          return;
+        }
+        if (!settled) arm();
+      }, a.tickMs);
+    };
+    arm();
+    const off = a.guards.add(questId, (reason) => {
       forced = reason;
       breach({ kind: "timeout", detail: reason });
     });
     a.run().then(
       (out) => finish(() => resolve(out)),
-      (e: unknown) =>
-        finish(() => {
-          const mapped = classified(e);
-          if (mapped === undefined) reject(e);
-          else resolve(mapped);
-        }),
+      (e: unknown) => finish(() => resolve(failed(e))),
     );
-  }).finally(() => ops.release(stepRun));
+  }).finally(() => d.runs.release(questId, stepRun));
 }

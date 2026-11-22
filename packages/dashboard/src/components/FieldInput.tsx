@@ -124,86 +124,112 @@ function JsonField({ spec, value, onChange }: Props) {
   );
 }
 
+const UNSET = (placeholder: string | undefined): string => (placeholder ? `default (${placeholder})` : "unset");
+
+function TextField({ spec, value, onChange }: Props) {
+  return (
+    <input
+      className={`${fieldClass} ${spec.mono ? "font-mono" : ""}`}
+      value={asString(value)}
+      placeholder={spec.placeholder}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+function NumberField({ spec, value, onChange }: Props) {
+  return (
+    <input
+      type="number"
+      className={fieldClass}
+      value={value === undefined ? "" : asNumber(value)}
+      placeholder={spec.placeholder}
+      onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+    />
+  );
+}
+
+function TextareaField({ spec, value, onChange }: Props) {
+  return (
+    <textarea
+      className={`${fieldClass} resize-y ${spec.mono ? "font-mono text-sm" : ""}`}
+      rows={spec.rows ?? 5}
+      value={asString(value)}
+      placeholder={spec.placeholder}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+function SelectField({ spec, value, onChange }: Props) {
+  return (
+    <Dropdown
+      label={spec.label}
+      className="w-full"
+      value={asString(value)}
+      options={[{ value: "", label: UNSET(spec.placeholder) }, ...(spec.options ?? []).map((o) => ({ value: o, label: o }))]}
+      onChange={(v) => onChange(v === "" ? undefined : v)}
+    />
+  );
+}
+
+function BoolField({ spec, value, onChange }: Props) {
+  return (
+    <Dropdown
+      label={spec.label}
+      className="w-full"
+      value={typeof value === "boolean" ? String(value) : ""}
+      options={[
+        { value: "", label: UNSET(spec.placeholder) },
+        { value: "true", label: "true" },
+        { value: "false", label: "false" },
+      ]}
+      onChange={(v) => onChange(v === "" ? undefined : v === "true")}
+    />
+  );
+}
+
+function ListField({ spec, value, onChange }: Props) {
+  return (
+    <input
+      className={`${fieldClass} font-mono`}
+      value={listToText(asStrings(value))}
+      placeholder={spec.placeholder ?? "comma separated"}
+      onChange={(e) => onChange(e.target.value.trim() === "" ? undefined : textToList(e.target.value))}
+    />
+  );
+}
+
+function MapField({ spec, value, onChange }: Props) {
+  return (
+    <textarea
+      className={`${fieldClass} font-mono text-sm`}
+      rows={spec.rows ?? 3}
+      value={mapToText(asStringMap(value))}
+      placeholder="NAME=VALUE, one per line"
+      onChange={(e) => onChange(textToMap(e.target.value))}
+    />
+  );
+}
+
 function Control(props: Props) {
-  const { spec, value, onChange } = props;
-  switch (spec.kind) {
+  switch (props.spec.kind) {
     case "text":
-      return (
-        <input
-          className={`${fieldClass} ${spec.mono ? "font-mono" : ""}`}
-          value={asString(value)}
-          placeholder={spec.placeholder}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      );
+      return <TextField {...props} />;
     case "model":
       return <ModelSelect {...props} />;
     case "number":
-      return (
-        <input
-          type="number"
-          className={fieldClass}
-          value={value === undefined ? "" : asNumber(value)}
-          placeholder={spec.placeholder}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-        />
-      );
+      return <NumberField {...props} />;
     case "textarea":
-      return (
-        <textarea
-          className={`${fieldClass} resize-y ${spec.mono ? "font-mono text-sm" : ""}`}
-          rows={spec.rows ?? 5}
-          value={asString(value)}
-          placeholder={spec.placeholder}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      );
+      return <TextareaField {...props} />;
     case "select":
-      return (
-        <Dropdown
-          label={spec.label}
-          className="w-full"
-          value={asString(value)}
-          options={[
-            { value: "", label: spec.placeholder ? `default (${spec.placeholder})` : "unset" },
-            ...(spec.options ?? []).map((o) => ({ value: o, label: o })),
-          ]}
-          onChange={(v) => onChange(v === "" ? undefined : v)}
-        />
-      );
+      return <SelectField {...props} />;
     case "bool":
-      return (
-        <Dropdown
-          label={spec.label}
-          className="w-full"
-          value={typeof value === "boolean" ? String(value) : ""}
-          options={[
-            { value: "", label: spec.placeholder ? `default (${spec.placeholder})` : "unset" },
-            { value: "true", label: "true" },
-            { value: "false", label: "false" },
-          ]}
-          onChange={(v) => onChange(v === "" ? undefined : v === "true")}
-        />
-      );
+      return <BoolField {...props} />;
     case "list":
-      return (
-        <input
-          className={`${fieldClass} font-mono`}
-          value={listToText(asStrings(value))}
-          placeholder={spec.placeholder ?? "comma separated"}
-          onChange={(e) => onChange(e.target.value.trim() === "" ? undefined : textToList(e.target.value))}
-        />
-      );
+      return <ListField {...props} />;
     case "map":
-      return (
-        <textarea
-          className={`${fieldClass} font-mono text-sm`}
-          rows={spec.rows ?? 3}
-          value={mapToText(asStringMap(value))}
-          placeholder="NAME=VALUE, one per line"
-          onChange={(e) => onChange(textToMap(e.target.value))}
-        />
-      );
+      return <MapField {...props} />;
     case "json":
       return <JsonField {...props} />;
     case "refs":

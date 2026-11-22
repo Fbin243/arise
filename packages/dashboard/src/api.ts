@@ -1,38 +1,61 @@
-import { asRecord, asString, asStrings } from "./json";
-import type * as T from "./apiTypes";
+import { type ApiClient, ApiError, type Data, createApiClient, unwrap } from "@arise/client";
 
-export interface PlanView {
-  state: string;
-  text: string | null;
-  pendingQuestions: string | null;
-  questions: PlanQuestion[];
-  questionRounds: number;
-  revisionRounds: number;
+type R = ApiClient["api"];
+
+export type Quest = Data<R["quests"]["$get"]>[number];
+export type QuestDetail = Data<R["quests"][":id"]["$get"]>;
+export type Repo = Data<R["repos"]["$get"]>[number];
+export type Lane = Quest["lane"];
+export type PlanView = NonNullable<Quest["plan"]>;
+export type PlanQuestion = PlanView["questions"][number];
+export type QuestStep = QuestDetail["steps"][number];
+export type TimelineTransition = Data<R["quests"][":id"]["timeline"]["$get"]>["transitions"][number];
+export type StepStatus = QuestStep["status"];
+export type QuestPause = NonNullable<Quest["pause"]>;
+export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["sessions"][number];
+export type TranscriptEntry = TranscriptSession["entries"][number];
+export type Provider = Data<R["providers"]["$get"]>[number];
+export type OauthAttempt = Data<R["providers"][":id"]["oauth"]["$post"]>;
+
+export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "notifiers";
+export type ScopeName = "user" | "project";
+export type Source = "builtin" | "user" | "project";
+
+export interface Scope {
+  scope: ScopeName;
+  repo: string | null;
 }
 
-export interface Quest {
-  id: string;
-  repoId: string;
-  title: string;
-  branch: string | null;
-  slug: string | null;
-  stage: string;
-  activity: string;
-  status: string;
-  lane: Lane;
-  needsHumanReason: string | null;
-  pause?: T.QuestPause | null;
-  progress?: { id: string; status: T.StepStatus }[];
-  fixLoops: number;
-  costUsd: number;
-  facts: Record<string, unknown>;
-  plan: PlanView | null;
-  createdAt: number;
-  startedAt: number | null;
-  updatedAt: number;
-}
-
-export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
+export type RegistryListView = Data<R["agents"]["$get"]>;
+export type EntryView = RegistryListView["items"][number];
+export type EntryDetail = Data<R["agents"][":id"]["$get"]>;
+export type SaveBody = Parameters<R["agents"][":id"]["$put"]>[0]["json"];
+export type CronView = Data<R["cron"]["$get"]>["items"][number];
+export type CronRun = Data<R["cron"][":id"]["runs"]["$get"]>["runs"][number];
+export type WatcherDefView = Data<R["watchers"]["$get"]>["items"][number];
+export type WatchInstanceView = Data<R["watches"]["$get"]>["items"][number];
+export type WatchRun = Data<R["watches"][":id"]["runs"]["$get"]>["runs"][number];
+export type WatchHealth = WatchInstanceView["health"];
+export type WatchAddInput = Omit<Parameters<R["watches"]["$post"]>[0]["json"], "origin">;
+export type WebhookView = Data<R["webhooks"]["$get"]>["items"][number];
+export type DeliveryView = Data<R["webhooks"][":id"]["deliveries"]["$get"]>["deliveries"][number];
+export type ModuleView = Data<R["integrations"]["$get"]>["items"][number];
+export type ConfigView = Data<R["config"]["$get"]>;
+export type PacksView = Data<R["packs"]["$get"]>;
+export type PackView = PacksView["packs"][number];
+export type InspectionView = Data<R["packs"]["inspect"]["$post"]>;
+export type PlannedPackView = InspectionView["packs"][number];
+export type LogsView = Data<R["logs"]["$get"]>;
+export type LogEntry = Omit<LogsView["entries"][number], "fields"> & { fields: Record<string, unknown> };
+export type LogLevel = LogEntry["level"];
+export type AnalyticsView = Data<R["analytics"]["$get"]>;
+export type AnalyticsRow = AnalyticsView["rows"][number];
+export type GroupBy = AnalyticsView["groupBy"];
+export type SessionView = Data<R["sessions"]["$get"]>[number];
+export type DoctorReport = Data<R["health"]["doctor"]["$get"]>;
+export type CheckStatus = DoctorReport["status"];
+export type BotTest = Data<R["bots"][":id"]["test"]["$post"]>;
+export type PipelineTest = Data<R["pipelines"][":id"]["test"]["$post"]>;
 
 export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } | null {
   const number = q.facts["pr.number"];
@@ -40,208 +63,171 @@ export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } |
   return typeof number === "number" && typeof url === "string" ? { number, url } : null;
 }
 
-export interface PlanQuestion {
-  number: number;
-  text: string;
-  options: { key: string; label: string }[];
-  recommended: string | null;
-}
-
-export interface QuestDetail extends Quest {
-  prompt: string;
-  worktree: string | null;
-  sessionId: string | null;
-  sessions: string[];
-  events: { id: string; kind: string; detail: string; ts: number }[];
-  costs: { agent: string; usd: number; tokens: number; runs: number }[];
-  pipeline: string;
-  steps: T.QuestStep[];
-}
-
-export interface Repo {
-  id: string;
-  path: string;
-  name: string;
-}
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly problems: string[];
-
-  constructor(message: string, status: number, problems: string[]) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.problems = problems;
-  }
-}
-
-export function errorFrom(status: number, data: unknown): ApiError {
-  const body = asRecord(data);
-  const message = asString(body.error, `HTTP ${status}`);
-  return new ApiError(message, status, asStrings(body.problems));
-}
-
 export function problemsOf(err: unknown): string[] {
   if (err instanceof ApiError) return err.problems.length > 0 ? err.problems : [err.message];
   return [err instanceof Error ? err.message : "unknown error"];
 }
 
-export function scopeQuery(scope: T.Scope): string {
-  const params = new URLSearchParams();
+export function scopeQuery(scope: Scope): { scope: ScopeName; repo?: string } {
   const project = scope.scope === "project" && scope.repo !== null;
-  params.set("scope", project ? "project" : "user");
-  if (scope.repo !== null) params.set("repo", scope.repo);
-  return `?${params.toString()}`;
+  return { scope: project ? "project" : "user", ...(scope.repo === null ? {} : { repo: scope.repo }) };
 }
 
-export function repoQuery(repo: string | null): string {
-  return repo === null ? "" : `?repo=${encodeURIComponent(repo)}`;
+export function repoQuery(repo: string | null): { repo?: string } {
+  return repo === null ? {} : { repo };
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) throw errorFrom(res.status, data);
-  return data as T;
+let client: ApiClient | undefined;
+
+export function http(): ApiClient {
+  client ??= createApiClient(typeof location === "undefined" ? "http://localhost" : location.origin);
+  return client;
 }
 
-export interface ModelsView {
-  available: { ref: string; provider: string; name: string }[];
+export function setHttpClient(next: ApiClient): void {
+  client = next;
 }
 
-export interface Provider {
-  id: string;
-  name: string;
-  connected: boolean;
-  methods: { id: string; kind: string; label: string }[];
-}
-
-export interface OauthAttempt {
-  attemptId: string;
-  url: string;
-  instructions: string;
-  needsCode: boolean;
-}
-
-export type TranscriptEntry =
-  | { kind: "prompt"; ts: number; text: string; truncated: boolean }
-  | { kind: "text"; ts: number; text: string; truncated: boolean }
-  | { kind: "reasoning"; ts: number; text: string; truncated: boolean }
-  | {
-      kind: "tool";
-      ts: number;
-      name: string;
-      summary: string;
-      input: string;
-      output: string;
-      status: "completed" | "error" | "running";
-      truncated: boolean;
-    }
-  | { kind: "error"; ts: number; text: string };
-
-export interface TranscriptSession {
-  sessionId: string;
-  agent: string;
-  title: string;
-  created: number;
-  cost: number;
-  entries: TranscriptEntry[];
-}
+const kindRoute = (kind: RegistryKind): R[RegistryKind] => http().api[kind];
 
 export const api = {
-  transcript: (id: string) => call<{ sessions: TranscriptSession[] }>("GET", `/quests/${id}/transcript`),
-  models: () => call<ModelsView>("GET", "/models"),
-  providers: () => call<Provider[]>("GET", "/providers"),
-  connectKey: (id: string, key: string) => call("POST", `/providers/${id}/key`, { key }),
-  startOauth: (id: string, methodId: string) => call<OauthAttempt>("POST", `/providers/${id}/oauth`, { methodId }),
-  oauthStatus: (id: string, attempt: string) => call<{ status: string; message?: string }>("GET", `/providers/${id}/oauth/${attempt}`),
-  completeOauth: (id: string, attempt: string, code: string) => call("POST", `/providers/${id}/oauth/${attempt}/complete`, { code }),
-  quests: () => call<Quest[]>("GET", "/quests"),
-  quest: (id: string) => call<QuestDetail>("GET", `/quests/${id}`),
-  repos: () => call<Repo[]>("GET", "/repos"),
-  health: () => call<{ ok: boolean; stop: boolean }>("GET", "/health"),
-  start: (repo: string | undefined, prompt: string, opts: { pipeline?: string; facts?: Record<string, unknown> } = {}) =>
-    call<{ id: string }>("POST", "/quests", { ...(repo === undefined ? {} : { repo }), prompt, ...opts }),
-  answer: (id: string, text: string) => call("POST", `/quests/${id}/answer`, { text }),
-  feedback: (id: string, text: string) => call("POST", `/quests/${id}/feedback`, { text }),
-  act: (id: string, action: "approve" | "reject" | "stop" | "retry") => call("POST", `/quests/${id}/${action}`),
-  resumeQuest: (id: string, text: string) => call("POST", `/quests/${id}/resume`, { text }),
-  restartQuest: (id: string) => call("POST", `/quests/${id}/retry`, { fromStart: true }),
-  pause: (id: string) => call("POST", `/quests/${id}/pause`, {}),
-  unpause: (id: string) => call("POST", `/quests/${id}/unpause`, {}),
-  interrupt: (id: string) => call<{ interrupted: boolean }>("POST", `/quests/${id}/interrupt`, {}),
-  retryStep: (id: string, step: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/retry`, {}),
-  skipStep: (id: string, step: string, reason: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/skip`, { reason }),
-  gotoStep: (id: string, step: string, text: string) => call("POST", `/quests/${id}/steps/${encodeURIComponent(step)}/goto`, { text }),
+  activity: (id: string) => unwrap(http().api.quests[":id"].activity.$get({ param: { id }, query: {} })),
+  transcript: (id: string) => unwrap(http().api.quests[":id"].transcript.$get({ param: { id } })),
+  models: () => unwrap(http().api.models.$get()),
+  providers: () => unwrap(http().api.providers.$get()),
+  connectKey: (id: string, key: string) => unwrap(http().api.providers[":id"].key.$post({ param: { id }, json: { key } })),
+  startOauth: (id: string, methodId: string) => unwrap(http().api.providers[":id"].oauth.$post({ param: { id }, json: { methodId } })),
+  oauthStatus: (id: string, attempt: string) => unwrap(http().api.providers[":id"].oauth[":attempt"].$get({ param: { id, attempt } })),
+  completeOauth: (id: string, attempt: string, code: string) =>
+    unwrap(http().api.providers[":id"].oauth[":attempt"].complete.$post({ param: { id, attempt }, json: { code } })),
+  quests: () => unwrap(http().api.quests.$get()),
+  quest: (id: string) => unwrap(http().api.quests[":id"].$get({ param: { id } })),
+  repos: () => unwrap(http().api.repos.$get()),
+  health: () => unwrap(http().api.health.$get()),
+  start: (
+    repo: string | undefined,
+    prompt: string,
+    opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
+  ) => unwrap(http().api.quests.$post({ json: { ...(repo === undefined ? {} : { repo }), prompt, ...opts } })),
+  answer: (id: string, text: string) =>
+    unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "answer", note: text } })),
+  feedback: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),
+  approve: (id: string) => unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "approve" } })),
+  reject: (id: string) => unwrap(http().api.quests[":id"].reject.$post({ param: { id } })),
+  stop: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: {} })),
+  retry: (id: string) => unwrap(http().api.quests[":id"].retry.$post({ param: { id }, json: {} })),
+  act: (id: string, action: "approve" | "reject" | "stop" | "retry") => {
+    switch (action) {
+      case "approve":
+        return api.approve(id);
+      case "reject":
+        return api.reject(id);
+      case "stop":
+        return api.stop(id);
+      case "retry":
+        return api.retry(id);
+    }
+  },
+  resumeQuest: (id: string, text: string) => unwrap(http().api.quests[":id"].resume.$post({ param: { id }, json: { text } })),
+  restartQuest: (id: string) => unwrap(http().api.quests[":id"].retry.$post({ param: { id }, json: { fromStart: true } })),
+  pause: (id: string) => unwrap(http().api.quests[":id"].pause.$post({ param: { id }, json: {} })),
+  unpause: (id: string) => unwrap(http().api.quests[":id"].unpause.$post({ param: { id } })),
+  interrupt: (id: string) => unwrap(http().api.quests[":id"].interrupt.$post({ param: { id }, json: {} })),
+  timeline: (id: string) => unwrap(http().api.quests[":id"].timeline.$get({ param: { id } })),
+  retryStep: (id: string, step: string) => unwrap(http().api.quests[":id"].steps[":step"].retry.$post({ param: { id, step } })),
+  skipStep: (id: string, step: string, reason: string) =>
+    unwrap(http().api.quests[":id"].steps[":step"].skip.$post({ param: { id, step }, json: { reason } })),
+  gotoStep: (id: string, step: string, text: string) =>
+    unwrap(http().api.quests[":id"].steps[":step"].goto.$post({ param: { id, step }, json: { text } })),
   editFacts: (id: string, facts: Record<string, unknown>) =>
-    call<{ changed: string[] }>("PUT", `/quests/${id}/facts`, { facts, replace: true }),
-  doctor: () => call<T.DoctorReport>("GET", "/health/doctor"),
-  steer: (id: string, text: string) => call("POST", `/quests/${id}/steer`, { text }),
-  stopAll: () => call("POST", "/stop"),
-  restartServer: () => call("POST", "/restart"),
-  resume: () => call("POST", "/resume"),
-  registryList: (kind: T.RegistryKind, repo: string | null) =>
-    call<T.RegistryListView>("GET", `/${kind}${repoQuery(repo)}${repo === null ? "?" : "&"}entries=1`),
-  registryGet: (kind: T.RegistryKind, id: string, repo: string | null) =>
-    call<T.EntryDetail>("GET", `/${kind}/${encodeURIComponent(id)}${repoQuery(repo)}`),
-  registrySave: (kind: T.RegistryKind, id: string, scope: T.Scope, body: T.SaveBody) =>
-    call<T.SaveResult>("PUT", `/${kind}/${encodeURIComponent(id)}${scopeQuery(scope)}`, body),
-  registryToggle: (kind: T.RegistryKind, id: string, scope: T.Scope, enabled: boolean) =>
-    call<T.SaveResult>("PATCH", `/${kind}/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
-  registryDelete: (kind: T.RegistryKind, id: string, scope: T.Scope) =>
-    call<T.DeleteResult>("DELETE", `/${kind}/${encodeURIComponent(id)}${scopeQuery(scope)}`),
-  registryTest: <R>(kind: T.RegistryKind, id: string, repo: string | null, body: unknown = {}) =>
-    call<R>("POST", `/${kind}/${encodeURIComponent(id)}/test${repoQuery(repo)}`, body),
+    unwrap(http().api.quests[":id"].facts.$put({ param: { id }, json: { facts, replace: true } })),
+  doctor: () => unwrap(http().api.health.doctor.$get({ query: {} })),
+  steer: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),
+  stopAll: () => unwrap(http().api.stop.$post()),
+  restartServer: () => unwrap(http().api.restart.$post()),
+  resume: () => unwrap(http().api.resume.$post()),
+  registryList: (kind: RegistryKind, repo: string | null) => {
+    const query = repoQuery(repo);
+    if (kind === "cron") return unwrap(http().api.registry.entries.cron.$get({ query }));
+    if (kind === "webhooks") return unwrap(http().api.registry.entries.webhooks.$get({ query }));
+    return unwrap(http().api[kind].$get({ query }));
+  },
+  registryGet: (kind: RegistryKind, id: string, repo: string | null) =>
+    unwrap(kindRoute(kind)[":id"].$get({ param: { id }, query: repoQuery(repo) })),
+  registrySave: (kind: RegistryKind, id: string, scope: Scope, body: SaveBody) =>
+    unwrap(kindRoute(kind)[":id"].$put({ param: { id }, query: scopeQuery(scope), json: body })),
+  registryToggle: (kind: RegistryKind, id: string, scope: Scope, enabled: boolean) =>
+    unwrap(kindRoute(kind)[":id"].$patch({ param: { id }, query: scopeQuery(scope), json: { enabled } })),
+  registryDelete: (kind: RegistryKind, id: string, scope: Scope) =>
+    unwrap(kindRoute(kind)[":id"].$delete({ param: { id }, query: scopeQuery(scope) })),
+  testSkill: (id: string, repo: string | null) =>
+    unwrap(http().api.skills[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
+  testBot: (id: string, repo: string | null, prompt: string) =>
+    unwrap(http().api.bots[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { prompt } })),
+  testTool: (id: string, repo: string | null, args: Record<string, string>) =>
+    unwrap(http().api.tools[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { args } })),
+  testMcp: (id: string, repo: string | null) =>
+    unwrap(http().api.mcps[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
+  testPipeline: (id: string, repo: string | null) =>
+    unwrap(http().api.pipelines[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
+  testCron: (id: string, repo: string | null) =>
+    unwrap(http().api.cron[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
+  validateWebhook: (id: string, repo: string | null) =>
+    unwrap(http().api.webhooks[":id"].validate.$post({ param: { id }, query: repoQuery(repo) })),
+  testNotifier: (id: string, repo: string | null, send: boolean) =>
+    unwrap(http().api.notifiers[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { send } })),
   runPipeline: (id: string, repo: string, prompt: string, facts?: Record<string, unknown>) =>
-    call<{ id: string }>("POST", `/pipelines/${encodeURIComponent(id)}/run`, { repo, prompt, facts }),
-  cron: () => call<{ items: T.CronView[] }>("GET", "/cron"),
-  runCron: (key: string) => call<{ ok: boolean; runId: string; run: T.CronRun | null }>("POST", `/cron/${encodeURIComponent(key)}/run`),
-  cronRuns: (key: string) => call<{ key: string; runs: T.CronRun[] }>("GET", `/cron/${encodeURIComponent(key)}/runs?limit=20`),
-  watcherDefs: () => call<{ items: T.WatcherDefView[] }>("GET", "/watchers"),
-  watches: () => call<{ items: T.WatchInstanceView[] }>("GET", "/watches"),
-  addWatch: (body: T.WatchAddInput) =>
-    call<{ created: boolean; watch: T.WatchInstanceView }>("POST", "/watches", { ...body, origin: "user" }),
-  removeWatch: (id: string) => call<{ ok: boolean }>("DELETE", `/watches/${encodeURIComponent(id)}`),
-  runWatch: (id: string) => call<{ ok: boolean; runId: string; run: T.WatchRun | null }>("POST", `/watches/${encodeURIComponent(id)}/run`),
-  resetWatch: (id: string) => call<{ ok: boolean }>("POST", `/watches/${encodeURIComponent(id)}/reset`, {}),
-  resumeWatch: (id: string) => call<{ ok: boolean }>("POST", `/watches/${encodeURIComponent(id)}/resume`, {}),
-  watchRuns: (id: string) => call<{ id: string; runs: T.WatchRun[] }>("GET", `/watches/${encodeURIComponent(id)}/runs?limit=20`),
-  webhooks: () => call<{ items: T.WebhookView[] }>("GET", "/webhooks"),
-  deliveries: (id: string) => call<{ deliveries: T.DeliveryView[] }>("GET", `/webhooks/${encodeURIComponent(id)}/deliveries?limit=20`),
-  testWebhook: (id: string, payload: unknown) =>
-    call<{ ok: boolean; outcome: string; body: string; events: number; actions: number }>(
-      "POST",
-      `/webhooks/${encodeURIComponent(id)}/test`,
-      { payload },
+    unwrap(http().api.pipelines[":id"].run.$post({ param: { id }, json: { repo, prompt, ...(facts === undefined ? {} : { facts }) } })),
+  cron: () => unwrap(http().api.cron.$get()),
+  runCron: (id: string) => unwrap(http().api.cron[":id"].run.$post({ param: { id } })),
+  cronRuns: (id: string) => unwrap(http().api.cron[":id"].runs.$get({ param: { id }, query: { limit: "20" } })),
+  watcherDefs: () => unwrap(http().api.watchers.$get()),
+  watches: () => unwrap(http().api.watches.$get({ query: {} })),
+  addWatch: (body: WatchAddInput) => unwrap(http().api.watches.$post({ json: { ...body, origin: "user" } })),
+  removeWatch: (id: string) => unwrap(http().api.watches[":id"].$delete({ param: { id } })),
+  runWatch: (id: string) => unwrap(http().api.watches[":id"].run.$post({ param: { id } })),
+  resetWatch: (id: string) => unwrap(http().api.watches[":id"].reset.$post({ param: { id } })),
+  resumeWatch: (id: string) => unwrap(http().api.watches[":id"].resume.$post({ param: { id }, json: {} })),
+  watchRuns: (id: string) => unwrap(http().api.watches[":id"].runs.$get({ param: { id }, query: { limit: "20" } })),
+  webhooks: () => unwrap(http().api.webhooks.$get()),
+  deliveries: (id: string) => unwrap(http().api.webhooks[":id"].deliveries.$get({ param: { id }, query: { limit: "20" } })),
+  testWebhook: (id: string, payload: unknown) => unwrap(http().api.webhooks[":id"].test.$post({ param: { id }, json: { payload } })),
+  notifierResults: () => unwrap(http().api["notifier-results"].$get()),
+  integrations: (repo: string | null) => unwrap(http().api.integrations.$get({ query: repoQuery(repo) })),
+  setIntegrationEnabled: (id: string, scope: Scope, enabled: boolean) =>
+    unwrap(http().api.integrations[":id"].$patch({ param: { id }, query: scopeQuery(scope), json: { enabled } })),
+  saveIntegrationConfig: (id: string, scope: Scope, value: unknown) =>
+    unwrap(http().api.integrations[":id"].config.$put({ param: { id }, query: scopeQuery(scope), json: { value } })),
+  packs: (repo: string | null) => unwrap(http().api.packs.$get({ query: repoQuery(repo) })),
+  inspectPack: (source: string, scope: Scope) => unwrap(http().api.packs.inspect.$post({ json: { source, ...scopeQuery(scope) } })),
+  inspectPackUpdate: (id: string, scope: Scope) => unwrap(http().api.packs.update.$post({ json: { id, ...scopeQuery(scope) } })),
+  installPack: (token: string) => unwrap(http().api.packs.install.$post({ json: { token, confirm: token } })),
+  cancelPack: (token: string) => unwrap(http().api.packs.cancel.$post({ json: { token } })),
+  removePack: (id: string, scope: Scope) => {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(http().api.packs[":owner"][":name"].$delete({ param: { owner, name }, query: scopeQuery(scope) }));
+  },
+  savePackSettings: (id: string, scope: Scope, body: { enabled?: boolean; config?: Record<string, unknown> }) => {
+    const [owner = "", name = ""] = id.split("/");
+    return unwrap(http().api.packs[":owner"][":name"].settings.$put({ param: { owner, name }, query: scopeQuery(scope), json: body }));
+  },
+  outdatedPacks: (scope: Scope) => unwrap(http().api.packs.outdated.$get({ query: scopeQuery(scope) })),
+  configSchema: () => unwrap(http().api.config.schema.$get()),
+  registrySchemas: () => unwrap(http().api.registry.schemas.$get()),
+  registrySchema: (concept: string) => unwrap(http().api.registry.schemas[":concept"].$get({ param: { concept } })),
+  validateRegistry: (body: { path?: string; scope?: string; repo?: string }) => unwrap(http().api.registry.validate.$post({ json: body })),
+  config: (scope: Scope) => unwrap(http().api.config.$get({ query: scopeQuery(scope) })),
+  saveConfig: (scope: Scope, value: unknown) => unwrap(http().api.config.$put({ query: scopeQuery(scope), json: { value } })),
+  keys: () => unwrap(http().api.keys.$get()),
+  setKey: (name: string, value: string) => unwrap(http().api.keys[":name"].$put({ param: { name }, json: { value } })),
+  deleteKey: (name: string) => unwrap(http().api.keys[":name"].$delete({ param: { name } })),
+  logs: (level: LogLevel, tail: number) => unwrap(http().api.logs.$get({ query: { level, tail: String(tail) } })),
+  analytics: (groupBy: GroupBy, days: number, repo: string | null) =>
+    unwrap(
+      http().api.analytics.$get({
+        query: { groupBy, from: String(Date.now() - days * 86400000), to: String(Date.now()), ...repoQuery(repo) },
+      }),
     ),
-  notifierResults: () => call<Record<string, T.NotifierResult>>("GET", "/notifier-results"),
-  integrations: (repo: string | null) => call<{ items: T.IntegrationView[] }>("GET", `/integrations${repoQuery(repo)}`),
-  setIntegrationEnabled: (id: string, scope: T.Scope, enabled: boolean) =>
-    call<{ ok: boolean; reloadProblems: string[] }>("PATCH", `/integrations/${encodeURIComponent(id)}${scopeQuery(scope)}`, { enabled }),
-  saveIntegrationConfig: (id: string, scope: T.Scope, value: unknown) =>
-    call<{ ok: boolean; reloadProblems: string[] }>("PUT", `/integrations/${encodeURIComponent(id)}/config${scopeQuery(scope)}`, { value }),
-  configSchema: () => call<unknown>("GET", "/config/schema"),
-  config: (scope: T.Scope) => call<T.ConfigView>("GET", `/config${scopeQuery(scope)}`),
-  saveConfig: (scope: T.Scope, value: unknown) => call<T.ConfigSaveResult>("PUT", `/config${scopeQuery(scope)}`, { value }),
-  keys: () => call<T.KeyView[]>("GET", "/keys"),
-  setKey: (name: string, value: string) =>
-    call<{ ok: boolean; name: string; created: boolean }>("PUT", `/keys/${encodeURIComponent(name)}`, { value }),
-  deleteKey: (name: string) => call<{ ok: boolean }>("DELETE", `/keys/${encodeURIComponent(name)}`),
-  logs: (level: string, tail: number) => call<T.LogsView>("GET", `/logs?level=${level}&tail=${tail}`),
-  analytics: (groupBy: T.GroupBy, days: number, repo: string | null) => {
-    const params = new URLSearchParams({ groupBy, from: String(Date.now() - days * 86400000), to: String(Date.now()) });
-    if (repo !== null) params.set("repo", repo);
-    return call<T.AnalyticsView>("GET", `/analytics?${params.toString()}`);
-  },
-  sessions: (q: string, repo: string | null) => {
-    const params = new URLSearchParams({ limit: "300" });
-    if (q.trim() !== "") params.set("q", q.trim());
-    if (repo !== null) params.set("repo", repo);
-    return call<T.SessionView[]>("GET", `/sessions?${params.toString()}`);
-  },
+  sessions: (q: string, repo: string | null) =>
+    unwrap(http().api.sessions.$get({ query: { limit: "300", ...(q.trim() === "" ? {} : { q: q.trim() }), ...repoQuery(repo) } })),
 };

@@ -8,6 +8,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -19,5 +21,13 @@ jobs:
           ARISE_DENYLIST: ${{ secrets.ARISE_DENYLIST }}
       - run: bun run format:check
       - run: bun run typecheck
-      - run: bun test
+      - run: bun run ratchet
+      - run: bun run knip
+      - run: bun run sdk:api
+      - run: bun run test:coverage
+      - run: bun run coverage
+      - run: bun run coverage:diff
       - run: bun run build
+      - name: audit
+        run: bun run audit
+        continue-on-error: true

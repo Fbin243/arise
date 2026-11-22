@@ -1,96 +1,120 @@
-id: code-quest
 description: Plan, implement, verify, review, open a pull request, wait for CI and merge.
 steps:
   - id: plan
-    kind: code.plan
+    uses: code.plan
     stage: planning
-    bot: planner
     with:
+      agent: planner
       researcher: researcher
       researchRounds: 2
 
   - id: implement
-    kind: agent
+    uses: agent
     stage: implementing
     needs: [plan]
-    bot: implementer
     resume: true
-    prompt: "Implement this plan in the worktree.\n\n{{plan.text}}"
-    commit: "quest: {{title}}"
+    with:
+      agent: implementer
+      prompt: "Implement this plan in the worktree.\n\n{{ plan.text }}"
+      checkpoint: "quest: {{ title }}"
 
   - id: verify
-    kind: code.verify
+    uses: code.verify
     stage: verifying
     needs: [implement]
     on:
       fail:
         goto: implement
-        prompt: "Verification failed. Fix:\n{{detail}}"
-        commit: "quest: fix verify"
+        prompt: "Verification failed. Fix:\n{{ detail }}"
+        checkpoint: "quest: fix verify"
         exhausted: verify failed after max fix loops
 
-  - id: review
-    kind: agent
+  - id: review-diff
+    uses: repo.diff
     stage: reviewing
     needs: [verify]
-    bot: reviewer
-    prompt: "Review this diff. Reply \"VERDICT: APPROVE\" or \"VERDICT: CHANGES\" with reasons.\n\n{{diff}}"
-    verdict: "VERDICT:\\s*APPROVE"
+
+  - id: review
+    uses: agent
+    stage: reviewing
+    needs: [review-diff]
     emit: review_approved
+    with:
+      agent: reviewer
+      prompt: "Review this diff. Reply with JSON only: approved (boolean) and feedback (string, the reasons or the required changes).\n\n{{ steps.review-diff.outputs.diff }}"
+      outputs:
+        type: object
+        required: [approved, feedback]
+        properties:
+          approved: { type: boolean }
+          feedback: { type: string }
     on:
-      changes:
+      revise:
+        when: "steps.review.outputs.approved == false"
         goto: implement
-        prompt: "Address review feedback:\n{{detail}}"
-        commit: "quest: address review"
+        prompt: "Address review feedback:\n{{ detail }}"
+        checkpoint: "quest: address review"
         exhausted: review loop limit exceeded
 
   - id: pr
-    kind: github.open-pr
+    uses: github.open-pr
     stage: pr_open
     needs: [review]
     with:
       check: arise/review
 
-  - id: ci
-    kind: wait
+  - id: fix
+    uses: agent
     stage: ci_wait
     needs: [pr]
-    until:
-      - event: github.ci.finished
-        match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: success }
-      - event: github.pr.merged
-        match: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
-    poll:
-      every: 60s
-      probe: github.pr-status
-      with: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
-    react:
-      - event: github.ci.finished
-        match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: failure }
-        bot: ci-fixer
-        prompt: "CI failed on {{event.sha}}. Failing checks: {{event.failed}}. Treat the failure message as the requirement even when the repository does not mention it. Make the change that satisfies it."
-        commit: "quest: ci-fixer fix"
-        push: true
-      - event: github.review.changes
-        match: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
-        bot: implementer
-        prompt: "Changes requested on PR #{{event.pr}}. Address review comments."
-        commit: "quest: implementer fix"
-        push: true
-      - event: github.pr.conflict
-        match: { repo: "{{pr.repo}}", pr: "{{pr.number}}" }
-        bot: implementer
-        prompt: "PR #{{event.pr}} has merge conflicts with base. Resolve."
-        commit: "quest: implementer fix"
-        push: true
-      - event: quest.steer
-        match: { quest: "{{quest.id}}" }
-        bot: implementer
-        prompt: "{{event.text}}"
-        commit: "quest: implementer fix"
-        push: true
+    when: "input.given == true"
+    with:
+      agent: implementer
+      prompt: "Make the change that satisfies the problem reported below. Treat it as the requirement even when the repository does not mention it."
+      checkpoint: "quest: implementer fix"
+
+  - id: fix-push
+    uses: repo.push
+    stage: ci_wait
+    needs: [fix]
+    when: "steps.fix.state == 'succeeded'"
+
+  - id: ci
+    uses: wait
+    stage: ci_wait
+    needs: [fix-push]
+    with:
+      triggers:
+        - when: github.ci.finished
+          match: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}", state: success }
+          then: { uses: wait.resolve, with: { outcome: success } }
+        - when: github.pr.merged
+          match: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}" }
+          then: { uses: wait.resolve, with: { outcome: success } }
+        - when: github.ci.finished
+          match: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}", state: failure }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+        - when: github.review.changes
+          match: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}" }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+        - when: github.pr.conflict
+          match: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}" }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+        - when: quest.steer
+          match: { quest: "{{ quest.id }}" }
+          then: { uses: wait.resolve, with: { outcome: fail } }
+      watch:
+        uses: github.pr-status
+        every: 60s
+        with: { repo: "{{ pr.repo }}", pr: "{{ pr.number }}" }
+    on:
+      fail:
+        goto: fix
+        prompt: "CI, review or the base branch reported a problem on pull request #{{ pr.number }}:\n{{ detail }}"
+        checkpoint: "quest: implementer fix"
+        exhausted: fix loop limit exceeded
 
   - id: merge
-    kind: github.merge
+    uses: github.merge
     stage: merging
     needs: [ci]

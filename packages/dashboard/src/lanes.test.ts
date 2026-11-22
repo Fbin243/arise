@@ -13,6 +13,10 @@ const q = (over: Partial<Quest>): Quest => ({
   status: "idle",
   lane: "working",
   needsHumanReason: null,
+  worktree: null,
+  pause: null,
+  progress: [],
+  labels: {},
   facts: {},
   plan: null,
   fixLoops: 0,
@@ -46,6 +50,8 @@ describe("presentation helpers", () => {
     expect(stageIndex("queued")).toBe(-1);
     expect(toneOf("verify_fail")).toBe("bad");
     expect(toneOf("quest_cleared")).toBe("ok");
+    expect(toneOf("quest.completed")).toBe("ok");
+    expect(toneOf("quest.blocked")).toBe("bad");
     expect(toneOf("agent:implementer")).toBe("agent");
     expect(toneOf("stage")).toBe("plain");
     expect(timeAgo(0, 30_000)).toBe("just now");

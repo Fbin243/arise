@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/runtimes.schema.json",
+  "title": "arise runtimes",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "type": "string"
+    },
+    "protocol": {
+      "default": "acp",
+      "type": "string",
+      "const": "acp"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "args": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "default": [],
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "capabilities": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "structuredOutput": {
+          "default": false,
+          "type": "boolean"
+        },
+        "tools": {
+          "default": false,
+          "type": "boolean"
+        },
+        "mcp": {
+          "default": false,
+          "type": "boolean"
+        },
+        "conversation": {
+          "default": true,
+          "type": "boolean"
+        },
+        "abort": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": ["command"],
+  "additionalProperties": false
+}

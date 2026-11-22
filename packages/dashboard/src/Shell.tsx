@@ -6,13 +6,13 @@ import { AccountsPanel } from "./AccountsPanel";
 import { HealthIndicator } from "./components/DoctorPanel";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { scopeLabel } from "./components/RegistryEditor";
-import { enterPage, stepSidebar } from "./listNav";
+import { enterPage, stepSidebar } from "./list-nav";
 import { NAV, navTabOf } from "./nav";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
-import { updateSettings, useSettings } from "./settingsStore";
-import { useListMemory } from "./useListMemory";
-import { go, runCommand, useShortcuts } from "./useShortcuts";
+import { updateSettings, useSettings } from "./settings-store";
+import { useListMemory } from "./use-list-memory";
+import { go, runCommand, useShortcuts } from "./use-shortcuts";
 import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
 import { WhichKey } from "./components/WhichKey";
@@ -39,14 +39,10 @@ function Sidebar({ route }: { route: Route }) {
         onKeyDown={(e) => {
           if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
           const horizontal = getComputedStyle(e.currentTarget).flexDirection === "row";
-          const next = horizontal ? "ArrowRight" : "ArrowDown";
-          const prev = horizontal ? "ArrowLeft" : "ArrowUp";
-          if (e.key === next) stepSidebar(1);
-          else if (e.key === prev) stepSidebar(-1);
-          else if (e.key === "Home") stepSidebar("first");
-          else if (e.key === "End") stepSidebar("last");
-          else if (e.key === "Enter" || (!horizontal && e.key === "ArrowRight")) enterPage();
-          else return;
+          const intent = sidebarIntent(e.key, horizontal);
+          if (intent === undefined) return;
+          if (intent === "enter") enterPage();
+          else stepSidebar(intent);
           e.preventDefault();
         }}
         onFocus={() => setInside(true)}
@@ -83,6 +79,16 @@ function Sidebar({ route }: { route: Route }) {
       )}
     </>
   );
+}
+
+export function sidebarIntent(key: string, horizontal: boolean): 1 | -1 | "first" | "last" | "enter" | undefined {
+  const next = horizontal ? "ArrowRight" : "ArrowDown";
+  const prev = horizontal ? "ArrowLeft" : "ArrowUp";
+  if (key === next) return 1;
+  if (key === prev) return -1;
+  if (key === "Home") return "first";
+  if (key === "End") return "last";
+  return key === "Enter" || (!horizontal && key === "ArrowRight") ? "enter" : undefined;
 }
 
 function ScopeBar() {

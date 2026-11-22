@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { envSnapshot } from "./env.js";
 
 export interface Rewrite {
   file: string;
@@ -45,8 +46,8 @@ const rules: Rule[] = [
 const droppedCommand = /\barise (chronicle|watch|raid|gate|sensor|dungeon|shadow|level)\b/g;
 const skippedEntries = new Set([".DS_Store", "__pycache__", "node_modules"]);
 
-export function defaultSkillsDest(env: Record<string, string | undefined> = process.env): string {
-  return join(env.ARISE_HOME ?? join(homedir(), ".arise"), "skills");
+export function defaultSkillsDest(env: Record<string, string | undefined> = envSnapshot()): string {
+  return join(env["ARISE_HOME"] ?? join(homedir(), ".arise"), "skills");
 }
 
 export function expandHome(path: string): string {

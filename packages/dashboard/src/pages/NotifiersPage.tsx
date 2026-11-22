@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
-import type { EntryView } from "../apiTypes";
+import type { EntryView } from "../api";
 import { Badge, EnabledBadge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
@@ -12,7 +12,7 @@ import { matchesQuery } from "../filter";
 import { timeAgo } from "../lanes";
 import type { Route } from "../router";
 import { surface } from "../ui";
-import { notifiersConfig } from "./registryConfigs";
+import { notifiersConfig } from "./registry-configs";
 
 const config = { ...notifiersConfig, below: (e: Parameters<typeof NotifierTestPanel>[0]["entry"]) => <NotifierTestPanel entry={e} /> };
 

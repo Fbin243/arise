@@ -38,7 +38,7 @@ function routeOf(body: string): IntakeReply {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return { kind: "invalid", error: "ROUTE must be followed by one JSON object" };
   const r = raw as Record<string, unknown>;
-  const route = { pipeline: str(r.pipeline), title: str(r.title), prompt: str(r.prompt) };
+  const route = { pipeline: str(r["pipeline"]), title: str(r["title"]), prompt: str(r["prompt"]) };
   if (route.pipeline === "") return { kind: "invalid", error: "ROUTE JSON needs a pipeline" };
   if (route.prompt === "") return { kind: "invalid", error: "ROUTE JSON needs a prompt" };
   return { kind: "route", route };

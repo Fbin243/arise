@@ -1,0 +1,57 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import type { QuestService } from "../app/quest-service.js";
+import { record, valid } from "./validate.js";
+
+export interface RecoveryRouteDeps {
+  engine: QuestService;
+}
+
+const reason = z.object({ reason: z.string().trim().optional() });
+const note = z.object({ text: z.string().trim().optional() });
+const factsBody = z.object({ facts: record, replace: z.boolean().optional() });
+
+function present(value: string | undefined): string | undefined {
+  return value === undefined || value === "" ? undefined : value;
+}
+
+export function recoveryRoutes(d: RecoveryRouteDeps) {
+  const { engine } = d;
+  const controls = (id: string) => engine.commands.controls(id);
+  return new Hono()
+    .get("/health/doctor", valid("query", z.object({ cached: z.string().optional() })), async (c) => {
+      const latest = engine.recovery.latest();
+      const fresh = c.req.valid("query").cached !== "1" || latest === undefined;
+      return c.json(fresh ? await engine.recovery.doctor() : latest);
+    })
+    .post("/health/doctor/scan", async (c) => c.json({ ok: true, ...(await engine.recovery.scan()) }))
+    .post("/quests/:id/steps/:step/retry", (c) => {
+      controls(c.req.param("id")).retryStep(c.req.param("id"), c.req.param("step"));
+      return c.json({ ok: true });
+    })
+    .post("/quests/:id/steps/:step/skip", valid("json", reason), (c) => {
+      controls(c.req.param("id")).skipStep(c.req.param("id"), c.req.param("step"), c.req.valid("json").reason ?? "");
+      return c.json({ ok: true });
+    })
+    .post("/quests/:id/steps/:step/goto", valid("json", note), (c) => {
+      controls(c.req.param("id")).gotoStep(c.req.param("id"), c.req.param("step"), present(c.req.valid("json").text));
+      return c.json({ ok: true });
+    })
+    .put("/quests/:id/facts", valid("json", factsBody), (c) => {
+      const body = c.req.valid("json");
+      const changed = controls(c.req.param("id")).editFacts(c.req.param("id"), body.facts, body.replace === true);
+      return c.json({ ok: true, changed });
+    })
+    .post("/quests/:id/pause", valid("json", reason), (c) => {
+      controls(c.req.param("id")).pause(c.req.param("id"), present(c.req.valid("json").reason));
+      return c.json({ ok: true });
+    })
+    .post("/quests/:id/unpause", (c) => {
+      controls(c.req.param("id")).unpause(c.req.param("id"));
+      return c.json({ ok: true });
+    })
+    .post("/quests/:id/interrupt", valid("json", reason), (c) => {
+      const hit = controls(c.req.param("id")).interrupt(c.req.param("id"), present(c.req.valid("json").reason));
+      return c.json({ ok: true, interrupted: hit });
+    });
+}

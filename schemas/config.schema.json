@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arise.dev/schemas/config.schema.json",
+  "title": "arise config",
+  "type": "object",
+  "properties": {
+    "configVersion": {
+      "type": "number",
+      "const": 2
+    },
+    "guardrails": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pipeline": {
+      "type": "string"
+    },
+    "agents": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "object",
+            "properties": {
+              "workspace": {
+                "type": "string",
+                "enum": ["read", "write"]
+              }
+            },
+            "required": ["workspace"],
+            "additionalProperties": false
+          },
+          "system": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "workspace": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "base": {
+          "default": "main",
+          "type": "string"
+        },
+        "keep": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "summarizer": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "model": {
+          "default": "anthropic/claude-haiku-5-5",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "maxConcurrent": {
+          "default": 2,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxFixLoops": {
+          "default": 3,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxMinutes": {
+          "default": 60,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxCostPerQuestUsd": {
+          "default": 5,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxCostPerDayUsd": {
+          "default": 20,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stepTimeoutMin": {
+          "default": 90,
+          "type": "number",
+          "minimum": 0
+        },
+        "stepIdleMin": {
+          "default": 30,
+          "type": "number",
+          "minimum": 0
+        },
+        "byLabel": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "maxConcurrent": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "maxCostPerDayUsd": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "semaphores": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "global": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "agent": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "model": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "runtime": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "recovery": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "maxAutoResume": {
+          "default": 2,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "retry": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "max": {
+              "default": 3,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "backoffSec": {
+              "default": [30, 120, 480],
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "quotaCooldownMin": {
+          "default": 30,
+          "type": "number",
+          "minimum": 0
+        },
+        "maxQuotaPauses": {
+          "default": 6,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "remindMin": {
+          "default": 60,
+          "type": "number",
+          "minimum": 0
+        },
+        "watcherStaleFactor": {
+          "default": 3,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "watchdogMin": {
+          "default": 5,
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "notify": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "locale": {
+          "default": "en",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "observability": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "otlp": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "serviceName": {
+              "default": "arise",
+              "type": "string"
+            },
+            "headerEnv": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "modules": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "llm": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "providers": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "baseURL": {
+                "type": "string"
+              },
+              "apiKey": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "packs": {
+      "type": "object",
+      "description": "Per pack settings, keyed by pack id (owner/name). config is validated by the schema in the pack's arise-pack.yaml.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "config": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

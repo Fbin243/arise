@@ -9,6 +9,9 @@
     "zod": "^3.25.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./plugin": "./src/plugin.ts",
+    "./ports": "./src/ports.ts",
+    "./protocol": "./src/protocol.ts"
   }
 }

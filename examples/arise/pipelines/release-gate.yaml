@@ -1,15 +1,15 @@
-id: release-gate
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
 description: Verify, ask a human to approve, then announce.
 steps:
   - id: verify
-    kind: code.verify
+    uses: code.verify
   - id: approve
-    kind: approval
+    uses: approval
     needs: [verify]
     with:
-      text: "Release {{title}}?"
+      message: "Release {{ title }}?"
   - id: announce
-    kind: notify
+    uses: channel.send
     needs: [approve]
     with:
-      text: "Release approved: {{title}}"
+      message: "Release approved: {{ title }}"

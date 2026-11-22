@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../schemas/actions.schema.json
+description: Echo a text back, a minimal file-declared action.
+run: scripts/echo.py
+with:
+  type: object
+  required: [text]
+  properties:
+    text: { type: string }
+outputs:
+  type: object
+  properties:
+    text: { type: string }
+parallelSafe: true

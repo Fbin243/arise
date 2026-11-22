@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/channels.schema.json
+description: Write notifications to a local file
+send: scripts/log-channel.py
+timeout: 10s

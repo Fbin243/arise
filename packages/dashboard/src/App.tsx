@@ -17,8 +17,9 @@ import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
-import { useRoute } from "./useRoute";
+import { useRoute } from "./use-route";
 import { WebhooksPage } from "./pages/WebhooksPage";
+import { PacksPage } from "./pages/PacksPage";
 
 function Page({ route }: { route: Route }) {
   switch (route.tab) {
@@ -42,6 +43,8 @@ function Page({ route }: { route: Route }) {
       return <NotifiersPage route={route} />;
     case "integrations":
       return <IntegrationsPage />;
+    case "packs":
+      return <PacksPage />;
     case "sessions":
       return <SessionsPage />;
     case "analytics":

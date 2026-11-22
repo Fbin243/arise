@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../schemas/triggers.schema.json
+description: Start the triage pipeline for urgent tickets from VIP customers.
+when: [zendesk.ticket.created]
+if: "event.priority == 'urgent' && 'vip' in event.tags"
+filter: scripts/skip-duplicates.py
+dedupeKey: "{{ event.id }}"
+debounce: 30s
+rateLimit: 20/min
+concurrency: 2
+then:
+  uses: pipeline.start
+  with:
+    pipeline: shell-checks
+    facts: { ticket: "{{ event.id }}" }
+    labels: { team: support }

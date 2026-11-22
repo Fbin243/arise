@@ -1,4 +1,4 @@
-import type { ControlAction, SayKind } from "@arise/sdk";
+import type { ControlAction, SayKind } from "./backend.js";
 
 export type PlanModeFlag = "grill" | "direct";
 import type { AccountsCommand } from "./accounts-common.js";

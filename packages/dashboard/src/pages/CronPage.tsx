@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { CronRun, CronView } from "../apiTypes";
+import type { CronRun, CronView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { useToast } from "../components/Toast";
@@ -11,6 +11,7 @@ import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
 import { FilterSelect, PageTitle } from "../components/Page";
 import { matchesQuery } from "../filter";
+import { asRecord, asString } from "../json";
 import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
 import { formatSchedule } from "../time";
@@ -18,7 +19,7 @@ import { button, ghostButton, num, primaryButton, surface, table, tableBox, td, 
 import { CronTestPanel } from "../components/TestPanels";
 import { OrphanInstances, TemplateInstances } from "../components/WatchInstances";
 import { WatchStartForm } from "../components/WatchStartForm";
-import { cronConfig } from "./registryConfigs";
+import { cronConfig } from "./registry-configs";
 
 const config = { ...cronConfig, below: (e: Parameters<typeof CronTestPanel>[0]["entry"]) => <CronTestPanel entry={e} /> };
 
@@ -75,11 +76,13 @@ function History({ job }: { job: CronView }) {
 }
 
 function actionLabel(job: CronView): string {
-  const a = job.action;
-  if (a.kind === "script") return `script ${a.run ?? ""}`;
-  if (a.kind === "agent") return `agent ${a.bot ?? ""}${a.model === undefined ? "" : ` @ ${a.model}`}`;
-  if (a.kind === "pipeline") return `pipeline ${a.pipeline ?? ""}`;
-  return a.kind;
+  const options = asRecord(job.then.with);
+  const kind = job.then.uses;
+  if (kind === "script") return `script ${asString(options["run"])}`;
+  if (kind === "agent")
+    return `agent ${asString(options["agent"])}${asString(options["model"]) === "" ? "" : ` @ ${asString(options["model"])}`}`;
+  if (kind === "pipeline.start") return `pipeline ${asString(options["pipeline"])}`;
+  return kind;
 }
 
 function enabledLabel(job: CronView): string {
@@ -87,11 +90,9 @@ function enabledLabel(job: CronView): string {
   return job.template ? "enabled" : "scheduled";
 }
 
-function JobCard({ job }: { job: CronView }) {
+function useJobActions(job: CronView) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [starting, setStarting] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["cron"] });
   const run = useMutation({
     mutationFn: () => api.runCron(job.key),
@@ -112,50 +113,72 @@ function JobCard({ job }: { job: CronView }) {
     onSuccess: refresh,
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
+  return { run, toggle };
+}
+
+function JobBadges({ job }: { job: CronView }) {
   const temp = job.temp !== null;
-  const now = Date.now();
   return (
-    <li data-nav-item={job.id} className={`${surface} flex flex-col gap-2 p-4`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{job.id}</span>
-        <Badge tone="info">{job.action.kind}</Badge>
-        {temp ? <Badge tone="warn">quest poll</Badge> : <Badge tone={job.enabled ? "ok" : "neutral"}>{enabledLabel(job)}</Badge>}
-        {job.repoName !== null && <Badge tone="ok">{job.repoName}</Badge>}
-        {job.template && <Badge tone="info">watch template</Badge>}
-        {job.running && <Badge tone="warn">running</Badge>}
-        <span className="ml-auto flex gap-2">
-          {!temp && (
-            <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-              {job.enabled ? "Disable" : "Enable"}
-            </button>
-          )}
-          {job.template ? (
-            <button type="button" className={button} aria-expanded={starting} onClick={() => setStarting(!starting)}>
-              Start watch
-            </button>
-          ) : (
-            <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-              Run now
-            </button>
-          )}
-          {!job.template && (
-            <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-              History
-            </button>
-          )}
-          {!temp && (
-            <button type="button" data-nav-open="" className={ghostButton} onClick={() => navigate("cron", job.id)}>
-              Edit
-            </button>
-          )}
-        </span>
-      </div>
+    <>
+      <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{job.id}</span>
+      <Badge tone="info">{job.then.uses}</Badge>
+      {temp ? <Badge tone="warn">quest poll</Badge> : <Badge tone={job.enabled ? "ok" : "neutral"}>{enabledLabel(job)}</Badge>}
+      {job.repoName !== null && <Badge tone="ok">{job.repoName}</Badge>}
+      {job.template && <Badge tone="info">watch template</Badge>}
+      {job.running && <Badge tone="warn">running</Badge>}
+    </>
+  );
+}
+
+function JobButtons({
+  job,
+  actions: { run, toggle },
+  state,
+}: {
+  job: CronView;
+  actions: ReturnType<typeof useJobActions>;
+  state: { open: boolean; starting: boolean; setOpen: (v: boolean) => void; setStarting: (v: boolean) => void };
+}) {
+  const temp = job.temp !== null;
+  return (
+    <span className="ml-auto flex gap-2">
+      {!temp && (
+        <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
+          {job.enabled ? "Disable" : "Enable"}
+        </button>
+      )}
+      {job.template ? (
+        <button type="button" className={button} aria-expanded={state.starting} onClick={() => state.setStarting(!state.starting)}>
+          Start watch
+        </button>
+      ) : (
+        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
+          Run now
+        </button>
+      )}
+      {!job.template && (
+        <button type="button" className={ghostButton} aria-expanded={state.open} onClick={() => state.setOpen(!state.open)}>
+          History
+        </button>
+      )}
+      {!temp && (
+        <button type="button" data-nav-open="" className={ghostButton} onClick={() => navigate("cron", job.id)}>
+          Edit
+        </button>
+      )}
+    </span>
+  );
+}
+
+function JobSummary({ job, now }: { job: CronView; now: number }) {
+  return (
+    <>
       <p className="font-mono text-sm text-muted">
         {job.template ? `watch template · poll ${job.schedule ?? "every 1m"}` : (job.schedule ?? "manual / webhook only")}
         {job.timezone === null ? "" : ` · ${job.timezone}`} · overlap {job.concurrency}
         {job.catchUp ? " · catch up" : ""}
       </p>
-      {!temp && (
+      {job.temp === null && (
         <p className="font-mono text-xs text-muted">
           {actionLabel(job)} · deliver {job.deliver.length === 0 ? "nowhere" : job.deliver.join(", ")}
         </p>
@@ -164,6 +187,21 @@ function JobCard({ job }: { job: CronView }) {
         Next {job.nextRunAt === null ? "never" : formatSchedule(job.nextRunAt)} · Last{" "}
         {job.lastRun === null ? "never" : `${job.lastRun.status} ${timeAgo(job.lastRun.startedAt, now)}`}
       </p>
+    </>
+  );
+}
+
+function JobCard({ job }: { job: CronView }) {
+  const [open, setOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const actions = useJobActions(job);
+  return (
+    <li data-nav-item={job.id} className={`${surface} flex flex-col gap-2 p-4`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <JobBadges job={job} />
+        <JobButtons job={job} actions={actions} state={{ open, starting, setOpen, setStarting }} />
+      </div>
+      <JobSummary job={job} now={Date.now()} />
       {job.problems.map((p) => (
         <p key={p} className="text-xs text-bad">
           {p}
@@ -204,7 +242,7 @@ function Jobs() {
   const shown = items.filter(
     (j) =>
       jobStates[state](j) &&
-      matchesQuery(text, j.id, j.action.kind, actionLabel(j), j.schedule, j.repoName, j.deliver.join(" "), j.problems.join(" ")),
+      matchesQuery(text, j.id, j.then.uses, actionLabel(j), j.schedule, j.repoName, j.deliver.join(" "), j.problems.join(" ")),
   );
   const paging = usePaging(shown, "Jobs", `${text}|${state}`);
   return (

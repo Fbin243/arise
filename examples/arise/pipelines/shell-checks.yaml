@@ -1,17 +1,22 @@
-id: shell-checks
-description: Run the checks, then have a reviewer triage the findings. Meant to be started by a cron job.
+# yaml-language-server: $schema=../../../schemas/pipelines.schema.json
+description: Run the checks, then have a reviewer triage the findings. Meant to be started by a cron job or a trigger.
+limits: { maxLoops: 2, maxMinutes: 30, maxCostUsd: 2 }
 steps:
   - id: checks
-    kind: shell
+    uses: script
+    timeout: 20m
+    retry: { max: 1, backoff: 30s }
     with:
-      run: bun test
+      shell: bun test
   - id: triage
-    kind: agent
-    bot: reviewer
+    uses: agent
     needs: [checks]
-    prompt: "Summarise the state of the repository and list the three most valuable follow-ups."
-  - id: report
-    kind: notify
-    needs: [triage]
     with:
-      text: "Checks triaged for {{title}}"
+      agent: reviewer
+      prompt: Summarise the state of the repository and list the three most valuable follow-ups.
+  - id: report
+    uses: channel.send
+    needs: [triage]
+    when: "!has(labels.env) || labels.env != 'dev'"
+    with:
+      message: "Checks triaged for {{ title }}"

@@ -32,7 +32,7 @@ Skip marks the step `success` with detail `skipped: <reason>`. Go to resets the 
 | `idleMin`    | step; default `limits.stepIdleMin` (30)    | an agent that produced no runtime activity (tool calls, text, steps) for this long; `0` disables                                                 |
 | `maxMinutes` | pipeline `limits` / config                 | quest wall clock, now enforced **while a step runs** and not only between steps; time paused by gates and waits (the pause clock) does not count |
 
-On a breach the agent session is aborted through `RuntimePort.abort`, a running script gets `SIGTERM` then `SIGKILL` (the runner honours an abort signal), the step ends with status `timeout` and the quest follows `on.timeout` if the step has one, otherwise it needs a human with `<step> timed out: <reason>`. A quest-wide `maxMinutes` breach blocks with "quest time limit reached".
+On a breach each agent session is aborted on the runtime that owns it (the runtime id is stored with the session in `agent_sessions`; a session recorded before that table existed falls back to the default OpenCode runtime), a running script gets `SIGTERM` then `SIGKILL` (the runner honours an abort signal), the step ends with status `timeout` and the quest follows `on.timeout` if the step has one, otherwise it needs a human with `<step> timed out: <reason>`. A quest-wide `maxMinutes` breach blocks with "quest time limit reached".
 
 ```yaml
 - id: build
@@ -56,7 +56,7 @@ Exceptions from agent steps and process failures of script steps (non-zero exit,
 | `quota`     | `insufficient_quota`, credit balance, quota or tokens exhausted, usage limit, invalid API key, 401/402       | the quest pauses (reason `quota`), a notification is sent, it resumes after `recovery.quotaCooldownMin` or when you retry |
 | `permanent` | context length / prompt too long, anything else                                                              | the quest is blocked with the evidence, as before                                                                         |
 
-- **Retry policy.** `recovery.retry` in `config.yaml` is the default (`max: 3`, `backoffSec: [30, 120, 480]`, +-20% jitter); a step overrides it with `retry: { max, backoffSec }`. During the backoff the step is `pending` and the quest status is `retrying`. A retried agent step continues its session with a short "the previous attempt stopped" prompt. After `max` retries the step is marked `fail` and the quest needs a human (`gave up after N retries`); `on.fail` rules are not used because an infrastructure problem is not something a fix loop can repair. A waiting script step whose poll fails transiently stays waiting (counted in `retry.<step>`), it is not restarted.
+- **Retry policy.** `recovery.retry` in `config.yaml` is the default (`max: 3`, `backoffSec: [30, 120, 480]`, +-20% jitter); a step overrides it with `retry: { max, backoffSec }`. During the backoff the step is `pending` and the quest status is `retrying`. A retried agent step continues its session with a short "the previous attempt stopped" prompt. After `max` retries the step is marked `fail` and the quest needs a human (`gave up after N retries`); `on.fail` rules are not used because an infrastructure problem is not something a fix loop can repair. A waiting script step whose poll fails transiently stays waiting (counted in the step's retry count), it is not restarted. Waiting for a `limits.semaphores` slot (agent, model or runtime) is not a failure: the step becomes `retry_wait` with a one second durable timer (`quest.timer`) and a `retry` pause marked `queued`, the retry count is untouched, and no `retry` or `resumed` timeline event is written, so a long queue never reaches `gave up after N retries`. A mapped step that cannot start any element behaves the same; elements already running keep their holds.
 - **Quota pause.** Display status `paused`, lane waiting; the pause clock stops the quest time limit. `recovery.quotaCooldownMin: 0` means "until you resume it". After `recovery.maxQuotaPauses` (6) pauses of the same step the quest is blocked instead. The watchdog reminds you about pauses nobody resumed.
 - **Fallback models.** A bot may list `fallbackModels: [provider/model, ...]`. On a quota-class error the next model is tried (same session, timeline `fallback`) before the quest pauses.
 - **Scripts** can say it themselves: print `{"outcome": "retry", "detail": "queue full"}` or exit with `75` (`EX_TEMPFAIL`). That is always treated as transient, whatever the text says. A script that reports `{"outcome": "fail"}` has made its own decision and is not reclassified. See `docs/scripts.md`.
@@ -64,6 +64,7 @@ Exceptions from agent steps and process failures of script steps (non-zero exit,
 ## Waits and approvals
 
 - `maxWaitMin` on a `wait` step or a waiting `script` step: when the step has been waiting that long it ends as a `timeout` (`waited longer than N min`) and follows `on.timeout` or blocks. Typical use: `on.timeout: { goto: notify-stuck }`.
+- `maxWaitMin` also bounds a `pipeline.call` step and a `map` step. Their waiting state is durable: the child quests are linked in `quest_links` and recorded with the step, so after a daemon restart the caller adopts the children that are still running instead of starting new ones, and a finished child wakes the caller through a durable `quest.child_done` job. When the step fails, times out or is redone, or the caller is stopped, its active children are stopped (`quest.stop` jobs). `on.cancel` compensation steps run from a `quest.cancelled` job after the children stopped, and each runs once per cancellation. See `docs/config.md` ("Flow control").
 - `remindMin` on an `approval` step: the watchdog posts a reminder every N minutes while it waits. An approval never fails on a timer.
 
 ## Watchers
@@ -79,7 +80,7 @@ The daemon runs a watchdog every `recovery.watchdogMin` minutes (default 5). It
 - advances waiting steps whose `maxWaitMin` passed,
 - evaluates watcher health (above) and the doctor (below), notifying once when a check starts to fail and once when it recovers (`arise.doctor.failed`).
 
-`arise doctor` (exit code 1 on `fail`) and `GET /api/health/doctor` return `{ status, at, checks: [{ id, label, status, detail }] }`, each status `ok`, `warn` or `fail`: `daemon`, `database` (integrity check), `disk` (free space, warn under 5 GB, fail under 1 GB), `runtime` (OpenCode reachable), `stuck`, `waiting` (blocked, paused or approval reminders due), `watchers`, `registry` (problems) and `stop` (the STOP file). The dashboard header shows the system state with the worst check and opens the same list. `POST /api/health/doctor/scan` runs the watchdog now.
+`arise doctor` (exit code 1 on `fail`) and `GET /api/health/doctor` return `{ status, at, checks: [{ id, label, status, detail }] }`, each status `ok`, `warn` or `fail`: `daemon`, `database` (integrity check), `disk` (free space, warn under 5 GB, fail under 1 GB), `runtime` (every registered runtime that can be probed is reachable; OpenCode by default), `stuck`, `waiting` (blocked, paused or approval reminders due), `watchers`, `registry` (problems) and `stop` (the STOP file). The dashboard header shows the system state with the worst check and opens the same list. `POST /api/health/doctor/scan` runs the watchdog now.
 
 ## Config reference
 
@@ -99,7 +100,9 @@ recovery:
 
 Step fields: `timeoutMin`, `idleMin`, `maxWaitMin`, `remindMin`, `retry: { max, backoffSec }`, `on.timeout`. Bot field: `fallbackModels`.
 
-Internal facts you may see on a quest: `pause` (`{ reason: retry|quota, step, detail, until, at }`), `retry.<step>`, `resume.<step>`, `quota.<step>`, `loops.<step>.timeout`, `remind.*`, `alert.stuck.*`.
+Step transitions are explicit (see "Step state machine" in `docs/plan.md`): a transient error moves the step `running` to `retry_wait` and the cooldown tick `retry_wait` to `ready`; a quota error moves it to `paused` and a retry or `resume` moves it back to `ready`; a restart that finds a step `running` records `interrupted` and the continue plan resets it. Every change is a row in `step_transitions` (the API keeps showing the legacy status; the table is the audit log and has no route yet). Errors are typed (`transient`, `contended`, `quota`, `needs_input`, `config`, `fatal`); `config` and `fatal` fail the step and block the quest with `error: <message>`.
+
+Engine state is kept in the `step_state` table, one row per step plus a quest row (`@quest`) for the pause (`{ reason: retry|quota|manual, step, detail, until, at }`), the status hint, the rerun flag and reminder marks. A step row holds its `state`, the retry count (`attempts`), `resume` and `quota` counters, loop counts per outcome, `waiting_since`, the handled event ids and the named agent sessions. None of it appears in the quest facts; the quest detail shows the pause, the per-step `retries`, `resumes` and `loops`.
 
 ## Manual pause
 

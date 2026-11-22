@@ -1,5 +1,5 @@
 import type { DagEdgeInput, DagNodeInput } from "./dag";
-import type { QuestPause, QuestStep, StepStatus } from "./apiTypes";
+import type { QuestPause, QuestStep, StepStatus } from "./api";
 
 export type StepTone = "ok" | "bad" | "warn" | "accent" | "idle";
 

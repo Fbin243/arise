@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!bun.lock"] },
+  "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!bun.lock", "!scripts/sdk-api.snapshot.d.ts"] },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
   "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all", "semicolons": "always" } },
   "assist": { "actions": { "source": { "organizeImports": "off" } } },
@@ -11,9 +11,12 @@
       "preset": "recommended",
       "complexity": {
         "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 25 } },
-        "useLiteralKeys": "off"
+        "useLiteralKeys": "off",
+        "noUselessCatch": "error",
+        "noUselessReturn": "error",
+        "noUselessUndefined": "error"
       },
-      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error" },
+      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error", "noUnusedFunctionParameters": "error" },
       "style": {
         "noNonNullAssertion": "error",
         "noDefaultExport": "error",
@@ -24,7 +27,10 @@
         "useTemplate": "error",
         "useImportType": { "level": "error", "options": { "style": "auto" } },
         "useConsistentTypeDefinitions": { "level": "error", "options": { "style": "interface" } },
-        "useBlockStatements": "off"
+        "useBlockStatements": "off",
+        "noUselessElse": "error",
+        "useThrowOnlyError": "error",
+        "useFilenamingConvention": { "level": "error", "options": { "strictCase": false, "filenameCases": ["kebab-case"] } }
       },
       "suspicious": {
         "noExplicitAny": "error",
@@ -32,17 +38,65 @@
         "noDebugger": "error",
         "noDoubleEquals": "error",
         "noTemplateCurlyInString": "error",
-        "useIterableCallbackReturn": "off"
+        "noThenProperty": "error",
+        "useIterableCallbackReturn": "off",
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noShadow": "error",
+        "noEvolvingTypes": "error",
+        "noImportCycles": "error",
+        "useErrorMessage": "error"
       },
       "nursery": {
         "noFloatingPromises": "error",
-        "noMisusedPromises": "error"
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
       }
     }
   },
   "overrides": [
     { "includes": ["packages/cli/src/**", "scripts/**"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } },
     { "includes": ["**/*.test.ts", "**/*.test.tsx"], "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } } },
-    { "includes": ["packages/dashboard/vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } }
+    { "includes": ["packages/dashboard/vite.config.ts"], "linter": { "rules": { "style": { "noDefaultExport": "off" } } } },
+    {
+      "includes": [
+        "packages/core/src/registry/automation-schemas.ts",
+        "packages/core/src/__tests__/automation.ts",
+        "packages/core/src/registry/json-schemas.ts",
+        "packages/core/src/registry/normalize.ts",
+        "packages/core/src/registry/normalize-automation.ts",
+        "packages/core/src/registry/normalize-with.ts",
+        "packages/core/src/registry/normalize.test.ts",
+        "packages/core/src/registry/schemas/cron.ts",
+        "packages/core/src/registry/schemas/cron.test.ts",
+        "packages/core/src/registry/schemas/trigger.ts",
+        "packages/core/src/registry/schemas/trigger.test.ts",
+        "packages/core/src/registry/schemas/webhook.ts",
+        "packages/core/src/registry/schemas/webhook.test.ts",
+        "packages/core/src/registry/schemas/watcher.ts",
+        "packages/dashboard/src/pages/registry-configs.ts",
+        "packages/core/src/cron/service.ts",
+        "packages/core/src/cron/service.test.ts",
+        "packages/core/src/watch/service.test.ts",
+        "packages/core/src/triggers/schema.ts",
+        "packages/core/src/triggers/schema.test.ts",
+        "packages/core/src/triggers/compile.ts",
+        "packages/core/src/triggers/compile.test.ts",
+        "packages/core/src/triggers/engine.test.ts",
+        "packages/core/src/store/triggers.ts",
+        "packages/core/src/store/triggers.test.ts",
+        "packages/core/src/jobs/outbox.test.ts",
+        "packages/server/src/app/cron-jobs.ts",
+        "packages/server/src/http/routes-automation.ts",
+        "packages/server/src/app/jobs.test.ts",
+        "packages/server/src/app/watch-defs.ts",
+        "packages/core/src/triggers/gate.test.ts",
+        "packages/server/src/app/trigger-run.ts",
+        "packages/server/src/app/trigger-run.test.ts",
+        "packages/server/src/app/webhook-process.ts",
+        "packages/server/src/app/then-run.ts"
+      ],
+      "linter": { "rules": { "suspicious": { "noThenProperty": "off" } } }
+    }
   ]
 }

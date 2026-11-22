@@ -1,0 +1,16 @@
+{
+  "basenames": ["index.ts"],
+  "files": [
+    "packages/core/src/exec/executor-deps.ts",
+    "packages/core/src/repo-port.ts",
+    "packages/core/src/store/migrations/types.ts",
+    "packages/core/src/store/schema.ts",
+    "packages/core/src/telemetry/types.ts",
+    "packages/sdk/src/client.ts",
+    "packages/sdk/src/plugin.ts",
+    "packages/sdk/src/port-types.ts",
+    "packages/sdk/src/ports.ts",
+    "packages/sdk/src/protocol.ts",
+    "packages/sdk/src/provider-auth.ts"
+  ]
+}

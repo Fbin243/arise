@@ -1,15 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { type AriseClient, formatWatch, formatWatcherDef } from "@arise/cli";
+import { type AriseApi, formatWatch, formatWatcherDef } from "@arise/cli";
 
 type Responder = (run: () => Promise<string>) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
 
-export async function listWatchers(client: AriseClient): Promise<string> {
+export async function listWatchers(client: AriseApi): Promise<string> {
   const { items } = await client.watcherDefs();
   return items.length === 0 ? "no watchers" : items.map(formatWatcherDef).join("\n");
 }
 
-export async function listWatches(client: AriseClient, all: boolean): Promise<string> {
+export async function listWatches(client: AriseApi, all: boolean): Promise<string> {
   const { items } = await client.watches(all ? undefined : "active");
   return items.length === 0 ? "no watches" : items.map((w) => formatWatch(w)).join("\n");
 }
@@ -23,7 +23,7 @@ export interface AddWatchArgs {
   session?: string | undefined;
 }
 
-export async function addWatch(client: AriseClient, a: AddWatchArgs): Promise<string> {
+export async function addWatch(client: AriseApi, a: AddWatchArgs): Promise<string> {
   const r = await client.addWatch({
     watcher: a.watcher,
     params: a.params ?? {},
@@ -36,12 +36,12 @@ export async function addWatch(client: AriseClient, a: AddWatchArgs): Promise<st
   return `${r.created ? "started" : "already running"} ${formatWatch(r.watch)}`;
 }
 
-export async function removeWatch(client: AriseClient, id: string): Promise<string> {
+export async function removeWatch(client: AriseApi, id: string): Promise<string> {
   await client.removeWatch(id);
   return `removed ${id}`;
 }
 
-export function registerWatchTools(server: McpServer, client: AriseClient, respond: Responder): void {
+export function registerWatchTools(server: McpServer, client: AriseApi, respond: Responder): void {
   server.registerTool(
     "arise_watchers",
     {

@@ -19,6 +19,7 @@ const defs = [
   { id: "go.tools", label: "Go to Tools", group: "Navigate", binding: "g t", tab: "tools" },
   { id: "go.mcps", label: "Go to MCP", group: "Navigate", binding: "g m", tab: "mcps" },
   { id: "go.integrations", label: "Go to Integrations", group: "Navigate", binding: "g i", tab: "integrations" },
+  { id: "go.packs", label: "Go to Packs", group: "Navigate", binding: "g u", tab: "packs" },
   { id: "go.cron", label: "Go to Cron", group: "Navigate", binding: "g j", tab: "cron" },
   { id: "go.webhooks", label: "Go to Webhooks", group: "Navigate", binding: "g w", tab: "webhooks" },
   { id: "go.notifiers", label: "Go to Notifiers", group: "Navigate", binding: "g n", tab: "notifiers" },
@@ -204,13 +205,9 @@ function resolve(buffer: string[], bindings: Bindings, now: number): MatchResult
   return prefix ? { state: { buffer, at: now }, action: null, pending: true } : null;
 }
 
-export function advance(
-  state: MatchState,
-  chord: string,
-  bindings: Bindings,
-  now: number,
-  timeout: number = SEQUENCE_TIMEOUT_MS,
-): MatchResult {
+export function advance(state: MatchState, chord: string, bindings: Bindings, timing: { now: number; timeout?: number }): MatchResult {
+  const { now } = timing;
+  const timeout = timing.timeout ?? SEQUENCE_TIMEOUT_MS;
   const base = now - state.at > timeout ? [] : state.buffer;
   const direct = resolve([...base, chord], bindings, now);
   if (direct) return direct;

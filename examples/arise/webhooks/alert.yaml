@@ -1,11 +1,9 @@
-id: alert
+# yaml-language-server: $schema=../../../schemas/webhooks.schema.json
 description: Forward a signed alert to the team without involving an agent.
-secret: "${ALERT_HOOK_SECRET}"
-signature: generic
-signatureHeader: x-signature
-signaturePrefix: "sha256="
-filter:
+verify:
+  hmac-sha256: { secret: ALERT_HOOK_SECRET, header: x-signature, prefix: "sha256=" }
+match:
   payload.severity: critical
-prompt: "Critical alert {name}: {summary}"
+prompt: "Critical alert {{ name }}: {{ summary }}"
 deliverOnly: true
 deliver: [telegram, teams]

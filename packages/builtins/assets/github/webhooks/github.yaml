@@ -1,8 +1,7 @@
-id: github
 description: GitHub webhook deliveries become github.* events.
-secret: ARISE_WEBHOOK_SECRET
 verify:
   provider: github.hooks
+  secret: ARISE_WEBHOOK_SECRET
 parser: github.hooks
 deliveryHeader: x-github-delivery
-actions: []
+then: []

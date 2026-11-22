@@ -1,55 +1,85 @@
-import type { IntegrationHandle, Host } from "@arise/sdk";
+import { type ApiClient, type Fetcher, createApiClient, subscribeEvents, unwrap } from "@arise/client";
+import { type AriseClient, defineChannel, ignoreFailure } from "@arise/sdk";
+import type { ServiceHandle } from "../service.js";
+import { createChatBackend, createHttpAccounts, timelineText } from "./backend.js";
 import { formatLiveLine } from "./live.js";
 import { createTelegramNotifier } from "./telegram.js";
 
 const DEBOUNCE_MS = 2500;
+const LIVE_LINES = 200;
 
-function required(host: Host, name: string): string {
-  const value = host.env(name);
+export type TelegramClient = AriseClient<never>;
+
+export interface TelegramOptions {
+  fetcher?: Fetcher;
+}
+
+function required(client: TelegramClient, name: string): string {
+  const value = client.secrets.get(name);
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
   return value;
 }
 
-export function setupTelegram(host: Host): Promise<IntegrationHandle> {
+async function snapshot(api: ApiClient, id: string) {
+  const param = { id };
+  const view = await unwrap(api.api.quests[":id"].$get({ param }));
+  const lines = await unwrap(api.api.quests[":id"].activity.$get({ param, query: { limit: LIVE_LINES } }));
+  return { view, lines };
+}
+
+export function setupTelegram(client: TelegramClient, options: TelegramOptions = {}): Promise<ServiceHandle> {
+  const api = createApiClient(client.apiUrl, options.fetcher);
+  const warn = (message: string): void => client.log.warn(message);
   const telegram = createTelegramNotifier({
-    token: required(host, "ARISE_TELEGRAM_TOKEN"),
-    chatId: Number(required(host, "ARISE_TELEGRAM_CHAT_ID")),
-    locale: host.locale,
-    control: host,
-    accounts: host.accounts,
+    token: required(client, "ARISE_TELEGRAM_TOKEN"),
+    chatId: Number(required(client, "ARISE_TELEGRAM_CHAT_ID")),
+    locale: client.locale,
+    control: createChatBackend(api),
+    accounts: createHttpAccounts(api),
+    warn,
   });
   const timers = new Map<string, NodeJS.Timeout>();
-  const flush = (id: string): void => {
+  const flush = async (id: string): Promise<void> => {
     timers.delete(id);
-    const lines = host.activity(id, 200);
+    const { view, lines } = await snapshot(api, id);
+    const working = view.activity === "active";
+    telegram.typing(id, working);
     const agent = lines[lines.length - 1]?.agent ?? "";
-    void telegram.progress(id, host.timeline(id), lines.map(formatLiveLine), { working: host.working(id), agent }).catch(() => undefined);
+    await telegram.progress(id, timelineText(view), lines.map(formatLiveLine), { working, agent });
   };
   const schedule = (id: string): void => {
-    if (!timers.has(id))
-      timers.set(
-        id,
-        setTimeout(() => flush(id), DEBOUNCE_MS),
-      );
+    if (timers.has(id)) return;
+    timers.set(
+      id,
+      setTimeout(() => {
+        void ignoreFailure(flush(id), warn);
+      }, DEBOUNCE_MS),
+    );
   };
-  const offChange = host.onQuestChange((ids) => {
-    for (const id of ids) {
-      telegram.typing(id, host.working(id));
-      schedule(id);
-    }
+  const unsubscribe = subscribeEvents(client.apiUrl, {
+    change: (changes) => {
+      for (const id of new Set(changes.flatMap((c) => (c.questId === null ? [] : [c.questId])))) schedule(id);
+    },
+    activity: (line) => {
+      telegram.typing(line.questId, true);
+      schedule(line.questId);
+    },
+    error: warn,
   });
-  const offActivity = host.onActivity((line) => {
-    telegram.typing(line.questId, host.working(line.questId));
-    schedule(line.questId);
-  });
-  for (const id of host.workingQuests()) telegram.typing(id, true);
-  const unsubscribe = (): void => {
-    offChange();
-    offActivity();
-  };
+  void ignoreFailure(
+    unwrap(api.api.quests.$get()).then((quests) => {
+      for (const q of quests) if (q.activity === "active") telegram.typing(q.id, true);
+    }),
+    warn,
+  );
   telegram.start();
   return Promise.resolve({
-    notifier: telegram,
+    channels: [
+      defineChannel({
+        id: "telegram",
+        send: (message) => telegram.notify(message),
+      }),
+    ],
     async stop() {
       unsubscribe();
       for (const t of timers.values()) clearTimeout(t);

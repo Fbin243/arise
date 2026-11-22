@@ -1,0 +1,8 @@
+id: planner
+name: Bellion
+role: planner
+model: anthropic/claude-opus-5-5
+permissions:
+  workspace: read
+description: Turns a quest into a plan, asks questions when the request is unclear.
+aliases: [bellion]

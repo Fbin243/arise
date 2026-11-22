@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { AriseClient, formatDoctor, formatStep } from "./client.js";
+import { AriseApi } from "./api.js";
+import { formatDoctor, formatStep } from "./format.js";
 import { parseFactFlags } from "./recovery-commands.js";
 
 function recorder() {
   const calls: { url: string; method: string; body: unknown }[] = [];
-  const client = new AriseClient({
+  const client = new AriseApi({
     baseUrl: "http://x",
     fetchImpl: (async (url: string, init: RequestInit) => {
       calls.push({ url, method: init.method ?? "GET", body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
@@ -66,8 +67,6 @@ describe("recovery formatting", () => {
     expect(lines[0]).toContain("ok");
     expect(lines[1]).toContain("warn");
     expect(lines.at(-1)).toBe("overall: warn");
-    expect(formatStep({ id: "build", kind: "agent", status: "running", attempts: 2, detail: null, retries: 1, resumes: 0 })).toContain(
-      "retries 1",
-    );
+    expect(formatStep({ id: "build", status: "running", attempts: 2, detail: null, retries: 1, resumes: 0 })).toContain("retries 1");
   });
 });

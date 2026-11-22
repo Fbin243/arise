@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../schemas/watchers.schema.json
+description: Report pods in a namespace that are crash looping, failing or not ready.
+run: scripts/k8s-pods.py
+params:
+  type: object
+  required: [namespace]
+  properties:
+    namespace: { type: string, description: Kubernetes namespace to inspect }
+    workload: { type: string, description: Only pods whose name starts with this prefix }
+every: 1m
+expires: 2h
+deliver: [local]

@@ -1,6 +1,6 @@
 import { defineCommand } from "citty";
 import { createInterface } from "node:readline/promises";
-import type { AriseClient } from "./client.js";
+import type { AriseApi } from "./api.js";
 
 async function ask(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -11,7 +11,7 @@ async function ask(question: string): Promise<string> {
   }
 }
 
-async function waitOauth(client: AriseClient, provider: string, attempt: string): Promise<string> {
+async function waitOauth(client: AriseApi, provider: string, attempt: string): Promise<string> {
   for (let i = 0; i < 100; i++) {
     await new Promise((r) => setTimeout(r, 3000));
     const s = await client.oauthStatus(provider, attempt);
@@ -20,7 +20,7 @@ async function waitOauth(client: AriseClient, provider: string, attempt: string)
   return "expired";
 }
 
-async function loginOauth(client: AriseClient, provider: string, methodId: string): Promise<void> {
+async function loginOauth(client: AriseApi, provider: string, methodId: string): Promise<void> {
   const attempt = await client.startOauth(provider, methodId);
   console.log(`Open: ${attempt.url}\n${attempt.instructions}`);
   if (attempt.needsCode) {
@@ -31,7 +31,7 @@ async function loginOauth(client: AriseClient, provider: string, methodId: strin
   console.log(await waitOauth(client, provider, attempt.attemptId));
 }
 
-export function modelCommand(client: AriseClient) {
+export function modelCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "model", description: "List the models you can use" },
     async run() {
@@ -41,7 +41,7 @@ export function modelCommand(client: AriseClient) {
   });
 }
 
-export function loginCommand(client: AriseClient) {
+export function loginCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "login", description: "List providers or log in to one" },
     args: {

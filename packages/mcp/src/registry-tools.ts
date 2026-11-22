@@ -1,14 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { type ApiClient, unwrap } from "@arise/client";
 import { z } from "zod";
-
-export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
 
-export interface RegistryClientOptions {
-  baseUrl?: string;
-  fetchImpl?: FetchLike;
-}
+type Kind = (typeof REGISTRY_KINDS)[number];
+type Listed = Exclude<Kind, "cron" | "webhooks">;
 
 interface EntryView {
   id: string;
@@ -17,67 +14,45 @@ interface EntryView {
   problems: string[];
 }
 
-export class RegistryClient {
-  private readonly base: string;
-  private readonly f: FetchLike;
-
-  constructor(o: RegistryClientOptions = {}) {
-    this.base = o.baseUrl ?? `http://127.0.0.1:${process.env.ARISE_PORT ?? 7777}`;
-    this.f = o.fetchImpl ?? fetch;
-  }
-
-  async call(method: string, path: string, body?: unknown): Promise<unknown> {
-    const res = await this.f(`${this.base}/api${path}`, {
-      method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await res.text();
-    const data: unknown = text === "" ? {} : JSON.parse(text);
-    if (res.status < 200 || res.status > 299) {
-      const err = data as { error?: string; problems?: string[] };
-      const extra = err.problems?.length ? `\n${err.problems.map((p) => `- ${p}`).join("\n")}` : "";
-      throw new Error(`${err.error ?? `HTTP ${res.status}`}${extra}`);
-    }
-    return data;
-  }
+async function listItems(api: ApiClient, kind: Kind, repo: string | undefined): Promise<EntryView[]> {
+  const query = repo === undefined ? {} : { repo };
+  if (kind === "cron") return (await unwrap(api.api.cron.$get())).items;
+  if (kind === "webhooks") return (await unwrap(api.api.webhooks.$get())).items;
+  return (await unwrap(api.api[kind].$get({ query }))).items;
 }
 
-function query(scope: string | undefined, repo: string | undefined): string {
-  const params = new URLSearchParams();
-  if (scope !== undefined) params.set("scope", scope);
-  if (repo !== undefined) params.set("repo", repo);
-  const s = params.toString();
-  return s === "" ? "" : `?${s}`;
-}
-
-export async function listRegistry(c: RegistryClient, kind: string, repo?: string): Promise<string> {
-  const data = (await c.call("GET", `/${kind}${query(undefined, repo)}`)) as { items: EntryView[] };
-  if (data.items.length === 0) return `no ${kind}`;
-  return data.items
+export async function listRegistry(api: ApiClient, kind: Kind, repo?: string): Promise<string> {
+  const items = await listItems(api, kind, repo);
+  if (items.length === 0) return `no ${kind}`;
+  return items
     .map((e) => `${e.id} [${e.source}]${e.enabled ? "" : " disabled"}${e.problems.length > 0 ? ` (${e.problems.length} problems)` : ""}`)
     .join("\n");
 }
 
-export async function getRegistry(c: RegistryClient, kind: string, id: string, repo?: string): Promise<string> {
-  return JSON.stringify(await c.call("GET", `/${kind}/${encodeURIComponent(id)}${query(undefined, repo)}`), null, 2);
+export async function getRegistry(api: ApiClient, kind: Kind, id: string, repo?: string): Promise<string> {
+  const query = repo === undefined ? {} : { repo };
+  return JSON.stringify(await unwrap(api.api[kind][":id"].$get({ param: { id }, query })), null, 2);
 }
 
 export async function saveRegistry(
-  c: RegistryClient,
-  a: { kind: string; id: string; raw: string; system?: string; scope?: string; repo?: string },
+  api: ApiClient,
+  a: { kind: Kind; id: string; raw: string; system?: string | undefined; scope?: string | undefined; repo?: string | undefined },
 ): Promise<string> {
-  const body = a.system === undefined ? { raw: a.raw } : { raw: a.raw, system: a.system };
-  const r = (await c.call("PUT", `/${a.kind}/${encodeURIComponent(a.id)}${query(a.scope ?? "user", a.repo)}`, body)) as { paths: string[] };
-  return `saved ${a.kind}/${a.id} to ${r.paths.join(", ")}`;
+  const json = a.system === undefined ? { raw: a.raw } : { raw: a.raw, system: a.system };
+  const query = { scope: a.scope ?? "user", ...(a.repo === undefined ? {} : { repo: a.repo }) };
+  const saved = await unwrap(api.api[a.kind][":id"].$put({ param: { id: a.id }, query, json }));
+  return `saved ${a.kind}/${a.id} to ${saved.paths.join(", ")}`;
 }
 
-export async function testRegistry(c: RegistryClient, kind: string, id: string, repo?: string): Promise<string> {
-  return JSON.stringify(await c.call("POST", `/${kind}/${encodeURIComponent(id)}/test${query(undefined, repo)}`, {}), null, 2);
+export async function testRegistry(api: ApiClient, kind: Kind, id: string, repo?: string): Promise<string> {
+  if (kind === "webhooks") return JSON.stringify(await unwrap(api.api.webhooks[":id"].test.$post({ param: { id }, json: {} })), null, 2);
+  const query = repo === undefined ? {} : { repo };
+  const route: Listed | "cron" = kind;
+  return JSON.stringify(await unwrap(api.api[route][":id"].test.$post({ param: { id }, query, json: {} })), null, 2);
 }
 
-export async function runPipeline(c: RegistryClient, id: string, repo: string, prompt: string): Promise<string> {
-  const r = (await c.call("POST", `/pipelines/${encodeURIComponent(id)}/run`, { repo, prompt })) as { id: string };
+export async function runPipeline(api: ApiClient, id: string, repo: string, prompt: string): Promise<string> {
+  const r = await unwrap(api.api.pipelines[":id"].run.$post({ param: { id }, json: { repo, prompt } }));
   return `quest ${r.id.slice(0, 8)} started with pipeline ${id}`;
 }
 
@@ -90,7 +65,7 @@ const kindShape = z
   );
 const repoShape = z.string().optional().describe("repo id, name or path; selects project overrides");
 
-export function registerRegistryTools(server: McpServer, c: RegistryClient, respond: Respond): void {
+export function registerRegistryTools(server: McpServer, c: ApiClient, respond: Respond): void {
   server.registerTool(
     "arise_registry_list",
     {

@@ -2,13 +2,17 @@
 
 You extend arise with YAML and scripts. You never write code that arise loads. A script is any executable (bash, python, a Go binary, `kubectl`...) that reads one JSON object on stdin and prints a result on stdout. The same protocol serves four surfaces:
 
-| Surface           | Where                                               | Runs when                                           |
-| ----------------- | --------------------------------------------------- | --------------------------------------------------- |
-| Step              | `kind: script` in `pipelines/<id>.yaml`             | a quest reaches the step (and again while it waits) |
-| Cron job          | `action: { kind: script }` in `cron/<id>.yaml`      | on schedule, "Run now", or a webhook `cron` action  |
-| Webhook transform | `transform:` in `webhooks/<id>.yaml`                | a delivery passes verification and filters          |
-| Notifier          | `notifiers/<id>.yaml`                               | arise notifies about a quest or a delivery          |
-| Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances` | on an interval, always on or started on demand      |
+| Surface           | Where                                                                | Runs when                                           |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| Step              | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
+| Cron job          | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
+| Webhook transform | `transform:` in `webhooks/<id>.yaml`                                 | a delivery passes verification and filters          |
+| Channel           | `channels/<id>.yaml` (`notifiers/` still loads)                      | arise notifies about a quest or a delivery          |
+| Guardrail         | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
+| File action       | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
+| Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
+
+An ACP runtime is declared in `runtimes/<id>.yaml` (`command`, `args`, `env`, `capabilities`). Arise talks to it over stdio; it does not load TypeScript. The process inherits the daemon environment plus the variables named in `env`. Agents pick a runtime with `runtime: opencode` (default), `runtime: llm`, or the id of a file in `runtimes/`.
 
 GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
 
@@ -80,7 +84,7 @@ steps:
       JENKINS_TOKEN: "${JENKINS_TOKEN}"
     timeoutSec: 60
     every: 30s # how often to re-run while it returns "wait" (default 60s)
-    on: { fail: { goto: deploy, maxLoops: 2 }, changes: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
+    on: { fail: { goto: deploy, maxLoops: 2 }, revise: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
 ```
 
 stdin:
@@ -98,7 +102,7 @@ stdin:
 }
 ```
 
-`input` is `null` unless a loop rule (`on.fail` or `on.changes` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
+`input` is `null` unless a loop rule (`on.fail` or `on.revise` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
 
 stdout (JSON object, every field optional):
 
@@ -112,9 +116,9 @@ stdout (JSON object, every field optional):
 }
 ```
 
-- `outcome`: `success` (default), `fail`, `changes`, `wait` or `retry`. `fail` and `changes` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
+- `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry` (`changes` is accepted as an alias of `revise`). `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
-- `repo`: absolute path of a git repository. The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
+- `repo`: absolute path of a git repository (works for a quest with or without a repo). The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
 - `notify`: sent as an info notification to Telegram, the log and every notifier.
 
@@ -124,11 +128,11 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 **Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries the quest needs a human (the step is marked `fail`, `on.fail` is not used for infrastructure trouble). For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
 
-`kind: shell` is unchanged (`with.run`, a command line run in the worktree).
+`kind: shell` is unchanged (`with.run`, a command line run in the quest working directory: the worktree, or the scratch directory of a quest without a repo).
 
-**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in the fact `loops.<step>.<fail|changes>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
+**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
 
-**Loop-only steps.** A step with `with: { onlyOnLoop: true }` (any kind) is skipped as `success` ("skipped: nothing to redo") unless a loop rule sent the quest to it, or a step it needs that is also loop-only actually ran. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate that need it.
+**Loop-only steps.** A step with `when: "input.given == true"` is skipped (state `skipped`, detail "skipped: when is false") unless a loop rule sent the quest to it with an input. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate whose `when` is `steps.fix.state == 'succeeded'`. The v1 `with: { onlyOnLoop: true }` is rewritten to this form by the normalizer and `arise migrate-config`; v2 rejects it. See `docs/config.md` ("Flow control") for `when`, `map`, `pipeline.call` and `on.cancel`.
 
 ## Pipeline limits and approval gates
 
@@ -141,14 +145,14 @@ limits: { maxFixLoops: 30, maxMinutes: 20160, maxCostPerQuestUsd: 40 }
 
 `maxFixLoops`, `maxMinutes` (wall clock since the quest started, waiting included) and `maxCostPerQuestUsd` override the config values for quests of that pipeline; `maxCostPerDayUsd` stays global.
 
-An `approval` step normally waits for approve or reject. Give it `on.changes` and feedback becomes a third answer: text sent with `arise steer`, `POST /api/quests/:id/feedback` or the dashboard steer box while the gate waits is treated as "changes requested" and the quest loops back like any `changes` outcome.
+An `approval` step normally waits for approve or reject. Give it `on.revise` (v1: `on.changes`) and feedback becomes a third answer: a `message` signal (`arise steer`, `POST /api/quests/:id/feedback` or `/signal`, or the dashboard steer box) while the gate waits is treated as "changes requested" and the quest loops back like any `revise` outcome.
 
 ```yaml
 - id: confirm
   kind: approval
   needs: [draft]
   with: { text: "Publish {{title}}?" }
-  on: { changes: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
+  on: { revise: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
 ```
 
 ## Cron job: `action: { kind: script }`
@@ -184,7 +188,7 @@ stdin:
 stdout: `{ "events": [...], "state": {...}, "notify": "text" }`, all optional.
 
 - `state` replaces the stored state (`null` clears it). It lives in the daemon database (`cron_state`).
-- `events` go to the event bus exactly like built-in events: they wake quests waiting on them and can be matched by `wait.until` and by webhooks/pipelines that react to them. Use `custom.*` names.
+- `events` go to the event bus exactly like built-in events and are matched by the shared Trigger engine, including attempt-bound `wait.with.triggers`. Use `custom.*` names.
 - `notify` is delivered to the `deliver` targets.
 - Plain text output is delivered verbatim. Empty or `[SILENT]` delivers nothing and records a `silent` run. This is the no-agent mode: no LLM runs.
 
@@ -263,18 +267,18 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 - `start` starts quests, see "Starting quests from a script" below.
 
 - `state` replaces the stored state of this instance (omit it to keep it, `null` clears it). Keep what you already reported there so the watcher stays quiet when nothing changed.
-- `events` go to the event bus (`custom.*`), so `wait.until` steps can react to them.
+- `events` go to the event bus (`custom.*`), so scoped Triggers in a wait can resolve the matching attempt with `wait.resolve`.
 - `notify` (or plain text output) is delivered, see below. Empty output or `[SILENT]` records a `silent` run.
 - `done: true` stops the instance after this run (a deploy finished, pods healthy).
 - A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set an on-demand instance to `failed` (background instances keep retrying and only show `last_error`); a later success resets the count.
 
-**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which a pipeline `react` rule hands to the quest's agent (the built-in `code-quest` already does). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime, so a plain OpenCode agent hears about its deploy or MR; bound instances do not also write the local file unless `--deliver local` is given.
+**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which an attempt-bound Trigger can route through `wait.resolve fail` to an explicit repair step (the built-in `code-quest` does this). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime; bound instances do not also write the local file unless `--deliver local` is given.
 
 **Lifecycle.** On-demand instances expire after the TTL (`expired`), stop when their quest completes or is stopped (`stopped`, `quest ended`) and are deleted by `arise watch rm`. Background instances are reconciled from the YAML at startup and after every registry change (idempotent, keyed by watcher and parameters; entries removed from the YAML are dropped); `rm` only pauses them (`stopped`) and they come back as `active` after you restart them from the dashboard. Starting the same watcher with the same parameters and binding again refreshes the existing instance instead of creating a duplicate. Finished on-demand instances are purged after a week.
 
 **Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
 
-`watchers:` on a pipeline step is still rejected (the message points here). A quest that must react to a watch starts one bound to itself and uses `react` on `quest.steer`, or a `wait.until` on the events the script emits.
+`watchers:` on a pipeline step is still rejected (the message points here). Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. V2 does not accept `until`, `failOn` or `react` on wait; legacy selectors migrate and unsupported reactions report an actionable error.
 
 CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 
@@ -336,7 +340,7 @@ Order of processing:
 3. **Events** (`events`): the delivery is kept when the event header (`X-GitHub-Event`, `X-GitLab-Event`, or `eventHeader`, default `x-event-type`) or the payload's `object_kind`, `event_name` or `event_type` matches, ignoring case.
 4. **Idempotency**: the delivery id header (`deliveryHeader`; defaults `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`) is remembered; repeats answer `200 duplicate`.
 5. **Filter** (`filter`): dot-path equality on the payload (`payload.`, `headers.` and `repo` prefixes are optional for payload paths).
-6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows).
+6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows). For a route with `then:` the grouping is done by the Trigger engine (`dedupeKey` = `coalesce.key`, `debounce` = `windowSec`, `maxWait` = `maxWaitSec`): the later deliveries replace the payload of one durable job and push its due time, so the burst survives a restart; a delivery arriving while that job runs opens the next group.
 7. **Transform** (below).
 8. **`deliverOnly`**: render `prompt` and send it to `deliver`; no actions, no agent, no LLM.
 9. **Actions**, in order, each with its own `filter`:
@@ -381,7 +385,7 @@ run: teams-notify.py
 args: []
 env: { TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}" }
 timeoutSec: 20
-events: [needs_human, failed, cleared, info] # empty or missing: all kinds
+events: [needs_human, failed, quest.completed, info] # empty or missing: all kinds; the old name cleared still matches
 enabled: true
 ```
 
@@ -397,12 +401,12 @@ Every enabled notifier whose `events` filter matches receives each notification,
     "title": null,
     "actions": ["retry", "stop"],
     "questId": "…",
-    "quest": { "title": "…", "branch": "arise/ab12cd34", "repo": "my-repo" }
+    "quest": { "title": "…", "branch": "arise/ab12cd34", "ref": "arise/ab12cd34", "repo": "my-repo" }
   }
 }
 ```
 
-Event kinds: `needs_human`, `cleared`, `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
+Event kinds: `needs_human`, `quest.completed` (`cleared` is accepted as an alias in filters), `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
 
 ## Examples
 
@@ -492,9 +496,23 @@ It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cro
 
 ## Migrating from extensions
 
-User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` section of `config.yaml` is still read as `integrations.<id>`. Replace
+User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` and `integrations.<id>` sections of `config.yaml` are still read as `modules.<id>`. Replace
 
 - a custom step with a `kind: script` step,
-- a probe used by a cron job with a `kind: script` cron job (`action: probe` is removed) and a probe used by `wait.poll` with a script step that returns `wait`,
+- a probe used by a cron job with a watcher (`watchers/<id>.yaml` or `defineWatcher`) and a wait step that uses `until: { event }` plus optional `watch: { uses, with }`,
 - a webhook provider with `signature:` plus a `transform` script,
 - a notifier with a `notifiers/<id>.yaml`.
+
+## Durable jobs and Trigger failures
+
+Cron, watch, trigger, event-match and retry work is stored as rows in `jobs` and claimed with a lease. Every claim gets its own random token, so two workers (or a restarted daemon) never share an owner, and a stale worker cannot complete, retry or fail a job that was reclaimed. A long handler renews its lease. A job that fails more than eight times, has a kind nobody handles, or was interrupted that often stays in `jobs` with `failed = 1` and `last_error`, and the bus gets `arise.job.failed { job, kind, dedupeKey, attempts, error }`. A recurring cron or watch job that enqueues its own next run while it executes keeps that successor.
+
+A cron run is one durable event: `cron.<id>` is stored with the `cron_runs` row in one transaction (payload `job`, `key`, `trigger`, `runId`, `date`, `time`). The shared outbox routes it to the hidden `cron:<id>` trigger, to every `triggers/*.yaml` that listens to `cron.<id>` and to wait subscriptions; the `trigger.run` job of the hidden trigger runs the action with the cron variables and settles the `cron_runs` row (`success`, `fail`, `skipped`). A daemon killed before the event is dispatched replays it on start.
+
+`triggers/<id>.yaml` files are compiled with the ones implied by webhooks, cron jobs and watchers. `filter:` is a script that receives `{ event, trigger, payload }` and answers `[SILENT]` or `{ "ignore": true }` to drop the event, a JSON object (or `{ "payload": {...} }`) to replace its payload, and exits non-zero to fail the run (the job is retried with backoff). It runs for every event source, including `hook.<id>`.
+
+A webhook with `then:` (and not `deliverOnly`) is stored first and processed by jobs: the delivery becomes `hook.<id>` (payload `payload`, `headers`, `raw`, `repo`, `delivery`) and answers `202` at once. The `webhook:<id>` stage trigger carries `coalesce` (`dedupeKey`, `debounce`, `maxWait`) and `rateLimitPerMin`; it runs the `transform` once, then the parser, emits the transform's `events`, delivers its `notify`, and stores `hook.<id>.ready` with the transformed payload. Each `then:` is its own trigger on `hook.<id>.ready` with its `filter` (dot paths on the payload, `headers.` and `repo`). A transform that exits non-zero fails the stage: the delivery is recorded as `error`, the job is retried with backoff, and nothing is silently ignored; `[SILENT]` or `ignore: true` records `ignored`. Webhooks without `then:` (parser or transform only) and `deliverOnly` routes keep the inline path: they have no action to chain, their events are stored one by one, and `coalesce` for them is the in-memory window described above.
+
+## Pack scripts
+
+Pack scripts use the same out-of-process protocol as local scripts. They resolve relative to the defining pack and receive `ARISE_PACK_ID`, `ARISE_PACK_VERSION`, `ARISE_PACK_DIR` and JSON `ARISE_PACK_CONFIG`. They run with the user's permissions, without a sandbox. Secret values belong in the daemon's secret/environment facilities, never in the manifest or pack tree. See [Packs](packs.md).

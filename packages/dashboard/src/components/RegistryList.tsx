@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { EntryView } from "../apiTypes";
+import type { EntryView } from "../api";
 import { field, primaryButton } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";

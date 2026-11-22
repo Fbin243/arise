@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { AriseClient, formatQuestLine, formatWorktree } from "./client.js";
+import { AriseApi } from "./api.js";
+import { formatQuestLine, formatWorktree } from "./format.js";
 
 describe("client", () => {
   it("posts quests as json", async () => {
     let seen: { url: string; body: string } | undefined;
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
@@ -12,12 +13,43 @@ describe("client", () => {
       }) as never,
     });
     expect(await c.start("r", "do it")).toEqual({ id: "abc" });
-    expect(seen).toEqual({ url: "http://x/api/quests", body: JSON.stringify({ repo: "r", prompt: "do it" }) });
+    expect(String(seen?.url)).toBe("http://x/api/quests");
+    expect(JSON.parse(seen?.body ?? "{}")).toEqual({ repo: "r", prompt: "do it" });
+  });
+
+  it("posts quests without a repo and with labels", async () => {
+    let body = "";
+    const c = new AriseApi({
+      baseUrl: "http://x",
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        body = init.body as string;
+        return new Response(JSON.stringify({ id: "abc" }), { status: 200 });
+      }) as never,
+    });
+    await c.start(undefined, "do it", { labels: { team: "support" } });
+    expect(JSON.parse(body)).toEqual({ prompt: "do it", labels: { team: "support" } });
+  });
+
+  it("marks quests that have no repository in the status line", () => {
+    const quest = {
+      id: "abcdef123456",
+      title: "t",
+      branch: null,
+      stage: "build",
+      status: "working",
+      lane: "working" as const,
+      costUsd: 0,
+      needsHumanReason: null,
+      facts: {},
+    };
+    expect(formatQuestLine({ ...quest, repoId: null })).toContain("[no repo]");
+    expect(formatQuestLine({ ...quest, repoId: "r1" })).not.toContain("[no repo]");
+    expect(formatQuestLine(quest)).not.toContain("[no repo]");
   });
 
   it("posts script tests with every arg and env entry", async () => {
     let body = "";
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (_url: string, init: RequestInit) => {
         body = init.body as string;
@@ -29,7 +61,7 @@ describe("client", () => {
   });
 
   it("surfaces api errors", async () => {
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: async () => new Response(JSON.stringify({ error: "nope" }), { status: 400 }),
     });
@@ -40,8 +72,6 @@ describe("client", () => {
     const line = formatQuestLine({
       id: "12345678-aaaa",
       title: "t",
-      branch: null,
-      stage: "x",
       status: "needs_input",
       facts: { "pr.number": 3 },
       lane: "needs_you",
@@ -55,7 +85,7 @@ describe("client", () => {
 
   it("lists worktrees", async () => {
     let url = "";
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (u: string) => {
         url = u;
@@ -75,7 +105,7 @@ describe("client", () => {
 
   it("switches worktrees and sends the confirm flag", async () => {
     let seen: { url: string; body: string } | undefined;
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
@@ -87,7 +117,7 @@ describe("client", () => {
   });
 
   it("treats a 409 as a value, not an error", async () => {
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: async () => new Response(JSON.stringify({ needsConfirm: true, reasons: ["dirty"] }), { status: 409 }),
     });
@@ -95,10 +125,27 @@ describe("client", () => {
   });
 
   it("throws the refusal message on 422", async () => {
-    const c = new AriseClient({
+    const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: async () => new Response(JSON.stringify({ error: "target is the base branch main" }), { status: 422 }),
     });
     await expect(c.switchWorktree("q1", "a", true)).rejects.toThrow("base branch");
+  });
+
+  it("posts config validate, init and migrate-config", async () => {
+    let seen: { url: string; body: string } | undefined;
+    const c = new AriseApi({
+      baseUrl: "http://x",
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        seen = { url, body: init.body as string };
+        return new Response(JSON.stringify({ ok: true, files: 1, problems: [], deprecations: [] }), { status: 200 });
+      }) as never,
+    });
+    expect(await c.validateConfig({ path: "/tmp/a.yaml" })).toMatchObject({ ok: true, files: 1 });
+    expect(seen).toEqual({ url: "http://x/api/registry/validate", body: JSON.stringify({ path: "/tmp/a.yaml" }) });
+    await c.initConfig({ scope: "user" });
+    expect(seen?.url).toBe("http://x/api/registry/init");
+    await c.migrateConfig({ scope: "user", write: false });
+    expect(seen?.url).toBe("http://x/api/migrate-config");
   });
 });

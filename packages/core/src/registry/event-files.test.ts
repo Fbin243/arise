@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { tree } from "../test-support.js";
+import { eventPayloadProblem, loadEventDecls } from "./event-files.js";
+
+const FOO = [
+  "schema:",
+  "  type: object",
+  "  required: [id]",
+  "  additionalProperties: false",
+  "  properties:",
+  "    id: { type: string }",
+  "",
+].join("\n");
+
+test("loads events/<name>.yaml, later layers win, and invalid files are skipped", () => {
+  const user = tree({
+    "events/foo.bar.yaml": FOO,
+    "events/broken.yaml": "schema: { type: string }\n",
+    "events/other.yaml": `id: mismatch\n${FOO}`,
+  });
+  const project = tree({ "events/foo.bar.yaml": "schema:\n  type: object\n  properties:\n    n: { type: number }\n" });
+  const decls = loadEventDecls([
+    { dir: user, source: "user" },
+    { dir: project, source: "project" },
+  ]);
+  expect([...decls.keys()]).toEqual(["foo.bar"]);
+  const foo = decls.get("foo.bar");
+  if (foo === undefined) throw new Error("foo.bar");
+  expect(eventPayloadProblem(foo, { n: 1 })).toBeNull();
+  expect(eventPayloadProblem(foo, { n: "x" })).toContain("n:");
+  expect(loadEventDecls([{ dir: user, source: "user" }]).get("foo.bar")?.key).toBeUndefined();
+});
+
+test("a declared payload schema reports the failing field", () => {
+  const dir = tree({ "events/foo.bar.yaml": `key: id\n${FOO}` });
+  const decl = loadEventDecls([{ dir, source: "user" }]).get("foo.bar");
+  if (decl === undefined) throw new Error("foo.bar");
+  expect(decl.key).toBe("id");
+  expect(eventPayloadProblem(decl, { id: "a" })).toBeNull();
+  expect(eventPayloadProblem(decl, {})).toContain("id");
+  expect(eventPayloadProblem(decl, { id: "a", extra: 1 })).toContain("extra");
+});

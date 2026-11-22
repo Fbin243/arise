@@ -58,3 +58,36 @@ export function placeMenu(rect: { top: number; bottom: number; left: number; wid
   if (up) return { bottom: viewport - rect.top + GAP, left: rect.left, minWidth: rect.width, maxHeight };
   return { top: rect.bottom + GAP, left: rect.left, minWidth: rect.width, maxHeight };
 }
+
+export type KeyAction = "open" | "open-query" | "type" | "navigate" | "pick" | "escape" | "tab" | "none";
+
+interface KeyLike {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}
+
+const NAVIGATION = ["ArrowDown", "ArrowUp", "Home", "End"];
+
+function printable(e: KeyLike): boolean {
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+
+function closedAction(e: KeyLike, searchable: boolean): KeyAction {
+  if (NAVIGATION.includes(e.key) || e.key === "Enter" || e.key === " ") return "open";
+  if (!printable(e)) return "none";
+  return searchable ? "open-query" : "type";
+}
+
+function openAction(e: KeyLike): KeyAction {
+  if (NAVIGATION.includes(e.key)) return "navigate";
+  if (e.key === "Enter" || e.key === " ") return "pick";
+  if (e.key === "Escape") return "escape";
+  if (e.key === "Tab") return "tab";
+  return printable(e) ? "type" : "none";
+}
+
+export function classifyKey(e: KeyLike, state: { open: boolean; searchable: boolean }): KeyAction {
+  return state.open ? openAction(e) : closedAction(e, state.searchable);
+}

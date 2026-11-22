@@ -1,16 +1,15 @@
 import type { Lifecycle } from "../lifecycle.js";
-import { dependentsOf } from "../engine/graph.js";
-import type { Pipeline } from "../pipeline.js";
-import type { Step } from "../registry/schemas.js";
-import type { Store } from "../store.js";
+import { dependentsOf } from "../exec/graph.js";
+import type { QuestExecutor } from "../quest-executor.js";
+import type { Step } from "../registry/schemas/pipeline.js";
+import type { Store } from "../store/index.js";
 import type { ContinueOpts } from "./continue.js";
-import { PAUSE_KEY, type PauseInfo, parsePause } from "./policy.js";
-import { COUNTER_PREFIXES } from "../engine/settle.js";
+import { type PauseInfo, parsePause } from "./policy.js";
 
 export interface ControlDeps {
   store: Store;
   life: Lifecycle;
-  pipeline: Pipeline;
+  pipeline: QuestExecutor;
   busy: (questId: string) => boolean;
   resume: (questId: string, opts: ContinueOpts) => void;
 }
@@ -19,7 +18,7 @@ export class QuestControls {
   constructor(private readonly d: ControlDeps) {}
 
   private open(questId: string, stepId?: string): Step | undefined {
-    const q = this.d.store.mustQuest(questId);
+    const q = this.d.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
     if (this.d.busy(questId)) throw new Error("quest is running a step; interrupt it first");
     if (stepId === undefined) return undefined;
@@ -30,10 +29,10 @@ export class QuestControls {
 
   private release(questId: string, stepIds: string[]): void {
     const { store, life, pipeline } = this.d;
-    if (store.mustQuest(questId).needs_human) life.resolveHuman(questId);
+    if (store.quests.must(questId).needs_human) life.resolveHuman(questId);
     for (const id of stepIds) {
-      pipeline.engineDeps.polls.drop(questId, id);
-      for (const p of COUNTER_PREFIXES) store.removeFact(questId, `${p}${id}`);
+      life.machine.step(questId, id, { type: "release" });
+      pipeline.engineDeps.watches.drop(questId, id);
     }
   }
 
@@ -48,8 +47,8 @@ export class QuestControls {
     this.open(questId, stepId);
     this.release(questId, [stepId]);
     const note = reason.trim() === "" ? "skipped by hand" : reason.trim();
-    this.d.store.setStep(questId, stepId, "success", `skipped: ${note}`);
-    this.d.store.removeFact(questId, PAUSE_KEY);
+    this.d.life.machine.step(questId, stepId, { type: "skip", reason: note });
+    this.d.life.machine.clearPause(questId);
     this.d.life.event(questId, "skip", `${stepId}: ${note}`);
     this.d.resume(questId, {});
   }
@@ -62,27 +61,31 @@ export class QuestControls {
     this.d.resume(questId, { goto: stepId, ...(text === undefined ? {} : { text }) });
   }
 
+  private applyFact(questId: string, key: string, value: unknown, before: Record<string, unknown>): string | undefined {
+    const { store } = this.d;
+    if (value === null) {
+      if (!(key in before)) return undefined;
+      store.facts.remove(questId, key);
+      return `-${key}`;
+    }
+    if (JSON.stringify(before[key]) === JSON.stringify(value)) return undefined;
+    store.facts.set(questId, key, value);
+    return key in before ? key : `+${key}`;
+  }
+
   editFacts(questId: string, facts: Record<string, unknown>, replace = false): string[] {
     const { store, life } = this.d;
-    store.mustQuest(questId);
-    const before = store.facts(questId);
+    store.quests.must(questId);
+    const before = store.facts.all(questId);
     const changed: string[] = [];
     for (const [key, value] of Object.entries(facts)) {
-      if (value === null) {
-        if (key in before) {
-          store.removeFact(questId, key);
-          changed.push(`-${key}`);
-        }
-        continue;
-      }
-      if (JSON.stringify(before[key]) === JSON.stringify(value)) continue;
-      store.setFact(questId, key, value);
-      changed.push(key in before ? key : `+${key}`);
+      const mark = this.applyFact(questId, key, value, before);
+      if (mark !== undefined) changed.push(mark);
     }
     if (replace) {
       for (const key of Object.keys(before)) {
         if (key in facts) continue;
-        store.removeFact(questId, key);
+        store.facts.remove(questId, key);
         changed.push(`-${key}`);
       }
     }
@@ -92,34 +95,34 @@ export class QuestControls {
 
   pause(questId: string, note = "paused by hand"): void {
     const { store, life, pipeline } = this.d;
-    const q = store.mustQuest(questId);
+    const q = store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
     if (q.needs_human) throw new Error("quest is blocked; retry it instead");
-    const before = parsePause(store.fact(questId, PAUSE_KEY));
+    const before = parsePause(store.stepState.pause(questId));
     if (before?.reason === "manual") return;
-    const running = store.steps(questId).find((s) => s.status === "running");
+    const running = [...life.machine.states(questId)].find(([, state]) => state === "running")?.[0];
     const pause: PauseInfo = {
       reason: "manual",
-      step: running?.step_id ?? before?.step ?? "",
+      step: running ?? before?.step ?? "",
       detail: note,
       until: null,
       at: Date.now(),
     };
-    store.setFact(questId, PAUSE_KEY, pause);
+    life.machine.setPause(questId, pause);
     if (q.wait_since === null) life.pauseClock(questId);
     life.event(questId, "paused", note);
     pipeline.interrupt(questId, note);
   }
 
   unpause(questId: string): void {
-    const q = this.d.store.mustQuest(questId);
+    const q = this.d.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
-    if (parsePause(this.d.store.fact(questId, PAUSE_KEY)) === undefined) throw new Error("quest is not paused");
+    if (parsePause(this.d.store.stepState.pause(questId)) === undefined) throw new Error("quest is not paused");
     this.d.resume(questId, {});
   }
 
   interrupt(questId: string, reason = "interrupted by hand"): boolean {
-    this.d.store.mustQuest(questId);
+    this.d.store.quests.must(questId);
     return this.d.pipeline.interrupt(questId, reason) > 0;
   }
 }

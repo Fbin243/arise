@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "bun:test";
-import { filterIndexes, matchIndex, placeMenu, stepIndex } from "./dropdown";
+import { classifyKey, filterIndexes, matchIndex, placeMenu, stepIndex } from "./dropdown";
 
 describe("stepIndex", () => {
   test("moves and clamps", () => {
@@ -59,5 +59,35 @@ describe("filterIndexes", () => {
     expect(filterIndexes(items, "GPT")).toEqual([1]);
     expect(filterIndexes(items, "anthropic")).toEqual([0, 2]);
     expect(filterIndexes(items, "zzz")).toEqual([]);
+  });
+});
+
+describe("classifyKey", () => {
+  const key = (k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({
+    key: k,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    ...mods,
+  });
+  it("opens a closed menu on navigation, enter and space", () => {
+    for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", " "]) {
+      expect(classifyKey(key(k), { open: false, searchable: false })).toBe("open");
+    }
+  });
+  it("types into the search box or the type-ahead depending on the list size", () => {
+    expect(classifyKey(key("a"), { open: false, searchable: true })).toBe("open-query");
+    expect(classifyKey(key("a"), { open: false, searchable: false })).toBe("type");
+    expect(classifyKey(key("a", { ctrlKey: true }), { open: false, searchable: false })).toBe("none");
+    expect(classifyKey(key("F1"), { open: false, searchable: false })).toBe("none");
+  });
+  it("handles keys on an open menu", () => {
+    const open = { open: true, searchable: true };
+    expect(classifyKey(key("ArrowUp"), open)).toBe("navigate");
+    expect(classifyKey(key("Enter"), open)).toBe("pick");
+    expect(classifyKey(key("Escape"), open)).toBe("escape");
+    expect(classifyKey(key("Tab"), open)).toBe("tab");
+    expect(classifyKey(key("x"), open)).toBe("type");
+    expect(classifyKey(key("Shift"), open)).toBe("none");
   });
 });

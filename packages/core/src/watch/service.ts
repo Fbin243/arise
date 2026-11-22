@@ -1,6 +1,7 @@
-import type { Store } from "../store.js";
+import type { Store } from "../store/index.js";
+import type { WatchRepo } from "../store/watches.js";
 import { type WatchHealth, backoffFactor, evaluateHealth } from "./health.js";
-import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, WatchStore, backgroundKey } from "./records.js";
+import { type NewWatchInstance, type WatchInstance, type WatchRun, type WatchRunStatus, backgroundKey } from "./records.js";
 
 export interface WatchOutcome {
   detail: string;
@@ -22,6 +23,7 @@ export interface WatchOptions {
   now?: () => number;
   maxFailures?: number;
   onError?: (instance: WatchInstance, e: unknown) => void;
+  scheduleNext?: (instance: WatchInstance, runAt: number) => void;
 }
 
 export interface HealthChange {
@@ -40,10 +42,9 @@ const DEFAULT_MAX_FAILURES = 5;
 const STALE_MS = 7 * 24 * 3_600_000;
 
 export class WatchService {
-  readonly records: WatchStore;
+  readonly records: WatchRepo;
   private readonly running = new Set<string>();
   private readonly pending = new Set<Promise<unknown>>();
-  private timer: ReturnType<typeof setInterval> | undefined;
   private readonly now: () => number;
   private readonly maxFailures: number;
 
@@ -51,13 +52,24 @@ export class WatchService {
     private readonly store: Store,
     private readonly o: WatchOptions,
   ) {
-    this.records = new WatchStore(store);
-    this.now = o.now ?? Date.now;
+    this.records = store.watches;
+    this.now = o.now ?? (() => Date.now());
     this.maxFailures = o.maxFailures ?? DEFAULT_MAX_FAILURES;
   }
 
   add(input: NewWatchInstance): { instance: WatchInstance; created: boolean } {
     const at = this.now();
+    if (input.key !== undefined) {
+      const have = this.records.byKey(input.key);
+      if (have !== undefined) {
+        if (have.status !== "active") this.records.reactivate(have.id, at, input.expiresAt ?? have.expiresAt);
+        if (input.expiresAt !== undefined) this.records.extend(have.id, input.expiresAt, at);
+        this.records.setCadence(have.id, input.everyMs, at);
+        const kept = this.records.must(have.id);
+        this.arm(kept);
+        return { instance: kept, created: false };
+      }
+    }
     const same = this.records
       .list({ status: "active", watcherId: input.watcherId })
       .find(
@@ -70,9 +82,18 @@ export class WatchService {
     if (same !== undefined) {
       if (input.expiresAt !== undefined) this.records.extend(same.id, input.expiresAt, at);
       this.records.setCadence(same.id, input.everyMs, at);
-      return { instance: this.records.must(same.id), created: false };
+      const inst = this.records.must(same.id);
+      this.arm(inst);
+      return { instance: inst, created: false };
     }
-    return { instance: this.records.create(input, at), created: true };
+    const created = this.records.create(input, at);
+    this.arm(created);
+    return { instance: created, created: true };
+  }
+
+  private arm(inst: WatchInstance): void {
+    if (inst.status !== "active") return;
+    this.o.scheduleNext?.(inst, this.now());
   }
 
   stop(id: string, reason = "stopped"): boolean {
@@ -90,7 +111,9 @@ export class WatchService {
     const found = this.records.must(id);
     if (found.status === "active") return found;
     this.records.reactivate(id, this.now(), found.origin === "background" ? null : expiresAt);
-    return this.records.must(id);
+    const inst = this.records.must(id);
+    this.arm(inst);
+    return inst;
   }
 
   stopQuest(questId: string, reason: string): number {
@@ -107,13 +130,18 @@ export class WatchService {
     for (const [key, s] of wanted) {
       const have = this.records.byKey(key);
       if (have === undefined) {
-        this.records.create({ key, watcherId: s.watcherId, params: s.params, origin: "background", everyMs: s.everyMs }, at);
+        const created = this.records.create(
+          { key, watcherId: s.watcherId, params: s.params, origin: "background", everyMs: s.everyMs },
+          at,
+        );
+        this.arm(created);
         out.created++;
         continue;
       }
       if (have.everyMs !== s.everyMs) this.records.setCadence(have.id, s.everyMs, at);
       if (have.status === "failed") {
         this.records.reactivate(have.id, at, null);
+        this.arm(this.records.must(have.id));
         out.revived++;
       }
     }
@@ -129,7 +157,7 @@ export class WatchService {
   private endReason(i: WatchInstance, at: number): { status: "expired" | "stopped"; reason: string } | undefined {
     if (i.expiresAt !== null && at >= i.expiresAt) return { status: "expired", reason: "ttl elapsed" };
     if (i.questId === null) return undefined;
-    const q = this.store.quest(i.questId);
+    const q = this.store.quests.get(i.questId);
     if (q === undefined || q.completed === 1 || q.terminated === 1) return { status: "stopped", reason: "quest ended" };
     return undefined;
   }
@@ -179,8 +207,13 @@ export class WatchService {
         this.records.setStatus(instance.id, "failed", `${failures} consecutive failures`, this.now());
     }
     this.running.delete(instance.id);
-    this.records.finishRun(runId, status, detail, events, this.now());
+    this.records.finishRun(runId, { status, detail, events, at: this.now() });
     this.records.prune(instance.id);
+    const current = this.records.get(instance.id);
+    if (current?.status === "active") {
+      const every = current.origin === "background" ? current.everyMs * backoffFactor(current.failures) : current.everyMs;
+      this.o.scheduleNext?.(current, this.now() + every);
+    }
     const run = this.records.runs(instance.id, 1)[0];
     if (run === undefined) throw new Error("run record missing");
     return run;
@@ -191,12 +224,20 @@ export class WatchService {
     return i.lastRunAt === null || at - i.lastRunAt >= every;
   }
 
+  claim(id: string, at: number = this.now()): WatchInstance | undefined {
+    const inst = this.records.get(id);
+    if (inst === undefined || inst.status !== "active" || this.settle(inst, at) || this.running.has(id)) return undefined;
+    if (this.o.active(inst)) return inst;
+    this.o.scheduleNext?.(inst, at + inst.everyMs);
+    return undefined;
+  }
+
   isActive(i: WatchInstance): boolean {
     return this.o.active(i);
   }
 
   health(i: WatchInstance, at: number = this.now(), staleFactor = 3): WatchHealth {
-    return evaluateHealth(i, this.records.lastOkAt(i.id), at, staleFactor, this.o.active(i));
+    return evaluateHealth(i, { lastOkAt: this.records.lastOkAt(i.id), at, staleFactor, runnable: this.o.active(i) });
   }
 
   checkHealth(staleFactor: number, at: number = this.now()): HealthChange[] {
@@ -224,7 +265,8 @@ export class WatchService {
       if (this.settle(i, at)) continue;
       if (this.running.has(i.id) || !this.o.active(i) || !this.due(i, at)) continue;
       fired.push(i.id);
-      this.trigger(i);
+      if (this.o.scheduleNext !== undefined) this.o.scheduleNext(i, at);
+      else this.trigger(i);
     }
     return fired;
   }
@@ -233,16 +275,9 @@ export class WatchService {
     while (this.pending.size > 0) await Promise.allSettled([...this.pending]);
   }
 
-  start(intervalMs = 5_000): void {
-    this.stopTimer();
+  start(): void {
     this.records.purgeStale(this.now() - STALE_MS);
-    this.timer = setInterval(() => {
-      this.tick();
-    }, intervalMs);
   }
 
-  stopTimer(): void {
-    if (this.timer !== undefined) clearInterval(this.timer);
-    this.timer = undefined;
-  }
+  stopTimer(): void {}
 }

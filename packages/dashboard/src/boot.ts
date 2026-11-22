@@ -1,5 +1,5 @@
 import { appearanceOf, applyAppearance } from "./appearance";
-import { getSettings, subscribeSettings } from "./settingsStore";
+import { getSettings, subscribeSettings } from "./settings-store";
 
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
 

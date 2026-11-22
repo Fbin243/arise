@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
-import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/core";
+import type { ScriptPort, ScriptRunArgs, ScriptRunResult } from "@arise/sdk/ports";
 import { procId, procName } from "./proc-name.js";
 
 const DEFAULT_MAX_BYTES = 1_000_000;
@@ -47,20 +47,27 @@ function collect(stream: ReadableStream<Uint8Array> | undefined, max: number): C
       c.chunks.push(part);
       c.size += part.length;
     }
-  })().catch(() => undefined);
+  })().then(
+    () => undefined,
+    () => {
+      c.truncated = true;
+    },
+  );
   return c;
 }
 
 const text = (c: Collector): string => Buffer.concat(c.chunks).toString("utf8");
 
-export function createScriptRunner(): ScriptPort {
+export type InheritedEnv = () => Record<string, string | undefined>;
+
+export function createScriptRunner(inherited: InheritedEnv): ScriptPort {
   return {
     async run(a: ScriptRunArgs): Promise<ScriptRunResult> {
       const max = a.maxOutputBytes ?? DEFAULT_MAX_BYTES;
       const proc = Bun.spawn(commandFor(a.path, a.args), {
         argv0: procName("script", procId(a.path)),
         cwd: a.cwd,
-        env: { ...process.env, ...a.env },
+        env: { ...inherited(), ...a.env },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
@@ -82,7 +89,10 @@ export function createScriptRunner(): ScriptPort {
       const sent = (async () => {
         proc.stdin.write(a.input);
         await proc.stdin.end();
-      })().catch(() => undefined);
+      })().then(
+        () => undefined,
+        () => undefined,
+      );
       const code = await proc.exited;
       await sent;
       clearTimeout(timer);

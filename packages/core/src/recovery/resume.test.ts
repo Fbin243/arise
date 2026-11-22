@@ -11,16 +11,16 @@ describe("resume from checkpoint", () => {
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
     t.reopen();
-    t.store.db.prepare("UPDATE quests SET session_id = 'sess-1' WHERE id = ?").run(t.questId);
-    t.store.setStep(t.questId, "build", "running");
-    t.store.setStep(t.questId, "check", "pending");
+    t.store.quests.patch(t.questId, { session_id: "sess-1" });
+    t.seed("build", "running");
+    t.seed("check", "pending");
     const before = t.fake.prompts.length;
     const restarted = t.restart();
     await restarted.recover();
     await restarted.idle();
     expect(t.status()).toEqual({ plan: "success", build: "success", check: "success" });
     expect(t.fake.prompts.slice(before).map((p) => p.prompt)).toEqual([expect.stringContaining("daemon restarted mid-step")]);
-    expect(t.store.mustQuest(t.questId).completed).toBe(1);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
     expect(t.kinds()).toContain("resume");
     expect(t.fake.notes.filter((n) => n.text === "hi")).toHaveLength(1);
   });
@@ -34,12 +34,12 @@ describe("resume from checkpoint", () => {
     };
     await t.dispatcher.idle();
     t.reopen();
-    t.store.setStep(t.questId, "job", "running");
+    t.seed("job", "running");
     const restarted = t.restart();
     await restarted.recover();
     await restarted.idle();
     expect(calls).toBe(2);
-    expect(t.status().job).toBe("success");
+    expect(t.status()["job"]).toBe("success");
   });
 
   it("caps automatic resumes per step", async () => {
@@ -47,25 +47,25 @@ describe("resume from checkpoint", () => {
     await t.dispatcher.idle();
     for (let i = 0; i < 3; i++) {
       t.reopen();
-      t.store.setStep(t.questId, "build", "running");
-      t.store.setStep(t.questId, "check", "pending");
+      t.seed("build", "running");
+      t.seed("check", "pending");
       const restarted = t.restart();
       await restarted.recover();
       await restarted.idle();
-      if (i < 2) t.store.setFact(t.questId, "resume.build", i + 1);
+      if (i < 2) t.store.stepState.setCounter(t.questId, "build", "resume", i + 1);
     }
-    expect(t.store.mustQuest(t.questId).needs_human_reason).toContain("interrupted by daemon restart");
+    expect(t.store.quests.must(t.questId).needs_human_reason).toContain("interrupted by daemon restart");
   });
 
   it("resumes a quest interrupted between steps", async () => {
     const t = setup({ pipelineYaml: BUILD });
     await t.dispatcher.idle();
     t.reopen();
-    t.store.setStep(t.questId, "check", "pending");
+    t.seed("check", "pending");
     const restarted = t.restart();
     await restarted.recover();
     await restarted.idle();
-    expect(t.store.mustQuest(t.questId).completed).toBe(1);
+    expect(t.store.quests.must(t.questId).completed).toBe(1);
   });
 
   it("retry resumes from the failed step; fromStart restarts everything", async () => {
@@ -91,12 +91,12 @@ describe("manual controls", () => {
   it("skips a step with a reason and records the event", async () => {
     const t = setup({ pipelineYaml: BLOCKED, opts: { shellResults: [false] } });
     await t.dispatcher.idle();
-    expect(t.status().b).toBe("fail");
+    expect(t.status()["b"]).toBe("fail");
     t.dispatcher.controls.skipStep(t.questId, "b", "checked by hand");
     await t.dispatcher.idle();
     expect(t.status()).toEqual({ a: "success", b: "success", c: "success" });
-    expect(t.store.steps(t.questId).find((s) => s.step_id === "b")?.detail).toBe("skipped: checked by hand");
-    expect(t.store.events(t.questId).find((e) => e.kind === "skip")?.detail).toBe("b: checked by hand");
+    expect(t.store.steps.list(t.questId).find((s) => s.step_id === "b")?.detail).toBe("skipped: checked by hand");
+    expect(t.store.questEvents.list(t.questId).find((e) => e.kind === "skip")?.detail).toBe("b: checked by hand");
   });
 
   it("retries one step", async () => {
@@ -104,7 +104,7 @@ describe("manual controls", () => {
     await t.dispatcher.idle();
     t.dispatcher.controls.retryStep(t.questId, "b");
     await t.dispatcher.idle();
-    expect(t.status().c).toBe("success");
+    expect(t.status()["c"]).toBe("success");
     expect(t.kinds()).toContain("retry_step");
   });
 
@@ -130,13 +130,13 @@ describe("manual controls", () => {
   it("edits facts with merge, delete and replace", async () => {
     const t = setup({ pipelineYaml: BLOCKED });
     await t.dispatcher.idle();
-    t.store.setFact(t.questId, "keep", 1);
-    t.store.setFact(t.questId, "drop", 2);
+    t.store.facts.set(t.questId, "keep", 1);
+    t.store.facts.set(t.questId, "drop", 2);
     expect(t.dispatcher.controls.editFacts(t.questId, { keep: 5, fresh: { a: 1 }, drop: null })).toEqual(["keep", "+fresh", "-drop"]);
-    expect(t.store.fact(t.questId, "keep")).toBe(5);
-    expect(t.store.fact(t.questId, "drop")).toBeUndefined();
+    expect(t.store.facts.get(t.questId, "keep")).toBe(5);
+    expect(t.store.facts.get(t.questId, "drop")).toBeUndefined();
     t.dispatcher.controls.editFacts(t.questId, { only: true }, true);
-    expect(Object.keys(t.store.facts(t.questId))).toEqual(["only"]);
+    expect(Object.keys(t.store.facts.all(t.questId))).toEqual(["only"]);
     expect(t.kinds().filter((k) => k === "facts_edit")).toHaveLength(2);
   });
 });
@@ -147,11 +147,11 @@ describe("wait deadline", () => {
       "steps:\n  - id: w\n    kind: wait\n    maxWaitMin: 0.0005\n    until: { event: custom.never }\n  - { id: after, kind: notify, needs: [w], with: { text: ok } }\n";
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
-    expect(t.status().w).toBe("wait");
+    expect(t.status()["w"]).toBe("wait");
     await new Promise((r) => setTimeout(r, 60));
     await t.dispatcher.advance(t.questId);
-    expect(t.status().w).toBe("timeout");
-    expect(t.store.mustQuest(t.questId).needs_human_reason).toContain("w timed out: waited longer than 0.0005 min");
+    expect(t.status()["w"]).toBe("timeout");
+    expect(t.store.quests.must(t.questId).needs_human_reason).toContain("w timed out: waited longer than 0.0005 min");
   });
 
   it("routes a wait timeout through on.timeout", async () => {

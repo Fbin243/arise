@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { SessionView } from "../apiTypes";
+import type { SessionView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Pager, usePaging } from "../components/Pager";
 import { formatDuration, timeAgo } from "../lanes";
 import { useScope } from "../scope";
-import { useDrawerFocus } from "../useDrawerFocus";
+import { useDrawerFocus } from "../use-drawer-focus";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import { backdrop, field, panel, panelHeader, panelTitle, surface } from "../ui";
 import { CloseButton, PageTitle } from "../components/Page";

@@ -1,0 +1,71 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { procId, procName, resolveRefs } from "@arise/adapters";
+import type { AppEnv } from "../app/env.js";
+import type { Tool } from "@arise/core";
+
+export interface ToolRun {
+  ok: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  stdout: string;
+  stderr: string;
+  argv: string[];
+}
+
+const LIMIT = 20000;
+
+export function fillTemplate(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m);
+}
+
+export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs = 15000, env: AppEnv): Promise<ToolRun> {
+  const argv = [fillTemplate(t.command, vars), ...t.args.map((a) => fillTemplate(a, vars))];
+  const dir = await mkdtemp(join(tmpdir(), "arise-tool-"));
+  const started = Date.now();
+  let timedOut = false;
+  try {
+    const childEnv: Record<string, string> = {
+      PATH: env.get("PATH") ?? "",
+      HOME: env.get("HOME") ?? "",
+      ...resolveRefs(t.env, (name) => env.get(name)),
+    };
+    const proc = Bun.spawn(argv, {
+      argv0: procName("tool", procId(argv[0] ?? "")),
+      cwd: dir,
+      env: childEnv,
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, timeoutMs);
+    const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    clearTimeout(timer);
+    return {
+      ok: exitCode === 0 && !timedOut,
+      exitCode: timedOut ? null : exitCode,
+      timedOut,
+      durationMs: Date.now() - started,
+      stdout: stdout.slice(-LIMIT),
+      stderr: stderr.slice(-LIMIT),
+      argv,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      exitCode: null,
+      timedOut,
+      durationMs: Date.now() - started,
+      stdout: "",
+      stderr: e instanceof Error ? e.message : String(e),
+      argv,
+    };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

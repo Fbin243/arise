@@ -63,30 +63,30 @@ function natural(raw: string): string | null | undefined {
   return `${at.minute} ${at.hour} * * ${DAYS[m[1] ?? ""] ?? "*"}`;
 }
 
+function afterDuration(raw: string, pattern: RegExp, noun: string, kind: "every" | "in"): ParsedSchedule | undefined {
+  const text = pattern.exec(raw)?.[1];
+  if (text === undefined) return undefined;
+  const ms = parseDuration(text);
+  return ms === null
+    ? { ok: false, error: `bad ${noun} "${text}": use a number and a unit s, m, h or d, at least 1s` }
+    : { ok: true, schedule: { kind, ms } };
+}
+
+function once(raw: string): ParsedSchedule | undefined {
+  const stamp = /^once\s+(.+)$/i.exec(raw)?.[1] ?? (ISO.test(raw) ? raw : undefined);
+  if (stamp === undefined) return undefined;
+  const at = Date.parse(stamp);
+  return Number.isNaN(at)
+    ? { ok: false, error: `bad timestamp "${stamp}": use an ISO date` }
+    : { ok: true, schedule: { kind: "once", at } };
+}
+
 export function parseSchedule(text: string, timezone?: string): ParsedSchedule {
   const raw = text.trim();
   if (raw === "") return { ok: false, error: "schedule is empty" };
-  const every = /^every\s+(\d.*)$/i.exec(raw);
-  if (every !== null) {
-    const ms = parseDuration(every[1] ?? "");
-    return ms === null
-      ? { ok: false, error: `bad interval "${every[1] ?? ""}": use a number and a unit s, m, h or d, at least 1s` }
-      : { ok: true, schedule: { kind: "every", ms } };
-  }
-  const relative = /^in\s+(.+)$/i.exec(raw);
-  if (relative !== null) {
-    const ms = parseDuration(relative[1] ?? "");
-    return ms === null
-      ? { ok: false, error: `bad delay "${relative[1] ?? ""}": use a number and a unit s, m, h or d, at least 1s` }
-      : { ok: true, schedule: { kind: "in", ms } };
-  }
-  const stamp = /^once\s+(.+)$/i.exec(raw)?.[1] ?? (ISO.test(raw) ? raw : undefined);
-  if (stamp !== undefined) {
-    const at = Date.parse(stamp);
-    return Number.isNaN(at)
-      ? { ok: false, error: `bad timestamp "${stamp}": use an ISO date` }
-      : { ok: true, schedule: { kind: "once", at } };
-  }
+  const fixed =
+    afterDuration(raw, /^every\s+(\d.*)$/i, "interval", "every") ?? afterDuration(raw, /^in\s+(.+)$/i, "delay", "in") ?? once(raw);
+  if (fixed !== undefined) return fixed;
   const expr = natural(raw);
   if (expr === null) return { ok: false, error: `bad time in "${raw}": use HH:MM, for example daily at 09:00` };
   return parseCron(expr ?? raw, timezone);

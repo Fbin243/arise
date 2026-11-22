@@ -1,0 +1,7 @@
+name: Researcher
+role: researcher
+description: Gathers sourced facts about one topic with the external research agent.
+runtime: research-agent
+model: research-agent/deep
+permissions:
+  workspace: write

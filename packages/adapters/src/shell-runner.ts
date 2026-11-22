@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import type { ShellPort } from "@arise/core";
+import type { ShellPort } from "@arise/sdk/ports";
 
 export type Summarizer = (text: string) => Promise<string>;
 
@@ -25,15 +25,26 @@ class Mutex {
   }
 }
 
+async function summarize(raw: string, summarizer: Summarizer | undefined): Promise<string> {
+  const fallback = raw.slice(-3000);
+  if (summarizer === undefined) return fallback;
+  try {
+    return await summarizer(raw);
+  } catch {
+    return fallback;
+  }
+}
+
 export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string> } = {}): ShellPort {
   const serial = new Mutex();
   const timeout = opts.timeoutMs ?? 15 * 60_000;
+  const envOptions = opts.env === undefined ? {} : { env: opts.env, extendEnv: false };
   return {
     async run(dir, commands) {
       const results: { name: string; ok: boolean }[] = [];
       const failures: string[] = [];
       for (const c of commands) {
-        const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, env: opts.env, extendEnv: !opts.env });
+        const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, ...envOptions });
         const r = await (c.serial ? serial.run(exec) : exec());
         const ok = r.exitCode === 0;
         results.push({ name: c.name, ok });
@@ -41,16 +52,7 @@ export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: nu
         if (!ok) break;
       }
       if (!failures.length) return { ok: true, summary: `all ${results.length} checks passed`, results };
-      const raw = failures.join("\n\n");
-      let summary = raw.slice(-3000);
-      if (opts.summarize) {
-        try {
-          summary = await opts.summarize(raw);
-        } catch {
-          summary = raw.slice(-3000);
-        }
-      }
-      return { ok: false, summary, results };
+      return { ok: false, summary: await summarize(failures.join("\n\n"), opts.summarize), results };
     },
   };
 }

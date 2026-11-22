@@ -12,7 +12,7 @@ function script(name: string, body: string, mode = 0o755): string {
   return path;
 }
 
-const run = createScriptRunner();
+const run = createScriptRunner(() => process.env);
 const base = { args: [], cwd: tmpdir(), env: {}, input: "", timeoutSec: 10 };
 
 describe("script runner", () => {

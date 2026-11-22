@@ -10,3 +10,6 @@ dist
 shadows/
 local/
 *.local.yaml
+coverage
+.stryker-tmp
+reports

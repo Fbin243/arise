@@ -3,23 +3,17 @@ import { defineCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { scriptCommand } from "./script-command.js";
-import {
-  AriseClient,
-  formatCron,
-  formatCronRun,
-  formatDoctor,
-  formatIntegration,
-  formatQuestLine,
-  formatStep,
-  formatWorktree,
-} from "./client.js";
+import { AriseApi } from "./api.js";
+import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuestLine, formatStep, formatWorktree } from "./format.js";
 import { recoveryCommands } from "./recovery-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
+import { packCommand } from "./pack-command.js";
 import { watchCommand } from "./watch-command.js";
+import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion } from "./version.js";
 
-const client = new AriseClient();
+const client = new AriseApi();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
@@ -41,6 +35,14 @@ function pickPlanMode(grill: boolean | undefined, direct: boolean | undefined): 
   return undefined;
 }
 
+function parseLabels(text: string | undefined): Record<string, string> {
+  const pairs = (text ?? "").split(",").flatMap((part) => {
+    const at = part.indexOf("=");
+    return at > 0 ? [[part.slice(0, at).trim(), part.slice(at + 1).trim()] as const] : [];
+  });
+  return Object.fromEntries(pairs);
+}
+
 const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
@@ -53,14 +55,17 @@ const quest = defineCommand({
     pipeline: { type: "string", alias: "p", description: "pipeline id (default: the orchestrator picks one)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
+    label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },
   },
   async run({ args }) {
     const repo = (args.repo as string | undefined) ?? currentRepo();
     const planMode = pickPlanMode(args.grill, args.direct);
     const pipeline = args.pipeline as string | undefined;
+    const labels = parseLabels(args.label);
     const { id } = await client.start(repo, args.prompt, {
       ...(pipeline === undefined ? {} : { pipeline }),
       ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
+      ...(Object.keys(labels).length === 0 ? {} : { labels }),
     });
     console.log(`quest ${id.slice(0, 8)} accepted`);
   },
@@ -148,7 +153,7 @@ const repo = defineCommand({
       meta: { name: "add", description: "Register a repository" },
       args: { path: { type: "positional", required: true, description: "path to the repository" } },
       async run({ args }) {
-        const r = await client.addRepo(resolve(String(args.path)));
+        const r = await client.addRepo(resolve(String(args["path"])));
         console.log(`registered ${r.name}`);
       },
     }),
@@ -297,6 +302,28 @@ const main = defineCommand({
     daemon,
     doctor,
     version,
+    "migrate-config": defineCommand({
+      meta: { name: "migrate-config", description: "Preview or write SDK v2 configuration migration" },
+      args: {
+        repo: { type: "string", description: "Repository name or path for project scope" },
+        scope: { type: "string", default: "user", description: "user or project" },
+        write: { type: "boolean", default: false, description: "Write the migration; default previews paths" },
+      },
+      async run({ args }) {
+        const result = await client.migrateConfig({
+          scope: typeof args["scope"] === "string" ? args["scope"] : "user",
+          write: args["write"] === true,
+          ...(typeof args["repo"] === "string" ? { repo: args["repo"] } : {}),
+        });
+        console.log(
+          `${result.written ? "Migrated" : "Would migrate"} ${result.paths.length} files (configVersion ${String(result.version)})`,
+        );
+        for (const path of result.paths) console.log(path);
+        for (const line of result.unsupported) console.log(`unsupported: ${line}`);
+      },
+    }),
+    init: initCommand(client),
+    config: configCommand(client),
     quest,
     status,
     show,
@@ -312,6 +339,7 @@ const main = defineCommand({
     script: scriptCommand(client),
     cron,
     watch: watchCommand(client),
+    pack: packCommand(client),
     skills: skillsCommand,
     model: modelCommand(client),
     login: loginCommand(client),

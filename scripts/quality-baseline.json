@@ -1,0 +1,100 @@
+{
+  "metrics": {
+    "as-never": {
+      "description": "`as never` casts",
+      "zeroAt": "P1",
+      "counts": {}
+    },
+    "db-prepare-outside-store": {
+      "description": "db.prepare outside packages/core/src/store",
+      "zeroAt": "P1",
+      "counts": {}
+    },
+    "as-unknown-as": {
+      "description": "`as unknown as` casts",
+      "zeroAt": "P3",
+      "counts": {}
+    },
+    "git-symbols-core": {
+      "description": "git symbols in core",
+      "zeroAt": "P4",
+      "counts": {}
+    },
+    "git-symbols-sdk": {
+      "description": "git symbols in sdk",
+      "zeroAt": "P4",
+      "counts": {}
+    },
+    "catch-undefined": {
+      "description": "`.catch(() => undefined)`",
+      "zeroAt": "P5",
+      "counts": {}
+    },
+    "file-lines": {
+      "description": "non-blank lines per file above 500 (core, server)",
+      "zeroAt": {
+        "core": "P4",
+        "server": "P8"
+      },
+      "counts": {}
+    },
+    "missing-test": {
+      "description": "core and sdk sources without a sibling test",
+      "zeroAt": "P4",
+      "counts": {}
+    },
+    "no-re-export-all": {
+      "description": "biome performance/noReExportAll",
+      "zeroAt": "P3",
+      "counts": {}
+    },
+    "no-barrel-file": {
+      "description": "biome performance/noBarrelFile",
+      "zeroAt": "P3",
+      "counts": {}
+    },
+    "no-exported-imports": {
+      "description": "biome style/noExportedImports",
+      "zeroAt": "P3",
+      "counts": {}
+    },
+    "use-await": {
+      "description": "biome suspicious/useAwait",
+      "zeroAt": "P5",
+      "counts": {}
+    },
+    "no-process-env": {
+      "description": "biome style/noProcessEnv",
+      "zeroAt": "P8",
+      "counts": {}
+    },
+    "max-params-4": {
+      "description": "biome complexity/useMaxParams (4)",
+      "zeroAt": {
+        "core": "P3",
+        "sdk": "P3",
+        "*": "P8"
+      },
+      "counts": {}
+    },
+    "function-lines-80": {
+      "description": "biome complexity/noExcessiveLinesPerFunction (80)",
+      "zeroAt": "P8",
+      "counts": {}
+    },
+    "cognitive-complexity-15": {
+      "description": "biome complexity/noExcessiveCognitiveComplexity (15)",
+      "zeroAt": "P8",
+      "counts": {}
+    },
+    "index-signature-access": {
+      "description": "tsc noPropertyAccessFromIndexSignature (TS4111)",
+      "zeroAt": {
+        "core": "P3",
+        "sdk": "P3",
+        "*": "P8"
+      },
+      "counts": {}
+    }
+  }
+}

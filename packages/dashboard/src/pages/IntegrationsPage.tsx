@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { IntegrationView } from "../apiTypes";
+import type { ModuleView } from "../api";
 import { Badge, type BadgeTone } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { PageTitle } from "../components/Page";
@@ -12,7 +12,7 @@ import { button, field, ghostButton, hint, surface } from "../ui";
 
 const statusTone: Record<string, BadgeTone> = { active: "ok", disabled: "neutral", invalid: "bad" };
 
-function Contributions({ ext }: { ext: IntegrationView }) {
+function Contributions({ ext }: { ext: ModuleView }) {
   const groups: [string, string[]][] = [
     ["steps", ext.steps],
     ["probes", ext.probes],
@@ -33,7 +33,7 @@ function Contributions({ ext }: { ext: IntegrationView }) {
   );
 }
 
-function ConfigEditor({ ext }: { ext: IntegrationView }) {
+function ConfigEditor({ ext }: { ext: ModuleView }) {
   const { scope } = useScope();
   const qc = useQueryClient();
   const toast = useToast();
@@ -67,7 +67,7 @@ function ConfigEditor({ ext }: { ext: IntegrationView }) {
   );
 }
 
-function Card({ ext }: { ext: IntegrationView }) {
+function Card({ ext }: { ext: ModuleView }) {
   const { scope } = useScope();
   const qc = useQueryClient();
   const toast = useToast();

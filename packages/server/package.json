@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "arise-daemon": "./src/main.ts"
+    "arise-daemon": "./src/boot/main.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -11,15 +11,29 @@
   "dependencies": {
     "@arise/adapters": "workspace:*",
     "@arise/builtins": "workspace:*",
+    "@arise/client": "workspace:*",
     "@arise/core": "workspace:*",
+    "@arise/sdk": "workspace:*",
+    "@hono/zod-validator": "^0.9.1",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.1.1",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/resources": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "ajv": "^8.17.1",
     "hono": "^4.6.0",
     "pino": "^9.5.0",
+    "semver": "^7.8.6",
     "yaml": "^2.6.0",
-    "zod": "^3.25.0",
-    "zod-to-json-schema": "^3.25.0"
+    "zod": "^3.25.0"
   },
   "exports": {
     ".": "./src/index.ts",
-    "./main": "./src/main.ts"
+    "./main": "./src/boot/main.ts",
+    "./api": "./src/http/api-type.ts",
+    "./telegram": "./src/boot/telegram-main.ts"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0"
   }
 }

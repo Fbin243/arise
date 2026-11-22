@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../../../schemas/channels.schema.json
+description: Post quest and delivery events to a Teams incoming webhook.
+send: scripts/teams-notify.py
+env: [TEAMS_WEBHOOK_URL]
+timeout: 20s
+events: [needs_human, failed, quest.completed, info]

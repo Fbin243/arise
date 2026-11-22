@@ -1,0 +1,8 @@
+id: ci-fixer
+name: Beru
+role: ci-fixer
+model: anthropic/claude-sonnet-5-5
+permissions:
+  workspace: write
+description: Fixes failing CI on the pull request branch.
+aliases: [beru]

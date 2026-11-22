@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@arise/client": "workspace:*",
     "@arise/server": "workspace:*",
     "citty": "^0.1.6"
   },

@@ -18,7 +18,11 @@ export function backoffFactor(failures: number): number {
   return Math.min(2 ** (failures - BACKOFF_AFTER + 1), MAX_BACKOFF);
 }
 
-export function evaluateHealth(i: WatchInstance, lastOkAt: number | null, at: number, staleFactor: number, runnable: boolean): WatchHealth {
+export function evaluateHealth(
+  i: WatchInstance,
+  view: { lastOkAt: number | null; at: number; staleFactor: number; runnable: boolean },
+): WatchHealth {
+  const { lastOkAt, at, staleFactor, runnable } = view;
   const ok = (detail: string): WatchHealth => ({ state: "ok", unhealthy: false, lastOkAt, detail });
   if (i.status === "failed") return { state: "failed", unhealthy: true, lastOkAt, detail: i.stopReason ?? i.lastError ?? "failed" };
   if (i.status !== "active") return { state: "idle", unhealthy: false, lastOkAt, detail: i.status };

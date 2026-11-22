@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { CheckStatus } from "../apiTypes";
+import type { CheckStatus } from "../api";
 import { formatTime } from "../time";
 import { ghostButton, label } from "../ui";
 

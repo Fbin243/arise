@@ -1,3 +1,5 @@
+import { ignoreFailure } from "@arise/sdk";
+
 export interface TypingLoop {
   set(questId: string, on: boolean): void;
   stop(): void;
@@ -10,11 +12,16 @@ const realEvery: Every = (fn, ms) => {
   return () => clearInterval(timer);
 };
 
-export function createTypingLoop(send: () => Promise<void>, intervalMs = 4000, every: Every = realEvery): TypingLoop {
+export function createTypingLoop(
+  send: () => Promise<void>,
+  report: (message: string) => void,
+  intervalMs = 4000,
+  every: Every = realEvery,
+): TypingLoop {
   const active = new Set<string>();
   let cancel: (() => void) | undefined;
   const tick = (): void => {
-    void send().catch(() => undefined);
+    void ignoreFailure(send(), report);
   };
   const halt = (): void => {
     if (cancel === undefined) return;

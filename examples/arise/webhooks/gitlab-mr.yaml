@@ -1,18 +1,20 @@
-id: gitlab-mr
+# yaml-language-server: $schema=../../../schemas/webhooks.schema.json
 description: Review every opened merge request with an agent and announce it.
-secret: "${GITLAB_HOOK_TOKEN}"
-signature: gitlab
+verify:
+  token: { secret: GITLAB_HOOK_TOKEN, header: x-gitlab-token }
 events: [merge_request]
-filter:
+match:
   payload.object_attributes.action: open
-transform: gitlab-mr-transform.sh
-prompt: "Review merge request {title} on {project} (branch {branch}) by {author}: {url}"
-actions:
-  - agent: reviewer
-    repo: my-repo
+parser: scripts/gitlab-mr-transform.sh
+prompt: "Review merge request {{ title }} on {{ project }} (branch {{ branch }}) by {{ author }}: {{ url }}"
+then:
+  - uses: agent
+    with:
+      agent: reviewer
+      repo: my-repo
 deliver: [teams]
 coalesce:
-  key: "{project}-{branch}"
-  windowSec: 20
-  maxWaitSec: 120
-rateLimitPerMin: 60
+  key: "{{ payload.project.path_with_namespace }}-{{ payload.object_attributes.source_branch }}"
+  window: 20s
+  maxWait: 2m
+rateLimit: 60/min

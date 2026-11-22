@@ -19,7 +19,9 @@ export function zoomAt(view: View, factor: number, px: number, py: number): View
   return { k, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio };
 }
 
-export function fitView(width: number, height: number, boxW: number, boxH: number, pad = 8): View {
+export function fitView(size: { width: number; height: number }, box: { w: number; h: number }, pad = 8): View {
+  const { width, height } = size;
+  const { w: boxW, h: boxH } = box;
   if (width <= 0 || height <= 0 || boxW <= 0 || boxH <= 0) return { k: 1, x: 0, y: 0 };
   const byWidth = Math.min((boxW - 2 * pad) / width, 1);
   const byHeight = (boxH - 2 * pad) / height;
@@ -28,7 +30,13 @@ export function fitView(width: number, height: number, boxW: number, boxH: numbe
   return { k, x: (boxW - width * k) / 2, y };
 }
 
-export function revealView(view: View, rect: { x: number; y: number; w: number; h: number }, boxW: number, boxH: number, pad = 24): View {
+export function revealView(
+  view: View,
+  rect: { x: number; y: number; w: number; h: number },
+  box: { w: number; h: number },
+  pad = 24,
+): View {
+  const { w: boxW, h: boxH } = box;
   const left = rect.x * view.k + view.x;
   const top = rect.y * view.k + view.y;
   const right = left + rect.w * view.k;

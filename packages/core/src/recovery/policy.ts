@@ -1,5 +1,5 @@
 import type { AriseConfig } from "../config.js";
-import type { Step } from "../registry/schemas.js";
+import type { Step } from "../registry/schemas/pipeline.js";
 
 export interface ResolvedRetry {
   max: number;
@@ -31,26 +31,26 @@ export function stepTimeouts(step: Step, config: AriseConfig): StepTimeouts {
   };
 }
 
-export const PAUSE_KEY = "pause";
-
 export interface PauseInfo {
   reason: "retry" | "quota" | "manual";
   step: string;
   detail: string;
   until: number | null;
   at: number;
+  queued?: true;
 }
 
 export function parsePause(v: unknown): PauseInfo | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const r = v as Record<string, unknown>;
-  if (r.reason !== "retry" && r.reason !== "quota" && r.reason !== "manual") return undefined;
+  if (r["reason"] !== "retry" && r["reason"] !== "quota" && r["reason"] !== "manual") return undefined;
   return {
-    reason: r.reason,
-    step: typeof r.step === "string" ? r.step : "",
-    detail: typeof r.detail === "string" ? r.detail : "",
-    until: typeof r.until === "number" ? r.until : null,
-    at: typeof r.at === "number" ? r.at : 0,
+    reason: r["reason"],
+    step: typeof r["step"] === "string" ? r["step"] : "",
+    detail: typeof r["detail"] === "string" ? r["detail"] : "",
+    until: typeof r["until"] === "number" ? r["until"] : null,
+    at: typeof r["at"] === "number" ? r["at"] : 0,
+    ...(r["queued"] === true ? { queued: true as const } : {}),
   };
 }
 

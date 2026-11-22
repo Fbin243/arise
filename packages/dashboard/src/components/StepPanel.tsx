@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { QuestStep } from "../apiTypes";
+import type { QuestStep } from "../api";
 import { formatDuration } from "../lanes";
 import { limitNote } from "../progress";
 import { Badge, type BadgeTone } from "./Badge";
@@ -25,6 +25,33 @@ interface Props {
   now: number;
   running: boolean;
   finished: boolean;
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className={muted}>{name}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}
+
+function StepFacts({ step, limit }: { step: Props["step"]; limit: string | null }) {
+  const looped = step.loops.fail > 0 || step.loops.changes > 0 || step.loops.timeout > 0;
+  return (
+    <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono text-2xs text-muted">
+      <Fact name="attempts">{step.attempts}</Fact>
+      {step.retries > 0 && <Fact name="transient retries">{step.retries}</Fact>}
+      {step.resumes > 0 && <Fact name="auto resumes">{step.resumes}</Fact>}
+      {looped && (
+        <Fact name="loops">
+          fail {step.loops.fail} · changes {step.loops.changes} · timeout {step.loops.timeout}
+        </Fact>
+      )}
+      {limit && <Fact name="time">{limit}</Fact>}
+      {step.needs.length > 0 && <Fact name="after">{step.needs.join(", ")}</Fact>}
+    </dl>
+  );
 }
 
 type Mode = "skip" | "goto" | null;
@@ -63,42 +90,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
         {step.kind && <span className="font-mono text-2xs text-muted">{step.kind}</span>}
         {step.bot && <Badge tone="accent">{step.bot}</Badge>}
       </summary>
-      <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono text-2xs text-muted">
-        <dt className={muted}>attempts</dt>
-        <dd>{step.attempts}</dd>
-        {step.retries > 0 && (
-          <>
-            <dt className={muted}>transient retries</dt>
-            <dd>{step.retries}</dd>
-          </>
-        )}
-        {step.resumes > 0 && (
-          <>
-            <dt className={muted}>auto resumes</dt>
-            <dd>{step.resumes}</dd>
-          </>
-        )}
-        {(step.loops.fail > 0 || step.loops.changes > 0 || step.loops.timeout > 0) && (
-          <>
-            <dt className={muted}>loops</dt>
-            <dd>
-              fail {step.loops.fail} · changes {step.loops.changes} · timeout {step.loops.timeout}
-            </dd>
-          </>
-        )}
-        {limit && (
-          <>
-            <dt className={muted}>time</dt>
-            <dd>{limit}</dd>
-          </>
-        )}
-        {step.needs.length > 0 && (
-          <>
-            <dt className={muted}>after</dt>
-            <dd>{step.needs.join(", ")}</dd>
-          </>
-        )}
-      </dl>
+      <StepFacts step={step} limit={limit} />
       {step.detail && <p className="mb-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted">{step.detail}</p>}
       {step.kind !== null && (
         <div className="flex flex-wrap items-center gap-2">
