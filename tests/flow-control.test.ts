@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { makeRig } from "./characterization/support.js";
+import { makeRig } from "./behavior/support.js";
 
 const FAN = [
   "id: fan",

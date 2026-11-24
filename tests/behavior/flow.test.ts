@@ -42,7 +42,7 @@ const WAIT = [
 
 const tree = { "pipelines/flow.yaml": FLOW, "pipelines/loop.yaml": LOOP, "pipelines/waiting.yaml": WAIT };
 
-describe("characterization: step flow", () => {
+describe("behavior: step flow", () => {
   it("runs agent, shell, approval and notify through to done", async () => {
     const rig = makeRig({ tree });
     const id = await rig.engine.commands.start(rig.rt.id, "add feature", { pipeline: "flow" });
