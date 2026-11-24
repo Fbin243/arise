@@ -12,4 +12,5 @@ local/
 *.local.yaml
 coverage
 .stryker-tmp
-reports
+research_notes/
+reports/
