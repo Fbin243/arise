@@ -128,11 +128,27 @@ describe("integration validation", () => {
 
 describe("pipeline validation against integrations", () => {
   const files = {
-    "bots/b.yaml": "model: m\n",
+    "agents/b.yaml": "model: m\n",
     "pipelines/p.yaml": [
       "steps:",
-      "  - { id: a, kind: demo.run }",
-      "  - { id: w, kind: wait, needs: [a], until: { event: demo.done }, poll: { every: 30s, probe: demo.look } }",
+      "  - id: a",
+      "    uses: demo.run",
+      "    with: {}",
+      "  - id: w",
+      "    needs:",
+      "      - a",
+      "    uses: wait",
+      "    with:",
+      "      watch:",
+      "        uses: demo.look",
+      "        with: {}",
+      "        every: 30s",
+      "      triggers:",
+      "        - when: demo.done",
+      "          then:",
+      "            uses: wait.resolve",
+      "            with:",
+      "              outcome: success",
     ].join("\n"),
   };
 

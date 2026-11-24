@@ -7,8 +7,18 @@ import { setup as baseSetup } from "./test-support.js";
 const RESUMABLE = [
   "id: resumable",
   "steps:",
-  "  - { id: build, kind: agent, bot: worker, prompt: build, resume: true }",
-  "  - { id: check, kind: shell, needs: [build], with: { run: check } }",
+  "  - id: build",
+  "    resume: true",
+  "    uses: agent",
+  "    with:",
+  "      prompt: build",
+  "      agent: worker",
+  "  - id: check",
+  "    needs:",
+  "      - build",
+  "    uses: script",
+  "    with:",
+  "      shell: check",
 ].join("\n");
 
 function setup(opts: Parameters<typeof baseSetup>[0] = {}) {

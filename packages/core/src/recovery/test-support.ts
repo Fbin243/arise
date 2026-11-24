@@ -127,7 +127,7 @@ export function setup(s: Setup) {
 }
 
 export const BUILD =
-  "steps:\n  - { id: build, kind: agent, bot: worker, prompt: build }\n  - { id: check, kind: shell, needs: [build], with: { run: check } }\n";
+  "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n  - id: check\n    needs:\n      - build\n    uses: script\n    with:\n      shell: check\n";
 
 export function hang(runtime: FakeRuntime, hangs: number) {
   let left = hangs;

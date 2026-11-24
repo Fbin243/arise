@@ -192,11 +192,11 @@ describe("code-quest end to end", () => {
 });
 
 describe("code-quest planning", () => {
-  const AUTO = "integrations:\n  code:\n    plan:\n      mode: auto\n      maxRevisionRounds: 1\n";
+  const AUTO = "configVersion: 2\nmodules:\n  code:\n    plan:\n      mode: auto\n      maxRevisionRounds: 1\n";
 
   it("asks questions, takes answers, waits for approval then implements", async () => {
     const h = await makeHarness({
-      config: "integrations:\n  code:\n    plan:\n      mode: grill\n",
+      config: "configVersion: 2\nmodules:\n  code:\n    plan:\n      mode: grill\n",
       replies: { planner: ["QUESTIONS:\n1. Which db?\nRecommended: sqlite", "PLAN: use sqlite\n1. do it"] },
     });
     const id = await h.questId();
@@ -241,7 +241,7 @@ describe("code-quest planning", () => {
 
   it("recovery keeps quests waiting on the user parked", async () => {
     const h = await makeHarness({
-      config: "integrations:\n  code:\n    plan:\n      mode: grill\n",
+      config: "configVersion: 2\nmodules:\n  code:\n    plan:\n      mode: grill\n",
       replies: { planner: ["QUESTIONS:\n1. q?\nRecommended: a"] },
     });
     const id = await h.questId();

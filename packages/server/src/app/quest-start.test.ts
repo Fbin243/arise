@@ -10,7 +10,7 @@ interface Body {
   run: { status: string; detail: string };
 }
 
-const WATCHER = ["id: finder", "schedule: every 30s", "action: { kind: script, run: find.sh }", "ttlMin: 120"].join("\n");
+const WATCHER = ["id: finder", "schedule: every 30s", "then:", "  uses: script", "  with:", "    run: find.sh", "expires: 120m"].join("\n");
 
 function harness(output: (n: number) => unknown) {
   const calls: ScriptRunArgs[] = [];

@@ -27,7 +27,7 @@ beforeAll(async () => {
     "acme/guarded": [
       {
         files: pack("acme/guarded", {
-          "guardrails/allow.yaml": "points: [beforeStep]\nrun: scripts/allow.py\n",
+          "guardrails/allow.yaml": "run: scripts/allow.py\non:\n  - beforeStep\n",
           "scripts/allow.py": 'print(\'{"decision":"allow"}\')\n',
           "pipelines/full.yaml": `guardrails: [acme/guarded:allow]\n${PIPE}`,
           "pipelines/short.yaml": `guardrails: [allow]\n${PIPE}`,
@@ -199,7 +199,7 @@ describe("namespaced registry from an installed pack", () => {
           expect(engine.store.quests.must(id).completed).toBe(1);
         }
         writeTree(f.home, {
-          "guardrails/allow.yaml": "points: [beforeStep]\nrun: scripts/block.py\n",
+          "guardrails/allow.yaml": "run: scripts/block.py\non:\n  - beforeStep\n",
           "scripts/block.py": 'print(\'{"decision":"block","reason":"user override"}\')\n',
         });
         expect(engine.reloadAll()).toEqual([]);
@@ -338,7 +338,9 @@ describe("precedence and ambiguity", () => {
     expect(origin?.origin).toBe("pack:arise/code@1.0.0");
     expect(engine.config.basePacks.map((p) => p.id)).toEqual(expect.arrayContaining(["arise/code", "arise/intake"]));
     expect(engine.config.baseActions.get("arise/code:code.plan")?.owner).toBe("code");
-    writeTree(f.home, { "config.yaml": "configVersion: 2\npacks:\n  arise/code:\n    config:\n      plan: { mode: direct }\n" });
+    writeTree(f.home, {
+      "config.yaml": "configVersion: 2\npacks:\n  arise/code:\n    config:\n      plan: { mode: direct }\n",
+    });
     engine.reloadAll();
     expect(engine.config.baseActions.get("arise/code:code.plan")?.config).toMatchObject({ plan: { mode: "direct" } });
     writeTree(f.home, { "config.yaml": "configVersion: 2\npacks:\n  arise/code:\n    enabled: false\n" });

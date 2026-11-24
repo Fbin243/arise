@@ -9,8 +9,22 @@ import { QuestService, createEnv } from "@arise/server";
 const PIPELINE = [
   "id: classify",
   "steps:",
-  "  - { id: route, uses: agent, with: { agent: router, prompt: 'classify', outputs: { type: object, properties: { label: { type: string } } } } }",
-  "  - { id: tell, uses: channel.send, needs: [route], with: { text: '{{steps.route.outputs.label}}' } }",
+  "  - id: route",
+  "    uses: agent",
+  "    with:",
+  "      agent: router",
+  "      prompt: classify",
+  "      outputs:",
+  "        type: object",
+  "        properties:",
+  "          label:",
+  "            type: string",
+  "  - id: tell",
+  "    uses: channel.send",
+  "    needs:",
+  "      - route",
+  "    with:",
+  '      message: "{{steps.route.outputs.label}}"',
 ].join("\n");
 
 test("an agent with runtime llm runs in a pipeline that has no repository", async () => {
@@ -20,7 +34,7 @@ test("an agent with runtime llm runs in a pipeline that has no repository", asyn
   mkdirSync(join(home, "pipelines"), { recursive: true });
   writeFileSync(join(home, "agents", "router.yaml"), "id: router\nmodel: test/fake\nruntime: llm\n");
   writeFileSync(join(home, "pipelines", "classify.yaml"), PIPELINE);
-  writeFileSync(join(home, "config.yaml"), "{}\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 2\n");
   const fake = makeFakePorts();
   const llm = createLlmRuntime({
     complete: async () => "",

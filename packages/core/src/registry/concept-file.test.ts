@@ -29,7 +29,10 @@ test("rejects an invalid JSON Schema in with", () => {
   expect(readActionFile(join(empty, "actions/x.y.yaml")).ok).toBe(false);
   const broken = tree({ "config.yaml": "configVersion: 2\n", "guardrails/g.yaml": "on: [\n" });
   expect(readGuardrail(join(broken, "guardrails/g.yaml")).ok).toBe(false);
-  const v1 = tree({ "actions/demo.echo.yaml": "run: scripts/echo.py\nwith: { type: object }\noutputs: { type: object }\n" });
+  const v1 = tree({
+    "config.yaml": "configVersion: 2\n",
+    "actions/demo.echo.yaml": "run: scripts/echo.py\nwith: { type: object }\noutputs: { type: object }\n",
+  });
   expect(readActionFile(join(v1, "actions/demo.echo.yaml")).ok).toBe(true);
   const err = new ConceptFileError([{ file: "a.yaml", line: 1, col: 1, path: "", message: "nope" }]);
   expect(err.message).toContain("a.yaml:1:1");

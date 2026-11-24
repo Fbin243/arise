@@ -47,9 +47,24 @@ describe("dag engine", () => {
       "fan",
       [
         "steps:",
-        "  - { id: a, kind: agent, bot: scout, prompt: look }",
-        "  - { id: b, kind: agent, bot: judge, prompt: judge }",
-        "  - { id: c, kind: agent, bot: worker, needs: [a, b], prompt: 'build {{title}}' }",
+        "  - id: a",
+        "    uses: agent",
+        "    with:",
+        "      prompt: look",
+        "      agent: scout",
+        "  - id: b",
+        "    uses: agent",
+        "    with:",
+        "      prompt: judge",
+        "      agent: judge",
+        "  - id: c",
+        "    needs:",
+        "      - a",
+        "      - b",
+        "    uses: agent",
+        "    with:",
+        "      prompt: build {{title}}",
+        "      agent: worker",
       ].join("\n"),
     );
     await ctx.engine.run(ctx.questId);
@@ -64,7 +79,19 @@ describe("dag engine", () => {
   it("never runs worktree-write steps together", async () => {
     const ctx = setup(
       "writers",
-      ["steps:", "  - { id: a, kind: agent, bot: worker, prompt: one }", "  - { id: b, kind: agent, bot: second, prompt: two }"].join("\n"),
+      [
+        "steps:",
+        "  - id: a",
+        "    uses: agent",
+        "    with:",
+        "      prompt: one",
+        "      agent: worker",
+        "  - id: b",
+        "    uses: agent",
+        "    with:",
+        "      prompt: two",
+        "      agent: second",
+      ].join("\n"),
     );
     await ctx.engine.run(ctx.questId);
     expect(ctx.status()).toEqual({ a: "success", b: "success" });
@@ -76,13 +103,27 @@ describe("dag engine", () => {
       "loop",
       [
         "steps:",
-        "  - { id: build, kind: agent, bot: worker, prompt: build }",
+        "  - id: build",
+        "    uses: agent",
+        "    with:",
+        "      prompt: build",
+        "      agent: worker",
         "  - id: check",
-        "    kind: shell",
-        "    needs: [build]",
-        "    with: { run: 'check {{branch}}' }",
-        "    on: { fail: { goto: build, prompt: 'fix {{detail}}' } }",
-        "  - { id: lint, kind: shell, needs: [check], with: { run: 'lint {{branch}}' } }",
+        "    needs:",
+        "      - build",
+        "    uses: script",
+        "    with:",
+        "      shell: check {{branch}}",
+        "    on:",
+        "      fail:",
+        "        goto: build",
+        "        prompt: fix {{detail}}",
+        "  - id: lint",
+        "    needs:",
+        "      - check",
+        "    uses: script",
+        "    with:",
+        "      shell: lint {{branch}}",
       ].join("\n"),
       { shellResults: [false, true, false] },
     );
@@ -97,8 +138,16 @@ describe("dag engine", () => {
       "gated",
       [
         "steps:",
-        "  - { id: gate, kind: approval, with: { text: 'ship {{title}}?' } }",
-        "  - { id: tell, kind: notify, needs: [gate], with: { text: done } }",
+        "  - id: gate",
+        "    uses: approval",
+        "    with:",
+        "      message: ship {{title}}?",
+        "  - id: tell",
+        "    needs:",
+        "      - gate",
+        "    uses: channel.send",
+        "    with:",
+        "      message: done",
       ].join("\n"),
     );
     await ctx.engine.run(ctx.questId);
@@ -113,7 +162,10 @@ describe("dag engine", () => {
   });
 
   it("renders facts into templates", async () => {
-    const ctx = setup("facts", "steps:\n  - { id: a, kind: agent, bot: scout, prompt: 'see {{note.text}} {{missing.fact|title}}' }\n");
+    const ctx = setup(
+      "facts",
+      "steps:\n  - id: a\n    uses: agent\n    with:\n      prompt: see {{note.text}} {{missing.fact|title}}\n      agent: scout\n",
+    );
     ctx.store.facts.set(ctx.questId, "note.text", "hello");
     await ctx.engine.run(ctx.questId);
     expect(ctx.fake.prompts[0]?.prompt).toBe("see hello do it");

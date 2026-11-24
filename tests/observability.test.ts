@@ -17,7 +17,7 @@ const PIPELINE = [
 ].join("\n");
 
 const TRIGGER = "id: after\nwhen: custom.obs.done\nthen: { uses: event.emit, with: { event: custom.obs.after } }\n";
-const GUARD = "points: [beforeStep]\nrun: audit.py\n";
+const GUARD = "on: [beforeStep]\nrun: audit.py\n";
 
 function rig() {
   const dir = mkdtempSync(join(tmpdir(), "arise-obs-"));
@@ -29,7 +29,7 @@ function rig() {
   writeFileSync(join(home, "triggers", "after.yaml"), TRIGGER);
   writeFileSync(join(home, "guardrails", "audit.yaml"), GUARD);
   writeFileSync(join(home, "guardrails", "audit.py"), "");
-  writeFileSync(join(home, "config.yaml"), "guardrails: [audit]\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 2\nguardrails: [audit]\n");
   const cap = captureTelemetry();
   const fake = makeFakePorts({ script: () => ({ stdout: '{"decision":"allow"}' }) });
   fake.ports.script = instrumentScripts(fake.ports.script, cap.telemetry);

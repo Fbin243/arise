@@ -19,7 +19,7 @@ test("orders layers defaults, modules, user then project", () => {
 });
 
 test("loads acp runtime files from runtimes/", () => {
-  const home = tree({ "runtimes/echo.yaml": "command: echo-agent\nargs: [--acp]\n" });
+  const home = tree({ "config.yaml": "configVersion: 2\n", "runtimes/echo.yaml": "command: echo-agent\nargs: [--acp]\n" });
   const loaded = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));
   expect(loaded.registries.runtimes.get("echo")?.value).toMatchObject({
     protocol: "acp",

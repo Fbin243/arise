@@ -30,7 +30,9 @@ describe("error classification", () => {
 
 describe("step timeout", () => {
   it("aborts a hung agent and blocks with the timeout reason", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: worker, prompt: build, timeoutMin: 0.0005 }\n" });
+    const t = setup({
+      pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    timeout: 30ms\n",
+    });
     const aborted = hang(t.runtime, 1);
     await t.dispatcher.idle();
     expect(aborted).toEqual(["sess-1"]);
@@ -43,8 +45,8 @@ describe("step timeout", () => {
 
   it("aborts a hung agent on the runtime that owns its session, not on the default one", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: remote, prompt: build, timeoutMin: 0.0005 }\n",
-      bots: { "bots/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\naccess: worktree-write\n" },
+      pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: remote\n    timeout: 30ms\n",
+      bots: { "agents/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\npermissions:\n  workspace: write\n" },
       files: { "runtimes/remote.yaml": "id: remote\ncommand: remote-agent\n" },
     });
     const aborted: string[] = [];
@@ -74,7 +76,7 @@ describe("step timeout", () => {
   it("follows on.timeout with a bounded loop", async () => {
     const t = setup({
       pipelineYaml:
-        "steps:\n  - id: build\n    kind: agent\n    bot: worker\n    prompt: build\n    timeoutMin: 0.0005\n    on: { timeout: { goto: build, prompt: 'again: {{detail}}', maxLoops: 1 } }\n",
+        'steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    on:\n      timeout:\n        goto: build\n        prompt: "again: {{detail}}"\n        maxLoops: 1\n    timeout: 30ms\n',
     });
     hang(t.runtime, 1);
     await t.dispatcher.idle();
@@ -86,7 +88,7 @@ describe("step timeout", () => {
   it("gives up when the timeout loop is exhausted", async () => {
     const t = setup({
       pipelineYaml:
-        "steps:\n  - id: build\n    kind: agent\n    bot: worker\n    prompt: build\n    timeoutMin: 0.0005\n    on: { timeout: { goto: build, maxLoops: 1, exhausted: gave up } }\n",
+        "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    on:\n      timeout:\n        goto: build\n        maxLoops: 1\n        exhausted: gave up\n    timeout: 30ms\n",
     });
     hang(t.runtime, 5);
     await t.dispatcher.idle();
@@ -95,7 +97,8 @@ describe("step timeout", () => {
 
   it("detects an agent that stopped producing activity", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: worker, prompt: build, idleMin: 0.0005, timeoutMin: 0 }\n",
+      pipelineYaml:
+        "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    timeout: 0m\n    idle: 30ms\n",
     });
     const aborted = hang(t.runtime, 1);
     t.runtime.activityAt = () => Date.now() - 60_000;
@@ -105,7 +108,9 @@ describe("step timeout", () => {
   });
 
   it("does not flag an agent that keeps producing activity", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: worker, prompt: build, idleMin: 0.5 }\n" });
+    const t = setup({
+      pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    idle: 30s\n",
+    });
     t.runtime.activityAt = () => Date.now();
     await t.dispatcher.idle();
     expect(t.status()["build"]).toBe("success");
@@ -113,7 +118,8 @@ describe("step timeout", () => {
 
   it("enforces the quest time limit while a step is running", async () => {
     const t = setup({
-      pipelineYaml: "limits: { maxMinutes: 0.0005 }\nsteps:\n  - { id: build, kind: agent, bot: worker, prompt: build, timeoutMin: 0 }\n",
+      pipelineYaml:
+        "limits:\n  maxMinutes: 0.0005\nsteps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n    timeout: 0m\n",
       config: "limits:\n  stepIdleMin: 0\n",
     });
     const aborted = hang(t.runtime, 1);
@@ -123,7 +129,10 @@ describe("step timeout", () => {
   });
 
   it("does not count paused clock time against the quest limit", async () => {
-    const t = setup({ pipelineYaml: "limits: { maxMinutes: 1 }\nsteps:\n  - { id: build, kind: agent, bot: worker, prompt: build }\n" });
+    const t = setup({
+      pipelineYaml:
+        "limits:\n  maxMinutes: 1\nsteps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n",
+    });
     await t.dispatcher.idle();
     t.store.quests.patch(t.questId, { started_at: Date.now() - 3_600_000, wait_since: null });
     expect(timeExceeded(t.pipeline.engineDeps, t.questId)).toBe(true);
@@ -132,7 +141,7 @@ describe("step timeout", () => {
   });
 
   it("kills a running script when the step is interrupted", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: script, run: slow.sh, timeoutMin: 5 }\n" });
+    const t = setup({ pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: slow.sh\n    timeout: 5m\n" });
     let seen: AbortSignal | undefined;
     t.fake.ports.script.run = (a) => {
       seen = a.signal;
@@ -149,7 +158,7 @@ describe("step timeout", () => {
   });
 
   it("pauses a running step by hand, freezes the clock and resumes later", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: script, run: slow.sh, timeoutMin: 5 }\n" });
+    const t = setup({ pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: slow.sh\n    timeout: 5m\n" });
     let calls = 0;
     t.fake.ports.script.run = (a) => {
       calls += 1;
@@ -179,7 +188,7 @@ describe("step timeout", () => {
 
   it("turns a script timeout into a timeout outcome", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: job, kind: script, run: slow.sh, timeoutSec: 1 }\n",
+      pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: slow.sh\n      timeout: 1s\n",
       opts: { script: () => ({ exitCode: null, timedOut: true }) },
     });
     await t.dispatcher.idle();
@@ -270,7 +279,8 @@ describe("transient errors", () => {
   it("retries a script that exits 75 and one that answers retry", async () => {
     let calls = 0;
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: job, kind: script, run: net.sh, retry: { max: 3, backoffSec: [0.01] } }\n",
+      pipelineYaml:
+        "steps:\n  - id: job\n    retry:\n      max: 3\n      backoff:\n        - 10ms\n    uses: script\n    with:\n      run: net.sh\n",
       opts: {
         script: () => {
           calls += 1;
@@ -293,7 +303,7 @@ describe("transient errors", () => {
   it("keeps a waiting script waiting when a poll fails transiently", async () => {
     let calls = 0;
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: job, kind: script, run: poll.sh }\n",
+      pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: poll.sh\n",
       opts: {
         script: () => {
           calls += 1;
@@ -316,8 +326,8 @@ describe("transient errors", () => {
 
   it("tries fallback models before pausing", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: build, kind: agent, bot: backup, prompt: build }\n",
-      bots: { "bots/backup.yaml": "id: backup\nmodel: test/one\nfallbackModels: [test/two]\naccess: worktree-write\n" },
+      pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: backup\n",
+      bots: { "agents/backup.yaml": "id: backup\nmodel: test/one\nfallbackModels:\n  - test/two\npermissions:\n  workspace: write\n" },
     });
     const models: string[] = [];
     t.runtime.runAgent = (a) => {

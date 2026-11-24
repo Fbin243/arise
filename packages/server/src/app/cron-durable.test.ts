@@ -53,7 +53,7 @@ describe("recurring cron on durable jobs", () => {
       [CRON]:
         "schedule: every 1h\nthen: { uses: event.emit, with: { event: custom.beat, payload: { day: '{{date}}', job: '{{job}}' } } }\n",
       "triggers/mirror.yaml":
-        "when: cron.beat\nthen: { uses: event.emit, with: { event: custom.mirror, payloadMap: { who: payload.job } } }\n",
+        'when: cron.beat\nthen:\n  uses: event.emit\n  with:\n    event: custom.mirror\n    payload:\n      who: "{{ payload.job }}"\n',
     };
     const first = setup(files, { dbPath, dir });
     const store = first.engine.store;
@@ -118,7 +118,7 @@ describe("triggers/*.yaml through the trigger engine", () => {
   const files = {
     "scripts/gate.ts": `${BUN}const e = req.event;\nif (e.drop) console.log("[SILENT]");\nelse if (e.boom) { console.error("bad input"); process.exit(3); }\nelse console.log(JSON.stringify({ payload: { pr: e.pr, tag: "filtered" } }));\n`,
     "triggers/gate.yaml":
-      "when: custom.in\nfilter: gate.ts\nthen: { uses: event.emit, with: { event: custom.out, payloadMap: { pr: payload.pr, tag: payload.tag } } }\n",
+      'when: custom.in\nfilter: gate.ts\nthen:\n  uses: event.emit\n  with:\n    event: custom.out\n    payload:\n      pr: "{{ payload.pr }}"\n      tag: "{{ payload.tag }}"\n',
     "triggers/off.yaml": "when: custom.in\nenabled: false\nthen: { uses: event.emit, with: { event: custom.never } }\n",
   };
   it("runs the filter script: transforms the payload, drops silent events, records failures and skips disabled triggers", async () => {

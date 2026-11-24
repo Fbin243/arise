@@ -15,11 +15,31 @@ import {
 
 const YAML = [
   "steps:",
-  "  - { id: build, uses: agent, with: { agent: worker } }",
-  "  - { id: check, uses: script, needs: [build], with: { shell: ok } }",
-  "  - { id: fix, uses: agent, needs: [check], onlyOnLoop: true, with: { agent: worker } }",
-  "  - { id: scout1, uses: agent, with: { agent: scout } }",
-  "  - { id: scout2, uses: agent, with: { agent: scout } }",
+  "  - id: build",
+  "    uses: agent",
+  "    with:",
+  "      agent: worker",
+  "  - id: check",
+  "    uses: script",
+  "    needs:",
+  "      - build",
+  "    with:",
+  "      shell: ok",
+  "  - id: fix",
+  "    uses: agent",
+  "    needs:",
+  "      - check",
+  "    with:",
+  "      agent: worker",
+  "    when: input.given == true",
+  "  - id: scout1",
+  "    uses: agent",
+  "    with:",
+  "      agent: scout",
+  "  - id: scout2",
+  "    uses: agent",
+  "    with:",
+  "      agent: scout",
 ].join("\n");
 
 function rig(yaml = YAML) {
@@ -109,7 +129,9 @@ test("a quest stops when finished, blocked for a human or paused by hand", () =>
 });
 
 test("finds waiting steps and expires them after maxWaitMin", async () => {
-  const t = rig("steps:\n  - { id: w, uses: wait, maxWaitMin: 1, with: { until: { event: custom.x } } }\n  - { id: g, uses: approval }\n");
+  const t = rig(
+    "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.x\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n    maxWait: 1m\n  - id: g\n    uses: approval\n",
+  );
   t.store.stepState.setState(t.questId, "w", "waiting");
   t.store.stepState.setState(t.questId, "g", "waiting");
   expect(waitingSteps(t.d, t.questId, t.def).map((s) => s.id)).toEqual(["w"]);

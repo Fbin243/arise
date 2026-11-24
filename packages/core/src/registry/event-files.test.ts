@@ -14,11 +14,15 @@ const FOO = [
 
 test("loads events/<name>.yaml, later layers win, and invalid files are skipped", () => {
   const user = tree({
+    "config.yaml": "configVersion: 2\n",
     "events/foo.bar.yaml": FOO,
     "events/broken.yaml": "schema: { type: string }\n",
     "events/other.yaml": `id: mismatch\n${FOO}`,
   });
-  const project = tree({ "events/foo.bar.yaml": "schema:\n  type: object\n  properties:\n    n: { type: number }\n" });
+  const project = tree({
+    "config.yaml": "configVersion: 2\n",
+    "events/foo.bar.yaml": "schema:\n  type: object\n  properties:\n    n: { type: number }\n",
+  });
   const decls = loadEventDecls([
     { dir: user, source: "user" },
     { dir: project, source: "project" },
@@ -32,7 +36,7 @@ test("loads events/<name>.yaml, later layers win, and invalid files are skipped"
 });
 
 test("a declared payload schema reports the failing field", () => {
-  const dir = tree({ "events/foo.bar.yaml": `key: id\n${FOO}` });
+  const dir = tree({ "config.yaml": "configVersion: 2\n", "events/foo.bar.yaml": `key: id\n${FOO}` });
   const decl = loadEventDecls([{ dir, source: "user" }]).get("foo.bar");
   if (decl === undefined) throw new Error("foo.bar");
   expect(decl.key).toBe("id");

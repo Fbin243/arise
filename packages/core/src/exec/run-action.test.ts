@@ -18,7 +18,8 @@ import { StepRuns } from "./step-runs.js";
 test("looks up signal handlers and parallel-safety from the action registry", () => {
   const home = tree({
     ...BOTS,
-    "pipelines/p.yaml": "steps:\n  - { id: a, kind: approval }\n  - { id: b, kind: notify, with: { text: hi } }\n",
+    "pipelines/p.yaml":
+      "steps:\n  - id: a\n    uses: approval\n    with: {}\n  - id: b\n    uses: channel.send\n    with:\n      message: hi\n",
   });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
@@ -164,7 +165,12 @@ function runCore(yaml: string, extra: Record<string, string> = {}) {
     shells.push(...commands.map((command) => command.run));
     return shellRun(dir, commands);
   };
-  const home = tree({ ...(extra["config.yaml"] === undefined ? BOTS : {}), ...extra, "pipelines/p.yaml": yaml });
+  const home = tree({
+    "config.yaml": "configVersion: 2\n",
+    ...(extra["config.yaml"] === undefined ? BOTS : {}),
+    ...extra,
+    "pipelines/p.yaml": yaml,
+  });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);
@@ -188,8 +194,16 @@ test("does not re-render generated text into a core agent prompt, commit, script
   const agent = runCore(
     [
       "steps:",
-      "  - { id: a, uses: demo.produce }",
-      "  - { id: b, uses: agent, needs: [a], with: { agent: worker, prompt: '{{steps.a.outputs.text}}', commit: '{{steps.a.outputs.text}}' } }",
+      "  - id: a",
+      "    uses: demo.produce",
+      "  - id: b",
+      "    uses: agent",
+      "    needs:",
+      "      - a",
+      "    with:",
+      "      agent: worker",
+      '      prompt: "{{steps.a.outputs.text}}"',
+      '      checkpoint: "{{steps.a.outputs.text}}"',
     ].join("\n"),
   );
   await agent.engine.run(agent.questId);

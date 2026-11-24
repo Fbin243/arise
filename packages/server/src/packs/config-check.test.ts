@@ -19,7 +19,9 @@ describe("the packs key in config.yaml", () => {
 
   test("validates the settings shape with positions", () => {
     const dir = tempDir();
-    writeTree(dir, { "config.yaml": "configVersion: 2\npacks:\n  acme/x:\n    enabled: yes please\n  Bad:\n    enabled: true\n" });
+    writeTree(dir, {
+      "config.yaml": "configVersion: 2\npacks:\n  acme/x:\n    enabled: yes please\n  Bad:\n    enabled: true\n",
+    });
     const problems = packsConfigProblems(join(dir, "config.yaml"));
     expect(problems.map((p) => p.path).sort()).toEqual(["packs.Bad", "packs.acme/x.enabled"].sort());
     expect(problems[0]?.line).toBeGreaterThan(1);
@@ -37,14 +39,16 @@ describe("the packs key in config.yaml", () => {
   test("settings merge with the project overriding the user per pack", () => {
     const home = tempDir();
     const project = tempDir();
-    writeTree(home, { "config.yaml": "packs:\n  a/one: { enabled: false }\n  a/two: { config: { k: 1 } }\n" });
-    writeTree(project, { ".arise/config.yaml": "packs:\n  a/one: { enabled: true }\n" });
+    writeTree(home, {
+      "config.yaml": "configVersion: 2\npacks:\n  a/one: { enabled: false }\n  a/two: { config: { k: 1 } }\n",
+    });
+    writeTree(project, { ".arise/config.yaml": "configVersion: 2\npacks:\n  a/one: { enabled: true }\n" });
     const read = readPackSettings(home, project);
     expect(read.problems).toEqual([]);
     expect(read.settings).toEqual({ "a/one": { enabled: true, config: {} }, "a/two": { enabled: true, config: { k: 1 } } });
-    writeTree(home, { "config.yaml": "packs: 5\n" });
+    writeTree(home, { "config.yaml": "configVersion: 2\npacks: 5\n" });
     expect(readPackSettings(home, null).problems[0]).toContain("packs");
-    writeTree(home, { "config.yaml": "a: [" });
+    writeTree(home, { "config.yaml": "configVersion: 2\na: [" });
     expect(readPackSettings(home, null).problems).toHaveLength(1);
     expect(readPackSettings(null, null)).toEqual({ settings: {}, problems: [] });
   });

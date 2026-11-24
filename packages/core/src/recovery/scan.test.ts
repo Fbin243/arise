@@ -11,7 +11,7 @@ function scan(t: ReturnType<typeof setup>, now: number, dry = false) {
 describe("quest scan", () => {
   it("reminds about a blocked quest once per interval", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: job, kind: shell, with: { run: x } }\n",
+      pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      shell: x\n",
       opts: { shellResults: [false] },
       config: "recovery:\n  remindMin: 30\n",
     });
@@ -28,7 +28,10 @@ describe("quest scan", () => {
   });
 
   it("dry scans do not consume reminders", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: shell, with: { run: x } }\n", opts: { shellResults: [false] } });
+    const t = setup({
+      pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      shell: x\n",
+      opts: { shellResults: [false] },
+    });
     await t.dispatcher.idle();
     const at = Date.now() + 120 * MIN;
     expect(scan(t, at, true).findings).toHaveLength(1);
@@ -38,7 +41,7 @@ describe("quest scan", () => {
   });
 
   it("flags a step that shows running with nothing executing it, once", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: notify, with: { text: hi } }\n" });
+    const t = setup({ pipelineYaml: "steps:\n  - id: job\n    uses: channel.send\n    with:\n      message: hi\n" });
     await t.dispatcher.idle();
     t.store.quests.patch(t.questId, { completed: 0 });
     t.store.steps.set(t.questId, "job", "running");
@@ -51,7 +54,7 @@ describe("quest scan", () => {
   });
 
   it("reminds about an approval that has waited past remindMin", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - { id: gate, kind: approval, remindMin: 10 }\n" });
+    const t = setup({ pipelineYaml: "steps:\n  - id: gate\n    uses: approval\n    with: {}\n    remind: 10m\n" });
     await t.dispatcher.idle();
     const at = Date.now();
     expect(scan(t, at + 5 * MIN).findings).toEqual([]);
@@ -59,7 +62,10 @@ describe("quest scan", () => {
   });
 
   it("asks to advance a wait that passed maxWaitMin", async () => {
-    const t = setup({ pipelineYaml: "steps:\n  - id: w\n    kind: wait\n    maxWaitMin: 5\n    until: { event: custom.never }\n" });
+    const t = setup({
+      pipelineYaml:
+        "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.never\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n    maxWait: 5m\n",
+    });
     await t.dispatcher.idle();
     const at = Date.now();
     expect(scan(t, at + 2 * MIN).advance).toEqual([]);
@@ -68,7 +74,7 @@ describe("quest scan", () => {
 
   it("reports a quota pause that nobody has resumed", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: job, kind: agent, bot: worker, prompt: x }\n",
+      pipelineYaml: "steps:\n  - id: job\n    uses: agent\n    with:\n      prompt: x\n      agent: worker\n",
       config: "recovery:\n  quotaCooldownMin: 0\n  remindMin: 30\n",
     });
     t.runtime.runAgent = () => Promise.reject(new Error("insufficient_quota"));

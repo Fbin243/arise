@@ -6,12 +6,25 @@ import { setup as baseSetup } from "./test-support.js";
 const FLOW = [
   "id: flow",
   "steps:",
-  "  - { id: a, kind: notify, with: { text: one } }",
-  "  - { id: b, kind: shell, needs: [a], with: { run: b } }",
-  "  - { id: c, kind: notify, needs: [b], with: { text: three } }",
+  "  - id: a",
+  "    uses: channel.send",
+  "    with:",
+  "      message: one",
+  "  - id: b",
+  "    needs:",
+  "      - a",
+  "    uses: script",
+  "    with:",
+  "      shell: b",
+  "  - id: c",
+  "    needs:",
+  "      - b",
+  "    uses: channel.send",
+  "    with:",
+  "      message: three",
 ].join("\n");
 
-const WATCHER = "id: pods\nschedule: every 1m\naction: { kind: script, run: pods.sh }\ninstances:\n  - { params: {} }\n";
+const WATCHER = "id: pods\nschedule: every 1m\ninstances:\n  - params: {}\nthen:\n  uses: script\n  with:\n    run: pods.sh\n";
 
 function setup(opts: Parameters<typeof baseSetup>[0] = {}, files: Record<string, string> = {}) {
   const ctx = baseSetup(opts, undefined, { "pipelines/flow.yaml": FLOW, ...files });

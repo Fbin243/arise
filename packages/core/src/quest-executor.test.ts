@@ -3,16 +3,45 @@ import { BUILD, hang, setup } from "./recovery/test-support.js";
 
 const GATED = [
   "steps:",
-  "  - { id: draft, kind: agent, bot: worker, prompt: draft }",
-  "  - { id: gate, kind: approval, needs: [draft], with: { text: 'ok?' } }",
-  "  - { id: ship, kind: notify, needs: [gate], with: { text: shipped } }",
+  "  - id: draft",
+  "    uses: agent",
+  "    with:",
+  "      prompt: draft",
+  "      agent: worker",
+  "  - id: gate",
+  "    needs:",
+  "      - draft",
+  "    uses: approval",
+  "    with:",
+  "      message: ok?",
+  "  - id: ship",
+  "    needs:",
+  "      - gate",
+  "    uses: channel.send",
+  "    with:",
+  "      message: shipped",
 ].join("\n");
 
 const RESUMABLE = [
   "steps:",
-  "  - { id: plan, kind: notify, with: { text: planned } }",
-  "  - { id: build, kind: agent, bot: worker, needs: [plan], prompt: build, resume: true }",
-  "  - { id: check, kind: shell, needs: [build], with: { run: check } }",
+  "  - id: plan",
+  "    uses: channel.send",
+  "    with:",
+  "      message: planned",
+  "  - id: build",
+  "    needs:",
+  "      - plan",
+  "    resume: true",
+  "    uses: agent",
+  "    with:",
+  "      prompt: build",
+  "      agent: worker",
+  "  - id: check",
+  "    needs:",
+  "      - build",
+  "    uses: script",
+  "    with:",
+  "      shell: check",
 ].join("\n");
 
 describe("QuestExecutor run", () => {
@@ -87,7 +116,7 @@ describe("QuestExecutor run", () => {
   it("skips a step whose when is false (the migrated onlyOnLoop)", async () => {
     const t = setup({
       pipelineYaml:
-        "steps:\n  - { id: fix, kind: notify, with: { onlyOnLoop: true, text: x } }\n  - { id: done, kind: notify, needs: [fix], with: { text: y } }\n",
+        "steps:\n  - id: fix\n    uses: channel.send\n    with:\n      message: x\n    when: input.given == true\n  - id: done\n    needs:\n      - fix\n    uses: channel.send\n    with:\n      message: y\n",
     });
     await t.dispatcher.idle();
     expect(t.store.steps.list(t.questId).find((s) => s.step_id === "fix")?.detail).toBe("skipped: when is false");
@@ -173,7 +202,7 @@ describe("QuestExecutor advance", () => {
 
   it("times out a waiting step that waited past maxWaitMin", async () => {
     const t = setup({
-      pipelineYaml: "steps:\n  - { id: hold, kind: script, run: x.sh, maxWaitMin: 0.0001 }\n",
+      pipelineYaml: "steps:\n  - id: hold\n    uses: script\n    with:\n      run: x.sh\n    maxWait: 6ms\n",
     });
     await t.dispatcher.idle();
     t.reopen();

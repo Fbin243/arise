@@ -13,8 +13,9 @@ export function tree(files: Record<string, string>, prefix = "arise-core-"): str
 }
 
 export const BOTS: Record<string, string> = {
-  "bots/worker.yaml": "id: worker\nmodel: test/work\naccess: worktree-write\naliases: [w1]\n",
-  "bots/second.yaml": "id: second\nmodel: test/work\naccess: worktree-write\n",
-  "bots/scout.yaml": "id: scout\nmodel: test/read\naccess: read-only\n",
-  "bots/judge.yaml": "id: judge\nmodel: test/read\naccess: read-only\n",
+  "config.yaml": "configVersion: 2\n",
+  "agents/worker.yaml": "id: worker\nmodel: test/work\naliases:\n  - w1\npermissions:\n  workspace: write\n",
+  "agents/second.yaml": "id: second\nmodel: test/work\npermissions:\n  workspace: write\n",
+  "agents/scout.yaml": "id: scout\nmodel: test/read\npermissions:\n  workspace: read\n",
+  "agents/judge.yaml": "id: judge\nmodel: test/read\npermissions:\n  workspace: read\n",
 };
