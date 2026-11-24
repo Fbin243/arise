@@ -55,7 +55,7 @@ async function runJobs(rig: Rig): Promise<void> {
   await sleep(40);
 }
 
-describe("characterization: triggers", () => {
+describe("behavior: triggers", () => {
   it("starts a quest from a cron job when its schedule fires", async () => {
     const rig = makeRig({ tree: { "pipelines/quick.yaml": QUICK, "cron/nightly.yaml": NIGHTLY } });
     const t0 = Date.now();

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createChatBackend, createHttpAccounts } from "@arise/builtins";
 import { createApiClient } from "@arise/client";
 import { ActivityHub, ChangeBroadcaster, createApp } from "@arise/server";
-import { makeRig } from "./characterization/support.js";
+import { makeRig } from "./behavior/support.js";
 
 const GATED = [
   "id: gated",

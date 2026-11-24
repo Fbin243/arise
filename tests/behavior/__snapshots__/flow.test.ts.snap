@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`characterization: step flow runs agent, shell, approval and notify through to done: parked at approval 1`] = `
+exports[`behavior: step flow runs agent, shell, approval and notify through to done: parked at approval 1`] = `
 {
   "log": [
     "timeline queued: add feature",
@@ -58,7 +58,7 @@ exports[`characterization: step flow runs agent, shell, approval and notify thro
 }
 `;
 
-exports[`characterization: step flow runs agent, shell, approval and notify through to done: approved 1`] = `
+exports[`behavior: step flow runs agent, shell, approval and notify through to done: approved 1`] = `
 {
   "log": [
     "timeline queued: add feature",
@@ -124,7 +124,7 @@ exports[`characterization: step flow runs agent, shell, approval and notify thro
 }
 `;
 
-exports[`characterization: step flow loops back on fail and finishes once the check goes green 1`] = `
+exports[`behavior: step flow loops back on fail and finishes once the check goes green 1`] = `
 {
   "log": [
     "timeline queued: fix it",
@@ -191,7 +191,7 @@ exports[`characterization: step flow loops back on fail and finishes once the ch
 }
 `;
 
-exports[`characterization: step flow stops looping at maxLoops and parks the quest for a human 1`] = `
+exports[`behavior: step flow stops looping at maxLoops and parks the quest for a human 1`] = `
 {
   "log": [
     "timeline queued: never green",
@@ -268,7 +268,7 @@ exports[`characterization: step flow stops looping at maxLoops and parks the que
 }
 `;
 
-exports[`characterization: step flow waits for events, loops through the fix step on flaky and steer events, completes on the matching event 1`] = `
+exports[`behavior: step flow waits for events, loops through the fix step on flaky and steer events, completes on the matching event 1`] = `
 {
   "log": [
     "timeline queued: ship it",
@@ -358,7 +358,7 @@ exports[`characterization: step flow waits for events, loops through the fix ste
 }
 `;
 
-exports[`characterization: step flow parks the quest when a failOn event arrives and the step has no fail rule 1`] = `
+exports[`behavior: step flow parks the quest when a failOn event arrives and the step has no fail rule 1`] = `
 {
   "log": [
     "timeline queued: ship it",

@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`characterization: triggers starts a quest from a cron job when its schedule fires 1`] = `
+exports[`behavior: triggers starts a quest from a cron job when its schedule fires 1`] = `
 {
   "log": [
     "bus cron.nightly new {"job":"nightly","key":"nightly","trigger":"scheduled","runId":"<id2>","date":"<date>","time":"<iso>","repo":"","title":"nightly <date>"}",
@@ -47,7 +47,7 @@ exports[`characterization: triggers starts a quest from a cron job when its sche
 }
 `;
 
-exports[`characterization: triggers starts a quest from a watch run and starts again once the first quest ended 1`] = `
+exports[`behavior: triggers starts a quest from a watch run and starts again once the first quest ended 1`] = `
 {
   "log": [
     "script tickets.sh exit=0",
@@ -136,7 +136,7 @@ exports[`characterization: triggers starts a quest from a watch run and starts a
 }
 `;
 
-exports[`characterization: triggers dedupes a watch start while the first quest is still running 1`] = `
+exports[`behavior: triggers dedupes a watch start while the first quest is still running 1`] = `
 {
   "log": [
     "script tickets.sh exit=0",

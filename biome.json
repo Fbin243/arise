@@ -15,7 +15,6 @@
       "biome.ratchet.json",
       "knip.json",
       "package.json",
-      "stryker.config.json",
       "tsconfig.base.json",
       "bunfig.toml",
       "docker-compose.yml",

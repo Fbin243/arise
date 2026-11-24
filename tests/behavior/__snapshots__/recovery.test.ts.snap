@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`characterization: recovery retries transient errors with backoff and then succeeds without spending fix loops 1`] = `
+exports[`behavior: recovery retries transient errors with backoff and then succeeds without spending fix loops 1`] = `
 {
   "log": [
     "timeline queued: retry me",
@@ -61,7 +61,7 @@ exports[`characterization: recovery retries transient errors with backoff and th
 }
 `;
 
-exports[`characterization: recovery gives up after the retry budget and asks for a human 1`] = `
+exports[`behavior: recovery gives up after the retry budget and asks for a human 1`] = `
 {
   "log": [
     "timeline queued: always down",
@@ -127,7 +127,7 @@ exports[`characterization: recovery gives up after the retry budget and asks for
 }
 `;
 
-exports[`characterization: recovery pauses on a quota error and resumes after the cooldown 1`] = `
+exports[`behavior: recovery pauses on a quota error and resumes after the cooldown 1`] = `
 {
   "log": [
     "timeline queued: needs credits",
@@ -181,7 +181,7 @@ exports[`characterization: recovery pauses on a quota error and resumes after th
 }
 `;
 
-exports[`characterization: recovery keeps a quota pause across a restart and resumes on the new engine: after restart 1`] = `
+exports[`behavior: recovery keeps a quota pause across a restart and resumes on the new engine: after restart 1`] = `
 [
   {
     "facts": {},
@@ -210,7 +210,7 @@ exports[`characterization: recovery keeps a quota pause across a restart and res
 ]
 `;
 
-exports[`characterization: recovery keeps a quota pause across a restart and resumes on the new engine 1`] = `
+exports[`behavior: recovery keeps a quota pause across a restart and resumes on the new engine 1`] = `
 {
   "log": [
     "timeline queued: needs credits",
@@ -265,7 +265,7 @@ exports[`characterization: recovery keeps a quota pause across a restart and res
 }
 `;
 
-exports[`characterization: recovery resumes a step interrupted by a restart on the new engine 1`] = `
+exports[`behavior: recovery resumes a step interrupted by a restart on the new engine 1`] = `
 {
   "log": [
     "timeline queued: interrupted",

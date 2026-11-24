@@ -13,7 +13,7 @@ const QUOTA = "recovery:\n  quotaCooldownMin: 30\n";
 const tree = { "pipelines/build.yaml": BUILD };
 const MINUTE = 60_000;
 
-describe("characterization: recovery", () => {
+describe("behavior: recovery", () => {
   it("retries transient errors with backoff and then succeeds without spending fix loops", async () => {
     const rig = makeRig({
       tree,

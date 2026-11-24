@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeF
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLlmRuntime } from "@arise/adapters";
-import { ACP_RESEARCH_AGENT } from "./acp-research-agent.js";
+import { ACP_RESEARCH_AGENT } from "./fixtures/acp-research-agent.js";
 import { type Rig, E2E_TIMEOUT_MS, PYTHON, bootExample, readEnv, skewedClock, startApi, stepStates } from "./examples-support.js";
 
 interface Turn {
@@ -30,7 +30,10 @@ function shim(): { bin: string; log: string } {
   const log = join(bin, "agent.log");
   writeFileSync(log, "");
   const path = join(bin, "research-agent");
-  writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "acp-research-agent.ts")}" --log "${log}" "$@"\n`);
+  writeFileSync(
+    path,
+    `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fixtures/acp-research-agent.ts")}" --log "${log}" "$@"\n`,
+  );
   chmodSync(path, 0o755);
   return { bin, log };
 }
