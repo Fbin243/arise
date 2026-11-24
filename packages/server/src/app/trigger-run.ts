@@ -1,5 +1,5 @@
-import type { ExecResult, RunStatus, TriggerRow, WebhookView } from "@arise/core";
-import { recordOf, renderBraces, webhookViewOf, runScript, scriptDirs, keepHolds, leave, triggerAcquire, triggerRateOk } from "@arise/core";
+import type { ExecResult, RunStatus, TriggerRow } from "@arise/core";
+import { recordOf, renderString, eventContext, runScript, scriptDirs, keepHolds, leave, triggerAcquire, triggerRateOk } from "@arise/core";
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 import { findCron } from "./cron-jobs.js";
@@ -8,9 +8,8 @@ import { resolveWebhook } from "./webhook-router.js";
 import { type ThenRun, actionsOf, runThenExec, thenFromJob } from "./then-run.js";
 
 function grouped(event: BusEvent, count: number): BusEvent {
-  const nested = event.payload["payload"];
-  if (count < 2 || typeof nested !== "object" || nested === null || Array.isArray(nested)) return event;
-  return { ...event, payload: { ...event.payload, payload: { ...nested, coalesced: count } } };
+  if (count < 2) return event;
+  return { ...event, payload: { ...event.payload, coalesced: count } };
 }
 
 function settleCron(
@@ -127,26 +126,29 @@ function cronRun(engine: QuestService, row: TriggerRow, event: BusEvent): ThenRu
   const raw = event.payload["trigger"];
   const trigger = raw === "manual" || raw === "webhook" || raw === "quest" ? raw : "scheduled";
   const stamp = typeof event.payload["time"] === "string" ? Date.parse(event.payload["time"]) : Number.NaN;
-  return thenFromJob(engine, job, Number.isNaN(stamp) ? event.createdAt : stamp, trigger);
+  const run = thenFromJob(engine, job, Number.isNaN(stamp) ? event.createdAt : stamp, trigger);
+  const view = { ...run.vars, ...eventContext(event) };
+  return { ...run, view, render: (template) => renderString(template, view) };
 }
 
 function hookRepo(
   engine: QuestService,
   row: TriggerRow,
-  view: WebhookView,
+  event: BusEvent,
 ): { actionsRepo: string | undefined; repo: RepoRuntime | undefined } {
   const hook = row.source.startsWith("webhook:") ? resolveWebhook(engine, row.source.slice("webhook:".length)) : undefined;
   const ref = recordOf(row.then["with"])["repo"];
-  const named = typeof ref === "string" ? renderBraces(ref, view) : view.repo;
+  const named = typeof ref === "string" ? renderString(ref, eventContext(event)) : event.payload["repo"];
+  if (typeof named !== "string") return { actionsRepo: hook?.repo?.id, repo: hook?.repo };
   return { actionsRepo: hook?.repo?.id, repo: named === "" ? hook?.repo : engine.config.repoByRef(named) };
 }
 
 function genericRun(engine: QuestService, row: TriggerRow, event: BusEvent): ThenRun {
-  const view = webhookViewOf(event.payload);
+  const view = eventContext(event);
   const binding = row.waitToken == null ? undefined : engine.store.waits.get(row.waitToken);
   const boundQuest = binding === undefined ? undefined : engine.store.quests.get(binding.questId);
   const scopedRepo = boundQuest?.repo_id == null ? undefined : engine.config.repos.get(boundQuest.repo_id);
-  const { repo, actionsRepo } = binding === undefined ? hookRepo(engine, row, view) : { repo: scopedRepo, actionsRepo: scopedRepo?.id };
+  const { repo, actionsRepo } = binding === undefined ? hookRepo(engine, row, event) : { repo: scopedRepo, actionsRepo: scopedRepo?.id };
   return {
     engine,
     ...(binding === undefined ? {} : { waitScope: { token: binding.token, triggerId: row.id, eventId: event.id } }),
@@ -156,8 +158,8 @@ function genericRun(engine: QuestService, row: TriggerRow, event: BusEvent): The
     view,
     source: row.source,
     repo,
-    vars: Object.fromEntries(Object.entries(event.payload).flatMap(([key, value]) => (typeof value === "string" ? [[key, value]] : []))),
-    render: (template) => renderBraces(template, view),
+    vars: {},
+    render: (template) => renderString(template, view),
     scriptInput: { event: event.payload, trigger: row.id, now: new Date().toISOString() },
     deliver: stringsOf(row.then["deliver"]),
     area: row.source.startsWith("cron:") ? "cron" : "hooks",

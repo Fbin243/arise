@@ -9,16 +9,13 @@ import { triggerRateOk } from "./gate.js";
 import { METRICS } from "../telemetry/metrics.js";
 import { Telemetry } from "../telemetry/telemetry.js";
 import { renderString } from "../exec/template.js";
-import { renderBraces, webhookViewOf } from "../webhook.js";
+import { eventContext } from "../event-context.js";
 
 const DEFAULT_MAX_WAIT_FACTOR = 10;
 
 function dedupeOf(row: TriggerRow, event: BusEvent): string {
   if (row.dedupeKey === null || row.dedupeKey === "") return event.id;
-  const vars: Record<string, unknown> = { event: event.payload, ...event.payload };
-  const mustache = renderString(row.dedupeKey, vars);
-  if (mustache !== row.dedupeKey) return mustache;
-  return renderBraces(row.dedupeKey, webhookViewOf(event.payload));
+  return renderString(row.dedupeKey, eventContext(event));
 }
 
 function countOf(payload: Record<string, unknown> | null | undefined): number {

@@ -1,11 +1,11 @@
-import type { WebhookView } from "@arise/core";
+import type { HookPayload } from "./webhook-process.js";
 
 interface Pending {
-  view: WebhookView;
+  view: HookPayload;
   count: number;
   first: number;
   timer: ReturnType<typeof setTimeout>;
-  run: (view: WebhookView, count: number) => Promise<void>;
+  run: (view: HookPayload, count: number) => Promise<void>;
 }
 
 export interface CoalesceOptions {
@@ -31,7 +31,7 @@ export class HookState {
     return true;
   }
 
-  coalesce(key: string, o: CoalesceOptions, pending: { view: WebhookView; run: Pending["run"] }, now = Date.now()): number {
+  coalesce(key: string, o: CoalesceOptions, pending: { view: HookPayload; run: Pending["run"] }, now = Date.now()): number {
     const { view, run } = pending;
     const existing = this.pending.get(key);
     const first = existing?.first ?? now;

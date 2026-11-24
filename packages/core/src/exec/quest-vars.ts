@@ -1,4 +1,6 @@
 import { recordOf } from "../script/protocol.js";
+import { eventContext } from "../event-context.js";
+import { lastEvent } from "./step-expr.js";
 import type { EngineDeps } from "./deps.js";
 import { type Vars, flatten, renderDeep, renderString, stringify } from "./template.js";
 
@@ -11,6 +13,7 @@ export function questValues(d: EngineDeps, questId: string, extra: Record<string
   }
   return {
     ...facts,
+    ...eventContext(lastEvent(d, questId)),
     ...Object.fromEntries(Object.entries(facts).map(([key, value]) => [`facts.${key}`, value])),
     ...outputs,
     "quest.id": q.id,
@@ -60,5 +63,5 @@ export function resolveWith(
 }
 
 export function renderTemplate(d: EngineDeps, questId: string, tpl: string, extra: Vars = {}): string {
-  return renderString(tpl, questVars(d, questId, extra));
+  return renderString(tpl, questValues(d, questId, extra));
 }

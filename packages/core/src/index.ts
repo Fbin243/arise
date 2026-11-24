@@ -212,16 +212,8 @@ export {
   renderPaths,
   renderPathsDeep,
 } from "./exec/template.js";
-export {
-  type WebhookView,
-  hmacHeader,
-  verifyHmac,
-  lookup,
-  filterMatches,
-  renderBraces,
-  renderTyped,
-  webhookViewOf,
-} from "./webhook.js";
+export { hmacHeader, verifyHmac } from "./webhook.js";
+export { eventContext } from "./event-context.js";
 export {
   SILENT,
   MAX_OUTPUT_BYTES,

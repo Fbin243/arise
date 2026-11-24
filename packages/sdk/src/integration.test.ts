@@ -31,7 +31,7 @@ test("webhook parsers parse their config and keep the optional verifier", async 
   });
   expect(parser.verify).toBe(verify);
   const parsed = await parser.parse(
-    { headers: {}, raw: "", secret: undefined, payload: {} },
+    { headers: {}, raw: "", secret: undefined, body: {} },
     { config: { prefix: "p" }, env: () => undefined, repos: () => [], warn: () => undefined },
   );
   expect(parsed.events[0]?.name).toBe("p.hit");

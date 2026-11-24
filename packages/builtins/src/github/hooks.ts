@@ -82,7 +82,7 @@ export function githubHooks(clientOf: ClientFactory): WebhookParser {
     config: GithubConfigSchema,
     verify: (req) => Promise.resolve(verifySignature(req)),
     async parse(req, ctx) {
-      const p = rec(req.payload);
+      const p = rec(req.body);
       const event = req.headers["x-github-event"] ?? "";
       const deliveryId = req.headers["x-github-delivery"];
       const full = typeof rec(p["repository"])["full_name"] === "string" ? (rec(p["repository"])["full_name"] as string) : "";

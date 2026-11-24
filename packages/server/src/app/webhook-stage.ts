@@ -1,8 +1,8 @@
-import { type ExecResult, expandSecret, webhookViewOf } from "@arise/core";
+import { type ExecResult, expandSecret, recordOf } from "@arise/core";
 import type { BusEvent } from "@arise/sdk/plugin";
 import { deliver } from "../infra/deliver.js";
 import type { QuestService } from "./quest-service.js";
-import { emitAll, parsed, transform } from "./webhook-process.js";
+import { type HookPayload, emitAll, parsed, transform } from "./webhook-process.js";
 import { resolveWebhook } from "./webhook-router.js";
 
 export interface DeliveryMark {
@@ -38,10 +38,6 @@ export function addDeliveryEvents(engine: QuestService, event: BusEvent, events:
   });
 }
 
-function withCount(payload: unknown, count: number): unknown {
-  return typeof payload === "object" && payload !== null && !Array.isArray(payload) ? { ...payload, coalesced: count } : payload;
-}
-
 export async function runWebhookStage(engine: QuestService, row: { source: string }, event: BusEvent, count: number): Promise<ExecResult> {
   const id = row.source.slice("webhook:".length);
   const r = resolveWebhook(engine, id);
@@ -51,7 +47,14 @@ export async function runWebhookStage(engine: QuestService, row: { source: strin
   }
   const def = r.entry.value;
   const raw = typeof event.payload["raw"] === "string" ? event.payload["raw"] : "";
-  const start = webhookViewOf(event.payload);
+  const start: HookPayload = {
+    ...event.payload,
+    body: event.payload["body"],
+    headers: Object.fromEntries(
+      Object.entries(recordOf(event.payload["headers"])).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    ),
+    repo: typeof event.payload["repo"] === "string" ? event.payload["repo"] : "",
+  };
   const secret = expandSecret(def.secret, (name) => engine.env(name));
   const input = { r, id, raw, secret };
   const t = await transform(engine, input, start);
@@ -68,9 +71,8 @@ export async function runWebhookStage(engine: QuestService, row: { source: strin
   engine.bus.emit(
     `hook.${id}.ready`,
     {
-      payload: withCount(p.view.payload, count),
-      headers: p.view.headers,
-      repo: p.view.repo,
+      ...p.view,
+      coalesced: count,
       delivery: event.payload["delivery"] ?? null,
     },
     { key: `ready:${event.id}`, source: `hook:${id}` },

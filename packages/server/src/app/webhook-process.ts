@@ -1,4 +1,4 @@
-import { type WebhookView, eventsOf, isScriptRef, renderBraces, repoScope, runScript, scriptDirs } from "@arise/core";
+import { eventContext, eventsOf, isScriptRef, renderString, repoScope, runScript, scriptDirs } from "@arise/core";
 import type { EmittedEvent } from "@arise/sdk/plugin";
 import { deliver } from "../infra/deliver.js";
 import type { QuestService } from "./quest-service.js";
@@ -40,13 +40,20 @@ export function emitAll(engine: QuestService, hook: HookSource, events: EmittedE
 
 export interface Transformed {
   ignore: string | null;
-  view: WebhookView;
+  view: HookPayload;
   events: EmittedEvent[];
   notify: string;
   failed: boolean;
 }
 
-const STRUCTURED = ["payload", "events", "notify", "repo", "ignore"];
+export interface HookPayload extends Record<string, unknown> {
+  body: unknown;
+  headers: Record<string, string>;
+  query?: Record<string, string>;
+  repo: string;
+}
+
+const STRUCTURED = ["body", "events", "notify", "repo", "ignore"];
 
 export interface DeliveryInput {
   r: Resolved;
@@ -55,7 +62,7 @@ export interface DeliveryInput {
   secret: string | undefined;
 }
 
-export async function transform(engine: QuestService, input: DeliveryInput, view: WebhookView): Promise<Transformed> {
+export async function transform(engine: QuestService, input: DeliveryInput, view: HookPayload): Promise<Transformed> {
   const { r, id, raw } = input;
   const ref = r.entry.value.parser;
   const same: Transformed = { ignore: null, view, events: [], notify: "", failed: false };
@@ -71,27 +78,27 @@ export async function transform(engine: QuestService, input: DeliveryInput, view
       key: (name) => engine.env(name),
       extraEnv: { ARISE_HOOK_ID: id },
     },
-    { webhook: { id }, headers: view.headers, raw, payload: view.payload },
+    { webhook: { id }, headers: view.headers, raw, body: view.body },
   );
   if (out.kind === "failed") return { ...same, ignore: out.detail, failed: true };
   if (out.kind === "silent") return { ...same, ignore: "silent" };
-  if (out.kind === "text") return { ...same, view: { ...view, payload: { text: out.text } } };
+  if (out.kind === "text") return { ...same, view: { ...view, body: { text: out.text } } };
   const v = out.value;
   if (v["ignore"] === true) return { ...same, ignore: "ignored by script" };
-  if (!STRUCTURED.some((k) => k in v)) return { ...same, view: { ...view, payload: v } };
-  const payload = "payload" in v ? v["payload"] : view.payload;
+  if (!STRUCTURED.some((k) => k in v)) return { ...same, view: { ...view, body: v } };
+  const body = "body" in v ? v["body"] : view.body;
   const repo = typeof v["repo"] === "string" ? v["repo"] : view.repo;
   const events = eventsOf(v["events"]);
   return {
     ignore: null,
-    view: { ...view, payload, repo },
+    view: { ...view, body, repo },
     events,
     notify: typeof v["notify"] === "string" ? v["notify"] : "",
     failed: false,
   };
 }
 
-export async function parsed(engine: QuestService, input: DeliveryInput, view: WebhookView, errors: string[]) {
+export async function parsed(engine: QuestService, input: DeliveryInput, view: HookPayload, errors: string[]) {
   const { r, id, raw, secret } = input;
   const def = r.entry.value;
   if (def.parser === undefined || isScriptRef(def.parser)) return { view, events: 0, stop: false };
@@ -99,7 +106,7 @@ export async function parsed(engine: QuestService, input: DeliveryInput, view: W
   if (provider === undefined) throw new Error(r.set.explain("webhook provider", def.parser));
   try {
     const res = await provider.def.parse(
-      { headers: view.headers, raw, secret, payload: view.payload },
+      { headers: view.headers, raw, secret, body: view.body },
       {
         config: provider.ext.config,
         env: (name) => engine.env(name),
@@ -118,7 +125,7 @@ export async function parsed(engine: QuestService, input: DeliveryInput, view: W
   }
 }
 
-export async function processDelivery(engine: QuestService, input: DeliveryInput, start: WebhookView, count = 1): Promise<Outcome> {
+export async function processDelivery(engine: QuestService, input: DeliveryInput, start: HookPayload, count = 1): Promise<Outcome> {
   const { r, id } = input;
   const def = r.entry.value;
   const errors: string[] = [];
@@ -128,7 +135,15 @@ export async function processDelivery(engine: QuestService, input: DeliveryInput
   if (t.notify !== "" && def.deliver.length > 0)
     await deliver(engine, def.deliver, { area: "hooks", source: id, title: id, text: t.notify });
   if (def.deliverOnly) {
-    const text = renderBraces(def.prompt ?? "", { ...t.view, payload: withCount(t.view.payload, count) });
+    const text = renderString(
+      def.prompt ?? "",
+      eventContext({
+        payload: { ...t.view, coalesced: count },
+        name: `hook.${id}`,
+        source: `hook:${id}`,
+        key: null,
+      }),
+    );
     const sent = await deliver(engine, def.deliver, { area: "hooks", source: id, title: id, text });
     return { status: 200, body: sent.join("; "), outcome: sent.some((s) => s.includes("failed")) ? "error" : "ok", events, actions: 0 };
   }
@@ -137,8 +152,4 @@ export async function processDelivery(engine: QuestService, input: DeliveryInput
   if (p.stop) return { status: 202, body: "repo not registered", outcome: "ignored", events, actions: 0 };
   const body = errors.length > 0 ? errors.join("; ") : `events ${events}, actions 0`;
   return { status: errors.length > 0 ? 500 : 200, body, outcome: errors.length > 0 ? "error" : "ok", events, actions: 0 };
-}
-
-function withCount(payload: unknown, count: number): unknown {
-  return typeof payload === "object" && payload !== null && !Array.isArray(payload) ? { ...payload, coalesced: count } : payload;
 }

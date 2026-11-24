@@ -89,7 +89,7 @@ describe("github webhook provider", () => {
         headers: { "x-github-event": "check_suite", "x-github-delivery": "d1" },
         raw: "",
         secret: undefined,
-        payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
+        body: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
       },
       {
         config: GithubConfigSchema.parse({}),
@@ -101,7 +101,7 @@ describe("github webhook provider", () => {
     expect(parsed).toMatchObject({ deliveryId: "d1", repoPath: "/repo" });
     expect(parsed.events.map((e) => e.name)).toEqual(["github.checks.completed", "github.ci.finished"]);
     const none = await provider.parse(
-      { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, payload: { repository: { full_name: "x/y" } } },
+      { headers: { "x-github-event": "check_suite" }, raw: "", secret: undefined, body: { repository: { full_name: "x/y" } } },
       {
         config: GithubConfigSchema.parse({}),
         env: () => "t",
@@ -123,7 +123,7 @@ describe("github webhook provider", () => {
         headers: { "x-github-event": "check_suite", "x-github-delivery": "d1" },
         raw: "",
         secret: undefined,
-        payload: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
+        body: { repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } },
       },
       {
         config: GithubConfigSchema.parse({}),

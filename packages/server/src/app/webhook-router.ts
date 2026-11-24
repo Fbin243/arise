@@ -2,18 +2,18 @@ import {
   type Entry,
   type ModuleSet,
   type Webhook,
-  type WebhookView,
   expandSecret,
-  filterMatches,
+  matches,
   getPath,
   isScriptRef,
-  renderBraces,
+  renderString,
+  eventContext,
   verifyHmac,
 } from "@arise/core";
 import { verifySignature } from "@arise/sdk/protocol";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 import type { BusEvent } from "@arise/sdk/plugin";
-import { processDelivery } from "./webhook-process.js";
+import { type HookPayload, processDelivery } from "./webhook-process.js";
 
 export interface HookResult {
   status: number;
@@ -47,6 +47,7 @@ export interface HookOptions {
 export interface HookRequest extends HookOptions {
   headers: Record<string, string>;
   raw: string;
+  query?: Record<string, string>;
 }
 
 const EVENT_HEADERS: Record<string, string> = { github: "x-github-event", gitlab: "x-gitlab-event" };
@@ -131,6 +132,16 @@ interface Admission {
   headers: Record<string, string>;
   raw: string;
   skip: boolean;
+  query?: Record<string, string>;
+}
+
+function payloadOf(body: unknown, request: Admission, r: Resolved): HookPayload {
+  return {
+    body,
+    headers: request.headers,
+    repo: r.repo?.path ?? "",
+    ...(request.query === undefined ? {} : { query: request.query }),
+  };
 }
 
 async function admit(engine: QuestService, r: Resolved, request: Admission) {
@@ -149,8 +160,8 @@ async function admit(engine: QuestService, r: Resolved, request: Admission) {
   const deliveryId = deliveryHeader === undefined ? undefined : headers[deliveryHeader.toLowerCase()];
   if (!skip && deliveryId !== undefined && !engine.store.deliveries.claim(`${id}:${deliveryId}`))
     return early(200, "duplicate", "duplicate");
-  const view: WebhookView = { payload: body.payload, headers, repo: "" };
-  if (!filterMatches(def.filter, view)) return early(200, "filtered", "ignored");
+  const view = payloadOf(body.payload, request, r);
+  if (!matches(view, def.filter)) return early(200, "filtered", "ignored");
   return { view, secret };
 }
 
@@ -187,17 +198,13 @@ function resultOf(engine: QuestService, rowId: string): HookResult {
 async function accept(
   engine: QuestService,
   id: string,
-  view: WebhookView,
+  view: HookPayload,
   how: { raw: string; wait: boolean; coalescing: boolean },
 ): Promise<HookResult> {
   const { raw, wait, coalescing } = how;
   const grouped = coalescing && !wait;
   const rowId = insertRow(engine, id, grouped ? early(202, "coalesced", "coalesced") : early(202, "accepted", "accepted"));
-  const event = engine.bus.emit(
-    `hook.${id}`,
-    { payload: view.payload, headers: view.headers, raw, repo: view.repo, delivery: rowId },
-    { source: `hook:${id}` },
-  );
+  const event = engine.bus.emit(`hook.${id}`, { ...view, raw, delivery: rowId }, { source: `hook:${id}` });
   if (event === undefined) return early(500, "delivery was not stored", "error");
   if (wait) {
     await drive(engine, event);
@@ -208,11 +215,18 @@ async function accept(
 }
 
 export async function handleHook(engine: QuestService, id: string, request: HookRequest): Promise<HookResult> {
-  const { headers, raw } = request;
+  const { raw } = request;
+  const headers = Object.fromEntries(Object.entries(request.headers).map(([key, value]) => [key.toLowerCase(), value]));
   const opts = request;
   const r = resolveWebhook(engine, id);
   if (r === undefined || !r.entry.enabled) return early(404, "unknown webhook", "unknown");
-  const gate = await admit(engine, r, { id, headers, raw, skip: opts.skipVerify === true });
+  const gate = await admit(engine, r, {
+    id,
+    headers,
+    raw,
+    skip: opts.skipVerify === true,
+    ...(request.query === undefined ? {} : { query: request.query }),
+  });
   if ("status" in gate) {
     insertRow(engine, id, gate);
     return gate;
@@ -224,7 +238,7 @@ export async function handleHook(engine: QuestService, id: string, request: Hook
     return accept(engine, id, view, { raw, wait: opts.wait === true, coalescing: def.coalesce !== undefined });
   const coalesce = def.coalesce;
   if (coalesce !== undefined && opts.wait !== true && (def.deliverOnly || def.then.length === 0)) {
-    const key = renderBraces(coalesce.key, view);
+    const key = renderString(coalesce.key, eventContext({ payload: view, name: `hook.${id}`, source: `hook:${id}`, key: null }));
     const count = engine.automation.hooks.coalesce(`${id}:${key}`, coalesce, {
       view,
       run: async (latest, n) => {

@@ -97,7 +97,12 @@ function applyWait(d: EngineDeps, resolution: Resolution): boolean {
       event: event.name,
       payload: event.payload,
     });
-    d.store.stepState.setMark(binding.questId, QUEST_SCOPE, LAST_EVENT_MARK, { name: event.name, payload: event.payload });
+    d.store.stepState.setMark(binding.questId, QUEST_SCOPE, LAST_EVENT_MARK, {
+      name: event.name,
+      payload: event.payload,
+      source: event.source,
+      key: event.key,
+    });
     const result = rerouted({ d, questId: binding.questId, def, step, inputs: new Map() }, { kind: outcome, detail });
     if (result.kind !== "success" && result.kind !== "fail" && result.kind !== "revise") throw new Error("invalid wait resolution");
     const applied = d.life.machine.step(

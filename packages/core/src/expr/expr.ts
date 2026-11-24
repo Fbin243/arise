@@ -3,7 +3,7 @@ import { type ASTNode, parse } from "@marcbachmann/cel-js";
 export const EXPR_MAX_LENGTH = 512;
 export const EXPR_MAX_DEPTH = 12;
 export const EXPR_MAX_NODES = 64;
-export const EXPR_ROOTS = ["event", "eventName", "quest", "facts", "labels", "steps", "input"] as const;
+export const EXPR_ROOTS = ["event", "eventName", "eventSource", "eventKey", "quest", "facts", "labels", "steps", "input"] as const;
 
 const COMPARE = new Set(["==", "!=", "<", "<=", ">", ">="]);
 

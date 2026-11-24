@@ -9,9 +9,9 @@ then:
   - uses: pipeline.start
     match:
       headers.x-github-event: issues
-      payload.action: labeled
-      payload.label.name: "agent:ready"
+      body.action: labeled
+      body.label.name: "agent:ready"
     with:
       pipeline: code-quest
-      repo: "{{ repo }}"
-      prompt: "{{ payload.issue.title }}\n\n{{ payload.issue.body }}\n\nSource: {{ payload.repository.full_name }}#{{ payload.issue.number }}"
+      repo: "{{ event.repo }}"
+      prompt: "{{ event.body.issue.title }}\n\n{{ event.body.issue.body }}\n\nSource: {{ event.body.repository.full_name }}#{{ event.body.issue.number }}"

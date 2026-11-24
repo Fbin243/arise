@@ -1,6 +1,5 @@
 import {
   type ActionRegistry,
-  type WebhookView,
   type WaitScope,
   offerWaitResolution,
   noRepoCap,
@@ -26,7 +25,7 @@ export interface ThenRun {
   repo: RepoRuntime | undefined;
   vars: Record<string, string>;
   render?: (template: string) => string;
-  view?: WebhookView;
+  view?: Record<string, unknown>;
   scriptInput?: Record<string, unknown>;
   deliver: string[];
   area: "cron" | "hooks";

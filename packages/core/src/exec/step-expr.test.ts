@@ -23,4 +23,15 @@ test("exposes the event that last resolved a wait and an empty event before any"
   t.store.stepState.setMark(t.questId, "@quest", LAST_EVENT_MARK, { name: "custom.ci", payload: { state: "red" } });
   expect(holdsFor(at, "eventName == 'custom.ci' && event.state == 'red'", "when")).toBe(true);
   expect(holdsFor(at, "event.state == 'green'", "when")).toBe(false);
+  expect(holdsFor(at, "eventSource == '' && eventKey == null", "when")).toBe(true);
+  t.store.stepState.setMark(t.questId, "@quest", LAST_EVENT_MARK, {
+    name: "custom.ready",
+    source: "watch:test",
+    key: "k",
+    payload: { name: "payload-name", source: "payload-source", key: "payload-key" },
+  });
+  expect(holdsFor(at, "eventSource == 'watch:test' && eventKey == 'k' && event.name == 'payload-name'", "when")).toBe(true);
+  expect(holdsFor(at, "event.source == 'payload-source' && event.key == 'payload-key'", "when")).toBe(true);
+  t.store.stepState.setMark(t.questId, "@quest", LAST_EVENT_MARK, { payload: null, source: 3, key: false });
+  expect(holdsFor(at, "eventName == '' && eventSource == '' && eventKey == null", "when")).toBe(true);
 });

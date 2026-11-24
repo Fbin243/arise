@@ -20,4 +20,15 @@ test("exposes quest fields, step outputs and event vars to templates", async () 
   expect(eventVars({ sha: "abc" })["event.sha"]).toBe("abc");
   expect(await renderTemplate(d, questId, "see {{quest.title}}")).toBe("see do it");
   expect(renderDeep({ n: "{{steps.plan.outputs.count}}" }, questValues(d, questId))).toEqual({ n: 7 });
+  store.stepState.setMark(questId, "@quest", "last_event", {
+    name: "custom.ready",
+    source: "watch:test",
+    key: "k",
+    payload: { body: { n: 3 }, name: "payload-name" },
+  });
+  expect(renderTemplate(d, questId, "{{ event.body.n }} {{ eventName }} {{ eventSource }} {{ eventKey }}")).toBe(
+    "3 custom.ready watch:test k",
+  );
+  expect(renderDeep("{{ event.body }}", questValues(d, questId))).toEqual({ n: 3 });
+  expect(renderTemplate(d, questId, "{{ payload.body.n }} {{ body.n }}")).toBe("{{ payload.body.n }} {{ body.n }}");
 });

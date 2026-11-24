@@ -4,9 +4,9 @@ verify:
   token: { secret: GITLAB_HOOK_TOKEN, header: x-gitlab-token }
 events: [merge_request]
 match:
-  payload.object_attributes.action: open
+  body.object_attributes.action: open
 parser: scripts/gitlab-mr-transform.sh
-prompt: "Review merge request {{ title }} on {{ project }} (branch {{ branch }}) by {{ author }}: {{ url }}"
+prompt: "Review merge request {{ event.body.title }} on {{ event.body.project }} (branch {{ event.body.branch }}) by {{ event.body.author }}: {{ event.body.url }}"
 then:
   - uses: agent
     with:
@@ -14,7 +14,7 @@ then:
       repo: my-repo
 deliver: [teams]
 coalesce:
-  key: "{{ payload.project.path_with_namespace }}-{{ payload.object_attributes.source_branch }}"
+  key: "{{ event.body.project.path_with_namespace }}-{{ event.body.object_attributes.source_branch }}"
   window: 20s
   maxWait: 2m
 rateLimit: 60/min

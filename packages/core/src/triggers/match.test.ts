@@ -16,17 +16,17 @@ test("matches object if expressions and empty if", () => {
   expect(triggerIfMatches(JSON.stringify({ priority: "low" }), event)).toBe(false);
 });
 
-test("json filters on hook events resolve against the webhook view", () => {
+test("json filters on hook events are relative to the normalized payload", () => {
   const hook = {
     id: "e",
     name: "hook.gh.ready",
     key: null,
-    payload: { payload: { action: "opened", pr: { n: 3 } }, headers: { "x-event": "pr" }, repo: "proj" },
+    payload: { body: { action: "opened", pr: { n: 3 } }, headers: { "x-event": "pr" }, repo: "proj" },
     source: "hook:gh",
     createdAt: 0,
   };
-  expect(triggerIfMatches('{"action":"opened"}', hook)).toBe(true);
-  expect(triggerIfMatches('{"action":"closed"}', hook)).toBe(false);
-  expect(triggerIfMatches('{"headers.x-event":"pr","pr.n":3}', hook)).toBe(true);
+  expect(triggerIfMatches('{"body.action":"opened"}', hook)).toBe(true);
+  expect(triggerIfMatches('{"body.action":"closed"}', hook)).toBe(false);
+  expect(triggerIfMatches('{"headers.x-event":"pr","body.pr.n":3}', hook)).toBe(true);
   expect(triggerIfMatches('{"action":"opened"}', { ...hook, name: "custom.x" })).toBe(false);
 });

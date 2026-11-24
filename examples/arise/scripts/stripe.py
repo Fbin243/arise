@@ -3,7 +3,7 @@ import json
 import sys
 
 request = json.load(sys.stdin)
-body = request["payload"]
+body = request["body"]
 events = []
 if body.get("type") == "invoice.payment_failed":
     customer = body["data"]["object"]["customer"]
