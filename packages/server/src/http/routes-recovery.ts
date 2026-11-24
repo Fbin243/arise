@@ -19,6 +19,10 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
   const { engine } = d;
   const controls = (id: string) => engine.commands.controls(id);
   return new Hono()
+    .post("/quests/:id/restart", valid("json", z.object({ fromStart: z.boolean().optional() })), (c) => {
+      engine.commands.restart(c.req.param("id"), { fromStart: c.req.valid("json").fromStart === true });
+      return c.json({ ok: true });
+    })
     .get("/health/doctor", valid("query", z.object({ cached: z.string().optional() })), async (c) => {
       const latest = engine.recovery.latest();
       const fresh = c.req.valid("query").cached !== "1" || latest === undefined;
