@@ -1,6 +1,7 @@
+configVersion: 2
 workspace:
-  baseBranch: main
-integrations:
+  base: main
+modules:
   code:
     verify:
       commands:
@@ -22,10 +23,10 @@ integrations:
     merge:
       auto: false
       protectedPaths:
-        - ".env*"
-        - ".github/**"
+        - .env*
+        - .github/**
         - "**/migrations/**"
-        - "biome.json"
-        - "scripts/rules.ts"
-        - ".arise/**"
-        - "AGENTS.md"
+        - biome.json
+        - scripts/rules.ts
+        - .arise/**
+        - AGENTS.md
