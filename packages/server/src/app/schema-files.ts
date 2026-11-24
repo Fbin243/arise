@@ -4,9 +4,7 @@ import type { QuestService } from "./quest-service.js";
 
 export function schemaSourcesOf(engine: QuestService): SchemaSources {
   const layers = standardLayers(engine.home, null, DEFAULTS_DIR, engine.config.baseSet.layers());
-  const packLayers = engine.config.basePacks
-    .filter((pack) => pack.enabled)
-    .map((pack) => ({ dir: pack.dir, source: pack.tier, version: 2 as const }));
+  const packLayers = engine.config.basePacks.filter((pack) => pack.enabled).map((pack) => ({ dir: pack.dir, source: pack.tier }));
   return { actions: engine.config.baseActions.all(), manifests: manifestSchemas([...layers, ...packLayers]) };
 }
 

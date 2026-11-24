@@ -13,7 +13,7 @@ const tone: Record<QuestStep["status"], BadgeTone> = {
   running: "accent",
   success: "ok",
   fail: "bad",
-  changes: "warn",
+  revise: "warn",
   wait: "warn",
   halted: "bad",
   timeout: "bad",
@@ -37,7 +37,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function StepFacts({ step, limit }: { step: Props["step"]; limit: string | null }) {
-  const looped = step.loops.fail > 0 || step.loops.changes > 0 || step.loops.timeout > 0;
+  const looped = step.loops.fail > 0 || step.loops.revise > 0 || step.loops.timeout > 0;
   return (
     <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono text-2xs text-muted">
       <Fact name="attempts">{step.attempts}</Fact>
@@ -45,7 +45,7 @@ function StepFacts({ step, limit }: { step: Props["step"]; limit: string | null 
       {step.resumes > 0 && <Fact name="auto resumes">{step.resumes}</Fact>}
       {looped && (
         <Fact name="loops">
-          fail {step.loops.fail} · changes {step.loops.changes} · timeout {step.loops.timeout}
+          fail {step.loops.fail} · revise {step.loops.revise} · timeout {step.loops.timeout}
         </Fact>
       )}
       {limit && <Fact name="time">{limit}</Fact>}

@@ -21,40 +21,28 @@ test("reads label limits for concurrency and daily cost", () => {
   expect(ConfigSchema.safeParse({ limits: { byLabel: { team: { x: { maxConcurrent: 0 } } } } }).success).toBe(false);
 });
 
-test("reads the legacy integrations and extensions sections as modules, with notes", () => {
-  const { config, notes } = parseConfigObject({
-    integrations: { code: { plan: { mode: "direct" } } },
-    extensions: { code: { plan: { maxRevisionRounds: 1 } }, github: { enabled: false } },
-    modules: { code: { plan: { mode: "grill" } } },
-  });
-  expect(moduleSettings(config)).toEqual({
-    code: { plan: { mode: "grill" } },
-    github: { enabled: false },
-  });
-  expect(notes.join("\n")).toContain("integrations: is deprecated, use modules");
-  expect(notes.join("\n")).toContain("extensions: is deprecated, use modules");
+test("module settings use the current section and reject unsupported sections", () => {
+  const { config } = parseConfigObject({ modules: { code: { plan: { mode: "grill" } } } });
+  expect(moduleSettings(config)).toEqual({ code: { plan: { mode: "grill" } } });
+  for (const key of ["integrations", "extensions"]) {
+    expect(() => parseConfigObject({ [key]: {} })).toThrow("unsupported key, use modules");
+  }
 });
 
-test("reads the legacy workspace base key", () => {
-  const { config, notes } = parseConfigObject({ workspace: { baseBranch: "trunk" } });
-  expect(config.workspace.base).toBe("trunk");
-  expect(notes).toHaveLength(1);
-  expect(parseConfigObject({ workspace: { base: "dev" } }).notes).toEqual([]);
+test("rejects the unsupported workspace base key with a replacement hint", () => {
+  expect(() => parseConfigObject({ workspace: { baseBranch: "trunk" } })).toThrow("unsupported key, use workspace.base");
+  expect(parseConfigObject({ workspace: { base: "dev" } }).config.workspace.base).toBe("dev");
 });
 
-test("agent overrides fold the legacy access values into permissions", () => {
-  expect(parseConfig("agents:\n  w: { access: worktree-write }\n  r: { access: read-only }\n").agents["w"]?.permissions).toEqual({
-    workspace: "write",
-  });
-  expect(() => parseConfig("agents:\n  w: { access: root }\n")).toThrow();
-  expect(parseConfigObject("nope").config.modules).toEqual({});
+test("rejects unsupported agent overrides and non-mappings", () => {
+  expect(() => parseConfig("agents:\n  w: { access: worktree-write }\n")).toThrow("unsupported key, use permissions");
+  expect(() => parseConfigObject("nope")).toThrow("config invalid");
 });
 
-test("configVersion 2 is strict and ignores unknown keys on v1", () => {
-  expect(parseConfigObject({ configVersion: 2, pipeline: "p" }).notes).toEqual([]);
+test("configuration is strict with or without a version marker", () => {
+  expect(parseConfigObject({ configVersion: 2, pipeline: "p" }).config.pipeline).toBe("p");
   expect(() => parseConfigObject({ configVersion: 2, extra: true })).toThrow("config invalid");
-  const { notes } = parseConfigObject({ mystery: 1, limits: { maxConcurrent: 3 } });
-  expect(notes.join("\n")).toContain("mystery");
+  expect(() => parseConfigObject({ mystery: 1, limits: { maxConcurrent: 3 } })).toThrow("mystery unsupported key");
   expect(() => parseConfigObject({ limits: { maxConcurrent: -1 } })).toThrow("config invalid");
 });
 

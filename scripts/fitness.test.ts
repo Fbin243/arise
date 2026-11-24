@@ -15,12 +15,11 @@ describe("fitness metrics", () => {
     expect(Object.fromEntries(counts)).toEqual({ push: 1, commit: 1, rebase: 1, branch: 1, worktree: 1, git: 1 });
   });
 
-  it("exempts append-only migration SQL and the v1 normalizer", () => {
+  it("exempts only append-only migration SQL", () => {
     const text = "ALTER TABLE quests RENAME COLUMN worktree TO workdir; push: publish;";
     const counts = gitSymbols([
       src("packages/core/src/migrations.ts", text),
       src("packages/core/src/store/migrations/m99.ts", text),
-      src("packages/core/src/registry/normalize.ts", text),
       src("packages/core/src/registry/other.ts", text),
     ]);
     expect(Object.fromEntries(counts)).toEqual({ worktree: 1, push: 1 });

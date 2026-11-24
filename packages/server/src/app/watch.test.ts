@@ -172,6 +172,7 @@ describe("watch execution", () => {
 
   it("routes to an OpenCode session without local delivery by default", async () => {
     const s = harness(() => '{"notify":"3 pods not ready"}');
+    s.engine.store.agentSessions.bind("ses_abc", s.fake.agent.id, "watch");
     const added = await s.api("POST", "/watches", { watcher: "pods", params: { ns: "dev" }, session: "ses_abc" });
     await runNow(s, added.json.watch.id);
     expect(s.fake.sent).toHaveLength(1);

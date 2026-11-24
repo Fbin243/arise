@@ -30,7 +30,7 @@ export interface Kernel {
 }
 
 export function runtimeScopeOf(kernel: Kernel): RuntimeScope {
-  return { store: kernel.store, registry: kernel.runtimes, fallback: kernel.options.ports.runtime };
+  return { store: kernel.store, registry: kernel.runtimes };
 }
 
 export function createKernel(options: ServiceOptions, providers: LlmProviders): Kernel {

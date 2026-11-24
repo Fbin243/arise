@@ -208,20 +208,16 @@ describe("integrations api", () => {
   });
 });
 
-describe("legacy extensions config", () => {
-  it("still reads extensions.<id> and migrates it to modules.<id> on write", async () => {
+describe("strict settings", () => {
+  it("rejects unsupported sections and workspace keys without writing them", async () => {
     const ctx = await setup();
-    writeFileSync(join(ctx.home, "config.yaml"), "extensions:\n  github:\n    enabled: false\n  code:\n    plan:\n      mode: direct\n");
-    ctx.engine.reloadAll();
-    expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "disabled" });
-    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
-    const on = await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: true });
-    expect(on.status).toBe(200);
-    const text = readFileSync(join(ctx.home, "config.yaml"), "utf8");
-    expect(text).toContain("modules:");
-    expect(text).not.toMatch(/extensions:\n {2}github/);
-    expect((await ctx.call("GET", "/integrations/github")).data).toMatchObject({ status: "active" });
-    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ config: { plan: { mode: "direct" } } });
+    const before = readFileSync(join(ctx.home, "config.yaml"), "utf8");
+    for (const value of [{ extensions: {} }, { integrations: {} }, { workspace: { baseBranch: "trunk" } }]) {
+      expect((await ctx.call("PUT", "/config?scope=user", { value })).status).toBe(422);
+      expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toBe(before);
+    }
+    writeFileSync(join(ctx.home, "config.yaml"), "extensions: {}\n");
+    expect(() => ctx.engine.reloadAll()).toThrow("unsupported key, use modules");
   });
 });
 

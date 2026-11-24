@@ -56,9 +56,6 @@ export class AriseApi {
     return this.hc.api;
   }
 
-  migrateConfig(options: { repo?: string; scope?: string; write: boolean }) {
-    return unwrap(this.api["migrate-config"].$post({ json: options }));
-  }
   validateConfig(options: { path?: string; repo?: string; scope?: string } = {}) {
     return unwrap(this.api.registry.validate.$post({ json: options }));
   }

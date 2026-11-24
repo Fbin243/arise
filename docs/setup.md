@@ -52,7 +52,7 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 | `logs/`        | daemon and engine logs                                                                        |
 | `denylist.txt` | names that must never appear in the arise repo (mode 600), see below                          |
 
-`workspace.base` in `config.yaml` names the branch quest worktrees start from (default `main`; the older `workspace.baseBranch` is still read). `workspace.keep: true` keeps the scratch directory `~/.arise/workspaces/<quest-id>/` of a quest that has no repository after it ends (default: removed). `limits.byLabel.<key>.<value>.maxConcurrent` and `.maxCostPerDayUsd` limit quests by label; quests with a repo are labelled `repo: <name>`. `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
+`workspace.base` in `config.yaml` names the branch quest worktrees start from (default `main`). `workspace.keep: true` keeps the scratch directory `~/.arise/workspaces/<quest-id>/` of a quest that has no repository after it ends (default: removed). `limits.byLabel.<key>.<value>.maxConcurrent` and `.maxCostPerDayUsd` limit quests by label; quests with a repo are labelled `repo: <name>`. `auto` uses each repository's `origin/HEAD` branch, so one daemon can serve repositories whose default branch is `main`, `master` or `dev`. Quest commits use the git identity configured for the repository (`user.name` and `user.email`) and fall back to `arise <arise@localhost>` when none is set.
 
 `llm.providers.<id>` configures the built-in `runtime: llm` adapter (OpenAI-compatible HTTP). `baseURL` is the API root; `apiKey` is the **name** of an environment variable in `~/.arise/.env`, never the secret itself. Example:
 
@@ -157,7 +157,7 @@ Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttl
 
 ## Integrations
 
-GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `modules.<id>` in `config.yaml` (the older `integrations.<id>` and `extensions.<id>` sections are still read; run `arise migrate-config` to rewrite them). An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
+GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `modules.<id>` in `config.yaml`. Unsupported configuration sections are rejected. An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
 
 To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/arise/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 

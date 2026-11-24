@@ -20,7 +20,6 @@ test("config validate and init call the daemon with the given path", async () =>
         ok: false,
         files: 1,
         problems: [{ file: "p.yaml", line: 2, col: 1, path: "extra", message: "unknown key" }],
-        deprecations: ["old"],
       };
     },
     initConfig: async (body: unknown) => {
@@ -33,7 +32,7 @@ test("config validate and init call the daemon with the given path", async () =>
   await runInit(client, { path: "/tmp/x" });
   expect(seen[1]).toEqual({ path: "/tmp/x" });
   const ok = {
-    validateConfig: async () => ({ ok: true, files: 2, problems: [], deprecations: [] }),
+    validateConfig: async () => ({ ok: true, files: 2, problems: [] }),
     initConfig: async () => ({ dir: "/d", created: [], schemas: 1 }),
   } as unknown as AriseApi;
   await runValidate(ok, {});

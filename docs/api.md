@@ -67,7 +67,7 @@ Array of `QuestView`:
   "lane": "needs_you|working|waiting|ready|cleared",
   "needsHumanReason": "string|null",
   "pause": { "reason": "retry|quota|manual", "step": "build", "detail": "string", "until": 0, "at": 0 },
-  "progress": [{ "id": "build", "status": "pending|running|success|fail|changes|wait|halted|timeout" }],
+  "progress": [{ "id": "build", "status": "pending|running|success|fail|revise|wait|halted|timeout" }],
   "facts": { "plan.state": "approval", "pr.number": 1 },
   "plan": {
     "state": "asking|answered|approval|revising|approved",
@@ -117,13 +117,13 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
   "stage": "ci_wait",
   "bot": "string|null",
   "needs": ["pr"],
-  "on": { "fail": "build", "changes": "build", "timeout": "build" },
-  "status": "pending|running|success|fail|changes|wait|halted|timeout",
+  "on": { "fail": "build", "revise": "build", "timeout": "build" },
+  "status": "pending|running|success|fail|revise|wait|halted|timeout",
   "attempts": 1,
   "detail": "string|null",
   "updatedAt": 0,
   "enteredAt": 0,
-  "loops": { "fail": 0, "changes": 0, "timeout": 0 },
+  "loops": { "fail": 0, "revise": 0, "timeout": 0 },
   "retries": 0,
   "resumes": 0,
   "timeoutMin": 90,
@@ -131,7 +131,7 @@ Array of `QuestStep`, in pipeline order, followed by rows for steps no longer in
 }
 ```
 
-`on`, `status` and `loops` keep the v1 key `changes` for the revise outcome. `kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
+`on`, `status` and `loops` use `revise` for the revision outcome. `kind` is `null` for orphan rows. `on` lists the goto targets of the loop rules, `enteredAt` is when the step last started running, `loops`, `retries` and `resumes` are its loop, transient-retry and automatic restart-resume counters, `timeoutMin` is the effective step timeout.
 
 ### `GET /api/quests/:id/timeline`
 
@@ -285,7 +285,7 @@ Body depends on kind; every response includes `problems` (entry problems).
 | skills          | none                                                                                                      | `{ "ok": boolean (body non-empty), "id", "name", "description", "bodyChars": number }`                                                                                       |
 | tools           | `{ "args"?: { [name]: string }, "timeoutMs"?: number (max 60000, default 15000) }`                        | `{ "ok", "exitCode": number                                                                                                                                                  | null, "timedOut", "durationMs", "stdout", "stderr", "argv": string[] }`; runs in a fresh temp dir with only `PATH`, `HOME` and the tool's env refs |
 | mcps            | `{ "timeoutMs"?: number (default 10000) }`                                                                | `{ "ok": true, "tools": [{ "name", "description" }] }` or `{ "ok": false, "tools": [], "error" }`                                                                            |
-| pipelines       | none                                                                                                      | `{ "ok", "problems", "nodes": [{ "id", "kind", "stage", "bot": string                                                                                                        | null, "waits": string[] }], "edges": [{ "from", "to", "kind": "needs                                                                               | fail | changes" }] }` |
+| pipelines       | none                                                                                                      | `{ "ok", "problems", "nodes": [{ "id", "kind", "stage", "bot": string                                                                                                        | null, "waits": string[] }], "edges": [{ "from", "to", "kind": "needs                                                                               | fail | revise" }] }` |
 | cron            | none                                                                                                      | `{ "ok", "problems", "nextRuns": number[] }`                                                                                                                                 |
 | webhooks        | none                                                                                                      | `{ "ok", "problems" }` (also reports a `transform` script that cannot be found)                                                                                              |
 | notifiers       | `{ "send"?: boolean }`                                                                                    | `{ "ok", "problems" }`; with `send` a test notification is delivered through the script                                                                                      |
@@ -305,7 +305,7 @@ bots:
     role,
     model: "provider/model",
     description,
-    access: read-only|worktree-write (deprecated; use permissions.workspace: read|write),
+    permissions: { workspace: read|write },
     system,
     aliases: [],
     fallbackModels: [],
@@ -328,64 +328,47 @@ cron:
     concurrency: skip|parallel,
     catchUp,
     deliver: [local | telegram | <notifier id>],
-    action: { kind: pipeline, pipeline, repo?, prompt, facts? }
-          | { kind: agent, bot, prompt, model?, skills?, workdir?, repo? }
-          | { kind: script, run, args?, env?, timeoutSec?, repo? },
+    then: { uses: "<action id>", with: {} },
   }
 webhooks:
   {
     id,
     description,
-    secret?: "${KEY}" | ENV_NAME,
-    signature?: github|gitlab|generic|none,
-    signatureHeader?, signaturePrefix?,
-    verify?: { kind: hmac-sha256, header, prefix } | { provider: "<integration>.<name>" },   (legacy)
-    parser?: "<integration>.<name>",
+    verify?: { hmac-sha256: { secret: ENV_NAME, header, prefix? } }
+           | { token: { secret: ENV_NAME, header } }
+           | { provider: "<integration>.<name>", secret?: ENV_NAME },
+    parser?: "<script path>",
     deliveryHeader?,
     events: [],  eventHeader?,
-    filter,
-    transform?: "<script>" | { run, args?, env?, timeoutSec? },
-    prompt?: "template with {dot.path}",
-    actions: [ { emit, payloadMap?, key?, filter? } | { pipeline, repo?, prompt, facts?, filter? } | { cron, filter? }
-             | { agent, prompt?, skills?, model?, workdir?, repo?, filter? } ],
+    match: {},
+    prompt?: "template with {{ dot.path }}",
+    then: [{ uses: "<action id>", with: {}, when?, match?: {} }],
     deliver: [local | telegram | <notifier id>],
     deliverOnly,
-    coalesce?: { key, windowSec, maxWaitSec? },
-    rateLimitPerMin?,
+    coalesce?: { key, window: "20s", maxWait?: "2m" },
+    rateLimit?: "60/min",
     enabled,
   }
-notifiers: { id, description, run, args, env, timeoutSec, events: [needs_human|quest.completed|failed|info|question|review] (the legacy `cleared` still matches `quest.completed`), enabled }
+notifiers: { id, description, send, args, env, timeout, events: [needs_human|quest.completed|failed|info|question|review], enabled }
 Step:
   {
     id,
-    kind,
+    uses,
     stage?,
     needs: [],
-    bot?,
-    prompt,
-    commit?,
-    verdict?,
     emit?,
     resume,
-    skills: [],
-    tools: [],
-    mcps: [],
-    run?, args: [], env: {}, timeoutSec?, every?,   (kind: script only)
-    timeoutMin?, idleMin?, maxWaitMin?, remindMin?, retry?: { max?, backoffSec? },
-    until?: EventRef | [EventRef],
-    failOn?: EventRef | [EventRef],
-    poll?: { every, probe, with },
-    react: [ { event, match, bot, prompt, commit?, push? } ],
+    when?,
+    timeout?, idle?, maxWait?, remind?, retry?: { max?, backoff? },
     with: {},
-    on: { fail?: LoopRule, revise?: LoopRule, timeout?: LoopRule },   (v1 `changes` is read as `revise`)
+    on: { fail?: LoopRule, revise?: LoopRule, timeout?: LoopRule },
   }
-LoopRule: { goto, prompt, commit?, maxLoops?, exhausted? }
-EventRef: { event: "<ext>.<name> | quest.* | custom.*", match: { "payload.field": "value or {{template}}" } }
+LoopRule: { goto, prompt, checkpoint?, when?, maxLoops?, exhausted? }
 ```
 
 - `env`/`headers` values name variables in the daemon environment (`~/.arise/.env`), never secret values.
-- Core step kinds: `agent`, `shell`, `approval`, `wait`, `notify`, `script`. Built-in integrations add namespaced kinds (`github.open-pr`, `code.plan`, ...). The removed `watchers:` key is rejected with a migration message.
-- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, `{{repo.diff}}` (empty without a repo; `{{diff}}` is a deprecated alias), and for quests with a repo `{{branch}}`, `{{quest.branch}}` and `{{repo.branch}}`. In `react` prompts `event.<field>`. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
+- Core actions include `agent`, `approval`, `wait`, `channel.send` and `script`. Built-in integrations add namespaced actions (`github.open-pr`, `code.plan`, ...). Unsupported keys are rejected rather than migrated.
+- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, and for quests with a repo `{{quest.branch}}`. Read diffs from the `repo.diff` action output. Notifier payloads expose `event.quest.ref`, not a duplicate `branch` field. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
 
 ## Integrations
 
@@ -394,7 +377,7 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 - `GET /api/integrations?repo=` → `{ "items": [IntegrationView] }` with `{ "id", "status": "active|disabled|invalid", "enabled", "description", "problems": string[], "requiredEnv", "missingEnv", "steps", "probes", "events", "webhooks", "config", "rawConfig", "running", "runtimeError", "dir" }`.
 - `GET /api/integrations/:id` → one `IntegrationView`.
 - `PATCH /api/integrations/:id` body `{ "enabled": boolean }` (scope as for registries) writes `modules.<id>.enabled` in `config.yaml` and reloads. → `{ "ok", "reloadProblems", "integration" }`.
-- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `modules.<id>` (keeping `enabled`). The legacy `integrations.<id>` and `extensions.<id>` sections are still read (with a deprecation warning at startup) and are rewritten to `modules.<id>` on write and by `arise migrate-config`.
+- `PUT /api/integrations/:id/config` body `{ "value": object }` validates against the integration's config schema (`422` with `problems`) and stores it under `modules.<id>` (keeping `enabled`). Configuration accepts only the current strict schema.
 
 ## Scripts
 
@@ -549,7 +532,7 @@ Older quests contribute their stored session ids with `runs: 0`. Load the conten
 
 ### `POST /hooks/:id`
 
-Delivers a payload to the webhook registered as `:id`. The body is raw JSON (any body when the route has a `transform`). The checks that run before the response, in order: per-route rate limit, signature, JSON parse, `events` filter, delivery-id dedupe, `filter`. Responses: `429 rate limited`, `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 event not subscribed`, `200 duplicate`, `200 filtered`, and `202 accepted` once the work (transform, actions, agent, deliveries) has been queued; `202 coalesced (<n> pending)` when the route coalesces bursts. The queued work finishes in the background and updates the delivery record (`ok`, `ignored`, `error`). Signature schemes (`signature:`): `github` (`X-Hub-Signature-256`), `gitlab` (`X-Gitlab-Token` equals the secret), `generic` (HMAC-SHA256 hex in `signatureHeader`, default `x-signature`, after `signaturePrefix`), `none`; the legacy `verify: { kind: hmac-sha256 }` and `verify: { provider }` forms still work. `secret` is `${KEY}` (a key from `~/.arise/.env`) or an env var name. See `docs/scripts.md`.
+Delivers a payload to the webhook registered as `:id`. The body is raw JSON (other bodies are allowed with a parser script). Admission checks are rate limit, signature, JSON parse, `events`, delivery-id dedupe and `match`. Responses include `429 rate limited`, `401 bad signature`, `404 unknown webhook`, `400 invalid json`, `200 event not subscribed`, `200 duplicate`, `200 filtered`, and `202 accepted` once work is queued; coalesced deliveries return `202 coalesced (<n> pending)`. Background work updates the delivery record (`ok`, `ignored`, `error`). Configure verification with `verify.hmac-sha256`, `verify.token` or `verify.provider`; omit `verify` for unsigned deliveries. Secrets are environment-variable names, never secret values. See `docs/config.md` for the current schema.
 
 The webhook shipped with the built-in GitHub integration is `POST /hooks/github` (secret `ARISE_WEBHOOK_SECRET`, header `x-hub-signature-256`, parser `github.hooks` from the built-in GitHub integration). The old `POST /webhooks/github` alias was removed; `ensureWebhook` re-registers existing repository hooks at `/hooks/github` when the tunnel URL changes.
 

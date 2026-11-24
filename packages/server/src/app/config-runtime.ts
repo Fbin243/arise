@@ -81,7 +81,6 @@ export class ConfigRuntime {
   baseActions: ActionSet;
   basePacks: LoadedPack[];
   baseProblems: string[] = [];
-  configNotes: string[] = [];
   private baseRt: QuestRuntime | undefined;
   private kernel: Kernel | undefined;
   private links: ConfigLinks | undefined;
@@ -229,8 +228,7 @@ export class ConfigRuntime {
   }
 
   loadFor(path: string): Loaded {
-    const { config, notes } = loadRepoConfig(path, this.o.home);
-    this.configNotes = [...new Set([...this.configNotes, ...notes])];
+    const { config } = loadRepoConfig(path, this.o.home);
     const set = this.setFor(config, path);
     const resolved = this.resolveFor(path, set, config);
     return { config, registries: resolved.registries, actions: resolved.actions, set, problems: resolved.problems, packs: resolved.packs };
@@ -324,9 +322,7 @@ export class ConfigRuntime {
   }
 
   private loadBaseConfig(): AriseConfig {
-    const loaded =
-      this.o.home === undefined ? { config: ConfigSchema.parse({}), notes: [] as string[] } : loadConfigFile(userConfigPath(this.o.home));
-    this.configNotes = loaded.notes;
+    const loaded = this.o.home === undefined ? { config: ConfigSchema.parse({}) } : loadConfigFile(userConfigPath(this.o.home));
     return loaded.config;
   }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { FULL_RUNTIME_CAPS, type AgentRuntime, type RuntimePort } from "@arise/sdk/ports";
+import { FULL_RUNTIME_CAPS, type AgentRuntime } from "@arise/sdk/ports";
 import { Store } from "../store/index.js";
 import { RuntimeRegistry } from "./registry.js";
 import { abortSession, probeRuntimes, runtimeScope, sendToSession, sessionActivityAt } from "./sessions.js";
@@ -34,37 +34,28 @@ function rig() {
   const opencode = fakeRuntime("opencode", { activityAt: () => 111 });
   const llm = fakeRuntime("llm");
   const acp = fakeRuntime("acp", { activityAt: () => 333 });
-  const legacyAborted: string[] = [];
-  const fallback: RuntimePort = {
-    abort: (id) => {
-      legacyAborted.push(id);
-      return Promise.resolve();
-    },
-    activityAt: () => 999,
-  };
   const registry = new RuntimeRegistry().register(opencode).register(llm).register(acp);
-  const scope = runtimeScope({ store, runtimeRegistry: registry, ports: { runtime: fallback } });
-  return { store, scope, opencode, llm, acp, legacyAborted, registry, fallback };
+  const scope = runtimeScope({ store, runtimeRegistry: registry });
+  return { store, scope, opencode, llm, acp, registry };
 }
 
 test("abort goes to the runtime that owns the session, not the default one", async () => {
-  const { store, scope, opencode, llm, acp, legacyAborted } = rig();
+  const { store, scope, opencode, llm, acp } = rig();
   store.agentSessions.bind("s-llm", "llm", "q");
   store.agentSessions.bind("s-acp", "acp", "q");
   await abortSession(scope, "s-llm");
   await abortSession(scope, "s-acp");
-  expect({ opencode: opencode.aborted, llm: llm.aborted, acp: acp.aborted, legacy: legacyAborted }).toEqual({
+  expect({ opencode: opencode.aborted, llm: llm.aborted, acp: acp.aborted }).toEqual({
     opencode: [],
     llm: ["s-llm"],
     acp: ["s-acp"],
-    legacy: [],
   });
 });
 
-test("a session nobody recorded falls back to the default runtime port", async () => {
-  const { scope, legacyAborted } = rig();
+test("a session nobody recorded does not reach an unrelated runtime", async () => {
+  const { scope, opencode } = rig();
   await abortSession(scope, "old-session");
-  expect(legacyAborted).toEqual(["old-session"]);
+  expect(opencode.aborted).toEqual([]);
 });
 
 test("activity is read from the owner and is unknown for a runtime that cannot report it", () => {
@@ -73,14 +64,14 @@ test("activity is read from the owner and is unknown for a runtime that cannot r
   store.agentSessions.bind("b", "llm", "q");
   expect(sessionActivityAt(scope, "a")).toBe(333);
   expect(sessionActivityAt(scope, "b")).toBeUndefined();
-  expect(sessionActivityAt(scope, "unknown")).toBe(999);
+  expect(sessionActivityAt(scope, "unknown")).toBeUndefined();
 });
 
-test("a runtime recorded for a session but no longer registered uses the default port", async () => {
-  const { store, scope, legacyAborted } = rig();
+test("a runtime recorded for a session but no longer registered is not routed elsewhere", async () => {
+  const { store, scope, opencode } = rig();
   store.agentSessions.bind("gone", "removed", "q");
   await abortSession(scope, "gone");
-  expect(legacyAborted).toEqual(["gone"]);
+  expect(opencode.aborted).toEqual([]);
 });
 
 test("probes ping every runtime that can be pinged and report the failures", async () => {
@@ -89,23 +80,21 @@ test("probes ping every runtime that can be pinged and report the failures", asy
     .register(fakeRuntime("up", { ping: () => Promise.resolve() }))
     .register(fakeRuntime("down", { ping: () => Promise.reject(new Error("refused")) }))
     .register(fakeRuntime("silent"));
-  const scope = runtimeScope({ store, runtimeRegistry: registry, ports: { runtime: { abort: () => Promise.resolve() } } });
+  const scope = runtimeScope({ store, runtimeRegistry: registry });
   expect(await probeRuntimes(scope)).toEqual([
     { runtime: "up", ok: true, detail: "reachable" },
     { runtime: "down", ok: false, detail: "refused" },
   ]);
 });
 
-test("when no registered runtime can be pinged the default port is probed", async () => {
+test("when no registered runtime can be pinged no probe is made", async () => {
   const store = new Store();
   const base = { store, runtimeRegistry: new RuntimeRegistry().register(fakeRuntime("silent")) };
-  const healthy = runtimeScope({ ...base, ports: { runtime: { abort: () => Promise.resolve(), ping: () => Promise.resolve() } } });
-  expect(await probeRuntimes(healthy)).toEqual([{ runtime: "default", ok: true, detail: "reachable" }]);
-  const none = runtimeScope({ ...base, ports: { runtime: { abort: () => Promise.resolve() } } });
+  const none = runtimeScope(base);
   expect(await probeRuntimes(none)).toEqual([]);
 });
 
-test("a message goes to the session's owner, to the default port for unknown sessions, and fails when nobody can send", async () => {
+test("a message goes only to the session's owner and fails when nobody can send", async () => {
   const sent: string[] = [];
   const store = new Store();
   const withSend = fakeRuntime("chat", {
@@ -115,20 +104,11 @@ test("a message goes to the session's owner, to the default port for unknown ses
     },
   });
   const registry = new RuntimeRegistry().register(withSend).register(fakeRuntime("mute"));
-  const fallback: RuntimePort = {
-    abort: () => Promise.resolve(),
-    send: (id, text) => {
-      sent.push(`default:${id}:${text}`);
-      return Promise.resolve();
-    },
-  };
-  const scope = runtimeScope({ store, runtimeRegistry: registry, ports: { runtime: fallback } });
+  const scope = runtimeScope({ store, runtimeRegistry: registry });
   store.agentSessions.bind("a", "chat", "q");
   store.agentSessions.bind("b", "mute", "q");
   await sendToSession(scope, "a", "hi");
-  await sendToSession(scope, "unknown", "yo");
+  await expect(sendToSession(scope, "unknown", "yo")).rejects.toThrow("cannot send");
   await expect(sendToSession(scope, "b", "x")).rejects.toThrow("cannot send");
-  const bare = runtimeScope({ store, runtimeRegistry: registry, ports: { runtime: { abort: () => Promise.resolve() } } });
-  await expect(sendToSession(bare, "unknown", "x")).rejects.toThrow("cannot send");
-  expect(sent).toEqual(["chat:a:hi", "default:unknown:yo"]);
+  expect(sent).toEqual(["chat:a:hi"]);
 });

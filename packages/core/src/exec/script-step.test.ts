@@ -175,15 +175,18 @@ describe("script step", () => {
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ build: "success", after: "success" });
     expect(t.store.stepState.loopCount(t.questId, "build", "revise")).toBe(1);
-  });
-
-  it("loops on changes with the detail as input", async () => {
-    const t = setup([{ stdout: '{"outcome":"changes","detail":"lint failed"}' }, { stdout: "ok" }]);
-    await t.pipeline.run(t.questId);
-    expect(t.status()).toEqual({ build: "success", after: "success" });
     const second = JSON.parse(t.calls[1]?.input ?? "{}");
     expect(second.input).toMatchObject({ prompt: "retry: lint failed" });
     expect(t.store.quests.must(t.questId).fix_loops).toBe(1);
+  });
+
+  it("rejects the unsupported changes outcome without looping", async () => {
+    const t = setup([{ stdout: '{"outcome":"changes","detail":"lint failed"}' }, { stdout: "ok" }]);
+    await t.pipeline.run(t.questId);
+    expect(t.status()).toEqual({ build: "fail", after: "pending" });
+    expect(t.detail("build")).toContain('unknown outcome "changes" (use success, fail, revise, wait or retry)');
+    expect(t.calls).toHaveLength(1);
+    expect(t.store.quests.must(t.questId).fix_loops).toBe(0);
   });
 
   it("waits and is re-run by the poll until it stops returning wait", async () => {

@@ -4,7 +4,6 @@ import { z } from "zod";
 import type { RegistryKind, RegistryValues } from "@arise/core";
 import type { QuestService } from "../app/quest-service.js";
 import { initConfig } from "../app/init-config.js";
-import { migrateConfig } from "../app/migrate-config.js";
 import { deleteEntry, getEntry, HttpError, listEntries, repoOf, saveEntry, setEnabled, targetOf } from "../app/registry-store.js";
 import {
   type TestContext,
@@ -35,7 +34,6 @@ const toggleBody = z.object({
   enabled: z.boolean({ required_error: "enabled (boolean) required", invalid_type_error: "enabled (boolean) required" }),
 });
 const runBody = z.object({ repo: requiredText("repo"), prompt: requiredText("prompt"), facts: record.optional() });
-const migrateBody = z.object({ scope: optionalText, repo: optionalText, write: z.boolean().optional() });
 const validateBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText });
 const initBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText });
 
@@ -102,15 +100,6 @@ export function kindTestRoute<Route extends string, Kind extends RegistryKind, R
 function configToolRoutes(d: RegistryRouteDeps) {
   const { engine } = d;
   return new Hono()
-    .post("/migrate-config", valid("json", migrateBody), (c) => {
-      const body = c.req.valid("json");
-      const result = migrateConfig(targetOf(engine, body.scope, body.repo).dir, body.write === true);
-      if (result.written) {
-        engine.reloadAll();
-        d.onChange?.();
-      }
-      return c.json(result);
-    })
     .post("/registry/validate", valid("json", validateBody), (c) => {
       const body = c.req.valid("json");
       const path = present(body.path);

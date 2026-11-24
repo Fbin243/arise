@@ -1,7 +1,6 @@
 import type { AgentInfo } from "@arise/sdk/plugin";
 import type { AgentOverride } from "./schemas/config.js";
 import type { Registry } from "./load.js";
-import { normalizeEntry } from "./normalize.js";
 import { type Agent, AgentSchema } from "./schemas/agent.js";
 
 export function aliasMap(agents: Registry<Agent>): Map<string, string> {
@@ -35,8 +34,7 @@ export function applyAgentOverrides(agents: Registry<Agent>, overrides: Record<s
   for (const [key, over] of Object.entries(overrides)) {
     const id = aliases.get(key) ?? key;
     const prev = out.get(id);
-    const { raw } = normalizeEntry("agents", { ...over });
-    const merged = AgentSchema.safeParse({ ...(prev?.value ?? {}), ...raw, id });
+    const merged = AgentSchema.safeParse({ ...(prev?.value ?? {}), ...over, id });
     if (!merged.success) continue;
     const value: Agent = { ...merged.data, id };
     out.set(id, { id, source: "project", path: prev?.path ?? "config.yaml", enabled: value.enabled, value });

@@ -2,11 +2,12 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import { toJSONSchema } from "zod/v4";
-import { ConfigSchema, normalizeConfig } from "@arise/core";
+import { ConfigSchema } from "@arise/core";
 import { loadConfigFile, loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "../infra/config-files.js";
 import type { QuestService } from "./quest-service.js";
 import { type AppEnv, parseEnv } from "./env.js";
 import { HttpError, type Target, assertWritable } from "./registry-store.js";
+import { PACKS_KEY, withoutPacks } from "../packs/settings.js";
 
 export function configJsonSchema(): unknown {
   return toJSONSchema(ConfigSchema, { io: "input", unrepresentable: "any" });
@@ -28,12 +29,9 @@ export function readConfig(engine: QuestService, t: Target) {
   return { scope: t.scope, repo: t.repo?.id ?? null, path, exists: existsSync(path), value, effective };
 }
 
-const SCHEMA_KEYS = new Set([...Object.keys(ConfigSchema.shape), "integrations", "extensions"]);
-
 export function writeConfig(engine: QuestService, t: Target, value: unknown): { path: string; reloadProblems: string[] } {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "value must be an object");
-  const normalized = normalizeConfig(value as Record<string, unknown>).raw;
-  const parsed = ConfigSchema.safeParse(normalized);
+  const parsed = ConfigSchema.safeParse(value);
   if (!parsed.success) {
     throw new HttpError(
       422,
@@ -43,8 +41,8 @@ export function writeConfig(engine: QuestService, t: Target, value: unknown): { 
   }
   const path = configPathOf(t);
   assertWritable(path);
-  const kept = Object.fromEntries(Object.entries(readYamlFile(path)).filter(([k]) => !SCHEMA_KEYS.has(k)));
-  const next = { ...normalized, ...kept };
+  const kept = Object.fromEntries(Object.entries(readYamlFile(path)).filter(([key]) => key === PACKS_KEY));
+  const next = { ...value, ...kept };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, Object.keys(next).length === 0 ? "" : stringify(next));
   return { path, reloadProblems: engine.reloadAll() };
@@ -105,7 +103,8 @@ export function updateIntegrationConfig(
 ): void {
   const path = configPathOf(t);
   assertWritable(path);
-  const { raw: doc } = normalizeConfig(readYamlFile(path));
+  const doc = readYamlFile(path);
+  ConfigSchema.parse(withoutPacks(doc));
   const all = recordOf(doc["modules"]);
   const next = { ...doc, modules: { ...all, [id]: update(recordOf(all[id])) } };
   mkdirSync(dirname(path), { recursive: true });

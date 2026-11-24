@@ -79,11 +79,6 @@ export function deliveries(engine: QuestService, webhookId: string, limit = 50):
   return engine.store.webhookDeliveries.list(webhookId, limit);
 }
 
-export function schemeOf(def: Webhook): string {
-  if (def.signature !== undefined) return def.signature;
-  return def.verify === undefined ? "none" : "legacy";
-}
-
 async function verified(r: Resolved, headers: Record<string, string>, raw: string, secret: string | undefined): Promise<boolean> {
   const def = r.entry.value;
   if (def.verify !== undefined) {

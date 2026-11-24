@@ -11,7 +11,7 @@ export interface DagNodeInput {
 export interface DagEdgeInput {
   from: string;
   to: string;
-  kind: "needs" | "fail" | "changes" | "timeout";
+  kind: "needs" | "fail" | "revise" | "timeout";
 }
 
 export interface DagNode extends DagNodeInput {
