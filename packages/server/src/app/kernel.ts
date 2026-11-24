@@ -34,7 +34,7 @@ export function runtimeScopeOf(kernel: Kernel): RuntimeScope {
 }
 
 export function createKernel(options: ServiceOptions, providers: LlmProviders): Kernel {
-  const store = new Store(options.dbPath, { outputKeys: options.modules?.outputKeys() ?? [] });
+  const store = new Store(options.dbPath, { outputKeys: options.modules?.outputKeys() ?? [], onBackup: options.onDatabaseBackup });
   const bus = new EventBus(store);
   const channels = new ChannelRegistry();
   channels.register(localChannel(options.home ?? null));

@@ -1,4 +1,7 @@
 import type { Database } from "bun:sqlite";
+import { randomUUID } from "node:crypto";
+import { readdirSync, unlinkSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { MIGRATIONS } from "../migrations.js";
 import type { Migration } from "./migrations/types.js";
 
@@ -31,14 +34,41 @@ function apply(raw: Database, migration: Migration, idx: number): void {
   }
 }
 
-export function migrate(raw: Database): void {
-  raw.run("CREATE TABLE IF NOT EXISTS _migrations (idx INTEGER PRIMARY KEY)");
+function backup(raw: Database, version: number): string | undefined {
+  const file = raw.query<{ file: string }, []>("PRAGMA database_list").get()?.file;
+  if (!file) return undefined;
+  const path = `${file}.bak-${String(version)}-${String(Date.now())}-${randomUUID()}`;
+  raw.query("VACUUM INTO ?").run(path);
+  const prefix = `${basename(file)}.bak-`;
+  const backups = readdirSync(dirname(file))
+    .filter((name) => name.startsWith(prefix) && /^-?\d+-\d+-[a-f0-9-]+$/.test(name.slice(prefix.length)))
+    .filter((name) => join(dirname(file), name) !== path)
+    .sort((a, b) => Number(b.match(/(\d+)-[a-f0-9-]{36}$/)?.[1]) - Number(a.match(/(\d+)-[a-f0-9-]{36}$/)?.[1]));
+  for (const name of backups.slice(4)) unlinkSync(join(dirname(file), name));
+  return path;
+}
+
+export function migrate(raw: Database, onBackup?: (path: string) => void): void {
+  const tables = raw.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  const hasHistory = tables.some((table) => table.name === "_migrations");
   const done = new Set(
-    raw
-      .query<{ idx: number }, []>("SELECT idx FROM _migrations")
-      .all()
-      .map((r) => r.idx),
+    hasHistory
+      ? raw
+          .query<{ idx: number }, []>("SELECT idx FROM _migrations")
+          .all()
+          .map((r) => r.idx)
+      : [],
   );
+  const version = Math.max(-1, ...done);
+  const latest = MIGRATIONS.length - 1;
+  if (version > latest) {
+    throw new Error(`database is newer than this arise (schema ${String(version)} > ${String(latest)}); upgrade arise or restore a backup`);
+  }
+  if (tables.length > 0 && MIGRATIONS.some((_, idx) => !done.has(idx))) {
+    const path = backup(raw, version);
+    if (path !== undefined) onBackup?.(path);
+  }
+  raw.run("CREATE TABLE IF NOT EXISTS _migrations (idx INTEGER PRIMARY KEY)");
   MIGRATIONS.forEach((migration, idx) => {
     if (!done.has(idx)) apply(raw, migration, idx);
   });

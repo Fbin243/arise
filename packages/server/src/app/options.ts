@@ -16,6 +16,7 @@ export type LlmProviders = () => Record<string, LlmProviderConfig>;
 
 export interface ServiceOptions {
   dbPath: string;
+  onDatabaseBackup?: (path: string) => void;
   ports: EnginePorts;
   channels?: Channel[];
   stopFile: string;

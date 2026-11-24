@@ -1,5 +1,11 @@
 # Setup
 
+## Upgrade and rollback
+
+Before applying pending schema migrations to an existing database, arise creates a consistent SQLite backup beside it: `arise.db.bak-<schema-index>-<timestamp>-<unique-id>`. The daemon logs the backup path, and only the five most recent automatic backups are kept. Fresh and in-memory databases, and databases already at the current schema, are not backed up.
+
+If backup creation fails, startup stops before applying migrations. A database with a newer schema is also refused: upgrade arise or restore a compatible backup. To roll back, stop the daemon, preserve the current database and its `-wal`/`-shm` files elsewhere, then copy a compatible backup to `arise.db` with no stale sidecar files alongside it. Restart using the matching binary. Restoring a backup discards changes made after that backup.
+
 ## Install
 
 Requires [Bun](https://bun.sh) 1.4+ and the [OpenCode](https://opencode.ai) CLI.
