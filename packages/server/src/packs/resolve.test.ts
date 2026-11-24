@@ -156,7 +156,7 @@ describe("namespaced registry from an installed pack", () => {
     () =>
       tasks.run(async () => {
         const f = fixture();
-        const engine = boot(f, "configVersion: 2\npacks:\n  acme/hello:\n    config:\n      queue: vip\n");
+        const engine = boot(f, "configVersion: 1\npacks:\n  acme/hello:\n    config:\n      queue: vip\n");
         expect(engine.reloadAll()).toEqual([]);
         const id = await engine.commands.start(null, "hi", { pipeline: "greet", facts: { who: "Ada" } });
         await settle(engine);
@@ -288,15 +288,15 @@ describe("precedence and ambiguity", () => {
     () =>
       tasks.run(async () => {
         const f = fixture();
-        const engine = boot(f, "configVersion: 2\npacks:\n  acme/hello:\n    enabled: false\n");
+        const engine = boot(f, "configVersion: 1\npacks:\n  acme/hello:\n    enabled: false\n");
         expect(engine.reloadAll()).toEqual([]);
         expect(engine.config.base.pipeline.registries.pipelines.has("greet")).toBe(false);
         expect(engine.config.basePacks[0]).toMatchObject({ id: "acme/hello", enabled: false });
-        writeTree(f.home, { "config.yaml": "configVersion: 2\npacks:\n  acme/hello:\n    config:\n      queue: 5\n" });
+        writeTree(f.home, { "config.yaml": "configVersion: 1\npacks:\n  acme/hello:\n    config:\n      queue: 5\n" });
         const problems = engine.reloadAll();
         expect(problems.join("\n")).toContain("config /queue");
         expect(engine.config.base.pipeline.registries.pipelines.has("greet")).toBe(false);
-        writeTree(f.home, { "config.yaml": "configVersion: 2\npacks:\n  not-an-id:\n    enabled: true\n" });
+        writeTree(f.home, { "config.yaml": "configVersion: 1\npacks:\n  not-an-id:\n    enabled: true\n" });
         expect(engine.reloadAll().join("\n")).toContain("packs.not-an-id");
       }),
     E2E_TIMEOUT_MS,
@@ -339,11 +339,11 @@ describe("precedence and ambiguity", () => {
     expect(engine.config.basePacks.map((p) => p.id)).toEqual(expect.arrayContaining(["arise/code", "arise/intake"]));
     expect(engine.config.baseActions.get("arise/code:code.plan")?.owner).toBe("code");
     writeTree(f.home, {
-      "config.yaml": "configVersion: 2\npacks:\n  arise/code:\n    config:\n      plan: { mode: direct }\n",
+      "config.yaml": "configVersion: 1\npacks:\n  arise/code:\n    config:\n      plan: { mode: direct }\n",
     });
     engine.reloadAll();
     expect(engine.config.baseActions.get("arise/code:code.plan")?.config).toMatchObject({ plan: { mode: "direct" } });
-    writeTree(f.home, { "config.yaml": "configVersion: 2\npacks:\n  arise/code:\n    enabled: false\n" });
+    writeTree(f.home, { "config.yaml": "configVersion: 1\npacks:\n  arise/code:\n    enabled: false\n" });
     engine.reloadAll();
     expect(engine.config.basePacks.find((p) => p.id === "arise/code")?.enabled).toBe(false);
     expect(engine.config.base.pipeline.registries.pipelines.has("code-quest")).toBe(false);
@@ -422,7 +422,7 @@ describe("precedence and ambiguity", () => {
         await install(f, "github:acme/hello@v1");
         const engine = boot(f);
         writeTree(join(f.project, ".arise"), {
-          "config.yaml": "configVersion: 2\npacks:\n  acme/hello:\n    config: { queue: project }\n",
+          "config.yaml": "configVersion: 1\npacks:\n  acme/hello:\n    config: { queue: project }\n",
         });
         const rt = engine.config.registerRepo(f.project);
         expect(engine.reloadAll()).toEqual([]);

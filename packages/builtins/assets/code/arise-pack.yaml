@@ -1,6 +1,6 @@
 id: arise/code
 version: 1.0.0
-arise: ">=2.0 <3"
+arise: ">=1.0 <2"
 description: The code-quest pipeline with its planner, implementer, reviewer, researcher and ci-fixer agents. The plan and verify actions are registered by the TypeScript module.
 permissions:
   workspace: write

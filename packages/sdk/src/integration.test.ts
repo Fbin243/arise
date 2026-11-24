@@ -19,7 +19,7 @@ test("watchers validate options and config before running", async () => {
     state: {},
   });
   expect(() => watcher.run({ params: {}, state: {}, config: { token: "t" } })).toThrow();
-  expect(API_VERSION).toBe(2);
+  expect(API_VERSION).toBe(1);
 });
 
 test("webhook parsers parse their config and keep the optional verifier", async () => {

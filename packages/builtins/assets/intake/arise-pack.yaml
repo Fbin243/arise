@@ -1,6 +1,6 @@
 id: arise/intake
 version: 1.0.0
-arise: ">=2.0 <3"
+arise: ">=1.0 <2"
 description: The intake orchestrator and the general pipeline. The route action is registered by the TypeScript module.
 permissions:
   workspace: write

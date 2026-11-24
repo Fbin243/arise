@@ -38,7 +38,7 @@ const accounts = {
 };
 
 function chat() {
-  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 2\npipeline: gated\n" } });
+  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 1\npipeline: gated\n" } });
   const stopFile = join(rig.dir, "STOP");
   const app = createApp({
     engine: rig.engine,

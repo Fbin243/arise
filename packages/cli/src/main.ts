@@ -12,7 +12,7 @@ import { skillsCommand } from "./skills-command.js";
 import { packCommand } from "./pack-command.js";
 import { watchCommand } from "./watch-command.js";
 import { configCommand, initCommand } from "./config-command.js";
-import { cliVersion } from "./version.js";
+import { cliVersion, versionSummary } from "./version.js";
 
 const client = new AriseApi();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -293,7 +293,7 @@ const doctor = defineCommand({
 const version = defineCommand({
   meta: { name: "version", description: "Print the arise CLI version" },
   run() {
-    console.log(cliVersion());
+    console.log(versionSummary());
   },
 });
 

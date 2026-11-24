@@ -61,7 +61,7 @@ export function configCommand(client: AriseApi) {
 
 export function initCommand(client: AriseApi) {
   return defineCommand({
-    meta: { name: "init", description: "Create configVersion 2 folders, config.yaml and editor schemas" },
+    meta: { name: "init", description: "Create configVersion 1 folders, config.yaml and editor schemas" },
     args: {
       ...SCOPE_ARGS,
       path: { type: "positional", required: false, description: "directory to initialise (default: user home or project .arise)" },

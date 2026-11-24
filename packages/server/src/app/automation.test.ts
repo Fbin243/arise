@@ -14,7 +14,7 @@ import { handleHook } from "./webhook-router.js";
 describe("cron script jobs", () => {
   it("passes typed Trigger options to a real manifest script and rejects invalid or unresolved numbers before dispatch", async () => {
     const { engine, home, agents } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "actions/demo.typed.yaml":
         "run: scripts/typed.ts\nwith:\n  type: object\n  additionalProperties: false\n  required: [n, enabled, meta, items, nested, text, mixed]\n  properties:\n    n: { type: number }\n    enabled: { type: boolean }\n    meta: { type: object, required: [literal], properties: { literal: { type: string } }, additionalProperties: false }\n    items: { type: array, items: { type: number } }\n    nested: { type: object, required: [n], properties: { n: { type: number } }, additionalProperties: false }\n    text: { type: string }\n    mixed: { type: string }\noutputs: { type: object }\n",
@@ -51,7 +51,7 @@ describe("cron script jobs", () => {
   it("times out a passive scoped wait from its durable timer without another event", async () => {
     let now = Date.now();
     const { engine } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "pipelines/expiry.yaml":
         "steps:\n  - id: w\n    uses: wait\n    maxWait: 1m\n    with:\n      triggers: [{ when: custom.never, then: { uses: wait.resolve, with: { outcome: success } } }]\n",
@@ -75,7 +75,7 @@ describe("cron script jobs", () => {
 
   it("resolves a waiting attempt through shared triggers and durable jobs without an agent", async () => {
     const { engine, agents } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "pipelines/bound.yaml":
         'steps:\n  - id: await\n    uses: wait\n    with:\n      triggers:\n        - when: custom.result\n          match: { key: "{{ facts.ticket.key }}", ok: true }\n          then: { uses: wait.resolve, with: { outcome: success } }\n        - when: custom.result\n          match: { key: "{{ facts.ticket.key }}", ok: false }\n          then: { uses: wait.resolve, with: { outcome: fail } }\n  - { id: saved, uses: facts.set, needs: [await], with: { values: { done: true } } }\n',
@@ -104,7 +104,7 @@ describe("cron script jobs", () => {
 
   it("prioritises failure in the same batch and rejects duplicate and stale attempt resolutions after a loop", async () => {
     const { engine, agents } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "pipelines/bound.yaml":
         'steps:\n  - { id: repair, uses: facts.set, when: "input.given == true", with: { values: { repaired: true } } }\n  - id: await\n    uses: wait\n    needs: [repair]\n    with:\n      triggers:\n        - when: custom.result\n          match: { ok: true }\n          then: { uses: wait.resolve, with: { outcome: success } }\n        - when: custom.result\n          match: { ok: false }\n          then: { uses: wait.resolve, with: { outcome: fail } }\n    on: { fail: { goto: repair, prompt: "repair {{ detail }}", maxLoops: 2 } }\n',
@@ -143,7 +143,7 @@ describe("cron script jobs", () => {
 
   it("runs a quest-scoped YAML Watcher and cleans bindings, watch and jobs on resolution or stop", async () => {
     const { engine, agents } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "watchers/demo.status.yaml":
         "run: scripts/status.ts\nparams: { type: object, required: [key], properties: { key: { type: string } }, additionalProperties: false }\nemits: [custom.finished]\n",
@@ -176,9 +176,9 @@ describe("cron script jobs", () => {
     engine.close();
   });
 
-  it("runs a strict v2 local manifest pipeline without an agent", async () => {
+  it("runs a strict local manifest pipeline without an agent", async () => {
     const { engine, agents } = setup({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/worker.yaml": "model: test/default\n",
       "actions/demo.echo.yaml":
         "run: scripts/echo.ts\nwith: { type: object, required: [value], properties: { value: { type: number } }, additionalProperties: false }\noutputs: { type: object, required: [value], properties: { value: { type: number } } }\n",

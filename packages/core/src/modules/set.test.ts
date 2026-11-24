@@ -34,7 +34,7 @@ it("validates module action and watch options statically beside templates", () =
     watchers: [defineWatcher({ id: "demo.look", options, run: async (ctx) => ({ events: [], state: ctx.state }) })],
   });
   const home = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml":
       'steps:\n  - { id: a, uses: demo.run, with: { count: "{{ input.n }}", mode: unsafe } }\n  - id: w\n    uses: wait\n    with:\n      triggers: [{ when: custom.ready, then: { uses: wait.resolve, with: { outcome: success } } }]\n      watch: { uses: demo.look, with: { count: "{{ input.n }}", mode: safe, typo: true } }\n',
   });

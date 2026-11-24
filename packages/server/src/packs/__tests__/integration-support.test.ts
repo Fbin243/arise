@@ -33,10 +33,10 @@ test(
       expect(first.home).not.toBe(second.home);
       expect(first.manager).not.toBe(second.manager);
       expect(readFileSync(join(first.home, "packs.lock"), "utf8")).toBe(readFileSync(join(second.home, "packs.lock"), "utf8"));
-      writeTree(first.home, { "config.yaml": "configVersion: 2\npipeline: first\n" });
-      writeTree(second.home, { "config.yaml": "configVersion: 2\npipeline: second\n" });
-      expect(readFileSync(join(first.home, "config.yaml"), "utf8")).toBe("configVersion: 2\npipeline: first\n");
-      expect(readFileSync(join(second.home, "config.yaml"), "utf8")).toBe("configVersion: 2\npipeline: second\n");
+      writeTree(first.home, { "config.yaml": "configVersion: 1\npipeline: first\n" });
+      writeTree(second.home, { "config.yaml": "configVersion: 1\npipeline: second\n" });
+      expect(readFileSync(join(first.home, "config.yaml"), "utf8")).toBe("configVersion: 1\npipeline: first\n");
+      expect(readFileSync(join(second.home, "config.yaml"), "utf8")).toBe("configVersion: 1\npipeline: second\n");
     }),
   E2E_TIMEOUT_MS,
 );
@@ -46,7 +46,7 @@ test("teardown aborts active work and waits for its body and dispatcher before c
   catalogs.push(catalog);
   const f = catalog.fixture("shutdown");
   writeTree(f.home, {
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/hold.yaml": "steps:\n  - id: held\n    uses: script\n    with: { run: scripts/held.py }\n",
   });
   const fake = makeFakePorts();

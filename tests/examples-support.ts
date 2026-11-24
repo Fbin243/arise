@@ -142,7 +142,7 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   mkdirSync(home, { recursive: true });
   const packs = options.packs ?? [];
   if (options.packs === undefined) cpSync(join(ROOT, "examples", options.example), home, { recursive: true });
-  else writeFileSync(join(home, "config.yaml"), options.config ?? "configVersion: 2\n");
+  else writeFileSync(join(home, "config.yaml"), options.config ?? "configVersion: 1\n");
   const remote = options.packs === undefined ? undefined : (options.remote ?? sampleRemote(dir));
   const env = createEnv({ ...readProcessEnv(), ...options.env });
   const fake = makeFakePorts();

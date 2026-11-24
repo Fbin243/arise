@@ -1,3 +1,4 @@
+import { API_VERSION } from "@arise/sdk/plugin";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,7 +21,7 @@ export function writeTree(root: string, files: Record<string, string>, executabl
 }
 
 export function manifestText(over: Record<string, unknown> = {}): string {
-  return stringify({ id: "acme/hello", version: "1.0.0", arise: ">=2.0 <3", description: "test pack", ...over });
+  return stringify({ id: "acme/hello", version: "1.0.0", arise: ">=1.0 <2", description: "test pack", ...over });
 }
 
 export function runGit(dir: string, ...args: string[]): string {
@@ -78,12 +79,12 @@ export function fixture(remoteBase?: string): Fixture {
   const base = remoteBase ?? join(root, "remote");
   mkdirSync(home, { recursive: true });
   mkdirSync(join(project, ".arise"), { recursive: true });
-  writeTree(home, { "config.yaml": "configVersion: 2\n" });
-  writeTree(join(project, ".arise"), { "config.yaml": "configVersion: 2\n" });
+  writeTree(home, { "config.yaml": "configVersion: 1\n" });
+  writeTree(join(project, ".arise"), { "config.yaml": "configVersion: 1\n" });
   mkdirSync(base, { recursive: true });
   const manager = new PackManager({
     source: { githubBase: `file://${base}`, git: "git", fetch: (url) => fetch(url) },
-    inspect: { apiVersion: 2, which: (bin) => Bun.which(bin) },
+    inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin) },
     cwd: root,
   });
   return {

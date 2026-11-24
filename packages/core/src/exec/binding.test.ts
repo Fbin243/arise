@@ -22,7 +22,7 @@ const HOME = {
 };
 
 function setup(files: Record<string, string>, pipeline: string) {
-  const home = tree({ "config.yaml": "configVersion: 2\n", ...HOME, ...files });
+  const home = tree({ "config.yaml": "configVersion: 1\n", ...HOME, ...files });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);

@@ -34,7 +34,7 @@ test("an agent with runtime llm runs in a pipeline that has no repository", asyn
   mkdirSync(join(home, "pipelines"), { recursive: true });
   writeFileSync(join(home, "agents", "router.yaml"), "id: router\nmodel: test/fake\nruntime: llm\n");
   writeFileSync(join(home, "pipelines", "classify.yaml"), PIPELINE);
-  writeFileSync(join(home, "config.yaml"), "configVersion: 2\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\n");
   const fake = makeFakePorts();
   const llm = createLlmRuntime({
     complete: async () => "",

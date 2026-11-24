@@ -415,7 +415,7 @@ import type { StatusHint } from "./caps.js";
 import type { ClientRepo } from "./client.js";
 import type { Channel, Watcher } from "./extensions.js";
 import type { Ports } from "./port-types.js";
-export declare const API_VERSION = 2;
+export declare const API_VERSION = 1;
 export interface EmittedEvent {
     name: string;
     payload: Record<string, unknown>;

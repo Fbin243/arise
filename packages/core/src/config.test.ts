@@ -40,8 +40,10 @@ test("rejects unsupported agent overrides and non-mappings", () => {
 });
 
 test("configuration is strict with or without a version marker", () => {
-  expect(parseConfigObject({ configVersion: 2, pipeline: "p" }).config.pipeline).toBe("p");
-  expect(() => parseConfigObject({ configVersion: 2, extra: true })).toThrow("config invalid");
+  expect(parseConfigObject({}).config.configVersion).toBe(1);
+  expect(() => parseConfigObject({ configVersion: 2 })).toThrow("configVersion 2 is not supported; this arise reads configVersion 1");
+  expect(parseConfigObject({ configVersion: 1, pipeline: "p" }).config.pipeline).toBe("p");
+  expect(() => parseConfigObject({ configVersion: 1, extra: true })).toThrow("config invalid");
   expect(() => parseConfigObject({ mystery: 1, limits: { maxConcurrent: 3 } })).toThrow("mystery unsupported key");
   expect(() => parseConfigObject({ limits: { maxConcurrent: -1 } })).toThrow("config invalid");
 });

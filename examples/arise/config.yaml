@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../schemas/config.schema.json
-configVersion: 2
+configVersion: 1
 pipeline: intake
 agents:
   planner:

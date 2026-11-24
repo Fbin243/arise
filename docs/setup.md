@@ -37,7 +37,7 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 
 | Path           | Content                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------- |
-| `config.yaml`  | global config: `configVersion: 2`, limits, workspace, notify, `llm.providers`, `modules.<id>` |
+| `config.yaml`  | global config: `configVersion: 1`, limits, workspace, notify, `llm.providers`, `modules.<id>` |
 | `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API                     |
 | `agents/`      | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt (`bots/` is a v1 alias)   |
 | `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                            |
@@ -76,7 +76,7 @@ The daemon also keeps its state here: `arise.db`, `opencode.db`, `worktrees/` (q
 
 ### Project overrides
 
-Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/arise/config.yaml` and `docs/config.md`. Every key has a default. `arise init` writes `configVersion: 2`, concept folders and editor schemas. `arise config validate [path]` checks a file or tree.
+Any registry folder above, plus `config.yaml`, can also live in `<project>/.arise/` of a managed repository. See `examples/arise/config.yaml` and `docs/config.md`. Every key has a default. `arise init` writes `configVersion: 1`, concept folders and editor schemas. `arise config validate [path]` checks a file or tree.
 
 ### Resolution order
 

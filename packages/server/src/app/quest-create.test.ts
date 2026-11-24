@@ -36,7 +36,7 @@ test("a quest without a repo runs in a scratch directory that is removed when it
 test("workspace.keep leaves the scratch directory in place", async () => {
   const s = setup({}, undefined, {
     "pipelines/chat.yaml": "id: chat\nsteps:\n  - { id: talk, uses: agent, with: { agent: worker, prompt: hi } }\n",
-    "config.yaml": "configVersion: 2\npipeline: simple\nworkspace:\n  keep: true\n",
+    "config.yaml": "configVersion: 1\npipeline: simple\nworkspace:\n  keep: true\n",
   });
   const id = await s.engine.commands.start(null, "talk to me", { pipeline: "chat" });
   await s.engine.config.base.dispatcher.idle();

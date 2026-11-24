@@ -1,6 +1,6 @@
 id: arise/github
 version: 1.0.0
-arise: ">=2.0 <3"
+arise: ">=1.0 <2"
 description: The GitHub webhook route. The parser, pull-request actions and watchers are registered by the TypeScript module.
 requires:
   env: [GITHUB_WEBHOOK_SECRET]

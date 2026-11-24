@@ -17,7 +17,7 @@ function problemsOf(fn: () => unknown): string[] {
 }
 
 const BOTS = {
-  "config.yaml": "configVersion: 2\n",
+  "config.yaml": "configVersion: 1\n",
   "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
   "agents/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
   "agents/implementer.yaml": "model: test/b\naliases:\n  - igris\npermissions:\n  workspace: write\n",
@@ -42,7 +42,7 @@ describe("step rules", () => {
 
   it("validates a revise goto like any other", () => {
     const home = tree({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "pipelines/p.yaml": "steps:\n  - id: a\n    uses: channel.send\n    with: {}\n    on:\n      revise:\n        goto: nowhere\n",
     });
     expect(problemsOf(() => loadRegistries(standardLayers(home, null))).join("\n")).toContain('goto unknown step "nowhere"');
@@ -61,12 +61,12 @@ describe("registries", () => {
   it("layers integration, user and project files in order", () => {
     const ext = tree({ ...BOTS });
     const home = tree({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "agents/reviewer.yaml": "model: openai/gpt-x\n",
       "agents/reviewer.md": "Be strict.",
       "skills/style/SKILL.md": "---\ndescription: house style\n---\nUse tabs.",
     });
-    const project = tree({ ".arise/config.yaml": "configVersion: 2\n", ".arise/agents/reviewer.yaml": "description: project reviewer\n" });
+    const project = tree({ ".arise/config.yaml": "configVersion: 1\n", ".arise/agents/reviewer.yaml": "description: project reviewer\n" });
     const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin" }]));
     const reviewer = r.agents.get("reviewer");
     expect(reviewer?.source).toBe("project");
@@ -91,7 +91,7 @@ describe("registries", () => {
   });
 
   it("reports schema problems with the file path", () => {
-    const home = tree({ "config.yaml": "configVersion: 2\n", "agents/broken.yaml": "permissions: { workspace: everything }\n" });
+    const home = tree({ "config.yaml": "configVersion: 1\n", "agents/broken.yaml": "permissions: { workspace: everything }\n" });
     const { problems } = loadRegistriesUnchecked(standardLayers(home, null));
     expect(problems.some((p) => p.includes("broken.yaml") && p.includes("permissions.workspace"))).toBe(true);
   });
@@ -142,7 +142,7 @@ describe("registries", () => {
 
   it("warns, without a problem, about deliver targets that name a disabled notifier", () => {
     const home = tree({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "channels/off.yaml": "enabled: false\nsend: a.sh\n",
       "cron/j.yaml": "deliver:\n  - off\n  - local\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
       "webhooks/h.yaml": "deliver:\n  - off\nthen:\n  - uses: event.emit\n    with:\n      event: custom.x\n",
@@ -157,7 +157,7 @@ describe("registries", () => {
 
   it("still rejects deliver targets that name no notifier", () => {
     const home = tree({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "cron/j.yaml": "deliver:\n  - ghost\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
     });
     expect(problemsOf(() => loadRegistries(standardLayers(home, null)))).toEqual([
@@ -244,7 +244,7 @@ describe("wait, cron and webhook validation", () => {
 
   it("points a nested pipeline step at pipeline.call and pipeline.start", () => {
     const root = tree({
-      "config.yaml": "configVersion: 2\n",
+      "config.yaml": "configVersion: 1\n",
       "pipelines/nest.yaml": "id: nest\nsteps:\n  - id: a\n    uses: pipeline\n    with: {}\n",
     });
     const problems = problemsOf(() => loadRegistries(standardLayers(root, null)));

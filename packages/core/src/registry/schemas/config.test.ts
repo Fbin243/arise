@@ -1,9 +1,15 @@
 import { expect, test } from "bun:test";
 import { CONFIG_VERSION, ConfigSchema } from "./config.js";
 
-test("configVersion 2 is the only accepted format version", () => {
-  expect(CONFIG_VERSION).toBe(2);
-  expect(ConfigSchema.parse({ configVersion: 2 }).limits.maxConcurrent).toBe(2);
-  expect(ConfigSchema.safeParse({ configVersion: 1 }).success).toBe(false);
+test("configVersion 1 is the only accepted format version", () => {
+  expect(CONFIG_VERSION).toBe(1);
+  expect(ConfigSchema.parse({ configVersion: 1 }).limits.maxConcurrent).toBe(2);
+  expect(ConfigSchema.parse({}).configVersion).toBe(1);
+  expect(ConfigSchema.parse({ configVersion: 1 }).configVersion).toBe(1);
+  for (const configVersion of [0, 2, 3, "1", null, true]) {
+    expect(() => ConfigSchema.parse({ configVersion })).toThrow(
+      `configVersion ${String(configVersion)} is not supported; this arise reads configVersion 1`,
+    );
+  }
   expect(ConfigSchema.safeParse({ extra: true }).success).toBe(false);
 });

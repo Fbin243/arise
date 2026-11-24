@@ -11,3 +11,7 @@ export function parseVersion(raw: string): string {
 export function cliVersion(): string {
   return parseVersion(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 }
+
+export function versionSummary(): string {
+  return `arise ${cliVersion()} (api 1, config 1)`;
+}

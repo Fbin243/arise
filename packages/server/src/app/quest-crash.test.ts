@@ -31,7 +31,7 @@ for (const boundary of ["before-enqueue", "after-enqueue", "before-apply", "afte
     const dbPath = join(dir, "arise.db");
     const marker = join(dir, "ready");
     mkdirSync(join(home, "pipelines"), { recursive: true });
-    writeFileSync(join(home, "config.yaml"), "configVersion: 2\npipeline: bound\n");
+    writeFileSync(join(home, "config.yaml"), "configVersion: 1\npipeline: bound\n");
     writeFileSync(
       join(home, "pipelines", "bound.yaml"),
       "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.finished\n          match: { ok: true }\n          then: { uses: wait.resolve, with: { outcome: success } }\n  - { id: done, uses: facts.set, needs: [w], with: { values: { done: true } } }\n",
@@ -116,7 +116,7 @@ test("SIGKILL mid-run still completes the quest on a restarted engine", async ()
   mkdirSync(repo, { recursive: true });
   writeFileSync(join(home, "agents", "worker.yaml"), "id: worker\nmodel: test/work\npermissions:\n  workspace: write\n");
   writeFileSync(join(home, "pipelines", "build.yaml"), PIPELINE);
-  writeFileSync(join(home, "config.yaml"), "configVersion: 2\npipeline: build\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\npipeline: build\n");
   const childSrc = join(import.meta.dir, ".engine-crash-child.ts");
   writeFileSync(
     childSrc,

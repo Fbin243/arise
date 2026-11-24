@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
-import { cliVersion, parseVersion } from "./version.js";
+import { cliVersion, parseVersion, versionSummary } from "./version.js";
 
 function readPackageVersion(): string {
   const data: unknown = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -14,6 +14,7 @@ describe("version", () => {
   it("cliVersion matches package.json", () => {
     expect(cliVersion()).toBe(readPackageVersion());
     expect(cliVersion()).toMatch(/^\d+\.\d+\.\d+/);
+    expect(versionSummary()).toBe(`arise ${readPackageVersion()} (api 1, config 1)`);
   });
 
   it("parseVersion returns the version field", () => {

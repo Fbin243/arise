@@ -19,7 +19,7 @@ function holdingService() {
   const dir = mkdtempSync(join(tmpdir(), "arise-shutdown-"));
   const home = join(dir, "home");
   mkdirSync(join(home, "pipelines"), { recursive: true });
-  writeFileSync(join(home, "config.yaml"), "configVersion: 2\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\n");
   writeFileSync(join(home, "pipelines", "hold.yaml"), "steps:\n  - id: held\n    uses: script\n    with: { run: scripts/held.py }\n");
   const fake = makeFakePorts();
   const entered = Promise.withResolvers<void>();

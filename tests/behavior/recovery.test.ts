@@ -17,8 +17,8 @@ const BUILD = [
   "      shell: check",
 ].join("\n");
 
-const FAST = "configVersion: 2\nrecovery:\n  retry: { max: 3, backoffSec: [0.01, 0.01] }\n";
-const QUOTA = "configVersion: 2\nrecovery:\n  quotaCooldownMin: 30\n";
+const FAST = "configVersion: 1\nrecovery:\n  retry: { max: 3, backoffSec: [0.01, 0.01] }\n";
+const QUOTA = "configVersion: 1\nrecovery:\n  quotaCooldownMin: 30\n";
 const tree = { "pipelines/build.yaml": BUILD };
 const MINUTE = 60_000;
 
