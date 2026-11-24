@@ -27,6 +27,7 @@ import { WaitBindingsRepo } from "./wait-bindings.js";
 
 export interface StoreOptions {
   outputKeys?: readonly string[];
+  onBackup?: ((path: string) => void) | undefined;
 }
 
 export class Store implements StorePort {
@@ -58,7 +59,7 @@ export class Store implements StorePort {
   private applying = false;
 
   constructor(file = ":memory:", options: StoreOptions = {}) {
-    this.db = openDb(file);
+    this.db = openDb(file, options.onBackup);
     this.repos = new ReposRepo(this.db);
     this.quests = new QuestsRepo(this.db);
     this.steps = new StepsRepo(this.db);

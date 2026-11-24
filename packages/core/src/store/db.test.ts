@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { CompiledQuery } from "kysely";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Db, openDb } from "./db.js";
 
 test("opens a migrated database and runs typed queries", () => {
@@ -21,4 +24,21 @@ test("binds booleans and nulls and rejects unsupported parameters", () => {
   expect(db.all<{ v: null }>(query([undefined]))).toEqual([{ v: null }]);
   expect(db.get<{ v: number }>(query([false]))).toEqual({ v: 0 });
   expect(() => db.all(query([{}]))).toThrow("unsupported SQL parameter");
+});
+
+test("closes the database when startup migration fails", () => {
+  const directory = mkdtempSync(join(tmpdir(), "arise-db-"));
+  const file = join(directory, "arise.db");
+  try {
+    const raw = new Database(file);
+    raw.run("CREATE TABLE _migrations(idx INTEGER PRIMARY KEY)");
+    raw.run("INSERT INTO _migrations(idx) VALUES (9999)");
+    raw.close();
+    expect(() => openDb(file)).toThrow("database is newer");
+    const reopened = new Database(file);
+    expect(reopened.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+    reopened.close();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

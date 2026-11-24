@@ -54,10 +54,15 @@ export class Db {
   }
 }
 
-export function openDb(file: string): Db {
+export function openDb(file: string, onBackup?: (path: string) => void): Db {
   const raw = new Database(file, { strict: true });
-  raw.run("PRAGMA journal_mode = WAL");
-  raw.run("PRAGMA foreign_keys = ON");
-  migrate(raw);
-  return new Db(raw);
+  try {
+    raw.run("PRAGMA foreign_keys = ON");
+    migrate(raw, onBackup);
+    raw.run("PRAGMA journal_mode = WAL");
+    return new Db(raw);
+  } catch (error) {
+    raw.close();
+    throw error;
+  }
 }

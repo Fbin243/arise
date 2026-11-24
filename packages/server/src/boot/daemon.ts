@@ -35,6 +35,7 @@ import { Watchdog } from "../infra/watchdog.js";
 import { type BootConfig, type Vars, bootConfig, readProcessEnv, stopFilePath } from "./env.js";
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { loadSecrets } from "./secrets.js";
+import { initializeService } from "./service.js";
 
 export interface DaemonHandle {
   service: QuestService;
@@ -134,12 +135,13 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   };
 }
 
-function buildService(infra: Infrastructure): QuestService {
+function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) => void): QuestService {
   const { cfg, env, log, runtime, ports, moduleHost } = infra;
   const defaults = parseConfig("");
   return new QuestService(
     {
       dbPath: join(cfg.home, "arise.db"),
+      onDatabaseBackup,
       ports,
       stopFile: stopFilePath(cfg.home),
       home: cfg.home,
@@ -176,7 +178,14 @@ function prepare(service: QuestService, infra: Infrastructure): void {
 export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost, otlp } = infra;
-  const service = buildService(infra);
+  let service: QuestService;
+  try {
+    service = initializeService((onBackup) => buildService(infra, onBackup), log);
+  } catch (error) {
+    await runtime.close();
+    await otlp?.shutdown();
+    throw error;
+  }
   const cdc = new ChangeBroadcaster(service.store);
   const url = createPublicUrl();
   const watchdog = new Watchdog(
