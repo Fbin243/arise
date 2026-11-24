@@ -17,4 +17,4 @@ Your own bots, skills, tools, MCPs, pipelines, cron jobs (including watch templa
 - `defaults/` generic tools, skills and MCP definitions (data only)
 - `examples/arise` sample YAML and `examples/scripts` sample scripts
 
-See `docs/plan.md` for design, `docs/scripts.md` to extend arise, `docs/recovery.md` for timeouts, retries, resume and health checks and `docs/setup.md` to run it.
+See `docs/architecture.md` for architecture, `docs/scripts.md` to extend arise, `docs/recovery.md` for timeouts, retries, resume and health checks and `docs/setup.md` to run it.
