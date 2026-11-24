@@ -9,7 +9,7 @@ services:
       ARISE_TELEGRAM_TOKEN: ${ARISE_TELEGRAM_TOKEN:-}
       ARISE_TELEGRAM_CHAT_ID: ${ARISE_TELEGRAM_CHAT_ID:-}
       ARISE_WEBHOOK_SECRET: ${ARISE_WEBHOOK_SECRET:-}
-      ARISE_TUNNEL: ${ARISE_TUNNEL:-quick}
+      ARISE_TUNNEL: ${ARISE_TUNNEL:-none}
     volumes:
       - arise-data:/data
       - ./workspaces:/workspaces

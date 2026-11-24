@@ -17,6 +17,12 @@ test("boot config reads only named variables and falls back to home-relative def
   expect(stopFilePath("/h")).toBe("/h/STOP");
 });
 
+test("boot config disables the tunnel by default and requires explicit quick opt-in", () => {
+  expect(bootConfig({}).tunnel).toBe("none");
+  expect(bootConfig({ ARISE_TUNNEL: "none" }).tunnel).toBe("none");
+  expect(bootConfig({ ARISE_TUNNEL: "quick" }).tunnel).toBe("quick");
+});
+
 test("process env snapshot only keeps defined strings", () => {
   const vars = readProcessEnv();
   expect(typeof vars["PATH"]).toBe("string");
