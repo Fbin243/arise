@@ -53,15 +53,15 @@ test("a hyphenated step id in when is reported at its line with the bracket form
   expect(validateFile(join(bracket, "pipelines/p.yaml")).problems).toEqual([]);
 });
 
-test("reads skills, legacy folders, v1 normalize and id mismatches", () => {
+test("reads skills and directory aliases but rejects unsupported keys and id mismatches", () => {
   const v1 = tree({
     "bots/a.yaml": "model: p/m\naccess: read-only\n",
     "notifiers/n.yaml": "run: send.py\n",
     "skills/s/SKILL.md": "---\ndescription: d\n---\nDo it.\n",
   });
   const report = validateTree(v1);
-  expect(report.ok).toBe(true);
-  expect(report.deprecations.join("\n")).toContain("access");
+  expect(report.ok).toBe(false);
+  expect(report.problems.map(formatProblem).join("\n")).toContain("use permissions");
   const v2 = tree({
     "config.yaml": "configVersion: 2\n",
     "agents/a.yaml": "id: other\nmodel: p/m\n",
@@ -74,10 +74,10 @@ test("reads skills, legacy folders, v1 normalize and id mismatches", () => {
   expect(validateFile(join(v1, "README.md")).ok).toBe(false);
   const badConfig = tree({ "config.yaml": "[]\n" });
   expect(validateTree(badConfig).ok).toBe(false);
-  const unsup = tree({ "pipelines/p.yaml": "steps:\n  - { id: r, uses: agent, with: { agent: a, verdict: X } }\n" });
+  const unsup = tree({ "pipelines/p.yaml": "steps:\n  - { id: r, uses: agent, verdict: X }\n" });
   expect(validateFile(join(unsup, "pipelines/p.yaml")).ok).toBe(false);
   const v1cfg = tree({ "config.yaml": "integrations:\n  code: { plan: { mode: direct } }\n" });
-  expect(validateTree(v1cfg).deprecations.join("\n")).toContain("modules");
+  expect(validateTree(v1cfg).problems.map(formatProblem).join("\n")).toContain("use modules");
   const list = tree({ "config.yaml": "configVersion: 2\n", "pipelines/p.yaml": "[]\n" });
   expect(validateFile(join(list, "pipelines/p.yaml")).ok).toBe(false);
   const broken = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "model: [\n" });

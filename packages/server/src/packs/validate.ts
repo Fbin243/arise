@@ -53,7 +53,7 @@ function structural(dir: string): { files: number; problems: string[] } {
 }
 
 function semantic(dir: string, set: ModuleSet): string[] {
-  const layer: Layer = { dir, source: "builtin", version: 2 };
+  const layer: Layer = { dir, source: "builtin" };
   const { registries, diagnostics } = loadRegistriesUnchecked([layer]);
   try {
     const kinds = new ActionRegistry(set, [layer]).sets();

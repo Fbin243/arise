@@ -109,7 +109,7 @@ describe("edge routing", () => {
         { from: "a", to: "b", kind: "needs" },
         { from: "b", to: "c", kind: "needs" },
         { from: "c", to: "a", kind: "fail" },
-        { from: "c", to: "b", kind: "changes" },
+        { from: "c", to: "b", kind: "revise" },
       ],
     );
     expect(out.edges).toHaveLength(4);

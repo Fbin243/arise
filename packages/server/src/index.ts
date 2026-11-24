@@ -17,7 +17,6 @@ export {
   deliveries,
   handleHook,
   resolveWebhook,
-  schemeOf,
   type DeliveryRow,
   type HookOptions,
   type HookResult,

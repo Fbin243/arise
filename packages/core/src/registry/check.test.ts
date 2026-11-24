@@ -4,7 +4,7 @@ import { AgentSchema } from "./schemas/agent.js";
 import { parseSource } from "./yaml-source.js";
 
 function at(text: string) {
-  return { source: parseSource("a.yaml", text).source, mode: "strict" as const };
+  return { source: parseSource("a.yaml", text).source };
 }
 
 test("strict mode rejects unknown keys and keeps a valid agent", () => {
@@ -15,11 +15,10 @@ test("strict mode rejects unknown keys and keeps a valid agent", () => {
   if (!bad.ok) expect(bad.problems[0]?.message).toContain("extra");
 });
 
-test("legacy mode drops unknown keys with a note", () => {
+test("entries without a marker reject unknown keys", () => {
   const checked = checkEntry("agents", { model: "p/m", extra: 1 }, "a", {
     source: parseSource("a.yaml", "model: p/m\n").source,
-    mode: "legacy",
   });
-  expect(checked.ok).toBe(true);
-  if (checked.ok) expect(checked.notes.join()).toContain("extra");
+  expect(checked.ok).toBe(false);
+  if (!checked.ok) expect(checked.problems[0]?.message).toContain("extra");
 });

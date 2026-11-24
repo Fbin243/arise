@@ -14,7 +14,7 @@ import { fitView, pathOf, revealView, ZOOM_STEP, zoomAt, type View } from "../zo
 import { button } from "../ui";
 import { edgeColor, edgeDash } from "../graph-style";
 
-const KINDS: DagEdge["kind"][] = ["needs", "fail", "changes", "timeout"];
+const KINDS: DagEdge["kind"][] = ["needs", "fail", "revise", "timeout"];
 
 interface Props {
   layout: DagLayout;

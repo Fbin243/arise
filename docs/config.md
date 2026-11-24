@@ -190,16 +190,16 @@ Three complete configurations with no repository live as packs in `examples/pack
 
 ## Moving logic out of YAML
 
-| Removed from configVersion 2             | Goes where                                                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent step `verdict` (regex over output) | Typed `outputs` on the agent step; route with `on.revise.when`                                                                              |
-| `with.onlyOnLoop` and `skipped:` strings | `when:` (one boolean expression, often `input.given == true`)                                                                               |
-| Webhook `transform` / `payloadMap`       | `parser:` script; `with:` only looks up paths                                                                                               |
-| Wait `until` / `failOn`                  | Scoped Trigger calling `wait.resolve` with `success` / `fail`                                                                               |
-| Wait `react`                             | Scoped Trigger, an explicit repair step and `on.fail { goto }`; migration reports unsupported when ordering/loop limits cannot be preserved |
-| `{{diff}}`                               | Output of action `repo.diff` (`{{ steps.<id>.outputs.diff }}`)                                                                              |
+| Removed from configVersion 2             | Goes where                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| Agent step `verdict` (regex over output) | Typed `outputs` on the agent step; route with `on.revise.when`                 |
+| `with.onlyOnLoop` and `skipped:` strings | `when:` (one boolean expression, often `input.given == true`)                  |
+| Webhook `transform` / `payloadMap`       | `parser:` script; `with:` only looks up paths                                  |
+| Wait `until` / `failOn`                  | Scoped Trigger calling `wait.resolve` with `success` / `fail`                  |
+| Wait `react`                             | Scoped Trigger, an explicit repair step and bounded `on.fail { goto }` routing |
+| `{{diff}}`                               | Output of action `repo.diff` (`{{ steps.<id>.outputs.diff }}`)                 |
 
-`arise migrate-config` rewrites what it can and prints positional `unsupported:` lines for the rest. A layer stays on v1 until every file can be rewritten; then it writes `configVersion: 2`.
+All layers use the current strict schema, with or without `configVersion: 2`. Unsupported keys are errors; update configuration manually using the replacements above.
 
 ### Waiting with a scoped Trigger
 
@@ -222,7 +222,7 @@ Inline declarations reuse the standalone Trigger schema and engine. `watch` is o
 
 `wait.resolve` accepts only `outcome: success|fail`. It is available only inside a Trigger bound to that waiting attempt, never as a pipeline step, cron action or standalone Trigger action. It cannot select a target quest or step. Resolution stores `{ event, payload }` outputs and applies the FSM transactionally; replay and old attempt tokens cannot resolve another wait. Leaving the wait, stopping or looping removes its scoped bindings and Watcher. Restart retains the existing token/cursor rather than rearming a new attempt.
 
-V2 rejects `until`, `failOn` and `react` on wait. The v1 normalizer migrates selectors to scoped Triggers; unsupported reactions or unknown selector fields produce actionable errors instead of dropping behavior. Boolean CEL is not a substitute for the removed event-selector `until`.
+Wait rejects `until`, `failOn` and `react`. Use scoped Triggers instead. Boolean CEL is not a substitute for the removed event-selector `until`.
 
 ## Flow control
 
@@ -237,7 +237,7 @@ Pipelines express branching, fan-out, sub-pipelines and cancellation as configur
   uses: approval
 ```
 
-`when` is one boolean expression. It may read `facts`, `labels`, `quest`, `steps.<id>.state`, `steps.<id>.outputs`, `input.given` (true when a loop rule, a resume or a message sends this step an input, or forces it to run) and `event` / `eventName` (the event that last resolved a `wait` in this quest, empty before any). A missing key is an evaluation error (the quest blocks with the step id), so guard optional keys with `has()`. A false result moves the step to `skipped` through the state machine; its dependants still run. `with.onlyOnLoop` is gone in v2 (the v1 normalizer and `arise migrate-config` rewrite it to `when: "input.given == true"`); v2 rejects it.
+`when` is one boolean expression. It may read `facts`, `labels`, `quest`, `steps.<id>.state`, `steps.<id>.outputs`, `input.given` (true when a loop rule, a resume or a message sends this step an input, or forces it to run) and `event` / `eventName` (the event that last resolved a `wait` in this quest, empty before any). A missing key is an evaluation error (the quest blocks with the step id), so guard optional keys with `has()`. A false result moves the step to `skipped` through the state machine; its dependants still run. `with.onlyOnLoop` is rejected; use `when: "input.given == true"`.
 
 ### `map`: fan out over a list
 

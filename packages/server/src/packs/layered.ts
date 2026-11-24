@@ -30,7 +30,6 @@ export interface Layered {
   registries: Registries;
   problems: string[];
   diagnostics: ConfigProblem[];
-  deprecations: string[];
   packs: LoadedPack[];
   plainLayers: Layer[];
   ambiguous: Ambiguity[];
@@ -199,15 +198,13 @@ export function loadLayered(input: LayerInput): Layered {
   const base = loadRegistriesUnchecked(plainLayers);
   const problems = [...base.problems, ...packs.flatMap((pack) => pack.problems)];
   const diagnostics = [...base.diagnostics];
-  const deprecations = [...base.deprecations];
   const per: PerPack = new Map();
   for (const pack of active) {
-    const layer: Layer = { dir: pack.dir, source: pack.tier, version: 2 };
+    const layer: Layer = { dir: pack.dir, source: pack.tier };
     const loaded = loadRegistriesUnchecked([layer]);
     per.set(pack.id, { registries: loaded.registries });
     problems.push(...loaded.problems);
     diagnostics.push(...loaded.diagnostics);
-    deprecations.push(...loaded.deprecations);
   }
   const ctx: CombineContext = { registries: base.registries, builtin, active, per };
   const folded = {
@@ -239,5 +236,5 @@ export function loadLayered(input: LayerInput): Layered {
     watchers: folded.watchers.registry,
   };
   const ambiguous = Object.values(folded).flatMap((f) => f.ambiguous);
-  return { registries, problems, diagnostics, deprecations, packs, plainLayers, ambiguous };
+  return { registries, problems, diagnostics, packs, plainLayers, ambiguous };
 }

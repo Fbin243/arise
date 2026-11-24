@@ -7,13 +7,9 @@ import {
   type Layer,
   type Registries,
   type RegistryKind,
-  Unsupported,
   checkEntry,
   formatProblem,
-  layerVersion,
-  normalizeEntry,
   parseSource,
-  problemAt,
   parseFrontmatter,
   standardLayers,
 } from "@arise/core";
@@ -274,18 +270,8 @@ function prepare(kind: RegistryKind, id: string, body: Record<string, unknown>, 
   const text = typeof body["raw"] === "string" ? body["raw"] : stringify(input);
   const { source, problems: syntax } = parseSource(file, text);
   if (syntax.length > 0) return { value: input, problems: syntax.map(formatProblem) };
-  const strict = layerVersion({ dir: t.dir, source: t.scope }) === 2;
-  let value: Record<string, unknown> = input;
-  if (!strict) {
-    try {
-      value = normalizeEntry(kind, input).raw;
-    } catch (error) {
-      if (error instanceof Unsupported) return { value: input, problems: [formatProblem(problemAt(source, error.path, error.message))] };
-      throw error;
-    }
-  }
-  const checked = checkEntry(kind, value, id, { source, mode: strict ? "strict" : "legacy" });
-  return { value, problems: checked.ok ? [] : checked.problems.map(formatProblem) };
+  const checked = checkEntry(kind, input, id, { source });
+  return { value: input, problems: checked.ok ? [] : checked.problems.map(formatProblem) };
 }
 
 export interface EntryRef {

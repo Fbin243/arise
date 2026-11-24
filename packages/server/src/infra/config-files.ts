@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { type AriseConfig, normalizeConfig, parseConfigObject } from "@arise/core";
+import { type AriseConfig, parseConfigObject } from "@arise/core";
 import { withoutPacks } from "../packs/settings.js";
 
 function isPlain(v: unknown): v is Record<string, unknown> {
@@ -17,10 +17,6 @@ export function deepMerge(base: Record<string, unknown>, over: Record<string, un
   return out;
 }
 
-function parseNotes(raw: Record<string, unknown>): { raw: Record<string, unknown>; notes: string[] } {
-  return normalizeConfig(raw);
-}
-
 export function readYamlFile(file: string): Record<string, unknown> {
   if (!existsSync(file)) return {};
   const doc: unknown = parse(readFileSync(file, "utf8"));
@@ -28,7 +24,10 @@ export function readYamlFile(file: string): Record<string, unknown> {
 }
 
 function readCoreConfig(file: string): Record<string, unknown> {
-  return withoutPacks(readYamlFile(file));
+  if (!existsSync(file)) return {};
+  const raw: unknown = parse(readFileSync(file, "utf8")) ?? {};
+  if (!isPlain(raw)) throw new Error(`${file}: expected a mapping`);
+  return withoutPacks(raw);
 }
 
 export function userConfigPath(home: string): string {
@@ -39,13 +38,14 @@ export function projectConfigPath(repoPath: string): string {
   return join(repoPath, ".arise", "config.yaml");
 }
 
-export function loadConfigFile(file: string): { config: AriseConfig; notes: string[] } {
+export function loadConfigFile(file: string): { config: AriseConfig } {
   return parseConfigObject(readCoreConfig(file));
 }
 
-export function loadRepoConfig(path: string, home?: string): { config: AriseConfig; notes: string[] } {
-  const user = home === undefined ? { raw: {}, notes: [] } : parseNotes(readCoreConfig(userConfigPath(home)));
-  const project = parseNotes(readCoreConfig(projectConfigPath(path)));
-  const merged = parseConfigObject(deepMerge(user.raw, project.raw));
-  return { config: merged.config, notes: [...new Set([...user.notes, ...project.notes])] };
+export function loadRepoConfig(path: string, home?: string): { config: AriseConfig } {
+  const user = home === undefined ? {} : readCoreConfig(userConfigPath(home));
+  const project = readCoreConfig(projectConfigPath(path));
+  parseConfigObject(user);
+  parseConfigObject(project);
+  return parseConfigObject(deepMerge(user, project));
 }

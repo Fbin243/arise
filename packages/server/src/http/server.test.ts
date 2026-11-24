@@ -251,6 +251,7 @@ describe("worktree switching", () => {
       return Promise.reject(new Error("gone"));
     };
     const id = questOn(ctx, "/wt/proj/arise_one", "sess-1");
+    ctx.engine.store.agentSessions.bind("sess-1", ctx.fake.agent.id, id);
     ctx.engine.life.setActivity(id, "active");
     expect((await post(ctx.app, id, { target: "arise_three" })).status).toBe(409);
     expect(aborted).toEqual([]);

@@ -25,14 +25,15 @@ const BOTS = {
 
 describe("step rules", () => {
   const stepOf = (on: string) => {
-    const home = tree({ "pipelines/p.yaml": `steps:\n  - { id: a, kind: notify, on: ${on} }\n  - { id: b, kind: notify, needs: [a] }\n` });
+    const home = tree({
+      "pipelines/p.yaml": `steps:\n  - { id: a, uses: channel.send, on: ${on} }\n  - { id: b, uses: channel.send, needs: [a] }\n`,
+    });
     return loadRegistries(standardLayers(home, null)).pipelines.get("p")?.value.steps[0];
   };
 
-  it("reads revise and keeps the v1 changes key as an alias", () => {
+  it("reads revise and rejects the unsupported changes key", () => {
     expect(stepOf("{ revise: { goto: a } }")?.on).toEqual({ revise: expect.objectContaining({ goto: "a" }) });
-    expect(stepOf("{ changes: { goto: a } }")?.on).toEqual({ revise: expect.objectContaining({ goto: "a" }) });
-    expect(stepOf("{ changes: { goto: b }, revise: { goto: a } }")?.on.revise?.goto).toBe("a");
+    expect(() => stepOf("{ changes: { goto: a } }")).toThrow("changes");
     expect(stepOf("{ fail: { goto: a }, timeout: { goto: b } }")?.on).toEqual({
       fail: expect.objectContaining({ goto: "a" }),
       timeout: expect.objectContaining({ goto: "b" }),
@@ -66,7 +67,7 @@ describe("registries", () => {
       "skills/style/SKILL.md": "---\ndescription: house style\n---\nUse tabs.",
     });
     const project = tree({ ".arise/config.yaml": "configVersion: 2\n", ".arise/agents/reviewer.yaml": "description: project reviewer\n" });
-    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin", version: 2 }]));
+    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin" }]));
     const reviewer = r.agents.get("reviewer");
     expect(reviewer?.source).toBe("project");
     expect(reviewer?.value).toMatchObject({
@@ -82,7 +83,7 @@ describe("registries", () => {
 
   it("applies config agent overrides through aliases", () => {
     const ext = tree({ ...BOTS });
-    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin", version: 2 }]), {
+    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin" }]), {
       igris: { model: "openai/fast" },
     });
     expect(r.agents.get("implementer")?.value.model).toBe("openai/fast");
@@ -189,7 +190,7 @@ describe("wait, cron and webhook validation", () => {
 
   it("rejects the watchers step key and points at quest-bound watches", () => {
     const p = check({ "config.yaml": "", "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });
-    expect(p.join("\n")).toContain("watchers: on steps is no longer supported; start a watch bound to the quest");
+    expect(p.join("\n")).toContain('unknown key "watchers"');
   });
 
   it("requires triggers on wait steps and rejects wait fields elsewhere", () => {

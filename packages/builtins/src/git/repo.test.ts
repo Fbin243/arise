@@ -32,7 +32,7 @@ describe("git repo", () => {
     expect((await open(git, repo)).ref).toBe("arise/01234567");
     const named = createGitRepo(join(root, "wt2"));
     expect((await open(named, repo, "fix-api")).ref).toBe("arise/fix-api-01234567");
-    expect(git.vars("arise/x")).toEqual({ branch: "arise/x", "quest.branch": "arise/x", "repo.branch": "arise/x" });
+    expect(git.vars("arise/x")).toEqual({ "quest.branch": "arise/x" });
     expect(git.vars(null)).toEqual({});
   });
 

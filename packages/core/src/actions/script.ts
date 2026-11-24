@@ -10,7 +10,6 @@ type Ctx = StepContext<ScriptOptions>;
 type ScriptKind = "success" | "fail" | "revise" | "wait" | "retry";
 
 const KINDS = new Set<string>(["success", "fail", "revise", "wait", "retry"]);
-const ALIASES = new Map([["changes", "revise"]]);
 
 function isScriptKind(kind: string): kind is ScriptKind {
   return KINDS.has(kind);
@@ -39,7 +38,7 @@ function emitEvents(ctx: Ctx, raw: unknown): string[] {
 
 async function fromJson(ctx: Ctx, value: Record<string, unknown>): Promise<ActionResult> {
   const raw = typeof value["outcome"] === "string" ? value["outcome"] : "success";
-  const kind = ALIASES.get(raw) ?? raw;
+  const kind = raw;
   if (!isScriptKind(kind)) return outcome("fail", `script returned unknown outcome "${raw}" (use success, fail, revise, wait or retry)`);
   applyFacts(ctx, recordOf(value["facts"]));
   if (typeof value["repo"] === "string" && value["repo"].trim() !== "") {

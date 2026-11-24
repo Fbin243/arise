@@ -41,14 +41,6 @@ export function filterMatches(filter: Record<string, unknown>, view: WebhookView
   return Object.entries(filter).every(([key, expected]) => same(resolveRoot(view, key), expected));
 }
 
-export function mapPayload(map: Record<string, string>, view: WebhookView): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(map).map(([k, path]) => [k, resolveRoot(view, path)]));
-}
-
-export function viewVars(view: WebhookView): Record<string, string> {
-  return { repo: view.repo, payload: stringify(view.payload) };
-}
-
 const TEMPLATE = /\{\{([^{}]+)\}\}/g;
 
 function firstValue(expr: string, view: WebhookView): unknown {

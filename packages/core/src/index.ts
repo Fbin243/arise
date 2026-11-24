@@ -40,15 +40,13 @@ export type {
 } from "./repo-port.js";
 export { invokeThen, invokeAction } from "./exec/then-call.js";
 export { questVars } from "./exec/quest-vars.js";
-export { normalizeConfig, normalizeEntry } from "./registry/normalize.js";
-export { Unsupported } from "./registry/normalize-support.js";
 export { manifestSchemas } from "./actions/manifests.js";
 export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
 export { ConceptFileError } from "./registry/concept-file.js";
 export { locateProblems } from "./registry/semantic.js";
 export { configJsonSchemas, conceptSchema, schemaViolations, type SchemaSources, type SchemaViolation } from "./registry/json-schemas.js";
-export { type Checked, type Strictness, checkDoc, checkEntry } from "./registry/check.js";
+export { type Checked, checkDoc, checkEntry } from "./registry/check.js";
 export {
   type ConfigProblem,
   type YamlSource,
@@ -186,7 +184,6 @@ export {
   DEFAULTS_DIR,
   parseFrontmatter,
   type Loaded,
-  layerVersion,
   loadRegistriesUnchecked,
   standardLayers,
   enabledValues,
@@ -221,8 +218,6 @@ export {
   verifyHmac,
   lookup,
   filterMatches,
-  mapPayload,
-  viewVars,
   renderBraces,
   renderTyped,
   webhookViewOf,

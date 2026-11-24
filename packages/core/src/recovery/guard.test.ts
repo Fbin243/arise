@@ -40,6 +40,8 @@ async function rig(stepYaml: string) {
   t.runtime.abort = async (id) => {
     aborted.push(id);
   };
+  t.store.agentSessions.bind("sess-1", t.runtime.id, t.questId);
+  t.store.agentSessions.bind("sess-9", t.runtime.id, t.questId);
   const guarded = (run: () => Promise<StepResult>) => guardedRun({ d: deps, questId: t.questId, step, guards, tickMs: 5, run });
   return { t, ops, step, guards, aborted, guarded };
 }

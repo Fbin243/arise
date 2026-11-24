@@ -8,7 +8,7 @@ export const STEP_TONE: Record<StepStatus, StepTone> = {
   running: "accent",
   success: "ok",
   fail: "bad",
-  changes: "warn",
+  revise: "warn",
   wait: "warn",
   halted: "bad",
   timeout: "bad",
@@ -21,7 +21,7 @@ export function questGraph(steps: QuestStep[]): { nodes: DagNodeInput[]; edges: 
   const edges: DagEdgeInput[] = [];
   for (const s of known) {
     for (const n of s.needs) if (ids.has(n)) edges.push({ from: n, to: s.id, kind: "needs" });
-    for (const kind of ["fail", "changes", "timeout"] as const) {
+    for (const kind of ["fail", "revise", "timeout"] as const) {
       const to = s.on[kind];
       if (to !== undefined && ids.has(to)) edges.push({ from: s.id, to, kind });
     }
@@ -30,7 +30,7 @@ export function questGraph(steps: QuestStep[]): { nodes: DagNodeInput[]; edges: 
 }
 
 export function loopTotal(s: QuestStep): number {
-  return s.loops.fail + s.loops.changes + s.loops.timeout;
+  return s.loops.fail + s.loops.revise + s.loops.timeout;
 }
 
 export function inStepMs(s: QuestStep, now: number): number | null {
@@ -40,7 +40,7 @@ export function inStepMs(s: QuestStep, now: number): number | null {
 }
 
 export function currentStep(steps: QuestStep[]): QuestStep | undefined {
-  const order: StepStatus[] = ["running", "timeout", "fail", "halted", "changes", "wait", "pending"];
+  const order: StepStatus[] = ["running", "timeout", "fail", "halted", "revise", "wait", "pending"];
   for (const status of order) {
     const hit = steps.find((s) => s.status === status);
     if (hit !== undefined) return hit;

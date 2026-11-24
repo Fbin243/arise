@@ -3,26 +3,26 @@ import type { StepTone } from "./progress";
 
 export type EdgeKind = DagEdge["kind"];
 
-export const EDGE_KINDS: readonly EdgeKind[] = ["needs", "fail", "changes", "timeout"];
+export const EDGE_KINDS: readonly EdgeKind[] = ["needs", "fail", "revise", "timeout"];
 
 export const edgeColor: Record<EdgeKind, string> = {
   needs: "var(--color-accent)",
   fail: "var(--color-bad)",
-  changes: "var(--color-warn)",
+  revise: "var(--color-warn)",
   timeout: "var(--color-warn)",
 };
 
 export const edgeDash: Record<EdgeKind, string | undefined> = {
   needs: undefined,
   fail: "6 4",
-  changes: "6 4",
+  revise: "6 4",
   timeout: "2 4",
 };
 
 export const edgeLabel: Record<EdgeKind, string> = {
   needs: "Next step",
   fail: "Retry on failure",
-  changes: "Rework on changes requested",
+  revise: "Rework on revision requested",
   timeout: "Retry on timeout",
 };
 
@@ -32,7 +32,7 @@ export const toneLabel: Record<StepTone, string> = {
   idle: "Pending",
   accent: "Running",
   ok: "Done",
-  warn: "Waiting or changes",
+  warn: "Waiting or revision",
   bad: "Failed or halted",
 };
 

@@ -142,9 +142,10 @@ describe("webhook transform, deliver and agent actions", () => {
     expect(agents).toEqual([]);
   });
 
-  it("accepts the snake_case deliver_only alias", async () => {
+  it("rejects the snake_case deliver_only key", async () => {
     const { engine } = setup({ "config.yaml": "", "webhooks/d.yaml": "prompt: hi\ndeliver_only: true\ndeliver: [local]\n" });
-    expect(engine.config.baseRegistries.webhooks.get("d")?.value.deliverOnly).toBe(true);
+    expect(engine.config.baseRegistries.webhooks.has("d")).toBe(false);
+    expect(engine.config.baseProblems.join("\n")).toContain("deliver_only");
   });
 
   it("runs an agent action with the templated prompt, pinned model and delivers the answer", async () => {

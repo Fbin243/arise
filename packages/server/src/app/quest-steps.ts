@@ -13,14 +13,15 @@ function recordOf(v: unknown): Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {};
 }
 
-function settledStatus(q: Pick<QuestRow, "terminated">, status: StepStatus): StepStatus {
+function settledStatus(q: Pick<QuestRow, "terminated">, status: StepStatus): Exclude<StepStatus, "changes"> | "revise" {
+  if (status === "changes") return "revise";
   return q.terminated !== 0 && status === "running" ? "halted" : status;
 }
 
 function gotos(step: Step): Record<string, string> {
   const out: Record<string, string> = {};
   if (step.on.fail !== undefined) out["fail"] = step.on.fail.goto;
-  if (step.on.revise !== undefined) out["changes"] = step.on.revise.goto;
+  if (step.on.revise !== undefined) out["revise"] = step.on.revise.goto;
   if (step.on.timeout !== undefined) out["timeout"] = step.on.timeout.goto;
   return out;
 }
@@ -37,12 +38,12 @@ export interface StepRow {
   bot: string | null;
   needs: string[];
   on: Record<string, string>;
-  status: StepStatus;
+  status: Exclude<StepStatus, "changes"> | "revise";
   attempts: number;
   detail: string | null;
   updatedAt: number | null;
   enteredAt: number | null;
-  loops: { fail: number; changes: number; timeout: number };
+  loops: { fail: number; revise: number; timeout: number };
   retries: number;
   resumes: number;
   timeoutMin: number | null;
@@ -74,7 +75,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       enteredAt: r?.entered_at ?? null,
       loops: {
         fail: loopsOf(states.get(s.id), "fail"),
-        changes: loopsOf(states.get(s.id), "revise"),
+        revise: loopsOf(states.get(s.id), "revise"),
         timeout: loopsOf(states.get(s.id), "timeout"),
       },
       retries: states.get(s.id)?.attempts ?? 0,
@@ -96,7 +97,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       detail: r.detail,
       updatedAt: r.updated_at,
       enteredAt: null,
-      loops: { fail: 0, changes: 0, timeout: 0 },
+      loops: { fail: 0, revise: 0, timeout: 0 },
       retries: 0,
       resumes: 0,
       timeoutMin: null,

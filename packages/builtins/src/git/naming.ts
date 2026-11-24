@@ -8,5 +8,5 @@ export function dirNameOf(ref: string): string {
 }
 
 export function varsOf(ref: string | null): Record<string, string> {
-  return ref === null ? {} : { branch: ref, "quest.branch": ref, "repo.branch": ref };
+  return ref === null ? {} : { "quest.branch": ref };
 }

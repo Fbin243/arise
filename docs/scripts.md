@@ -78,7 +78,7 @@ steps:
   - id: deploy
     kind: script
     run: jenkins-deploy.sh # required
-    args: ["my-service-deploy"] # templates like {{title}} and {{branch}} are rendered
+    args: ["my-service-deploy"] # templates like {{title}} and {{ quest.branch }} are rendered
     env:
       JENKINS_URL: https://jenkins.example.com
       JENKINS_TOKEN: "${JENKINS_TOKEN}"
@@ -116,7 +116,7 @@ stdout (JSON object, every field optional):
 }
 ```
 
-- `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry` (`changes` is accepted as an alias of `revise`). `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
+- `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry`. Other values, including `changes`, are rejected. `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
 - `repo`: absolute path of a git repository (works for a quest with or without a repo). The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
@@ -132,7 +132,7 @@ Plain text means `success` with the text as the detail. Silent output means `suc
 
 **Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
 
-**Loop-only steps.** A step with `when: "input.given == true"` is skipped (state `skipped`, detail "skipped: when is false") unless a loop rule sent the quest to it with an input. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate whose `when` is `steps.fix.state == 'succeeded'`. The v1 `with: { onlyOnLoop: true }` is rewritten to this form by the normalizer and `arise migrate-config`; v2 rejects it. See `docs/config.md` ("Flow control") for `when`, `map`, `pipeline.call` and `on.cancel`.
+**Loop-only steps.** A step with `when: "input.given == true"` is skipped (state `skipped`, detail "skipped: when is false") unless a loop rule sent the quest to it with an input. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate whose `when` is `steps.fix.state == 'succeeded'`. `with: { onlyOnLoop: true }` is rejected. See `docs/config.md` ("Flow control") for `when`, `map`, `pipeline.call` and `on.cancel`.
 
 ## Pipeline limits and approval gates
 
@@ -145,7 +145,7 @@ limits: { maxFixLoops: 30, maxMinutes: 20160, maxCostPerQuestUsd: 40 }
 
 `maxFixLoops`, `maxMinutes` (wall clock since the quest started, waiting included) and `maxCostPerQuestUsd` override the config values for quests of that pipeline; `maxCostPerDayUsd` stays global.
 
-An `approval` step normally waits for approve or reject. Give it `on.revise` (v1: `on.changes`) and feedback becomes a third answer: a `message` signal (`arise steer`, `POST /api/quests/:id/feedback` or `/signal`, or the dashboard steer box) while the gate waits is treated as "changes requested" and the quest loops back like any `revise` outcome.
+An `approval` step normally waits for approve or reject. Give it `on.revise` and feedback becomes a third answer: a `message` signal (`arise steer`, `POST /api/quests/:id/message` or `/signal`, or the dashboard steer box) while the gate waits is treated as "changes requested" and the quest loops back like any `revise` outcome.
 
 ```yaml
 - id: confirm
@@ -278,7 +278,7 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 
 **Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
 
-`watchers:` on a pipeline step is rejected (the message points here). Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. Wait steps use `with.triggers`; the compatibility loader converts supported legacy `until` and `failOn` selectors to triggers. Unsupported selectors and `react` rules report actionable errors; declare explicit repair steps and bounded `on.fail` routing instead.
+`watchers:` on a pipeline step is rejected. Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. Wait steps use `with.triggers`; `until`, `failOn` and `react` are rejected. Declare explicit repair steps and bounded `on.fail` routing instead.
 
 CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 
@@ -496,7 +496,7 @@ It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cro
 
 ## Migrating from extensions
 
-User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. The built-ins keep working: the `extensions.<id>` and `integrations.<id>` sections of `config.yaml` are still read as `modules.<id>`. Replace
+User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. Configure built-ins under `modules.<id>`; `extensions.<id>` and `integrations.<id>` are rejected. Replace
 
 - a custom step with a `kind: script` step,
 - a probe used by a cron job with a watcher (`watchers/<id>.yaml` or `defineWatcher`) and a wait step that uses `until: { event }` plus optional `watch: { uses, with }`,

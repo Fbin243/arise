@@ -13,7 +13,7 @@ const step = (over: Partial<QuestStep> & { id: string }): QuestStep => ({
   detail: null,
   updatedAt: null,
   enteredAt: null,
-  loops: { fail: 0, changes: 0, timeout: 0 },
+  loops: { fail: 0, revise: 0, timeout: 0 },
   retries: 0,
   resumes: 0,
   timeoutMin: null,
@@ -45,7 +45,7 @@ describe("quest progress", () => {
   });
 
   it("summarises attempts, loops and retries", () => {
-    const s = step({ id: "a", status: "running", enteredAt: 0, attempts: 3, loops: { fail: 1, changes: 0, timeout: 1 }, retries: 2 });
+    const s = step({ id: "a", status: "running", enteredAt: 0, attempts: 3, loops: { fail: 1, revise: 0, timeout: 1 }, retries: 2 });
     expect(stepSummary(s, 10_000, fmt)).toBe("running · 10s · x3 · loop 2 · retry 2");
   });
 

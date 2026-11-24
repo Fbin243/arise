@@ -29,21 +29,19 @@ test("loads acp runtime files from runtimes/", () => {
   });
 });
 
-test("loads entries, lets later layers win and reports deprecated config", () => {
+test("loads current entries without a marker and excludes disabled entries", () => {
   const home = tree({
-    "agents/a.yaml": "model: p/m\naccess: read-only\n",
-    "pipelines/p.yaml": "steps:\n  - { id: s, kind: agent, bot: a, commit: save }\n",
+    "agents/a.yaml": "model: p/m\npermissions: { workspace: read }\n",
+    "pipelines/p.yaml": "steps:\n  - { id: s, uses: agent, with: { agent: a, checkpoint: save } }\n",
     "pipelines/off.yaml": "enabled: false\nsteps:\n  - { id: s, uses: script }\n",
   });
   const loaded = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));
   expect(loaded.problems).toEqual([]);
-  expect(loaded.deprecations.join("\n")).toContain("access: read-only is deprecated");
-  expect(loaded.deprecations.join("\n")).toContain("commit is deprecated, use checkpoint");
   expect(loaded.registries.pipelines.get("p")?.value.steps[0]?.with).toMatchObject({ agent: "a", checkpoint: "save" });
   expect(enabledValues(loaded.registries.pipelines).map((p) => p.id)).toEqual(["p"]);
 });
 
-test("layerVersion, mapping errors and v2 id mismatches", () => {
+test("reports mapping errors and id mismatches regardless of marker", () => {
   const badCfg = tree({ "config.yaml": ":\n", "agents/a.yaml": "model: p/m\n" });
   const loaded = loadRegistriesUnchecked(standardLayers(badCfg, null, "/nonexistent"));
   expect(loaded.registries.agents.get("a")?.value.model).toBe("p/m");
@@ -53,4 +51,8 @@ test("layerVersion, mapping errors and v2 id mismatches", () => {
   expect(loadRegistriesUnchecked(standardLayers(v2, null, "/nonexistent")).problems.join("\n")).toContain("must match the file name");
   const pack = tree({ "arise-pack.yaml": "arise: 2\n", "agents/a.yaml": "model: p/m\n" });
   expect(loadRegistriesUnchecked(standardLayers(pack, null, "/nonexistent")).registries.agents.get("a")?.value.model).toBe("p/m");
+  const unmarked = tree({ "agents/a.yaml": "id: other\nmodel: p/m\n" });
+  expect(loadRegistriesUnchecked(standardLayers(unmarked, null, "/nonexistent")).problems.join("\n")).toContain("must match");
+  const unsupported = tree({ "agents/a.yaml": "model: p/m\naccess: read-only\n" });
+  expect(loadRegistriesUnchecked(standardLayers(unsupported, null, "/nonexistent")).problems.join("\n")).toContain("use permissions");
 });

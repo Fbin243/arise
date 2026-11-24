@@ -1,15 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  filterMatches,
-  hmacHeader,
-  lookup,
-  mapPayload,
-  renderBraces,
-  renderTyped,
-  verifyHmac,
-  viewVars,
-  webhookViewOf,
-} from "./webhook.js";
+import { filterMatches, hmacHeader, lookup, renderBraces, renderTyped, verifyHmac, webhookViewOf } from "./webhook.js";
 
 const view = { payload: { action: "opened", pr: { number: 7 } }, headers: { "x-event": "pull_request" }, repo: "proj" };
 
@@ -29,8 +19,6 @@ test("looks up payload fields, headers and repo", () => {
   expect(lookup(view, "repo")).toBe("proj");
   expect(filterMatches({ action: "opened", "pr.number": 7 }, view)).toBe(true);
   expect(filterMatches({ action: "closed" }, view)).toBe(false);
-  expect(mapPayload({ n: "pr.number", who: "repo" }, view)).toEqual({ n: 7, who: "proj" });
-  expect(viewVars(view)["repo"]).toBe("proj");
 });
 
 test("renders double-brace paths with fallbacks and leaves single braces and unknown paths alone", () => {

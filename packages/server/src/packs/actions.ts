@@ -24,7 +24,7 @@ export function loadContributions(packs: readonly LoadedPack[]): ActionLoad {
   for (const pack of packs) {
     if (!pack.enabled) continue;
     try {
-      const probe = new ActionRegistry(new ModuleSet([]), [{ dir: pack.dir, source: pack.tier, version: 2 }]);
+      const probe = new ActionRegistry(new ModuleSet([]), [{ dir: pack.dir, source: pack.tier }]);
       const actions = probe.all().filter((action) => !CORE_IDS.has(action.id));
       const events = new Map<string, EventDecl>();
       for (const name of probe.sets().events) {

@@ -168,7 +168,7 @@ export const notifiersConfig: RegistryConfig = {
   ],
   template: {
     value: { description: "", send: "scripts/notify.py", args: [], env: ["MY_WEBHOOK_URL"], timeout: "30s", events: [] },
-    raw: "description: Send events to my chat tool\nsend: scripts/notify.py\nargs: []\nenv: [MY_WEBHOOK_URL]\ntimeout: 30s\nevents: [needs_human, failed, cleared]\n",
+    raw: "description: Send events to my chat tool\nsend: scripts/notify.py\nargs: []\nenv: [MY_WEBHOOK_URL]\ntimeout: 30s\nevents: [needs_human, failed, quest.completed]\n",
   },
 };
 

@@ -4,27 +4,35 @@ import { type ConfigProblem, type PathKey, type YamlSource, misplacedTemplates, 
 type Issue = ZodError["issues"][number];
 
 export const REMOVED_KEYS: Record<string, string> = {
-  verdict: "removed in configVersion 2: declare typed outputs on the agent step and route with on.revise.when",
-  onlyOnLoop: "removed in configVersion 2: use when: with an expression such as input.given == true",
-  transform: "removed in configVersion 2: use a parser: script that returns events",
-  payloadMap: "removed in configVersion 2: use payload: with {{ event.field }} lookups",
-  react: "removed in configVersion 2: use on.fail with goto, or a trigger",
-  until: "removed from wait in configVersion 2: use a scoped trigger calling wait.resolve with outcome: success",
-  failOn: "removed from wait in configVersion 2: use a scoped trigger calling wait.resolve with outcome: fail",
-  poll: "removed in configVersion 2: use watch: { uses, with, every }",
-  signature: "removed in configVersion 2: use verify: { hmac-sha256: { secret, header } }",
-  rateLimitPerMin: "renamed in configVersion 2: use rateLimit: 60/min",
-  timeoutMin: "renamed in configVersion 2: use timeout: 20m",
-  idleMin: "renamed in configVersion 2: use idle: 5m",
-  maxWaitMin: "renamed in configVersion 2: use maxWait: 1h",
-  remindMin: "renamed in configVersion 2: use remind: 1h",
-  timeoutSec: "renamed in configVersion 2: use timeout: 30s",
-  kind: "removed in configVersion 2: use uses: and with:",
-  bot: "removed in configVersion 2: use agent:",
-  actions: "removed in configVersion 2: use then:",
-  action: "removed in configVersion 2: use then: { uses, with }",
-  filter: "renamed in configVersion 2: webhooks use match: for equality on fields",
+  verdict: "use typed outputs on the agent step and route with on.revise.when",
+  onlyOnLoop: "use when: with an expression such as input.given == true",
+  transform: "use a parser: script that returns events",
+  payloadMap: "use payload: with {{ event.field }} lookups",
+  react: "use on.fail with goto, or a trigger",
+  until: "use a scoped trigger calling wait.resolve with outcome: success",
+  failOn: "use a scoped trigger calling wait.resolve with outcome: fail",
+  poll: "use watch: { uses, with, every }",
+  signature: "use verify: { hmac-sha256: { secret, header } }",
+  rateLimitPerMin: "use rateLimit: 60/min",
+  timeoutMin: "use timeout: 20m",
+  idleMin: "use idle: 5m",
+  maxWaitMin: "use maxWait: 1h",
+  remindMin: "use remind: 1h",
+  timeoutSec: "use timeout: 30s",
+  kind: "use uses: and with:",
+  bot: "use agent:",
+  actions: "use then:",
+  action: "use then: { uses, with }",
+  filter: "use match: for equality on webhook fields",
+  integrations: "use modules:",
+  extensions: "use modules:",
+  access: "use permissions:",
 };
+
+export function unsupportedHint(key: string, path: readonly PropertyKey[]): string | undefined {
+  if (path.length === 1 && path[0] === "workspace") return "use workspace.base or workspace.keep";
+  return REMOVED_KEYS[key];
+}
 
 function keysOf(issue: Issue): string[] {
   return issue.code === "unrecognized_keys" ? issue.keys : [];
@@ -56,8 +64,8 @@ export function issueProblems(source: YamlSource, issues: readonly Issue[]): Con
       continue;
     }
     for (const key of unknown) {
-      const hint = REMOVED_KEYS[key];
-      out.push(problemAt(source, [...path, key], hint === undefined ? `unknown key "${key}"` : `"${key}" is ${hint}`));
+      const hint = unsupportedHint(key, path);
+      out.push(problemAt(source, [...path, key], hint === undefined ? `unknown key "${key}"` : `"${key}" unsupported key, ${hint}`));
     }
   }
   return out;
@@ -65,22 +73,4 @@ export function issueProblems(source: YamlSource, issues: readonly Issue[]): Con
 
 export function templateProblemsOf(source: YamlSource, value: unknown): ConfigProblem[] {
   return misplacedTemplates(value).map((found) => problemAt(source, found.path, found.message));
-}
-
-export function dropUnknown(value: unknown, issues: readonly Issue[]): { value: unknown; dropped: string[] } {
-  const dropped: string[] = [];
-  const clone: unknown = structuredClone(value);
-  for (const issue of issues) {
-    if (issue.code !== "unrecognized_keys") continue;
-    let node: unknown = clone;
-    for (const part of issue.path) {
-      node = typeof node === "object" && node !== null ? (node as Record<PropertyKey, unknown>)[part] : undefined;
-    }
-    if (typeof node !== "object" || node === null) continue;
-    for (const key of issue.keys) {
-      Reflect.deleteProperty(node, key);
-      dropped.push(`${[...issue.path.map(String), key].join(".")}`);
-    }
-  }
-  return { value: clone, dropped };
 }

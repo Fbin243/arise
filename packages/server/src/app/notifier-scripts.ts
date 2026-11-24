@@ -55,7 +55,7 @@ function payloadOf(engine: QuestService, e: NotifyEvent): Record<string, unknown
       title: e.title ?? null,
       actions: e.actions ?? [],
       questId: e.questId,
-      quest: q === undefined ? null : { title: q.title, branch: q.ref, ref: q.ref, repo: repo?.name ?? null },
+      quest: q === undefined ? null : { title: q.title, ref: q.ref, repo: repo?.name ?? null },
     },
   };
 }
@@ -87,10 +87,8 @@ export async function runNotifier(engine: QuestService, id: string, event: Notif
   return found === undefined ? `unknown notifier ${id}` : await runEntry(engine, found, event);
 }
 
-const LEGACY_KINDS: Record<string, string> = { "quest.completed": "cleared", "quest.blocked": "penalty_zone" };
-
 export function acceptsKind(events: readonly string[], kind: string): boolean {
-  return events.length === 0 || events.includes(kind) || events.includes(LEGACY_KINDS[kind] ?? "");
+  return events.length === 0 || events.includes(kind);
 }
 
 export function scriptBroadcast(engine: QuestService, found: NotifierEntry): Broadcast {
