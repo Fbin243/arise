@@ -29,7 +29,7 @@
 
 - `bun run lint`, `bun run format`, `bun run format:check`, `bun run typecheck`, `bun test`, `bun run build`, `bun run check`, `bun run denylist`.
 - Quality gate: `bun run ratchet` (baseline comparison), `bun run quality:update` (rewrite lint/architecture baselines after an improvement; does not raise coverage floors), `bun run knip` (unused exports, files, dependencies), `bun run sdk:api`, `bun run test:coverage`, `bun run coverage` (fixed floors: core 80, sdk 90, others 60; cli 44.2 and dashboard 57.4 as legacy exceptions), `bun run coverage:diff` (changed lines vs the merge-base with `main`).
-- CI only: `bun run audit` (runs `bun audit`, needs the network) and `bun run mutation` (StrykerJS on a small slice of core; report only, never part of `check`).
+- CI only: `bun run audit` (runs `bun audit`, needs the network).
 - Pre-commit hook runs the denylist check on staged content, then lint, format check and typecheck. The commit-msg hook enforces Conventional Commits and warns when a `fix:` commit stages no `*.test.ts`.
 
 ## Reference

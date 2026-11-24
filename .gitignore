@@ -11,6 +11,5 @@ shadows/
 local/
 *.local.yaml
 coverage
-.stryker-tmp
 research_notes/
 reports/

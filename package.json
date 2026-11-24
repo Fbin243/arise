@@ -25,12 +25,10 @@
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run ratchet && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
     "denylist": "bun scripts/denylist.ts",
     "audit": "bun audit --audit-level=high --prod",
-    "mutation": "stryker run",
     "config:schema": "bun scripts/config-schema.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
-    "@stryker-mutator/core": "^10.1.1",
     "@types/bun": "^1.4.4",
     "knip": "^6.46.1",
     "simple-git-hooks": "^2.14.0",

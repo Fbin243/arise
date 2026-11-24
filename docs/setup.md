@@ -110,7 +110,6 @@ Lines that still call dropped commands (`arise chronicle`, `arise watch`, …) a
 - Ratchet: `scripts/quality-baseline.json` holds per-package violation counts and the phase at which each metric must reach 0; `scripts/phase.json` is the current phase. A count that goes up fails with `file:line`; a count that goes down prints a hint to run `bun run quality:update`, which rewrites the baselines (the check never lowers them itself). Metrics: git symbols, `as unknown as`, `.catch(() => undefined)`, file length, core and sdk files without a sibling test (`scripts/test-exempt.json` lists exemptions), the Biome rules in `biome.ratchet.json`, and `noPropertyAccessFromIndexSignature` (counted from a separate `tsc` run per project).
 - Coverage: each package has a fixed floor (core 80, sdk 90, others 60). `cli` (44.2) and `dashboard` (57.4) keep P6 legacy exception floors in `scripts/coverage-baseline.json` (effective floor is that value minus 0.3 for measurement noise); those floors are not raised automatically. Diff coverage is unchanged: 90% of changed core and sdk lines and 70% elsewhere, measured against `git merge-base HEAD main`; it is skipped when there is no `main` ref.
 - `bun run audit` (CI only) runs `bun audit` for high severity runtime advisories.
-- `bun run mutation` runs StrykerJS with the command runner (`bun test`) on `packages/core/src/recovery/classify.ts` and `policy.ts`; it takes about a minute, reports a mutation score and is not part of `check`.
 
 ## Denylist
 

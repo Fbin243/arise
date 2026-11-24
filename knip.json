@@ -5,8 +5,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.ts"],
-      "project": ["scripts/**/*.ts"],
-      "ignoreDependencies": ["@stryker-mutator/command-runner"]
+      "project": ["scripts/**/*.ts"]
     },
     "packages/sdk": {
       "project": ["src/**/*.ts"]
