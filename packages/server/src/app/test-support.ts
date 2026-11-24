@@ -23,19 +23,33 @@ const fakeAccounts: AccountsPort = {
 const SIMPLE = [
   "id: simple",
   "steps:",
-  "  - { id: build, kind: agent, bot: worker, prompt: 'do {{title}}' }",
-  "  - { id: gate, kind: approval, needs: [build], with: { text: 'ship?' } }",
-  "  - { id: done, kind: notify, needs: [gate], with: { text: shipped } }",
+  "  - id: build",
+  "    uses: agent",
+  "    with:",
+  "      prompt: do {{title}}",
+  "      agent: worker",
+  "  - id: gate",
+  "    needs:",
+  "      - build",
+  "    uses: approval",
+  "    with:",
+  "      message: ship?",
+  "  - id: done",
+  "    needs:",
+  "      - gate",
+  "    uses: channel.send",
+  "    with:",
+  "      message: shipped",
 ].join("\n");
 
 export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extraFiles: Record<string, string> = {}, telemetry?: Telemetry) {
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const home = join(dir, "home");
-  mkdirSync(join(home, "bots"), { recursive: true });
+  mkdirSync(join(home, "agents"), { recursive: true });
   mkdirSync(join(home, "pipelines"), { recursive: true });
-  writeFileSync(join(home, "bots", "worker.yaml"), "id: worker\nmodel: test/work\naccess: worktree-write\n");
+  writeFileSync(join(home, "agents", "worker.yaml"), "id: worker\nmodel: test/work\npermissions:\n  workspace: write\n");
   writeFileSync(join(home, "pipelines", "simple.yaml"), SIMPLE);
-  writeFileSync(join(home, "config.yaml"), "pipeline: simple\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 2\npipeline: simple\n");
   for (const [rel, text] of Object.entries(extraFiles)) {
     mkdirSync(join(home, rel, ".."), { recursive: true });
     writeFileSync(join(home, rel), text);

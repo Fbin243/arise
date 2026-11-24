@@ -4,19 +4,40 @@ import { type Rig, atTime, makeRig, sleep } from "./support.js";
 const QUICK = [
   "id: quick",
   "steps:",
-  "  - { id: build, kind: agent, bot: worker, prompt: 'build {{title}}' }",
-  "  - { id: tell, kind: notify, needs: [build], with: { text: done } }",
+  "  - id: build",
+  "    uses: agent",
+  "    with:",
+  "      prompt: build {{title}}",
+  "      agent: worker",
+  "  - id: tell",
+  "    needs:",
+  "      - build",
+  "    uses: channel.send",
+  "    with:",
+  "      message: done",
 ].join("\n");
 
-const NIGHTLY = ["schedule: every 1m", "action: { kind: pipeline, pipeline: quick, repo: proj, prompt: nightly run }"].join("\n");
+const NIGHTLY = [
+  "schedule: every 1m",
+  "then:",
+  "  uses: pipeline.start",
+  "  with:",
+  "    pipeline: quick",
+  "    repo: proj",
+  "    prompt: nightly run",
+].join("\n");
 
 const TICKETS = [
   "description: ticket watcher",
   "schedule: every 30s",
-  "action: { kind: script, run: tickets.sh }",
-  "ttlMin: 10",
   "params:",
-  "  - { name: project, required: true }",
+  "  - name: project",
+  "    required: true",
+  "then:",
+  "  uses: script",
+  "  with:",
+  "    run: tickets.sh",
+  "expires: 10m",
 ].join("\n");
 
 const START = JSON.stringify({

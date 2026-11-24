@@ -10,8 +10,18 @@ import { pump } from "./automation-support.js";
 const PIPELINE = [
   "id: build",
   "steps:",
-  "  - { id: build, kind: agent, bot: worker, prompt: build, resume: true }",
-  "  - { id: check, kind: notify, needs: [build], with: { text: done } }",
+  "  - id: build",
+  "    resume: true",
+  "    uses: agent",
+  "    with:",
+  "      prompt: build",
+  "      agent: worker",
+  "  - id: check",
+  "    needs:",
+  "      - build",
+  "    uses: channel.send",
+  "    with:",
+  "      message: done",
 ].join("\n");
 
 for (const boundary of ["before-enqueue", "after-enqueue", "before-apply", "after-apply"] as const) {
@@ -101,12 +111,12 @@ test("SIGKILL mid-run still completes the quest on a restarted engine", async ()
   const repo = join(dir, "proj");
   const dbPath = join(dir, "arise.db");
   const marker = join(dir, "running");
-  mkdirSync(join(home, "bots"), { recursive: true });
+  mkdirSync(join(home, "agents"), { recursive: true });
   mkdirSync(join(home, "pipelines"), { recursive: true });
   mkdirSync(repo, { recursive: true });
-  writeFileSync(join(home, "bots", "worker.yaml"), "id: worker\nmodel: test/work\naccess: worktree-write\n");
+  writeFileSync(join(home, "agents", "worker.yaml"), "id: worker\nmodel: test/work\npermissions:\n  workspace: write\n");
   writeFileSync(join(home, "pipelines", "build.yaml"), PIPELINE);
-  writeFileSync(join(home, "config.yaml"), "pipeline: build\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 2\npipeline: build\n");
   const childSrc = join(import.meta.dir, ".engine-crash-child.ts");
   writeFileSync(
     childSrc,

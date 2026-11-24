@@ -9,9 +9,23 @@ import { makeRig } from "./behavior/support.js";
 const GATED = [
   "id: gated",
   "steps:",
-  "  - { id: seed, uses: facts.set, with: { values: { ready: true } } }",
-  "  - { id: gate, needs: [seed], uses: approval, with: { text: 'ship?' } }",
-  "  - { id: done, needs: [gate], uses: channel.send, with: { message: shipped } }",
+  "  - id: seed",
+  "    uses: facts.set",
+  "    with:",
+  "      values:",
+  "        ready: true",
+  "  - id: gate",
+  "    needs:",
+  "      - seed",
+  "    uses: approval",
+  "    with:",
+  "      message: ship?",
+  "  - id: done",
+  "    needs:",
+  "      - gate",
+  "    uses: channel.send",
+  "    with:",
+  "      message: shipped",
 ].join("\n");
 
 const accounts = {
@@ -24,7 +38,7 @@ const accounts = {
 };
 
 function chat() {
-  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "pipeline: gated\n" } });
+  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 2\npipeline: gated\n" } });
   const stopFile = join(rig.dir, "STOP");
   const app = createApp({
     engine: rig.engine,

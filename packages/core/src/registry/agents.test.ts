@@ -6,8 +6,9 @@ import { loadRegistries } from "./validate.js";
 
 test("resolves aliases, skips disabled agents and applies overrides", () => {
   const home = tree({
-    "bots/planner.yaml": "model: test/a\naliases: [bellion]\n",
-    "bots/reviewer.yaml": "model: test/a\nenabled: false\n",
+    "config.yaml": "configVersion: 2\n",
+    "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
+    "agents/reviewer.yaml": "model: test/a\nenabled: false\n",
   });
   const agents = loadRegistries(standardLayers(home, null)).agents;
   expect(resolveAgentId(agents, "bellion")).toBe("planner");

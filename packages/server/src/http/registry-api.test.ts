@@ -1,6 +1,6 @@
 import { createEnv } from "../app/env.js";
 import { describe, expect, it } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeFakePorts, hmacHeader } from "@arise/core";
@@ -28,6 +28,8 @@ async function setup() {
   const repo = join(dir, "proj");
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, "config.yaml"), "configVersion: 2\n");
+  writeFileSync(join(repo, ".arise", "config.yaml"), "configVersion: 2\n");
   const fake = makeFakePorts();
   const integrations = new ModuleHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
   const engine = new QuestService({
@@ -71,21 +73,23 @@ describe("registry api", () => {
     const ctx = await setup();
     const list = await ctx.call("GET", "/bots");
     expect(items(list.data).map((b) => `${b.id}:${b.source}`)).toContain("planner:builtin");
-    const put = await ctx.call("PUT", "/bots/helper?scope=user", {
-      value: { model: "openai/gpt-x", role: "helper", system: "Be helpful.", access: "read-only" },
+    const put = await ctx.call("PUT", "/agents/helper?scope=user", {
+      value: { model: "openai/gpt-x", role: "helper", system: "Be helpful.", permissions: { workspace: "read" } },
     });
     expect(put.status).toBe(200);
     expect(readFileSync(join(ctx.home, "agents", "helper.md"), "utf8")).toBe("Be helpful.\n");
-    const got = await ctx.call("GET", "/bots/helper");
+    const got = await ctx.call("GET", "/agents/helper");
     expect(got.data).toMatchObject({ id: "helper", source: "user", value: { system: "Be helpful.", model: "openai/gpt-x" } });
-    const test = await ctx.call("POST", "/bots/helper/test", { prompt: "hi" });
+    const test = await ctx.call("POST", "/agents/helper/test", { prompt: "hi" });
     expect(test.data).toMatchObject({ ok: true, rendered: "Be helpful.\n\nhi" });
   });
 
   it("accepts a cron job that delivers to a disabled notifier and lists a warning", async () => {
     const ctx = await setup();
-    expect((await ctx.call("PUT", "/notifiers/off?scope=user", { value: { run: "a.sh", enabled: false } })).status).toBe(200);
-    const put = await ctx.call("PUT", "/cron/j?scope=user", { value: { action: { kind: "script", run: "a.sh" }, deliver: ["off"] } });
+    expect((await ctx.call("PUT", "/channels/off?scope=user", { value: { send: "a.sh", enabled: false } })).status).toBe(200);
+    const put = await ctx.call("PUT", "/cron/j?scope=user", {
+      raw: "then: { uses: script, with: { run: a.sh } }\ndeliver: [off]\n",
+    });
     expect(put.status).toBe(200);
     const list = await ctx.call("GET", "/cron");
     const warning = 'cron j: notifier "off" is disabled, deliveries to it are skipped';
@@ -94,22 +98,22 @@ describe("registry api", () => {
 
   it("rejects saves that break other entries and rolls back", async () => {
     const ctx = await setup();
-    const r = await ctx.call("PATCH", "/bots/reviewer?scope=user", { enabled: false });
+    const r = await ctx.call("PATCH", "/agents/reviewer?scope=user", { enabled: false });
     expect(r.status).toBe(422);
     expect(r.data.problems).toContain('pipeline code-quest step review: agent "reviewer" is disabled');
-    expect(existsSync(join(ctx.home, "bots", "reviewer.yaml"))).toBe(false);
-    const ok = await ctx.call("PATCH", "/bots/researcher?scope=user", { enabled: false });
+    expect(existsSync(join(ctx.home, "agents", "reviewer.yaml"))).toBe(false);
+    const ok = await ctx.call("PATCH", "/agents/researcher?scope=user", { enabled: false });
     expect(ok.status).toBe(200);
     expect(items((await ctx.call("GET", "/bots")).data).find((b) => b.id === "researcher")?.enabled).toBe(false);
-    expect((await ctx.call("DELETE", "/bots/planner?scope=user")).status).toBe(409);
-    expect((await ctx.call("DELETE", "/bots/researcher?scope=user")).status).toBe(200);
-    const bad = await ctx.call("PUT", "/bots/x?scope=user", { value: { access: "root" } });
+    expect((await ctx.call("DELETE", "/agents/planner?scope=user")).status).toBe(409);
+    expect((await ctx.call("DELETE", "/agents/researcher?scope=user")).status).toBe(200);
+    const bad = await ctx.call("PUT", "/agents/x?scope=user", { value: { permissions: { workspace: "root" } } });
     expect(bad.status).toBe(422);
   });
 
   it("writes project scope and refuses the arise source tree", async () => {
     const ctx = await setup();
-    const raw = "steps:\n  - { id: hello, kind: notify, with: { text: hi } }\n";
+    const raw = "steps:\n  - id: hello\n    uses: channel.send\n    with:\n      message: hi\n";
     const put = await ctx.call("PUT", `/pipelines/hello?scope=project&repo=${ctx.rt.id}`, { raw });
     expect(put.status).toBe(200);
     expect(existsSync(join(ctx.repo, ".arise", "pipelines", "hello.yaml"))).toBe(true);
@@ -119,7 +123,7 @@ describe("registry api", () => {
     expect((test.data.edges as unknown[]).length).toBeGreaterThan(5);
     const run = await ctx.call("POST", "/pipelines/hello/run", { repo: ctx.rt.id, prompt: "say hi" });
     expect(ctx.engine.store.quests.must(String(run.data.id)).pipeline).toBe("hello");
-    expect(insideAriseTree(join(ARISE_ROOT, "defaults", "bots", "x.yaml"))).toBe(true);
+    expect(insideAriseTree(join(ARISE_ROOT, "defaults", "agents", "x.yaml"))).toBe(true);
     expect(insideAriseTree(ctx.repo)).toBe(false);
     const self = ctx.engine.config.registerRepo(ARISE_ROOT);
     const refused = await ctx.call("PUT", `/skills/x?scope=project&repo=${self.id}`, { raw: "hello" });
@@ -128,7 +132,7 @@ describe("registry api", () => {
 
   it("tests tools, reads config schema and steps", async () => {
     const ctx = await setup();
-    await ctx.call("PUT", "/tools/greet?scope=user", { value: { command: "echo", args: ["hi {{name}}"] } });
+    await ctx.call("PUT", "/tools/greet?scope=user", { value: { command: "echo", args: ["hi bob"] } });
     const run = await ctx.call("POST", "/tools/greet/test", { args: { name: "bob" } });
     expect(run.data).toMatchObject({ ok: true, exitCode: 0, stdout: "hi bob\n" });
     const schema = await ctx.call("GET", "/config/schema");
@@ -222,12 +226,12 @@ describe("legacy extensions config", () => {
 });
 
 describe("cron api", () => {
-  const JOB = "schedule: every 2h\nenabled: false\naction: { kind: pipeline, pipeline: shell-only, repo: proj }\n";
-  const PIPE = "steps:\n  - { id: a, kind: notify, with: { text: hi } }\n";
+  const JOB = "schedule: every 2h\nenabled: false\nthen:\n  uses: pipeline.start\n  with:\n    pipeline: shell-only\n    repo: proj\n";
+  const PIPE = "steps:\n  - id: a\n    uses: channel.send\n    with:\n      message: hi\n";
 
   async function withJob() {
     const ctx = await setup();
-    mkdirSync(join(ctx.home, "bots"), { recursive: true });
+    mkdirSync(join(ctx.home, "agents"), { recursive: true });
     await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: PIPE });
     const put = await ctx.call("PUT", "/cron/tidy?scope=user", { raw: JOB });
     expect(put.status).toBe(200);
@@ -263,7 +267,7 @@ describe("cron api", () => {
   it("records failures and lists project jobs under their repo", async () => {
     const ctx = await setup();
     mkdirSync(join(ctx.repo, ".arise", "cron"), { recursive: true });
-    writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "action: { kind: pipeline, pipeline: ghost }\n");
+    writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "then:\n  uses: pipeline.start\n  with:\n    pipeline: ghost\n");
     ctx.engine.reloadAll();
     const list = (await ctx.call("GET", "/cron")).data.items as { key: string; repoName: string | null; problems: string[] }[];
     expect(list[0]).toMatchObject({ key: `${ctx.rt.id}:broken`, repoName: "proj" });
@@ -291,23 +295,36 @@ describe("cron api", () => {
 
 describe("webhooks api and router", () => {
   const HOOK = [
-    "secret: ARISE_TEST_HOOK_SECRET",
-    "verify: { kind: hmac-sha256, header: x-sig, prefix: 'sha256=' }",
+    "verify:",
+    "  hmac-sha256:",
+    "    secret: ARISE_TEST_HOOK_SECRET",
+    "    header: x-sig",
+    "    prefix: sha256=",
     "deliveryHeader: x-id",
-    "filter: { 'payload.kind': build }",
-    "actions:",
-    "  - emit: custom.built",
-    "    payloadMap: { build: payload.build.number, branch: payload.ref }",
-    "    key: 'build-{{payload.build.number}}'",
-    "  - cron: tidy",
-    "    filter: { 'payload.build.ok': true }",
+    "then:",
+    "  - uses: event.emit",
+    "    with:",
+    "      event: custom.built",
+    "      payload:",
+    '        build: "{{ payload.build.number }}"',
+    '        branch: "{{ payload.ref }}"',
+    "      key: build-{{payload.build.number}}",
+    "  - uses: cron.run",
+    "    with:",
+    "      cron: tidy",
+    "    match:",
+    "      payload.build.ok: true",
+    "match:",
+    "  payload.kind: build",
   ].join("\n");
 
   async function withHook() {
     process.env.ARISE_TEST_HOOK_SECRET = "s3cret";
     const ctx = await setup();
-    await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: "steps:\n  - { id: a, kind: notify }\n" });
-    await ctx.call("PUT", "/cron/tidy?scope=user", { raw: "action: { kind: pipeline, pipeline: shell-only, repo: proj }\n" });
+    await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: "steps:\n  - id: a\n    uses: channel.send\n    with: {}\n" });
+    await ctx.call("PUT", "/cron/tidy?scope=user", {
+      raw: "then:\n  uses: pipeline.start\n  with:\n    pipeline: shell-only\n    repo: proj\n",
+    });
     const put = await ctx.call("PUT", "/webhooks/ci?scope=user", { raw: HOOK });
     expect(put.status).toBe(200);
     const send = async (payload: unknown, id: string, signed = true) => {
@@ -478,6 +495,7 @@ describe("config validate, schemas and init", () => {
 
   it("initialises configVersion 2 folders, config.yaml and editor schemas", async () => {
     const ctx = await setup();
+    rmSync(join(ctx.home, "config.yaml"));
     const init = await ctx.call("POST", "/registry/init", { scope: "user" });
     expect(init.status).toBe(200);
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("configVersion: 2");

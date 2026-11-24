@@ -12,7 +12,7 @@ test("guardrail lookup handles namespace, ambiguity, precedence, disabled entrie
         tag: "v1",
         files: {
           "arise-pack.yaml": manifestText({ id }),
-          "guardrails/check.yaml": "points: [beforeStep]\nrun: scripts/check.py\n",
+          "guardrails/check.yaml": "run: scripts/check.py\non:\n  - beforeStep\n",
           "scripts/check.py": 'print(\'{"decision":"allow"}\')\n',
         },
       },
@@ -37,9 +37,9 @@ test("guardrail lookup handles namespace, ambiguity, precedence, disabled entrie
   expect(guardrailEntry(packs, f.home, null, "unknown/pack:check")).toBeUndefined();
   expect(guardrailEntry(discover({ "a/one": { enabled: false, config: {} } }), f.home, null, "a/one:check")).toBeUndefined();
   expect(() => guardrailEntry(packs, f.home, null, "../check")).toThrow("invalid guardrail id");
-  writeTree(f.home, { "guardrails/check.yml": "points: [beforeStep]\nrun: user.py\n" });
+  writeTree(f.home, { "guardrails/check.yml": "on: [beforeStep]\nrun: user.py\n" });
   expect(guardrailEntry(packs, f.home, f.project, "a/one:check")?.origin).toBe("user");
-  writeTree(join(f.project, ".arise"), { "guardrails/check.yaml": "points: [beforeStep]\nrun: project.py\n" });
+  writeTree(join(f.project, ".arise"), { "guardrails/check.yaml": "run: project.py\non:\n  - beforeStep\n" });
   expect(guardrailEntry(packs, f.home, f.project, "check")?.origin).toBe("project");
   expect(guardrailEntry(packs, null, null, "a/one:check")?.origin).toBe("pack:a/one@1.0.0");
 });

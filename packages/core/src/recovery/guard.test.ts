@@ -29,7 +29,7 @@ describe("GuardSet", () => {
 });
 
 async function rig(stepYaml: string) {
-  const t = setup({ pipelineYaml: `steps:\n  - ${stepYaml}\n`, bots: {} });
+  const t = setup({ pipelineYaml: `steps:\n  - ${stepYaml.replaceAll("\n", "\n    ")}\n`, bots: {} });
   await t.dispatcher.idle();
   const deps = t.pipeline.engineDeps;
   const ops = { runOf: (id: string) => deps.runs.of(t.questId, id) };
@@ -44,17 +44,17 @@ async function rig(stepYaml: string) {
   return { t, ops, step, guards, aborted, guarded };
 }
 
-const SHELL = "{ id: s, kind: shell, with: { run: x }, timeoutMin: 0.0005 }";
+const SHELL = "id: s\nuses: script\nwith:\n  shell: x\ntimeout: 30ms";
 const never = (): Promise<StepResult> => new Promise(() => undefined);
 
 describe("guardedRun", () => {
   it("passes through the outcome of a step that finishes", async () => {
-    const { guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
+    const { guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x");
     expect(await guarded(async () => outcome("success", "fine"))).toEqual(outcome("success", "fine"));
   });
 
   it("maps thrown errors to typed step errors", async () => {
-    const { guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
+    const { guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x");
     expect(await guarded(() => Promise.reject(new Error("read ECONNRESET")))).toEqual({
       kind: "error",
       error: { kind: "transient", message: "read ECONNRESET" },
@@ -70,7 +70,7 @@ describe("guardedRun", () => {
   });
 
   it("types permanent errors as fatal", async () => {
-    const { guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
+    const { guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x");
     expect(await guarded(() => Promise.reject(new Error("bad syntax")))).toEqual({
       kind: "error",
       error: { kind: "fatal", message: "bad syntax" },
@@ -88,7 +88,7 @@ describe("guardedRun", () => {
   });
 
   it("turns a forced interrupt into a timeout with its reason", async () => {
-    const { t, guards, guarded } = await rig("{ id: s, kind: shell, with: { run: x } }");
+    const { t, guards, guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x");
     const pending = guarded(never);
     expect(guards.force(t.questId, "interrupted by hand")).toBe(1);
     expect(await pending).toEqual(outcome("timeout", "interrupted by hand"));
@@ -96,7 +96,7 @@ describe("guardedRun", () => {
   });
 
   it("flags an agent with no activity once the idle window passes", async () => {
-    const { t, ops, step, aborted, guarded } = await rig("{ id: s, kind: shell, with: { run: x }, idleMin: 0.0005, timeoutMin: 0 }");
+    const { t, ops, step, aborted, guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x\ntimeout: 0m\nidle: 30ms");
     t.runtime.activityAt = () => Date.now() - 60_000;
     const out = await guarded(() => {
       ops.runOf(step.id).sessions.add("sess-1");
@@ -107,7 +107,7 @@ describe("guardedRun", () => {
   });
 
   it("blocks the quest and halts when the quest time limit is reached", async () => {
-    const { t, guarded } = await rig("{ id: s, kind: shell, with: { run: x }, timeoutMin: 0 }");
+    const { t, guarded } = await rig("id: s\nuses: script\nwith:\n  shell: x\ntimeout: 0m");
     t.store.quests.patch(t.questId, { started_at: Date.now() - 24 * 60 * 60_000 * 30 });
     const out = await guarded(never);
     expect(out.kind).toBe("halt");

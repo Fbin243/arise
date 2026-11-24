@@ -5,6 +5,7 @@ import { loadActionManifests, manifestAction } from "./manifests.js";
 
 test("loads a file-declared action from YAML", () => {
   const dir = tree({
+    "config.yaml": "configVersion: 2\n",
     "actions/demo.echo.yaml": [
       "id: demo.echo",
       "with: { type: object, properties: { text: { type: string } } }",
@@ -67,5 +68,5 @@ test("manifest run maps script results to outcomes", async () => {
   expect(() =>
     manifestAction({ id: "demo.echo", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py", requires: ["missing"] }),
   ).toThrow("unknown capability");
-  expect(loadActionManifests([{ dir: tree({}), source: "user" }])).toEqual([]);
+  expect(loadActionManifests([{ dir: tree({ "config.yaml": "configVersion: 2\n" }), source: "user" }])).toEqual([]);
 });

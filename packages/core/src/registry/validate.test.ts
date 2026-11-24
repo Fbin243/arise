@@ -9,7 +9,7 @@ import { ActionRegistry } from "../actions/registry.js";
 import { RegistryError } from "./load.js";
 
 function registries(files: Record<string, string> = {}) {
-  const home = tree({ "agents/a.yaml": "model: p/m\n", ...files });
+  const home = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "model: p/m\n", ...files });
   return loadRegistries(standardLayers(home, null, "/nonexistent"));
 }
 
@@ -64,6 +64,7 @@ test("webhooks need a prompt and targets for delivery-only mode", () => {
 
 test("pipelines reject structured output when the runtime cannot produce it", () => {
   const home = tree({
+    "config.yaml": "configVersion: 2\n",
     "agents/a.yaml": "model: p/m\n",
     "runtimes/plain.yaml": "command: plain\ncapabilities: { structuredOutput: false, conversation: true }\n",
     "agents/b.yaml": "model: p/m\nruntime: plain\n",
@@ -74,18 +75,20 @@ test("pipelines reject structured output when the runtime cannot produce it", ()
 
 test("agents cannot ask a runtime for capabilities it does not have", () => {
   const home = tree({
+    "config.yaml": "configVersion: 2\n",
     "agents/a.yaml": "model: p/m\nruntime: llm\nmcps: [docs]\n",
     "mcps/docs.yaml": "command: docs-mcp\n",
   });
   expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow("does not support mcp");
-  const unknown = tree({ "agents/a.yaml": "model: p/m\nruntime: ghost\n" });
+  const unknown = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "model: p/m\nruntime: ghost\n" });
   expect(() => loadRegistries(standardLayers(unknown, null, "/nonexistent"))).toThrow('unknown runtime "ghost"');
 });
 
 test("whole registries validate and disabled notifier targets only warn", () => {
   const home = tree({
+    "config.yaml": "configVersion: 2\n",
     "agents/a.yaml": "model: p/m\n",
-    "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
+    "channels/off.yaml": "enabled: false\nsend: a.sh\n",
     "cron/j.yaml": "then: { uses: event.emit, with: { event: custom.x } }\ndeliver: [off]\n",
   });
   const r = loadRegistries(standardLayers(home, null, "/nonexistent"));

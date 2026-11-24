@@ -21,7 +21,10 @@ export function setup(files: Record<string, string>, db?: { dbPath: string; dir:
   const home = join(dir, "home");
   const repo = join(dir, "proj");
   mkdirSync(repo, { recursive: true });
-  const defaults: Record<string, string> = { "bots/worker.yaml": "id: worker\nmodel: test/default\naccess: read-only\n" };
+  const defaults: Record<string, string> = {
+    "config.yaml": "configVersion: 2\n",
+    "agents/worker.yaml": "id: worker\nmodel: test/default\npermissions:\n  workspace: read\n",
+  };
   for (const [rel, text] of Object.entries({ ...defaults, ...files })) {
     const path = join(home, rel);
     mkdirSync(dirname(path), { recursive: true });

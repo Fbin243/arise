@@ -30,11 +30,19 @@ const WATCHER = [
   "id: pods",
   "description: pods in a namespace",
   "schedule: every 30s",
-  "action: { kind: script, run: pods.sh, args: ['--ns', '{{ns}}'] }",
-  "ttlMin: 10",
   "params:",
-  "  - { name: ns, required: true }",
-  "  - { name: level, default: error }",
+  "  - name: ns",
+  "    required: true",
+  "  - name: level",
+  "    default: error",
+  "then:",
+  "  uses: script",
+  "  with:",
+  "    run: pods.sh",
+  "    args:",
+  "      - --ns",
+  '      - "{{ns}}"',
+  "expires: 10m",
 ].join("\n");
 
 function harness(output: (a: ScriptRunArgs, n: number) => string, extra: Record<string, string> = {}) {
@@ -229,7 +237,7 @@ describe("background watchers", () => {
     const s = harness(() => "", { "cron/pods.yaml": bg });
     s.engine.reloadAll();
     const put = await s.api("PUT", "/cron/pods", {
-      value: { id: "pods", action: { kind: "script", run: "pods.sh" }, params: [{ name: "ns" }], instances: [{ params: { ns: "a" } }] },
+      raw: "id: pods\nthen: { uses: script, with: { run: pods.sh } }\nparams: [{ name: ns }]\ninstances: [{ params: { ns: a } }]\n",
     });
     expect(put.status).toBe(200);
     expect(s.engine.automation.watches.records.list()).toHaveLength(1);

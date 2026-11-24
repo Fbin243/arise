@@ -19,7 +19,7 @@ describe("webhook transform, deliver and agent actions", () => {
     const { engine } = setup({
       ...files,
       "webhooks/t.yaml":
-        "transform: replace.ts\nactions:\n  - { emit: custom.t, payloadMap: { title: payload.title, hdr: payload.hdr, proto: payload.proto, kind: payload.kind } }\n",
+        'then:\n  - uses: event.emit\n    with:\n      event: custom.t\n      payload:\n        title: "{{ payload.title }}"\n        hdr: "{{ payload.hdr }}"\n        proto: "{{ payload.proto }}"\n        kind: "{{ payload.kind }}"\nparser: replace.ts\n',
     });
     const r = await handleHook(engine, "t", { headers: { "x-h": "hv" }, raw: '{"t":"abc"}', wait: true });
     expect(r).toMatchObject({ outcome: "ok", events: 1 });
@@ -31,7 +31,7 @@ describe("webhook transform, deliver and agent actions", () => {
   it("emits transform events and delivers its notification", async () => {
     const { engine, home } = setup({
       ...files,
-      "webhooks/t.yaml": "transform: structured.ts\ndeliver: [local]\nactions: []\n",
+      "webhooks/t.yaml": "deliver:\n  - local\nthen: []\nparser: structured.ts\n",
     });
     const r = await handleHook(engine, "t", { headers: {}, raw: "{}", wait: true });
     expect(r.events).toBe(1);
@@ -41,12 +41,18 @@ describe("webhook transform, deliver and agent actions", () => {
   });
 
   it("drops a silent transform, and records a failing one as an error that is retried instead of ignored", async () => {
-    const quiet = setup({ ...files, "webhooks/t.yaml": "transform: ignore.sh\nactions:\n  - { emit: custom.never }\n" });
+    const quiet = setup({
+      ...files,
+      "webhooks/t.yaml": "then:\n  - uses: event.emit\n    with:\n      event: custom.never\nparser: ignore.sh\n",
+    });
     const dropped = await handleHook(quiet.engine, "t", { headers: {}, raw: "{}", wait: true });
     expect(dropped.outcome).toBe("ignored");
     expect(quiet.engine.store.events.bus(["custom.never"], 0)).toEqual([]);
     expect(rowsOf(quiet.engine, "t")[0]?.status).toBe("ignored");
-    const broken = setup({ ...files, "webhooks/t.yaml": "transform: fail.sh\nactions:\n  - { emit: custom.never }\n" });
+    const broken = setup({
+      ...files,
+      "webhooks/t.yaml": "then:\n  - uses: event.emit\n    with:\n      event: custom.never\nparser: fail.sh\n",
+    });
     const failed = await handleHook(broken.engine, "t", { headers: {}, raw: "{}", wait: true });
     expect(failed).toMatchObject({ status: 500, outcome: "error" });
     expect(rowsOf(broken.engine, "t")[0]).toMatchObject({ status: "error" });
@@ -65,7 +71,7 @@ describe("webhook transform, deliver and agent actions", () => {
       ...files,
       "scripts/once.sh": `#!/bin/sh\ncat >/dev/null\necho x >> ${counter}\nif [ -f ${flag} ]; then exit 4; fi\necho '{"payload":{"n":5}}'\n`,
       "webhooks/t.yaml":
-        "transform: once.sh\nactions:\n  - { emit: custom.a, payloadMap: { n: payload.n } }\n  - { emit: custom.b, payloadMap: { n: payload.n } }\n",
+        'then:\n  - uses: event.emit\n    with:\n      event: custom.a\n      payload:\n        n: "{{ payload.n }}"\n  - uses: event.emit\n    with:\n      event: custom.b\n      payload:\n        n: "{{ payload.n }}"\nparser: once.sh\n',
     });
     const first = await handleHook(engine, "t", { headers: {}, raw: "{}", wait: true });
     expect(first.outcome).toBe("error");
@@ -88,7 +94,7 @@ describe("webhook transform, deliver and agent actions", () => {
     const tree = {
       ...files,
       "webhooks/t.yaml":
-        "actions:\n  - { emit: custom.opened, filter: { action: opened }, payloadMap: { id: payload.id } }\n  - { emit: custom.closed, filter: { action: closed } }\n",
+        'then:\n  - uses: event.emit\n    with:\n      event: custom.opened\n      payload:\n        id: "{{ payload.id }}"\n    match:\n      action: opened\n  - uses: event.emit\n    with:\n      event: custom.closed\n    match:\n      action: closed\n',
     };
     const first = setup(tree, { dbPath, dir });
     const rowId = first.engine.store.webhookDeliveries.record("t", { status: "accepted", detail: "accepted", events: 0, actions: 0 });
@@ -111,9 +117,9 @@ describe("webhook transform, deliver and agent actions", () => {
     const { engine } = setup({
       ...files,
       "scripts/tag.ts": `${T}console.log(JSON.stringify({ payload: { tag: "seen", n: req.event.payload.n } }));\n`,
-      "webhooks/t.yaml": "actions:\n  - { emit: custom.plain }\n",
+      "webhooks/t.yaml": "then:\n  - uses: event.emit\n    with:\n      event: custom.plain\n",
       "triggers/tag.yaml":
-        "when: hook.t\nfilter: tag.ts\nthen: { uses: event.emit, with: { event: custom.tagged, payloadMap: { tag: tag, n: n } } }\n",
+        'when: hook.t\nfilter: tag.ts\nthen:\n  uses: event.emit\n  with:\n    event: custom.tagged\n    payload:\n      tag: "{{ tag }}"\n      n: "{{ n }}"\n',
     });
     await handleHook(engine, "t", { headers: {}, raw: '{"n":3}', wait: true });
     expect(engine.store.events.bus(["custom.tagged"], 0).map((e) => e.payload)).toEqual([{ tag: "seen", n: 3 }]);
@@ -126,9 +132,9 @@ describe("webhook transform, deliver and agent actions", () => {
     process.env["SINK"] = sink;
     const { engine, agents } = setup({
       ...files,
-      "notifiers/sink.yaml": "run: echo-file.sh\nenv: [SINK]\n",
+      "channels/sink.yaml": "env:\n  - SINK\nsend: echo-file.sh\n",
       "webhooks/d.yaml":
-        "prompt: 'Alert {name}: {detail.msg} ({{repo}})'\ndeliverOnly: true\ndeliver: [sink, local]\nactions:\n  - { agent: worker }\n",
+        'prompt: "Alert {{ name }}: {{ detail.msg }} ({{repo}})"\ndeliverOnly: true\ndeliver:\n  - sink\n  - local\nthen:\n  - uses: agent\n    with:\n      agent: worker\n',
     });
     const r = await handleHook(engine, "d", { headers: {}, raw: '{"name":"disk","detail":{"msg":"full"}}', wait: true });
     expect(r).toMatchObject({ outcome: "ok", actions: 0 });
@@ -137,13 +143,14 @@ describe("webhook transform, deliver and agent actions", () => {
   });
 
   it("accepts the snake_case deliver_only alias", async () => {
-    const { engine } = setup({ "webhooks/d.yaml": "prompt: hi\ndeliver_only: true\ndeliver: [local]\n" });
+    const { engine } = setup({ "config.yaml": "", "webhooks/d.yaml": "prompt: hi\ndeliver_only: true\ndeliver: [local]\n" });
     expect(engine.config.baseRegistries.webhooks.get("d")?.value.deliverOnly).toBe(true);
   });
 
   it("runs an agent action with the templated prompt, pinned model and delivers the answer", async () => {
     const { engine, agents, home } = setup({
-      "webhooks/a.yaml": "prompt: 'Review {title} by {user.name}'\nactions:\n  - { agent: worker, model: test/pinned }\ndeliver: [local]\n",
+      "webhooks/a.yaml":
+        "prompt: Review {{ title }} by {{ user.name }}\ndeliver:\n  - local\nthen:\n  - uses: agent\n    with:\n      agent: worker\n      model: test/pinned\n",
     });
     const r = await handleHook(engine, "a", { headers: {}, raw: '{"title":"Fix","user":{"name":"ann"}}', wait: true });
     expect(r.outcome).toBe("ok");
@@ -154,7 +161,7 @@ describe("webhook transform, deliver and agent actions", () => {
   it("groups a burst per key in the trigger engine: latest payload, a count, one run per window", async () => {
     const { engine } = setup({
       "webhooks/c.yaml":
-        "coalesce: { key: '{pr}', windowSec: 0.15, maxWaitSec: 1 }\nactions:\n  - { emit: custom.burst, payloadMap: { pr: payload.pr, n: payload.coalesced, last: payload.seq } }\n",
+        'coalesce:\n  key: "{{ pr }}"\n  window: 150ms\n  maxWait: 1s\nthen:\n  - uses: event.emit\n    with:\n      event: custom.burst\n      payload:\n        pr: "{{ payload.pr }}"\n        n: "{{ payload.coalesced }}"\n        last: "{{ payload.seq }}"\n',
     });
     const send = (pr: string, seq: number) => handleHook(engine, "c", { headers: {}, raw: JSON.stringify({ pr, seq }) });
     await send("1", 1);
@@ -179,7 +186,8 @@ describe("webhook transform, deliver and agent actions", () => {
 
   it("flushes at maxWaitSec even when deliveries keep arriving", async () => {
     const { engine } = setup({
-      "webhooks/c.yaml": "coalesce: { key: k, windowSec: 0.2, maxWaitSec: 0.3 }\nactions:\n  - { emit: custom.burst }\n",
+      "webhooks/c.yaml":
+        "coalesce:\n  key: k\n  window: 200ms\n  maxWait: 300ms\nthen:\n  - uses: event.emit\n    with:\n      event: custom.burst\n",
     });
     for (let i = 0; i < 4; i++) {
       await handleHook(engine, "c", { headers: {}, raw: "{}" });

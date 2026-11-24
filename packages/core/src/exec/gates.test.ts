@@ -32,13 +32,29 @@ function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, con
 
 const GATE = [
   "steps:",
-  "  - { id: draft, kind: agent, bot: worker, prompt: 'draft' }",
+  "  - id: draft",
+  "    uses: agent",
+  "    with:",
+  "      prompt: draft",
+  "      agent: worker",
   "  - id: gate",
-  "    kind: approval",
-  "    needs: [draft]",
-  "    with: { text: 'ok?' }",
-  "    on: { revise: { goto: draft, prompt: 'revise: {{detail}}', maxLoops: 2, exhausted: too many revisions } }",
-  "  - { id: ship, kind: notify, needs: [gate], with: { text: shipped } }",
+  "    needs:",
+  "      - draft",
+  "    uses: approval",
+  "    with:",
+  "      message: ok?",
+  "    on:",
+  "      revise:",
+  "        goto: draft",
+  '        prompt: "revise: {{detail}}"',
+  "        maxLoops: 2",
+  "        exhausted: too many revisions",
+  "  - id: ship",
+  "    needs:",
+  "      - gate",
+  "    uses: channel.send",
+  "    with:",
+  "      message: shipped",
 ].join("\n");
 
 describe("approval feedback", () => {
@@ -103,7 +119,7 @@ describe("approval feedback", () => {
   });
 
   it("does not handle feedback at a gate without a changes rule", async () => {
-    const ctx = setup("steps:\n  - { id: gate, kind: approval, with: { text: 'ok?' } }\n");
+    const ctx = setup("steps:\n  - id: gate\n    uses: approval\n    with:\n      message: ok?\n");
     await ctx.engine.run(ctx.questId);
     expect(await ctx.engine.signal(ctx.questId, { kind: "message", text: "x" })).toMatchObject({ ok: false });
   });
@@ -111,14 +127,25 @@ describe("approval feedback", () => {
 
 describe("pipeline limits", () => {
   const LOOPING = [
-    "limits: { maxFixLoops: 6 }",
+    "limits:",
+    "  maxLoops: 6",
     "steps:",
-    "  - { id: build, kind: agent, bot: worker, prompt: build }",
+    "  - id: build",
+    "    uses: agent",
+    "    with:",
+    "      prompt: build",
+    "      agent: worker",
     "  - id: check",
-    "    kind: shell",
-    "    needs: [build]",
-    "    with: { run: check }",
-    "    on: { fail: { goto: build, prompt: 'fix {{detail}}', maxLoops: 5 } }",
+    "    needs:",
+    "      - build",
+    "    uses: script",
+    "    with:",
+    "      shell: check",
+    "    on:",
+    "      fail:",
+    "        goto: build",
+    "        prompt: fix {{detail}}",
+    "        maxLoops: 5",
   ].join("\n");
 
   it("raises the fix loop cap above the config value for one pipeline", async () => {
@@ -130,7 +157,7 @@ describe("pipeline limits", () => {
   });
 
   it("keeps the config cap without a pipeline override", async () => {
-    const ctx = setup(LOOPING.replace("limits: { maxFixLoops: 6 }\n", ""), { shellResults: [false, false, false, false, true] });
+    const ctx = setup(LOOPING.replace("limits:\n  maxLoops: 6\n", ""), { shellResults: [false, false, false, false, true] });
     await ctx.engine.run(ctx.questId);
     expect(ctx.store.quests.must(ctx.questId).needs_human_reason).toBe("fix loop limit exceeded");
   });
@@ -163,14 +190,36 @@ describe("start requests", () => {
 describe("onlyOnLoop steps", () => {
   const FLOW = [
     "steps:",
-    "  - { id: open, kind: notify, with: { text: opened } }",
-    "  - { id: fix, kind: agent, bot: worker, needs: [open], prompt: 'first fix', with: { onlyOnLoop: true } }",
-    "  - { id: push, kind: notify, needs: [fix], with: { onlyOnLoop: true, text: pushed } }",
+    "  - id: open",
+    "    uses: channel.send",
+    "    with:",
+    "      message: opened",
+    "  - id: fix",
+    "    needs:",
+    "      - open",
+    "    uses: agent",
+    "    with:",
+    "      prompt: first fix",
+    "      agent: worker",
+    "    when: input.given == true",
+    "  - id: push",
+    "    needs:",
+    "      - fix",
+    "    uses: channel.send",
+    "    with:",
+    "      message: pushed",
+    "    when: input.given == true || steps.fix.state == 'succeeded'",
     "  - id: watch",
-    "    kind: shell",
-    "    needs: [push]",
-    "    with: { run: watch }",
-    "    on: { fail: { goto: fix, prompt: 'repair {{detail}}', maxLoops: 3 } }",
+    "    needs:",
+    "      - push",
+    "    uses: script",
+    "    with:",
+    "      shell: watch",
+    "    on:",
+    "      fail:",
+    "        goto: fix",
+    "        prompt: repair {{detail}}",
+    "        maxLoops: 3",
   ].join("\n");
 
   it("skips the loop-only chain on the first pass and runs it after a loop", async () => {

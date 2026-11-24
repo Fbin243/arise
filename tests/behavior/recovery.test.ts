@@ -4,12 +4,21 @@ import { makeRig, sleep } from "./support.js";
 const BUILD = [
   "id: build",
   "steps:",
-  "  - { id: build, kind: agent, bot: worker, prompt: build }",
-  "  - { id: check, kind: shell, needs: [build], with: { run: check } }",
+  "  - id: build",
+  "    uses: agent",
+  "    with:",
+  "      prompt: build",
+  "      agent: worker",
+  "  - id: check",
+  "    needs:",
+  "      - build",
+  "    uses: script",
+  "    with:",
+  "      shell: check",
 ].join("\n");
 
-const FAST = "recovery:\n  retry: { max: 3, backoffSec: [0.01, 0.01] }\n";
-const QUOTA = "recovery:\n  quotaCooldownMin: 30\n";
+const FAST = "configVersion: 2\nrecovery:\n  retry: { max: 3, backoffSec: [0.01, 0.01] }\n";
+const QUOTA = "configVersion: 2\nrecovery:\n  quotaCooldownMin: 30\n";
 const tree = { "pipelines/build.yaml": BUILD };
 const MINUTE = 60_000;
 

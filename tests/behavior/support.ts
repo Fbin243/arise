@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { type FakeOptions, type QuestRow, makeFakePorts } from "@arise/core";
 import { QuestService, createEnv } from "@arise/server";
 
-export const WORKER_BOT = "id: worker\nmodel: test/work\naccess: worktree-write\n";
+export const WORKER_BOT = "id: worker\nmodel: test/work\npermissions:\n  workspace: write\n";
 
 export async function atTime<T>(time: number, run: () => Promise<T>): Promise<T> {
   const real = Date.now;
@@ -225,7 +225,7 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
 export function makeRig(o: RigOptions = {}): Rig {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "arise-char-"));
   const home = join(dir, "home");
-  writeTree(home, { "bots/worker.yaml": WORKER_BOT, ...(o.config === undefined ? {} : { "config.yaml": o.config }), ...o.tree });
+  writeTree(home, { "agents/worker.yaml": WORKER_BOT, "config.yaml": o.config ?? "configVersion: 2\n", ...o.tree });
   const { tree: _tree, config: _config, dir: _dir, persistent: _persistent, agentBehavior: _behavior, ...fakeOptions } = o;
   const fake = makeFakePorts({ fallback: { worker: "worker done" }, ...fakeOptions });
   const log: string[] = [];

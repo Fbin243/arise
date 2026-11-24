@@ -20,8 +20,20 @@ const PIPELINE = [
   "  - id: w",
   "    uses: wait",
   "    with:",
-  "      triggers: [{ when: custom.hit, match: { id: '{{item.id}}' }, then: { uses: wait.resolve, with: { outcome: success } } }]",
-  "  - { id: after, kind: notify, needs: [w], with: { text: done } }",
+  "      triggers:",
+  "        - when: custom.hit",
+  "          match:",
+  '            id: "{{item.id}}"',
+  "          then:",
+  "            uses: wait.resolve",
+  "            with:",
+  "              outcome: success",
+  "  - id: after",
+  "    needs:",
+  "      - w",
+  "    uses: channel.send",
+  "    with:",
+  "      message: done",
 ].join("\n");
 
 test("1000 waiting quests match 100 events with p95 under 50ms including wait advance", async () => {

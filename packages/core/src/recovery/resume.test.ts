@@ -7,7 +7,7 @@ import { BUILD, setup } from "./test-support.js";
 describe("resume from checkpoint", () => {
   it("resumes the interrupted step and keeps earlier successes", async () => {
     const yaml =
-      "steps:\n  - { id: plan, kind: notify, with: { text: hi } }\n  - { id: build, kind: agent, bot: worker, needs: [plan], prompt: build }\n  - { id: check, kind: shell, needs: [build], with: { run: check } }\n";
+      "steps:\n  - id: plan\n    uses: channel.send\n    with:\n      message: hi\n  - id: build\n    needs:\n      - plan\n    uses: agent\n    with:\n      prompt: build\n      agent: worker\n  - id: check\n    needs:\n      - build\n    uses: script\n    with:\n      shell: check\n";
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
     t.reopen();
@@ -27,7 +27,7 @@ describe("resume from checkpoint", () => {
 
   it("re-runs a script step without a resume prompt", async () => {
     let calls = 0;
-    const t = setup({ pipelineYaml: "steps:\n  - { id: job, kind: script, run: idem.sh }\n" });
+    const t = setup({ pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: idem.sh\n" });
     t.fake.ports.script.run = async () => {
       calls += 1;
       return { exitCode: 0, stdout: "ok", stderr: "", timedOut: false, truncated: false };
@@ -86,7 +86,7 @@ describe("resume from checkpoint", () => {
 
 describe("manual controls", () => {
   const BLOCKED =
-    "steps:\n  - { id: a, kind: notify, with: { text: one } }\n  - { id: b, kind: shell, needs: [a], with: { run: b } }\n  - { id: c, kind: notify, needs: [b], with: { text: three } }\n";
+    "steps:\n  - id: a\n    uses: channel.send\n    with:\n      message: one\n  - id: b\n    needs:\n      - a\n    uses: script\n    with:\n      shell: b\n  - id: c\n    needs:\n      - b\n    uses: channel.send\n    with:\n      message: three\n";
 
   it("skips a step with a reason and records the event", async () => {
     const t = setup({ pipelineYaml: BLOCKED, opts: { shellResults: [false] } });
@@ -144,7 +144,7 @@ describe("manual controls", () => {
 describe("wait deadline", () => {
   it("blocks a wait that outlives maxWaitMin", async () => {
     const yaml =
-      "steps:\n  - id: w\n    kind: wait\n    maxWaitMin: 0.0005\n    until: { event: custom.never }\n  - { id: after, kind: notify, needs: [w], with: { text: ok } }\n";
+      "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.never\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n    maxWait: 30ms\n  - id: after\n    needs:\n      - w\n    uses: channel.send\n    with:\n      message: ok\n";
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
     expect(t.status()["w"]).toBe("wait");
@@ -156,7 +156,7 @@ describe("wait deadline", () => {
 
   it("routes a wait timeout through on.timeout", async () => {
     const yaml =
-      "steps:\n  - id: w\n    kind: wait\n    maxWaitMin: 0.0005\n    until: { event: custom.never }\n    on: { timeout: { goto: tell, maxLoops: 1 } }\n  - { id: tell, kind: notify, with: { text: 'still waiting' } }\n";
+      "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers:\n        - when: custom.never\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n    on:\n      timeout:\n        goto: tell\n        maxLoops: 1\n    maxWait: 30ms\n  - id: tell\n    uses: channel.send\n    with:\n      message: still waiting\n";
     const t = setup({ pipelineYaml: yaml });
     await t.dispatcher.idle();
     await new Promise((r) => setTimeout(r, 60));
@@ -170,7 +170,7 @@ describe("pipeline validation of recovery fields", () => {
     const home = tree({
       ...BOTS,
       "pipelines/p.yaml":
-        "steps:\n  - { id: a, kind: approval, maxWaitMin: 5 }\n  - { id: b, kind: notify, remindMin: 5, with: { text: x } }\n  - { id: c, kind: shell, maxWaitMin: 5, with: { run: x } }\n  - { id: d, kind: script, run: x.sh, maxWaitMin: 5, retry: { max: 2 }, timeoutMin: 3, idleMin: 1 }\n",
+        "steps:\n  - id: a\n    uses: approval\n    with: {}\n    maxWait: 5m\n  - id: b\n    uses: channel.send\n    with:\n      message: x\n    remind: 5m\n  - id: c\n    uses: script\n    with:\n      shell: x\n    maxWait: 5m\n  - id: d\n    retry:\n      max: 2\n    uses: script\n    with:\n      run: x.sh\n    timeout: 3m\n    idle: 1m\n    maxWait: 5m\n",
     });
     expect(() => loadRegistries(standardLayers(home, null))).toThrow(/maxWaitMin|remindMin/);
   });

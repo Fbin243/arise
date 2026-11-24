@@ -8,7 +8,7 @@ const FOO = "schema:\n  type: object\n  required: [id]\n  additionalProperties: 
 it("applies events/<name>.yaml schemas from the user layer and every project", () => {
   const { engine, dir } = setup({
     "config.yaml": "configVersion: 2\n",
-    "bots/worker.yaml": "model: test/default\n",
+    "agents/worker.yaml": "model: test/default\n",
     "events/foo.bar.yaml": FOO,
     "events/custom.typed.yaml": FOO,
     "pipelines/p.yaml":
@@ -52,7 +52,7 @@ function writeTree(root: string, files: Record<string, string>): void {
 it("validates an emit against the producing project's layers, never another project's", async () => {
   const { engine, dir } = setup({
     "config.yaml": "configVersion: 2\n",
-    "bots/worker.yaml": "model: test/default\n",
+    "agents/worker.yaml": "model: test/default\n",
     "events/foo.bar.yaml": schema("id", "string"),
   });
   try {

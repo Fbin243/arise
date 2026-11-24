@@ -78,6 +78,8 @@ export function fixture(remoteBase?: string): Fixture {
   const base = remoteBase ?? join(root, "remote");
   mkdirSync(home, { recursive: true });
   mkdirSync(join(project, ".arise"), { recursive: true });
+  writeTree(home, { "config.yaml": "configVersion: 2\n" });
+  writeTree(join(project, ".arise"), { "config.yaml": "configVersion: 2\n" });
   mkdirSync(base, { recursive: true });
   const manager = new PackManager({
     source: { githubBase: `file://${base}`, git: "git", fetch: (url) => fetch(url) },

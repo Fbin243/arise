@@ -87,7 +87,7 @@ function checkDeliver(rep: Report, targets: string[], r: Registries): void {
 
 function disabledTargets(where: string, targets: string[], r: Registries): string[] {
   return targets
-    .filter((t) => r.notifiers.get(t)?.enabled === false)
+    .filter((t) => r.channels.get(t)?.enabled === false)
     .map((t) => `${where}: notifier "${t}" is disabled, deliveries to it are skipped`);
 }
 

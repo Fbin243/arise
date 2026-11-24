@@ -8,9 +8,23 @@ import { QuestService, createEnv } from "@arise/server";
 const PIPELINE = [
   "id: writer",
   "steps:",
-  "  - { id: write, uses: agent, with: { agent: scribe, prompt: 'write the report' } }",
-  "  - { id: check, uses: script, needs: [write], with: { shell: 'test -f report.txt' } }",
-  "  - { id: tell, uses: channel.send, needs: [check], with: { text: done } }",
+  "  - id: write",
+  "    uses: agent",
+  "    with:",
+  "      agent: scribe",
+  "      prompt: write the report",
+  "  - id: check",
+  "    uses: script",
+  "    needs:",
+  "      - write",
+  "    with:",
+  "      shell: test -f report.txt",
+  "  - id: tell",
+  "    uses: channel.send",
+  "    needs:",
+  "      - check",
+  "    with:",
+  "      message: done",
 ].join("\n");
 
 function rig(config: string) {
@@ -47,7 +61,7 @@ function rig(config: string) {
 }
 
 test("a pipeline without a repo runs end to end: the agent writes into a temporary directory that is removed afterwards", async () => {
-  const t = rig("{}\n");
+  const t = rig("configVersion: 2\n");
   const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
   await t.engine.config.base.dispatcher.idle();
   const q = t.engine.store.quests.must(id);
@@ -63,7 +77,7 @@ test("a pipeline without a repo runs end to end: the agent writes into a tempora
 });
 
 test("workspace.keep leaves the produced files in place", async () => {
-  const t = rig("workspace:\n  keep: true\n");
+  const t = rig("configVersion: 2\nworkspace:\n  keep: true\n");
   const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
   await t.engine.config.base.dispatcher.idle();
   expect(readFileSync(join(t.home, "workspaces", id, "report.txt"), "utf8")).toBe("hello from the agent\n");

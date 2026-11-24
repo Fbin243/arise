@@ -16,13 +16,26 @@ import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 const PIPELINE = [
   "steps:",
   "  - id: build",
-  "    kind: script",
-  "    run: build.sh",
-  "    args: ['{{title}}', fixed]",
-  `    env: { TOKEN: '\${TOKEN}' }`,
-  "    every: 30s",
-  "    on: { changes: { goto: build, prompt: 'retry: {{detail}}', maxLoops: 2 } }",
-  "  - { id: after, kind: notify, needs: [build], with: { text: finished } }",
+  "    uses: script",
+  "    with:",
+  "      run: build.sh",
+  "      args:",
+  '        - "{{title}}"',
+  "        - fixed",
+  "      env:",
+  `        TOKEN: \${TOKEN}`,
+  "      every: 30s",
+  "    on:",
+  "      revise:",
+  "        goto: build",
+  '        prompt: "retry: {{detail}}"',
+  "        maxLoops: 2",
+  "  - id: after",
+  "    needs:",
+  "      - build",
+  "    uses: channel.send",
+  "    with:",
+  "      message: finished",
 ].join("\n");
 
 interface Reply {
@@ -198,7 +211,11 @@ describe("script step", () => {
 
   it("validates that script fields belong to script steps and need run", () => {
     const kinds = new KindRegistry().sets();
-    const bad = tree({ ...BOTS, "pipelines/a.yaml": "steps:\n  - { id: a, kind: notify, run: x.sh }\n  - { id: b, kind: script }\n" });
+    const bad = tree({
+      ...BOTS,
+      "pipelines/a.yaml":
+        "steps:\n  - id: a\n    uses: channel.send\n    with:\n      run: x.sh\n  - id: b\n    uses: script\n    with: {}\n",
+    });
     expect(() => loadRegistries(standardLayers(bad, null), {}, kinds)).toThrow(
       /Unrecognized key\(s\) in object: 'run'[\s\S]*script needs exactly one of run/,
     );

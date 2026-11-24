@@ -17,9 +17,10 @@ function problemsOf(fn: () => unknown): string[] {
 }
 
 const BOTS = {
-  "bots/planner.yaml": "model: test/a\naliases: [bellion]\n",
-  "bots/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
-  "bots/implementer.yaml": "model: test/b\naccess: worktree-write\naliases: [igris]\n",
+  "config.yaml": "configVersion: 2\n",
+  "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
+  "agents/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
+  "agents/implementer.yaml": "model: test/b\naliases:\n  - igris\npermissions:\n  workspace: write\n",
 };
 
 describe("step rules", () => {
@@ -39,7 +40,10 @@ describe("step rules", () => {
   });
 
   it("validates a revise goto like any other", () => {
-    const home = tree({ "pipelines/p.yaml": "steps:\n  - { id: a, kind: notify, on: { changes: { goto: nowhere } } }\n" });
+    const home = tree({
+      "config.yaml": "configVersion: 2\n",
+      "pipelines/p.yaml": "steps:\n  - id: a\n    uses: channel.send\n    with: {}\n    on:\n      revise:\n        goto: nowhere\n",
+    });
     expect(problemsOf(() => loadRegistries(standardLayers(home, null))).join("\n")).toContain('goto unknown step "nowhere"');
   });
 });
@@ -56,12 +60,13 @@ describe("registries", () => {
   it("layers integration, user and project files in order", () => {
     const ext = tree({ ...BOTS });
     const home = tree({
-      "bots/reviewer.yaml": "model: openai/gpt-x\n",
-      "bots/reviewer.md": "Be strict.",
+      "config.yaml": "configVersion: 2\n",
+      "agents/reviewer.yaml": "model: openai/gpt-x\n",
+      "agents/reviewer.md": "Be strict.",
       "skills/style/SKILL.md": "---\ndescription: house style\n---\nUse tabs.",
     });
-    const project = tree({ ".arise/bots/reviewer.yaml": "description: project reviewer\n" });
-    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin", version: 1 }]));
+    const project = tree({ ".arise/config.yaml": "configVersion: 2\n", ".arise/agents/reviewer.yaml": "description: project reviewer\n" });
+    const r = loadRegistries(standardLayers(home, project, undefined, [{ dir: ext, source: "builtin", version: 2 }]));
     const reviewer = r.agents.get("reviewer");
     expect(reviewer?.source).toBe("project");
     expect(reviewer?.value).toMatchObject({
@@ -77,7 +82,7 @@ describe("registries", () => {
 
   it("applies config agent overrides through aliases", () => {
     const ext = tree({ ...BOTS });
-    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin", version: 1 }]), {
+    const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin", version: 2 }]), {
       igris: { model: "openai/fast" },
     });
     expect(r.agents.get("implementer")?.value.model).toBe("openai/fast");
@@ -85,9 +90,9 @@ describe("registries", () => {
   });
 
   it("reports schema problems with the file path", () => {
-    const home = tree({ "bots/broken.yaml": "access: everything\n" });
+    const home = tree({ "config.yaml": "configVersion: 2\n", "agents/broken.yaml": "permissions: { workspace: everything }\n" });
     const { problems } = loadRegistriesUnchecked(standardLayers(home, null));
-    expect(problems.some((p) => p.includes("broken.yaml") && p.includes("access"))).toBe(true);
+    expect(problems.some((p) => p.includes("broken.yaml") && p.includes("permissions.workspace"))).toBe(true);
   });
 
   it("rejects pipelines with dangling references and cycles", () => {
@@ -95,9 +100,26 @@ describe("registries", () => {
       ...BOTS,
       "pipelines/bad.yaml": [
         "steps:",
-        "  - { id: a, kind: agent, bot: ghost, needs: [b] }",
-        "  - { id: b, kind: shell, needs: [a], on: { fail: { goto: nowhere } } }",
-        "  - { id: c, kind: agent, bot: reviewer, skills: [missing] }",
+        "  - id: a",
+        "    needs:",
+        "      - b",
+        "    uses: agent",
+        "    with:",
+        "      agent: ghost",
+        "  - id: b",
+        "    needs:",
+        "      - a",
+        "    uses: script",
+        "    with: {}",
+        "    on:",
+        "      fail:",
+        "        goto: nowhere",
+        "  - id: c",
+        "    uses: agent",
+        "    with:",
+        "      skills:",
+        "        - missing",
+        "      agent: reviewer",
       ].join("\n"),
     });
     const problems = problemsOf(() => loadRegistries(standardLayers(home, null)));
@@ -110,8 +132,8 @@ describe("registries", () => {
   it("flags disabled bots used by enabled pipelines", () => {
     const home = tree({
       ...BOTS,
-      "bots/reviewer.yaml": "model: test/a\nenabled: false\n",
-      "pipelines/p.yaml": "steps:\n  - { id: review, kind: agent, bot: reviewer }\n",
+      "agents/reviewer.yaml": "model: test/a\nenabled: false\n",
+      "pipelines/p.yaml": "steps:\n  - id: review\n    uses: agent\n    with:\n      agent: reviewer\n",
     });
     const problems = problemsOf(() => loadRegistries(standardLayers(home, null)));
     expect(problems).toContain('pipeline p step review: agent "reviewer" is disabled');
@@ -119,9 +141,10 @@ describe("registries", () => {
 
   it("warns, without a problem, about deliver targets that name a disabled notifier", () => {
     const home = tree({
-      "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
-      "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [off, local]\n",
-      "webhooks/h.yaml": "signature: none\nactions: [{ emit: custom.x }]\ndeliver: [off]\n",
+      "config.yaml": "configVersion: 2\n",
+      "channels/off.yaml": "enabled: false\nsend: a.sh\n",
+      "cron/j.yaml": "deliver:\n  - off\n  - local\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
+      "webhooks/h.yaml": "deliver:\n  - off\nthen:\n  - uses: event.emit\n    with:\n      event: custom.x\n",
     });
     const r = loadRegistries(standardLayers(home, null));
     expect(validateRegistries(r)).toEqual([]);
@@ -132,17 +155,20 @@ describe("registries", () => {
   });
 
   it("still rejects deliver targets that name no notifier", () => {
-    const home = tree({ "cron/j.yaml": "action: { kind: script, run: a.sh }\ndeliver: [ghost]\n" });
+    const home = tree({
+      "config.yaml": "configVersion: 2\n",
+      "cron/j.yaml": "deliver:\n  - ghost\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
+    });
     expect(problemsOf(() => loadRegistries(standardLayers(home, null)))).toEqual([
       'cron j: unknown deliver target "ghost" (use local, telegram or a channel id)',
     ]);
   });
 
-  it("reports an old-format pipeline file as a problem and keeps loading the rest", () => {
+  it("reports a malformed pipeline file as a problem and keeps loading the rest", () => {
     const home = tree({
       ...BOTS,
       "pipelines/stale.yaml": "steps: not-a-list\n",
-      "pipelines/good.yaml": "steps:\n  - { id: a, kind: agent, bot: planner }\n",
+      "pipelines/good.yaml": "steps:\n  - { id: a, uses: agent, with: { agent: planner } }\n",
     });
     const { registries, problems } = loadRegistriesUnchecked(standardLayers(home, null));
     expect(problems.join("\n")).toContain("stale.yaml");
@@ -162,53 +188,64 @@ describe("wait, cron and webhook validation", () => {
     problemsOf(() => loadRegistries(standardLayers(tree({ ...BOTS, ...files }), null), {}, kinds));
 
   it("rejects the watchers step key and points at quest-bound watches", () => {
-    const p = check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });
+    const p = check({ "config.yaml": "", "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });
     expect(p.join("\n")).toContain("watchers: on steps is no longer supported; start a watch bound to the quest");
   });
 
   it("requires triggers on wait steps and rejects wait fields elsewhere", () => {
-    expect(check({ "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait }\n" }).join()).toContain("with triggers:");
-    const p = check({ "pipelines/n.yaml": "steps:\n  - { id: a, kind: notify, until: { event: custom.x } }\n" });
+    expect(check({ "pipelines/w.yaml": "steps:\n  - id: a\n    uses: wait\n    with: {}\n" }).join()).toContain("with triggers:");
+    const p = check({
+      "pipelines/n.yaml": "steps:\n  - id: a\n    uses: channel.send\n    with:\n      until:\n        event: custom.x\n",
+    });
     expect(p.join("\n")).toContain("Unrecognized key(s) in object: 'until'");
   });
 
   it("accepts custom and quest events and validates watch durations", () => {
     expect(
       check({
-        "pipelines/ok.yaml": "steps:\n  - { id: a, kind: wait, until: { event: custom.go }, failOn: { event: quest.steer } }\n",
+        "pipelines/ok.yaml":
+          "steps:\n  - id: a\n    uses: wait\n    with:\n      triggers:\n        - when: custom.go\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n        - when: quest.steer\n          then:\n            uses: wait.resolve\n            with:\n              outcome: fail\n",
       }),
     ).toEqual([]);
     const p = check({
-      "pipelines/bad.yaml": "steps:\n  - { id: a, kind: wait, until: { event: nope.go }, poll: { every: soon, probe: nope.probe } }\n",
+      "pipelines/bad.yaml":
+        "steps:\n  - id: a\n    uses: wait\n    with:\n      watch:\n        uses: nope.probe\n        with: {}\n        every: soon\n      triggers:\n        - when: nope.go\n          then:\n            uses: wait.resolve\n            with:\n              outcome: success\n",
     });
     expect(p.join("\n")).toContain('unknown event "nope.go"');
     expect(p.join("\n")).toContain('every "soon" is not a duration');
   });
 
   it("validates cron schedules and actions", () => {
-    expect(check({ "cron/a.yaml": "schedule: every 2h\naction: { kind: agent, bot: planner, prompt: hi }\n" })).toEqual([]);
-    expect(check({ "cron/b.yaml": "schedule: 'not a cron'\naction: { kind: agent, bot: planner, prompt: hi }\n" }).join("\n")).toContain(
-      "bad cron expression",
-    );
-    expect(check({ "cron/c.yaml": "action: { kind: pipeline, pipeline: ghost }\n" })).toEqual(['cron c: unknown pipeline "ghost"']);
-    expect(check({ "cron/d.yaml": "action: { kind: agent, bot: ghost, prompt: x }\n" })).toEqual(['cron d: unknown agent "ghost"']);
+    expect(check({ "cron/a.yaml": "schedule: every 2h\nthen:\n  uses: agent\n  with:\n    prompt: hi\n    agent: planner\n" })).toEqual([]);
+    expect(
+      check({ "cron/b.yaml": "schedule: not a cron\nthen:\n  uses: agent\n  with:\n    prompt: hi\n    agent: planner\n" }).join("\n"),
+    ).toContain("bad cron expression");
+    expect(check({ "cron/c.yaml": "then:\n  uses: pipeline.start\n  with:\n    pipeline: ghost\n" })).toEqual([
+      'cron c: unknown pipeline "ghost"',
+    ]);
+    expect(check({ "cron/d.yaml": "then:\n  uses: agent\n  with:\n    prompt: x\n    agent: ghost\n" })).toEqual([
+      'cron d: unknown agent "ghost"',
+    ]);
   });
 
   it("validates webhook actions", () => {
     const p = check({
       "webhooks/h.yaml":
-        "secret: S\nverify: { kind: hmac-sha256, header: x-sig }\nactions:\n  - { emit: nope.thing }\n  - { cron: ghost }\n  - { pipeline: ghost }\n",
+        'verify:\n  hmac-sha256:\n    secret: S\n    header: x-sig\n    prefix: ""\nthen:\n  - uses: event.emit\n    with:\n      event: nope.thing\n  - uses: cron.run\n    with:\n      cron: ghost\n  - uses: pipeline.start\n    with:\n      pipeline: ghost\n',
     });
     expect(p.join("\n")).toContain('unknown event "nope.thing"');
     expect(p).toContain('webhook h: unknown cron job "ghost"');
     expect(p).toContain('webhook h: unknown pipeline "ghost"');
-    const bare = check({ "webhooks/v.yaml": "verify: { kind: hmac-sha256, header: x-sig }\n" }).join("\n");
-    expect(bare).toContain("webhooks/v.yaml:1:9: verify.hmac-sha256.secret");
+    const bare = check({ "webhooks/v.yaml": 'verify:\n  hmac-sha256:\n    header: x-sig\n    prefix: ""\n' }).join("\n");
+    expect(bare).toContain("webhooks/v.yaml:3:5: verify.hmac-sha256.secret");
     expect(bare).toContain("expected string");
   });
 
   it("points a nested pipeline step at pipeline.call and pipeline.start", () => {
-    const root = tree({ "pipelines/nest.yaml": "id: nest\nsteps:\n  - { id: a, kind: pipeline }\n" });
+    const root = tree({
+      "config.yaml": "configVersion: 2\n",
+      "pipelines/nest.yaml": "id: nest\nsteps:\n  - id: a\n    uses: pipeline\n    with: {}\n",
+    });
     const problems = problemsOf(() => loadRegistries(standardLayers(root, null)));
     expect(problems.join("\n")).toContain("uses: pipeline.call");
   });

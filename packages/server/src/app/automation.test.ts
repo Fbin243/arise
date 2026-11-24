@@ -15,7 +15,7 @@ describe("cron script jobs", () => {
   it("passes typed Trigger options to a real manifest script and rejects invalid or unresolved numbers before dispatch", async () => {
     const { engine, home, agents } = setup({
       "config.yaml": "configVersion: 2\n",
-      "bots/worker.yaml": "model: test/default\n",
+      "agents/worker.yaml": "model: test/default\n",
       "actions/demo.typed.yaml":
         "run: scripts/typed.ts\nwith:\n  type: object\n  additionalProperties: false\n  required: [n, enabled, meta, items, nested, text, mixed]\n  properties:\n    n: { type: number }\n    enabled: { type: boolean }\n    meta: { type: object, required: [literal], properties: { literal: { type: string } }, additionalProperties: false }\n    items: { type: array, items: { type: number } }\n    nested: { type: object, required: [n], properties: { n: { type: number } }, additionalProperties: false }\n    text: { type: string }\n    mixed: { type: string }\noutputs: { type: object }\n",
       "scripts/typed.ts": `${BUN}import { appendFileSync } from "node:fs";\nappendFileSync("typed.jsonl", JSON.stringify(req.params) + "\\n");\nconsole.log(JSON.stringify({ outcome: "success" }));\n`,
@@ -204,10 +204,10 @@ describe("cron script jobs", () => {
     "scripts/plain.sh": "#!/bin/sh\ncat >/dev/null\necho plain text result\n",
     "scripts/quiet.sh": "#!/bin/sh\ncat >/dev/null\necho '[SILENT]'\n",
     "scripts/broken.sh": "#!/bin/sh\necho nope >&2\nexit 9\n",
-    "cron/tick.yaml": "action: { kind: script, run: tick.ts }\ndeliver: [local]\n",
-    "cron/plain.yaml": "action: { kind: script, run: plain.sh }\ndeliver: [local]\n",
-    "cron/quiet.yaml": "action: { kind: script, run: quiet.sh }\n",
-    "cron/broken.yaml": "action: { kind: script, run: broken.sh }\n",
+    "cron/tick.yaml": "deliver:\n  - local\nthen:\n  uses: script\n  with:\n    run: tick.ts\n",
+    "cron/plain.yaml": "deliver:\n  - local\nthen:\n  uses: script\n  with:\n    run: plain.sh\n",
+    "cron/quiet.yaml": "then:\n  uses: script\n  with:\n    run: quiet.sh\n",
+    "cron/broken.yaml": "then:\n  uses: script\n  with:\n    run: broken.sh\n",
   };
 
   const runJob = async (engine: QuestService, id: string) => {
@@ -244,7 +244,8 @@ describe("cron script jobs", () => {
 
   it("runs an agent job with its model pinned and skills, then delivers the text", async () => {
     const { engine, home, agents } = setup({
-      "cron/digest.yaml": "action: { kind: agent, bot: worker, model: test/pinned, prompt: 'digest {{date}}' }\ndeliver: [local]\n",
+      "cron/digest.yaml":
+        "deliver:\n  - local\nthen:\n  uses: agent\n  with:\n    model: test/pinned\n    prompt: digest {{date}}\n    agent: worker\n",
     });
     const run = await runJob(engine, "digest");
     expect(run.status).toBe("success");
@@ -254,8 +255,8 @@ describe("cron script jobs", () => {
 
   it("treats a disabled notifier target as a warning and skips it at delivery time", async () => {
     const { engine } = setup({
-      "notifiers/off.yaml": "run: a.sh\nenabled: false\n",
-      "cron/x.yaml": "action: { kind: script, run: a.sh }\ndeliver: [off, local]\n",
+      "channels/off.yaml": "enabled: false\nsend: a.sh\n",
+      "cron/x.yaml": "deliver:\n  - off\n  - local\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
     });
     expect(engine.config.baseProblems).toEqual([]);
     expect(warnRegistries(engine.config.baseRegistries)).toEqual(['cron x: notifier "off" is disabled, deliveries to it are skipped']);
@@ -265,7 +266,7 @@ describe("cron script jobs", () => {
   });
 
   it("rejects unknown deliver targets in validation", () => {
-    const { engine } = setup({ "cron/x.yaml": "action: { kind: script, run: a.sh }\ndeliver: [nowhere]\n" });
+    const { engine } = setup({ "cron/x.yaml": "deliver:\n  - nowhere\nthen:\n  uses: script\n  with:\n    run: a.sh\n" });
     expect(engine.config.baseProblems.join("\n")).toContain('unknown deliver target "nowhere"');
   });
 
@@ -273,18 +274,23 @@ describe("cron script jobs", () => {
     const { engine, home } = setup({
       "actions/demo.score.yaml": [
         "id: demo.score",
-        "options:",
-        "  type: object",
-        "  additionalProperties: false",
-        "  required: [n, label]",
-        "  properties:",
-        "    n: { type: number }",
-        "    label: { type: string }",
         "outputs:",
         "  type: object",
         "  properties:",
-        "    score: { type: number }",
+        "    score:",
+        "      type: number",
         "run: score.ts",
+        "with:",
+        "  type: object",
+        "  additionalProperties: false",
+        "  required:",
+        "    - n",
+        "    - label",
+        "  properties:",
+        "    n:",
+        "      type: number",
+        "    label:",
+        "      type: string",
       ].join("\n"),
       "scripts/score.ts": `${BUN}await Bun.write("ran.score.json", JSON.stringify(req));\nconsole.log(JSON.stringify({ outcome: "success", detail: "n=" + req.params.n, outputs: { score: req.params.n } }));\n`,
       "cron/score.yaml": "then: { uses: demo.score, with: { n: 3, label: '{{job}}' } }\ndeliver: []\n",
@@ -301,9 +307,17 @@ describe("cron script jobs", () => {
     const { engine, home } = setup({
       "actions/demo.score.yaml": [
         "id: demo.score",
-        "options: { type: object, additionalProperties: false, required: [n], properties: { n: { type: number } } }",
-        "outputs: { type: object }",
+        "outputs:",
+        "  type: object",
         "run: score.ts",
+        "with:",
+        "  type: object",
+        "  additionalProperties: false",
+        "  required:",
+        "    - n",
+        "  properties:",
+        "    n:",
+        "      type: number",
       ].join("\n"),
       "scripts/score.ts": `${BUN}await Bun.write("ran.bad.json", "ran");\nconsole.log(JSON.stringify({ outcome: "success" }));\n`,
       "cron/bad.yaml": "then: { uses: demo.score, with: { n: nope } }\ndeliver: []\n",
@@ -324,10 +338,10 @@ describe("notifier scripts", () => {
       dir,
       files: {
         "scripts/sink.sh": '#!/bin/sh\nprintf "%s\\n" "$(cat)" >> "$ARISE_TEST_SINK"\n',
-        "notifiers/all.yaml": `run: sink.sh\n${env}\n`,
-        "notifiers/failures.yaml": `run: sink.sh\n${env}\nevents: [failed]\nargs: [only-failures]\n`,
-        "notifiers/off.yaml": `run: sink.sh\n${env}\nenabled: false\n`,
-        "cron/ping.yaml": "action: { kind: script, run: ping.sh }\ndeliver: [all]\n",
+        "channels/all.yaml": `send: sink.sh\n${env}\n`,
+        "channels/failures.yaml": `send: sink.sh\n${env}\nevents: [failed]\nargs: [only-failures]\n`,
+        "channels/off.yaml": `send: sink.sh\n${env}\nenabled: false\n`,
+        "cron/ping.yaml": "deliver:\n  - all\nthen:\n  uses: script\n  with:\n    run: ping.sh\n",
         "scripts/ping.sh": "#!/bin/sh\ncat >/dev/null\necho pong\n",
       },
     };
@@ -363,13 +377,17 @@ describe("notifier scripts", () => {
 });
 
 describe("webhook signatures", () => {
-  const hook = (extra: string) => ({ "webhooks/h.yaml": `secret: '\${HOOK_KEY}'\nactions:\n  - { emit: custom.hit }\n${extra}` });
+  const hook = (extra: string) => ({ "webhooks/h.yaml": `then:\n  - { uses: event.emit, with: { event: custom.hit } }\n${extra}` });
   const send = (engine: QuestService, headers: Record<string, string>, body: string) =>
     handleHook(engine, "h", { headers: headers, raw: body, wait: true });
   process.env.HOOK_KEY = "topsecret";
 
   it("verifies the github signature header", async () => {
-    const { engine } = setup(hook("signature: github\n"));
+    const { engine } = setup(
+      hook(
+        "verify:\n  hmac-sha256:\n    secret: HOOK_KEY\n    header: x-hub-signature-256\n    prefix: sha256=\neventHeader: x-github-event\ndeliveryHeader: x-github-delivery\n",
+      ),
+    );
     const raw = JSON.stringify({ a: 1 });
     const good = { "x-hub-signature-256": `sha256=${hmacSha256("topsecret", raw)}`, "x-github-delivery": "d1" };
     expect((await send(engine, { ...good, "x-hub-signature-256": "sha256=00" }, raw)).status).toBe(401);
@@ -379,27 +397,29 @@ describe("webhook signatures", () => {
   });
 
   it("verifies the gitlab token header", async () => {
-    const { engine } = setup(hook("signature: gitlab\n"));
+    const { engine } = setup(hook("verify:\n  token:\n    secret: HOOK_KEY\n    header: x-gitlab-token\neventHeader: x-gitlab-event\n"));
     expect((await send(engine, { "x-gitlab-token": "wrong" }, "{}")).status).toBe(401);
     expect((await send(engine, { "x-gitlab-token": "topsecret" }, "{}")).outcome).toBe("ok");
   });
 
   it("verifies a generic hmac header with a custom name and prefix", async () => {
-    const { engine } = setup(hook("signature: generic\nsignatureHeader: x-my-sig\nsignaturePrefix: 'v1='\n"));
+    const { engine } = setup(hook("verify:\n  hmac-sha256:\n    secret: HOOK_KEY\n    header: x-my-sig\n    prefix: v1=\n"));
     const raw = '{"n":1}';
     expect((await send(engine, { "x-my-sig": hmacSha256("topsecret", raw) }, raw)).status).toBe(401);
     expect((await send(engine, { "x-my-sig": `v1=${hmacSha256("topsecret", raw)}` }, raw)).outcome).toBe("ok");
   });
 
   it("accepts anything when signature is none and rejects when the secret key is unset", async () => {
-    const open = setup(hook("signature: none\n"));
+    const open = setup(hook(""));
     expect((await send(open.engine, {}, "{}")).outcome).toBe("ok");
-    const unset = setup({ "webhooks/h.yaml": `secret: '\${MISSING_KEY}'\nsignature: gitlab\nactions: []\n` });
+    const unset = setup({
+      "webhooks/h.yaml": "then: []\nverify:\n  token:\n    secret: MISSING_KEY\n    header: x-gitlab-token\neventHeader: x-gitlab-event\n",
+    });
     expect((await send(unset.engine, { "x-gitlab-token": "" }, "{}")).status).toBe(401);
   });
 
   it("filters on the event header or the payload kind and on dot-path filters", async () => {
-    const { engine } = setup(hook("signature: none\nevents: [merge_request]\nfilter: { object_attributes.action: open }\n"));
+    const { engine } = setup(hook("events:\n  - merge_request\nmatch:\n  object_attributes.action: open\n"));
     const mr = (action: string) => JSON.stringify({ object_kind: "merge_request", object_attributes: { action } });
     expect((await send(engine, {}, JSON.stringify({ object_kind: "push" }))).body).toBe("event not subscribed");
     expect((await send(engine, {}, mr("close"))).body).toBe("filtered");
@@ -408,7 +428,7 @@ describe("webhook signatures", () => {
   });
 
   it("rate limits per route and answers 202 quickly with the work finishing afterwards", async () => {
-    const { engine } = setup(hook("signature: none\nrateLimitPerMin: 2\n"));
+    const { engine } = setup(hook("rateLimit: 2/min\n"));
     const first = await handleHook(engine, "h", { headers: {}, raw: "{}" });
     expect(first).toMatchObject({ status: 202, outcome: "accepted" });
     await engine.automation.hooks.idle();
