@@ -6,6 +6,7 @@ import { scriptCommand } from "./script-command.js";
 import { AriseApi } from "./api.js";
 import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuestLine, formatStep, formatWorktree } from "./format.js";
 import { recoveryCommands } from "./recovery-commands.js";
+import { questCommands } from "./quest-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
 import { skillsCommand } from "./skills-command.js";
 import { packCommand } from "./pack-command.js";
@@ -346,6 +347,7 @@ const main = defineCommand({
     approve: action("approve", "Approve a plan, or a quest waiting in the penalty zone", (id) => client.approve(id)),
     reject: action("reject", "Reject a quest", (id) => client.reject(id)),
     ...recoveryCommands(client, resolveId),
+    ...questCommands(client, resolveId),
     resume: defineCommand({
       meta: { name: "resume", description: "Remove the global STOP" },
       async run() {

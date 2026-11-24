@@ -23,7 +23,7 @@ describe("recovery client calls", () => {
     await client.retry("q1");
     await client.retry("q1", true);
     expect(calls.map((c) => c.body)).toEqual([{}, { fromStart: true }]);
-    expect(calls[0]?.url).toBe("http://x/api/quests/q1/retry");
+    expect(calls[0]?.url).toBe("http://x/api/quests/q1/restart");
   });
 
   it("controls single steps", async () => {
