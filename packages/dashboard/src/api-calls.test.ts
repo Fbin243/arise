@@ -3,14 +3,16 @@ import { createApiClient } from "@arise/client";
 import { api, setHttpClient } from "./api";
 
 const seen: string[] = [];
+const bodies: unknown[] = [];
 
 function install(): void {
   setHttpClient(
-    createApiClient("http://daemon.test", (input, init) => {
+    createApiClient("http://daemon.test", async (input, init) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const url = new URL(request.url);
       seen.push(`${request.method} ${url.pathname}${url.search}`);
-      return Promise.resolve(new Response("{}", { headers: { "content-type": "application/json" } }));
+      if (request.method === "POST") bodies.push(await request.json().catch(() => undefined));
+      return new Response("{}", { headers: { "content-type": "application/json" } });
     }),
   );
 }
@@ -35,15 +37,15 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["answer", () => api.answer("q", "t"), "POST /api/quests/q/decide"],
   ["feedback", () => api.feedback("q", "t"), "POST /api/quests/q/message"],
   ["approve", () => api.approve("q"), "POST /api/quests/q/decide"],
-  ["reject", () => api.reject("q"), "POST /api/quests/q/reject"],
+  ["reject", () => api.reject("q"), "POST /api/quests/q/stop"],
   ["stop", () => api.stop("q"), "POST /api/quests/q/stop"],
-  ["retry", () => api.retry("q"), "POST /api/quests/q/retry"],
+  ["retry", () => api.retry("q"), "POST /api/quests/q/restart"],
   ["act approve", () => api.act("q", "approve"), "POST /api/quests/q/decide"],
-  ["act reject", () => api.act("q", "reject"), "POST /api/quests/q/reject"],
+  ["act reject", () => api.act("q", "reject"), "POST /api/quests/q/stop"],
   ["act stop", () => api.act("q", "stop"), "POST /api/quests/q/stop"],
-  ["act retry", () => api.act("q", "retry"), "POST /api/quests/q/retry"],
-  ["resumeQuest", () => api.resumeQuest("q", "t"), "POST /api/quests/q/resume"],
-  ["restartQuest", () => api.restartQuest("q"), "POST /api/quests/q/retry"],
+  ["act retry", () => api.act("q", "retry"), "POST /api/quests/q/restart"],
+  ["resumeQuest", () => api.resumeQuest("q", "t"), "POST /api/quests/q/message"],
+  ["restartQuest", () => api.restartQuest("q"), "POST /api/quests/q/restart"],
   ["pause", () => api.pause("q"), "POST /api/quests/q/pause"],
   ["unpause", () => api.unpause("q"), "POST /api/quests/q/unpause"],
   ["interrupt", () => api.interrupt("q"), "POST /api/quests/q/interrupt"],
@@ -131,5 +133,14 @@ describe("every api call maps onto the typed daemon route", () => {
     expect(seen[0]).toContain("GET /api/analytics?groupBy=day&from=");
     expect(seen[0]).toContain("repo=r");
     expect(seen[1]).toBe("GET /api/sessions?limit=300&q=find");
+  });
+
+  it("preserves rejection reasons, resume guidance and restart options", async () => {
+    bodies.length = 0;
+    await api.reject("q");
+    await api.resumeQuest("q", "continue this way");
+    await api.restartQuest("q");
+    await api.retry("q");
+    expect(bodies).toEqual([{ reason: "rejected by human" }, { text: "continue this way" }, { fromStart: true }, {}]);
   });
 });

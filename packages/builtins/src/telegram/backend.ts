@@ -118,13 +118,13 @@ class HttpChatBackend implements ChatBackend {
         await unwrap(this.one.decide.$post({ param, json: { choice: "approve" } }));
         return this.done("approved", id);
       case "reject":
-        await unwrap(this.one.signal.$post({ param, json: { kind: "stop", reason: "rejected by human" } }));
+        await unwrap(this.one.stop.$post({ param, json: { reason: "rejected by human" } }));
         return this.done("rejected", id);
       case "stop":
         await unwrap(this.one.stop.$post({ param, json: {} }));
         return this.done("stopped", id);
       case "retry":
-        await unwrap(this.one.retry.$post({ param, json: {} }));
+        await unwrap(this.one.restart.$post({ param, json: {} }));
         return this.done("re-arise", id);
       case "accept":
         await unwrap(this.one.decide.$post({ param, json: { choice: "accept" } }));
