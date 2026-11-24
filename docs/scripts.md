@@ -23,7 +23,7 @@ Relative script paths resolve against the `scripts/` folder of the layer that ho
 - a YAML under `~/.arise/` uses `~/.arise/scripts/`
 - a YAML under `<project>/.arise/` uses `<project>/.arise/scripts/`, then `~/.arise/scripts/`
 
-An absolute path is used as is. A bare name that is not found in those folders is looked up on `PATH` (`run: kubectl`). Scripts must be executable (`chmod +x`) and start with a shebang. A script without the executable bit still runs through an interpreter chosen by extension (`.py` `python3`, `.sh` `bash`, `.js` `.ts` `.mjs` `bun`, `.rb` `ruby`, anything else `sh`). Samples live in `examples/scripts/`; copy them to `~/.arise/scripts/`. Matching YAML is in `examples/arise/`.
+An absolute path is used as is. A bare name that is not found in those folders is looked up on `PATH` (`run: kubectl`). Scripts must be executable (`chmod +x`) and start with a shebang. A script without the executable bit still runs through an interpreter chosen by extension (`.py` `python3`, `.sh` `bash`, `.js` `.ts` `.mjs` `bun`, `.rb` `ruby`, anything else `sh`). Samples live in `examples/arise/scripts/`; copy them to `~/.arise/scripts/`. Matching YAML is in `examples/arise/`.
 
 Scripts run with the daemon's privileges and environment. Only run scripts you trust.
 
@@ -278,7 +278,7 @@ stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notif
 
 **Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
 
-`watchers:` on a pipeline step is still rejected (the message points here). Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. V2 does not accept `until`, `failOn` or `react` on wait; legacy selectors migrate and unsupported reactions report an actionable error.
+`watchers:` on a pipeline step is rejected (the message points here). Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. Wait steps use `with.triggers`; the compatibility loader converts supported legacy `until` and `failOn` selectors to triggers. Unsupported selectors and `react` rules report actionable errors; declare explicit repair steps and bounded `on.fail` routing instead.
 
 CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
 
@@ -410,7 +410,7 @@ Event kinds: `needs_human`, `quest.completed` (`cleared` is accepted as an alias
 
 ## Examples
 
-All of these are in `examples/scripts/` with their YAML in `examples/arise/`.
+All of these are in `examples/arise/scripts/` with their YAML in `examples/arise/`.
 
 **GitLab webhook transform (bash).** Keep only merge requests and reshape the payload (`gitlab-mr-transform.sh`):
 

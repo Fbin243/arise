@@ -13,7 +13,7 @@ arise pack add ./my-pack
 arise pack add https://example.com/packs/triage.tar.gz
 ```
 
-The sample GitHub repository is selected but publication and the real GitHub fresh-install verification are pending parent acceptance. Local tests use temporary git remotes.
+The sample packs are published in `Fbin243/arise-packs` at tag `v1.0.1`. Local tests use temporary git remotes.
 
 Before confirmation, arise lists scripts, commands, declared permissions, environment/secret names and required binaries. Update review also shows changed manifest and script content. Inspection downloads/copies files but does not execute them. Without an interactive terminal, installation requires `--yes`; that flag explicitly approves the displayed trust request.
 
@@ -92,7 +92,7 @@ Dependencies are semver ranges under `requires.packs`. Optionally set `requires.
 
 `tests/*.yaml` holds declarative scenarios, fixtures and expected outcomes. Fake agent responses run through the real executor without contacting a provider; local HTTP stand-ins replace remote services. Scripts still execute, so run tests only for trusted code. See the four scenarios in `examples/packs/` for starts, webhook signatures, watcher polls, cron, approvals, expected outputs and fake services.
 
-All three P10 examples now live only under `examples/packs/`, with regression suites in `tests/packs-*.test.ts`. In `support-triage`, `triager` references the exported `mask-pii` guardrail by full id: its `beforeAgent` script returns `modify` to mask the prompt before runtime execution, without changing ticket facts or adding a masking action/step.
+The three example packs live under `examples/packs/`, with regression suites in `tests/packs-*.test.ts`. In `support-triage`, `triager` references the exported `mask-pii` guardrail by full id: its `beforeAgent` script returns `modify` to mask the prompt before runtime execution, without changing ticket facts or adding a masking action/step.
 
 `pack publish` validates then creates a local git tag `v<manifest-version>`; it never pushes. A monorepo tag addresses every subdirectory at that commit. Validate/test all packs first, commit their files, then tag once. The sample repository's exact publication commands are in [examples/packs/README.md](../examples/packs/README.md).
 
