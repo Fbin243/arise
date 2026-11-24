@@ -5,7 +5,7 @@ import { ConceptFileError, readActionFile, readEventSchema, readGuardrail } from
 
 test("reads action, event and guardrail files against their schemas", () => {
   const dir = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "actions/demo.echo.yaml":
       "description: echo\nrun: scripts/echo.py\nwith: { type: object, properties: { text: { type: string } } }\noutputs: { type: object, properties: {} }\n",
     "events/x.y.yaml": "schema: { type: object, properties: { id: { type: string } } }\nkey: id\n",
@@ -20,17 +20,17 @@ test("reads action, event and guardrail files against their schemas", () => {
 
 test("rejects an invalid JSON Schema in with", () => {
   const dir = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "actions/bad.echo.yaml": "run: scripts/echo.py\nwith: { type: string }\noutputs: { type: object }\n",
   });
   const read = readActionFile(join(dir, "actions/bad.echo.yaml"));
   expect(read.ok).toBe(false);
-  const empty = tree({ "config.yaml": "configVersion: 2\n", "actions/x.y.yaml": "[]\n" });
+  const empty = tree({ "config.yaml": "configVersion: 1\n", "actions/x.y.yaml": "[]\n" });
   expect(readActionFile(join(empty, "actions/x.y.yaml")).ok).toBe(false);
-  const broken = tree({ "config.yaml": "configVersion: 2\n", "guardrails/g.yaml": "on: [\n" });
+  const broken = tree({ "config.yaml": "configVersion: 1\n", "guardrails/g.yaml": "on: [\n" });
   expect(readGuardrail(join(broken, "guardrails/g.yaml")).ok).toBe(false);
   const v1 = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "actions/demo.echo.yaml": "run: scripts/echo.py\nwith: { type: object }\noutputs: { type: object }\n",
   });
   expect(readActionFile(join(v1, "actions/demo.echo.yaml")).ok).toBe(true);

@@ -27,7 +27,7 @@ export function initConfig(engine: QuestService, dir: string): InitResult {
   }
   const config = join(dir, "config.yaml");
   if (!existsSync(config)) {
-    writeFileSync(config, `${schemaModeline("config")}\n${stringify({ configVersion: 2 })}`);
+    writeFileSync(config, `${schemaModeline("config")}\n${stringify({ configVersion: 1 })}`);
     created.push(config);
   }
   const schemaDir = join(dir, "schemas");

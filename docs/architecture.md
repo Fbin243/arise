@@ -1,5 +1,7 @@
 # Arise architecture
 
+The product major version equals the SDK `API_VERSION`, currently 1. Changing the API version requires a product major release and updated pack compatibility ranges. Configuration defaults to `configVersion: 1` when the marker is omitted; other values are unsupported.
+
 Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and notifiers. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest bots, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
 
 ## Goals

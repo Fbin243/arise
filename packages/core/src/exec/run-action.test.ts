@@ -166,7 +166,7 @@ function runCore(yaml: string, extra: Record<string, string> = {}) {
     return shellRun(dir, commands);
   };
   const home = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     ...(extra["config.yaml"] === undefined ? BOTS : {}),
     ...extra,
     "pipelines/p.yaml": yaml,
@@ -242,7 +242,7 @@ test("the diff reaches an agent prompt only through the output of a repo.diff st
   expect(t.status()).toEqual({ d: "success", a: "success" });
   expect(t.fake.prompts[0]?.prompt).toBe("review diff");
   const magic = runCore("steps:\n  - { id: a, uses: agent, with: { agent: scout, prompt: 'review {{repo.diff}}' } }\n", {
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "agents/scout.yaml": "model: test/read\n",
   });
   await magic.engine.run(magic.questId);

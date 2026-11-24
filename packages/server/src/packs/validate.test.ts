@@ -1,3 +1,4 @@
+import { API_VERSION } from "@arise/sdk/plugin";
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { ModuleSet } from "@arise/core";
@@ -5,7 +6,7 @@ import { helloFiles } from "./hello-pack.js";
 import { tempDir, writeTree } from "./test-support.js";
 import { validatePack } from "./validate.js";
 
-const options = { set: new ModuleSet([]), inspect: { apiVersion: 2, which: (bin: string) => Bun.which(bin) } };
+const options = { set: new ModuleSet([]), inspect: { apiVersion: API_VERSION, which: (bin: string) => Bun.which(bin) } };
 
 function check(files: Record<string, string>) {
   const dir = tempDir();
@@ -33,7 +34,7 @@ describe("pack validate", () => {
     expect(check({ ...helloFiles(), "pipelines/other.yaml": "steps:\n  - id: s\n    uses: ghost.action\n" }).problems.join("\n")).toContain(
       "ghost.action",
     );
-    expect(check({ ...helloFiles(), "config.yaml": "configVersion: 2\n" }).problems[0]).toContain("a pack has no config.yaml");
+    expect(check({ ...helloFiles(), "config.yaml": "configVersion: 1\n" }).problems[0]).toContain("a pack has no config.yaml");
   });
 
   test("an unknown reference becomes a warning when the pack requires other packs", () => {

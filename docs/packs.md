@@ -1,5 +1,7 @@
 # Packs
 
+The product major version equals the SDK `API_VERSION`, currently 1. Changing `API_VERSION` requires a product major release and updated pack compatibility ranges. Packs for this release declare `arise: ">=1.0 <2"`; pack versions are independent.
+
 A pack distributes configuration and scripts. It is not another extension point: Action, Watcher, Webhook parser, Runtime, Guardrail and Channel retain their existing contracts. Agents, pipelines, triggers, cron, skills, MCP definitions and event schemas are configuration. The daemon never imports user TypeScript; scripts run out of process.
 
 ## Install and trust
@@ -39,7 +41,7 @@ User installations live under `~/.arise/packs/<owner>/<pack>/<version>/`; projec
 Precedence is `builtin < pack < user < project`. A project-installed pack wins over a user-installed pack of the same id. Pack entries expose `owner/pack:entry` and origin `pack:owner/pack@version`. Short references work only when unambiguous at the applicable layer. User/project files with the same short id override pack definitions, including full-id calls. Namespace applies to actions, agents and child pipeline calls during execution, not just catalog display. Scripts resolve relative to their defining pack.
 
 ```yaml
-configVersion: 2
+configVersion: 1
 packs:
   arise-examples/data-report:
     enabled: true
@@ -73,7 +75,7 @@ A minimal manifest:
 ```yaml
 id: acme/my-pack
 version: 1.0.0
-arise: ">=2.0 <3"
+arise: ">=1.0 <2"
 description: A reusable workflow
 requires:
   packs: {}

@@ -14,7 +14,7 @@ import { makeFakePorts } from "../__tests__/fakes.js";
 import { QuestExecutor } from "../quest-executor.js";
 
 test("loads a guardrail script decision and rejects unknown ids", async () => {
-  const home = tree({ "config.yaml": "configVersion: 2\n", "guardrails/ok.yaml": "run: ok.py\non:\n  - beforeStep\n" });
+  const home = tree({ "config.yaml": "configVersion: 1\n", "guardrails/ok.yaml": "run: ok.py\non:\n  - beforeStep\n" });
   const store = new Store();
   const life = new Lifecycle(store);
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");
@@ -43,7 +43,7 @@ test("loads a guardrail script decision and rejects unknown ids", async () => {
 });
 
 test("an injected file resolver accepts qualified ids and preserves the definition script root", async () => {
-  const root = tree({ "config.yaml": "configVersion: 2\n", "guardrails/ok.yaml": "run: scripts/ok.py\non:\n  - beforeStep\n" });
+  const root = tree({ "config.yaml": "configVersion: 1\n", "guardrails/ok.yaml": "run: scripts/ok.py\non:\n  - beforeStep\n" });
   const store = new Store();
   const life = new Lifecycle(store);
   const fake = makeFakePorts();
@@ -86,7 +86,7 @@ test("an injected file resolver accepts qualified ids and preserves the definiti
 });
 
 test("a blocking decision is counted per guardrail and point and logged as a warning", async () => {
-  const home = tree({ "config.yaml": "configVersion: 2\n", "guardrails/pii.yaml": "run: pii.py\non:\n  - beforeAgent\n" });
+  const home = tree({ "config.yaml": "configVersion: 1\n", "guardrails/pii.yaml": "run: pii.py\non:\n  - beforeAgent\n" });
   const store = new Store();
   const life = new Lifecycle(store);
   const questId = life.createQuest(store.repos.add("/repo", "repo"), "do it", "p");

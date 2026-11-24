@@ -22,7 +22,7 @@ YAML is configuration: declarations and wiring. Values computed from data belong
 ## Conventions
 
 - The directory is the kind; the file name is the id. Files have no `kind:` / `apiVersion:` header. `id` is optional; if present it must match the file name.
-- Format version is declared once: `configVersion: 2` in `config.yaml`, or `arise: 2` in `arise-pack.yaml`.
+- `configVersion` is optional in `config.yaml`: omitted means 1, and any value other than 1 is rejected. Pack manifests declare compatibility with `arise: ">=1.0 <2"`.
 - Keys are camelCase. Script paths are relative to the `.arise/` root, `~/.arise/`, or a pack root.
 - Every object is strict: unknown keys are rejected so logic cannot sneak in through ad-hoc fields.
 - Expression fields: `if`, `when`, `until`. Template fields: values inside `with:`, `prompt`, `facts`, `labels` and `message` (plus `dedupeKey`, coalesce `key`, loop `checkpoint` / `exhausted`).
@@ -190,7 +190,7 @@ Three complete configurations with no repository live as packs in `examples/pack
 
 ## Moving logic out of YAML
 
-| Removed from configVersion 2             | Goes where                                                                     |
+| Unsupported key                          | Goes where                                                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------ |
 | Agent step `verdict` (regex over output) | Typed `outputs` on the agent step; route with `on.revise.when`                 |
 | `with.onlyOnLoop` and `skipped:` strings | `when:` (one boolean expression, often `input.given == true`)                  |
@@ -199,7 +199,7 @@ Three complete configurations with no repository live as packs in `examples/pack
 | Wait `react`                             | Scoped Trigger, an explicit repair step and bounded `on.fail { goto }` routing |
 | `{{diff}}`                               | Output of action `repo.diff` (`{{ steps.<id>.outputs.diff }}`)                 |
 
-All layers use the current strict schema, with or without `configVersion: 2`. Unsupported keys are errors; update configuration manually using the replacements above.
+All layers use the current strict schema, with or without `configVersion: 1`. Unsupported keys are errors; update configuration manually using the replacements above.
 
 ### Waiting with a scoped Trigger
 

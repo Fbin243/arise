@@ -1,9 +1,10 @@
+import { API_VERSION } from "@arise/sdk/plugin";
 import { describe, expect, test } from "bun:test";
 import { helloFiles } from "./hello-pack.js";
 import { UNSANDBOXED, inspectDir } from "./trust.js";
 import { manifestText, tempDir, writeTree } from "./test-support.js";
 
-const context = { apiVersion: 2, which: (bin: string) => (bin === "bun" ? "/usr/bin/bun" : null) };
+const context = { apiVersion: API_VERSION, which: (bin: string) => (bin === "bun" ? "/usr/bin/bun" : null) };
 
 function inspect(files: Record<string, string>, executable: string[] = []) {
   const dir = tempDir();
@@ -78,7 +79,7 @@ describe("trust inspection", () => {
 
   test("blocks undeclared environment use, missing scripts, bad exports and an incompatible arise range", () => {
     const { problems } = inspect({
-      ...helloFiles({ arise: ">=3 <4", exports: { pipelines: ["ghost"] } }),
+      ...helloFiles({ arise: ">=2.0 <3", exports: { pipelines: ["ghost"] } }),
       "channels/c.yaml": "send: scripts/missing.py\nenv: [SLACK_TOKEN]\n",
     });
     expect(problems).toEqual(
@@ -86,7 +87,7 @@ describe("trust inspection", () => {
         expect.stringContaining("channels/c.yaml: uses SLACK_TOKEN but the manifest declares it"),
         expect.stringContaining("references scripts/missing.py which is not in the pack"),
         expect.stringContaining("exports.pipelines: ghost does not exist"),
-        expect.stringContaining("requires arise >=3 <4"),
+        expect.stringContaining("requires arise >=2.0 <3"),
       ]),
     );
   });

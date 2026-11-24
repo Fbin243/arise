@@ -15,7 +15,7 @@ interface Turn {
 const PACK = "arise-examples/research";
 const full = (name: string) => `${PACK}:${name}`;
 const CONFIG = [
-  "configVersion: 2",
+  "configVersion: 1",
   "limits:",
   "  maxConcurrent: 8",
   "  semaphores:",

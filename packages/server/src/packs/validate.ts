@@ -41,7 +41,7 @@ function structural(dir: string): { files: number; problems: string[] } {
     copyTree(dir, temp);
     if (existsSync(join(temp, "config.yaml")))
       return { files: 0, problems: ["config.yaml: a pack has no config.yaml; declare settings in arise-pack.yaml under config"] };
-    writeFileSync(join(temp, "config.yaml"), "configVersion: 2\n");
+    writeFileSync(join(temp, "config.yaml"), "configVersion: 1\n");
     const report = validateTree(temp);
     return { files: Math.max(0, report.files - 1), problems: located(report.problems, temp, dir) };
   } catch (error) {

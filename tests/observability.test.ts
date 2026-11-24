@@ -29,7 +29,7 @@ function rig() {
   writeFileSync(join(home, "triggers", "after.yaml"), TRIGGER);
   writeFileSync(join(home, "guardrails", "audit.yaml"), GUARD);
   writeFileSync(join(home, "guardrails", "audit.py"), "");
-  writeFileSync(join(home, "config.yaml"), "configVersion: 2\nguardrails: [audit]\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\nguardrails: [audit]\n");
   const cap = captureTelemetry();
   const fake = makeFakePorts({ script: () => ({ stdout: '{"decision":"allow"}' }) });
   fake.ports.script = instrumentScripts(fake.ports.script, cap.telemetry);

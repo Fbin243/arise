@@ -28,7 +28,7 @@ export function scaffoldPack(target: string, id: string | undefined): ScaffoldRe
     "arise-pack.yaml": [
       `id: ${packId}`,
       "version: 0.1.0",
-      'arise: ">=2.0 <3"',
+      'arise: ">=1.0 <2"',
       "description: Describe what this pack does.",
       "requires:",
       "  bins: [bash]",

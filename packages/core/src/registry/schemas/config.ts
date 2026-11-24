@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { WORKSPACE_ACCESS } from "./agent.js";
 
-export const CONFIG_VERSION = 2;
+export const CONFIG_VERSION = 1;
 
 export const AgentOverrideSchema = z.strictObject({
   name: z.string().optional(),
@@ -64,7 +64,12 @@ const ObservabilitySchema = z.strictObject({
 });
 
 export const ConfigSchema = z.strictObject({
-  configVersion: z.literal(CONFIG_VERSION).optional(),
+  configVersion: z
+    .literal(CONFIG_VERSION, {
+      error: (issue) => `configVersion ${String(issue.input)} is not supported; this arise reads configVersion ${CONFIG_VERSION}`,
+    })
+    .optional()
+    .default(CONFIG_VERSION),
   guardrails: z.array(z.string()).default([]),
   pipeline: z.string().optional(),
   agents: z.record(z.string(), AgentOverrideSchema).default({}),

@@ -6,14 +6,14 @@ import { formatProblem } from "./yaml-source.js";
 
 const ROOT = join(import.meta.dir, "../../../../");
 
-test("examples/arise validates as configVersion 2", () => {
+test("examples/arise validates as configVersion 1", () => {
   const report = validateTree(join(ROOT, "examples/arise"));
   expect(report.problems.map(formatProblem)).toEqual([]);
   expect(report.ok).toBe(true);
   expect(report.files).toBeGreaterThan(10);
 });
 
-test("builtin asset trees validate as configVersion 2", () => {
+test("builtin asset trees validate as configVersion 1", () => {
   for (const rel of ["packages/builtins/assets/code", "packages/builtins/assets/github", "packages/builtins/assets/intake", "defaults"]) {
     const report = validateTree(join(ROOT, rel));
     expect(report.problems.map(formatProblem)).toEqual([]);
@@ -26,7 +26,7 @@ test("conceptOfPath reads the parent folder and reports positional errors", () =
   expect(conceptOfPath("/x/config.yaml")).toBe("config");
   expect(conceptOfPath("/x/skills/s/SKILL.md")).toBe("skills");
   const dir = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml": "steps:\n  - { id: s, uses: script, extra: true }\n",
   });
   const report = validateFile(join(dir, "pipelines/p.yaml"));
@@ -37,7 +37,7 @@ test("conceptOfPath reads the parent folder and reports positional errors", () =
 
 test("a hyphenated step id in when is reported at its line with the bracket form", () => {
   const dir = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml":
       "steps:\n  - { id: approve-reply, uses: script }\n  - { id: next, uses: script, needs: [approve-reply], when: \"steps.approve-reply.state == 'succeeded'\" }\n",
   });
@@ -46,7 +46,7 @@ test("a hyphenated step id in when is reported at its line with the bracket form
   expect(report.problems[0]?.line).toBe(3);
   expect(report.problems[0]?.message).toContain('steps["approve-reply"].state');
   const bracket = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml":
       "steps:\n  - { id: approve-reply, uses: script }\n  - { id: next, uses: script, needs: [approve-reply], when: \"steps['approve-reply'].state == 'succeeded'\" }\n",
   });
@@ -62,13 +62,13 @@ test("reads skills and directory aliases but rejects unsupported keys and id mis
   const report = validateTree(v1);
   expect(report.ok).toBe(false);
   expect(report.problems.map(formatProblem).join("\n")).toContain("use permissions");
-  const v2 = tree({
-    "config.yaml": "configVersion: 2\n",
+  const current = tree({
+    "config.yaml": "configVersion: 1\n",
     "agents/a.yaml": "id: other\nmodel: p/m\n",
     "skills/house/SKILL.md": "---\nid: nope\ndescription: d\n---\nX\n",
   });
-  expect(validateFile(join(v2, "agents/a.yaml")).problems[0]?.message).toContain("must match the file name");
-  expect(validateTree(v2).problems.some((p) => p.message.includes("must match"))).toBe(true);
+  expect(validateFile(join(current, "agents/a.yaml")).problems[0]?.message).toContain("must match the file name");
+  expect(validateTree(current).problems.some((p) => p.message.includes("must match"))).toBe(true);
   expect(conceptOfPath(join(v1, "bots/a.yaml"))).toBe("agents");
   expect(conceptOfPath(join(v1, "notifiers/n.yaml"))).toBe("channels");
   expect(validateFile(join(v1, "README.md")).ok).toBe(false);
@@ -78,17 +78,17 @@ test("reads skills and directory aliases but rejects unsupported keys and id mis
   expect(validateFile(join(unsup, "pipelines/p.yaml")).ok).toBe(false);
   const v1cfg = tree({ "config.yaml": "integrations:\n  code: { plan: { mode: direct } }\n" });
   expect(validateTree(v1cfg).problems.map(formatProblem).join("\n")).toContain("use modules");
-  const list = tree({ "config.yaml": "configVersion: 2\n", "pipelines/p.yaml": "[]\n" });
+  const list = tree({ "config.yaml": "configVersion: 1\n", "pipelines/p.yaml": "[]\n" });
   expect(validateFile(join(list, "pipelines/p.yaml")).ok).toBe(false);
-  const broken = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "model: [\n" });
+  const broken = tree({ "config.yaml": "configVersion: 1\n", "agents/a.yaml": "model: [\n" });
   expect(validateFile(join(broken, "agents/a.yaml")).ok).toBe(false);
   const badAccess = tree({ "config.yaml": "agents:\n  w: { access: root }\n" });
   expect(validateTree(badAccess).ok).toBe(false);
 });
 
-test("v2 rejects templates on non-template fields and inline script code", () => {
+test("current rejects templates on non-template fields and inline script code", () => {
   const dir = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "cron/c.yaml": "schedule: '{{ hour }}'\nthen: { uses: pipeline.start, with: { pipeline: p } }\n",
     "channels/n.yaml": "send: |\n  #!/bin/sh\n  echo hi\n",
   });

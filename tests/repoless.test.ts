@@ -61,7 +61,7 @@ function rig(config: string) {
 }
 
 test("a pipeline without a repo runs end to end: the agent writes into a temporary directory that is removed afterwards", async () => {
-  const t = rig("configVersion: 2\n");
+  const t = rig("configVersion: 1\n");
   const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
   await t.engine.config.base.dispatcher.idle();
   const q = t.engine.store.quests.must(id);
@@ -77,7 +77,7 @@ test("a pipeline without a repo runs end to end: the agent writes into a tempora
 });
 
 test("workspace.keep leaves the produced files in place", async () => {
-  const t = rig("configVersion: 2\nworkspace:\n  keep: true\n");
+  const t = rig("configVersion: 1\nworkspace:\n  keep: true\n");
   const id = await t.engine.commands.start(null, "report please", { pipeline: "writer" });
   await t.engine.config.base.dispatcher.idle();
   expect(readFileSync(join(t.home, "workspaces", id, "report.txt"), "utf8")).toBe("hello from the agent\n");

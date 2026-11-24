@@ -7,7 +7,7 @@ const AGENT = { "agents/worker.yaml": "model: test/a\n" };
 
 function problems(files: Record<string, string>): string {
   try {
-    loadRegistries(standardLayers(tree({ "config.yaml": "configVersion: 2\n", ...AGENT, ...files }), null));
+    loadRegistries(standardLayers(tree({ "config.yaml": "configVersion: 1\n", ...AGENT, ...files }), null));
   } catch (e) {
     if (e instanceof RegistryError) return e.problems.join("\n");
     throw e;

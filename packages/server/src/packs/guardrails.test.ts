@@ -1,8 +1,34 @@
+import { API_VERSION } from "@arise/sdk/plugin";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { discoverPacks } from "./discover.js";
 import { guardrailEntry } from "./guardrails.js";
 import { fixture, install, manifestText, remote, writeTree } from "./test-support.js";
+
+test("discovery disables packs that require a different API major", () => {
+  const f = fixture();
+  const dir = join(f.root, "incompatible");
+  writeTree(dir, { "arise-pack.yaml": manifestText({ arise: ">=2.0 <3" }) });
+  const packs = discoverPacks({
+    home: null,
+    projectDir: null,
+    moduleLayers: [{ dir, source: "builtin" }],
+    settings: {},
+    apiVersion: API_VERSION,
+  });
+  expect(packs[0]?.enabled).toBe(false);
+  expect(packs[0]?.problems).toContain("pack acme/hello@1.0.0 needs arise >=2.0 <3, this daemon implements API 1");
+  writeTree(dir, { "arise-pack.yaml": manifestText() });
+  expect(
+    discoverPacks({
+      home: null,
+      projectDir: null,
+      moduleLayers: [{ dir, source: "builtin" }],
+      settings: {},
+      apiVersion: API_VERSION,
+    })[0]?.enabled,
+  ).toBe(true);
+});
 
 test("guardrail lookup handles namespace, ambiguity, precedence, disabled entries and unsafe ids", async () => {
   const f = fixture();
@@ -25,7 +51,7 @@ test("guardrail lookup handles namespace, ambiguity, precedence, disabled entrie
       projectDir: f.project,
       moduleLayers: [],
       settings,
-      apiVersion: 2,
+      apiVersion: API_VERSION,
     });
   const packs = discover();
   expect(guardrailEntry(packs, f.home, f.project, "a/one:check")).toMatchObject({

@@ -19,7 +19,7 @@ test("orders layers defaults, modules, user then project", () => {
 });
 
 test("loads acp runtime files from runtimes/", () => {
-  const home = tree({ "config.yaml": "configVersion: 2\n", "runtimes/echo.yaml": "command: echo-agent\nargs: [--acp]\n" });
+  const home = tree({ "config.yaml": "configVersion: 1\n", "runtimes/echo.yaml": "command: echo-agent\nargs: [--acp]\n" });
   const loaded = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));
   expect(loaded.registries.runtimes.get("echo")?.value).toMatchObject({
     protocol: "acp",
@@ -47,9 +47,9 @@ test("reports mapping errors and id mismatches regardless of marker", () => {
   expect(loaded.registries.agents.get("a")?.value.model).toBe("p/m");
   const list = tree({ "agents/a.yaml": "- not a map\n" });
   expect(loadRegistriesUnchecked(standardLayers(list, null, "/nonexistent")).problems.join("\n")).toContain("mapping");
-  const v2 = tree({ "config.yaml": "configVersion: 2\n", "agents/a.yaml": "id: other\nmodel: p/m\n" });
-  expect(loadRegistriesUnchecked(standardLayers(v2, null, "/nonexistent")).problems.join("\n")).toContain("must match the file name");
-  const pack = tree({ "arise-pack.yaml": "arise: 2\n", "agents/a.yaml": "model: p/m\n" });
+  const current = tree({ "config.yaml": "configVersion: 1\n", "agents/a.yaml": "id: other\nmodel: p/m\n" });
+  expect(loadRegistriesUnchecked(standardLayers(current, null, "/nonexistent")).problems.join("\n")).toContain("must match the file name");
+  const pack = tree({ "arise-pack.yaml": "arise: 1\n", "agents/a.yaml": "model: p/m\n" });
   expect(loadRegistriesUnchecked(standardLayers(pack, null, "/nonexistent")).registries.agents.get("a")?.value.model).toBe("p/m");
   const unmarked = tree({ "agents/a.yaml": "id: other\nmodel: p/m\n" });
   expect(loadRegistriesUnchecked(standardLayers(unmarked, null, "/nonexistent")).problems.join("\n")).toContain("must match");

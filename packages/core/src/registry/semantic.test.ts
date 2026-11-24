@@ -7,7 +7,7 @@ import { validateRegistries } from "./validate.js";
 
 test("attaches file and line to semantic registry problems", () => {
   const home = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml": "steps:\n  - { id: a, uses: agent, with: { agent: missing } }\n",
   });
   const { registries } = loadRegistriesUnchecked(standardLayers(home, null, "/nonexistent"));

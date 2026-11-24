@@ -225,7 +225,7 @@ function build(o: RigOptions, dir: string, fake: ReturnType<typeof makeFakePorts
 export function makeRig(o: RigOptions = {}): Rig {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "arise-char-"));
   const home = join(dir, "home");
-  writeTree(home, { "agents/worker.yaml": WORKER_BOT, "config.yaml": o.config ?? "configVersion: 2\n", ...o.tree });
+  writeTree(home, { "agents/worker.yaml": WORKER_BOT, "config.yaml": o.config ?? "configVersion: 1\n", ...o.tree });
   const { tree: _tree, config: _config, dir: _dir, persistent: _persistent, agentBehavior: _behavior, ...fakeOptions } = o;
   const fake = makeFakePorts({ fallback: { worker: "worker done" }, ...fakeOptions });
   const log: string[] = [];

@@ -1,3 +1,4 @@
+import { API_VERSION } from "@arise/sdk/plugin";
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { ModuleSet } from "@arise/core";
@@ -5,7 +6,7 @@ import { helloFiles } from "./hello-pack.js";
 import { publishPack } from "./publish.js";
 import { runGit, tempDir, writeTree, makeRepo } from "./test-support.js";
 
-const options = { set: new ModuleSet([]), inspect: { apiVersion: 2, which: (bin: string) => Bun.which(bin) } };
+const options = { set: new ModuleSet([]), inspect: { apiVersion: API_VERSION, which: (bin: string) => Bun.which(bin) } };
 
 describe("pack publish", () => {
   test("validates, tags v<version> at HEAD and tells the next steps without pushing", async () => {

@@ -24,7 +24,7 @@ test("inline waits reuse Trigger validation and do not accept old selectors", ()
 
 test("waiting state, binding, cursor and scoped triggers roll back together and recovery keeps the token", async () => {
   const home = tree({
-    "config.yaml": "configVersion: 2\n",
+    "config.yaml": "configVersion: 1\n",
     "pipelines/p.yaml":
       "steps:\n  - id: w\n    uses: wait\n    with:\n      triggers: [{ when: custom.ready, then: { uses: wait.resolve, with: { outcome: success } } }]\n",
   });

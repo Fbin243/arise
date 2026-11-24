@@ -54,7 +54,7 @@ test("disposing removes only the quest's own scratch directory and honours works
   const path = join(scratchRoot(base), quest);
   await base.ports.workdir.ensure(path);
   t.life.setWorkspace(quest, path);
-  await disposeWorkdir({ ...base, config: parseConfig("configVersion: 2\nworkspace:\n  keep: true\n") }, quest);
+  await disposeWorkdir({ ...base, config: parseConfig("configVersion: 1\nworkspace:\n  keep: true\n") }, quest);
   expect(existsSync(path)).toBe(true);
   await disposeWorkdir(base, quest);
   expect(t.fake.scratch.removed).toEqual([path]);

@@ -7,7 +7,7 @@ test("pipelines require steps with uses and reject unknown keys", () => {
   expect(PipelineDocSchema.safeParse({ steps: [{ id: "s", uses: "script", kind: "shell" }] }).success).toBe(false);
 });
 
-test("v2 steps reject the removed with.onlyOnLoop and onlyOnLoop keys", () => {
+test("steps reject the removed with.onlyOnLoop and onlyOnLoop keys", () => {
   const step = { id: "s", uses: "script", with: { run: "a.sh" } };
   expect(PipelineDocSchema.safeParse({ steps: [{ ...step, onlyOnLoop: true }] }).success).toBe(false);
   expect(PipelineDocSchema.safeParse({ steps: [{ ...step, when: "input.given == true" }] }).success).toBe(true);

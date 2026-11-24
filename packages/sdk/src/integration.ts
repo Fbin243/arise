@@ -5,7 +5,7 @@ import type { ClientRepo } from "./client.js";
 import type { Channel, Watcher } from "./extensions.js";
 import type { Ports } from "./port-types.js";
 
-export const API_VERSION = 2;
+export const API_VERSION = 1;
 
 export interface EmittedEvent {
   name: string;
