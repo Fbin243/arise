@@ -24,7 +24,7 @@ export function bootConfig(vars: Vars): BootConfig {
     home,
     port: Number(vars["ARISE_PORT"] ?? 7777),
     logLevel: vars["ARISE_LOG_LEVEL"] ?? "info",
-    tunnel: vars["ARISE_TUNNEL"] ?? "quick",
+    tunnel: vars["ARISE_TUNNEL"] ?? "none",
     worktreeRoot: vars["ARISE_WORKTREE_ROOT"] ?? join(home, "worktrees"),
     dashboardDir: vars["ARISE_DASHBOARD_DIR"],
     workspace: vars["ARISE_WORKSPACE"],
