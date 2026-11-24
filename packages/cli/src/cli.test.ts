@@ -132,20 +132,18 @@ describe("client", () => {
     await expect(c.switchWorktree("q1", "a", true)).rejects.toThrow("base branch");
   });
 
-  it("posts config validate, init and migrate-config", async () => {
+  it("posts config validate and init", async () => {
     let seen: { url: string; body: string } | undefined;
     const c = new AriseApi({
       baseUrl: "http://x",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
-        return new Response(JSON.stringify({ ok: true, files: 1, problems: [], deprecations: [] }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true, files: 1, problems: [] }), { status: 200 });
       }) as never,
     });
     expect(await c.validateConfig({ path: "/tmp/a.yaml" })).toMatchObject({ ok: true, files: 1 });
     expect(seen).toEqual({ url: "http://x/api/registry/validate", body: JSON.stringify({ path: "/tmp/a.yaml" }) });
     await c.initConfig({ scope: "user" });
     expect(seen?.url).toBe("http://x/api/registry/init");
-    await c.migrateConfig({ scope: "user", write: false });
-    expect(seen?.url).toBe("http://x/api/migrate-config");
   });
 });

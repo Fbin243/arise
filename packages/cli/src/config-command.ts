@@ -6,7 +6,6 @@ export function formatProblem(p: ConfigProblem): string {
 }
 
 function printReport(report: ValidateReport): void {
-  for (const note of report.deprecations) console.log(`warning: ${note}`);
   for (const problem of report.problems) console.log(formatProblem(problem));
   if (report.ok) console.log(`ok (${String(report.files)} files)`);
   else {

@@ -25,7 +25,6 @@ function merge(reports: ValidateReport[]): ValidateReport {
     ok: problems.length === 0,
     files: reports.reduce((n, r) => n + r.files, 0),
     problems,
-    deprecations: reports.flatMap((r) => r.deprecations),
   };
 }
 

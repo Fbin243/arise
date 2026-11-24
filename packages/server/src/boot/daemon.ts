@@ -158,7 +158,6 @@ function buildService(infra: Infrastructure): QuestService {
 function prepare(service: QuestService, infra: Infrastructure): void {
   const { cfg, log } = infra;
   service.config.loadRepos();
-  for (const note of service.config.configNotes) log.warn({ note }, "deprecated configuration");
   try {
     ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
   } catch (e) {
