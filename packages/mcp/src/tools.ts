@@ -59,6 +59,24 @@ export async function actOnQuest(client: AriseApi, action: QuestAction, prefix: 
 
 export type SayKind = "answer" | "feedback" | "steer";
 
+export async function decideQuest(client: AriseApi, prefix: string, choice: string, note?: string): Promise<string> {
+  const id = await resolveQuestId(client, prefix);
+  await client.decide(id, choice, note);
+  return `decision sent for ${id.slice(0, 8)}`;
+}
+
+export async function messageQuest(client: AriseApi, prefix: string, text: string): Promise<string> {
+  const id = await resolveQuestId(client, prefix);
+  await client.message(id, text);
+  return `message sent to ${id.slice(0, 8)}`;
+}
+
+export async function restartQuest(client: AriseApi, prefix: string, fromStart = false): Promise<string> {
+  const id = await resolveQuestId(client, prefix);
+  await client.restart(id, fromStart);
+  return `restart sent for ${id.slice(0, 8)}`;
+}
+
 export async function sayToQuest(client: AriseApi, kind: SayKind, prefix: string, text: string): Promise<string> {
   const id = await resolveQuestId(client, prefix);
   if (kind === "answer") await client.answer(id, text);

@@ -67,4 +67,17 @@ describe("POST /quests/:id/signal", () => {
     const events = ctx.engine.store.questEvents.list(ctx.id);
     expect(events.some((e) => e.kind === "terminated" && e.detail === "rejected by human")).toBe(true);
   });
+
+  it.each([["rejected by human"], [undefined]])("stops through the current route with reason %s", async (reason) => {
+    const ctx = await started();
+    const response = await ctx.app.request(`/api/quests/${ctx.id}/stop`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(reason === undefined ? {} : { reason }),
+    });
+    expect(response.status).toBe(200);
+    expect(ctx.engine.store.questEvents.list(ctx.id)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: "terminated", detail: reason ?? "stopped by human" })]),
+    );
+  });
 });

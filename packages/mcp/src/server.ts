@@ -6,12 +6,15 @@ import { registerRegistryTools } from "./registry-tools.js";
 import { registerWatchTools } from "./watch-tools.js";
 import {
   actOnQuest,
+  decideQuest,
   listModels,
   listQuests,
   listRepos,
   listWorktrees,
+  messageQuest,
   questLogs,
   resume,
+  restartQuest,
   sayToQuest,
   showQuest,
   startQuest,
@@ -62,6 +65,25 @@ function registerReads(server: McpServer, client: AriseApi): void {
 }
 
 function registerQuestWrites(server: McpServer, client: AriseApi): void {
+  server.registerTool(
+    "arise_decide",
+    {
+      description: "Submit a choice to a waiting quest. Ask the user to confirm approval choices before calling.",
+      inputSchema: { ...idShape, choice: z.string().min(1), note: z.string().optional() },
+    },
+    ({ id, choice, note }) => respond(() => decideQuest(client, id, choice, note)),
+  );
+  server.registerTool("arise_message", { description: "Send guidance to a quest", inputSchema: textShape }, ({ id, text }) =>
+    respond(() => messageQuest(client, id, text)),
+  );
+  server.registerTool(
+    "arise_restart",
+    {
+      description: "Restart a quest from its failed step or the beginning",
+      inputSchema: { ...idShape, fromStart: z.boolean().optional() },
+    },
+    ({ id, fromStart }) => respond(() => restartQuest(client, id, fromStart)),
+  );
   server.registerTool(
     "arise_start_quest",
     {

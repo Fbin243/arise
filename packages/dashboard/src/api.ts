@@ -113,9 +113,9 @@ export const api = {
     unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "answer", note: text } })),
   feedback: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),
   approve: (id: string) => unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "approve" } })),
-  reject: (id: string) => unwrap(http().api.quests[":id"].reject.$post({ param: { id } })),
+  reject: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: { reason: "rejected by human" } })),
   stop: (id: string) => unwrap(http().api.quests[":id"].stop.$post({ param: { id }, json: {} })),
-  retry: (id: string) => unwrap(http().api.quests[":id"].retry.$post({ param: { id }, json: {} })),
+  retry: (id: string) => unwrap(http().api.quests[":id"].restart.$post({ param: { id }, json: {} })),
   act: (id: string, action: "approve" | "reject" | "stop" | "retry") => {
     switch (action) {
       case "approve":
@@ -128,8 +128,8 @@ export const api = {
         return api.retry(id);
     }
   },
-  resumeQuest: (id: string, text: string) => unwrap(http().api.quests[":id"].resume.$post({ param: { id }, json: { text } })),
-  restartQuest: (id: string) => unwrap(http().api.quests[":id"].retry.$post({ param: { id }, json: { fromStart: true } })),
+  resumeQuest: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),
+  restartQuest: (id: string) => unwrap(http().api.quests[":id"].restart.$post({ param: { id }, json: { fromStart: true } })),
   pause: (id: string) => unwrap(http().api.quests[":id"].pause.$post({ param: { id }, json: {} })),
   unpause: (id: string) => unwrap(http().api.quests[":id"].unpause.$post({ param: { id } })),
   interrupt: (id: string) => unwrap(http().api.quests[":id"].interrupt.$post({ param: { id }, json: {} })),

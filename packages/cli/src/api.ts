@@ -237,7 +237,7 @@ export class AriseApi {
     return this.decide(id, "answer", text);
   }
   feedback(id: string, text: string) {
-    return unwrap(this.api.quests[":id"].signal.$post({ param: { id }, json: { kind: "message", text } }));
+    return this.message(id, text);
   }
   steer(id: string, text: string) {
     return this.message(id, text);
@@ -249,13 +249,16 @@ export class AriseApi {
     return unwrap(this.api.quests[":id"].message.$post({ param: { id }, json: { text } }));
   }
   reject(id: string) {
-    return unwrap(this.api.quests[":id"].reject.$post({ param: { id } }));
+    return this.stopQuest(id, "rejected by human");
   }
-  stopQuest(id: string) {
-    return unwrap(this.api.quests[":id"].stop.$post({ param: { id }, json: {} }));
+  stopQuest(id: string, reason?: string) {
+    return unwrap(this.api.quests[":id"].stop.$post({ param: { id }, json: reason === undefined ? {} : { reason } }));
   }
   retry(id: string, fromStart = false) {
-    return unwrap(this.api.quests[":id"].retry.$post({ param: { id }, json: fromStart ? { fromStart: true } : {} }));
+    return this.restart(id, fromStart);
+  }
+  restart(id: string, fromStart = false) {
+    return unwrap(this.api.quests[":id"].restart.$post({ param: { id }, json: fromStart ? { fromStart: true } : {} }));
   }
   retryStep(id: string, step: string) {
     return unwrap(this.api.quests[":id"].steps[":step"].retry.$post({ param: { id, step } }));

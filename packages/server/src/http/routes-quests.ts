@@ -22,7 +22,7 @@ const createBody = z.object({
 const decideBody = z.object({ choice: requiredText("choice"), note: z.string().optional() });
 const messageBody = z.object({ text: requiredText("text") });
 const retryBody = z.object({ fromStart: z.boolean().optional() });
-const emptyBody = z.object({}).passthrough();
+const stopBody = z.object({ reason: z.string().optional() });
 
 function blank(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
@@ -93,8 +93,8 @@ export function questRoutes(d: QuestRouteDeps) {
       quests.resume(c.req.param("id"), c.req.valid("json").text);
       return c.json({ ok: true });
     })
-    .post("/quests/:id/stop", valid("json", emptyBody), async (c) => {
-      await quests.stop(c.req.param("id"));
+    .post("/quests/:id/stop", valid("json", stopBody), async (c) => {
+      await quests.stop(c.req.param("id"), c.req.valid("json").reason);
       return c.json({ ok: true });
     })
     .post("/quests/:id/retry", valid("json", retryBody), (c) => {

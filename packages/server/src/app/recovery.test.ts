@@ -36,17 +36,26 @@ async function failedQuest(opts: Parameters<typeof baseSetup>[0] = { shellResult
 }
 
 describe("recovery API", () => {
-  it("retry resumes from the failed step and fromStart restarts", async () => {
+  it("restart resumes from the failed step and fromStart restarts", async () => {
     const s = await failedQuest();
     expect(s.engine.queries.steps(s.id).map((x) => x.status)).toEqual(["success", "fail", "pending"]);
-    expect((await s.api("POST", `/quests/${s.id}/retry`, {})).status).toBe(200);
+    expect((await s.api("POST", `/quests/${s.id}/restart`, {})).status).toBe(200);
     await s.rt.dispatcher.idle();
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(1);
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);
     s.engine.store.quests.patch(s.id, { completed: 0 });
-    await s.api("POST", `/quests/${s.id}/retry`, { fromStart: true });
+    await s.api("POST", `/quests/${s.id}/restart`, { fromStart: true });
     await s.rt.dispatcher.idle();
     expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(2);
+  });
+
+  it("validates restart options and accepts an omitted body", async () => {
+    const s = await failedQuest();
+    expect((await s.api("POST", `/quests/${s.id}/restart`, { fromStart: "yes" })).status).toBe(400);
+    const response = await s.app.request(`/api/quests/${s.id}/restart`, { method: "POST" });
+    expect(response.status).toBe(200);
+    await s.rt.dispatcher.idle();
+    expect(s.fake.notes.filter((n) => n.text === "one")).toHaveLength(1);
   });
 
   it("skips, retries and goes to steps and records timeline events", async () => {

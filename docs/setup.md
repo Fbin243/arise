@@ -131,6 +131,14 @@ The built-in code integration adds the `code.plan` step. Its `integrations.code.
 
 Override per quest with `arise quest --grill "..."` or `--direct "..."` (this seeds the quest fact `plan.mode`). Answer with `arise answer <id> "..."` (`"yes all"` accepts every recommendation, shorthand such as `"1B; 2A; 3: my own text"` works too), review with `arise show <id>`, then `arise approve <id>` or `arise feedback <id> "..."`.
 
+Quest control commands:
+
+- `arise decide <id> <choice> [--note "..."]` submits a decision through `/api/quests/:id/decide`; for example `arise decide <id> answer --note "yes all"` or `arise decide <id> approve`.
+- `arise message <id> <text>` sends guidance through `/api/quests/:id/message`, including resuming a blocked quest with guidance.
+- `arise restart <id> [--from-start]` calls `/api/quests/:id/restart`: continue from the failed step, or rerun the entire pipeline with `--from-start`.
+
+The convenience commands `approve`, `answer`, `feedback`, `steer`, `reject` and `retry` remain supported. They call the current routes: decisions for approve/answer, messages for feedback/steer, stop with reason `rejected by human` for reject, and restart for retry. `arise resume` still clears the global STOP; it is not quest guidance. The legacy quest HTTP aliases are deprecated and will be removed in a later change; `/stop` remains supported.
+
 ## Secrets
 
 `GITHUB_TOKEN` falls back to `gh auth token`. Models run through the provider login stored in OpenCode (`opencode auth login`, or `arise login`). `ARISE_WEBHOOK_SECRET` is generated on first start if missing and stored in `~/.arise/state/webhook-secret` (mode 600); the daemon never writes `~/.arise/.env` and never changes its own process environment. Environment variables are read once at start by `boot/env.ts`; `~/.arise/.env` values fill what the environment does not set.
@@ -158,6 +166,8 @@ Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TE
 ## MCP server
 
 `packages/mcp` is a stdio MCP server and a thin client of the daemon API, so another agent can start quests, answer questions, approve and stop.
+
+MCP exposes `arise_decide` (`id`, `choice`, optional `note`), `arise_message` (`id`, `text`) and `arise_restart` (`id`, optional `fromStart`). Existing convenience tools remain supported and use the same current routes as the CLI.
 
 ```yaml
 mcp_servers:

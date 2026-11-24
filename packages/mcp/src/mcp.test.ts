@@ -58,6 +58,9 @@ describe("arise mcp", () => {
         "arise_start_quest",
         "arise_answer",
         "arise_approve",
+        "arise_decide",
+        "arise_message",
+        "arise_restart",
         "arise_stop_all",
         "arise_models",
       ]),
@@ -69,6 +72,29 @@ describe("arise mcp", () => {
     const text = textOf(await client.callTool({ name: "arise_show", arguments: { id: "1234" } }));
     expect(text).toContain("the plan");
     expect(text).toContain("plan_ready: ok");
+  });
+
+  it.each([
+    ["arise_decide", { choice: "approve" }, "decide", { choice: "approve" }],
+    ["arise_decide", { choice: "answer", note: "yes" }, "decide", { choice: "answer", note: "yes" }],
+    ["arise_message", { text: "guidance" }, "message", { text: "guidance" }],
+    ["arise_restart", {}, "restart", {}],
+    ["arise_restart", { fromStart: true }, "restart", { fromStart: true }],
+    ["arise_approve", {}, "decide", { choice: "approve" }],
+    ["arise_answer", { text: "yes" }, "decide", { choice: "answer", note: "yes" }],
+    ["arise_feedback", { text: "revise" }, "message", { text: "revise" }],
+    ["arise_steer", { text: "guidance" }, "message", { text: "guidance" }],
+    ["arise_reject", {}, "stop", { reason: "rejected by human" }],
+    ["arise_stop", {}, "stop", {}],
+    ["arise_retry", {}, "restart", {}],
+  ] as const)("%s uses current quest routes", async (name, args, route, body) => {
+    const calls: Call[] = [];
+    const client = await connect(calls);
+    const result = await client.callTool({ name, arguments: { id: "1234", ...args } });
+    expect(result.isError).not.toBe(true);
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: `http://x/api/quests/${quest.id}/${route}` });
+    expect(JSON.parse(calls.at(-1)?.body ?? "null")).toEqual(body);
+    await client.close();
   });
 
   it("starts quests with the plan mode", async () => {
