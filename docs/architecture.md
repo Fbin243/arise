@@ -1,6 +1,4 @@
-# Arise — plan v4 (generic core, built-ins, script protocol)
-
-Status: implemented on `feat/generic-platform`. Supersedes plan v3 (generic core with user-loadable TypeScript extensions) and plan v2 (registries plus a GitHub-shaped core), both in git history.
+# Arise architecture
 
 Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and notifiers. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest bots, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
 
@@ -17,8 +15,8 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 
 - No hosted service; everything runs on loopback.
 - No sandboxing of scripts: they run with the daemon's privileges, as trusted code.
-- No user-loadable TypeScript: `~/.arise/extensions/` and `<project>/.arise/extensions/` are not discovered any more.
-- Sub-pipelines (`kind: pipeline`) are still rejected with a clear message.
+- No user-loadable TypeScript: `~/.arise/extensions/` and `<project>/.arise/extensions/` are not discovered.
+- Child pipelines use the `pipeline.call` action, not `kind: pipeline`.
 
 ## Vocabulary
 
@@ -28,7 +26,7 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 | Pipeline         | named DAG of steps                                                                                                                     |
 | Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`)        |
 | Bot              | an agent definition: role, model, prompt, access, defaults                                                                             |
-| Skill, Tool, MCP | as before: SKILL.md folder, callable command, configured MCP server                                                                    |
+| Skill, Tool, MCP | SKILL.md folder, callable command, configured MCP server                                                                               |
 | Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world                      |
 | Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                             |
 | Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                         |
@@ -39,7 +37,7 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 | Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                                |
 | Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                     |
 
-The v2 per-step `watchers:` key is still rejected; the message points at quest-bound watches (`arise watch add --quest`) and `wait.until` / `wait.watch`. Watchers are standalone script or builtin monitors, not a pipeline step key.
+Watchers are standalone script or builtin monitors, not a pipeline step key. Quest-bound watches use `arise watch add --quest`; wait steps declare event triggers and an optional watch.
 
 ## Architecture
 
@@ -54,7 +52,7 @@ packages/dashboard    console UI
 packages/cli          thin HTTP client
 packages/mcp          MCP server
 defaults/             generic tools, skills, MCP definitions
-examples/arise        sample YAML, examples/scripts sample scripts
+examples/arise        reference YAML and scripts under examples/arise/scripts
 ```
 
 Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `builtins` import only `sdk` and `@arise/client`; `server` imports `core`, `adapters`, `builtins`, `sdk`; `@arise/client` imports only the `AppType` type of the server (`@arise/server/api`); `cli`, `mcp`, `dashboard` and the Telegram builtin talk to the daemon over HTTP only, through `@arise/client`. Core keeps no domain words, no vcs/verify/plan code, no config sections for them, and never spawns processes: it talks to scripts through `ScriptPort`. Core and the SDK do not mention git at all (`scripts/rules.ts` and the ratchet metrics `git-symbols-core` and `git-symbols-sdk` fail on `git`, `commit`, `rebase`, `worktree`, `branch` or `push`); everything git lives in `packages/builtins/src/git/`.
@@ -124,8 +122,6 @@ A watcher or cron script may also return `start: [{ pipeline, repo, prompt, fact
 
 `notifiers/<id>.yaml` (`run`, `args`, `env`, `timeoutSec`, `events` kind filter, `enabled`) are scripts fed `{ kind: "notify", event: { kind, text, title, actions, questId, quest } }` on every notification, fanned out next to the log and Telegram notifiers (`createScriptNotifier`). Project notifiers only see their project's quests. Results are kept in memory for the dashboard.
 
-### Built-in integrations
-
 ### Quests without a repository
 
 A quest may have no repo. The working directory follows a fixed rule (`core/workdir.ts`, a pure function; the I/O is done by the server): with a repo, a git worktree on `arise/<id>`; without a repo but with an `agent` step, a plain directory `~/.arise/workspaces/<quest-id>/` that is removed when the quest ends or is stopped unless `workspace.keep: true`; with neither, no directory. A start request without a repo gets one only when its pipeline uses an action that `requires: [repo]` (`code.*`, `github.*`, `repo.*`); otherwise it runs without one. Core talks to git only through an internal `RepoPort` wired by the server to `packages/builtins/src/git/` (not an extension point and not visible to packs): `open`, `save`, `update`, `publish`, `diff`, `ahead`, `headSha`, `release`, `workdirs`, `dirty`, plus agent links. The `repo` capability is a null object for a quest without a repo: `save` and `diff` are no-ops (`diff` is empty), everything else fails with `this quest has no repository`. The actions `repo.commit`, `repo.push` and `repo.rebase` (`requires: [repo]`) fail clearly on a quest without a repo. The agent link `repo.autoCommit` commits after every run of an agent whose `permissions.workspace` is `write` on a quest with a repo (the `checkpoint` message of the step, of a loop rule or of a `react` rule; default `quest: <step>`); the link `repo.readGuard` rolls back and fails a read-only agent that edited files. `{{repo.diff}}` replaces `{{diff}}`.
@@ -136,13 +132,17 @@ A quest has key/value labels (table `quest_labels`; `labels` in the start reques
 
 ### Events
 
-The timeline kinds are `quest.blocked` (was `penalty_zone`), `quest.restarted` (was `re_arise`) and `quest.completed` (was `cleared`); the migration rewrites stored events. Game-themed wording ("Penalty zone", "Quest cleared") stays only in the dashboard, the CLI and Telegram. The notification kind for a finished quest is `quest.completed`; notifier `events:` filters accept the old `cleared` as an alias.
+The timeline kinds include `quest.blocked`, `quest.restarted` and `quest.completed`. Game-themed wording ("Penalty zone", "Quest cleared") stays only in the dashboard, the CLI and Telegram. The notification kind for a finished quest is `quest.completed`; notifier `events:` filters accept `cleared` as a compatibility alias.
+
+### Built-in integration registration
 
 Registered statically from `packages/builtins` (`builtinModules()`). There is no Integration extension point and no discovery of `~/.arise/extensions`. Each builtin module exports `defineAction` / `defineWebhookParser` (and later watcher, channel, runtime, guardrail) contributions plus an asset directory. Module config lives under `modules.<id>` in `config.yaml` (the older `integrations.<id>` and `extensions.<id>` are still read with a deprecation warning; `arise migrate-config` rewrites them) so a module can be disabled without being an extension. The default pipeline is `config.yaml` `pipeline:`, not a field on a builtin. An invalid module is disabled with a problem list; pipelines using it are rejected with a message naming it and its state. `ModuleHost` (server) is an internal loader: a builtin may carry a `service` (background work such as the Telegram bot or GitHub webhook registration) that it starts for active modules; the service is not part of the SDK module contract and is not a user extension API. The git module (`repo`) is an internal builtin group that wires the `repo` capability and the `repo.*` actions.
 
 ### Store
 
-Migrations stay append-only. The generic migration adds `quest_facts`, `events`, `cron_state`, `cron_runs` and `webhook_deliveries`, renames `quests.merged` to `completed`, and backfills existing plan, PR and verify data into facts (`plan.*`, `pr.*`, `verify.ok`, status hints). The tables `prs`, `verify_runs` and `messages` stay in the schema, unused; the dead `plan_*`, `question_rounds` and `revision_rounds` columns of `quests` are dropped by the migration that makes `quests.repo_id` nullable.
+Migrations are append-only. The store includes quests, step state and transitions, `quest_facts`, `events`, `cron_state`, `cron_runs`, `watch_instances`, `webhook_deliveries` and pack metadata. Domain outputs live in facts (`plan.*`, `pr.*`, `verify.ok`, status hints), and `quests.repo_id` is nullable. The tables `prs`, `verify_runs` and `messages` remain in the schema but are unused.
+
+Packs distribute configuration and scripts with deterministic locks, trust review, namespace/layer resolution and per-pack settings. Bundled code, GitHub and intake assets are builtin packs; Telegram is a Channel/client. See [Packs](packs.md).
 
 ## The built-in integrations
 
@@ -164,48 +164,3 @@ Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers (Work); Bots, Skills, MCP, To
 ## Recovery
 
 A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin` and `idleMin` guards (aborting the agent session or killing the script, `on.timeout` loop rule), the quest `maxMinutes` enforced while a step runs, a generic error classifier with backoff retries and quota pauses (`fallbackModels`, scripts answer `retry` or exit 75), resume from the stored step checkpoint after a daemon restart, retry/skip/goto/edit-facts/interrupt controls, `maxWaitMin` and `remindMin`, watcher health events, a five-minute watchdog and `arise doctor`. It lives in `packages/core/src/recovery` plus the executor (`quest-executor.ts`, the class `QuestExecutor` that runs a quest), `fsm/`, `engine/settle.ts` and `dispatcher.ts`; the server adds `watchdog.ts`, `doctor.ts` and the control routes.
-
-## Behaviour changes versus v4
-
-- P11: configuration/script bundles install as packs, with deterministic locks, trust review, namespace/layer resolution and per-pack settings. Bundled code/github/intake assets are builtin packs; Telegram remains a Channel/client. See [Packs](packs.md). The only core change is an optional generic guardrail file resolver; without it, the previous filesystem lookup is unchanged.
-
-- Phase C: wait v2 uses `with.triggers` plus attempt-scoped `wait.resolve`; `until`, `failOn` and `react` are rejected on wait v2. Reactions are explicit steps and loop rules; legacy selectors migrate automatically and unsupported reactions produce actionable diagnostics. Wait matching now uses the same durable Trigger/jobs/outbox path as other event-driven actions.
-
-- Step control flow runs on an explicit state machine (`fsm/`, table `step_transitions`). An unhandled error from a step (a crashed agent, a missing agent) now ends the step as `fail` with the message as its detail and blocks the quest with `error: <message>`; before, the step stayed `running`. A retry or Re-arise therefore resumes it with "the previous attempt stopped: <message>" instead of "the daemon restarted".
-- Signals are `decide`, `message`, `resume` and `stop`. The v1 routes and CLI commands keep working through a compatibility layer. A text sent as feedback while a plan or the intake orchestrator is waiting for answers is read as the answer (the step decides what a `message` means). Quest-level `reject` is still `stop`. At an `approval` action, `decide reject` fails the step; the gate parks in `needs_human` (display status `wait`) until a `decide`.
-- Pipeline YAML uses `uses:` + `with:` (v1 `kind:` and flat fields still load with a deprecation). Bots live in `agents/` (`bots/` still loads). Cron and webhooks use `then: { uses, with }` (v1 `action` / `actions` still load). `arise migrate-config` rewrites files.
-- `revise` replaces `changes` for the outcome and for `on.changes` (the old spelling is still read in YAML and script output). The step status, `loops` and `on` keys in the HTTP API still say `changes`.
-- Skipped steps are recorded as the state `skipped`; the `skipped:` text in the step detail is display only.
-- Phase 4: quests may have no repository, git moved out of core and the SDK (`packages/builtins/src/git/`), `quests.branch/worktree/pushed` became `ref/workdir/published`, labels replace tenants (`limits.byLabel`), timeline events are `quest.blocked|restarted|completed`, `Ports.notifier`, the SDK `WorkspacePort`, `Module.setup`, `IntegrationSet` and `IntegrationHost` are gone (`ModuleSet`, `ModuleHost`, `Builtin.service`), config `integrations`/`extensions` became `modules` and `workspace.baseBranch` became `workspace.base` (old spellings still read with a deprecation note, `arise migrate-config` rewrites them), `commit:` and `push:` in loop and `react` rules became `checkpoint:` and `publish:`, `{{diff}}` became `{{repo.diff}}`.
-- The last migration adds `step_state.state` (filled from `quest_steps.status` and the pause), the table `step_transitions` and renames the `changes` loop counters to `revise`.
-
-## Behaviour changes versus v3
-
-- Retry (`arise retry`, Re-arise) continues from the step that failed instead of restarting the pipeline (`--from-start` restarts); a daemon restart resumes an interrupted step instead of blocking the quest.
-- User extensions are gone. `~/.arise/extensions/<id>/index.ts` and `<project>/.arise/extensions/` are not loaded; `examples/extensions/` is deleted; `arise extension` became `arise integration` (list, enable, disable); `GET /api/extensions` became `GET /api/integrations`; the Extensions tab became Integrations. The built-ins moved from `extensions/` to `packages/builtins`, and the config section `extensions.<id>` is now `integrations.<id>` (the old name is still read).
-- Cron `action: probe` is removed (probes are internal to the built-ins). Use `kind: script`.
-- Webhook deliveries answer `202 accepted` and finish in the background instead of answering `200 events n, actions n`; `POST /api/webhooks/:id/test` stays synchronous.
-- New: the `script` step kind, `kind: script` cron and agent `model` pin, schedule forms, `deliver`, notifiers, webhook `signature`, `events`, `transform`, `prompt`, `deliver`, `deliverOnly`, `coalesce` and `rateLimitPerMin`, and the webhook `agent` action.
-
-## Behaviour changes versus v2
-
-- `defaults/` no longer holds bots, the `code-quest` pipeline or watchers; they ship in the built-in code integration. Config sections `verify`, `merge`, `plan`, `postMerge` moved under `integrations.code` and `integrations.github`; `merge.baseBranch` is `workspace.baseBranch`; `verify.summarizer` is `summarizer`; `research` was dropped.
-- v2 per-step watchers became `wait.until/failOn/react/poll`; nudges (fixer messages) became `react` rules; `quest.steer` events replace nudging the resume bot.
-- Schedule and webhook triggers became cron jobs and webhooks. Starting a quest from a labelled GitHub issue is now an explicit webhook action (`examples/arise/webhooks/github.yaml`).
-- Telegram is a built-in integration (`integrations.telegram`); `arise plugin` became `arise integration`.
-- Waiting steps are woken by events and by their poll, not by a 15 s global reconcile loop.
-- The default notification locale is `en` (was `vi`); set `notify.locale` or `ARISE_LOCALE` for another language. The daemon no longer writes `process.env` or `~/.arise/.env`.
-- `POST /webhooks/github` was removed (Phase 8): every webhook goes through `POST /hooks/:id`.
-
-## Deferred
-
-- A private company integration (explicitly out of scope).
-- Sub-pipelines, `when`, `gate`, `budget`.
-- Sandboxing, per-script permissions or resource limits beyond the timeout and the output cap.
-- Per-event kind filters for script steps that re-run on every bus event while waiting (they re-run on each poll tick and on any event; keep scripts idempotent).
-
-## Acceptance
-
-- `bun run check` is green; `code-quest` end-to-end tests with fakes cover plan to merge, loops, CI failure, review changes, steering, resume and webhook-driven completion; script tests cover the runner, step outcomes including `wait` polling, cron state, events and schedules, webhook signatures, transforms, coalescing, `deliverOnly`, agent actions and notifier fan-out.
-- Disabling or breaking a built-in integration leaves the daemon running and lists the problems; its pipelines are rejected clearly.
-- `git status` in the arise repo stays clean when bots, pipelines, cron jobs, webhooks, notifiers and scripts are added through the dashboard.
