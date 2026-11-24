@@ -107,7 +107,7 @@ export function createApp(d: HttpDeps): Hono {
   app.post("/hooks/:id", async (c) => {
     const raw = await c.req.text();
     const headers = Object.fromEntries([...c.req.raw.headers.entries()].map(([k, v]) => [k.toLowerCase(), v]));
-    const r = await handleHook(d.engine, c.req.param("id"), { headers: headers, raw: raw });
+    const r = await handleHook(d.engine, c.req.param("id"), { headers: headers, raw: raw, query: c.req.query() });
     return c.text(r.body, r.status as ContentfulStatusCode);
   });
   app.route("/", createRpc(d));

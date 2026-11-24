@@ -302,16 +302,16 @@ describe("webhooks api and router", () => {
     "    with:",
     "      event: custom.built",
     "      payload:",
-    '        build: "{{ payload.build.number }}"',
-    '        branch: "{{ payload.ref }}"',
-    "      key: build-{{payload.build.number}}",
+    '        build: "{{ event.body.build.number }}"',
+    '        branch: "{{ event.body.ref }}"',
+    "      key: build-{{event.body.build.number}}",
     "  - uses: cron.run",
     "    with:",
     "      cron: tidy",
     "    match:",
-    "      payload.build.ok: true",
+    "      body.build.ok: true",
     "match:",
-    "  payload.kind: build",
+    "  body.kind: build",
   ].join("\n");
 
   async function withHook() {
@@ -327,7 +327,7 @@ describe("webhooks api and router", () => {
       const raw = JSON.stringify(payload);
       const headers: Record<string, string> = { "content-type": "application/json", "x-id": id };
       if (signed) headers["x-sig"] = hmacHeader("s3cret", raw, "sha256=");
-      return ctx.app.request("/hooks/ci", { method: "POST", headers, body: raw });
+      return ctx.app.request("/hooks/ci?team=support", { method: "POST", headers, body: raw });
     };
     return { ...ctx, send };
   }
@@ -349,6 +349,11 @@ describe("webhooks api and router", () => {
     expect(first.status).toBe(202);
     expect(await first.text()).toBe("accepted");
     await ctx.engine.automation.hooks.idle();
+    expect(ctx.engine.store.events.bus(["hook.ci.ready"], 0)[0]?.payload).toMatchObject({
+      body: { kind: "build", ref: "main", build: { number: 7, ok: false } },
+      query: { team: "support" },
+      repo: "",
+    });
     expect(ctx.engine.store.events.bus(["custom.built"], 0).map((e) => e.payload)).toEqual([{ build: 7, branch: "main" }]);
     expect(await (await ctx.send({ kind: "build", ref: "main", build: { number: 7, ok: false } }, "b")).text()).toBe("duplicate");
     const ok = await ctx.send({ kind: "build", ref: "main", build: { number: 8, ok: true } }, "c");

@@ -18,7 +18,7 @@ test("queues a then: job for matching events and dedupes", () => {
         id: "vip",
         when: ["custom.a"],
         match: { priority: "high" },
-        dedupeKey: "{{ id }}",
+        dedupeKey: "{{ event.id }}",
         then: { uses: "pipeline.start", with: { pipeline: "p" } },
       }),
     ),
@@ -48,7 +48,7 @@ test("debounce coalesces onto the latest event and resets runAt", () => {
       triggerDef({
         id: "burst",
         when: "custom.a",
-        dedupeKey: "{{ pr }}",
+        dedupeKey: "{{ event.pr }}",
         debounce: "5s",
         then: { uses: "event.emit", with: { event: "custom.out" } },
       }),
@@ -72,7 +72,9 @@ test("a burst groups under one job with a count, resets the window and stops at 
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
     {
-      ...triggerFromDef(triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ pr }}", debounce: "5s", then: { uses: "event.emit" } })),
+      ...triggerFromDef(
+        triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ event.pr }}", debounce: "5s", then: { uses: "event.emit" } }),
+      ),
       maxWaitMs: 12_000,
     },
   ]);
@@ -95,7 +97,7 @@ test("a debounced key opens a new group after the first one ran and while one is
   const worker = new JobWorker(store, {}, { now: () => 0 });
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
-    triggerFromDef(triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ pr }}", debounce: "1s", then: { uses: "event.emit" } })),
+    triggerFromDef(triggerDef({ id: "g", when: "custom.a", dedupeKey: "{{ event.pr }}", debounce: "1s", then: { uses: "event.emit" } })),
   ]);
   const bus = new EventBus(store);
   const first = bus.emit("custom.a", { pr: "1" }, { source: "t" }) ?? NONE;
@@ -123,7 +125,7 @@ test("without debounce a repeated dedupe key runs once, even after it finished, 
   const worker = new JobWorker(store, {}, { now: () => 0 });
   const engine = new TriggerEngine(store, worker);
   store.triggers.replaceAll([
-    triggerFromDef(triggerDef({ id: "once", when: "custom.a", dedupeKey: "{{ id }}", then: { uses: "event.emit" } })),
+    triggerFromDef(triggerDef({ id: "once", when: "custom.a", dedupeKey: "{{ event.id }}", then: { uses: "event.emit" } })),
   ]);
   const bus = new EventBus(store);
   const e1 = bus.emit("custom.a", { id: "x" }, { source: "t" }) ?? NONE;
@@ -146,7 +148,12 @@ test("dedupe and rate limit suppressions are counted per trigger", () => {
   const engine = new TriggerEngine(store, worker, cap.telemetry);
   store.triggers.replaceAll([
     triggerFromDef(
-      triggerDef({ id: "once", when: ["custom.d"], dedupeKey: "{{ id }}", then: { uses: "event.emit", with: { event: "custom.out" } } }),
+      triggerDef({
+        id: "once",
+        when: ["custom.d"],
+        dedupeKey: "{{ event.id }}",
+        then: { uses: "event.emit", with: { event: "custom.out" } },
+      }),
     ),
     triggerFromDef(
       triggerDef({ id: "slow", when: ["custom.r"], rateLimit: "1/m", then: { uses: "event.emit", with: { event: "custom.out" } } }),

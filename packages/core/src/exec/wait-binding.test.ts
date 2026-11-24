@@ -64,7 +64,7 @@ test("waiting state, binding, cursor and scoped triggers roll back together and 
   expect(store.waits.forStep(id, "w")).toEqual(binding);
   expect(store.triggers.list()).toHaveLength(1);
   const trigger = store.triggers.list()[0];
-  const event = store.events.add({ name: "custom.ready", payload: { ready: true }, source: "test" });
+  const event = store.events.add({ name: "custom.ready", payload: { ready: true }, source: "test", key: "ready-key" });
   const token = binding?.token ?? "";
   const triggerId = trigger?.id ?? "";
   const eventId = event?.id ?? "";
@@ -78,5 +78,11 @@ test("waiting state, binding, cursor and scoped triggers roll back together and 
   expect(await finishWaitResolution(pipeline.engineDeps, pipeline.definition(id), token)).toBe(true);
   expect(await finishWaitResolution(pipeline.engineDeps, pipeline.definition(id), token)).toBe(false);
   expect(store.outputs.field(id, "w", "payload")).toEqual({ ready: true });
+  expect(store.stepState.mark(id, "@quest", "last_event")).toEqual({
+    name: "custom.ready",
+    source: "test",
+    key: "ready-key",
+    payload: { ready: true },
+  });
   store.close();
 });

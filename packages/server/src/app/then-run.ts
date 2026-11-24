@@ -1,4 +1,4 @@
-import { type ActionRegistry, type ExecResult, type JobSpec, invokeThen, recordOf, renderString, renderTyped } from "@arise/core";
+import { type ActionRegistry, type ExecResult, type JobSpec, invokeThen, recordOf, renderString, renderDeep } from "@arise/core";
 import type { ActionResult, Capability, QuestView, StepContext } from "@arise/sdk/plugin";
 import type { ShellCommand } from "@arise/sdk/ports";
 import { agentCap, channelsCap, eventsCap, humanCap, kernelCap, pipelinesCap, repoCap, runThenScript } from "./then-caps.js";
@@ -39,7 +39,7 @@ function contextOf(run: ThenRun, bag: ThenBag): StepContext {
   const requires = new Set(entry.def.requires.map((cap) => cap.id));
   const facts: Record<string, unknown> = {};
   const render = run.render ?? ((template: string) => renderString(template, run.vars));
-  const options = recordOf(run.view === undefined ? renderValue(run.options, render) : renderTyped(run.options, run.view));
+  const options = recordOf(run.view === undefined ? renderValue(run.options, render) : renderDeep(run.options, run.view));
   const factories: Record<string, () => unknown> = {
     agents: () => agentCap(run, options),
     events: () => eventsCap(run, bag),

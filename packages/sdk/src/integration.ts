@@ -44,13 +44,13 @@ export interface WebhookParse {
 
 export interface WebhookParser {
   verify?(req: WebhookRequest): Promise<boolean>;
-  parse(req: WebhookRequest & { payload: unknown }, ctx: WebhookParseContext): Promise<WebhookParse>;
+  parse(req: WebhookRequest & { body: unknown }, ctx: WebhookParseContext): Promise<WebhookParse>;
 }
 
 export interface WebhookParserSpec<S extends z.ZodTypeAny> {
   config?: S;
   verify?(req: WebhookRequest): Promise<boolean>;
-  parse(req: WebhookRequest & { payload: unknown }, ctx: WebhookParseContext<z.infer<S>>): Promise<WebhookParse>;
+  parse(req: WebhookRequest & { body: unknown }, ctx: WebhookParseContext<z.infer<S>>): Promise<WebhookParse>;
 }
 
 export function defineWebhookParser<S extends z.ZodTypeAny = z.ZodUnknown>(spec: WebhookParserSpec<S>): WebhookParser {

@@ -124,7 +124,7 @@ then:
 ```yaml
 verify: { hmac-sha256: { secret: STRIPE_WEBHOOK_SECRET, header: Stripe-Signature } }
 parser: scripts/stripe.py
-coalesce: { key: "{{ event.customer }}", window: 60s }
+coalesce: { key: "{{ event.body.data.object.customer }}", window: 60s }
 rateLimit: 120/min
 then:
   - when: stripe.payment.failed
@@ -132,7 +132,7 @@ then:
     with: { pipeline: dunning, facts: { customer: "{{ event.customer }}" } }
 ```
 
-A parser script reads stdin `{ headers, body }` and returns `{ deliveryId, events: [{ name, key, payload }] }`. A pack may ship a named parser: `parser: github`.
+A parser script reads stdin `{ webhook: { id }, headers, raw, body }` (plus `protocol` and `kind`) and returns `{ body?, events?: [{ name, key, payload }], notify?, repo?, ignore? }`. A pack may ship a named SDK parser, for example `parser: github.hooks`.
 
 **Watcher** (`watchers/acme.http-status.yaml`):
 
@@ -237,7 +237,7 @@ Pipelines express branching, fan-out, sub-pipelines and cancellation as configur
   uses: approval
 ```
 
-`when` is one boolean expression. It may read `facts`, `labels`, `quest`, `steps.<id>.state`, `steps.<id>.outputs`, `input.given` (true when a loop rule, a resume or a message sends this step an input, or forces it to run) and `event` / `eventName` (the event that last resolved a `wait` in this quest, empty before any). A missing key is an evaluation error (the quest blocks with the step id), so guard optional keys with `has()`. A false result moves the step to `skipped` through the state machine; its dependants still run. `with.onlyOnLoop` is rejected; use `when: "input.given == true"`.
+`when` is one boolean expression. It may read `facts`, `labels`, `quest`, `steps.<id>.state`, `steps.<id>.outputs`, `input.given` (true when a loop rule, a resume or a message sends this step an input, or forces it to run) and `event` / `eventName` / `eventSource` / `eventKey` (the event that last resolved a `wait` in this quest; payload `{}`, name/source empty and key null before any). A missing key is an evaluation error (the quest blocks with the step id), so guard optional keys with `has()`. A false result moves the step to `skipped` through the state machine; its dependants still run. `with.onlyOnLoop` is rejected; use `when: "input.given == true"`.
 
 ### `map`: fan out over a list
 
@@ -293,6 +293,8 @@ on:
 Templates parse at load. Only dotted paths and `|` fallbacks are accepted; operators, calls, Jinja/Handlebars blocks and nested `{{` are errors with file and line.
 
 Expressions appear only in `when` (a step), `if` (a Trigger and `on.<outcome>.when`). A `wait` step has no `until`; its conditions are the `if` and `match` of scoped Triggers. Prefer `match:` (equality on payload fields) whenever it is enough.
+
+Every event source, including webhooks, watchers and waits, uses `event.<field>` for payload reads and flat `eventName`, `eventSource`, `eventKey` metadata roots. `match:` keys are relative to the payload. Webhook payloads are `{ body, headers, query?, repo }` with lowercase header names: use `match: { body.action: labeled, headers.x-github-event: issues }`, `if: 'event.body.action == "labeled"'`, and `{{ event.body.issue.title }}`. There are no bare payload, `payload.*` or `headers.*` expression/template roots, nor an `event.` alias for the body. A payload's own `name`, `source` and `key` never become event metadata.
 
 Expressions are a CEL subset. After parse, the AST may only contain field reads, literals, `== != < <= > >=`, `in`, `&& || !`, and `has()`. Other calls, macros (`map`, `filter`, `exists`), arithmetic and string concatenation are rejected. Length and depth are capped.
 

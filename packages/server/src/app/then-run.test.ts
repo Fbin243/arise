@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ActionRegistry, ChannelRegistry, renderBraces } from "@arise/core";
+import { ActionRegistry, ChannelRegistry, eventContext, renderString } from "@arise/core";
 import { caps, defineAction, outcome, z } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { actionsOf, runThen } from "./then-run.js";
@@ -87,8 +87,9 @@ test("custom then options preserve native exact lookups, nested values and liter
           nested: z.object({ n: z.number() }),
           text: z.string(),
           mixed: z.string(),
-          legacy: z.number(),
-          bare: z.number(),
+          legacy: z.string(),
+          bare: z.string(),
+          oldHeader: z.string(),
           header: z.string(),
           repo: z.string(),
         })
@@ -99,25 +100,31 @@ test("custom then options preserve native exact lookups, nested values and liter
       },
     }),
   );
-  const view = {
-    payload: { n: 3, enabled: false, meta: { literal: "{{ event.n }}" }, items: [1, 2], text: "{{ event.n }}" },
-    headers: { "x-id": "7" },
-    repo: "project",
-  };
+  const view = eventContext({
+    payload: {
+      body: { n: 3, enabled: false, meta: { literal: "{{ event.n }}" }, items: [1, 2], text: "{{ event.n }}" },
+      headers: { "x-id": "7" },
+      repo: "project",
+    },
+    name: "hook.demo.ready",
+    source: "hook:demo",
+    key: "k",
+  });
   const options = {
-    n: "{{ event.n }}",
-    enabled: "{{ event.enabled }}",
-    meta: "{{ event.meta }}",
-    items: "{{ event.items }}",
-    nested: { n: "{{ event.n }}" },
-    text: "{{ event.text }}",
-    mixed: "count={{ event.n }}",
+    n: "{{ event.body.n }}",
+    enabled: "{{ event.body.enabled }}",
+    meta: "{{ event.body.meta }}",
+    items: "{{ event.body.items }}",
+    nested: { n: "{{ event.body.n }}" },
+    text: "{{ event.body.text }}",
+    mixed: "count={{ event.body.n }}",
     legacy: "{{ payload.n }}",
     bare: "{{ n }}",
-    header: "{{ headers.x-id }}",
-    repo: "{{ repo }}",
+    oldHeader: "{{ headers.x-id }}",
+    header: "{{ event.headers.x-id }}",
+    repo: "{{ event.repo }}",
   };
-  await runThen(runOf(actions, "demo.typed", engineOf(), { view, render: (value) => renderBraces(value, view), options }));
+  await runThen(runOf(actions, "demo.typed", engineOf(), { view, render: (value) => renderString(value, view), options }));
   expect(seen).toEqual([
     {
       n: 3,
@@ -127,8 +134,9 @@ test("custom then options preserve native exact lookups, nested values and liter
       nested: { n: 3 },
       text: "{{ event.n }}",
       mixed: "count=3",
-      legacy: 3,
-      bare: 3,
+      legacy: "{{ payload.n }}",
+      bare: "{{ n }}",
+      oldHeader: "{{ headers.x-id }}",
       header: "7",
       repo: "project",
     },
@@ -150,7 +158,7 @@ test("pipeline.start then facts retain event types without rendering inserted te
       return Promise.resolve("q1");
     },
   });
-  const view = { payload: { n: 3, enabled: false, object: { note: "{{ event.n }}" }, items: [1, 2] }, headers: {}, repo: "" };
+  const view = { event: { n: 3, enabled: false, object: { note: "{{ event.n }}" }, items: [1, 2] } };
   await runThen(
     runOf(new ActionRegistry(), "pipeline.start", engine, {
       view,

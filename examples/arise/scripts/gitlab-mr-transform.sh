@@ -3,15 +3,15 @@ set -euo pipefail
 
 input=$(cat)
 
-if [ "$(jq -r '.payload.object_kind // ""' <<<"$input")" != "merge_request" ]; then
+if [ "$(jq -r '.body.object_kind // ""' <<<"$input")" != "merge_request" ]; then
   echo "[SILENT]"
   exit 0
 fi
 
 jq -c '
-  .payload as $p
+  .body as $p
   | {
-      payload: {
+      body: {
         title: $p.object_attributes.title,
         url: $p.object_attributes.url,
         action: $p.object_attributes.action,

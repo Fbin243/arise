@@ -2,15 +2,15 @@
 
 You extend arise with YAML and scripts. You never write code that arise loads. A script is any executable (bash, python, a Go binary, `kubectl`...) that reads one JSON object on stdin and prints a result on stdout. The same protocol serves four surfaces:
 
-| Surface           | Where                                                                | Runs when                                           |
-| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
-| Step              | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
-| Cron job          | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
-| Webhook transform | `transform:` in `webhooks/<id>.yaml`                                 | a delivery passes verification and filters          |
-| Channel           | `channels/<id>.yaml` (`notifiers/` still loads)                      | arise notifies about a quest or a delivery          |
-| Guardrail         | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
-| File action       | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
-| Watch template    | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
+| Surface        | Where                                                                | Runs when                                           |
+| -------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| Step           | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
+| Cron job       | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
+| Webhook parser | `parser:` script in `webhooks/<id>.yaml`                             | a delivery passes verification and filters          |
+| Channel        | `channels/<id>.yaml` (`notifiers/` still loads)                      | arise notifies about a quest or a delivery          |
+| Guardrail      | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
+| File action    | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
+| Watch template | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
 
 An ACP runtime is declared in `runtimes/<id>.yaml` (`command`, `args`, `env`, `capabilities`). Arise talks to it over stdio; it does not load TypeScript. The process inherits the daemon environment plus the variables named in `env`. Agents pick a runtime with `runtime: opencode` (default), `runtime: llm`, or the id of a file in `runtimes/`.
 
@@ -305,53 +305,44 @@ A watcher run or a cron script run can start quests by returning `start`:
 - `dedupeKey` makes the request idempotent: the first start records the event `quest.start` with key `<pipeline or default>:<dedupeKey>`, and later requests with the same key are skipped silently. Without it every request starts a quest.
 - Entries without `prompt` are ignored. The run detail lists each started quest.
 
-Webhooks keep their own `pipeline` action; transforms do not start quests.
+Webhook parsers emit events; `then: { uses: pipeline.start }` starts quests.
 
 ## Webhook route
 
 ```yaml
-id: gitlab-mr
-secret: "${GITLAB_HOOK_TOKEN}" # a key, or a bare env var name
-signature: gitlab # github | gitlab | generic | none
+verify:
+  token: { secret: GITLAB_HOOK_TOKEN, header: x-gitlab-token }
+eventHeader: x-gitlab-event
+deliveryHeader: x-gitlab-event-uuid
 events: [merge_request]
-filter: { payload.object_attributes.action: open }
-transform: gitlab-mr-transform.sh
-prompt: "Review merge request {title} on {project}: {url}"
-actions:
-  - agent: reviewer
-    model: anthropic/claude-sonnet-5-5
-    repo: my-repo
+match: { body.object_attributes.action: open }
+parser: gitlab-mr-transform.sh
+prompt: "Review merge request {{ event.body.title }} on {{ event.body.project }}: {{ event.body.url }}"
+then:
+  - uses: agent
+    with: { agent: reviewer, model: anthropic/claude-sonnet-5-5, repo: my-repo }
 deliver: [teams]
-coalesce: { key: "{project}-{branch}", windowSec: 20, maxWaitSec: 120 }
-rateLimitPerMin: 60
+coalesce: { key: "{{ event.body.project.path_with_namespace }}-{{ event.body.object_attributes.source_branch }}", window: 20s, maxWait: 2m }
+rateLimit: 60/min
 ```
 
 The route is `POST /hooks/<id>` and answers `202` once the delivery passed the quick checks; the work finishes in the background and the Webhooks page shows the result.
 
 Order of processing:
 
-1. **Rate limit** (`rateLimitPerMin`): `429` beyond it.
-2. **Signature** (`signature`, `secret`): `401` when wrong or when the secret key is unset.
-   - `github`: `X-Hub-Signature-256` equals `sha256=` + HMAC-SHA256 of the raw body.
-   - `gitlab`: `X-Gitlab-Token` equals the secret.
-   - `generic`: the HMAC-SHA256 hex digest of the raw body in `signatureHeader` (default `x-signature`), after `signaturePrefix` (for example `sha256=`).
-   - `none` (default): no check.
-     The older `verify: { kind: hmac-sha256, header, prefix }` and `verify: { provider }` forms keep working.
+1. **Rate limit** (`rateLimit`): `429` beyond it.
+2. **Signature** (`verify`): `401` when wrong or when the secret key is unset. Use `hmac-sha256: { secret, header, prefix }`, `token: { secret, header }` or `provider` with `secret`; omit `verify` for unsigned deliveries.
 3. **Events** (`events`): the delivery is kept when the event header (`X-GitHub-Event`, `X-GitLab-Event`, or `eventHeader`, default `x-event-type`) or the payload's `object_kind`, `event_name` or `event_type` matches, ignoring case.
 4. **Idempotency**: the delivery id header (`deliveryHeader`; defaults `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`) is remembered; repeats answer `200 duplicate`.
-5. **Filter** (`filter`): dot-path equality on the payload (`payload.`, `headers.` and `repo` prefixes are optional for payload paths).
-6. **Coalesce** (`coalesce.key` template, `windowSec`, `maxWaitSec`): bursts with the same key are collapsed into one run on the latest payload (the payload gets a `coalesced` count). The window restarts on each delivery but never exceeds `maxWaitSec` (default ten windows). For a route with `then:` the grouping is done by the Trigger engine (`dedupeKey` = `coalesce.key`, `debounce` = `windowSec`, `maxWait` = `maxWaitSec`): the later deliveries replace the payload of one durable job and push its due time, so the burst survives a restart; a delivery arriving while that job runs opens the next group.
-7. **Transform** (below).
+5. **Match** (`match`): dot-path equality relative to the normalized payload, for example `body.action: opened` or `headers.x-github-event: issues`.
+6. **Coalesce** (`coalesce.key` template, `window`, `maxWait`): bursts with the same key collapse into one run on the latest payload, with a top-level `coalesced` count (`{{ event.coalesced }}`). The window restarts on each delivery but never exceeds `maxWait` (default ten windows). With `then:`, grouping uses durable Trigger jobs and survives a restart; deliveries arriving during a run open the next group. The key reads the original body, before parsing.
+7. **Parser** (below).
 8. **`deliverOnly`**: render `prompt` and send it to `deliver`; no actions, no agent, no LLM.
-9. **Actions**, in order, each with its own `filter`:
-   - `emit: <event>` with `payloadMap` and a `key` template: publish on the event bus.
-   - `pipeline: <id>` (`repo`, `prompt`, `facts`): start a quest.
-   - `cron: <job>`: run a cron job now.
-   - `agent: <bot>` (`prompt`, `skills`, `model`, `repo`, `workdir`): one agent turn; the answer goes to `deliver`.
+9. **Actions** (`then`), each with its own payload-relative `match`: `event.emit`, `pipeline.start`, `cron.run` or `agent`.
 
-Templates in `prompt` use `{dot.path}`, resolved on the (transformed) payload; `{headers.x-event}` and `{repo}` work too. `{{dot.path}}` (double braces) also works. Unknown paths stay as written.
+All event expressions and double-brace templates use the same context: `event` is the payload, and `eventName`, `eventSource`, `eventKey` are separate metadata roots. Webhook payloads are `{ body, headers, query?, repo }`; header names are lowercase, `query` contains URL query parameters, and `repo` is the resolved repository path (empty when unresolved). Use `{{ event.body.title }}`, `{{ event.headers.x-event }}` and `{{ event.repo }}`. `event.name`, `event.source` and `event.key` remain ordinary payload fields, not metadata. Bare payload paths and `payload.*`/`headers.*` roots are not supported; `event.<field>` never implicitly unwraps `body`. Unknown template paths stay as written, and exact lookups retain native types. Single braces are literal text. `match:` keys are always relative to the payload, without `event.`.
 
-### Transform script
+### Parser script
 
 stdin:
 
@@ -362,18 +353,20 @@ stdin:
   "webhook": { "id": "gitlab-mr" },
   "headers": { "x-gitlab-event": "…" },
   "raw": "<raw body>",
-  "payload": {}
+  "body": {}
 }
 ```
 
-(`payload` is `null` when the body is not JSON; `raw` is always the exact body.)
+(`body` is `null` when the body is not JSON; `raw` is always the exact body.)
 
 stdout:
 
-- JSON with any of `payload`, `events`, `notify`, `repo`, `ignore`: `payload` replaces the payload, `events` are emitted on the bus, `notify` is delivered to `deliver`, `repo` picks the repository, `ignore: true` drops the delivery.
-- Any other JSON object: that object becomes the new payload.
-- Plain text: the payload becomes `{ "text": "<output>" }`.
-- Empty, `[SILENT]`, a non-zero exit or a timeout: the delivery is ignored (recorded as `ignored`, with the reason).
+- JSON with any of `body`, `events`, `notify`, `repo`, `ignore`: `body` replaces only the body, `events` are emitted on the bus, `notify` is delivered to `deliver`, `repo` picks the repository, `ignore: true` drops the delivery.
+- Any other JSON object: that object becomes the new body.
+- Plain text: the body becomes `{ "text": "<output>" }`.
+- Empty or `[SILENT]`: the delivery is ignored. A non-zero exit or timeout records an error; queued stages retry with backoff.
+
+SDK `defineWebhookParser` receives `{ headers, raw, secret, body }`; its parse result contains `events` and optional `repoPath`/`deliveryId`.
 
 ## Notifier
 
@@ -418,12 +411,12 @@ All of these are in `examples/arise/scripts/` with their YAML in `examples/arise
 #!/usr/bin/env bash
 set -euo pipefail
 input=$(cat)
-if [ "$(jq -r '.payload.object_kind // ""' <<<"$input")" != "merge_request" ]; then
+if [ "$(jq -r '.body.object_kind // ""' <<<"$input")" != "merge_request" ]; then
   echo "[SILENT]"
   exit 0
 fi
-jq -c '.payload as $p | {
-  payload: { title: $p.object_attributes.title, url: $p.object_attributes.url, branch: $p.object_attributes.source_branch, author: $p.user.username, project: $p.project.path_with_namespace },
+jq -c '.body as $p | {
+  body: { title: $p.object_attributes.title, url: $p.object_attributes.url, branch: $p.object_attributes.source_branch, author: $p.user.username, project: $p.project.path_with_namespace },
   notify: "Merge request \($p.object_attributes.action): \($p.object_attributes.title)"
 }' <<<"$input"
 ```
@@ -511,7 +504,7 @@ A cron run is one durable event: `cron.<id>` is stored with the `cron_runs` row 
 
 `triggers/<id>.yaml` files are compiled with the ones implied by webhooks, cron jobs and watchers. `filter:` is a script that receives `{ event, trigger, payload }` and answers `[SILENT]` or `{ "ignore": true }` to drop the event, a JSON object (or `{ "payload": {...} }`) to replace its payload, and exits non-zero to fail the run (the job is retried with backoff). It runs for every event source, including `hook.<id>`.
 
-A webhook with `then:` (and not `deliverOnly`) is stored first and processed by jobs: the delivery becomes `hook.<id>` (payload `payload`, `headers`, `raw`, `repo`, `delivery`) and answers `202` at once. The `webhook:<id>` stage trigger carries `coalesce` (`dedupeKey`, `debounce`, `maxWait`) and `rateLimitPerMin`; it runs the `transform` once, then the parser, emits the transform's `events`, delivers its `notify`, and stores `hook.<id>.ready` with the transformed payload. Each `then:` is its own trigger on `hook.<id>.ready` with its `filter` (dot paths on the payload, `headers.` and `repo`). A transform that exits non-zero fails the stage: the delivery is recorded as `error`, the job is retried with backoff, and nothing is silently ignored; `[SILENT]` or `ignore: true` records `ignored`. Webhooks without `then:` (parser or transform only) and `deliverOnly` routes keep the inline path: they have no action to chain, their events are stored one by one, and `coalesce` for them is the in-memory window described above.
+A webhook with `then:` (and not `deliverOnly`) is stored first and processed by jobs: the delivery becomes `hook.<id>` and answers `202` at once. The public payload is `{ body, headers, query?, repo }`; `raw` and `delivery` are internal fields. The `webhook:<id>` stage trigger carries coalescing and rate limits; it runs the parser once, emits its `events`, delivers its `notify`, and stores `hook.<id>.ready` with the transformed body and top-level `coalesced` count. Each `then:` is its own trigger on `hook.<id>.ready` (or its explicit `when` event) with payload-relative `match`. A parser that exits non-zero fails the stage and retries with backoff; `[SILENT]` or `ignore: true` records `ignored`. Webhooks without `then:` and `deliverOnly` keep the inline path and in-memory coalescing.
 
 ## Pack scripts
 

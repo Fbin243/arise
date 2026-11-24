@@ -4,7 +4,7 @@ verify:
   hmac-sha256: { secret: STRIPE_WEBHOOK_SECRET, header: Stripe-Signature }
 parser: scripts/stripe.py
 coalesce:
-  key: "{{ payload.data.object.customer }}"
+  key: "{{ event.body.data.object.customer }}"
   window: 60s
 rateLimit: 120/min
 then:

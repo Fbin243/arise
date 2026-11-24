@@ -419,7 +419,7 @@ describe("webhook signatures", () => {
   });
 
   it("filters on the event header or the payload kind and on dot-path filters", async () => {
-    const { engine } = setup(hook("events:\n  - merge_request\nmatch:\n  object_attributes.action: open\n"));
+    const { engine } = setup(hook("events:\n  - merge_request\nmatch:\n  body.object_attributes.action: open\n"));
     const mr = (action: string) => JSON.stringify({ object_kind: "merge_request", object_attributes: { action } });
     expect((await send(engine, {}, JSON.stringify({ object_kind: "push" }))).body).toBe("event not subscribed");
     expect((await send(engine, {}, mr("close"))).body).toBe("filtered");

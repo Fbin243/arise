@@ -3,7 +3,7 @@ description: Forward a signed alert to the team without involving an agent.
 verify:
   hmac-sha256: { secret: ALERT_HOOK_SECRET, header: x-signature, prefix: "sha256=" }
 match:
-  payload.severity: critical
-prompt: "Critical alert {{ name }}: {{ summary }}"
+  body.severity: critical
+prompt: "Critical alert {{ event.body.name }}: {{ event.body.summary }}"
 deliverOnly: true
 deliver: [telegram, teams]
