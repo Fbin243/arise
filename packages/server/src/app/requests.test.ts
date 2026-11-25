@@ -196,3 +196,124 @@ describe("request ingress over http", () => {
     expect(legacy.status).toBe(404);
   });
 });
+
+describe("route dry run", () => {
+  const test = (s: ReturnType<typeof setup>, body: unknown) =>
+    s.app.request("/api/routes/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("resolves like a real request without creating a quest, events or metrics", async () => {
+    const s = setup(
+      {},
+      undefined,
+      config("  - { id: web, match: { source: http }, pipeline: chat, with: { depth: 2 } }\n  - else: reject\n"),
+    );
+    const response = await test(s, { text: "hi", source: "http" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      pipeline: "chat",
+      route: { by: "static", rule: "web" },
+      with: { depth: 2 },
+      reason: "route web matched",
+      router: null,
+      problems: [],
+    });
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+    expect(names(s)).toEqual([]);
+    expect(s.engine.telemetry.metrics.snapshot().some((family) => family.name === "arise_routes_total")).toBe(false);
+  });
+
+  it("reports explicit and channel tiers", async () => {
+    const s = setup({}, undefined, {
+      ...config("  - else: reject\n"),
+      "channels/talk.yaml": "send: send.sh\npipeline: chat\n",
+      "scripts/send.sh": "#!/bin/sh\n",
+    });
+    expect(await (await test(s, { text: "x", source: "cli", pipeline: "simple" })).json()).toMatchObject({
+      route: { by: "explicit", rule: "simple" },
+      reason: 'request named pipeline "simple"',
+    });
+    expect(await (await test(s, { text: "x", source: "telegram", channel: "talk" })).json()).toMatchObject({
+      route: { by: "channel", rule: "talk" },
+      reason: 'channel "talk" routes to a fixed pipeline',
+    });
+  });
+
+  it("runs a route script and reports its choice", async () => {
+    const s = setup({ script: () => ({ stdout: JSON.stringify({ pipeline: "chat" }) }) }, undefined, {
+      ...config("  - { id: pick, route: scripts/pick.sh }\n"),
+      "scripts/pick.sh": "#!/bin/sh\n",
+    });
+    expect(await (await test(s, { text: "x", source: "cli" })).json()).toMatchObject({
+      ok: true,
+      route: { by: "script", rule: "pick" },
+      reason: "route script pick selected the pipeline",
+    });
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+  });
+
+  it("reports a rejection with suggestions and failed script details", async () => {
+    const s = setup({ script: () => ({ exitCode: 1, stderr: "boom" }) }, undefined, {
+      ...config("  - { id: pick, route: scripts/pick.sh }\n  - else: reject\n"),
+      "scripts/pick.sh": "#!/bin/sh\n",
+    });
+    const body = (await (await test(s, { text: "x", source: "cli" })).json()) as { ok: boolean; problems: string[]; suggestions: string[] };
+    expect(body).toMatchObject({
+      ok: false,
+      rejected: expect.stringContaining("no matching route"),
+      suggestions: ["chat", "simple"],
+      action: "reject",
+    });
+    expect(body.problems[0]).toContain("route script failed (pick)");
+    expect(names(s)).toEqual([]);
+  });
+
+  it("reports that a router pipeline route would go to the router with its allowlist", async () => {
+    const s = setup({}, undefined, {
+      ...config("  - { id: ask, pipeline: ask, with: { pipelines: [chat] } }\n"),
+      "pipelines/ask.yaml": "id: ask\nsteps:\n  - { id: route, uses: router.route }\n",
+    });
+    const body = (await (await test(s, { text: "x", source: "cli" })).json()) as { ok: boolean; pipeline: string; router: unknown };
+    expect(body).toMatchObject({ ok: true, pipeline: "ask", router: { pipelines: ["chat"] } });
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+  });
+
+  it("validates the body", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    expect((await test(s, { source: "cli" })).status).toBe(400);
+  });
+
+  it("lists the configured routes, channels and pipelines", async () => {
+    const s = setup({}, undefined, {
+      ...config("  - { id: web, match: { source: http }, pipeline: chat }\n  - else: reject\n"),
+      "channels/talk.yaml": "send: send.sh\npipeline: chat\n",
+      "scripts/send.sh": "#!/bin/sh\n",
+    });
+    const view = (await (await s.app.request("/api/routes")).json()) as { routes: unknown[]; channels: unknown[]; pipelines: string[] };
+    expect(view.routes).toHaveLength(2);
+    expect(view.channels).toEqual([{ id: "talk", pipeline: "chat" }]);
+    expect(view.pipelines).toEqual(["chat", "simple"]);
+    expect((await s.app.request(`/api/routes?repo=${s.rt.name}`)).status).toBe(200);
+  });
+});
+
+describe("route observability", () => {
+  it("counts routed and rejected requests and exposes the route on quest detail", async () => {
+    const s = setup({}, undefined, config("  - { id: web, match: { source: http }, pipeline: chat }\n  - else: reject\n"));
+    const ok = await s.engine.requests.submit({ text: "x", source: "http" });
+    await s.engine.requests.submit({ text: "x", source: "cli" });
+    if (!ok.ok) throw new Error("expected acceptance");
+    const samples = s.engine.telemetry.metrics.snapshot().find((family) => family.name === "arise_routes_total")?.samples ?? [];
+    expect(samples).toEqual([
+      { name: "arise_routes_total", labels: { outcome: "routed", route: "web", tier: "static" }, value: 1 },
+      { name: "arise_routes_total", labels: { outcome: "rejected", route: "none", tier: "none" }, value: 1 },
+    ]);
+    expect(s.engine.queries.detail(ok.id)?.route).toMatchObject({ by: "static", rule: "web" });
+  });
+
+  it("reports no route for a quest without a decision", () => {
+    const s = setup();
+    const id = s.engine.life.createQuest(null, "p", "simple");
+    expect(s.engine.queries.detail(id)?.route).toBeNull();
+  });
+});

@@ -30,6 +30,18 @@ const decideBody = z.object({ choice: requiredText("choice"), note: z.string().o
 const messageBody = z.object({ text: requiredText("text") });
 const stopBody = z.object({ reason: z.string().optional() });
 
+function requestInput(body: z.infer<typeof requestBody>) {
+  const { channel, repo, actor, pipeline, key, ...rest } = body;
+  return {
+    ...rest,
+    ...(blank(channel) === undefined ? {} : { channel: blank(channel) }),
+    ...(blank(repo) === undefined ? {} : { repo: blank(repo) }),
+    ...(blank(actor) === undefined ? {} : { actor: blank(actor) }),
+    ...(blank(pipeline) === undefined ? {} : { pipeline: blank(pipeline) }),
+    ...(blank(key) === undefined ? {} : { key: blank(key) }),
+  };
+}
+
 function blank(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
 }
@@ -45,18 +57,17 @@ export function questRoutes(d: QuestRouteDeps) {
     })
     .get("/quests", (c) => c.json(engine.queries.list()))
     .post("/requests", valid("json", requestBody), async (c) => {
-      const { channel, repo, actor, pipeline, key, ...body } = c.req.valid("json");
-      const outcome = await engine.requests.submit({
-        ...body,
-        ...(blank(channel) === undefined ? {} : { channel: blank(channel) }),
-        ...(blank(repo) === undefined ? {} : { repo: blank(repo) }),
-        ...(blank(actor) === undefined ? {} : { actor: blank(actor) }),
-        ...(blank(pipeline) === undefined ? {} : { pipeline: blank(pipeline) }),
-        ...(blank(key) === undefined ? {} : { key: blank(key) }),
-      });
+      const outcome = await engine.requests.submit(requestInput(c.req.valid("json")));
       if (!outcome.ok) return c.json({ error: outcome.error, suggestions: outcome.suggestions, problems: outcome.problems }, 422);
       return c.json({ id: outcome.id, pipeline: outcome.pipeline, route: outcome.route }, outcome.duplicate ? 200 : 201);
     })
+    .post("/routes/test", valid("json", requestBody), async (c) => {
+      const preview = await engine.requests.preview(requestInput(c.req.valid("json")));
+      return c.json(preview);
+    })
+    .get("/routes", valid("query", z.object({ repo: optionalText })), (c) =>
+      c.json(engine.requests.routes(blank(c.req.valid("query").repo))),
+    )
     .get("/quests/:id", (c) => {
       const detail = engine.queries.detail(c.req.param("id"));
       return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
