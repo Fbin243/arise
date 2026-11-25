@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry, instrumentScripts, makeFakePorts } from "@arise/core";
-import { QuestService, createEnv } from "@arise/server";
+import { ApiAuth, QuestService, createEnv } from "@arise/server";
 import { createApp } from "../packages/server/src/http/app.js";
 import { ActivityHub } from "../packages/server/src/infra/activity.js";
 import { ChangeBroadcaster } from "../packages/server/src/infra/cdc.js";
@@ -44,6 +44,7 @@ function rig() {
     telemetry: cap.telemetry,
   });
   const api = createApp({
+    auth: new ApiAuth("test-api-token"),
     engine,
     accounts: {
       models: () => Promise.resolve([]),
@@ -83,24 +84,25 @@ test("an agent-free quest is observable end to end: logs, spans, metrics and a t
   expect(jobLine?.bindings).toMatchObject({ attempt: 1 });
   expect(typeof jobLine?.bindings.job_id).toBe("string");
 
-  const metrics = (await (await api.request("/api/metrics")).json()) as {
+  const metrics = (await (await api.request("/api/metrics", { headers: { authorization: "Bearer test-api-token" } })).json()) as {
     families: { name: string; samples: { labels: Record<string, string>; value: number }[] }[];
   };
   const names = metrics.families.map((f) => f.name);
   expect(names).toEqual(
     expect.arrayContaining(["arise_jobs_total", "arise_job_run_seconds", "arise_job_wait_seconds", "arise_queue_depth"]),
   );
-  const text = await (await api.request("/api/metrics?format=prometheus")).text();
+  const headers = { authorization: "Bearer test-api-token" };
+  const text = await (await api.request("/api/metrics?format=prometheus", { headers })).text();
   expect(text).toContain("# TYPE arise_jobs_total counter");
   expect(text).toMatch(/arise_job_run_seconds_bucket\{kind="[^"]+",le="\+Inf"\} \d+/);
 
-  const timeline = (await (await api.request(`/api/quests/${id}/timeline`)).json()) as {
+  const timeline = (await (await api.request(`/api/quests/${id}/timeline`, { headers })).json()) as {
     transitions: { stepId: string; to: string; sinceStart: number }[];
   };
   const reached = timeline.transitions.filter((t) => t.to === "succeeded").map((t) => t.stepId);
   expect(reached).toEqual(["seed", "check", "announce"]);
   expect(timeline.transitions[0]?.sinceStart).toBe(0);
-  expect((await api.request("/api/quests/nope/timeline")).status).toBe(404);
-  expect((await api.request("/api/metrics?format=xml")).status).toBe(400);
+  expect((await api.request("/api/quests/nope/timeline", { headers })).status).toBe(404);
+  expect((await api.request("/api/metrics?format=xml", { headers })).status).toBe(400);
   engine.close();
 });

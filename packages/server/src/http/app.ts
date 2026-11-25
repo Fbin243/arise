@@ -4,12 +4,11 @@ import type { ProviderAuthPort as AccountsHost, TranscriptPort } from "@arise/sd
 import type { ModuleHost } from "../app/module-host.js";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
-import { handleHook } from "../app/webhook-router.js";
+import { ApiAuth, apiAccess } from "./auth.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
 import { accountRoutes } from "./accounts-routes.js";
-import { isAllowedOrigin } from "./origin.js";
 import { automationRoutes } from "./routes-automation.js";
 import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
@@ -23,6 +22,7 @@ import { systemRoutes } from "./routes-system.js";
 import { watchRoutes } from "./routes-watch.js";
 
 export interface HttpDeps {
+  auth: ApiAuth;
   engine: QuestService;
   accounts: AccountsHost;
   cdc: ChangeBroadcaster;
@@ -41,7 +41,10 @@ export interface HttpDeps {
 const unavailable = () => Promise.reject(new Error("not available in pack tests"));
 
 export function scenarioApi(engine: QuestService, dir: string): (request: Request) => Response | Promise<Response> {
+  const token = crypto.randomUUID();
+  engine.secrets.set("ARISE_API_TOKEN", token);
   const app = createApp({
+    auth: new ApiAuth(token),
     engine,
     accounts: {
       models: () => Promise.resolve([]),
@@ -60,13 +63,13 @@ export function scenarioApi(engine: QuestService, dir: string): (request: Reques
 }
 
 export function createApi(d: HttpDeps) {
-  const guard = new Hono().use("*", async (c, next) => {
+  const guard = new Hono().use("*", apiAccess(d)).use("*", async (c, next) => {
     const origin = c.req.header("origin");
-    if (!isAllowedOrigin(origin, d.allowedOrigins)) return c.json({ error: "origin not allowed" }, 403);
     if (origin) {
       c.header("access-control-allow-origin", origin);
       c.header("vary", "origin");
-      c.header("access-control-allow-headers", "content-type");
+      c.header("access-control-allow-headers", "content-type,authorization");
+      c.header("access-control-allow-credentials", "true");
       c.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
     }
     if (c.req.method === "OPTIONS") return c.body(null, 204);
@@ -76,6 +79,11 @@ export function createApi(d: HttpDeps) {
     return await next();
   });
   return guard
+    .post("/dashboard/login", (c) => {
+      if (!d.auth.bearer(c.req.header("authorization"))) return c.json({ error: "API authentication required" }, 401);
+      c.header("cache-control", "no-store");
+      return c.json({ path: `/auth?token=${d.auth.loginCode()}` });
+    })
     .route("/", systemRoutes({ stopFile: d.stopFile, cdc: d.cdc, activity: d.activity, restart: d.restart ?? (() => undefined) }))
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript }))
@@ -104,11 +112,19 @@ export function createRpc(d: HttpDeps) {
 
 export function createApp(d: HttpDeps): Hono {
   const app = new Hono();
-  app.post("/hooks/:id", async (c) => {
-    const raw = await c.req.text();
-    const headers = Object.fromEntries([...c.req.raw.headers.entries()].map(([k, v]) => [k.toLowerCase(), v]));
-    const r = await handleHook(d.engine, c.req.param("id"), { headers: headers, raw: raw, query: c.req.query() });
-    return c.text(r.body, r.status as ContentfulStatusCode);
+  app.use("*", async (c, next) => {
+    if (["cf-connecting-ip", "cf-ray", "cf-visitor"].some((name) => c.req.header(name) !== undefined)) {
+      return c.json({ error: "tunneled requests are forbidden" }, 403);
+    }
+    c.header("referrer-policy", "no-referrer");
+    return await next();
+  });
+  app.get("/auth", (c) => {
+    c.header("cache-control", "no-store");
+    const cookie = d.auth.login(c.req.query("token") ?? "");
+    if (cookie === undefined) return c.json({ error: "invalid or expired login code" }, 401);
+    c.header("set-cookie", cookie);
+    return c.redirect("/");
   });
   app.route("/", createRpc(d));
   app.onError((e, c) => {

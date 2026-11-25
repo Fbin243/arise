@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createChatBackend, createHttpAccounts } from "@arise/builtins";
 import { createApiClient } from "@arise/client";
-import { ActivityHub, ChangeBroadcaster, createApp } from "@arise/server";
+import { ActivityHub, ApiAuth, ChangeBroadcaster, createApp } from "@arise/server";
 import { makeRig } from "./behavior/support.js";
 
 const GATED = [
@@ -41,6 +41,7 @@ function chat() {
   const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 1\npipeline: gated\n" } });
   const stopFile = join(rig.dir, "STOP");
   const app = createApp({
+    auth: new ApiAuth("test-api-token"),
     engine: rig.engine,
     accounts,
     cdc: new ChangeBroadcaster(rig.engine.store),
@@ -48,10 +49,11 @@ function chat() {
     allowedOrigins: [],
     stopFile,
   });
-  const api = createApiClient(
-    "http://daemon.test",
-    async (input, init) => await app.fetch(input instanceof Request ? input : new Request(String(input), init)),
-  );
+  const api = createApiClient("http://daemon.test", async (input, init) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    request.headers.set("authorization", "Bearer test-api-token");
+    return await app.fetch(request);
+  });
   return { rig, stopFile, backend: createChatBackend(api), accounts: createHttpAccounts(api) };
 }
 

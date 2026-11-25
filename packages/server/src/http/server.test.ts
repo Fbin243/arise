@@ -6,10 +6,12 @@ import { listWorktrees, switchWorktree } from "../app/worktrees.js";
 import { setup } from "../app/test-support.js";
 import { isAllowedOrigin, defaultOrigins } from "./origin.js";
 import { parseEnv } from "../app/env.js";
+import { existsSync } from "node:fs";
 
 describe("origin", () => {
   it("allows missing and listed origins only", () => {
-    expect(isAllowedOrigin(undefined, defaultOrigins(1))).toBe(true);
+    expect(isAllowedOrigin(undefined, defaultOrigins(1))).toBe(false);
+    expect(isAllowedOrigin(undefined, defaultOrigins(1), true)).toBe(true);
     expect(isAllowedOrigin("http://127.0.0.1:1", defaultOrigins(1))).toBe(true);
     expect(isAllowedOrigin("https://evil.test", defaultOrigins(1))).toBe(false);
   });
@@ -96,11 +98,11 @@ describe("api", () => {
   });
 
   it("stop writes STOP file and resume removes it", async () => {
-    const { app } = setup();
+    const { app, engine } = setup();
     await app.request("/api/stop", { method: "POST" });
-    expect(((await (await app.request("/api/health")).json()) as { stop: boolean }).stop).toBe(true);
+    expect(existsSync(engine.stopFile)).toBe(true);
     await app.request("/api/resume", { method: "POST" });
-    expect(((await (await app.request("/api/health")).json()) as { stop: boolean }).stop).toBe(false);
+    expect(existsSync(engine.stopFile)).toBe(false);
   });
 
   it("returns 404 for unknown quest", async () => {

@@ -3,6 +3,18 @@ import { AriseApi } from "./api.js";
 import { formatQuestLine, formatWorktree } from "./format.js";
 
 describe("client", () => {
+  it("requests and prints a one-time dashboard URL without exposing the API token", async () => {
+    let seen = "";
+    const client = new AriseApi({
+      baseUrl: "http://127.0.0.1:8888",
+      fetchImpl: (input, init) => {
+        seen = `${init?.method} ${String(input)}`;
+        return Promise.resolve(Response.json({ path: "/auth?token=one-time-code" }));
+      },
+    });
+    expect(await client.dashboardUrl()).toBe("http://127.0.0.1:8888/auth?token=one-time-code");
+    expect(seen).toBe("POST http://127.0.0.1:8888/api/dashboard/login");
+  });
   it("posts quests as json", async () => {
     let seen: { url: string; body: string } | undefined;
     const c = new AriseApi({

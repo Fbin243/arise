@@ -13,7 +13,8 @@ export interface SystemRouteDeps {
 
 export function systemRoutes(d: SystemRouteDeps) {
   return new Hono()
-    .get("/health", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }))
+    .get("/health", (c) => c.json({ ok: true }))
+    .get("/status", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }))
     .post("/stop", (c) => {
       writeFileSync(d.stopFile, String(Date.now()));
       return c.json({ ok: true });

@@ -32,7 +32,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["quests", () => api.quests(), "GET /api/quests"],
   ["quest", () => api.quest("q"), "GET /api/quests/q"],
   ["repos", () => api.repos(), "GET /api/repos"],
-  ["health", () => api.health(), "GET /api/health"],
+  ["health", () => api.health(), "GET /api/status"],
   ["start", () => api.start("r", "do", { pipeline: "p" }), "POST /api/quests"],
   ["answer", () => api.answer("q", "t"), "POST /api/quests/q/decide"],
   ["feedback", () => api.feedback("q", "t"), "POST /api/quests/q/message"],

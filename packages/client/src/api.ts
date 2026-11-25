@@ -1,12 +1,13 @@
 import type { AppType } from "@arise/server/api";
 import { type ClientResponse, hc } from "hono/client";
+import { authenticatedFetch } from "./auth.js";
 
 export type ApiClient = ReturnType<typeof hc<AppType>>;
 
 export type Fetcher = (input: Request | string | URL, init?: RequestInit) => Promise<Response>;
 
 export function createApiClient(baseUrl: string, fetcher?: Fetcher): ApiClient {
-  return hc<AppType>(baseUrl, fetcher === undefined ? {} : { fetch: fetcher });
+  return hc<AppType>(baseUrl, { fetch: fetcher ?? authenticatedFetch });
 }
 
 export class ApiError extends Error {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
 import { RuntimeRegistry, makeFakePorts } from "@arise/core";
-import { QuestService, createApp, createEnv, readProcessEnv } from "@arise/server";
+import { ApiAuth, QuestService, createApp, createEnv, createWebhookApp, readProcessEnv } from "@arise/server";
 import { registerDeclaredRuntimes } from "../packages/server/src/boot/runtime-setup.js";
 import { ActivityHub } from "../packages/server/src/infra/activity.js";
 import { ChangeBroadcaster } from "../packages/server/src/infra/cdc.js";
@@ -144,7 +144,7 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   if (options.packs === undefined) cpSync(join(ROOT, "examples", options.example), home, { recursive: true });
   else writeFileSync(join(home, "config.yaml"), options.config ?? "configVersion: 1\n");
   const remote = options.packs === undefined ? undefined : (options.remote ?? sampleRemote(dir));
-  const env = createEnv({ ...readProcessEnv(), ...options.env });
+  const env = createEnv({ ...readProcessEnv(), ...options.env, ARISE_API_TOKEN: "example-api-token" });
   const fake = makeFakePorts();
   const registry = new RuntimeRegistry();
   for (const runtime of options.runtimes) registry.register(runtime);
@@ -171,6 +171,7 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   await engine.reconcileIntegrations();
   await engine.recover();
   const app = createApp({
+    auth: new ApiAuth("example-api-token"),
     engine,
     accounts: {
       models: () => Promise.resolve([]),
@@ -187,6 +188,7 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     onRegistryChange: declare,
   });
   const server = Bun.serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
+  const webhooks = Bun.serve({ fetch: createWebhookApp(engine).fetch, port: 0, hostname: "127.0.0.1" });
   const url = `http://127.0.0.1:${String(server.port)}`;
   for (const name of packs) await installPack(url, packSource(name));
   const pump = async () => {
@@ -207,7 +209,11 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     fake,
     url,
     post: (path, body, headers = {}) =>
-      fetch(`${url}${path}`, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers }),
+      fetch(`${path.startsWith("/hooks/") ? webhooks.url.origin : url}${path}`, {
+        method: "POST",
+        body: typeof body === "string" ? body : JSON.stringify(body),
+        headers: { authorization: "Bearer example-api-token", ...headers },
+      }),
     pump,
     async until(done, label) {
       const deadline = performance.now() + UNTIL_TIMEOUT_MS;
@@ -218,19 +224,25 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     },
     close() {
       void server.stop(true);
+      void webhooks.stop(true);
       engine.close();
     },
   };
 }
 
 export async function installPack(url: string, source: string, scope: Record<string, string> = {}): Promise<string[]> {
-  const inspected = await fetch(`${url}/api/packs/inspect`, { method: "POST", body: JSON.stringify({ source, ...scope }) });
+  const inspected = await fetch(`${url}/api/packs/inspect`, {
+    method: "POST",
+    body: JSON.stringify({ source, ...scope }),
+    headers: { authorization: "Bearer example-api-token" },
+  });
   const view = (await inspected.json()) as { token?: string; problems?: string[]; error?: string };
   if (view.token === undefined) throw new Error(`inspect ${source}: ${view.error ?? "no token"}`);
   if ((view.problems ?? []).length > 0) throw new Error(`blocked ${source}: ${(view.problems ?? []).join("; ")}`);
   const installed = await fetch(`${url}/api/packs/install`, {
     method: "POST",
     body: JSON.stringify({ token: view.token, confirm: view.token }),
+    headers: { authorization: "Bearer example-api-token" },
   });
   const done = (await installed.json()) as { installed?: string[]; reloadProblems?: string[]; error?: string };
   if (done.installed === undefined) throw new Error(`install ${source}: ${done.error ?? "failed"}`);

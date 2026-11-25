@@ -10,8 +10,8 @@ function fake(status: number, body: unknown, seen: { url: string; init: RequestI
 
 test("the typed client calls the api prefix and unwrap returns the body", async () => {
   const seen: { url: string; init: RequestInit | undefined }[] = [];
-  const api = createApiClient("http://x", fake(200, { ok: true, stop: false }, seen));
-  expect(await unwrap(api.api.health.$get())).toEqual({ ok: true, stop: false });
+  const api = createApiClient("http://x", fake(200, { ok: true }, seen));
+  expect(await unwrap(api.api.health.$get())).toEqual({ ok: true });
   expect(seen[0]?.url).toBe("http://x/api/health");
 });
 
