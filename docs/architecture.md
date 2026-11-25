@@ -1,168 +1,79 @@
-# Arise architecture
+# Architecture
 
-The product major version equals the SDK `API_VERSION`, currently 1. Changing the API version requires a product major release and updated pack compatibility ranges. Configuration defaults to `configVersion: 1` when the marker is omitted; other values are unsupported.
+Arise is a local durable pipeline orchestrator. A quest runs a named DAG of actions; actions invoke agents, scripts, approvals, child pipelines and event-driven waits. Configuration is strict YAML, while user-defined computation runs in external scripts. Scripts are trusted processes, not sandboxed code.
 
-Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and channels. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest agents, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
+The SDK `API_VERSION` is 1. Configuration accepts `configVersion: 1` and defaults to it when omitted. Packs declare SDK compatibility ranges.
 
-## Goals
+## Package boundaries
 
-1. Pipelines are data: ordered or parallel steps in YAML, editable from the dashboard.
-2. Every step binds its own agent, skills, tools and MCP servers.
-3. The core contains no domain vocabulary. `scripts/rules.ts` fails the build if domain words (pull request, vcs, github, merge policy, the default bot names, telegram) appear in `packages/core/src`.
-4. Built-in domain behaviour (GitHub, code-quest, Telegram) lives in `packages/builtins`, behind the internal `@arise/sdk` boundary and validated at startup; user behaviour is scripts plus YAML.
-5. Waiting is event based: steps wait for events, optionally with a per-quest temporary poll. Cron jobs and webhooks are the two ways the outside world starts work or produces events; scripts can do both.
-6. Anything user-defined lives in `~/.arise/` or a project's `.arise/`, never in this repo.
+- `packages/sdk`: contracts, capabilities, runtime/script ports, signals and protocol constants; imports no arise package.
+- `packages/core`: generic execution, registries, events, jobs, recovery and SQLite repositories; imports only SDK.
+- `packages/adapters`: runtime and process implementations, including OpenCode, LLM/ACP support, scripts, shell and scratch directories; imports core and SDK.
+- `packages/builtins`: statically registered domain integrations and bundled assets; imports SDK and the HTTP client.
+- `packages/server`: composition root, application services, HTTP routes and infrastructure; wires core, adapters and built-ins.
+- `packages/client`: typed Hono client and stream transport; imports SDK and only the `AppType` type from the server.
+- `packages/cli`, `packages/mcp`, `packages/dashboard`: daemon clients, not store clients.
 
-## Non-goals
+`defaults/` contains generic registry assets; `examples/` contains sample configuration and scripts. User configuration belongs only in the arise home or a project's `.arise/`.
 
-- No hosted service; everything runs on loopback.
-- No sandboxing of scripts: they run with the daemon's privileges, as trusted code.
-- No user-loadable TypeScript: `~/.arise/extensions/` and `<project>/.arise/extensions/` are not discovered.
-- Child pipelines use the `pipeline.call` action, not `kind: pipeline`.
+Layering and core vocabulary restrictions are enforced by `scripts/rules.ts`. Domain behavior such as repository operations and provider-specific events belongs in built-ins, never core. SQL and prepared statements live under core `store/`; repositories use Kysely. Migrations are append-only.
 
-## Vocabulary
+## Composition and configuration
 
-| Term             | Meaning                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Quest            | one unit of work run through a pipeline                                                                                                |
-| Pipeline         | named DAG of steps                                                                                                                     |
-| Step             | one node. Core kinds: `agent`, `shell`, `script`, `approval`, `wait`, `notify`. Built-ins add namespaced kinds (`github.merge`)        |
-| Bot              | an agent definition: role, model, prompt, access, defaults                                                                             |
-| Skill, Tool, MCP | SKILL.md folder, callable command, configured MCP server                                                                               |
-| Event            | named, validated payload stored in the `events` table; the only way a waiting step learns about the outside world                      |
-| Facts            | per-quest key/value store (`quest_facts`) that built-ins and script steps write to and templates read from                             |
-| Cron job         | scheduled or manual run of a pipeline, an agent, or a script (time-based work)                                                         |
-| Watcher          | `watchers/<id>.yaml` or `defineWatcher`: periodic script/plugin that emits events; instances run in the background or bound to a quest |
-| Trigger          | `triggers/<id>.yaml` or implied `then:` on webhook/cron/watcher: when an event matches, run one action                                 |
-| Webhook          | inbound route `POST /hooks/<id>` with signature, parser, and `then:` (via the Trigger engine)                                          |
-| Channel          | `channels/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram channel                    |
-| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and channels                                 |
-| Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                     |
+`packages/server/src/boot/` constructs ports, secrets, runtime registry, telemetry, module host and `QuestService`. It loads registered repositories, resolves configuration, starts HTTP listeners and automation, then recovers interrupted work.
 
-Watchers are standalone script or builtin monitors, not a pipeline step key. Quest-bound watches use `arise watch add --quest`; wait steps declare event triggers and an optional watch.
+`QuestService` composes commands, queries, configuration, automation and recovery. Integration modules are registered statically; users cannot add application modules loaded into the daemon. They add registry declarations and executables instead.
 
-## Architecture
+Built-in settings live under `modules.<id>`. Invalid modules are disabled with problems; pipelines referencing unavailable contributions are rejected. Global settings and registry entries resolve across bundled assets, packs, user and project layers. Writes through the API reload affected configuration. See [Configuration](config.md) and [Packs](packs.md).
 
-```
-packages/sdk          @arise/sdk: internal contract: ports (incl. ScriptPort), host and step contexts, script protocol constants, signature checks
-packages/core         DAG engine, quests, store + migrations, event bus, cron service, script protocol, webhook helpers, registries, built-in validation
-packages/adapters     opencode runtime, scratch directories, log channel, shell runner, script runner (Bun.spawn)
-packages/builtins     github, code and telegram integrations plus their agents, pipelines and webhook (assets/)
-packages/server       boot/ (composition root, daemon), app/ (QuestService facade over QuestCommands, QuestQueries, ConfigRuntime, AutomationService, RecoveryService), http/ (Hono routes, `AppType`, SSE), infra/ (tunnel, log file, watchdog, CDC)
-packages/client       @arise/client: `hc<AppType>()` client, SSE subscriber; the only package that knows `AppType` besides the server
-packages/dashboard    console UI
-packages/cli          thin HTTP client
-packages/mcp          MCP server
-defaults/             generic tools, skills, MCP definitions
-examples/arise        reference YAML and scripts under examples/arise/scripts
-```
+## Execution and state
 
-Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `core` imports only `sdk` (core re-exports the sdk so consumers import one place); `adapters` import `core`/`sdk`; `builtins` import only `sdk` and `@arise/client`; `server` imports `core`, `adapters`, `builtins`, `sdk`; `@arise/client` imports only the `AppType` type of the server (`@arise/server/api`); `cli`, `mcp`, `dashboard` and the Telegram builtin talk to the daemon over HTTP only, through `@arise/client`. Core keeps no domain words, no vcs/verify/plan code, no config sections for them, and never spawns processes: it talks to scripts through `ScriptPort`. Core and the SDK do not mention git at all (`scripts/rules.ts` and the ratchet metrics `git-symbols-core` and `git-symbols-sdk` fail on `git`, `commit`, `rebase`, `worktree`, `branch` or `push`); everything git lives in `packages/builtins/src/git/`.
+Pipeline steps use `uses` to name an action and `with` for its validated options. Dependencies form a DAG. Independent work may execute concurrently, subject to quest budgets, labels, semaphores and workspace-write constraints.
 
-### Ports
+The step FSM stores control state in `step_state`: `pending`, `ready`, `running`, `succeeded`, `failed`, `retry_wait`, `paused`, `waiting`, `needs_human`, `skipped`, `cancelled`. A pure transition function decides the next state and effects; its imperative shell applies state, counters and transition records transactionally. Asynchronous effects are executed outside that transaction.
 
-`@arise/sdk` defines `RuntimePort` (agents), `ShellPort` (run commands), `ScriptPort` (`run({ path, args, cwd, env, input, timeoutSec }) -> { exitCode, stdout, stderr, timedOut, truncated }`), plus transcript and accounts ports. Notifications go through Channels, and git sits behind the internal `RepoPort` (below). The adapters package implements `ScriptPort` with `Bun.spawn` (stdin piped, stdout capped at 1 MB, `SIGTERM` then `SIGKILL` on timeout, interpreter chosen by extension for non-executable files).
+Action outcomes include `success`, `fail`, `revise`, `wait`, `halt`; script actions additionally accept `retry`. Bounded `on.fail`, `on.revise`, `on.timeout` rules reset selected work. Infrastructure failures use typed errors and durable retry/quota timers rather than consuming repair loops.
 
-### Script protocol
+Quest display state and lanes are derived at read time from control state and hints. Step API responses still read a **temporary `quest_steps` projection**, including persisted display status and detail. This is planned architectural debt, not the control-state authority: `step_state` drives execution and `step_transitions` provides its audit trail. The API exposes `revise` for revision outcomes.
 
-One runner for every surface (`packages/core/src/script/protocol.ts`, full spec in `docs/scripts.md`). arise writes `{ "protocol": 1, "kind": "step|cron|webhook|notify", ...surface fields }` to stdin and sets `ARISE_PROTOCOL`, `ARISE_KIND`, `ARISE_HOME` plus the YAML `env:` (values may reference Keys as `${KEY}`). Stdout that is empty or exactly `[SILENT]` means nothing; a JSON object is a structured result; anything else is plain text. A non-zero exit or a timeout is a failure whose detail is the stderr tail. Relative script paths resolve against `<layer>/scripts/` of the YAML's layer, then `~/.arise/scripts/`.
+Facts (`quest_facts`) hold quest data, not retry/pause counters. Step outputs are separately addressable through `steps.<id>.outputs`; a facts/output compatibility bridge remains for built-in output declarations.
 
-Surfaces: watch template `cron/<id>.yaml` (kind `watch` for its instances), step `kind: script` (outcomes `success|fail|revise|wait`, `changes` is read as `revise`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and channels (`channels/<id>.yaml`).
+## Events and durable jobs
 
-### Step state machine
+The event bus persists named payloads with source and optional idempotency key. A unique event-name/key index deduplicates emissions. Declared event schemas validate payloads. Triggers match relative payload fields or restricted expressions and schedule actions; every matching trigger can run.
 
-Every step has one persisted state in `step_state.state`: `pending`, `ready`, `running`, `succeeded`, `failed`, `retry_wait`, `paused`, `waiting`, `needs_human`, `skipped` or `cancelled`. `packages/core/src/fsm/transition.ts` is the only place that decides what happens next: `transition(state, event, ctx)` is a pure function that returns the next state and a list of effects (data, not calls). `fsm/apply.ts` (`StepMachine`, reachable as `life.machine`) is the imperative shell: in one transaction it writes the state, appends a row to `step_transitions` (`quest_id, step_id, from, to, event, at`) and runs the synchronous effects (legacy `quest_steps` projection, counters, pause, timeline event, rerun flag); the asynchronous ones (drop poll, notify, block the quest, follow a loop rule) are handed back and run by `engine/settle.ts`. Only the fsm (and the repositories under `store/`) may write step control state; `scripts/rules.ts` enforces it. An event the state does not take throws `InvalidTransition`.
+Templates and conditions read payloads through `event`; `eventName`, `eventSource`, `eventKey` are separate metadata roots. Webhook payloads are `{ body, headers, query?, repo }`.
 
-Events: `ready`, `start`, `outcome` (`success|fail|revise|wait|halt`), `failure` (a typed `StepError`: `transient`, `contended` (waiting for a semaphore: short timer, no retry count), `quota`, `needs_input`, `config`, `fatal`), `timeout`, `suspend` (manual pause hit a running or waiting step), `timer` (retry backoff elapsed), `resume` (pause ended), `decided` (a `decide` or `message` signal answered a waiting or blocked step with `success`, `revise` or `rerun`), `reset`, `release`, `skip`, `assume`, `interrupted` (daemon restart found the step running) and `cancel`. `fsm/quest.ts` derives the quest state (`queued|running|waiting|paused|blocked|done|stopped`) from the step states plus the quest flags. `quest_steps.status` stays as the read model for the API (`pending|running|success|fail|changes|wait|halted|timeout`, `quest_steps.detail` keeps `skipped: <reason>` for display only); control flow reads only the state. The `approval` action parks in `needs_human` until `decide`; display status stays `wait`.
+Durable jobs, timers, outbox records and worker leases coordinate asynchronous execution. Waiting steps bind triggers to a specific waiting attempt and cursor. Stale or duplicate jobs cannot resolve later waits. Optional watcher jobs poll external state through the same event system.
 
-`recovery/classify.ts` turns an exception into a `StepError`; `ConfigError` (missing agent, branch or pipeline) is `config`, text that looks like an outage is `transient`, a quota or credit message is `quota`, anything else is `fatal`. A `config` or `fatal` error fails the step (`failure:config|fatal`) and blocks the quest with `error: <message>`.
+Child calls persist quest links and wait for child completion. Restart adopts existing children. Cancelling or redoing a parent stops active children and schedules compensation. Recovery, time budgets, automatic resume and watcher health are covered in [Recovery](recovery.md).
 
-Signals are four commands (`packages/sdk/src/signals.ts`): `decide { choice, note? }`, `message { text }`, `resume` and `stop { reason? }`. Actions receive only `decide` and `message`; `stop` and `resume` are quest-level and handled by the server. The v1 names map onto them in `packages/core/src/signals.ts`: `approve` is `decide approve`, `accept` is `decide accept`, `answer` is `decide answer` with the text as `note`, `feedback`, `steer` and `reply` are `message`, `reject` is `stop` with the reason `rejected by human`. `POST /api/quests/:id/signal` takes any of the four.
+## Ports and scripts
 
-### Pipeline model
+Runtime ports own agent sessions and support execution/abort. Session records retain runtime ownership so continuation and watcher delivery reach the correct runtime. Repository operations are behind an internal port implemented by the repository built-in; core does not contain repository-specific logic.
 
-A pipeline is a DAG (optional `limits` override the quest budget, an `approval` step with `on.revise` accepts feedback); independent steps run in parallel (only one agent with `permissions.workspace: write` at a time). The engine knows `StepKind { parallelSafe, run, signal? }` and the outcomes `success | fail | revise | wait | halt`. Loops (`on.fail`, `on.revise` with `goto`) stay bounded by `maxLoops` and `limits.maxFixLoops`; `on.changes` is rejected. A quest completes when every step succeeded (`quests.completed`, no merge concept); display status is derived at read time from generic step statuses plus an optional status hint a built-in stores as a fact (`hint: { status, lane }`). Lanes: `needs_you`, `working`, `waiting`, `ready`, `cleared`.
+The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 
-```yaml
-steps:
-  - id: ci
-    uses: wait
-    needs: [pr]
-    with:
-      triggers:
-        - when: github.ci.finished
-          match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: success }
-          then: { uses: wait.resolve, with: { outcome: success } }
-        - when: github.ci.finished
-          match: { repo: "{{pr.repo}}", pr: "{{pr.number}}", state: failure }
-          then: { uses: wait.resolve, with: { outcome: fail } }
-      watch: { every: 60s, uses: github.pr-status, with: { pr: "{{pr.number}}" } }
-    on: { fail: { goto: fix, prompt: "Repair {{detail}}" } }
-```
+With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
 
-`wait` uses the shared Trigger engine, not a private event matcher. Inline declarations are rendered once and bound to a durable waiting-attempt token and event cursor, atomically with the waiting state. `wait.resolve` is an existing-category core Action available only to that bound Trigger; it stores the event outputs and applies the FSM transactionally. Same-batch failure takes priority over success. Duplicate jobs and stale attempt tokens cannot complete a later wait. Restart retains bindings/cursors; completion, failure, stop or loop removes bindings and quest-scoped Watchers. An optional `watch` uses durable watch jobs. `until`, `failOn` and `react` are rejected; use scoped Triggers, explicit repair steps and bounded `on.fail` routing. See `docs/config.md`.
+## Automation and notifications
 
-### Event bus
+Cron entries schedule a `then` action; manual runs use the same execution path. Watch templates produce persisted instances with parameters, state, cadence and expiration. Instances may run in the background or bind to a quest/session.
 
-`events(id, name, key, payload, source, created_at)` plus a unique `(name, key)` index for idempotency, with change-data-capture rows. `emit(name, payload, key)` validates the payload against the declaring integration's schema (`quest.*` and `custom.*` are free; script events use `custom.*`). Emitting wakes every waiting quest, which re-evaluates its `wait` step.
+Webhook admission verifies signatures/tokens, filters subscriptions and payloads, checks rate limits and deduplicates deliveries before accepting asynchronous work. Parsers normalize bodies or emit provider events; `then` actions execute through triggers. Delivery history records processing outcomes.
 
-### Cron
+Channels fan notifications out to log, Telegram and configured send scripts. Project channels are scoped to project quests. Channel `events` filters use actual notification kinds such as `quest.completed` and `quest.blocked`.
 
-`cron/<id>.yaml`: `schedule`, `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, `deliver` and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (agent, prompt, skills, model pin, workdir) or `script` (run, args, env, timeoutSec). Schedule forms: cron expression, `every 30m|2h|1d`, `in 30m` (one run counted from creation or last edit of the schedule), ISO timestamp (one run) and `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`, `hourly`. `enabled` toggles scheduled running only; "run now" always works. State lives in `cron_state` (next run, script state), history in `cron_runs` (`trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`). An overlapping trigger under `concurrency: skip` is `skipped`; missed runs are replayed once only with `catchUp`. `deliver` targets: `local` (`~/.arise/cron/output/<job>/<ts>.md`), `telegram` and channel ids. Temporary quest jobs (`quest:<quest>:<step>`) poll waiting steps (a built-in probe, or a re-run of a waiting script step) and have no toggle.
+## HTTP and security
 
-### Watch templates and instances
+The main loopback listener serves the authenticated API and dashboard. Bearer credentials are generated privately or supplied through `ARISE_API_TOKEN`. Browser login exchanges a short-lived single-use code for a session cookie. Browser-session writes require an allowed Origin; the minimal health route is public.
 
-A watcher or cron script may also return `start: [{ pipeline, repo, prompt, facts, dedupeKey }]`; the server starts those quests (registering a known-path git checkout first) and skips a `dedupeKey` it has already started (event `quest.start`).
+A separate loopback webhook listener serves only hooks and health. Optional cloudflared tunneling targets that listener, not the API. Secrets stay in the home environment/state, not configuration payloads. See [Setup](setup.md) and [HTTP API](api.md).
 
-`cron/<id>.yaml` with a script `then` plus `params: [{ name, description, required, default }]`, `expires` and `instances: [{ params, every? }]` defines a startable watcher template (the cadence is `schedule: every <duration>`, min 5s). Unsupported watcher shapes are rejected rather than converted. A template is never scheduled directly; **instances** in `watch_instances` do the work (history in `cron_runs` under `watch:<instanceId>`). Instances may be reconciled from configuration or started on demand, optionally bound to a quest or recorded runtime session. The server executes scripts through the shared protocol (`kind: watch`), emits events and delivers notifications. Session operations use the recorded runtime owner, with no default-runtime fallback. Details and the CLI are in `docs/scripts.md`; HTTP routes are `/api/watchers` and `/api/watches`.
+The dashboard, CLI, MCP and Telegram use HTTP rather than direct store access. SSE provides CDC changes and live activity; logs and metrics have authenticated endpoints.
 
-### Webhooks
+## Storage and observability
 
-`webhooks/<id>.yaml` uses `verify` (`hmac-sha256`, `token` or a provider), `events`, `deliveryHeader`, `match`, a `parser` script, `prompt`, `then: [{ uses, with }]`, `deliver`, `deliverOnly`, duration-based `coalesce` and `rateLimit`. Unsupported signature, transform and action keys are rejected. Admission checks precede `202 accepted`; background work updates `webhook_deliveries`. See `docs/config.md` for configuration and `docs/api.md` for delivery responses.
+SQLite stores quests, facts/outputs, state/transitions, sessions, events, jobs, cron/watch state, webhook deliveries and pack metadata. The unused `prs`, `verify_runs` and `messages` tables have been removed by an append-only migration. Before pending migrations on an existing database, startup creates a consistent backup and refuses to migrate if backup fails.
 
-### Channels
-
-`channels/<id>.yaml` (`send`, `args`, `env`, `timeout`, `events` kind filter, `enabled`) defines scripts fed `{ kind: "notify", event: { kind, text, title, actions, questId, quest } }` on every matching notification, fanned out next to the log and Telegram channels. Project channels only see their project's quests. Results are kept in memory for the dashboard.
-
-### Quests without a repository
-
-A quest may have no repo. The working directory follows a fixed rule (`core/workdir.ts`, a pure function; the I/O is done by the server): with a repo, a git worktree on `arise/<id>`; without a repo but with an `agent` step, a plain directory `~/.arise/workspaces/<quest-id>/` that is removed when the quest ends or is stopped unless `workspace.keep: true`; with neither, no directory. A start request without a repo gets one only when its pipeline uses an action that `requires: [repo]` (`code.*`, `github.*`, `repo.*`); otherwise it runs without one. Core talks to git only through an internal `RepoPort` wired by the server to `packages/builtins/src/git/` (not an extension point and not visible to packs): `open`, `save`, `update`, `publish`, `diff`, `ahead`, `headSha`, `release`, `workdirs`, `dirty`, plus agent links. The `repo` capability is a null object for a quest without a repo: `save` and `diff` are no-ops (`diff` is empty), everything else fails with `this quest has no repository`. The actions `repo.commit`, `repo.push` and `repo.rebase` (`requires: [repo]`) fail clearly on a quest without a repo. The agent link `repo.autoCommit` commits after every run of an agent whose `permissions.workspace` is `write` on a quest with a repo (the `checkpoint` message of the step, of a loop rule or of a `react` rule; default `quest: <step>`); the link `repo.readGuard` rolls back and fails a read-only agent that edited files. `{{repo.diff}}` replaces `{{diff}}`.
-
-### Labels
-
-A quest has key/value labels (table `quest_labels`; `labels` in the start request, `pipeline.start`, a watch or cron start entry, `arise quest --label k=v`). A quest with a repo is labelled `repo: <name>`. `limits.byLabel.<key>.<value>` takes `maxConcurrent` (shared across every dispatcher) and `maxCostPerDayUsd`, for example `limits.byLabel.repo.my-repo.maxConcurrent: 1` or `limits.byLabel.team.support.maxCostPerDayUsd: 5`. There is no project or tenant concept.
-
-### Events
-
-The timeline kinds include `quest.blocked`, `quest.restarted` and `quest.completed`. Game-themed wording ("Penalty zone", "Quest cleared") stays only in the dashboard, the CLI and Telegram. The notification kind for a finished quest is `quest.completed`; channel `events:` filters use this name.
-
-### Built-in integration registration
-
-Registered statically from `packages/builtins` (`builtinModules()`). There is no Integration extension point and no discovery of `~/.arise/extensions`. Each builtin module exports `defineAction` / `defineWebhookParser` (and later watcher, channel, runtime, guardrail) contributions plus an asset directory. Module config lives only under `modules.<id>` in `config.yaml` so a module can be disabled without being an extension. The default pipeline is `config.yaml` `pipeline:`, not a field on a builtin. An invalid module is disabled with a problem list; pipelines using it are rejected with a message naming it and its state. `ModuleHost` (server) is an internal loader: a builtin may carry a `service` (background work such as the Telegram bot or GitHub webhook registration) that it starts for active modules; the service is not part of the SDK module contract and is not a user extension API. The git module (`repo`) is an internal builtin group that wires the `repo` capability and the `repo.*` actions.
-
-### Store
-
-Migrations are append-only. The store includes quests, step state and transitions, `quest_facts`, `events`, `cron_state`, `cron_runs`, `watch_instances`, `webhook_deliveries` and pack metadata. Domain outputs live in facts (`plan.*`, `pr.*`, `verify.ok`, status hints), and `quests.repo_id` is nullable. The tables `prs`, `verify_runs` and `messages` remain in the schema but are unused.
-
-Packs distribute configuration and scripts with deterministic locks, trust review, namespace/layer resolution and per-pack settings. Bundled code, GitHub and intake assets are builtin packs; Telegram is a Channel/client. See [Packs](packs.md).
-
-## The built-in integrations
-
-- `github`: `GithubClient` over Octokit; steps `github.open-pr` (rebase, push, open or reuse a PR with a short body, set the review status, write `pr.*` facts) and `github.merge` (merge policy: auto, max diff lines, protected paths, review and verify requirements, CI green; needs-human on denial; `approve` signal merges); probe `github.pr-status` (emits idempotent events keyed by repo, PR, sha and state, updates status hints; internal); webhook provider `github.hooks`; the service registers repo webhooks when the tunnel URL appears and opens a revert PR on `github.deployment.failed` for recently completed quests (`postMerge.revertOnDeployFailure`).
-
-  CI state: every check run and commit status on the head sha (except `arise/review`) counts. A check run that is not `success`, `neutral` or `skipped` once completed (`failure`, `startup_failure`, `action_required`, `timed_out`, `cancelled`) is a failure, and so is a completed check suite with such a conclusion even when it created no check run (a workflow that failed to start). `modules.github.merge.requiredChecks` (list of check run or status names, default empty) turns the gate explicit: only the listed checks count, a listed check that does not exist yet keeps the quest waiting (a PR can look green before Actions registers its checks), a failed one is a CI failure (the `ci-fixer` runs) and unlisted checks are ignored. With an empty list all checks count and `ciOptional` applies: when the PR has no checks at all, `ciOptional: true` treats that as green, `false` (default) keeps waiting. `ciOptional` is ignored once `requiredChecks` is set. The `github.ci.finished` failure event carries `failed`, the names and short details of the failing checks, which the `ci-fixer` prompt includes. The merge step re-checks CI with the same rule before merging.
-
-  Review and recovery: the quest review approval is posted as the `arise/review` status on the head sha; commits the quest pushes afterwards (`ci-fixer`, `implementer` reactions) inherit it when `github.merge` runs (event `review_carried`), unless a human review requested changes, which blocks auto-merge until it is cleared or the quest is approved by hand. A rebase conflict while opening or updating the PR parks the quest in the penalty zone with `rebase conflict` and leaves the worktree clean; `arise steer <id> "<guidance>"` (for example to rebase and resolve keeping both sides) hands the guidance to the implementer and the pipeline continues, while `arise retry <id>` re-runs the quest from the start. A deduplicated event that is emitted again (the poll sees the same green CI) refreshes its stored time, so a wait entered again after a retry completes on CI that was already green. Registry files edited directly on disk (for example a project `.arise/pipelines/code-quest.yaml`) are read at daemon start or on the next write through the API.
-
-  Pull request body: the quest title, the first part of the plan (at most 1500 characters, cut on a paragraph boundary and ended with `...`) and `Quest <id>`; the full plan stays in the quest.
-- `intake`: the default pipeline. Step `intake.route` asks the `orchestrator` bot to either ask questions (`QUESTIONS:`, answered through the same grill flow as the code planner: `plan.state`/`plan.questions`, `answer`/`accept` signals, at most 3 rounds) or route (`ROUTE:` with pipeline, title and prompt, checked against the enabled pipelines, retried twice; the orchestrator never picks a repository, the routed pipeline does). The route step outputs `pipeline`, `title`, `prompt` and the original `facts`; the `dispatch` step of the `intake` pipeline is a `pipeline.call` that starts the child quest with those facts, links it to the intake quest in `quest_links` (kind `call:dispatch:<token>`) and keeps the intake quest waiting until the child finishes; stopping the intake quest stops the child. There is no `intake.dispatch` event or intake service any more. Script start requests without a pipeline set `intake.mode: autonomous` so the orchestrator decides alone. Pipeline `general` with bot `general` handles requests no specific pipeline fits. A start request without a repo still runs `code-quest` on the workspace repository (`~/.arise/workspace`); pipelines that do not use git run without one.
-- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `modules.code.verify`); agents `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer`; pipeline `code-quest`.
-- `telegram`: a Channel (notifications, buttons) plus an HTTP client of the daemon (quest commands, live progress, model settings); it declares `requires: []` and gets no in-process parts. Plugins declare the client parts they need (`control`, `reader`, `events`, `feed`) and `ModuleHost` hands over only those.
-
-## Dashboard
-
-Tabs: Quests, Pipelines, Cron, Webhooks, Channels (Work); Agents, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs (watch templates marked, without Run now) with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Channels lists the last delivery result of each channel script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Cron tab also lists watch instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled template (parameters, TTL, interval, optional quest or OpenCode session); templates are edited in the cron editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` channels. Agent and channel shortcut overrides use `go.agents` and `go.channels`; overrides stored under removed IDs reset rather than migrate.
-
-## Recovery
-
-A recovery layer (`docs/recovery.md`) keeps quests moving: per-step `timeoutMin` and `idleMin` guards (aborting the agent session or killing the script, `on.timeout` loop rule), the quest `maxMinutes` enforced while a step runs, a generic error classifier with backoff retries and quota pauses (`fallbackModels`, scripts answer `retry` or exit 75), resume from the stored step checkpoint after a daemon restart, retry/skip/goto/edit-facts/interrupt controls, `maxWaitMin` and `remindMin`, watcher health events, a five-minute watchdog and `arise doctor`. It lives in `packages/core/src/recovery` plus the executor (`quest-executor.ts`, the class `QuestExecutor` that runs a quest), `fsm/`, `engine/settle.ts` and `dispatcher.ts`; the server adds `watchdog.ts`, `doctor.ts` and the control routes.
+Structured logs include execution identifiers where available. Telemetry provides job, step, agent and script spans plus metrics. Optional OTLP export is configured at user scope; no exporter is enabled by default. The watchdog and doctor expose operational health independently of quest success.

@@ -1,20 +1,53 @@
-# arise
+# Arise
 
-Generic, project-agnostic pipeline platform over the OpenCode coding agent. A quest runs through a pipeline: a DAG of steps defined in YAML, where each step binds its own agent, skills, tools and MCP servers. The core knows only generic steps (`agent`, `shell`, `script`, `approval`, `wait`, `notify`), an event bus, cron jobs, webhooks, watchers and channels. GitHub, code planning (the `code-quest` pipeline: plan, implement, verify, review, open a PR, wait for CI and merge) and Telegram are built in. You hand work over with a prompt only: the built-in orchestrator (`intake`, the default pipeline) clarifies the request, then starts the quest on the pipeline and repository that fit, or on the `general` pipeline when nothing specific does.
+Arise runs durable YAML pipelines with agents, scripts, approvals and event-driven waits. A quest is one pipeline run. Manage quests and configuration through the dashboard, CLI, HTTP API or stdio MCP server.
 
-You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform, a watcher or a channel. See `docs/scripts.md`.
+Domain workflows ship as built-in integrations and packs. Your own configuration and executable scripts live in `~/.arise/` or a project's `.arise/`, not in the source tree.
 
-Your own agents, skills, tools, MCPs, pipelines, cron jobs (including watch templates), webhooks, channels, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo. Agent definitions use `agents/`; notification scripts use `channels/`, matching the dashboard and HTTP registry names.
+## Start
 
-- `packages/sdk` `@arise/sdk`: internal contract between core and the built-ins (ports, host types, the script protocol constants)
-- `packages/core` DAG engine, quests, store, event bus, registries, cron scheduler, script protocol, webhook helpers
-- `packages/adapters` OpenCode runtime, scratch directories, shell and script runners
-- `packages/builtins` the built-in GitHub, code and Telegram integrations, registered statically
-- `packages/server` daemon: REST, SSE, webhook receiver, tunnel, cron wiring, channel fan-out
-- `packages/dashboard` management console
-- `packages/cli` the `arise` command, a thin HTTP client plus local skill import and `arise script test`
-- `packages/mcp` stdio MCP server so other agents can drive arise
-- `defaults/` generic tools, skills and MCP definitions (data only)
-- `examples/arise` reference YAML and `examples/arise/scripts` sample scripts
+Requires [Bun](https://bun.sh) 1.4+ and [OpenCode](https://opencode.ai).
 
-See `docs/architecture.md` for architecture, `docs/scripts.md` to extend arise, `docs/recovery.md` for timeouts, retries, resume and health checks and `docs/setup.md` to run it.
+```bash
+bun install --frozen-lockfile
+bun run build
+cd packages/cli
+bun link
+arise daemon
+```
+
+In another terminal:
+
+```bash
+arise dashboard
+arise repo add /path/to/project
+arise quest "add a health endpoint" --repo /path/to/project --pipeline code-quest
+arise status
+```
+
+`arise dashboard` prints a single-use login link valid for two minutes. The API and dashboard bind to loopback port `7777`; the separate webhook listener defaults to `7778`. API clients authenticate with a bearer token; browser sessions use an HttpOnly cookie. A quick tunnel exposes only webhook ingress.
+
+## Quest controls
+
+```bash
+arise show <id>
+arise decide <id> approve
+arise message <id> "narrow the scope"
+arise restart <id>
+arise stop <id>
+arise doctor
+```
+
+`--from-start` on restart reruns the whole pipeline. `approve`, `answer`, `feedback`, `steer`, `reject` and `retry` are convenience commands. `arise stop --all` sets the global STOP; `arise resume` clears it.
+
+## Guides
+
+- [Setup, credentials and storage](docs/setup.md)
+- [Configuration and pipeline schema](docs/config.md)
+- [Scripts and automation](docs/scripts.md)
+- [HTTP API](docs/api.md)
+- [Recovery](docs/recovery.md)
+- [Architecture](docs/architecture.md)
+- [Packs](docs/packs.md)
+
+Examples live in `examples/arise/` and `examples/packs/`. Run `bun run check` and `bun run denylist` before contributing.
