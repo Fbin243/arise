@@ -44,6 +44,7 @@ export interface EntryInput {
   hash: string;
   assetsModule: string;
   mainModule: string;
+  runnerModule: string;
 }
 
 export function renderEntry(input: EntryInput): string {
@@ -53,6 +54,7 @@ export function renderEntry(input: EntryInput): string {
   );
   const entries = names.map((name, index) => `  ${JSON.stringify(name)}: file${String(index)},`);
   return [
+    `import { runMain } from ${JSON.stringify(input.runnerModule)};`,
     `import { registerEmbeddedAssets } from ${JSON.stringify(input.assetsModule)};`,
     ...imports,
     "",
@@ -62,7 +64,8 @@ export function renderEntry(input: EntryInput): string {
     ...entries.map((line) => `  ${line}`),
     "  },",
     "});",
-    `await import(${JSON.stringify(input.mainModule)});`,
+    `const { main } = await import(${JSON.stringify(input.mainModule)});`,
+    "await runMain(main);",
     "",
   ].join("\n");
 }

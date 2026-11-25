@@ -56,12 +56,15 @@ describe("embed assets", () => {
       hash: "abc",
       assetsModule: "/r/assets.ts",
       mainModule: "/r/main.ts",
+      runnerModule: "/r/citty.mjs",
     });
     expect(text).toContain('import { registerEmbeddedAssets } from "/r/assets.ts";');
     expect(text).toContain('import file0 from "/r/defaults/config.yaml" with { type: "file" };');
     expect(text).toContain('import file1 from "/r/dist/index.html" with { type: "file" };');
     expect(text).toContain('"defaults/config.yaml": file0,');
     expect(text).toContain('hash: "abc",');
-    expect(text).toContain('await import("/r/main.ts");');
+    expect(text).toContain('import { runMain } from "/r/citty.mjs";');
+    expect(text).toContain('const { main } = await import("/r/main.ts");');
+    expect(text).toContain("await runMain(main);");
   });
 });

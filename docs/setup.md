@@ -38,6 +38,14 @@ routes:
 
 `arise login` connects a model provider; `arise model` lists available models. Initialise configuration with `arise init --model provider/model`, or set `model: provider/model` in `~/.arise/config.yaml`. Builtin agents inherit that model. A file-specific model wins over the default, and a config `agents.<id>.model` override wins over both. Model changes apply on the next run.
 
+## Binary
+
+`bun run build:binary` builds the dashboard and compiles self-contained `arise` executables into `dist/` (gitignored): `dist/arise-darwin-arm64`, `dist/arise-darwin-x64`, `dist/arise-linux-x64` and `dist/arise-linux-arm64`. Pass `--host` for the current machine only or `--target=linux-x64` (repeatable) for specific targets. Windows is not supported.
+
+One binary is the CLI and the daemon: `arise daemon` runs the daemon, every other command talks to it over HTTP, and `arise version` prints the version without loading the server. The binary needs neither Bun nor the source tree. It embeds the defaults, the built-in packs and the dashboard, and extracts them once to `$ARISE_HOME/runtime/assets/<hash>/` at daemon start (the hash covers the content; older extractions are removed). `ARISE_DASHBOARD_DIR` still overrides the dashboard directory. User scripts ending in `.js`, `.mjs` or `.ts` are run with `bun`, which must then be on `PATH`; the OpenCode CLI is still required for agent runs.
+
+`bun run binary:smoke` builds the host binary (`--no-build` reuses `dist/`, `--binary=<path>` tests another file, `--idle=<seconds>` sets the idle time before measuring memory), then runs `arise version`, starts `arise daemon` from an empty directory with a temporary `ARISE_HOME` and free ports, and checks `/api/health`, the dashboard index, the `code-quest` pipeline and the `github` webhook. It prints the binary size, the time to a healthy daemon and the resident memory, and fails when one exceeds `scripts/perf-budget.json` (startup 2000 ms, memory 250 MB, binary 120 MB). CI runs the smoke for `linux-x64`.
+
 ## Docker
 
 ```bash
@@ -96,6 +104,7 @@ The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
 - `scripts/`: your executables; `schemas/`: editor schemas written by init.
 - `arise.db`: orchestration state; `state/`: generated API/webhook credentials.
 - `runtime/opencode/`: private OpenCode server state, see above.
+- `runtime/assets/`: assets extracted by the compiled binary.
 - `worktrees/`: repository-backed quest workdirs; `workspaces/`: repository-free scratch workdirs.
 - `logs/daemon.log`, `cron/output/`, `STOP`.
 

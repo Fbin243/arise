@@ -25,6 +25,7 @@ writeFileSync(
     hash: assetsHash(files),
     assetsModule: join(root, "packages/server/src/boot/assets.ts"),
     mainModule: join(root, "packages/cli/src/main.ts"),
+    runnerModule: Bun.resolveSync("citty", join(root, "packages/cli")),
   }),
 );
 for (const target of targets) {
