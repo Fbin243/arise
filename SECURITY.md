@@ -4,6 +4,10 @@
 
 Report vulnerabilities privately through a GitHub security advisory: <https://github.com/Fbin243/arise/security/advisories/new>. Do not open a public issue or pull request for a suspected vulnerability. Include the version or commit, the configuration involved, and steps to reproduce. You can expect an acknowledgement within a few days; fixes are released as soon as they are verified.
 
+## Supported versions
+
+Security fixes are made for the latest release and for `main`.
+
 ## Threat model
 
 arise is a single-user daemon that runs automation with the authority of the user who started it. It is designed for a personal machine or a private server, not as a multi-tenant service.
@@ -44,4 +48,5 @@ arise is a single-user daemon that runs automation with the authority of the use
 - Shell access given to agents. Agents and shell steps run commands as the user; limit what they can reach through the repositories and credentials you configure, not through arise.
 - Exactly-once execution. Jobs run at least once: after a crash or a retry a step can run again, so side effects must be idempotent.
 - Exposing the main API/dashboard listener to the public internet or an untrusted network. The token is a single shared credential with no rate limiting or per-user permissions; use a trusted network or an authenticating reverse proxy, and add its name to `ARISE_ALLOWED_HOSTS`.
+- Approvals are not bound to an identity or to the reviewed commit. Whoever can call the API can approve a waiting step, and an approval does not pin the SHA that was reviewed.
 - Denial of service against the local daemon.
