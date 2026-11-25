@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bytesToMb, checkBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import { bytesToMb, checkBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
 
 const root = resolve(import.meta.dir, "..");
@@ -96,7 +96,14 @@ try {
   console.log(
     `binary ${metrics.binaryMb.toFixed(1)} MB, startup ${metrics.startupMs.toFixed(0)} ms, rss ${metrics.rssMb.toFixed(1)} MB after ${String(idleMs / 1000)}s idle`,
   );
-  const problems = checkBudgets(metrics, readBudgets(readFileSync(join(root, "scripts/perf-budget.json"), "utf8")));
+  const problems = checkBudgets(
+    metrics,
+    overrideBudgets(readBudgets(readFileSync(join(root, "scripts/perf-budget.json"), "utf8")), {
+      startupMs: flag("startup-ms"),
+      rssMb: flag("rss-mb"),
+      binaryMb: flag("binary-mb"),
+    }),
+  );
   if (problems.length > 0) fail(problems.join("; "));
 } catch (error) {
   failure = error instanceof Error ? error.message : String(error);

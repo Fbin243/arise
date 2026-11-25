@@ -33,6 +33,17 @@ export function checkBudgets(metrics: Metrics, budgets: Budgets): string[] {
   );
 }
 
+export function overrideBudgets(budgets: Budgets, overrides: Partial<Record<keyof Budgets, string | undefined>>): Budgets {
+  const pick = (key: keyof Budgets): number => {
+    const raw = overrides[key];
+    if (raw === undefined) return budgets[key];
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) throw new Error(`budget override ${key} must be a positive number`);
+    return value;
+  };
+  return { startupMs: pick("startupMs"), rssMb: pick("rssMb"), binaryMb: pick("binaryMb") };
+}
+
 export function readBudgets(raw: string): Budgets {
   const data: unknown = JSON.parse(raw);
   if (typeof data !== "object" || data === null) throw new Error("budget file must be an object");

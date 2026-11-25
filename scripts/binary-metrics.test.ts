@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { bytesToMb, checkBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import { bytesToMb, checkBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 
 const budgets = { startupMs: 2000, rssMb: 250, binaryMb: 120 };
 
@@ -22,6 +22,13 @@ describe("binary metrics", () => {
     expect(parseRssKb(" 153600\n")).toBe(153600);
     expect(() => parseRssKb("")).toThrow("cannot parse rss");
     expect(bytesToMb(2 * 1024 * 1024)).toBe(2);
+  });
+
+  it("overrides single budgets", () => {
+    expect(overrideBudgets(budgets, {})).toEqual(budgets);
+    expect(overrideBudgets(budgets, { startupMs: "4000" })).toEqual({ ...budgets, startupMs: 4000 });
+    expect(() => overrideBudgets(budgets, { rssMb: "abc" })).toThrow("rssMb must be a positive number");
+    expect(() => overrideBudgets(budgets, { binaryMb: "0" })).toThrow("binaryMb must be a positive number");
   });
 
   it("reads the committed budget file", () => {
