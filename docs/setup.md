@@ -49,6 +49,19 @@ Webhooks have a separate loopback listener, `ARISE_WEBHOOK_PORT`, default `ARISE
 
 `ARISE_TUNNEL=none` is the default. `ARISE_TUNNEL=quick` starts cloudflared against only the webhook listener. The main listener also rejects Cloudflare-forwarded requests. Never expose the main API/dashboard port publicly.
 
+## OpenCode runtime
+
+Agents with `runtime: opencode` run on a private OpenCode server that the daemon starts, health-checks, restarts after a crash and stops on shutdown. It is separate from any OpenCode you use yourself: it listens on a free loopback port with a random password and keeps its state under `$ARISE_HOME/runtime/opencode/`:
+
+- `config/opencode.json` and `config/bound-skills/`: generated on every registry load; never edit them.
+- `data/` (including `opencode.db`), `state/`, `cache/`, `home/`, `xdg-config/`: server state. Sessions created by arise are stored here and do not show up in your own OpenCode.
+
+The server does not read `~/.config/opencode`, project `opencode.json`, `.opencode/`, `.agents/` or `.claude/` folders, or `AGENTS.md`/`CLAUDE.md` instructions: arise sets `OPENCODE_CONFIG_DIR`, `OPENCODE_DISABLE_PROJECT_CONFIG`, `OPENCODE_CONFIG_PROJECT_DISABLE`, `OPENCODE_DISABLE_CLAUDE_CODE*`, `OPENCODE_TEST_HOME`, `OPENCODE_DB` and the `XDG_*` directories, and strips any inherited `OPENCODE_*` variable. Put guidance for agents in the agent's `system`, skills and MCP entries, which arise passes through the generated config. Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-permissions).
+
+Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login` are saved in the arise-owned database. Logins stored by your own OpenCode are not shared (OpenCode 2.3.0 keeps them in its database and offers no read-only reference), so connect again or export the variable.
+
+arise supports OpenCode 2.3.0. The daemon logs a warning at startup if the binary reports another version; unknown tools stay denied. The OpenCode CLI must be on `PATH` of the daemon.
+
 ## Local data
 
 The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
@@ -58,6 +71,7 @@ The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
 - `agents/`, `skills/`, `tools/`, `mcps/`, `pipelines/`, `cron/`, `webhooks/`, `channels/`, `watchers/`, `triggers/`, `actions/`, `events/`, `guardrails/`, `runtimes/`: registry files.
 - `scripts/`: your executables; `schemas/`: editor schemas written by init.
 - `arise.db`: orchestration state; `state/`: generated API/webhook credentials.
+- `runtime/opencode/`: private OpenCode server state, see above.
 - `worktrees/`: repository-backed quest workdirs; `workspaces/`: repository-free scratch workdirs.
 - `logs/daemon.log`, `cron/output/`, `STOP`.
 

@@ -7,6 +7,7 @@ import { type FakeOptions, type Telemetry, makeFakePorts } from "@arise/core";
 import type { ProviderAuthPort as AccountsPort, TranscriptPort } from "@arise/sdk/ports";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
+import type { ServiceOptions } from "./options.js";
 import { QuestService } from "./quest-service.js";
 import { createApp } from "../http/app.js";
 import { defaultOrigins } from "../http/origin.js";
@@ -44,7 +45,13 @@ const SIMPLE = [
   "      message: shipped",
 ].join("\n");
 
-export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extraFiles: Record<string, string> = {}, telemetry?: Telemetry) {
+export function setup(
+  opts: FakeOptions = {},
+  transcript?: TranscriptPort,
+  extraFiles: Record<string, string> = {},
+  telemetry?: Telemetry,
+  onRegistriesReload?: ServiceOptions["onRegistriesReload"],
+) {
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const home = join(dir, "home");
   mkdirSync(join(home, "agents"), { recursive: true });
@@ -68,6 +75,7 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
     env: createEnv(readProcessEnv()),
     runtimes: () => fake.runtimeRegistry,
     ...(telemetry === undefined ? {} : { telemetry }),
+    ...(onRegistriesReload === undefined ? {} : { onRegistriesReload }),
   });
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);

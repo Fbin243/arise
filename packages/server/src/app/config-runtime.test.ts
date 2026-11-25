@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setup } from "./automation-support.js";
+import { setup as setupService } from "./test-support.js";
 
 const FOO = "schema:\n  type: object\n  required: [id]\n  additionalProperties: false\n  properties:\n    id: { type: string }\n";
 
@@ -142,6 +143,30 @@ it("validates an emit against the producing project's layers, never another proj
     expect(() => engine.bus.emit("only.a", { n: 1 }, { repoId: second.id })).toThrow("undeclared event");
     expect(() => engine.bus.emit("dup.x", { a: "x" })).toThrow(`declared differently by projects ${first.name}, ${second.name}`);
     expect(() => engine.bus.emit("dup.x", { a: "x" }, { repoId: second.id })).toThrow("event dup.x: b:");
+  } finally {
+    engine.close();
+  }
+});
+
+it("publishes every registry when repositories are registered and configuration reloads", () => {
+  const published: string[][] = [];
+  const { engine, dir } = setupService({}, undefined, {}, undefined, (registries) => {
+    published.push(registries.map((registry) => [...registry.agents.keys()].sort().join(",")));
+  });
+  try {
+    const before = published.length;
+    expect(before).toBeGreaterThan(0);
+    const other = join(dir, "second");
+    mkdirSync(join(other, ".arise", "agents"), { recursive: true });
+    writeFileSync(join(other, ".arise", "agents", "extra.yaml"), "model: test/work\n");
+    engine.config.registerRepo(other);
+    expect(published.length).toBeGreaterThan(before);
+    const last = published[published.length - 1] ?? [];
+    expect(last.some((agents) => agents.includes("extra"))).toBe(true);
+    expect(last.some((agents) => agents.includes("worker"))).toBe(true);
+    const count = published.length;
+    expect(engine.config.reloadAll()).toEqual([]);
+    expect(published.length).toBeGreaterThan(count);
   } finally {
     engine.close();
   }

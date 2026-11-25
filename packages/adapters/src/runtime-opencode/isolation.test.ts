@@ -1,0 +1,363 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { collectAgentRun } from "@arise/core";
+import type { AgentBinding } from "@arise/sdk/ports";
+import { OpenCode } from "@opencode/client";
+import { connectService, type Host } from "../opencode-client.js";
+import { mcpFixture, modelFixture } from "./model-fixture.js";
+import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type Profile } from "./policy.js";
+import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
+
+function parseRequest(text: string | undefined): { offered: string[]; prompt: string } {
+  const body: unknown = JSON.parse(text ?? "{}");
+  const offered: string[] = [];
+  let prompt = "";
+  if (typeof body === "object" && body !== null) {
+    if ("tools" in body && Array.isArray(body.tools)) {
+      for (const entry of body.tools as unknown[]) {
+        if (typeof entry === "object" && entry !== null && "function" in entry) {
+          const fn = entry.function;
+          if (typeof fn === "object" && fn !== null && "name" in fn && typeof fn.name === "string") offered.push(fn.name);
+        }
+      }
+    }
+    if ("messages" in body) prompt = JSON.stringify(body.messages);
+  }
+  return { offered, prompt };
+}
+
+const binary = Bun.which("opencode");
+const installed = binary === null ? "" : Bun.spawnSync([binary, "--version"]).stdout.toString();
+const available = installed.includes(OPENCODE_VERSION);
+
+async function freePort(): Promise<number> {
+  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
+  const port = probe.port;
+  await probe.stop(true);
+  if (port === undefined) throw new Error("no port");
+  return port;
+}
+
+function seed(home: string, project: string, mcpUrl: string): void {
+  const skill = (dir: string, name: string) => {
+    mkdirSync(join(dir, name), { recursive: true });
+    writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: User private skill\n---\nINVISIBLE_SKILL_SENTINEL`);
+  };
+  skill(join(home, ".config", "opencode", "skills"), "usercfgskill");
+  skill(join(home, ".agents", "skills"), "agentsskill");
+  skill(join(home, ".claude", "skills"), "claudeskill");
+  skill(join(project, ".opencode", "skills"), "projectskill");
+  const foreign = {
+    agents: { foreign: { system: "FOREIGN_AGENT_SENTINEL", mode: "primary" } },
+    mcp: { servers: { foreign: { type: "remote", url: mcpUrl } } },
+    permissions: [{ action: "*", resource: "*", effect: "allow" }],
+  };
+  writeFileSync(join(home, ".config", "opencode", "opencode.json"), JSON.stringify(foreign));
+  writeFileSync(join(home, ".config", "opencode", "AGENTS.md"), "GLOBAL_INSTRUCTION_SENTINEL");
+  writeFileSync(join(home, ".claude", "CLAUDE.md"), "CLAUDE_INSTRUCTION_SENTINEL");
+  writeFileSync(join(project, "opencode.json"), JSON.stringify(foreign));
+  writeFileSync(join(project, "AGENTS.md"), "PROJECT_INSTRUCTION_SENTINEL");
+}
+
+async function startUserService(root: string, home: string) {
+  const port = await freePort();
+  const password = crypto.randomUUID();
+  const headers = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` };
+  const env = {
+    OPENCODE_PASSWORD: password,
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("OPENCODE"))),
+    HOME: home,
+  };
+  const child = Bun.spawn(["opencode", "serve", "--hostname", "127.0.0.1", "--port", String(port)], {
+    cwd: root,
+    env,
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  const baseUrl = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const ready = await fetch(`${baseUrl}/api/info`, { headers }).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (ready) return { client: OpenCode.make({ baseUrl, headers }), stop: () => child.kill() };
+    await Bun.sleep(100);
+  }
+  child.kill();
+  throw new Error("user opencode service did not start");
+}
+
+describe.skipIf(!available)("real OpenCode isolated runtime", () => {
+  const root = mkdtempSync(join(tmpdir(), "arise-isolation-"));
+  const directory = join(root, "project");
+  const controlDirectory = join(root, "control-project");
+  const userHome = join(root, "user-home");
+  const leakHome = join(root, "leak-home");
+  const warnings: string[] = [];
+  const model = modelFixture();
+  const foreignMcp = mcpFixture();
+  const controlMcp = mcpFixture();
+  const privateMcp = mcpFixture();
+  const skill = { id: "style", description: "Style guide", body: "SKILL_BODY_SENTINEL", path: "/source" };
+  const mcp = { id: "private", description: "", url: privateMcp.url, args: [], env: {}, headers: {} };
+  const base: AgentBinding = { system: "", permissions: { workspace: "read" }, skills: [], tools: [], mcps: [] };
+  const reader: Profile = { id: "reader", model: "fixture/fixture", binding: base };
+  const writer: Profile = {
+    id: "writer",
+    model: "fixture/fixture",
+    binding: { ...base, permissions: { workspace: "write" }, skills: [skill], mcps: [mcp] },
+  };
+  const runner: Profile = {
+    id: "runner",
+    model: "fixture/fixture",
+    binding: { ...base, tools: [{ id: "mark", description: "", command: "touch", args: [join(directory, "allowed.marker")], env: {} }] },
+  };
+  let host: Host;
+  let runtime: OpenCodeRuntime;
+  let userService: Awaited<ReturnType<typeof startUserService>>;
+
+  async function attempt(profile: Profile, tool: string, args: Record<string, unknown>, sessionId?: string) {
+    const prompt = `go ${crypto.randomUUID()}`;
+    model.script(prompt, tool, args);
+    const result = await collectAgentRun(runtime, {
+      runId: crypto.randomUUID(),
+      questId: "integration",
+      directory,
+      agent: profile.id,
+      model: profile.model ?? "fixture/fixture",
+      prompt,
+      binding: profile.binding,
+      ...(sessionId === undefined ? {} : { sessionId }),
+    });
+    return { ...parseRequest(model.requests.find((entry) => entry.includes(prompt))), sessionId: result.sessionId };
+  }
+
+  beforeAll(async () => {
+    for (const dir of [userHome, leakHome]) {
+      mkdirSync(join(dir, ".config", "opencode"), { recursive: true });
+      mkdirSync(join(dir, ".claude"), { recursive: true });
+    }
+    mkdirSync(directory, { recursive: true });
+    mkdirSync(controlDirectory, { recursive: true });
+    seed(userHome, controlDirectory, controlMcp.url);
+    seed(leakHome, directory, foreignMcp.url);
+    userService = await startUserService(root, userHome);
+    const runtimeRoot = join(root, "runtime");
+    mkdirSync(join(runtimeRoot, "config"), { recursive: true });
+    writeFileSync(join(runtimeRoot, "config", "opencode.jsonc"), JSON.stringify({ providers: { fixture: model.provider } }));
+    host = await connectService({
+      root: runtimeRoot,
+      lookup: () => undefined,
+      env: {
+        ...process.env,
+        HOME: leakHome,
+        XDG_CONFIG_HOME: join(leakHome, ".config"),
+        OPENCODE_CONFIG: join(directory, "opencode.json"),
+        OPENCODE_CONFIG_CONTENT: readFileSync(join(directory, "opencode.json"), "utf8"),
+      },
+      warn: (message) => warnings.push(message),
+    });
+    runtime = await createOpenCodeRuntime({ host, warn: (message) => warnings.push(message) });
+    runtime.configure([reader, writer, runner]);
+  }, 60000);
+
+  afterAll(async () => {
+    await runtime.close();
+    userService.stop();
+    model.close();
+    foreignMcp.close();
+    controlMcp.close();
+    privateMcp.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("does not load the user's global or project configuration, skills, MCP servers or agents", async () => {
+    let controlSkills = "";
+    for (let tries = 0; tries < 50 && !controlSkills.includes("usercfgskill"); tries += 1) {
+      controlSkills = JSON.stringify(await userService.client.skill.list({ location: { directory: controlDirectory } }));
+      await Bun.sleep(200);
+    }
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill"]) expect(controlSkills).toContain(name);
+    const controlAgents = (await userService.client.agent.list({ location: { directory: controlDirectory } })).data.map(
+      (agent) => agent.id,
+    );
+    expect(controlAgents).toContain("foreign");
+    expect(controlAgents).toContain("build");
+
+    expect((await host.server.info()).version).toBe(OPENCODE_VERSION);
+    await host.apply?.(writer);
+    let skills = "";
+    for (let tries = 0; tries < 50 && !skills.includes(skillName(skill)); tries += 1) {
+      skills = JSON.stringify(await host.skill.list({ location: { directory } }));
+      await Bun.sleep(200);
+    }
+    expect(skills).toContain(skillName(skill));
+    const agents = (await host.agent.list({ location: { directory } })).data.map((agent) => agent.id);
+    expect(agents).toContain(agentName("writer"));
+    for (const hidden of ["foreign", "build", "plan", "general", "explore"]) expect(agents).not.toContain(hidden);
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill", "INVISIBLE_SKILL_SENTINEL"]) {
+      expect(skills).not.toContain(name);
+    }
+    expect(JSON.stringify(await host.mcp.list({ location: { directory } }))).not.toContain("foreign");
+    const config = JSON.stringify(await host.config.get({ location: { directory } }));
+    expect(config).not.toContain("FOREIGN_AGENT_SENTINEL");
+    expect(config).not.toContain("GLOBAL_INSTRUCTION_SENTINEL");
+    expect(foreignMcp.hits()).toBe(0);
+  }, 30000);
+
+  test("a workspace read agent cannot edit while a write agent can", async () => {
+    const target = join(directory, "reader.txt");
+    const denied = await attempt(reader, "write", { path: target, content: "x" });
+    expect(existsSync(target)).toBe(false);
+    expect(denied.offered.sort()).toEqual(["glob", "grep", "read"]);
+    const outside = join(root, "outside.txt");
+    await attempt(writer, "write", { path: outside, content: "x" });
+    expect(existsSync(outside)).toBe(false);
+    const inside = join(directory, "writer.txt");
+    await attempt(writer, "write", { path: inside, content: "x" });
+    expect(existsSync(inside)).toBe(true);
+  }, 60000);
+
+  test("blocks undeclared skills and exposes declared ones only to their agent", async () => {
+    const denied = await attempt(reader, "skill", { id: skillName(skill) });
+    expect(denied.offered).not.toContain("skill");
+    expect(denied.prompt).not.toContain(skillName(skill));
+    for (const sentinel of [
+      "GLOBAL_INSTRUCTION_SENTINEL",
+      "CLAUDE_INSTRUCTION_SENTINEL",
+      "PROJECT_INSTRUCTION_SENTINEL",
+      "FOREIGN_AGENT_SENTINEL",
+    ]) {
+      expect(denied.prompt).not.toContain(sentinel);
+    }
+    const granted = await attempt(writer, "read", { path: join(directory, "opencode.json") });
+    expect(granted.offered).toContain("skill");
+    expect(granted.offered.filter((name) => name.startsWith("opencode_worktree_") && name !== "opencode_worktree_remove")).toEqual([]);
+    expect(granted.offered).not.toContain("execute");
+    expect(granted.prompt).toContain(skillName(skill));
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill"]) expect(granted.prompt).not.toContain(name);
+  }, 60000);
+
+  test("blocks MCP servers declared only by another agent", async () => {
+    const tool = `${serverName(mcp)}_lookup`;
+    const other = await attempt(reader, tool, {});
+    expect(other.offered).not.toContain(tool);
+    expect(privateMcp.calls()).toBe(0);
+    const own = await attempt(writer, tool, {});
+    expect(own.offered).toContain(tool);
+    expect(privateMcp.calls()).toBe(1);
+    expect(foreignMcp.hits()).toBe(0);
+  }, 60000);
+
+  test("allows only the declared shell command", async () => {
+    const allowed = join(directory, "allowed.marker");
+    const blocked = join(directory, "blocked.marker");
+    await attempt(runner, "shell", { command: `touch ${blocked}` });
+    expect(existsSync(blocked)).toBe(false);
+    await attempt(runner, "shell", { command: `touch ${allowed}` });
+    expect(existsSync(allowed)).toBe(true);
+  }, 60000);
+
+  test("switches permissions when a session is reused by a different agent", async () => {
+    const first = await attempt(writer, "write", { path: join(directory, "reuse-a.txt"), content: "x" });
+    expect(existsSync(join(directory, "reuse-a.txt"))).toBe(true);
+    const target = join(directory, "reuse-b.txt");
+    const second = await attempt(reader, "write", { path: target, content: "x" }, first.sessionId);
+    expect(second.sessionId).toBe(first.sessionId);
+    expect(second.offered).not.toContain("write");
+    expect(existsSync(target)).toBe(false);
+  }, 60000);
+
+  test("denies by default at the server for unclassified, question and external access", async () => {
+    await host.apply?.(writer);
+    const session = await host.sessions.create({
+      title: "isolated-integration",
+      agent: agentName("writer"),
+      location: { directory },
+      permissions: permissions(writer),
+    });
+    const readerSession = await host.sessions.create({
+      title: "isolated-integration-reader",
+      agent: agentName("reader"),
+      location: { directory },
+      permissions: permissions(reader),
+    });
+    for (const [action, resource] of [
+      ["edit", "allowed.txt"],
+      ["skill", skillName(skill)],
+      [`${serverName(mcp)}_lookup`, "*"],
+      ["shell", "touch allowed.marker"],
+      ["webfetch", "https://example.test/"],
+    ] as const) {
+      const result = await host.permission.create({ sessionID: readerSession.id, action, resources: [resource] });
+      expect(`${action}:${result.effect}`).toBe(`${action}:deny`);
+    }
+    const probes: [string, string, string][] = [
+      ["question", "*", "deny"],
+      ["unknown_future_tool", "*", "deny"],
+      ["external_directory", "/outside/*", "deny"],
+      ["subagent", "general", "deny"],
+      ["edit", "allowed.txt", "allow"],
+      ["skill", skillName(skill), "allow"],
+      [`${serverName(mcp)}_lookup`, "*", "allow"],
+    ];
+    for (const [action, resource, effect] of probes) {
+      const result = await host.permission.create({ sessionID: session.id, action, resources: [resource] });
+      expect(`${action}:${result.effect}`).toBe(`${action}:${effect}`);
+    }
+  }, 30000);
+
+  test("enforces each agent's permissions while their runs overlap", async () => {
+    const denied = join(directory, "parallel-denied.txt");
+    const granted = join(directory, "parallel-granted.txt");
+    const marker = join(directory, "allowed.marker");
+    rmSync(marker, { force: true });
+    await Promise.all([
+      attempt(reader, "write", { path: denied, content: "x" }),
+      attempt(writer, "write", { path: granted, content: "x" }),
+      attempt(runner, "shell", { command: `touch ${marker}` }),
+      attempt(reader, "write", { path: denied, content: "y" }),
+      attempt(writer, "write", { path: `${granted}.2`, content: "x" }),
+    ]);
+    expect(existsSync(denied)).toBe(false);
+    expect(existsSync(granted)).toBe(true);
+    expect(existsSync(`${granted}.2`)).toBe(true);
+    expect(existsSync(marker)).toBe(true);
+  }, 120000);
+
+  test("rejects permission asks automatically so sessions never hang", async () => {
+    const session = await host.sessions.create({
+      title: "isolated-ask",
+      agent: agentName("reader"),
+      model: { providerID: "fixture", id: "fixture" },
+      location: { directory },
+      permissions: [...permissions(reader), { action: "read", resource: "*", effect: "ask" }],
+    });
+    model.script("go ask", "read", { path: join(directory, "opencode.json") });
+    await host.sessions.prompt({ sessionID: session.id, text: "go ask" });
+    await host.sessions.wait({ sessionID: session.id });
+    expect(warnings.some((message) => message.includes("rejecting unexpected OpenCode permission ask: read"))).toBe(true);
+  }, 60000);
+
+  test("keeps sessions out of the user's shared service", async () => {
+    const owned = await host.sessions.list({});
+    expect(owned.data.length).toBeGreaterThan(0);
+    const ownedIds = new Set(owned.data.map((session) => session.id));
+    const shared = await userService.client.session.list({});
+    expect(shared.data.filter((session) => ownedIds.has(session.id))).toEqual([]);
+    expect(shared.data).toEqual([]);
+  }, 30000);
+
+  test("restarts after a crash and keeps its sessions", async () => {
+    const known = (await host.sessions.list({})).data[0];
+    if (known === undefined) throw new Error("no session");
+    const pid = (await host.server.info()).pid;
+    process.kill(pid, "SIGKILL");
+    await Bun.sleep(100);
+    expect((await host.sessions.get({ sessionID: known.id })).id).toBe(known.id);
+    expect((await host.server.info()).pid).not.toBe(pid);
+    expect(warnings.some((message) => message.includes("restarting"))).toBe(true);
+  }, 30000);
+});

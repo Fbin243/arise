@@ -56,6 +56,28 @@ The script port executes a file with JSON stdin and captures bounded stdout/stde
 
 With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
 
+## OpenCode runtime isolation
+
+The daemon owns one private OpenCode server (pinned to OpenCode 2.3.0) on a free loopback port behind a random password. It runs with its own config, data, state, cache and home under `$ARISE_HOME/runtime/opencode`, and with global and project OpenCode configuration, skills, agents, MCP servers, plugins and instructions switched off. Sessions live in that server's own database, so they never appear in a user's OpenCode. The adapter health-checks the server, restarts it after a crash, compares its reported version with the pin (a mismatch is logged, nothing else changes) and stops it with the daemon. All sessions and worktrees share this one process.
+
+Permissions are enforced by OpenCode, not described in prompts. On every registry load the adapter generates the server configuration: built-in agents are disabled, the default agent denies everything, and every OpenCode-runtime agent `x` becomes the agent `arise-x`. Each session is created on that agent with an ordered rule list that starts with a deny-all rule, then the always-safe baseline, then only what the agent's bindings declare. OpenCode drops tools that are denied outright from the model's tool list and rejects the rest at call time. An agent that does not declare a skill or MCP server cannot see, load or call it.
+
+| Declaration                                            | OpenCode rules                                                                                                               |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| baseline                                               | allow `read`, `glob`, `grep`, `list`, `todowrite`, `todoread`                                                                |
+| `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                                  |
+| every agent                                            | deny `external_directory`, `question`, `subagent`, `execute`, `browser`, `generate_image` and the session/worktree utilities |
+| tool bindings                                          | allow `shell` for `<command> <args> *` of each bound tool only                                                               |
+| skill bindings                                         | allow `skill` for that skill's generated id; skill text is materialized as an OpenCode skill, not pasted into the prompt     |
+| MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; allow `<server>_*` and that server's resources only for agents that bind it      |
+| `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                                    |
+
+Tool classification is a static table for the pinned version (`runtime-opencode/policy.ts`), because OpenCode 2.3.0 exposes no tool catalog. A test fails when a tool documented for that version is missing from the table; at runtime, an unlisted tool name seen in session events is logged once and stays denied by the deny-all rule. Any permission question OpenCode raises is rejected and logged, so a session never waits for a human.
+
+Changing the generated configuration needs an OpenCode reload, which interrupts running steps. The adapter therefore applies it only after in-flight runs finish and holds new runs back for the duration; configurations that do not change cause no reload. A session reused by a different agent is switched to that agent and its permissions before the next prompt.
+
+Known limits (tracked for later): shell commands still inherit the daemon environment; no scoped API tokens or OS sandbox exist for allowed shell commands; `opencode_worktree_remove` uses the `edit` action, so write agents can see it, but the server records no worktrees because creation is denied; instructions files such as `AGENTS.md` are not loaded automatically, so project guidance belongs in the agent's `system`.
+
 ## Automation and notifications
 
 Cron entries schedule a `then` action; manual runs use the same execution path. Watch templates produce persisted instances with parameters, state, cadence and expiration. Instances may run in the background or bind to a quest/session.

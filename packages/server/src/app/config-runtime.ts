@@ -204,6 +204,7 @@ export class ConfigRuntime {
   registerRepo(path: string): RepoRuntime {
     const rt = this.link().factory.repo(path, this.loadFor(path));
     this.repos.set(rt.id, rt);
+    this.publishRegistries();
     return rt;
   }
 
@@ -260,7 +261,12 @@ export class ConfigRuntime {
       }
     }
     reloadTriggers(this.must().store, this.allRegistries());
+    this.publishRegistries();
     return problems;
+  }
+
+  private publishRegistries(): void {
+    this.o.onRegistriesReload?.([this.baseRegistries, ...[...this.repos.values()].map((rt) => rt.pipeline.registries)]);
   }
 
   hasCronProblems(): boolean {
