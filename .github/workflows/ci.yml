@@ -32,4 +32,3 @@ jobs:
       - run: bun run build
       - name: audit
         run: bun run audit
-        continue-on-error: true
