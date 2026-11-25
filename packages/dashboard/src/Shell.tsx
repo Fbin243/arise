@@ -15,6 +15,7 @@ import { useListMemory } from "./use-list-memory";
 import { go, runCommand, useShortcuts } from "./use-shortcuts";
 import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
+import { RuntimeBanner } from "./components/RuntimeBanner";
 import { WhichKey } from "./components/WhichKey";
 import type { PaletteEntry } from "./palette";
 import { dangerButton, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
@@ -209,6 +210,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         <Sidebar route={route} />
       </aside>
       <div className="min-w-0">
+        <RuntimeBanner />
         <header className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />

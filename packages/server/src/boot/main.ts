@@ -2,6 +2,8 @@
 import { procName } from "@arise/adapters";
 import { daemonRestartArgv, runtimeKind } from "./assets.js";
 import { startDaemon } from "./daemon.js";
+import { bootConfig, readProcessEnv } from "./env.js";
+import { watchParent } from "./parent-watch.js";
 
 process.title = procName("daemon");
 
@@ -29,3 +31,6 @@ const restart = (): void => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 process.on("SIGUSR2", restart);
+
+const parentPid = bootConfig(readProcessEnv()).parentPid;
+if (parentPid !== undefined) watchParent(parentPid, shutdown);

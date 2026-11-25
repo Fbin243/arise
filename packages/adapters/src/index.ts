@@ -4,6 +4,7 @@ export { mcpConfig, resolveRefs, type EnvLookup, type McpConfig } from "./mcp-at
 export { createLogChannel } from "./log-channel.js";
 export { createScratchDirs } from "./scratch-dirs.js";
 export { procId, procName, type ProcKind } from "./proc-name.js";
+export { OPENCODE_UNAVAILABLE } from "./runtime-opencode/unavailable.js";
 export { createOpenCodeRuntime, type Completer, type OpenCodeRuntime, type OpenCodeRuntimeOptions } from "./runtime-opencode/runtime.js";
 export { createLlmRuntime, type LlmRuntimeOptions } from "./runtime-llm.js";
 export { llmCostUsd, providerOf, type LlmPricing } from "./llm-pricing.js";

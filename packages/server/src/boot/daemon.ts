@@ -37,6 +37,7 @@ import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
+import { removePidFile, writePidFile } from "./pidfile.js";
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
@@ -288,12 +289,14 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
   service.automation.watches.start();
   service.automation.startTimers();
   watchdog.start();
+  writePidFile(cfg.home, process.pid, cfg.parentPid);
 
   return {
     service,
     port: cfg.port,
     tunnelUrl: tunnel?.url,
     async stop() {
+      removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();
       cdc.stop();
