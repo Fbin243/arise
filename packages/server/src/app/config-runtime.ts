@@ -17,6 +17,9 @@ import {
   eventPayloadProblem,
   moduleSettings,
   needsRepo,
+  routeTable,
+  routeTableProblems,
+  routeTableWarnings,
 } from "@arise/core";
 import { API_VERSION } from "@arise/sdk/plugin";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
@@ -94,8 +97,13 @@ export class ConfigRuntime {
     this.basePacks = resolved.packs;
   }
 
-  resolveFor(projectDir: string | null, set: ModuleSet, config: Pick<AriseConfig, "agents">, extraLayers: Layer[] = []): Resolved {
-    return resolveRegistries({
+  resolveFor(
+    projectDir: string | null,
+    set: ModuleSet,
+    config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes">>,
+    extraLayers: Layer[] = [],
+  ): Resolved {
+    const resolved = resolveRegistries({
       home: this.o.home ?? null,
       projectDir,
       defaultsDir: DEFAULTS_DIR,
@@ -106,6 +114,12 @@ export class ConfigRuntime {
       apiVersion: API_VERSION,
       extraLayers,
     });
+    const table = routeTable({ routes: config.routes ?? [] }, resolved.registries);
+    return {
+      ...resolved,
+      problems: [...resolved.problems, ...routeTableProblems(table)],
+      warnings: [...resolved.warnings, ...routeTableWarnings(table)],
+    };
   }
 
   allPacks(): LoadedPack[] {
@@ -284,6 +298,7 @@ export class ConfigRuntime {
   }
 
   private validateEvent(name: string, payload: Record<string, unknown>, repoId?: string): string | null {
+    if (name === "request.received" || name === "request.rejected") return null;
     if (/^(?:quest|arise|hook|cron|watch)\./.test(name)) return null;
     const declared = this.declaredEvent(name, repoId);
     if (name.startsWith("custom.")) return declared === undefined ? null : declaredProblem(declared, payload);

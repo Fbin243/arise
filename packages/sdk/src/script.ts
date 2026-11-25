@@ -1,6 +1,6 @@
 export const SCRIPT_PROTOCOL = 1;
 
-export const SCRIPT_KINDS = ["step", "cron", "webhook", "notify", "watch", "guardrail"] as const;
+export const SCRIPT_KINDS = ["step", "cron", "webhook", "notify", "watch", "guardrail", "route"] as const;
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 
 export type ScriptOutput =

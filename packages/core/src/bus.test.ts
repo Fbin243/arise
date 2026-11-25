@@ -46,3 +46,64 @@ test("hands the producing repo to the validator and leaves unscoped emits unscop
   bus.emit("custom.a", {}, repoScope("r2"));
   expect(seen).toEqual([undefined, "r1", undefined, "r2"]);
 });
+
+test("reserves routing events even when an application validator accepts everything", () => {
+  const store = new Store();
+  const bus = new EventBus(store);
+  const sources: Array<string | undefined> = [];
+  bus.validate = (_name, _payload, _repo, source) => {
+    sources.push(source);
+    return null;
+  };
+  const payload = { source: "cli", text: "x" };
+  expect(() => bus.emit("request.received", payload)).toThrow("reserved");
+  expect(() => bus.emit("quest.routed", {}, { source: "script" })).toThrow("reserved");
+  expect(() => bus.emit("request.received", {}, { source: "ingress:http" })).toThrow("source");
+  const first = bus.emit("request.received", payload, { source: "ingress:cli", key: "once" });
+  expect(first?.name).toBe("request.received");
+  expect(bus.emit("request.received", payload, { source: "ingress:cli", key: "once" })).toBeUndefined();
+  expect(sources).toEqual(["ingress:cli", "ingress:cli"]);
+  store.close();
+});
+
+test("routing events dedupe and roll back together across nested transactions", () => {
+  const store = new Store();
+  const bus = new EventBus(store);
+  const flushed: string[] = [];
+  bus.afterEmit = (event) => {
+    flushed.push(event.name);
+  };
+  store.afterTx = () => {
+    flushed.push("committed");
+  };
+  store.withTx(() => {
+    const request = bus.emit("request.received", { source: "cli", text: "hello" }, { source: "ingress:cli", key: "success" });
+    if (request === undefined) throw new Error("missing request");
+    store.withTx(() => {
+      bus.emit(
+        "quest.routed",
+        {
+          questId: "q",
+          pipeline: "p",
+          route: { by: "explicit", rule: "p", request: request.id },
+        },
+        { source: "ingress:cli", key: "success" },
+      );
+    });
+    expect(flushed).toEqual([]);
+  });
+  expect(flushed).toEqual(["committed"]);
+  expect(store.events.bus(["request.received", "quest.routed"], 0)).toHaveLength(2);
+  expect(() =>
+    store.withTx(() => {
+      bus.emit("request.received", { source: "cli", text: "hello" }, { source: "ingress:cli", key: "rollback" });
+      store.withTx(() => {
+        bus.emit("request.rejected", { request: "e", error: "no route", suggestions: [] }, { source: "ingress:cli", key: "rollback" });
+        throw new Error("abort");
+      });
+    }),
+  ).toThrow("abort");
+  expect(store.events.bus(["request.received", "quest.routed", "request.rejected"], 0)).toHaveLength(2);
+  expect(flushed).toEqual(["committed"]);
+  store.close();
+});

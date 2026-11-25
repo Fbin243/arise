@@ -19,7 +19,14 @@ export const WatcherFileSchema = z.strictObject({
   params: jsonSchemaObject().optional(),
   every: duration().optional(),
   expires: duration().optional(),
-  emits: z.array(z.string().min(1)).default([]),
+  emits: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .refine((name) => !name.startsWith("request."), "request.* events are reserved for ingress routing"),
+    )
+    .default([]),
   ["then"]: ThenSchema.optional(),
   instances: z.array(InstanceSchema).default([]),
   deliver: z.array(z.string()).default([]),

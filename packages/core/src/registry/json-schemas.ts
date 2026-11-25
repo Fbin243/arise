@@ -85,7 +85,7 @@ export interface SchemaViolation {
 }
 
 const EXPR_FIELDS = new Set(["if", "when"]);
-const PATH_FIELDS = new Set(["run", "parser", "filter", "send"]);
+const PATH_FIELDS = new Set(["run", "parser", "filter", "send", "route"]);
 const TEMPLATE_FIELDS = new Set(["prompt", "dedupeKey", "key", "checkpoint", "exhausted", "message"]);
 const MUST_BE_TEMPLATE = new Set(["prompt", "dedupeKey", "checkpoint", "exhausted"]);
 

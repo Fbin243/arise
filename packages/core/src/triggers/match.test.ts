@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { triggerIfMatches } from "./match.js";
+import { conditionOf, triggerIfMatches } from "./match.js";
 
 const event = {
   id: "e",
@@ -11,6 +11,9 @@ const event = {
 };
 
 test("matches object if expressions and empty if", () => {
+  expect(conditionOf({})).toBeNull();
+  expect(conditionOf({ match: { n: 1 } })).toBe('{"n":1}');
+  expect(conditionOf({ if: "event.n == 1" })).toBe("event.n == 1");
   expect(triggerIfMatches(null, event)).toBe(true);
   expect(triggerIfMatches(JSON.stringify({ priority: "high" }), event)).toBe(true);
   expect(triggerIfMatches(JSON.stringify({ priority: "low" }), event)).toBe(false);

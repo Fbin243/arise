@@ -23,6 +23,7 @@ export function checkAgentRef(rep: Report, ref: string, r: Registries): void {
 }
 
 export function eventKnown(name: string, kinds: KindSets): boolean {
+  if (name.startsWith("request.")) return false;
   return kinds.events.has(name) || name.startsWith(CORE_EVENT_PREFIX) || name.startsWith(FREE_EVENT_PREFIX);
 }
 

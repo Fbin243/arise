@@ -1,5 +1,16 @@
 import type { ExecResult, RunStatus, TriggerRow } from "@arise/core";
-import { recordOf, renderString, eventContext, runScript, scriptDirs, keepHolds, leave, triggerAcquire, triggerRateOk } from "@arise/core";
+import {
+  recordOf,
+  renderString,
+  eventContext,
+  runScript,
+  scriptDirs,
+  keepHolds,
+  leave,
+  triggerAcquire,
+  triggerRateOk,
+  applyScriptFilter,
+} from "@arise/core";
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 import { findCron } from "./cron-jobs.js";
@@ -98,13 +109,7 @@ async function applyFilter(engine: QuestService, row: TriggerRow, event: BusEven
     },
     { event: event.payload, trigger: row.id, payload: event.payload },
   );
-  if (out.kind === "silent") return undefined;
-  if (out.kind === "failed") throw new Error(out.detail);
-  if (out.kind === "text") return { ...event, payload: { text: out.text } };
-  const value = out.value;
-  if (value["ignore"] === true) return undefined;
-  const payload = "payload" in value ? recordOf(value["payload"]) : value;
-  return { ...event, payload };
+  return applyScriptFilter(out, event);
 }
 
 function optionsOf(row: TriggerRow): Record<string, unknown> {

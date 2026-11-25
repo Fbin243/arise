@@ -3,6 +3,6 @@ import { BUILTIN_TARGETS, SCRIPT_KINDS, SCRIPT_PROTOCOL } from "./script.js";
 
 test("exposes the script protocol version, kinds and built-in delivery targets", () => {
   expect(SCRIPT_PROTOCOL).toBe(1);
-  expect(SCRIPT_KINDS).toEqual(["step", "cron", "webhook", "notify", "watch", "guardrail"]);
+  expect(SCRIPT_KINDS).toEqual(["step", "cron", "webhook", "notify", "watch", "guardrail", "route"]);
   expect(BUILTIN_TARGETS).toContain("local");
 });

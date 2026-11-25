@@ -773,7 +773,7 @@ export declare const FULL_RUNTIME_CAPS: RuntimeCapabilities;
 export declare const LLM_RUNTIME_CAPS: RuntimeCapabilities;
 // ---- script.d.ts ----
 export declare const SCRIPT_PROTOCOL = 1;
-export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail"];
+export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail", "route"];
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 export type ScriptOutput = {
     kind: "silent";

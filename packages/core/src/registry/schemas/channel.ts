@@ -9,6 +9,7 @@ export const ChannelSchema = z.strictObject({
   description: DESCRIPTION,
   send: scriptPath(),
   receive: z.string().min(1).optional(),
+  pipeline: z.string().min(1).optional(),
   args: z.array(z.string()).default([]),
   env: envNames().optional(),
   defaults: z.record(z.string(), z.unknown()).default({}),
@@ -23,6 +24,7 @@ export interface Channel extends ScriptFields {
   id: string;
   description: string;
   receive: string | undefined;
+  pipeline?: string | undefined;
   defaults: Record<string, unknown>;
   events: string[];
   enabled: boolean;
@@ -37,6 +39,7 @@ export function lowerChannel(doc: ChannelDoc, id: string): Channel {
     env: lowerEnv(doc.env),
     timeoutSec: doc.timeout === undefined ? CHANNEL_TIMEOUT_SEC : seconds(doc.timeout),
     receive: doc.receive,
+    pipeline: doc.pipeline,
     defaults: doc.defaults,
     events: doc.events,
     enabled: doc.enabled,
