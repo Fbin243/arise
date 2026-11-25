@@ -1,4 +1,4 @@
-import { isPackageSource, pkgOf } from "./fitness.js";
+import { isPackageSource, pkgOf } from "./paths.js";
 
 export interface FileCoverage {
   file: string;

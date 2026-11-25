@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isPackageSource, pkgOf } from "./fitness.js";
+import { isPackageSource, pkgOf } from "./paths.js";
 import { type FileCoverage, type Rate, percent, readLcov } from "./lcov.js";
 
 const root = new URL("..", import.meta.url).pathname;

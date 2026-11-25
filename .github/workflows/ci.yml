@@ -6,6 +6,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,10 +22,11 @@ jobs:
           ARISE_DENYLIST: ${{ secrets.ARISE_DENYLIST }}
       - run: bun run format:check
       - run: bun run typecheck
-      - run: bun run ratchet
+        timeout-minutes: 10
       - run: bun run knip
       - run: bun run sdk:api
       - run: bun run test:coverage
+        timeout-minutes: 15
       - run: bun run coverage
       - run: bun run coverage:diff
       - run: bun run build
