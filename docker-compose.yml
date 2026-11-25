@@ -9,6 +9,8 @@ services:
       ARISE_TELEGRAM_TOKEN: ${ARISE_TELEGRAM_TOKEN:-}
       ARISE_TELEGRAM_CHAT_ID: ${ARISE_TELEGRAM_CHAT_ID:-}
       ARISE_WEBHOOK_SECRET: ${ARISE_WEBHOOK_SECRET:-}
+      ARISE_API_TOKEN: ${ARISE_API_TOKEN:?set ARISE_API_TOKEN in .env, the container binds 0.0.0.0}
+      ARISE_ALLOWED_HOSTS: ${ARISE_ALLOWED_HOSTS:-}
       ARISE_TUNNEL: ${ARISE_TUNNEL:-none}
     volumes:
       - arise-data:/data

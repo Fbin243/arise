@@ -22,6 +22,7 @@ import { QuestService } from "../app/quest-service.js";
 import { ensureWorkspace, workspacePath } from "../app/workspace-repo.js";
 import { createApp } from "../http/app.js";
 import { ApiAuth } from "../http/auth.js";
+import { HostAllowlist } from "../http/host-guard.js";
 import { createWebhookApp } from "../http/webhooks.js";
 import { defaultOrigins } from "../http/origin.js";
 import { createStaticHandler } from "../http/static.js";
@@ -34,7 +35,7 @@ import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
-import { type BootConfig, type Vars, bootConfig, readProcessEnv, stopFilePath } from "./env.js";
+import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
@@ -97,7 +98,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const cfg = bootConfig(vars);
   mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
   const { log, fileLog } = createLogger(cfg);
-  const env = await loadSecrets(cfg.home, vars, resolveGithubToken);
+  const env = await loadSecrets(cfg.home, vars, resolveGithubToken, !isLoopbackHost(cfg.host));
   const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
   const locale = cfg.locale ?? userConfig.notify.locale;
   const otlp = startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
@@ -185,7 +186,8 @@ function prepare(service: QuestService, infra: Infrastructure): void {
   for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
-function httpApp(infra: Infrastructure, service: QuestService, cdc: ChangeBroadcaster, url: PublicUrl) {
+function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist }) {
+  const { service, cdc, url, hosts } = parts;
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
   const dashboardDir = cfg.dashboardDir ?? join(import.meta.dir, "../../../dashboard/dist");
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
@@ -195,7 +197,8 @@ function httpApp(infra: Infrastructure, service: QuestService, cdc: ChangeBroadc
     accounts,
     cdc,
     activity,
-    allowedOrigins: defaultOrigins(cfg.port),
+    allowedOrigins: defaultOrigins(cfg.port, hosts.origins()),
+    hosts,
     stopFile: service.stopFile,
     integrations: moduleHost,
     publicUrl: () => url.current,
@@ -249,15 +252,25 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       apiUrl: `http://127.0.0.1:${cfg.port}`,
     },
   }));
-  const { app, auth } = httpApp(infra, service, cdc, url);
+  const hosts = new HostAllowlist(cfg.allowedHosts);
+  const webhookHosts = new HostAllowlist(cfg.allowedHosts);
+  const { app, auth } = httpApp(infra, { service, cdc, url, hosts });
 
-  const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: "127.0.0.1", idleTimeout: 0 });
-  const webhooks = Bun.serve({ fetch: createWebhookApp(service).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
-  log.info({ port: cfg.port }, "arise daemon listening on loopback");
+  const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
+  const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
+  if (isLoopbackHost(cfg.host)) log.info({ port: cfg.port }, "arise daemon listening on loopback");
+  else
+    log.warn(
+      { host: cfg.host, port: cfg.port },
+      "arise daemon bound to a non-loopback address; the API token is the only protection, keep the port behind a trusted network",
+    );
   log.info({ url: `http://127.0.0.1:${cfg.port}/auth?token=${auth.loginCode()}` }, "dashboard one-time login (expires in two minutes)");
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   const tunnel = await startTunnel(cfg, log);
-  if (tunnel !== undefined) announceUrl(url, tunnel.url);
+  if (tunnel !== undefined) {
+    webhookHosts.add(new URL(tunnel.url).hostname);
+    announceUrl(url, tunnel.url);
+  }
 
   await service.reconcileIntegrations();
   await service.recover();

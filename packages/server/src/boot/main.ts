@@ -4,7 +4,10 @@ import { startDaemon } from "./daemon.js";
 
 process.title = procName("daemon");
 
-const daemon = await startDaemon();
+const daemon = await startDaemon().catch((error: unknown) => {
+  process.stderr.write(`arise: ${error instanceof Error ? error.message : String(error)}\n`);
+  return process.exit(1);
+});
 const STOP_GRACE_MS = 5000;
 const stopped = (): Promise<void> => Promise.race([daemon.stop(), new Promise<void>((r) => setTimeout(r, STOP_GRACE_MS))]);
 const shutdown = (): void => {

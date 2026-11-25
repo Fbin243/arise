@@ -6,7 +6,9 @@ The main listener is `http://127.0.0.1:7777` (`ARISE_PORT`). Paths below include
 
 All API routes and streams require `Authorization: Bearer <token>` or a dashboard session cookie, except `GET /api/health`. The daemon uses `ARISE_API_TOKEN` or generates `$ARISE_HOME/state/api-token` with mode `0600`. CLI, MCP and the default Node/Bun client transport read that credential automatically.
 
-`POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions end on daemon restart. Browser-session writes require an allowed Origin. `arise dashboard` prints a fresh link.
+`POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions end on daemon restart, after 12 hours, or on `POST /api/dashboard/logout`, which clears the cookie. Browser-session writes (including logout) require an allowed Origin. `arise dashboard` prints a fresh link.
+
+Every request, including `/api/health`, must carry a `Host` of `127.0.0.1`, `localhost` or `[::1]` (any port) or an entry of `ARISE_ALLOWED_HOSTS`; otherwise the response is `403 { "error": "host not allowed" }` regardless of credentials.
 
 Webhook ingress is a separate listener; see below. Never expose the API listener through a public proxy.
 
@@ -148,7 +150,7 @@ Inspect/update/restore prepare a trust review before installation. See [Packs](p
 
 ## Webhook ingress
 
-Only `GET /health` and `POST /hooks/:id` are mounted on `127.0.0.1:ARISE_WEBHOOK_PORT` (default `7778`). This listener has no daemon API or dashboard. Authentication is the entry's `verify` configuration, not the API bearer token.
+Only `GET /health` and `POST /hooks/:id` are mounted on `127.0.0.1:ARISE_WEBHOOK_PORT` (default `7778`). This listener has no daemon API or dashboard. It applies the same `Host` allowlist (`403 { "error": "host not allowed" }`), extended with the quick tunnel hostname once the tunnel is up. Authentication is the entry's `verify` configuration, not the API bearer token.
 
 Admission returns `404` for unknown/disabled entries, `401` for verification failure, `400` for invalid JSON without a script parser, `429` for rate limits, or `200` for ignored/duplicate deliveries. Accepted asynchronous work returns `202` (`accepted` or `coalesced`). Inspect delivery history for the final outcome.
 

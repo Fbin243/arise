@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureApiToken, loadSecrets, webhookSecretFile } from "./secrets.js";
@@ -47,4 +47,16 @@ test("API tokens contain 256 random bits, persist privately, and allow an enviro
   expect(readFileSync(file, "utf8").trim()).toBe(token);
   writeFileSync(file, "");
   expect(() => ensureApiToken(dir, createEnv({}))).toThrow("empty");
+});
+
+test("an exposed bind requires an explicit API token and never falls back to the token file", async () => {
+  const dir = home();
+  await expect(loadSecrets(dir, {}, () => Promise.resolve(""), true)).rejects.toThrow("ARISE_API_TOKEN");
+  expect(existsSync(join(dir, "state", "api-token"))).toBe(false);
+  expect(() => ensureApiToken(dir, createEnv({ ARISE_API_TOKEN: "" }), true)).toThrow("not loopback");
+  const env = await loadSecrets(dir, { ARISE_API_TOKEN: "explicit" }, () => Promise.resolve(""), true);
+  expect(env.get("ARISE_API_TOKEN")).toBe("explicit");
+  expect(existsSync(join(dir, "state", "api-token"))).toBe(false);
+  writeFileSync(join(dir, ".env"), "ARISE_API_TOKEN=from-dotenv\n");
+  expect((await loadSecrets(dir, {}, () => Promise.resolve(""), true)).get("ARISE_API_TOKEN")).toBe("from-dotenv");
 });

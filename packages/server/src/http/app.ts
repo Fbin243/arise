@@ -5,6 +5,7 @@ import type { ModuleHost } from "../app/module-host.js";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
 import { ApiAuth, apiAccess } from "./auth.js";
+import { HostAllowlist, hostGuard } from "./host-guard.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
@@ -28,6 +29,7 @@ export interface HttpDeps {
   cdc: ChangeBroadcaster;
   activity: ActivityHub;
   allowedOrigins: string[];
+  hosts?: HostAllowlist | undefined;
   stopFile: string;
   integrations?: ModuleHost | undefined;
   publicUrl?: () => string | undefined;
@@ -84,6 +86,11 @@ export function createApi(d: HttpDeps) {
       c.header("cache-control", "no-store");
       return c.json({ path: `/auth?token=${d.auth.loginCode()}` });
     })
+    .post("/dashboard/logout", (c) => {
+      c.header("cache-control", "no-store");
+      c.header("set-cookie", d.auth.logout(c.req.header("cookie")));
+      return c.json({ ok: true });
+    })
     .route("/", systemRoutes({ stopFile: d.stopFile, cdc: d.cdc, activity: d.activity, restart: d.restart ?? (() => undefined) }))
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript }))
@@ -112,6 +119,7 @@ export function createRpc(d: HttpDeps) {
 
 export function createApp(d: HttpDeps): Hono {
   const app = new Hono();
+  app.use("*", hostGuard(d.hosts ?? new HostAllowlist()));
   app.use("*", async (c, next) => {
     if (["cf-connecting-ip", "cf-ray", "cf-visitor"].some((name) => c.req.header(name) !== undefined)) {
       return c.json({ error: "tunneled requests are forbidden" }, 403);

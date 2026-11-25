@@ -1,0 +1,47 @@
+# Security
+
+## Reporting a vulnerability
+
+Report vulnerabilities privately through a GitHub security advisory: <https://github.com/Fbin243/arise/security/advisories/new>. Do not open a public issue or pull request for a suspected vulnerability. Include the version or commit, the configuration involved, and steps to reproduce. You can expect an acknowledgement within a few days; fixes are released as soon as they are verified.
+
+## Threat model
+
+arise is a single-user daemon that runs automation with the authority of the user who started it. It is designed for a personal machine or a private server, not as a multi-tenant service.
+
+### Assets
+
+- The ability to create and drive quests: whoever can call the API can start agents and shell steps that run as the daemon's user.
+- Registries and scripts: writing a script, pipeline or pack into `~/.arise/` or a project's `.arise/` is code execution.
+- Credentials the daemon holds: the API token, `ARISE_WEBHOOK_SECRET`, provider keys stored through the Keys API, `GITHUB_TOKEN` and other secrets from the environment or `$ARISE_HOME/.env`.
+- The database (`arise.db`), logs, transcripts and worktrees under `$ARISE_HOME`.
+
+### Trust boundaries
+
+- Local processes of the same user are trusted: they can read `$ARISE_HOME/state/api-token` and `.env`.
+- Local processes of other users are not trusted; `$ARISE_HOME` is created `0700` and secret files `0600`.
+- The browser is untrusted for cross-site and DNS rebinding attacks: a web page the user visits must not be able to reach the API.
+- The network is untrusted. The main listener binds loopback by default; the tunnel and the Docker bind are explicit opt-ins.
+- The tunnel and webhook senders are untrusted. Webhook requests are accepted only when the entry's signature verification passes.
+- Packs and scripts are trusted after the user approves them. They run unsandboxed.
+
+### What is protected
+
+| Threat | Mitigation | Tests |
+| --- | --- | --- |
+| Unauthenticated API access, including from other local processes without the token | Bearer token or dashboard session on every `/api/*` route and SSE stream, compared in constant time; only minimal `GET /api/health` is public | `packages/server/src/http/auth.test.ts` |
+| Cross-site requests from a browser (CSRF) | Dashboard cookie is `HttpOnly; SameSite=Strict`; non-GET requests with a cookie need an allowed `Origin`; a missing `Origin` is accepted only with a valid bearer | `packages/server/src/http/auth.test.ts` |
+| Stolen dashboard login links or sessions | Login codes are random, single use and expire in two minutes; sessions expire after 12 hours, on logout and on restart | `packages/server/src/http/auth.test.ts` |
+| DNS rebinding | `Host` allowlist (loopback names plus `ARISE_ALLOWED_HOSTS`) on both listeners; a foreign `Host` is rejected even with a valid token | `packages/server/src/http/host-guard.test.ts` |
+| Internet exposure through the tunnel | The tunnel is off by default; when enabled it targets only the webhook listener, and the main listener rejects Cloudflare-forwarded requests | `packages/server/src/boot/daemon.test.ts`, `packages/server/src/http/auth.test.ts` |
+| Forged webhooks | Per-entry HMAC verification; the webhook listener exposes only `/health` and `/hooks/:id` | `packages/server/src/http/webhooks.test.ts` |
+| Accidental exposure when binding beyond loopback | `ARISE_HOST` defaults to `127.0.0.1`; a non-loopback value requires `ARISE_API_TOKEN` from the environment, never the generated file, or the daemon refuses to start; the webhook listener always stays on loopback | `packages/server/src/boot/env.test.ts`, `packages/server/src/boot/secrets.test.ts`, `packages/server/src/boot/daemon.test.ts` |
+| Secrets on disk readable by others | Home `0700`, token and secret files `0600`, generated secrets never written to `.env` | `packages/server/src/boot/secrets.test.ts` |
+
+### Out of scope
+
+- A compromised machine or user account: anyone who can read `$ARISE_HOME` or run code as the user already has every asset above.
+- Malicious packs and scripts. A pack is shown for review before installing, but once installed its scripts, hooks and shell steps run unsandboxed with the user's authority. Install only code you trust.
+- Shell access given to agents. Agents and shell steps run commands as the user; limit what they can reach through the repositories and credentials you configure, not through arise.
+- Exactly-once execution. Jobs run at least once: after a crash or a retry a step can run again, so side effects must be idempotent.
+- Exposing the main API/dashboard listener to the public internet or an untrusted network. The token is a single shared credential with no rate limiting or per-user permissions; use a trusted network or an authenticating reverse proxy, and add its name to `ARISE_ALLOWED_HOSTS`.
+- Denial of service against the local daemon.

@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app /app
-ENV ARISE_HOME=/data ARISE_PORT=7777 ARISE_TUNNEL=none
+ENV ARISE_HOME=/data ARISE_HOST=0.0.0.0 ARISE_PORT=7777 ARISE_TUNNEL=none
 VOLUME ["/data", "/workspaces"]
 EXPOSE 7777
 CMD ["bun", "packages/server/src/boot/main.ts"]

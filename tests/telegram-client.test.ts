@@ -49,7 +49,7 @@ function chat() {
     allowedOrigins: [],
     stopFile,
   });
-  const api = createApiClient("http://daemon.test", async (input, init) => {
+  const api = createApiClient("http://127.0.0.1:7777", async (input, init) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
     request.headers.set("authorization", "Bearer test-api-token");
     return await app.fetch(request);
