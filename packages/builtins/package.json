@@ -10,7 +10,7 @@
     "@arise/client": "workspace:*",
     "@arise/sdk": "workspace:*",
     "@octokit/rest": "^21.0.0",
-    "execa": "^9.5.0",
+    "execa": "^10.2.1",
     "grammy": "^1.30.0",
     "minimatch": "^10.0.1"
   },
