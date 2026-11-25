@@ -63,16 +63,6 @@ export function resolveBinding(r: BindingRegistries, agent: Agent, step?: StepBi
   return { system: agent.system, permissions: agent.permissions, skills, tools, mcps };
 }
 
-function toolLine(t: AgentBinding["tools"][number]): string {
-  const cmd = [t.command, ...t.args].join(" ");
-  return `- ${t.id}: ${t.description || "no description"}\n  run: \`${cmd}\``;
-}
-
 export function renderSystem(b: AgentBinding): string {
-  const parts: string[] = [];
-  if (b.system.trim() !== "") parts.push(b.system.trim());
-  for (const s of b.skills) parts.push(`## Skill: ${s.id}\n${s.description ? `${s.description}\n\n` : ""}${s.body}`.trim());
-  if (b.tools.length > 0) parts.push(`## Tools\nRun these shell tools when useful:\n${b.tools.map(toolLine).join("\n")}`);
-  if (b.mcps.length > 0) parts.push(`## MCP servers\n${b.mcps.map((m) => `- ${m.id}: ${m.description || "attached"}`).join("\n")}`);
-  return parts.join("\n\n");
+  return b.system.trim();
 }

@@ -67,13 +67,15 @@ describe("runtime binding", () => {
     expect(ctx.store.costs.list(ctx.questId)[0]).toMatchObject({ step: "a", model: "test/work", session_id: `s-${ctx.questId}` });
   });
 
-  it("renders skills and tools into the system prompt deterministically", () => {
+  it("renders only the explicit system without capability prompt hints", () => {
     const ctx = setup({ "pipelines/p.yaml": "steps:\n  - id: a\n    uses: channel.send\n    with: {}\n" }, "p");
     const bot = ctx.registries.agents.get("implementer")?.value;
     if (!bot) throw new Error("no bot");
     const sys = renderSystem(resolveBinding(ctx.registries, bot));
-    expect(sys).toContain("## Skill: style\nhouse style\n\nUse tabs.");
-    expect(sys).toContain("- lint: lint a file\n  run: `eslint file.ts`");
+    expect(sys).toBe(bot.system.trim());
+    expect(sys).not.toContain("Use tabs.");
+    expect(sys).not.toContain("eslint");
+    expect(renderSystem({ ...resolveBinding(ctx.registries, bot), system: "  Instructions  " })).toBe("Instructions");
     expect(renderSystem(resolveBinding(ctx.registries, bot))).toBe(sys);
   });
 

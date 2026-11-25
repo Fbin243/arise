@@ -38,6 +38,7 @@ import { type BootConfig, type Vars, bootConfig, readProcessEnv, stopFilePath } 
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
+import { configureOpenCode } from "./opencode-config.js";
 
 export interface DaemonHandle {
   service: QuestService;
@@ -104,6 +105,9 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const summaryModel = userConfig.summarizer.model ?? userConfig.model;
   const activity = new ActivityHub();
   const runtime = await createOpenCodeRuntime({
+    home: cfg.home,
+    inheritedEnv: env.inherited(),
+    warn: (message) => log.warn(message),
     env: (name) => env.get(name),
     onActivity: (line) => {
       activity.push(line);
@@ -128,7 +132,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     fileLog,
     locale,
     runtime,
-    accounts: await createOpenCodeAccounts(),
+    accounts: createOpenCodeAccounts(runtime.host),
     activity,
     ports,
     moduleHost,
@@ -157,6 +161,7 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
         return model === undefined ? null : await completionNamer(runtime.complete, model)(prompt);
       },
       telemetry: infra.telemetry,
+      onRegistriesReload: (registries) => configureOpenCode(runtime, registries, (message) => log.warn(message)),
     },
     { ...defaultDoctorContext(stopFilePath(cfg.home)) },
   );

@@ -1,5 +1,5 @@
 import type { ProviderAuthPort as AccountsPort, LoginMethod, ModelEntry, ProviderEntry } from "@arise/sdk/ports";
-import { connectService, type Host } from "./opencode-client.js";
+import type { Host } from "./opencode-client.js";
 
 function methodsOf(methods: readonly { type: string; id?: string; label?: string }[]): LoginMethod[] {
   const out: LoginMethod[] = [];
@@ -10,8 +10,7 @@ function methodsOf(methods: readonly { type: string; id?: string; label?: string
   return out;
 }
 
-export async function createOpenCodeAccounts(existing?: Host): Promise<AccountsPort> {
-  const host = existing ?? (await connectService());
+export function createOpenCodeAccounts(host: Host): AccountsPort {
   return {
     async models() {
       const res = await host.model.list({ types: ["chat"] });

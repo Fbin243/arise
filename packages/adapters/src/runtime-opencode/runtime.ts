@@ -9,20 +9,25 @@ import type {
   TranscriptPort,
 } from "@arise/sdk/ports";
 import { FULL_RUNTIME_CAPS, createEventStream } from "@arise/sdk/ports";
-import { renderSystem } from "@arise/core";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity, toAgentEvent, type ActivityEvent } from "./activity.js";
-import { createMcpAttacher } from "../mcp-attach.js";
 import { connectService, type Host } from "../opencode-client.js";
+import { ancestorWarner } from "./ancestors.js";
+import { ReloadGate } from "./gate.js";
+import { watchPermissions } from "./guard.js";
+import { agentName, permissions, type Profile } from "./policy.js";
 import { createOpenCodeTranscript } from "./transcript.js";
 import { contextMessages } from "../context-messages.js";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export interface OpenCodeRuntimeOptions {
   onActivity?: (line: ActivityLine) => void;
   host?: Host;
   env?: (name: string) => string | undefined;
+  inheritedEnv?: NodeJS.ProcessEnv;
+  home?: string;
+  warn?: (message: string) => void;
 }
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
@@ -30,6 +35,17 @@ export type Completer = (model: string, prompt: string) => Promise<string>;
 export interface OpenCodeRuntime extends AgentRuntime, RuntimePort, TranscriptPort {
   complete: Completer;
   close(): Promise<void>;
+  readonly host: Host;
+  configure(profiles: Profile[]): void;
+}
+
+function profileOf(a: AgentRunArgs): Profile {
+  const options = a.runtimeOptions?.["tools"];
+  const tools: Record<string, boolean> = {};
+  if (typeof options === "object" && options !== null) {
+    for (const [key, value] of Object.entries(options)) if (typeof value === "boolean") tools[key] = value;
+  }
+  return { id: a.agent, model: a.model, binding: a.binding, tools };
 }
 
 function splitModel(model: string): { providerID: string; id: string } {
@@ -139,14 +155,19 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly sessions = new Map<string, string>();
   private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
-  private readonly attachMcps: ReturnType<typeof createMcpAttacher>;
+  private readonly stopGuard: () => void;
+  private readonly gate = new ReloadGate();
+  private readonly warn: (message: string) => void;
+  private readonly checkAncestors: (directory: string) => void;
 
   constructor(
-    private readonly host: Host,
+    readonly host: Host,
     opts: OpenCodeRuntimeOptions,
   ) {
     this.transcripts = createOpenCodeTranscript(host);
-    this.attachMcps = createMcpAttacher(host, opts.env ?? (() => undefined));
+    this.warn = opts.warn ?? (() => undefined);
+    this.checkAncestors = ancestorWarner(this.warn);
+    this.stopGuard = watchPermissions(host, opts.warn ?? (() => undefined));
     watchActivity(host, {
       owners: this.owners,
       buffers: this.buffers,
@@ -157,16 +178,20 @@ class OpenCodeSessions implements OpenCodeRuntime {
     });
   }
 
-  private async sessionFor(a: AgentRunArgs): Promise<string> {
+  private async sessionFor(a: AgentRunArgs, profile: Profile): Promise<string> {
     const model = splitModel(a.model);
-    await this.attachMcps(a.directory, a.binding.mcps);
+    const rules = permissions(profile);
     if (a.sessionId !== undefined) {
+      await this.host.sessions.switchAgent({ sessionID: a.sessionId, agent: agentName(a.agent) });
+      await this.host.sessions.update({ sessionID: a.sessionId, permissions: rules });
       await this.host.sessions.switchModel({ sessionID: a.sessionId, model });
       return a.sessionId;
     }
     const created = await this.host.sessions.create({
       title: `${a.agent}:${a.questId.slice(0, 8)}`,
       model,
+      agent: agentName(a.agent),
+      permissions: rules,
       location: { directory: a.directory },
       metadata: {
         questId: a.questId,
@@ -206,7 +231,26 @@ class OpenCodeSessions implements OpenCodeRuntime {
 
   private async run(req: AgentStartRequest, stream: { emit(item: AgentEvent): void }): Promise<void> {
     const a = argsOf(req);
-    const sessionID = await this.sessionFor(a);
+    const profile = profileOf(a);
+    const release = await this.gate.enter(
+      () => this.host.needsReload?.(profile) ?? false,
+      () => this.host.apply?.(profile) ?? Promise.resolve(),
+    );
+    try {
+      await this.execute(a, profile, req, stream);
+    } finally {
+      release();
+    }
+  }
+
+  private async execute(
+    a: AgentRunArgs,
+    profile: Profile,
+    req: AgentStartRequest,
+    stream: { emit(item: AgentEvent): void },
+  ): Promise<void> {
+    this.checkAncestors(a.directory);
+    const sessionID = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
     this.owners.set(sessionID, { questId: a.questId, agent: a.agent });
     this.touched.set(sessionID, Date.now());
@@ -218,7 +262,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
       },
     });
     a.onSession?.(sessionID);
-    const system = renderSystem(a.binding);
+    const system = a.binding.system.trim();
     await this.host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
     await waitPatiently(this.host, sessionID);
     const result = await this.resultOf(a, sessionID);
@@ -230,9 +274,27 @@ class OpenCodeSessions implements OpenCodeRuntime {
   }
 
   complete = async (modelRef: string, prompt: string): Promise<string> => {
+    const release = await this.gate.enter(
+      () => false,
+      () => Promise.resolve(),
+    );
+    try {
+      return await this.completeSession(modelRef, prompt);
+    } finally {
+      release();
+    }
+  };
+
+  private async completeSession(modelRef: string, prompt: string): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
     const sessionID: string = (
-      await this.host.sessions.create({ title: "arise:complete", model: splitModel(modelRef), location: { directory: dir } })
+      await this.host.sessions.create({
+        title: "arise:complete",
+        agent: "arise-complete",
+        permissions: [{ action: "*", resource: "*", effect: "deny" }],
+        model: splitModel(modelRef),
+        location: { directory: dir },
+      })
     ).id;
     await this.host.sessions.prompt({ sessionID, text: prompt });
     await this.host.sessions.wait({ sessionID });
@@ -240,7 +302,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     const last = messages.filter((m) => m.type === "assistant").pop();
     await rm(dir, { recursive: true, force: true });
     return textOf(last?.content);
-  };
+  }
 
   start(req: AgentStartRequest) {
     const stream = createEventStream<AgentEvent>();
@@ -277,10 +339,29 @@ class OpenCodeSessions implements OpenCodeRuntime {
   }
 
   async close(): Promise<void> {
+    this.stopGuard();
     await this.host.close();
+  }
+
+  configure(profiles: Profile[]): void {
+    if (!(this.host.configure?.(profiles) ?? false)) return;
+    this.gate
+      .exclusive(() => this.host.apply?.() ?? Promise.resolve())
+      .catch((error: unknown) => {
+        this.warn(`OpenCode configuration reload failed: ${errorText(error)}`);
+      });
   }
 }
 
 export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): Promise<OpenCodeRuntime> {
-  return new OpenCodeSessions(opts.host ?? (await connectService()), opts);
+  const root = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode");
+  const host =
+    opts.host ??
+    (await connectService({
+      root,
+      env: opts.inheritedEnv ?? {},
+      lookup: opts.env ?? (() => undefined),
+      warn: opts.warn ?? (() => undefined),
+    }));
+  return new OpenCodeSessions(host, opts);
 }

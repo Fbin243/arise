@@ -108,9 +108,27 @@ mcps: []
 system: "Summarize the evidence without editing files."
 ```
 
-An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Workspace access is `read` or `write`; the default is `read`. `runtimeOptions.opencode.tools` maps tool names to booleans.
+An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Workspace access is `read` or `write`; the default is `read`. `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool for the agent, and `webfetch` or `websearch` allow those OpenCode actions.
 
 Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`. ACP runtime files use `protocol: acp`, `command`, `args`, `env`, `capabilities`, `description`, `enabled`. Capabilities are `structuredOutput`, `tools`, `mcp`, `conversation`, `abort`.
+
+### OpenCode permissions
+
+For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list` and todo tools, then add only what the agent declares.
+
+| Agent declares                                         | Effect                                                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `permissions.workspace: read` (default)                | `edit`, `write`, `patch` denied                                                                                                       |
+| `permissions.workspace: write`                         | `edit`, `write`, `patch` allowed inside the workspace; `external_directory` stays denied                                              |
+| `tools` (arise tools from `tools/`)                    | `shell` allowed only for each tool's `command args *`                                                                                 |
+| `skills`                                               | `skill` allowed for those skills only                                                                                                 |
+| `mcps`                                                 | each MCP runs as an OpenCode server named `arise-<id>-<digest>`; only agents that bind it may call `<server>_*` or read its resources |
+| `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                        |
+| nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
+
+Repository files (`AGENTS.md`, `opencode.json(c)`, `.opencode/`, `.claude/` skills) are loaded like in regular OpenCode, but `external_directory` access and plugins are denied by policy that repository configuration cannot override.
+
+Step-level `skills`, `tools` and `mcps` extend the agent for that step. Skill bodies and tool lists are no longer appended to the prompt; the `system` text is sent as written. OpenCode permission questions are rejected automatically. Details: [Architecture](architecture.md#opencode-runtime-isolation) and [Setup](setup.md#opencode-runtime).
 
 ## Pipelines
 

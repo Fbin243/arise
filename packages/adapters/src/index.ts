@@ -1,6 +1,6 @@
 export { createOpenCodeAccounts } from "./accounts-opencode.js";
 export { contextMessages, type ContextMessage } from "./context-messages.js";
-export { createMcpAttacher, mcpConfig, mcpServerName, resolveRefs, type EnvLookup, type McpConfig } from "./mcp-attach.js";
+export { mcpConfig, resolveRefs, type EnvLookup, type McpConfig } from "./mcp-attach.js";
 export { createLogChannel } from "./log-channel.js";
 export { createScratchDirs } from "./scratch-dirs.js";
 export { procId, procName, type ProcKind } from "./proc-name.js";
