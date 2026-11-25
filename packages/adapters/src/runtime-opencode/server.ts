@@ -15,10 +15,6 @@ export function isolatedEnvironment(root: string, inherited: NodeJS.ProcessEnv):
     XDG_CACHE_HOME: join(root, "cache"),
     OPENCODE_TEST_HOME: join(root, "home"),
     OPENCODE_CONFIG_DIR: join(root, "config"),
-    OPENCODE_CONFIG_PROJECT_DISABLE: "true",
-    OPENCODE_DISABLE_PROJECT_CONFIG: "true",
-    OPENCODE_DISABLE_CLAUDE_CODE: "true",
-    OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "true",
     OPENCODE_DB: join(root, "data", "opencode.db"),
     OPENCODE_DISABLE_AUTOUPDATE: "true",
   };

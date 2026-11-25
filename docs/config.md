@@ -126,6 +126,8 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                        |
 | nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
 
+Repository files (`AGENTS.md`, `opencode.json(c)`, `.opencode/`, `.claude/` skills) are loaded like in regular OpenCode, but `external_directory` access and plugins are denied by policy that repository configuration cannot override.
+
 Step-level `skills`, `tools` and `mcps` extend the agent for that step. Skill bodies and tool lists are no longer appended to the prompt; the `system` text is sent as written. OpenCode permission questions are rejected automatically. Details: [Architecture](architecture.md#opencode-runtime-isolation) and [Setup](setup.md#opencode-runtime).
 
 ## Pipelines

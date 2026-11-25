@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
 import { isolatedEnvironment, startOwnedServer } from "./server.js";
 
-test("isolates config, global discovery and persistent state while preserving provider environment", () => {
+test("isolates global config, home and persistent state while leaving repository discovery enabled", () => {
   const root = "/isolated";
   const env = isolatedEnvironment(root, {
     PATH: "/bin",
@@ -14,15 +14,24 @@ test("isolates config, global discovery and persistent state while preserving pr
     OPENCODE_DB: "/user.db",
     OPENCODE_CONFIG: "/user.json",
     OPENCODE_CONFIG_CONTENT: '{"plugins":["foreign"]}',
+    OPENCODE_DISABLE_PROJECT_CONFIG: "true",
+    OPENCODE_DISABLE_CLAUDE_CODE: "true",
   });
   expect(env["HOME"]).toBe("/original");
   expect(env["ANTHROPIC_API_KEY"]).toBe("provider-value");
   expect(env["OPENCODE_CONFIG"]).toBeUndefined();
   expect(env["OPENCODE_CONFIG_CONTENT"]).toBeUndefined();
+  for (const key of [
+    "OPENCODE_DISABLE_PROJECT_CONFIG",
+    "OPENCODE_CONFIG_PROJECT_DISABLE",
+    "OPENCODE_DISABLE_CLAUDE_CODE",
+    "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS",
+  ]) {
+    expect(env[key]).toBeUndefined();
+  }
   expect(env["OPENCODE_PASSWORD"]).toBeUndefined();
   expect(env["OPENCODE_TEST_HOME"]).toBe(join(root, "home"));
-  expect(env["OPENCODE_CONFIG_PROJECT_DISABLE"]).toBe("true");
-  expect(env["OPENCODE_DISABLE_CLAUDE_CODE"]).toBe("true");
+  expect(env["OPENCODE_CONFIG_DIR"]).toBe(join(root, "config"));
   expect(env["OPENCODE_DB"]).toBe(join(root, "data", "opencode.db"));
   for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]) {
     expect(env[key]?.startsWith(`${root}/`)).toBe(true);

@@ -56,9 +56,18 @@ Agents with `runtime: opencode` run on a private OpenCode server that the daemon
 - `config/opencode.json` and `config/bound-skills/`: generated on every registry load; never edit them.
 - `data/` (including `opencode.db`), `state/`, `cache/`, `home/`, `xdg-config/`: server state. Sessions created by arise are stored here and do not show up in your own OpenCode.
 
-The server does not read `~/.config/opencode`, project `opencode.json`, `.opencode/`, `.agents/` or `.claude/` folders, or `AGENTS.md`/`CLAUDE.md` instructions: arise sets `OPENCODE_CONFIG_DIR`, `OPENCODE_DISABLE_PROJECT_CONFIG`, `OPENCODE_CONFIG_PROJECT_DISABLE`, `OPENCODE_DISABLE_CLAUDE_CODE*`, `OPENCODE_TEST_HOME`, `OPENCODE_DB` and the `XDG_*` directories, and strips any inherited `OPENCODE_*` variable. Put guidance for agents in the agent's `system`, skills and MCP entries, which arise passes through the generated config. Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-permissions).
+The server does not read your machine or user scope: not `~/.config/opencode`, `~/.claude`, `~/.agents`, nor your OpenCode database and logins. arise sets `OPENCODE_CONFIG_DIR`, `OPENCODE_TEST_HOME`, `OPENCODE_DB` and the `XDG_*` directories to private folders, and strips any inherited `OPENCODE_*` variable, so a global `AGENTS.md`, global skills and global plugins never reach arise agents.
 
-Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login` are saved in the arise-owned database. Logins stored by your own OpenCode are not shared (OpenCode 2.3.0 keeps them in its database and offers no read-only reference), so connect again or export the variable.
+The repository scope is not blocked. In a quest worktree OpenCode behaves like regular OpenCode: it loads the repository's `AGENTS.md`, `.claude/` and `.opencode/` skills, `opencode.json(c)` and `.opencode/` folder, and agents, skills and MCP servers defined there appear next to the generated `arise-<id>` agents. Guidance in the agent's `system`, skills and MCP entries is still passed through the generated config.
+
+Security notes:
+
+- Repository configuration can widen what arise agents see and do inside the worktree (more instructions, MCP servers, skills, commands). Run arise only on repositories you trust, as you would run OpenCode in them.
+- Two policies in the generated config cannot be undone by any repository file: `external_directory:*` tool use and every plugin (`plugin.use *`) are denied. Per-agent permissions from arise still deny everything the agent does not declare.
+
+Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-permissions).
+
+Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login` are saved in the arise-owned database. Provider login is separate for arise: logins stored by your own OpenCode are never read or copied (OpenCode 2.3.0 keeps them in its database and offers no read-only reference), so run `arise login` or export the provider variable for the daemon.
 
 arise supports OpenCode 2.3.0. The daemon logs a warning at startup if the binary reports another version; unknown tools stay denied. The OpenCode CLI must be on `PATH` of the daemon.
 

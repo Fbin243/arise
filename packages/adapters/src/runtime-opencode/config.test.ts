@@ -18,7 +18,11 @@ test("renders locked defaults, disabled built-ins and explicit profiles", () => 
   const config = rendered.config;
   expect(config["default_agent"]).toBe("arise-locked");
   expect(config["plugins"]).toEqual([]);
-  expect(config["instructions"]).toEqual([]);
+  expect(config["instructions"]).toBeUndefined();
+  expect(config["policies"]).toEqual([
+    { action: "tool.use", resource: "external_directory:*", effect: "deny" },
+    { action: "plugin.use", resource: "*", effect: "deny" },
+  ]);
   expect(config["skills"]).toEqual(["/skills"]);
   expect(config["agents"]).toMatchObject({
     build: { disabled: true },

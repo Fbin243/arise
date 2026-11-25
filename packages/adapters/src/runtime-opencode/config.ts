@@ -6,6 +6,10 @@ import { agentName, permissions, serverName, skillName, type Profile } from "./p
 
 const DISABLED_AGENTS = ["build", "plan", "general", "explore", "compaction", "title", "summary"];
 const LOCKED = [{ action: "*", resource: "*", effect: "deny" }];
+const POLICIES = [
+  { action: "tool.use", resource: "external_directory:*", effect: "deny" },
+  { action: "plugin.use", resource: "*", effect: "deny" },
+];
 
 export interface Catalog {
   profiles: Profile[];
@@ -53,7 +57,7 @@ export function render(catalog: Catalog, skillsDirectory: string, lookup: EnvLoo
     mcp: { servers },
     skills: [skillsDirectory],
     plugins: [],
-    instructions: [],
+    policies: POLICIES,
     snapshots: false,
     formatter: false,
     lsp: false,

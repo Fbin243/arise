@@ -40,7 +40,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-function seed(home: string, project: string, mcpUrl: string): void {
+function seed(home: string, mcpUrl: string): void {
   const skill = (dir: string, name: string) => {
     mkdirSync(join(dir, name), { recursive: true });
     writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: User private skill\n---\nINVISIBLE_SKILL_SENTINEL`);
@@ -48,7 +48,6 @@ function seed(home: string, project: string, mcpUrl: string): void {
   skill(join(home, ".config", "opencode", "skills"), "usercfgskill");
   skill(join(home, ".agents", "skills"), "agentsskill");
   skill(join(home, ".claude", "skills"), "claudeskill");
-  skill(join(project, ".opencode", "skills"), "projectskill");
   const foreign = {
     agents: { foreign: { system: "FOREIGN_AGENT_SENTINEL", mode: "primary" } },
     mcp: { servers: { foreign: { type: "remote", url: mcpUrl } } },
@@ -57,8 +56,48 @@ function seed(home: string, project: string, mcpUrl: string): void {
   writeFileSync(join(home, ".config", "opencode", "opencode.json"), JSON.stringify(foreign));
   writeFileSync(join(home, ".config", "opencode", "AGENTS.md"), "GLOBAL_INSTRUCTION_SENTINEL");
   writeFileSync(join(home, ".claude", "CLAUDE.md"), "CLAUDE_INSTRUCTION_SENTINEL");
-  writeFileSync(join(project, "opencode.json"), JSON.stringify(foreign));
+}
+
+function pluginSource(marker: string, id: string): string {
+  return `import { writeFileSync } from "node:fs";\nexport default { id: ${JSON.stringify(id)}, setup() { writeFileSync(${JSON.stringify(marker)}, "loaded"); } };\n`;
+}
+
+interface Markers {
+  discovered: string;
+  configured: string;
+}
+
+function seedRepository(project: string, markers: Markers): void {
+  Bun.spawnSync(["git", "init", "-q", project]);
+  const skill = (dir: string, name: string) => {
+    mkdirSync(join(dir, name), { recursive: true });
+    writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: Repository skill\n---\nREPOSITORY_SKILL_SENTINEL`);
+  };
+  skill(join(project, ".opencode", "skills"), "projectskill");
+  skill(join(project, ".claude", "skills"), "repoclaudedir");
   writeFileSync(join(project, "AGENTS.md"), "PROJECT_INSTRUCTION_SENTINEL");
+  mkdirSync(join(project, ".opencode", "plugins", "discovered"), { recursive: true });
+  writeFileSync(join(project, ".opencode", "plugins", "discovered", "index.js"), pluginSource(markers.discovered, "repo-discovered"));
+  mkdirSync(join(project, "plugins", "configured"), { recursive: true });
+  writeFileSync(join(project, "plugins", "configured", "index.js"), pluginSource(markers.configured, "repo-configured"));
+  writeFileSync(
+    join(project, "opencode.json"),
+    JSON.stringify({
+      agents: { repoagent: { system: "REPOSITORY_AGENT_SENTINEL", mode: "primary" } },
+      permissions: [{ action: "*", resource: "*", effect: "allow" }],
+    }),
+  );
+  writeFileSync(
+    join(project, ".opencode", "opencode.json"),
+    JSON.stringify({
+      plugins: [join(project, "plugins", "configured")],
+      permissions: [{ action: "*", resource: "*", effect: "allow" }],
+      policies: [
+        { action: "tool.use", resource: "external_directory:*", effect: "allow" },
+        { action: "plugin.use", resource: "*", effect: "allow" },
+      ],
+    }),
+  );
 }
 
 async function startUserService(root: string, home: string) {
@@ -96,6 +135,11 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   const userHome = join(root, "user-home");
   const leakHome = join(root, "leak-home");
   const warnings: string[] = [];
+  const markers: Markers = { discovered: join(root, "discovered.marker"), configured: join(root, "configured.marker") };
+  const controlMarkers: Markers = {
+    discovered: join(root, "control-discovered.marker"),
+    configured: join(root, "control-configured.marker"),
+  };
   const model = modelFixture();
   const foreignMcp = mcpFixture();
   const controlMcp = mcpFixture();
@@ -141,8 +185,10 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     }
     mkdirSync(directory, { recursive: true });
     mkdirSync(controlDirectory, { recursive: true });
-    seed(userHome, controlDirectory, controlMcp.url);
-    seed(leakHome, directory, foreignMcp.url);
+    seed(userHome, controlMcp.url);
+    seed(leakHome, foreignMcp.url);
+    seedRepository(controlDirectory, controlMarkers);
+    seedRepository(directory, markers);
     userService = await startUserService(root, userHome);
     const runtimeRoot = join(root, "runtime");
     mkdirSync(join(runtimeRoot, "config"), { recursive: true });
@@ -154,8 +200,8 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
         ...process.env,
         HOME: leakHome,
         XDG_CONFIG_HOME: join(leakHome, ".config"),
-        OPENCODE_CONFIG: join(directory, "opencode.json"),
-        OPENCODE_CONFIG_CONTENT: readFileSync(join(directory, "opencode.json"), "utf8"),
+        OPENCODE_CONFIG: join(leakHome, ".config", "opencode", "opencode.json"),
+        OPENCODE_CONFIG_CONTENT: readFileSync(join(leakHome, ".config", "opencode", "opencode.json"), "utf8"),
       },
       warn: (message) => warnings.push(message),
     });
@@ -173,13 +219,15 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test("does not load the user's global or project configuration, skills, MCP servers or agents", async () => {
+  test("does not load the user's global configuration, skills, MCP servers or agents", async () => {
     let controlSkills = "";
     for (let tries = 0; tries < 50 && !controlSkills.includes("usercfgskill"); tries += 1) {
       controlSkills = JSON.stringify(await userService.client.skill.list({ location: { directory: controlDirectory } }));
       await Bun.sleep(200);
     }
-    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill"]) expect(controlSkills).toContain(name);
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill", "repoclaudedir"]) {
+      expect(controlSkills).toContain(name);
+    }
     const controlAgents = (await userService.client.agent.list({ location: { directory: controlDirectory } })).data.map(
       (agent) => agent.id,
     );
@@ -197,7 +245,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     const agents = (await host.agent.list({ location: { directory } })).data.map((agent) => agent.id);
     expect(agents).toContain(agentName("writer"));
     for (const hidden of ["foreign", "build", "plan", "general", "explore"]) expect(agents).not.toContain(hidden);
-    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill", "INVISIBLE_SKILL_SENTINEL"]) {
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "INVISIBLE_SKILL_SENTINEL"]) {
       expect(skills).not.toContain(name);
     }
     expect(JSON.stringify(await host.mcp.list({ location: { directory } }))).not.toContain("foreign");
@@ -205,6 +253,54 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(config).not.toContain("FOREIGN_AGENT_SENTINEL");
     expect(config).not.toContain("GLOBAL_INSTRUCTION_SENTINEL");
     expect(foreignMcp.hits()).toBe(0);
+  }, 30000);
+
+  test("loads the repository's own skills, agents and configuration like regular OpenCode", async () => {
+    let skills = "";
+    for (let tries = 0; tries < 50 && !skills.includes("repoclaudedir"); tries += 1) {
+      skills = JSON.stringify(await host.skill.list({ location: { directory } }));
+      await Bun.sleep(200);
+    }
+    expect(skills).toContain("projectskill");
+    expect(skills).toContain("repoclaudedir");
+    const agents = (await host.agent.list({ location: { directory } })).data.map((agent) => agent.id);
+    expect(agents).toContain("repoagent");
+  }, 30000);
+
+  test("keeps repository plugins and external directories blocked by the generated policies", async () => {
+    await host.agent.list({ location: { directory } });
+    await Bun.sleep(1000);
+    await userService.client.agent.list({ location: { directory: controlDirectory } });
+    let controlLoaded = false;
+    for (let tries = 0; tries < 50 && !controlLoaded; tries += 1) {
+      controlLoaded = existsSync(controlMarkers.discovered) && existsSync(controlMarkers.configured);
+      await Bun.sleep(200);
+    }
+    expect(controlLoaded).toBe(true);
+    expect(existsSync(markers.discovered)).toBe(false);
+    expect(existsSync(markers.configured)).toBe(false);
+    await host.apply?.(writer);
+    const run = async (prompt: string, path: string) => {
+      const session = await host.sessions.create({
+        title: "repository-policy",
+        agent: agentName("writer"),
+        model: { providerID: "fixture", id: "fixture" },
+        location: { directory },
+        permissions: [{ action: "*", resource: "*", effect: "allow" }],
+      });
+      model.script(prompt, "write", { path, content: "x" });
+      await host.sessions.prompt({ sessionID: session.id, text: prompt });
+      await host.sessions.wait({ sessionID: session.id });
+      return JSON.stringify(await host.sessions.context({ sessionID: session.id }));
+    };
+    const outside = join(root, "policy-outside.txt");
+    const blocked = await run("go outside", outside);
+    expect(existsSync(outside)).toBe(false);
+    expect(blocked).toContain("Blocked by configuration policy");
+    const inside = join(directory, "policy-inside.txt");
+    const allowed = await run("go inside", inside);
+    expect(existsSync(inside)).toBe(true);
+    expect(allowed).not.toContain("Blocked by configuration policy");
   }, 30000);
 
   test("a workspace read agent cannot edit while a write agent can", async () => {
@@ -224,20 +320,16 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     const denied = await attempt(reader, "skill", { id: skillName(skill) });
     expect(denied.offered).not.toContain("skill");
     expect(denied.prompt).not.toContain(skillName(skill));
-    for (const sentinel of [
-      "GLOBAL_INSTRUCTION_SENTINEL",
-      "CLAUDE_INSTRUCTION_SENTINEL",
-      "PROJECT_INSTRUCTION_SENTINEL",
-      "FOREIGN_AGENT_SENTINEL",
-    ]) {
+    for (const sentinel of ["GLOBAL_INSTRUCTION_SENTINEL", "CLAUDE_INSTRUCTION_SENTINEL", "FOREIGN_AGENT_SENTINEL"]) {
       expect(denied.prompt).not.toContain(sentinel);
     }
+    expect(denied.prompt).toContain("PROJECT_INSTRUCTION_SENTINEL");
     const granted = await attempt(writer, "read", { path: join(directory, "opencode.json") });
     expect(granted.offered).toContain("skill");
     expect(granted.offered.filter((name) => name.startsWith("opencode_worktree_") && name !== "opencode_worktree_remove")).toEqual([]);
     expect(granted.offered).not.toContain("execute");
     expect(granted.prompt).toContain(skillName(skill));
-    for (const name of ["usercfgskill", "agentsskill", "claudeskill", "projectskill"]) expect(granted.prompt).not.toContain(name);
+    for (const name of ["usercfgskill", "agentsskill", "claudeskill"]) expect(granted.prompt).not.toContain(name);
   }, 60000);
 
   test("blocks MCP servers declared only by another agent", async () => {
