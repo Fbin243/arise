@@ -49,9 +49,9 @@ export function setup(
   opts: FakeOptions = {},
   transcript?: TranscriptPort,
   extraFiles: Record<string, string> = {},
-  telemetry?: Telemetry,
-  onRegistriesReload?: ServiceOptions["onRegistriesReload"],
+  hooks: { telemetry?: Telemetry; onRegistriesReload?: ServiceOptions["onRegistriesReload"] } = {},
 ) {
+  const { telemetry, onRegistriesReload } = hooks;
   const dir = mkdtempSync(join(tmpdir(), "arise-srv-"));
   const home = join(dir, "home");
   mkdirSync(join(home, "agents"), { recursive: true });

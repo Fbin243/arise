@@ -68,7 +68,7 @@ async function setup() {
 }
 
 function items(data: Record<string, unknown>): { id: string; source: string; enabled: boolean }[] {
-  return data.items as { id: string; source: string; enabled: boolean }[];
+  return data["items"] as { id: string; source: string; enabled: boolean }[];
 }
 
 describe("registry api", () => {
@@ -103,7 +103,7 @@ describe("registry api", () => {
     const ctx = await setup();
     const r = await ctx.call("PATCH", "/agents/reviewer?scope=user", { enabled: false });
     expect(r.status).toBe(422);
-    expect(r.data.problems).toContain('pipeline code-quest step review: agent "reviewer" is disabled');
+    expect(r.data["problems"]).toContain('pipeline code-quest step review: agent "reviewer" is disabled');
     expect(existsSync(join(ctx.home, "agents", "reviewer.yaml"))).toBe(false);
     const ok = await ctx.call("PATCH", "/agents/researcher?scope=user", { enabled: false });
     expect(ok.status).toBe(200);
@@ -123,9 +123,9 @@ describe("registry api", () => {
     expect(ctx.rt.pipeline.registries.pipelines.has("hello")).toBe(true);
     const test = await ctx.call("POST", `/pipelines/code-quest/test?repo=${ctx.rt.id}`);
     expect(test.data).toMatchObject({ ok: true, problems: [] });
-    expect((test.data.edges as unknown[]).length).toBeGreaterThan(5);
+    expect((test.data["edges"] as unknown[]).length).toBeGreaterThan(5);
     const run = await ctx.call("POST", "/pipelines/hello/run", { repo: ctx.rt.id, prompt: "say hi" });
-    expect(ctx.engine.store.quests.must(String(run.data.id)).pipeline).toBe("hello");
+    expect(ctx.engine.store.quests.must(String(run.data["id"])).pipeline).toBe("hello");
     expect(insideAriseTree(join(ARISE_ROOT, "defaults", "agents", "x.yaml"))).toBe(true);
     expect(insideAriseTree(ctx.repo)).toBe(false);
     const self = ctx.engine.config.registerRepo(ARISE_ROOT);
@@ -146,7 +146,7 @@ describe("registry api", () => {
     const bad = await ctx.call("PUT", "/config?scope=user", { value: { limits: { maxConcurrent: -1 } } });
     expect(bad.status).toBe(422);
     const q = await ctx.call("POST", "/requests", { repo: ctx.rt.id, text: "x", source: "http", pipeline: "code-quest" });
-    const steps = await ctx.call("GET", `/quests/${String(q.data.id)}/steps`);
+    const steps = await ctx.call("GET", `/quests/${String(q.data["id"])}/steps`);
     expect(Array.isArray(steps.data)).toBe(true);
   });
 
@@ -158,7 +158,7 @@ describe("registry api", () => {
     expect(list.data).toEqual([{ name: "ARISE_TEST_KEY", redacted: "su…ue", length: 16 }] as unknown as Record<string, unknown>);
     expect(statSync(join(ctx.home, ".env")).mode & 0o777).toBe(0o600);
     expect((await ctx.call("DELETE", "/keys/ARISE_TEST_KEY")).status).toBe(200);
-    expect(process.env.ARISE_TEST_KEY).toBeUndefined();
+    expect(process.env["ARISE_TEST_KEY"]).toBeUndefined();
     expect((await ctx.call("PUT", "/keys/bad-name", { value: "x" })).status).toBe(400);
   });
 
@@ -168,7 +168,7 @@ describe("registry api", () => {
     ctx.engine.life.recordCost(id, { agent: "planner", usd: 0.5, tokens: 10, model: "m/a", step: "plan", sessionId: "s1" });
     ctx.engine.life.recordCost(id, { agent: "implementer", usd: 0.25, tokens: 5, model: "m/b", step: "implement", sessionId: "s2" });
     const byModel = await ctx.call("GET", "/analytics?groupBy=model");
-    expect(byModel.data.rows).toEqual([
+    expect(byModel.data["rows"]).toEqual([
       { key: "m/a", usd: 0.5, tokens: 10, runs: 1 },
       { key: "m/b", usd: 0.25, tokens: 5, runs: 1 },
     ]);
@@ -177,7 +177,7 @@ describe("registry api", () => {
     ctx.log.log("warn", "careful", { a: 1 });
     ctx.log.log("info", "fine");
     const logs = await ctx.call("GET", "/logs?level=warn");
-    expect(logs.data.entries).toMatchObject([{ level: "warn", msg: "careful", fields: { a: 1 } }]);
+    expect(logs.data["entries"]).toMatchObject([{ level: "warn", msg: "careful", fields: { a: 1 } }]);
   });
 });
 
@@ -185,13 +185,13 @@ describe("integrations api", () => {
   it("lists bundled integrations with status, contributions and problems", async () => {
     const ctx = await setup();
     const r = await ctx.call("GET", "/integrations");
-    const list = r.data.items as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
+    const list = r.data["items"] as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
     const byId = Object.fromEntries(list.map((e) => [e.id, e]));
     expect(Object.keys(byId).sort()).toEqual(["code", "github", "repo", "router", "telegram"]);
-    expect(byId.code).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
-    expect(byId.github).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
-    expect(byId.telegram?.status).toBe("invalid");
-    expect(byId.telegram?.problems[0]).toContain("missing env");
+    expect(byId["code"]).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
+    expect(byId["github"]).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
+    expect(byId["telegram"]?.status).toBe("invalid");
+    expect(byId["telegram"]?.problems[0]).toContain("missing env");
   });
 
   it("toggles an integration and rejects bad config", async () => {
@@ -201,7 +201,7 @@ describe("integrations api", () => {
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("enabled: false");
     const after = await ctx.call("GET", "/integrations/github");
     expect(after.data).toMatchObject({ status: "disabled", enabled: false });
-    const reloadProblems = (off.data.reloadProblems as string[]).join("\n");
+    const reloadProblems = (off.data["reloadProblems"] as string[]).join("\n");
     expect(reloadProblems).toContain('module "github" is disabled');
     const bad = await ctx.call("PUT", "/integrations/code/config?scope=user", { value: { plan: { mode: "wild" } } });
     expect(bad.status).toBe(422);
@@ -239,7 +239,7 @@ describe("cron api", () => {
 
   it("lists jobs with schedule state, runs a disabled job on demand and records history", async () => {
     const ctx = await withJob();
-    const list = (await ctx.call("GET", "/cron")).data.items as {
+    const list = (await ctx.call("GET", "/cron")).data["items"] as {
       key: string;
       enabled: boolean;
       schedule: string;
@@ -250,15 +250,15 @@ describe("cron api", () => {
     expect(list[0]).toMatchObject({ key: "tidy", enabled: false, schedule: "every 2h", nextRunAt: null, lastRun: null });
     const run = await ctx.call("POST", "/cron/tidy/run");
     expect(run.status).toBe(200);
-    expect(run.data.run).toMatchObject({ trigger: "manual", status: "success" });
+    expect(run.data["run"]).toMatchObject({ trigger: "manual", status: "success" });
     await ctx.rt.dispatcher.idle();
     expect(ctx.engine.store.quests.all().map((q) => q.pipeline)).toEqual(["shell-only"]);
-    const history = (await ctx.call("GET", "/cron/tidy/runs")).data.runs as { trigger: string; status: string; detail: string }[];
+    const history = (await ctx.call("GET", "/cron/tidy/runs")).data["runs"] as { trigger: string; status: string; detail: string }[];
     expect(history).toHaveLength(1);
     expect(history[0]?.detail).toContain("started on proj");
     const enable = await ctx.call("PATCH", "/cron/tidy?scope=user", { enabled: true });
     expect(enable.status).toBe(200);
-    const after = (await ctx.call("GET", "/cron")).data.items as { enabled: boolean; nextRunAt: number | null }[];
+    const after = (await ctx.call("GET", "/cron")).data["items"] as { enabled: boolean; nextRunAt: number | null }[];
     expect(after[0]?.enabled).toBe(true);
     expect((await ctx.call("POST", "/cron/ghost/run")).status).toBe(404);
   });
@@ -268,11 +268,11 @@ describe("cron api", () => {
     mkdirSync(join(ctx.repo, ".arise", "cron"), { recursive: true });
     writeFileSync(join(ctx.repo, ".arise", "cron", "broken.yaml"), "then:\n  uses: pipeline.start\n  with:\n    pipeline: ghost\n");
     ctx.engine.reloadAll();
-    const list = (await ctx.call("GET", "/cron")).data.items as { key: string; repoName: string | null; problems: string[] }[];
+    const list = (await ctx.call("GET", "/cron")).data["items"] as { key: string; repoName: string | null; problems: string[] }[];
     expect(list[0]).toMatchObject({ key: `${ctx.rt.id}:broken`, repoName: "proj" });
     expect(list[0]?.problems.join("\n")).toContain('unknown pipeline "ghost"');
     const run = await ctx.call("POST", `/cron/${encodeURIComponent(`${ctx.rt.id}:broken`)}/run`);
-    expect(run.data.run).toMatchObject({ status: "fail" });
+    expect(run.data["run"]).toMatchObject({ status: "fail" });
   });
 
   it("serves the generic registry list for cron and webhooks via the registry entries routes", async () => {
@@ -284,7 +284,7 @@ describe("cron api", () => {
       expect(Array.isArray(list.warnings)).toBe(true);
       for (const entry of list.items) expect(entry).toHaveProperty("value");
     }
-    const cron = (await ctx.call("GET", "/registry/entries/cron")).data.items as { id: string }[];
+    const cron = (await ctx.call("GET", "/registry/entries/cron")).data["items"] as { id: string }[];
     expect(cron.some((e) => e.id === "tidy")).toBe(true);
     const rich = (await ctx.call("GET", "/cron")).data as { items: { id: string }[]; problems?: string[] };
     expect(rich.problems).toBeUndefined();
@@ -318,7 +318,7 @@ describe("webhooks api and router", () => {
   ].join("\n");
 
   async function withHook() {
-    process.env.ARISE_TEST_HOOK_SECRET = "s3cret";
+    process.env["ARISE_TEST_HOOK_SECRET"] = "s3cret";
     const ctx = await setup();
     await ctx.call("PUT", "/pipelines/shell-only?scope=user", { raw: "steps:\n  - id: a\n    uses: channel.send\n    with: {}\n" });
     await ctx.call("PUT", "/cron/tidy?scope=user", {
@@ -341,7 +341,7 @@ describe("webhooks api and router", () => {
     const bad = await ctx.app.request("/hooks/ci", { method: "POST", headers: { "x-sig": "sha256=00", "x-id": "2" }, body: "{}" });
     expect(bad.status).toBe(401);
     expect((await ctx.app.request("/hooks/nope", { method: "POST", body: "{}" })).status).toBe(404);
-    const deliveries = (await ctx.call("GET", "/webhooks/ci/deliveries")).data.deliveries as { status: string }[];
+    const deliveries = (await ctx.call("GET", "/webhooks/ci/deliveries")).data["deliveries"] as { status: string }[];
     expect(deliveries.map((d) => d.status)).toEqual(["rejected", "rejected"]);
   });
 
@@ -367,7 +367,7 @@ describe("webhooks api and router", () => {
     await ctx.engine.worker.idle();
     await ctx.engine.automation.cron.idle();
     expect(ctx.engine.automation.cron.runs("tidy")[0]).toMatchObject({ trigger: "webhook", status: "success" });
-    const view = (await ctx.call("GET", "/webhooks")).data.items as {
+    const view = (await ctx.call("GET", "/webhooks")).data["items"] as {
       id: string;
       route: string;
       secretSet: boolean;
@@ -424,14 +424,14 @@ describe("config validate, schemas and init", () => {
     const projectFile = join(project, "pipelines", "demo.yaml");
     writeFileSync(userFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: hello }\n");
     writeFileSync(projectFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: 3 }\n");
-    expect((await ctx.call("POST", "/registry/validate", { path: userFile })).data.ok).toBe(true);
-    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data.ok).toBe(true);
+    expect((await ctx.call("POST", "/registry/validate", { path: userFile })).data["ok"]).toBe(true);
+    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data["ok"]).toBe(true);
     writeFileSync(projectFile, 'steps:\n  - id: s\n    uses: demo.echo\n    with:\n      value: "{{ input.value }}"\n      typo: true\n');
     const bad = await ctx.call("POST", "/registry/validate", { path: projectFile });
     expect(bad.status).toBe(200);
     expect(bad.data).toMatchObject({ ok: false, problems: [{ file: projectFile, line: 6, col: 7, path: "steps.s.with.typo" }] });
     writeFileSync(projectFile, "steps:\n  - id: s\n    uses: demo.echo\n    with: { value: wrong }\n");
-    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data.ok).toBe(false);
+    expect((await ctx.call("POST", "/registry/validate", { path: projectFile })).data["ok"]).toBe(false);
     writeFileSync(join(project, "actions", "demo.echo.yaml"), manifest("impossible"));
     const invalid = await ctx.call("POST", "/registry/validate", { path: project });
     expect(invalid.status).toBe(200);
@@ -458,7 +458,7 @@ describe("config validate, schemas and init", () => {
       const result = await ctx.call("POST", "/registry/validate", { path: file });
       expect(result.status).toBe(200);
       expect(result.data).toMatchObject({ ok: false, problems: [{ file, path }] });
-      const problems = result.data.problems as { line: number; col: number }[];
+      const problems = result.data["problems"] as { line: number; col: number }[];
       expect(problems[0]?.line).toBeGreaterThan(0);
       expect(problems[0]?.col).toBeGreaterThan(0);
     }
@@ -483,8 +483,8 @@ describe("config validate, schemas and init", () => {
     writeFileSync(join(ctx.home, "pipelines", "p.yaml"), "steps:\n  - { id: s, uses: script, extra: true }\n");
     const report = await ctx.call("POST", "/registry/validate", { path: join(ctx.home, "pipelines", "p.yaml") });
     expect(report.status).toBe(200);
-    expect(report.data.ok).toBe(false);
-    const problems = report.data.problems as { file: string; line: number; col: number; path: string; message: string }[];
+    expect(report.data["ok"]).toBe(false);
+    const problems = report.data["problems"] as { file: string; line: number; col: number; path: string; message: string }[];
     expect(problems[0]?.file).toContain("p.yaml");
     expect(problems[0]?.line).toBeGreaterThan(0);
     expect(problems[0]?.message).toContain("extra");
@@ -508,6 +508,6 @@ describe("config validate, schemas and init", () => {
     expect(existsSync(join(ctx.home, "schemas", "pipelines.schema.json"))).toBe(true);
     expect(existsSync(join(ctx.home, "agents"))).toBe(true);
     expect(existsSync(join(ctx.home, "channels"))).toBe(true);
-    expect((init.data.schemas as number) > 5).toBe(true);
+    expect((init.data["schemas"] as number) > 5).toBe(true);
   });
 });

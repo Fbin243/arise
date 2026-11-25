@@ -30,8 +30,6 @@ const LEGACY: Record<StepState, StepStatus> = {
   cancelled: "halted",
 };
 
-export type { FakeRuntime };
-
 export interface Setup {
   pipelineYaml: string;
   config?: string;

@@ -14,21 +14,21 @@
 - Handle every promise, handle every switch case, narrow `unknown` before use.
 - Hard separation: anything user-defined (agents, skills, tools, MCPs, pipelines, cron jobs, webhooks, channels, scripts, secrets) lives in `~/.arise/` or a project's `.arise/`, never in this repo. The repo ships generic `defaults/`, the built-ins in `packages/builtins` and samples in `examples/` only. Never write registries into the source tree; only `.arise/config.yaml` is tracked under `.arise/`, and `shadows/`, `local/` and `*.local.yaml` are never tracked.
 - Run `bun run denylist` before committing: it scans tracked paths and contents for the patterns in `~/.arise/denylist.txt` (CI uses the `ARISE_DENYLIST` secret). Never print or commit the patterns themselves.
-- Never commit with failing checks: `bun run check` (lint, format, typecheck, quality ratchet, knip, sdk api, tests with coverage, diff coverage, build) must pass.
-- Never raise a count in `scripts/quality-baseline.json`: the ratchet may only go down. Lower it with `bun run quality:update` in the same change that fixes the violations. A metric whose phase in `scripts/phase.json` has been reached must be 0.
+- Never commit with failing checks: `bun run check` (lint, format, typecheck, knip, sdk api, tests with coverage, diff coverage, build) must pass.
+- Every lint rule and every `scripts/rules.ts` check is a hard error with no baseline: fix the code, never add a suppression, an override or an allowance. Functions stay within 4 parameters, 80 lines and cognitive complexity 15; no `as unknown as`, no `as never`, no swallowed rejections (`.catch(() => undefined)`, empty `catch`, `void error`), no git terms in core or sdk, no barrel files or re-exports outside package entrypoints, no `process.env` outside the env modules, no property access through an index signature.
 - New code must have tests: every non-index source file in `packages/core/src` and `packages/sdk/src` has a `<name>.test.ts` beside it (or under `__tests__`), every `test`/`it` block contains an `expect`, and changed lines meet diff coverage (90% core and sdk, 70% elsewhere).
 - A bug fix comes with a test that reproduces the bug. Commit messages follow Conventional Commits (`type(scope): subject`).
 
 ## Stack
 
 - Bun is the package manager, runtime (`bun:sqlite`, `Bun.serve`) and test runner (`bun:test`). Packages run from `src` with no build step; only the dashboard builds.
-- Biome lints and formats (`biome.ratchet.json` extends it with the rules that are still being burned down); `scripts/rules.ts` enforces no comments, no consumer project references, layering (including builtins importing only `@arise/sdk`), no domain words in core and the 500-line file limit; `scripts/denylist.ts` enforces the denylist and forbidden paths.
+- Biome lints and formats (every rule is an error; the only overrides are the package entrypoints, the env modules and test files); `scripts/rules.ts` enforces no comments, no consumer project references, layering (including builtins importing only `@arise/sdk`), no domain words in core, no git terms in core and sdk, no `as unknown as`/`as never`, no swallowed rejections, SQL only in the store, a sibling test for every core and sdk source, a test with no `expect`, and the 500-line file limit for every package; `scripts/denylist.ts` enforces the denylist and forbidden paths.
 - Dashboard: React, Vite and Tailwind CSS v4 utilities.
 
 ## Commands
 
 - `bun run lint`, `bun run format`, `bun run format:check`, `bun run typecheck`, `bun test`, `bun run build`, `bun run check`, `bun run denylist`.
-- Quality gate: `bun run ratchet` (baseline comparison), `bun run quality:update` (rewrite lint/architecture baselines after an improvement; does not raise coverage floors), `bun run knip` (unused exports, files, dependencies), `bun run sdk:api`, `bun run test:coverage`, `bun run coverage` (fixed floors: core 80, sdk 90, others 60; cli 44.2 and dashboard 57.4 as legacy exceptions), `bun run coverage:diff` (changed lines vs the merge-base with `main`).
+- Quality gate: `bun run knip` (unused exports, files, dependencies), `bun run sdk:api`, `bun run test:coverage`, `bun run coverage` (fixed floors: core 80, sdk 90, others 60; cli 44.2 and dashboard 57.4 as legacy exceptions), `bun run coverage:diff` (changed lines vs the merge-base with `main`).
 - CI only: `bun run audit` (runs `bun audit`, needs the network).
 - Pre-commit hook runs the denylist check on staged content, then lint, format check and typecheck. The commit-msg hook enforces Conventional Commits and warns when a `fix:` commit stages no `*.test.ts`.
 

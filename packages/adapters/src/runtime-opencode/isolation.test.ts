@@ -10,22 +10,20 @@ import { mcpFixture, modelFixture } from "./model-fixture.js";
 import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type Profile } from "./policy.js";
 import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
 
+function toolNames(body: object): string[] {
+  if (!("tools" in body) || !Array.isArray(body.tools)) return [];
+  const names: string[] = [];
+  for (const entry of body.tools as unknown[]) {
+    const fn = typeof entry === "object" && entry !== null && "function" in entry ? entry.function : undefined;
+    if (typeof fn === "object" && fn !== null && "name" in fn && typeof fn.name === "string") names.push(fn.name);
+  }
+  return names;
+}
+
 function parseRequest(text: string | undefined): { offered: string[]; prompt: string } {
   const body: unknown = JSON.parse(text ?? "{}");
-  const offered: string[] = [];
-  let prompt = "";
-  if (typeof body === "object" && body !== null) {
-    if ("tools" in body && Array.isArray(body.tools)) {
-      for (const entry of body.tools as unknown[]) {
-        if (typeof entry === "object" && entry !== null && "function" in entry) {
-          const fn = entry.function;
-          if (typeof fn === "object" && fn !== null && "name" in fn && typeof fn.name === "string") offered.push(fn.name);
-        }
-      }
-    }
-    if ("messages" in body) prompt = JSON.stringify(body.messages);
-  }
-  return { offered, prompt };
+  if (typeof body !== "object" || body === null) return { offered: [], prompt: "" };
+  return { offered: toolNames(body), prompt: "messages" in body ? JSON.stringify(body.messages) : "" };
 }
 
 const binary = Bun.which("opencode");

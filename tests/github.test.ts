@@ -142,10 +142,10 @@ describe("github webhook provider", () => {
 describe("webhook delivery completes a waiting quest", () => {
   it("a signed check_suite delivery emits github.ci.finished and merges", async () => {
     const { handleHook } = await import("@arise/server");
-    process.env.ARISE_WEBHOOK_SECRET = "hooksecret";
+    process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";
     const h = await makeHarness();
     const id = await h.questId();
-    expect(h.status(id).ci).toBe("wait");
+    expect(h.status(id)["ci"]).toBe("wait");
     h.gh.pr.ciState = "success";
     const raw = JSON.stringify({ repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } });
     const headers = {
@@ -158,7 +158,7 @@ describe("webhook delivery completes a waiting quest", () => {
     const r = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(r).toMatchObject({ status: 200, outcome: "ok", events: 2 });
     await h.settle();
-    expect(h.status(id).merge).toBe("success");
+    expect(h.status(id)["merge"]).toBe("success");
     expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
     const dup = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(dup.outcome).toBe("duplicate");

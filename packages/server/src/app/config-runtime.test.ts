@@ -150,9 +150,16 @@ it("validates an emit against the producing project's layers, never another proj
 
 it("publishes every registry when repositories are registered and configuration reloads", () => {
   const published: string[][] = [];
-  const { engine, dir } = setupService({}, undefined, {}, undefined, (registries) => {
-    published.push(registries.map((registry) => [...registry.agents.keys()].sort().join(",")));
-  });
+  const { engine, dir } = setupService(
+    {},
+    undefined,
+    {},
+    {
+      onRegistriesReload: (registries) => {
+        published.push(registries.map((registry) => [...registry.agents.keys()].sort().join(",")));
+      },
+    },
+  );
   try {
     const before = published.length;
     expect(before).toBeGreaterThan(0);

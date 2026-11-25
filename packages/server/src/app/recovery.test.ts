@@ -96,7 +96,7 @@ describe("recovery API", () => {
     const s = await failedQuest();
     s.engine.store.facts.set(s.id, "old", 1);
     const r = await s.api("PUT", `/quests/${s.id}/facts`, { facts: { old: null, fresh: "x" } });
-    expect(r.json.changed).toEqual(["-old", "+fresh"]);
+    expect(r.json["changed"]).toEqual(["-old", "+fresh"]);
     expect(s.engine.store.facts.get(s.id, "fresh")).toBe("x");
     expect((await s.api("PUT", `/quests/${s.id}/facts`, { facts: [] })).status).toBe(400);
     expect((await s.api("PUT", `/quests/nope/facts`, { facts: {} })).status).toBe(500);
@@ -107,7 +107,7 @@ describe("recovery API", () => {
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);
     const r = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
     expect(r.status).toBeGreaterThanOrEqual(400);
-    expect(String(r.json.error)).toContain("already finished");
+    expect(String(r.json["error"])).toContain("already finished");
   });
 
   it("exposes pause state and step progress in the quest detail", async () => {
@@ -161,7 +161,7 @@ describe("watchdog and doctor", () => {
     expect(s.fake.notes.filter((n) => n.title === "watcher pods")).toHaveLength(1);
     expect((await dog.scan(at + 11 * 60_000)).watchers).toBe(0);
     const view = await s.api("GET", "/watches");
-    const item = (view.json.items as { unhealthyAt: number | null; health: { state: string } }[])[0];
+    const item = (view.json["items"] as { unhealthyAt: number | null; health: { state: string } }[])[0];
     expect(item?.unhealthyAt).not.toBeNull();
     expect(item?.health.state).toBeDefined();
     mode.fail = false;

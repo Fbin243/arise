@@ -126,19 +126,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     },
     async *start(req) {
       try {
-        const result = await agent.runAgent({
-          questId: req.questId,
-          directory: req.directory,
-          agent: req.agent,
-          model: req.model,
-          prompt: req.prompt,
-          binding: req.binding,
-          ...(req.sessionId === undefined ? {} : { sessionId: req.sessionId }),
-          ...(req.step === undefined ? {} : { step: req.step }),
-          ...(req.outputSchema === undefined ? {} : { outputSchema: req.outputSchema }),
-          ...(req.runtimeOptions === undefined ? {} : { runtimeOptions: req.runtimeOptions }),
-          ...(req.onSession === undefined ? {} : { onSession: req.onSession }),
-        });
+        const result = await agent.runAgent({ ...req });
         if (result.text !== "") yield { type: "text", text: result.text };
         yield { type: "cost", usd: result.costUsd, tokens: result.tokens };
         if (result.needsInput === true) yield { type: "needs_input", question: result.text };

@@ -132,4 +132,4 @@ Use `arise doctor` for health, `arise stop --all` for global STOP and `arise res
 
 `docker compose up -d` starts the container setup. Register repositories at their container paths.
 
-Before contributing, run `bun run check` and `bun run denylist`. The check includes lint, format, types, quality ratchet, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Do not put secrets or user registries in the source tree.
+Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Do not put secrets or user registries in the source tree.

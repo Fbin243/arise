@@ -4,7 +4,6 @@
   "ignore": ["scripts/sdk-api.snapshot.d.ts"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
       "project": ["scripts/**/*.ts"]
     },
     "packages/sdk": {

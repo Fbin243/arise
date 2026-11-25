@@ -228,7 +228,7 @@ then:
     await engine.worker.idle();
     const bursts = engine.store.events
       .bus(["custom.burst"], 0)
-      .map((e) => `${String(e.payload.pr)}:${String(e.payload.n)}:${String(e.payload.last)}`);
+      .map((e) => `${String(e.payload["pr"])}:${String(e.payload["n"])}:${String(e.payload["last"])}`);
     expect(bursts.sort()).toEqual(["1:3:3", "2:1:1"]);
     const statuses = rowsOf(engine, "c").map((r) => r.status);
     expect(statuses.filter((x) => x === "coalesced")).toHaveLength(2);
