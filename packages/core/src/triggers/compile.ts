@@ -4,14 +4,10 @@ import type { TriggerDef } from "../registry/schemas/trigger.js";
 import type { Webhook, WebhookThen } from "../registry/schemas/webhook.js";
 import type { WatcherFile } from "../registry/schemas/watcher.js";
 import type { NewTrigger } from "../store/triggers.js";
+import { conditionOf } from "./match.js";
 
 function whenOf(value: string | string[]): string[] {
   return Array.isArray(value) ? value : [value];
-}
-
-function ifExpr(def: TriggerDef): string | null {
-  if (def.match !== undefined) return JSON.stringify(def.match);
-  return def.if ?? null;
 }
 
 function debounceMs(text: string | undefined, windowSec: number | undefined): number | null {
@@ -41,7 +37,7 @@ export function triggerFromDef(def: TriggerDef, source = "yaml"): NewTrigger {
     id: def.id,
     source,
     when: whenOf(def.when),
-    ifExpr: ifExpr(def),
+    ifExpr: conditionOf(def),
     filterScript: def.filter ?? null,
     dedupeKey: def.dedupeKey ?? null,
     debounceMs: debounceMs(def.debounce, undefined),

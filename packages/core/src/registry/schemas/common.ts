@@ -28,6 +28,7 @@ export function eventName(): z.ZodString {
   return z
     .string()
     .min(1)
+    .refine((name) => !name.startsWith("request."), "request.* events are reserved for ingress routing")
     .meta({ [ARISE_KIND]: "event", description: "An event name such as acme.order.created (not an expression)." });
 }
 

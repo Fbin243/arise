@@ -66,6 +66,18 @@ export {
   parseConfigObject,
 } from "./config.js";
 export { AgentOverrideSchema, ConfigSchema, type AgentOverride, type AriseConfig, type LabelLimit } from "./registry/schemas/config.js";
+export { RouteSchema, RoutesSchema, type Route } from "./registry/schemas/route.js";
+export {
+  RequestSchema,
+  RouteDecisionSchema,
+  RoutedSchema,
+  RejectedSchema,
+  type RequestPayload,
+  type RouteDecision,
+} from "./routing/request.js";
+export { routeTable, routeTableProblems, routeTableWarnings, type RouteTable } from "./routing/table.js";
+export { resolveRoute, type RouteResult, type RouteScripts } from "./routing/resolve.js";
+export { applyScriptFilter } from "./triggers/filter.js";
 export {
   type Activity,
   type QuestFacts,

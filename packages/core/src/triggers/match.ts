@@ -4,6 +4,11 @@ import { matches } from "../exec/template.js";
 import { ExprError, parseExpr } from "../expr/expr.js";
 import { recordOf } from "../script/protocol.js";
 
+export function conditionOf(def: { match?: Record<string, unknown> | undefined; if?: string | undefined }): string | null {
+  if (def.match !== undefined) return JSON.stringify(def.match);
+  return def.if ?? null;
+}
+
 function holds(source: string, event: BusEvent): boolean {
   try {
     return parseExpr(source).evaluate(eventContext(event));

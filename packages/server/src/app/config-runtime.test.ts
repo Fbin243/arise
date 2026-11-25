@@ -5,6 +5,26 @@ import { setup } from "./automation-support.js";
 
 const FOO = "schema:\n  type: object\n  required: [id]\n  additionalProperties: false\n  properties:\n    id: { type: string }\n";
 
+it("validates additive route references and permits routing events only from ingress", () => {
+  const { engine } = setup({
+    "config.yaml": "routes:\n  - pipeline: missing\n",
+    "channels/c.yaml": "send: c.py\npipeline: missing\n",
+  });
+  try {
+    expect(engine.config.baseProblems.join()).toContain('unknown or disabled pipeline "missing"');
+    expect(engine.bus.emit("request.received", { source: "http", text: "hello" }, { source: "ingress:http" })?.name).toBe(
+      "request.received",
+    );
+    expect(
+      engine.bus.emit("request.rejected", { request: "e", error: "no route", suggestions: [] }, { source: "ingress:http" })?.name,
+    ).toBe("request.rejected");
+    expect(() => engine.bus.emit("request.received", { source: "http", text: "hello" }, { source: "script" })).toThrow("reserved");
+    expect(() => engine.bus.emit("quest.routed", {}, { source: "script" })).toThrow("reserved");
+  } finally {
+    engine.close();
+  }
+});
+
 it("applies events/<name>.yaml schemas from the user layer and every project", () => {
   const { engine, dir } = setup({
     "config.yaml": "configVersion: 1\n",

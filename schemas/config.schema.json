@@ -19,6 +19,137 @@
     "pipeline": {
       "type": "string"
     },
+    "routes": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "match": {
+                "description": "Equality match on fields: every listed field must equal the given literal.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              },
+              "if": {
+                "x-arise": "expr",
+                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
+                "type": "string",
+                "minLength": 1
+              },
+              "filter": {
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+                "type": "string",
+                "minLength": 1
+              },
+              "pipeline": {
+                "type": "string",
+                "minLength": 1
+              },
+              "with": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": ["pipeline"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "match": {
+                "description": "Equality match on fields: every listed field must equal the given literal.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              },
+              "if": {
+                "x-arise": "expr",
+                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
+                "type": "string",
+                "minLength": 1
+              },
+              "filter": {
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+                "type": "string",
+                "minLength": 1
+              },
+              "route": {
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["route"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "else": {
+                "type": "string",
+                "enum": ["reject", "reply"]
+              },
+              "deliver": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": ["else"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
     "agents": {
       "default": {},
       "type": "object",

@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { WORKSPACE_ACCESS } from "./agent.js";
+import { RoutesSchema } from "./route.js";
 
 export const CONFIG_VERSION = 1;
 
@@ -72,6 +73,7 @@ export const ConfigSchema = z.strictObject({
     .default(CONFIG_VERSION),
   guardrails: z.array(z.string()).default([]),
   pipeline: z.string().optional(),
+  routes: RoutesSchema.default([]),
   agents: z.record(z.string(), AgentOverrideSchema).default({}),
   workspace: z.strictObject({ base: z.string().default("main"), keep: z.boolean().default(false) }).prefault({}),
   summarizer: z.strictObject({ model: z.string().default("anthropic/claude-haiku-5-5") }).prefault({}),
