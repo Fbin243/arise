@@ -38,6 +38,14 @@ Quest display state and lanes are derived at read time from control state and hi
 
 Facts (`quest_facts`) hold quest data, not retry/pause counters. Step outputs are separately addressable through `steps.<id>.outputs`; a facts/output compatibility bridge remains for built-in output declarations.
 
+## Request routing
+
+Every start of work enters through one service, `RequestService.submit`, behind `POST /api/requests`. The CLI, MCP, dashboard, chat integrations, webhook, cron and watcher starts and module starts all call it; only an explicit pipeline start (`--pipeline`, `/pipelines/:id/run`) names the pipeline itself, and it still goes through `submit`. The service builds a `request.received` event and resolves it with the pure resolver in core (`routing/`): an explicit pipeline, then a channel `pipeline:` shorthand, then the first matching entry of `routes:` (static `match`/`if`, or a `route` script of kind `route`). There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
+
+An accepted request records `request.received`, creates the quest and records `quest.routed` in one transaction; the decision (`by`, `rule`, `request`) is also stored as the quest fact `route`. A rejection records `request.rejected`. A repeated idempotency key returns the original outcome and creates nothing. Only the daemon's ingress may emit `request.*` and `quest.routed`. The LLM tier is an ordinary pipeline (the built-in `router`) that a route selects: it asks questions if allowed and calls the chosen pipeline as a child quest, restricted to the allowlist in its `with`.
+
+`POST /api/routes/test` and `arise route test` run the same resolver without writing anything, and the dashboard Routes page uses them. Resolutions are counted in `arise_routes_total`. Quest display state never stores routing; the route is read from facts.
+
 ## Events and durable jobs
 
 The event bus persists named payloads with source and optional idempotency key. A unique event-name/key index deduplicates emissions. Declared event schemas validate payloads. Triggers match relative payload fields or restricted expressions and schedule actions; every matching trigger can run.
@@ -52,7 +60,7 @@ Child calls persist quest links and wait for child completion. Restart adopts ex
 
 Runtime ports own agent sessions and support execution/abort. Session records retain runtime ownership so continuation and watcher delivery reach the correct runtime. Repository operations are behind an internal port implemented by the repository built-in; core does not contain repository-specific logic.
 
-The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
+The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 
 With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
 

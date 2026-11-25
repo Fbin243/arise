@@ -20,7 +20,7 @@ Webhook ingress is a separate listener; see below. Never expose the API listener
 - `GET /api/events`: SSE `ready`, `change`, `activity`, `ping`. Change events carry CDC batches; activity events carry agent activity.
 - `GET /api/health/doctor`: `{ status, at, checks }`; `?cached=1` prefers the latest report.
 - `POST /api/health/doctor/scan`: run watchdog checks now.
-- `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text.
+- `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
 
 ## Repositories and quests
 
@@ -30,7 +30,9 @@ Webhook ingress is a separate listener; see below. Never expose the API listener
 - `POST /api/repos`: `{ path }`; returns `{ id, name }`.
 - `GET /api/quests`: quest summaries.
 - `POST /api/requests`: the single ingress for new work. Body: `{ text, source, channel?, repo?, labels?, actor?, pipeline?, mode?, facts?, body?, headers?, query?, key? }`. `source` names the sender (`cli`, `mcp`, `http`, `telegram`); `repo` accepts an id, name or path; `labels` is a string map; `mode` is `interactive` or `autonomous` (default by source); `facts` seed the quest (for example `plan.mode`); `key` makes redelivery idempotent. The daemon resolves the pipeline inline (explicit `pipeline`, then channel shorthand, then `routes:`), then records `request.received`, creates the quest and records `quest.routed` in one transaction. Returns `201 { id, pipeline, route: { by, rule } }`; a repeated `key` returns `200` with the original quest. No matching route returns `422 { error, suggestions, problems }` where `suggestions` lists enabled pipelines. See [Routes](config.md#routes).
-- `GET /api/quests/:id`: detail including facts, steps and timeline events.
+- `POST /api/routes/test`: dry run of `POST /api/requests`. Same body (`key` is ignored). It resolves the route and returns `200` without creating a quest, emitting an event or calling the LLM router: `{ ok: true, pipeline, route: { by, rule }, with, reason, router, problems }` when a pipeline is chosen, or `{ ok: false, rejected, suggestions, problems, action, deliver }` when the request would be rejected (`action` is `reject` or `reply`; nothing is delivered). `router` is `{ pipelines }`, the allowlist, when the chosen pipeline is the router, otherwise `null`. `problems` lists route script failures. Route and `filter` scripts do run. An invalid body returns `400`; an unknown `repo` fails like a real request.
+- `GET /api/routes?repo=...`: `{ routes, channels, pipelines }`: the effective `routes:` entries in order, the channels that have a `pipeline`, and the enabled pipeline ids.
+- `GET /api/quests/:id`: detail including facts, steps and timeline events, and `route`: `{ by, rule?, confidence? }` (the decision that started the quest; `by` is `explicit`, `channel`, `static`, `script` or `llm`) or `null` for quests without one.
 - `GET /api/quests/:id/activity?limit=100`: recent activity; limit is 1–200.
 - `GET /api/quests/:id/steps`: DAG and step progress.
 - `GET /api/quests/:id/timeline`: `{ transitions }`.
