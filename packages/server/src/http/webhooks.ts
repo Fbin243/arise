@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { QuestService } from "../app/quest-service.js";
 import { handleHook } from "../app/webhook-router.js";
+import { HostAllowlist, hostGuard } from "./host-guard.js";
 
-export function createWebhookApp(engine: QuestService) {
+export function createWebhookApp(engine: QuestService, hosts: HostAllowlist = new HostAllowlist()) {
   return new Hono()
+    .use("*", hostGuard(hosts))
     .get("/health", (c) => c.json({ ok: true }))
     .post("/hooks/:id", async (c) => {
       const raw = await c.req.text();
