@@ -11,6 +11,7 @@ import type {
 import { FULL_RUNTIME_CAPS, createEventStream } from "@arise/sdk/ports";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity, toAgentEvent, type ActivityEvent } from "./activity.js";
 import { connectService, type Host } from "../opencode-client.js";
+import { ancestorWarner } from "./ancestors.js";
 import { ReloadGate } from "./gate.js";
 import { watchPermissions } from "./guard.js";
 import { agentName, permissions, type Profile } from "./policy.js";
@@ -157,6 +158,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly stopGuard: () => void;
   private readonly gate = new ReloadGate();
   private readonly warn: (message: string) => void;
+  private readonly checkAncestors: (directory: string) => void;
 
   constructor(
     readonly host: Host,
@@ -164,6 +166,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   ) {
     this.transcripts = createOpenCodeTranscript(host);
     this.warn = opts.warn ?? (() => undefined);
+    this.checkAncestors = ancestorWarner(this.warn);
     this.stopGuard = watchPermissions(host, opts.warn ?? (() => undefined));
     watchActivity(host, {
       owners: this.owners,
@@ -246,6 +249,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     req: AgentStartRequest,
     stream: { emit(item: AgentEvent): void },
   ): Promise<void> {
+    this.checkAncestors(a.directory);
     const sessionID = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
     this.owners.set(sessionID, { questId: a.questId, agent: a.agent });

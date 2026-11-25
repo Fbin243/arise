@@ -76,7 +76,7 @@ Tool classification is a static table for the pinned version (`runtime-opencode/
 
 Two hard policies in the generated configuration cannot be undone by repository configuration, because OpenCode evaluates policies from the broader (global) configuration after the narrower (project) ones: `tool.use` deny on `external_directory:*`, and `plugin.use` deny on `*`. Repository files can add agents, skills, MCP servers, commands and `permissions`, but a repository plugin is never loaded and no tool reaches outside the worktree. Agent permissions that arise sets on each session still apply last.
 
-Security note (trusted repositories): repository configuration can widen what arise agents see and may do inside the worktree, for example by adding MCP servers or instructions. arise accepts this as a trusted-repository risk, the same as running OpenCode in that repository by hand.
+Security note (trusted repositories): repository configuration can widen what arise agents see and may do inside the worktree, for example by adding MCP servers or instructions. arise accepts this as a trusted-repository risk, the same as running OpenCode in that repository by hand. OpenCode also searches for configuration and `AGENTS.md`/`CLAUDE.md` from the worktree up to the filesystem root, so files in directories above the repository are loaded too; arise logs a warning for each such file it finds.
 
 Changing the generated configuration needs an OpenCode reload, which interrupts running steps. The adapter therefore applies it only after in-flight runs finish and holds new runs back for the duration; configurations that do not change cause no reload. A session reused by a different agent is switched to that agent and its permissions before the next prompt.
 

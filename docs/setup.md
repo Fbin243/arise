@@ -64,6 +64,7 @@ Security notes:
 
 - Repository configuration can widen what arise agents see and do inside the worktree (more instructions, MCP servers, skills, commands). Run arise only on repositories you trust, as you would run OpenCode in them.
 - Two policies in the generated config cannot be undone by any repository file: `external_directory:*` tool use and every plugin (`plugin.use *`) are denied. Per-agent permissions from arise still deny everything the agent does not declare.
+- OpenCode searches for configuration, `AGENTS.md` and `CLAUDE.md` from the worktree up to `/`. Files in directories above the repository are loaded into arise agents too; arise logs a warning once per file when it finds `opencode.json(c)`, `.opencode/opencode.json(c)`, `AGENTS.md` or `CLAUDE.md` above the repository root.
 
 Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-permissions).
 

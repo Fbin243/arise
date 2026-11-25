@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
 import { createEventStream, FULL_RUNTIME_CAPS, type AgentStartRequest } from "@arise/sdk/ports";
 import type { Host } from "../opencode-client.js";
@@ -49,6 +52,22 @@ test("maps a fake OpenCode session onto AgentEvent", async () => {
   expect(result).toMatchObject({ text: "hello from oc", sessionId: "ses-1", tokens: 5 });
   await runtime.abort("r1");
   await runtime.close();
+});
+
+test("warns once per file about OpenCode guidance above the worktree and still runs", async () => {
+  const base = mkdtempSync(join(tmpdir(), "arise-runtime-above-"));
+  const worktree = join(base, "worktrees", "q1");
+  mkdirSync(worktree, { recursive: true });
+  writeFileSync(join(worktree, ".git"), "gitdir: elsewhere");
+  writeFileSync(join(base, "AGENTS.md"), "above");
+  const warnings: string[] = [];
+  const runtime = await createOpenCodeRuntime({ host: fakeHost(), warn: (message) => warnings.push(message) });
+  const request = { ...req, directory: worktree };
+  expect(await collectAgentRun(runtime, request)).toMatchObject({ text: "hello from oc" });
+  await collectAgentRun(runtime, request);
+  await runtime.close();
+  rmSync(base, { recursive: true, force: true });
+  expect(warnings.filter((message) => message.includes(join(base, "AGENTS.md")))).toHaveLength(1);
 });
 
 test("failed OpenCode sessions become error events", async () => {
