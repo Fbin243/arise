@@ -12,7 +12,7 @@
     "@arise/sdk": "workspace:*",
     "@opencode/client": "2.3.0",
     "ai": "^7.0.177",
-    "execa": "^9.5.0"
+    "execa": "^10.2.1"
   },
   "exports": {
     ".": "./src/index.ts"
