@@ -30,5 +30,5 @@ export {
   formatStep,
   formatWorktree,
 } from "./format.js";
-export { cliVersion, parseVersion } from "./version.js";
+export { cliVersion } from "./version.js";
 export { formatWatch, formatWatchRun, formatWatcherDef } from "./watch-format.js";

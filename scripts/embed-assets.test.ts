@@ -1,0 +1,67 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "bun:test";
+import { assetSources, assetsHash, collectAssets, renderEntry } from "./embed-assets.ts";
+
+function tree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "arise-embed-"));
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(root, name, ".."), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+const LAYOUT = {
+  "defaults/config.yaml": "a",
+  "packages/builtins/assets/code/arise-pack.yaml": "b",
+  "packages/dashboard/dist/index.html": "c",
+  "packages/dashboard/dist/assets/app.js": "d",
+};
+
+describe("embed assets", () => {
+  it("lists every shipped file under a stable prefix", () => {
+    const root = tree(LAYOUT);
+    const files = collectAssets(assetSources(root));
+    expect(Object.keys(files)).toEqual([
+      "builtins/code/arise-pack.yaml",
+      "dashboard/assets/app.js",
+      "dashboard/index.html",
+      "defaults/config.yaml",
+    ]);
+    expect(files["defaults/config.yaml"]).toBe(join(root, "defaults/config.yaml"));
+  });
+
+  it("matches the real source tree", () => {
+    const files = collectAssets(assetSources(join(import.meta.dir, "..")).filter((source) => source.prefix !== "dashboard"));
+    expect(Object.keys(files)).toContain("defaults/config.yaml");
+    expect(Object.keys(files)).toContain("builtins/code/pipelines/code-quest.yaml");
+    expect(Object.keys(files)).toContain("builtins/router/agents/router.yaml");
+  });
+
+  it("hashes names and contents", () => {
+    const root = tree(LAYOUT);
+    const files = collectAssets(assetSources(root));
+    const before = assetsHash(files);
+    expect(before).toMatch(/^[0-9a-f]{16}$/);
+    expect(assetsHash(files)).toBe(before);
+    writeFileSync(join(root, "defaults/config.yaml"), "changed");
+    expect(assetsHash(files)).not.toBe(before);
+  });
+
+  it("renders an entry that embeds each file and registers the manifest", () => {
+    const text = renderEntry({
+      files: { "defaults/config.yaml": "/r/defaults/config.yaml", "dashboard/index.html": "/r/dist/index.html" },
+      hash: "abc",
+      assetsModule: "/r/assets.ts",
+      mainModule: "/r/main.ts",
+    });
+    expect(text).toContain('import { registerEmbeddedAssets } from "/r/assets.ts";');
+    expect(text).toContain('import file0 from "/r/defaults/config.yaml" with { type: "file" };');
+    expect(text).toContain('import file1 from "/r/dist/index.html" with { type: "file" };');
+    expect(text).toContain('"defaults/config.yaml": file0,');
+    expect(text).toContain('hash: "abc",');
+    expect(text).toContain('await import("/r/main.ts");');
+  });
+});

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { builtinModules } from "./index.js";
+import { ASSETS_DIR, builtinModules } from "./index.js";
 
 test("builtins export define* contributions without an Integration wrapper", () => {
   const modules = builtinModules(() => {
@@ -18,4 +18,17 @@ test("only builtins with background work carry a service, kept out of the SDK mo
   });
   expect(modules.filter((m) => m.service !== undefined).map((m) => m.def.id)).toEqual(["github", "telegram"]);
   expect(modules.every((m) => !("setup" in m.def))).toBe(true);
+});
+
+test("asset directories follow the assets root passed in", () => {
+  const unused = () => {
+    throw new Error("unused");
+  };
+  const moved = builtinModules(unused, "/opt/arise/builtins");
+  expect(moved.filter((m) => m.assets !== "").map((m) => m.assets)).toEqual([
+    "/opt/arise/builtins/router",
+    "/opt/arise/builtins/code",
+    "/opt/arise/builtins/github",
+  ]);
+  expect(builtinModules(unused).find((m) => m.def.id === "code")?.assets).toBe(`${ASSETS_DIR}/code`);
 });

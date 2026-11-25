@@ -5,7 +5,6 @@ import {
   type ActionRegistry as ActionSet,
   type AriseConfig,
   ConfigSchema,
-  DEFAULTS_DIR,
   type Dispatcher,
   type Entry,
   type EventDecl,
@@ -22,6 +21,7 @@ import {
   routeTableWarnings,
 } from "@arise/core";
 import { API_VERSION } from "@arise/sdk/plugin";
+import { sourceRoots } from "../boot/assets.js";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
 import type { LoadedPack } from "../packs/discover.js";
 import { type Resolved, resolveRegistries } from "../packs/resolve.js";
@@ -88,7 +88,10 @@ export class ConfigRuntime {
   private kernel: Kernel | undefined;
   private links: ConfigLinks | undefined;
 
+  readonly defaultsDir: string;
+
   constructor(private readonly o: ServiceOptions) {
+    this.defaultsDir = o.defaultsDir ?? sourceRoots().defaults;
     this.baseConfig = this.loadBaseConfig();
     this.baseSet = this.setFor(this.baseConfig);
     const resolved = this.resolveFor(null, this.baseSet, this.baseConfig);
@@ -106,7 +109,7 @@ export class ConfigRuntime {
     const resolved = resolveRegistries({
       home: this.o.home ?? null,
       projectDir,
-      defaultsDir: DEFAULTS_DIR,
+      defaultsDir: this.defaultsDir,
       moduleLayers: set.list.filter((entry) => entry.dir !== "").map((entry) => ({ dir: entry.dir, source: entry.source })),
       moduleStates: new Map(set.list.map((entry) => [entry.dir, { enabled: entry.status === "active", problems: entry.problems }])),
       set,

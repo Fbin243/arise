@@ -111,6 +111,15 @@ test("the bundled builtins expose their services without any setup in the module
   expect(ids).toEqual(["router", "repo", "code", "github", "telegram"]);
 });
 
+test("module assets resolve under the configured assets directory", () => {
+  const host = new ModuleHost({ assetsDir: "/opt/arise/builtins", env: () => undefined });
+  const dirs = host
+    .setFor({})
+    .list.map((m) => m.dir)
+    .filter((dir) => dir !== "");
+  expect(dirs).toEqual(["/opt/arise/builtins/router", "/opt/arise/builtins/code", "/opt/arise/builtins/github"]);
+});
+
 test("a service only reaches the client parts it declared", async () => {
   const seen: string[] = [];
   const builtins: Builtin[] = [

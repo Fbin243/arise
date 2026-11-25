@@ -1,4 +1,4 @@
-import { generateObject, jsonSchema, streamText } from "ai";
+import type { streamText } from "ai";
 import type { AgentEvent, AgentRuntime, AgentStartRequest } from "@arise/sdk/ports";
 import { LLM_RUNTIME_CAPS } from "@arise/sdk/ports";
 import { llmCostUsd, providerOf, type LlmPricing } from "./llm-pricing.js";
@@ -7,7 +7,7 @@ type LanguageModel = Parameters<typeof streamText>[0]["model"];
 
 export interface LlmRuntimeOptions {
   model?: LanguageModel;
-  resolveModel?: (ref: string) => LanguageModel;
+  resolveModel?: (ref: string) => LanguageModel | Promise<LanguageModel>;
   complete?: (prompt: string, model: string) => Promise<string>;
   pricing?: (ref: string) => LlmPricing | undefined;
   warn?: (message: string) => void;
@@ -18,7 +18,7 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function modelOf(opts: LlmRuntimeOptions, ref: string): LanguageModel {
+function modelOf(opts: LlmRuntimeOptions, ref: string): LanguageModel | Promise<LanguageModel> {
   if (opts.resolveModel !== undefined) return opts.resolveModel(ref);
   if (opts.model !== undefined) return opts.model;
   throw new Error(`llm runtime cannot resolve model ${ref}`);
@@ -54,14 +54,15 @@ function warnUnpriced(opts: LlmRuntimeOptions, warned: Set<string>, ref: string)
 }
 
 async function* fromSdk(opts: LlmRuntimeOptions, req: AgentStartRequest, abortSignal: AbortSignal): AsyncIterable<AgentEvent> {
-  const model = modelOf(opts, req.model);
+  const model = await modelOf(opts, req.model);
+  const { generateObject, jsonSchema, streamText: stream } = await import("ai");
   if (req.outputSchema !== undefined) {
     const result = await generateObject({ model, schema: jsonSchema(req.outputSchema), prompt: req.prompt, abortSignal });
     yield { type: "text", text: JSON.stringify(result.object) };
     yield costEvent(opts, req.model, result.usage);
     return;
   }
-  const result = streamText({ model, prompt: req.prompt, abortSignal });
+  const result = stream({ model, prompt: req.prompt, abortSignal });
   for await (const delta of result.textStream) yield { type: "text", text: delta };
   if (abortSignal.aborted) return;
   yield costEvent(opts, req.model, await result.usage);

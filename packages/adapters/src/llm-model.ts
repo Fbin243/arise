@@ -1,4 +1,4 @@
-import { createOpenAI } from "@ai-sdk/openai";
+import type { createOpenAI } from "@ai-sdk/openai";
 import type { LlmPricing } from "./llm-pricing.js";
 
 export interface LlmProviderConfig {
@@ -9,11 +9,11 @@ export interface LlmProviderConfig {
 
 type LanguageModel = ReturnType<ReturnType<typeof createOpenAI>["chat"]>;
 
-export function resolveLlmModel(
+export async function resolveLlmModel(
   ref: string,
   providers: Record<string, LlmProviderConfig>,
   env: (name: string) => string | undefined,
-): LanguageModel {
+): Promise<LanguageModel> {
   const i = ref.indexOf("/");
   if (i < 0) throw new Error(`model must be provider/model: ${ref}`);
   const provider = ref.slice(0, i);
@@ -27,7 +27,8 @@ export function resolveLlmModel(
   if (keyName !== undefined && (apiKey === undefined || apiKey === "")) {
     throw new Error(`llm provider ${provider} is missing env ${keyName}`);
   }
-  const openai = createOpenAI({
+  const { createOpenAI: create } = await import("@ai-sdk/openai");
+  const openai = create({
     apiKey: apiKey ?? "",
     ...(cfg.baseURL === undefined ? {} : { baseURL: cfg.baseURL }),
   });

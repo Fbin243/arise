@@ -1,8 +1,5 @@
 import { context, trace } from "@opentelemetry/api";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { BatchSpanProcessor, type SpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
+import type { SpanExporter } from "@opentelemetry/sdk-trace";
 
 export interface OtlpSettings {
   enabled: boolean;
@@ -30,8 +27,15 @@ function headersOf(headerEnv: Record<string, string>, lookup: (name: string) => 
   return headers;
 }
 
-export function startOtlp(settings: OtlpSettings, options: OtlpOptions): OtlpHandle | undefined {
+export async function startOtlp(settings: OtlpSettings, options: OtlpOptions): Promise<OtlpHandle | undefined> {
   if (!settings.enabled) return undefined;
+  const [{ AsyncLocalStorageContextManager }, { OTLPTraceExporter }, { resourceFromAttributes }, { BatchSpanProcessor, TracerProvider }] =
+    await Promise.all([
+      import("@opentelemetry/context-async-hooks"),
+      import("@opentelemetry/exporter-trace-otlp-http"),
+      import("@opentelemetry/resources"),
+      import("@opentelemetry/sdk-trace"),
+    ]);
   const exporter =
     options.exporter ??
     new OTLPTraceExporter({

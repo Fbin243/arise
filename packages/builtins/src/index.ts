@@ -17,12 +17,12 @@ export interface Builtin {
   service?: BuiltinService;
 }
 
-export function builtinModules(github: ClientFactory = lazyClientFactory()): Builtin[] {
+export function builtinModules(github: ClientFactory = lazyClientFactory(), assetsDir: string = ASSETS_DIR): Builtin[] {
   return [
-    { def: router, assets: resolve(ASSETS_DIR, "router") },
+    { def: router, assets: resolve(assetsDir, "router") },
     { def: repo, assets: "" },
-    { def: code, assets: resolve(ASSETS_DIR, "code") },
-    { def: createGithubModule(github), assets: resolve(ASSETS_DIR, "github"), service: githubService(github) },
+    { def: code, assets: resolve(assetsDir, "code") },
+    { def: createGithubModule(github), assets: resolve(assetsDir, "github"), service: githubService(github) },
     { def: telegram, assets: "", service: telegramService },
   ];
 }

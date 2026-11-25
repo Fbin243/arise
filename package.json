@@ -26,7 +26,9 @@
     "denylist": "bun scripts/denylist.ts",
     "denylist:history": "bun scripts/denylist.ts --history",
     "audit": "bun audit --audit-level=high --prod",
-    "config:schema": "bun scripts/config-schema.ts"
+    "config:schema": "bun scripts/config-schema.ts",
+    "build:binary": "bun scripts/build-binary.ts",
+    "binary:smoke": "bun scripts/binary-smoke.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

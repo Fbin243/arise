@@ -14,6 +14,7 @@ export interface ClientBinding {
 
 export interface ModuleHostOptions {
   builtins?: Builtin[];
+  assetsDir?: string;
   env: (name: string) => string | undefined;
   log?: { info(message: string): void; warn(message: string): void };
 }
@@ -63,7 +64,7 @@ export class ModuleHost {
 
   constructor(private readonly o: ModuleHostOptions) {
     this.env = o.env;
-    this.builtins = o.builtins ?? builtinModules();
+    this.builtins = o.builtins ?? builtinModules(undefined, o.assetsDir);
     this.candidates = this.builtins.map((b) => candidateOf(b.def, b.assets));
   }
 
