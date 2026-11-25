@@ -133,3 +133,13 @@ Use `arise doctor` for health, `arise stop --all` for global STOP and `arise res
 `docker compose up -d` starts the container setup. Register repositories at their container paths.
 
 Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Line coverage floors are fixed per package with no exceptions: core 80, sdk 90 and every other package (cli and dashboard included) 60; `bun run coverage` enforces them after `bun run test:coverage`. Do not put secrets or user registries in the source tree.
+
+### Pre-public history gate
+
+`bun run denylist` only checks the current tree. Git history is published as it is when a repository becomes public, so run `bun run denylist:history` (`bun scripts/denylist.ts --history`) in a full clone, on a machine that has `~/.arise/denylist.txt` or `ARISE_DENYLIST`, before changing visibility. It is not part of `bun run check`: it reads every blob reachable from `git rev-list --all` and depends on repository history rather than the working tree.
+
+It scans file contents of every reachable blob, every path that ever existed, ref names, and commit metadata (author and committer names and emails, messages and trailers). Findings print as `<commit>:<path>:<line>` or `commit <sha> <field>` plus the pattern number from the denylist, never the pattern text. Any finding, including a forbidden path such as `shadows/` that was tracked at any point, exits non-zero.
+
+It also prints information that needs no patterns: the distinct author and committer identities, blobs larger than 1 MB, internal paths (`docs/refactor/**`, `unit-test-review.md`, `skills/**`), and absolute local paths such as `/Users/<name>/` or `/home/<name>/` (generic names like `runner` are ignored). These sections do not fail the run; add `--strict` to exit non-zero when any of the last three is present. Identities are listed for review and never fail.
+
+Refs under `refs/pull/*` are scanned only if they exist in the clone. Do not rewrite history in response to a finding without an explicit decision.

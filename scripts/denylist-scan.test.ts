@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import { loadPatterns, matchLine, parsePatterns, scan, scanContent, scanPath } from "./denylist.ts";
+import { loadPatterns, matchLine, parsePatterns, scan, scanContent, scanPath } from "./denylist-scan.ts";
 
 describe("denylist", () => {
   it("parses patterns, ignoring blanks and hash lines, lowercased", () => {
