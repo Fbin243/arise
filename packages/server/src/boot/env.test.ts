@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
+import { bootConfig, isLoopbackHost, pidFilePath, readProcessEnv, stopFilePath } from "./env.js";
 
 test("boot config reads only named variables and falls back to home-relative defaults", () => {
   const cfg = bootConfig({ ARISE_HOME: "/h", ARISE_PORT: "9000", ARISE_TUNNEL: "off", ARISE_LOCALE: "en" });
@@ -15,6 +15,7 @@ test("boot config reads only named variables and falls back to home-relative def
     dashboardDir: undefined,
     workspace: undefined,
     locale: "en",
+    parentPid: undefined,
   });
   expect(bootConfig({}).port).toBe(7777);
   expect(stopFilePath("/h")).toBe("/h/STOP");
@@ -44,4 +45,11 @@ test("bind host defaults to loopback and allowed hosts are a trimmed comma list"
 test("loopback detection covers IPv4, IPv6 and localhost only", () => {
   for (const host of ["127.0.0.1", "127.1.2.3", "localhost", "::1", "[::1]"]) expect(isLoopbackHost(host)).toBe(true);
   for (const host of ["0.0.0.0", "::", "192.168.1.5", "example.com", "127.0.0.1.example.com", ""]) expect(isLoopbackHost(host)).toBe(false);
+});
+
+test("the parent pid is read only when it is a plain positive integer above one", () => {
+  expect(bootConfig({ ARISE_PARENT_PID: "4242" }).parentPid).toBe(4242);
+  for (const bad of ["", "abc", "-5", "1", "0", "12x", "1.5"]) expect(bootConfig({ ARISE_PARENT_PID: bad }).parentPid).toBeUndefined();
+  expect(bootConfig({}).parentPid).toBeUndefined();
+  expect(pidFilePath("/h")).toBe("/h/state/daemon.pid");
 });

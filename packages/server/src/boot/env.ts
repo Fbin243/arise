@@ -15,10 +15,17 @@ export interface BootConfig {
   dashboardDir: string | undefined;
   workspace: string | undefined;
   locale: string | undefined;
+  parentPid: number | undefined;
 }
 
 export function readProcessEnv(): Vars {
   return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
+}
+
+function parsePid(raw: string | undefined): number | undefined {
+  if (raw === undefined || !/^\d+$/.test(raw)) return undefined;
+  const pid = Number(raw);
+  return Number.isSafeInteger(pid) && pid > 1 ? pid : undefined;
 }
 
 export function bootConfig(vars: Vars): BootConfig {
@@ -38,6 +45,7 @@ export function bootConfig(vars: Vars): BootConfig {
     dashboardDir: vars["ARISE_DASHBOARD_DIR"],
     workspace: vars["ARISE_WORKSPACE"],
     locale: vars["ARISE_LOCALE"],
+    parentPid: parsePid(vars["ARISE_PARENT_PID"]),
   };
 }
 
@@ -47,4 +55,8 @@ export function isLoopbackHost(host: string): boolean {
 
 export function stopFilePath(home: string): string {
   return join(home, "STOP");
+}
+
+export function pidFilePath(home: string): string {
+  return join(home, "state", "daemon.pid");
 }
