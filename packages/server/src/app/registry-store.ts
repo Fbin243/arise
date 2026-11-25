@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import {
-  DEFAULTS_DIR,
   type Entry,
   type Layer,
   type Registries,
@@ -13,6 +12,7 @@ import {
   parseFrontmatter,
   standardLayers,
 } from "@arise/core";
+import { sourceRoot } from "../boot/assets.js";
 import { originOf } from "../packs/registry.js";
 import type { QuestService, RepoRuntime } from "./quest-service.js";
 
@@ -27,8 +27,6 @@ export class HttpError extends Error {
     super(message);
   }
 }
-
-export const ARISE_ROOT = resolve(import.meta.dir, "../../../..");
 
 const LABELS: Record<RegistryKind, string> = {
   agents: "agent",
@@ -54,12 +52,13 @@ function realish(p: string): string {
   return join(realpathSync(cur), ...tail);
 }
 
-export function insideAriseTree(path: string, root = ARISE_ROOT): boolean {
+export function insideAriseTree(path: string, root: string | null = sourceRoot()): boolean {
+  if (root === null) return false;
   const rel = relative(realish(root), realish(path));
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
-export function assertWritable(path: string, root = ARISE_ROOT): void {
+export function assertWritable(path: string, root: string | null = sourceRoot()): void {
   if (insideAriseTree(path, root)) throw new HttpError(403, `refusing to write inside the arise source tree: ${path}`);
 }
 
@@ -91,7 +90,7 @@ export function targetOf(engine: QuestService, scope: string | undefined, repoRe
 }
 
 export function layersFor(engine: QuestService, repo: RepoRuntime | undefined): Layer[] {
-  return standardLayers(engine.home, repo?.path ?? null, DEFAULTS_DIR, (repo?.set ?? engine.config.baseSet).layers());
+  return standardLayers(engine.home, repo?.path ?? null, engine.config.defaultsDir, (repo?.set ?? engine.config.baseSet).layers());
 }
 
 export interface Snapshot {

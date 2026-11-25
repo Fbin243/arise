@@ -32,3 +32,16 @@ jobs:
       - run: bun run build
       - name: audit
         run: bun run audit
+  binary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build:binary --target=linux-x64
+        timeout-minutes: 10
+      - run: bun run binary:smoke --no-build --idle=10 --startup-ms=5000
+        timeout-minutes: 5

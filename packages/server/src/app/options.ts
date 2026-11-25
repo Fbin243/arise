@@ -21,6 +21,7 @@ export interface ServiceOptions {
   channels?: Channel[];
   stopFile: string;
   home?: string;
+  defaultsDir?: string;
   workspace?: string;
   env: AppEnv;
   modules?: ModuleHost;

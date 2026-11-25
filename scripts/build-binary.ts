@@ -1,0 +1,36 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { outfileFor, parseTargets } from "./binary-targets.ts";
+import { assetSources, assetsHash, collectAssets, renderEntry } from "./embed-assets.ts";
+
+const root = resolve(import.meta.dir, "..");
+const dist = join(root, "dist");
+
+function run(cmd: string[], cwd = root): void {
+  const res = Bun.spawnSync(cmd, { cwd, stdout: "inherit", stderr: "inherit" });
+  if (res.exitCode !== 0) throw new Error(`${cmd.join(" ")} exited with ${String(res.exitCode)}`);
+}
+
+const targets = parseTargets(process.argv.slice(2));
+run(["bun", "run", "build"]);
+const files = collectAssets(assetSources(root));
+const buildDir = join(dist, ".build");
+rmSync(buildDir, { recursive: true, force: true });
+mkdirSync(buildDir, { recursive: true });
+const entry = join(buildDir, "entry.ts");
+writeFileSync(
+  entry,
+  renderEntry({
+    files,
+    hash: assetsHash(files),
+    assetsModule: join(root, "packages/server/src/boot/assets.ts"),
+    mainModule: join(root, "packages/cli/src/main.ts"),
+    runnerModule: Bun.resolveSync("citty", join(root, "packages/cli")),
+  }),
+);
+for (const target of targets) {
+  const outfile = join(root, outfileFor(target));
+  run(["bun", "build", "--compile", "--minify", "--sourcemap=none", `--target=${target}`, entry, "--outfile", outfile]);
+  console.log(`built ${outfile}`);
+}
+rmSync(buildDir, { recursive: true, force: true });

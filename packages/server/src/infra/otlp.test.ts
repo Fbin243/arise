@@ -10,13 +10,13 @@ afterEach(async () => {
   handle = undefined;
 });
 
-test("nothing is installed unless the user enables otlp", () => {
-  expect(startOtlp({ enabled: false, serviceName: "arise", headerEnv: {} }, { lookup: () => undefined })).toBeUndefined();
+test("nothing is installed unless the user enables otlp", async () => {
+  expect(await startOtlp({ enabled: false, serviceName: "arise", headerEnv: {} }, { lookup: () => undefined })).toBeUndefined();
 });
 
 test("spans nest and carry attributes once an exporter is enabled", async () => {
   const exporter = new InMemorySpanExporter();
-  handle = startOtlp({ enabled: true, serviceName: "arise-test", headerEnv: {} }, { lookup: () => undefined, exporter });
+  handle = await startOtlp({ enabled: true, serviceName: "arise-test", headerEnv: {} }, { lookup: () => undefined, exporter });
   const sink = otelTraceSink();
   await sink.span("job.run", { "job.kind": "k" }, async () => {
     await sink.span("step.run", { "step.id": "s" }, (span) => {
@@ -46,7 +46,7 @@ test("otlp posts spans to the configured endpoint with headers from the environm
     },
   });
   try {
-    handle = startOtlp(
+    handle = await startOtlp(
       {
         enabled: true,
         endpoint: `http://127.0.0.1:${String(server.port)}/v1/traces`,

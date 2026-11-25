@@ -20,6 +20,12 @@ export function isolatedEnvironment(root: string, inherited: NodeJS.ProcessEnv):
   };
 }
 
+export class OpenCodeMissingError extends Error {
+  constructor(binary: string) {
+    super(`${binary} not found on PATH`);
+  }
+}
+
 export interface ServerOptions {
   root: string;
   env: NodeJS.ProcessEnv;
@@ -133,6 +139,8 @@ export class OwnedServer {
 }
 
 export async function startOwnedServer(options: ServerOptions): Promise<OwnedServer> {
+  const binary = options.binary ?? "opencode";
+  if (Bun.which(binary, { PATH: options.env["PATH"] ?? Bun.env["PATH"] ?? "" }) === null) throw new OpenCodeMissingError(binary);
   const reservation = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
   const port = reservation.port;
   await reservation.stop(true);

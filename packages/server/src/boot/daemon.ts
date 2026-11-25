@@ -35,6 +35,7 @@ import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
+import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
@@ -81,6 +82,7 @@ function createLogger(cfg: BootConfig): { log: Logger; fileLog: FileLog } {
 
 interface Infrastructure {
   cfg: BootConfig;
+  roots: AssetRoots;
   env: AppEnv;
   log: Logger;
   fileLog: FileLog;
@@ -97,11 +99,12 @@ interface Infrastructure {
 async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const cfg = bootConfig(vars);
   mkdirSync(cfg.home, { recursive: true, mode: 0o700 });
+  const roots = await resolveAssetRoots(cfg.home);
   const { log, fileLog } = createLogger(cfg);
   const env = await loadSecrets(cfg.home, vars, resolveGithubToken, !isLoopbackHost(cfg.host));
   const userConfig = loadConfigFile(userConfigPath(cfg.home)).config;
   const locale = cfg.locale ?? userConfig.notify.locale;
-  const otlp = startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
+  const otlp = await startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
   const telemetry = new Telemetry({ log: pinoSink(log), trace: otelTraceSink() });
   const summaryModel = userConfig.summarizer.model ?? userConfig.model;
   const activity = new ActivityHub();
@@ -125,9 +128,14 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     workdir: createScratchDirs(),
     shell: createShellRunner(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
   };
-  const moduleHost = new ModuleHost({ env: (name) => env.get(name), log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
+  const moduleHost = new ModuleHost({
+    assetsDir: roots.builtins,
+    env: (name) => env.get(name),
+    log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
+  });
   return {
     cfg,
+    roots,
     env,
     log,
     fileLog,
@@ -152,6 +160,7 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       ports,
       stopFile: stopFilePath(cfg.home),
       home: cfg.home,
+      defaultsDir: infra.roots.defaults,
       ...(cfg.workspace === undefined ? {} : { workspace: cfg.workspace }),
       env,
       runtimes: (providers) =>
@@ -190,7 +199,7 @@ function prepare(service: QuestService, infra: Infrastructure): void {
 function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist }) {
   const { service, cdc, url, hosts } = parts;
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
-  const dashboardDir = cfg.dashboardDir ?? join(import.meta.dir, "../../../dashboard/dist");
+  const dashboardDir = cfg.dashboardDir ?? infra.roots.dashboard;
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
   const app = createApp({
     auth,
