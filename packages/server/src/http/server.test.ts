@@ -51,13 +51,21 @@ describe("api", () => {
     expect(waiting.lane).toBe("needs_you");
     expect(waiting.facts).toEqual({ "note.mode": "x" });
     expect(waiting.steps.map((s) => s.status)).toEqual(["success", "wait", "pending"]);
-    const bad = await app.request(`/api/quests/${id}/answer`, {
+    const bad = await app.request(`/api/quests/${id}/decide`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: "x" }),
+      body: JSON.stringify({ choice: "answer", note: "x" }),
     });
     expect(bad.status).toBeGreaterThanOrEqual(400);
-    expect((await app.request(`/api/quests/${id}/approve`, { method: "POST" })).status).toBe(200);
+    expect(
+      (
+        await app.request(`/api/quests/${id}/decide`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ choice: "approve" }),
+        })
+      ).status,
+    ).toBe(200);
     await rt.dispatcher.idle();
     const detail = (await (await app.request(`/api/quests/${id}`)).json()) as { stage: string; events: unknown[]; lane: string };
     expect(detail.stage).toBe("done");
@@ -78,7 +86,7 @@ describe("api", () => {
       })
     ).json()) as { id: string };
     await rt.dispatcher.idle();
-    const r = await app.request(`/api/quests/${id}/steer`, {
+    const r = await app.request(`/api/quests/${id}/message`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: "left" }),
@@ -99,6 +107,22 @@ describe("api", () => {
     const { app } = setup();
     expect((await app.request("/api/quests/nope")).status).toBe(404);
   });
+
+  it.each(["approve", "reject", "answer", "feedback", "steer", "resume", "retry"])(
+    "returns 404 for the removed %s route",
+    async (alias) => {
+      const { app, engine, rt } = setup();
+      const id = await engine.commands.start(rt.name, "work");
+      await rt.dispatcher.idle();
+      const response = await app.request(`/api/quests/${id}/${alias}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "guidance", fromStart: true }),
+      });
+      expect(response.status).toBe(404);
+      expect(engine.store.quests.must(id).terminated).toBe(0);
+    },
+  );
 });
 
 describe("transcript api", () => {
