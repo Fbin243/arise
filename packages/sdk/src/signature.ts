@@ -32,7 +32,7 @@ function matches(check: SignatureCheck, secret: string): boolean {
       return given !== undefined && safeEqual(given, `sha256=${hmacSha256(secret, check.raw)}`);
     }
     case "gitlab": {
-      const given = headers["x-gitlab-token"];
+      const given = headers[(check.header ?? "x-gitlab-token").toLowerCase()];
       return given !== undefined && safeEqual(given, secret);
     }
     case "generic": {

@@ -16,6 +16,8 @@ test("verifies github, gitlab and generic signatures", () => {
   expect(verifySignature({ scheme: "github", secret: "s", raw, headers: {} })).toBe(false);
   expect(verifySignature({ scheme: "gitlab", secret: "s", raw, headers: { "x-gitlab-token": "s" } })).toBe(true);
   expect(verifySignature({ scheme: "gitlab", secret: "s", raw, headers: {} })).toBe(false);
+  expect(verifySignature({ scheme: "gitlab", secret: "s", raw, headers: { "x-my-token": "s" }, header: "X-My-Token" })).toBe(true);
+  expect(verifySignature({ scheme: "gitlab", secret: "s", raw, headers: { "x-gitlab-token": "s" }, header: "x-my-token" })).toBe(false);
   expect(verifySignature({ scheme: "generic", secret: "s", raw, headers: { "x-signature": sig } })).toBe(true);
   expect(verifySignature({ scheme: "generic", secret: "s", raw, header: "X-Sig", prefix: "v1=", headers: { "x-sig": `v1=${sig}` } })).toBe(
     true,
