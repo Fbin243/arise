@@ -1,8 +1,10 @@
 import { createOpenAI } from "@ai-sdk/openai";
+import type { LlmPricing } from "./llm-pricing.js";
 
 export interface LlmProviderConfig {
   baseURL?: string | undefined;
   apiKey?: string | undefined;
+  pricing?: LlmPricing | undefined;
 }
 
 type LanguageModel = ReturnType<ReturnType<typeof createOpenAI>["chat"]>;

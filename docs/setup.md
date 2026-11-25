@@ -116,6 +116,19 @@ llm:
 
 An agent can use `runtime: llm` with a provider/model name. `apiKey` names a secret variable, not its value.
 
+Add `pricing` so the `llm` runtime reports real cost. Prices are USD per 1M tokens:
+
+```yaml
+llm:
+  providers:
+    openai:
+      pricing:
+        input: 2.5
+        output: 10
+```
+
+Cost of a run is `(inputTokens * input + outputTokens * output) / 1,000,000` and counts toward `limits.maxCostPerQuestUsd`, `limits.maxCostPerDayUsd` and `limits.byLabel`. A provider without `pricing` reports `$0`, so those limits never trigger for its runs; the daemon logs a warning the first time such a provider is used.
+
 ## MCP and packs
 
 Run `bun /path/to/arise/packages/mcp/src/main.ts` as a stdio MCP server. It uses the same daemon URL and credentials as the CLI.

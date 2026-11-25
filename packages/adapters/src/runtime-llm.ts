@@ -1,6 +1,7 @@
 import { generateObject, jsonSchema, streamText } from "ai";
 import type { AgentEvent, AgentRuntime, AgentStartRequest } from "@arise/sdk/ports";
 import { LLM_RUNTIME_CAPS } from "@arise/sdk/ports";
+import { llmCostUsd, providerOf, type LlmPricing } from "./llm-pricing.js";
 
 type LanguageModel = Parameters<typeof streamText>[0]["model"];
 
@@ -8,6 +9,8 @@ export interface LlmRuntimeOptions {
   model?: LanguageModel;
   resolveModel?: (ref: string) => LanguageModel;
   complete?: (prompt: string, model: string) => Promise<string>;
+  pricing?: (ref: string) => LlmPricing | undefined;
+  warn?: (message: string) => void;
   completeObject?: (prompt: string, model: string, schema: Record<string, unknown>) => Promise<unknown>;
 }
 
@@ -33,31 +36,50 @@ async function* fromComplete(opts: LlmRuntimeOptions, req: AgentStartRequest): A
   yield { type: "text", text: await complete(req.prompt, req.model) };
 }
 
-async function* fromSdk(opts: LlmRuntimeOptions, req: AgentStartRequest): AsyncIterable<AgentEvent> {
+function costEvent(
+  opts: LlmRuntimeOptions,
+  ref: string,
+  usage: { inputTokens?: number | undefined; outputTokens?: number | undefined },
+): AgentEvent {
+  const input = usage.inputTokens ?? 0;
+  const output = usage.outputTokens ?? 0;
+  return { type: "cost", usd: llmCostUsd(input, output, opts.pricing?.(ref)), tokens: input + output };
+}
+
+function warnUnpriced(opts: LlmRuntimeOptions, warned: Set<string>, ref: string): void {
+  const provider = providerOf(ref);
+  if (opts.pricing === undefined || opts.pricing(ref) !== undefined || warned.has(provider)) return;
+  warned.add(provider);
+  opts.warn?.(`llm provider ${provider} has no pricing, so cost limits cannot apply to its runs; set llm.providers.${provider}.pricing`);
+}
+
+async function* fromSdk(opts: LlmRuntimeOptions, req: AgentStartRequest, abortSignal: AbortSignal): AsyncIterable<AgentEvent> {
   const model = modelOf(opts, req.model);
   if (req.outputSchema !== undefined) {
-    const result = await generateObject({ model, schema: jsonSchema(req.outputSchema), prompt: req.prompt });
+    const result = await generateObject({ model, schema: jsonSchema(req.outputSchema), prompt: req.prompt, abortSignal });
     yield { type: "text", text: JSON.stringify(result.object) };
-    const usage = result.usage;
-    yield { type: "cost", usd: 0, tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) };
+    yield costEvent(opts, req.model, result.usage);
     return;
   }
-  const result = streamText({ model, prompt: req.prompt });
+  const result = streamText({ model, prompt: req.prompt, abortSignal });
   for await (const delta of result.textStream) yield { type: "text", text: delta };
-  const usage = await result.usage;
-  yield { type: "cost", usd: 0, tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) };
+  if (abortSignal.aborted) return;
+  yield costEvent(opts, req.model, await result.usage);
 }
 
 export function createLlmRuntime(opts: LlmRuntimeOptions = {}): AgentRuntime {
-  const runs = new Set<string>();
+  const runs = new Map<string, AbortController>();
+  const warned = new Set<string>();
   return {
     id: "llm",
     capabilities: LLM_RUNTIME_CAPS,
     async *start(req: AgentStartRequest): AsyncIterable<AgentEvent> {
-      runs.add(req.runId);
+      const controller = new AbortController();
+      runs.set(req.runId, controller);
+      warnUnpriced(opts, warned, req.model);
       try {
         if (opts.complete !== undefined || opts.completeObject !== undefined) yield* fromComplete(opts, req);
-        else yield* fromSdk(opts, req);
+        else yield* fromSdk(opts, req, controller.signal);
         if (!runs.has(req.runId)) yield { type: "error", message: "aborted" };
         yield { type: "done", runId: req.runId };
       } catch (err) {
@@ -68,6 +90,7 @@ export function createLlmRuntime(opts: LlmRuntimeOptions = {}): AgentRuntime {
       }
     },
     abort(runId) {
+      runs.get(runId)?.abort();
       runs.delete(runId);
       return Promise.resolve();
     },

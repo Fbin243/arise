@@ -6,6 +6,7 @@ export { createScratchDirs } from "./scratch-dirs.js";
 export { procId, procName, type ProcKind } from "./proc-name.js";
 export { createOpenCodeRuntime, type Completer, type OpenCodeRuntime, type OpenCodeRuntimeOptions } from "./runtime-opencode/runtime.js";
 export { createLlmRuntime, type LlmRuntimeOptions } from "./runtime-llm.js";
+export { llmCostUsd, providerOf, type LlmPricing } from "./llm-pricing.js";
 export { resolveLlmModel, type LlmProviderConfig } from "./llm-model.js";
 export { createAcpRuntime, resolveAcpEnv, type AcpRuntimeSpec } from "./runtime-acp.js";
 export { commandFor, createScriptRunner, type InheritedEnv } from "./script-runner.js";

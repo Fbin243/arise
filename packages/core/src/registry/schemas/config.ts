@@ -84,7 +84,16 @@ export const ConfigSchema = z.strictObject({
   modules: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
   llm: z
     .strictObject({
-      providers: z.record(z.string(), z.strictObject({ baseURL: z.string().optional(), apiKey: z.string().optional() })).default({}),
+      providers: z
+        .record(
+          z.string(),
+          z.strictObject({
+            baseURL: z.string().optional(),
+            apiKey: z.string().optional(),
+            pricing: z.strictObject({ input: z.number().nonnegative(), output: z.number().nonnegative() }).optional(),
+          }),
+        )
+        .default({}),
     })
     .prefault({}),
 });
