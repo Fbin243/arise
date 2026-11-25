@@ -15,7 +15,7 @@ export function formatScriptResult(r: ScriptTestResult): string {
   }
 }
 
-const KINDS = ["step", "cron", "webhook", "notify", "guardrail", "watch"] as const satisfies readonly ScriptTestBody["kind"][];
+const KINDS = ["step", "cron", "webhook", "notify", "guardrail", "watch", "route"] as const satisfies readonly ScriptTestBody["kind"][];
 
 function kindOf(value: unknown): ScriptTestBody["kind"] {
   const found = KINDS.find((k) => k === value);
@@ -43,7 +43,7 @@ export function scriptCommand(client: AriseApi) {
     meta: { name: "test", description: "Run a script the way arise would and show how its output is read" },
     args: {
       path: { type: "positional", required: true, description: "script path, relative to ~/.arise/scripts or absolute" },
-      kind: { type: "string", description: "step, cron, webhook or notify", default: "step" },
+      kind: { type: "string", description: "step, cron, webhook, notify, guardrail, watch or route", default: "step" },
       input: { type: "string", description: "JSON file with the fields to send on stdin (besides protocol and kind)" },
       arg: {
         type: "string",
