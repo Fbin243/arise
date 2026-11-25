@@ -24,7 +24,7 @@ arise status
 arise show <id>
 ```
 
-`arise login` connects a model provider; `arise model` lists available models. Agent `model` fields apply on the next run.
+`arise login` connects a model provider; `arise model` lists available models. Initialise configuration with `arise init --model provider/model`, or set `model: provider/model` in `~/.arise/config.yaml`. Builtin agents inherit that model. A file-specific model wins over the default, and a config `agents.<id>.model` override wins over both. Model changes apply on the next run.
 
 ## Credentials and listeners
 

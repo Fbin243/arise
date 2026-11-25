@@ -13,3 +13,13 @@ test("configVersion 1 is the only accepted format version", () => {
   }
   expect(ConfigSchema.safeParse({ extra: true }).success).toBe(false);
 });
+
+test("models are optional and no summarizer model is hardcoded", () => {
+  expect(ConfigSchema.parse({}).model).toBeUndefined();
+  expect(ConfigSchema.parse({}).summarizer.model).toBeUndefined();
+  expect(ConfigSchema.parse({ model: "test/default", summarizer: { model: "test/small" } })).toMatchObject({
+    model: "test/default",
+    summarizer: { model: "test/small" },
+  });
+  expect(ConfigSchema.safeParse({ model: "" }).success).toBe(false);
+});

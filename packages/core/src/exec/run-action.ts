@@ -67,7 +67,8 @@ function takeStepHold(a: ActionRun, now: number, slot?: Slot): ReturnType<typeof
     holder: stepHolder(a, slot),
     now,
     limits: a.d.config.limits.semaphores,
-    ...(agent === undefined ? {} : { agent: agent.id, model: agent.model, runtime: agent.runtime }),
+    ...(agent === undefined ? {} : { agent: agent.id, runtime: agent.runtime }),
+    ...(agent?.model === undefined ? {} : { model: agent.model }),
   });
 }
 

@@ -43,7 +43,7 @@ export function NewQuest() {
         className={`${field} min-h-11 w-full text-lg`}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="Describe the work; the orchestrator clarifies it and picks the pipeline"
+        placeholder="Describe the work for the selected pipeline"
         aria-label="Quest prompt"
         data-shortcut-target="quest-prompt"
       />
@@ -51,14 +51,14 @@ export function NewQuest() {
         <Dropdown
           label="Repository"
           value={repo}
-          options={[{ value: "", label: "orchestrator decides" }, ...(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))]}
+          options={[{ value: "", label: "pipeline-defined" }, ...(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))]}
           onChange={setRepo}
         />
         <Dropdown
           label="Pipeline"
           value={pipeline}
           options={[
-            { value: "", label: "orchestrator picks" },
+            { value: "", label: "configured default" },
             ...(pipelines.data?.items ?? []).filter((p) => p.enabled).map((p) => ({ value: p.id, label: p.id })),
           ]}
           onChange={setPipeline}

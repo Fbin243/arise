@@ -48,7 +48,7 @@ export function startRecorder(): Recorder {
 export const PACKS_ROOT = join(ROOT, "examples", "packs");
 export const PACK_OWNER = "Fbin243";
 export const PACK_REPO = "arise-packs";
-export const PACK_TAG = "v1.0.0";
+export const PACK_TAG = "v1.0.2";
 
 function git(cwd: string, ...args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], {
@@ -142,7 +142,7 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   mkdirSync(home, { recursive: true });
   const packs = options.packs ?? [];
   if (options.packs === undefined) cpSync(join(ROOT, "examples", options.example), home, { recursive: true });
-  else writeFileSync(join(home, "config.yaml"), options.config ?? "configVersion: 1\n");
+  else writeFileSync(join(home, "config.yaml"), `model: test/default\n${options.config ?? "configVersion: 1\n"}`);
   const remote = options.packs === undefined ? undefined : (options.remote ?? sampleRemote(dir));
   const env = createEnv({ ...readProcessEnv(), ...options.env, ARISE_API_TOKEN: "example-api-token" });
   const fake = makeFakePorts();

@@ -57,7 +57,7 @@ arise pack config arise-examples/data-report --disable
 arise pack config arise-examples/data-report --enable
 ```
 
-`arise/code`, `arise/github` and `arise/intake` are bundled packs. Their TypeScript contributions remain individual builtin definitions. Existing `modules` config remains supported; `packs` settings take precedence for bundled pack config and enabled state. Telegram remains a Channel and daemon client.
+`arise/code`, `arise/github` and `arise/router` are bundled packs. Their TypeScript contributions remain individual builtin definitions. Existing `modules` config remains supported; `packs` settings take precedence for bundled pack config and enabled state. Telegram remains a Channel and daemon client. General-purpose work is available separately in `examples/packs/general`.
 
 ## Build, test and publish
 

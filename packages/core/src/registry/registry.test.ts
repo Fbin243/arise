@@ -259,7 +259,7 @@ describe("examples", () => {
       { dir: join(root, "packages", "builtins", "assets", "code"), source: "builtin" as const },
       { dir: join(root, "packages", "builtins", "assets", "github"), source: "builtin" as const },
     ];
-    const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers));
+    const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers), {}, undefined, "test/default");
     expect([...r.pipelines.keys()].sort()).toEqual([
       "call-review",
       "code-quest",

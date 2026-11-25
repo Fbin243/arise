@@ -12,6 +12,7 @@ import {
 import type { QuestService } from "./quest-service.js";
 import { isPacksKeyProblem, packsConfigProblems } from "../packs/config-check.js";
 import { HttpError, layersFor, targetOf } from "./registry-store.js";
+import { loadConfigFile, loadRepoConfig } from "../infra/config-files.js";
 
 export interface ValidateBody {
   path?: string;
@@ -42,7 +43,9 @@ function semantic(engine: QuestService, root: string, only: string | undefined):
   const extra = layers.some((layer) => layer.dir === root) ? [] : [{ dir: root, source: "user" as const }];
   let located: ConfigProblem[];
   try {
-    const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, { agents: {} }, extra);
+    const config =
+      repo === undefined ? loadConfigFile(join(root, "config.yaml")).config : loadRepoConfig(repo.path, engine.home ?? undefined).config;
+    const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, config, extra);
     located = [...resolved.diagnostics, ...locateProblems(resolved.semantic, resolved.registries)];
   } catch (error) {
     if (!(error instanceof ConceptFileError)) throw error;

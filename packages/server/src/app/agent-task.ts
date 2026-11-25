@@ -20,13 +20,15 @@ export async function runAgentTask(engine: QuestService, task: AgentTask): Promi
   const registries = task.repo?.pipeline.registries ?? engine.config.baseRegistries;
   const bot = [...registries.agents.values()].find((b) => b.enabled && (b.id === task.bot || b.value.aliases.includes(task.bot)));
   if (bot === undefined) throw new Error(`unknown bot ${task.bot}`);
+  const model = task.model ?? bot.value.model;
+  if (model === undefined) throw new Error(`agent ${bot.id} needs a model: set model in config.yaml`);
   const runtime = engine.agentRuntimes().must(bot.value.runtime);
   const res = await collectAgentRun(runtime, {
     runId: task.id,
     questId: task.id,
     directory: task.workdir ?? task.repo?.path ?? engine.home ?? process.cwd(),
     agent: bot.id,
-    model: task.model ?? bot.value.model,
+    model,
     prompt: task.prompt,
     binding: resolveBinding(registries, bot.value, { skills: task.skills, tools: [], mcps: [] }),
   });

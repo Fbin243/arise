@@ -1,8 +1,5 @@
 id: general
-name: Kaisel
 role: generalist
-model: anthropic/claude-sonnet-5-5
 permissions:
   workspace: write
 description: Handles general work that no specialised pipeline covers, such as research, writing and small tasks.
-aliases: [kaisel]

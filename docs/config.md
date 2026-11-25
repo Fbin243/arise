@@ -39,8 +39,9 @@ modules:
 Additional top-level keys:
 
 - `agents`: per-id overrides for `name`, `role`, `model`, `description`, `permissions.workspace`, `system`, `enabled`.
+- `model`: default model for agents without a file model. Builtin agents do not hardcode a provider or model.
 - `guardrails`: default guardrail ids.
-- `summarizer.model`: model used for summaries.
+- `summarizer.model`: model used for summaries and branch naming, falling back to `model`. Without either, logs are truncated without an LLM and branch naming uses its non-LLM fallback.
 - `limits.byLabel.<key>.<value>`: `maxConcurrent` and `maxCostPerDayUsd`.
 - `limits.semaphores`: `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency.
 - `recovery`: retry, restart and watchdog settings; see [Recovery](recovery.md).
@@ -49,6 +50,14 @@ Additional top-level keys:
 - `modules.<id>`: built-in integration settings. Use `GET /api/integrations` for their schemas and state.
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md).
+
+### Builtin router
+
+The `router` pipeline calls `router.route`, then calls the chosen pipeline as a linked child quest. It has no implicit general-purpose fallback; install `examples/packs/general` separately if wanted.
+
+The action accepts `pipelines` (a required nonempty allowlist), `minConfidence` (default `0.7`), `ask` (default `true`), `maxRounds` (default `3`), `mode` (`interactive` or `autonomous`), optional `agent` (default `router`) and `retries` (default `2`). For the bundled pipeline, supply these as the quest's `route.with` fact; explicit action inputs override that fact. Until request ingress is switched to routing, callers still select a pipeline explicitly or through `config.pipeline`. Autonomous script starts temporarily set `router.mode`.
+
+The agent replies with `QUESTIONS:` followed by numbered questions or `ROUTE:` followed by JSON containing `pipeline`, `title`, `prompt` and `confidence` between `0` and `1`. Only allowed, enabled pipelines are shown and accepted. Confidence below the threshold asks for clarification; if questions are disabled, autonomous, or exhausted, the quest fails closed instead of dispatching. Child facts preserve origin facts such as `plan.mode` and include `route: {by: llm, confidence: ...}`.
 
 ## Agents, tools and runtimes
 
@@ -61,7 +70,7 @@ mcps: []
 system: "Summarize the evidence without editing files."
 ```
 
-An agent requires `model`. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Workspace access is `read` or `write`; the default is `read`. `runtimeOptions.opencode.tools` maps tool names to booleans.
+An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Workspace access is `read` or `write`; the default is `read`. `runtimeOptions.opencode.tools` maps tool names to booleans.
 
 Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`. ACP runtime files use `protocol: acp`, `command`, `args`, `env`, `capabilities`, `description`, `enabled`. Capabilities are `structuredOutput`, `tools`, `mcp`, `conversation`, `abort`.
 

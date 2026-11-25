@@ -51,9 +51,9 @@ const quest = defineCommand({
     repo: {
       type: "string",
       alias: "r",
-      description: "repo name or path (default: the current git repository, else the orchestrator decides)",
+      description: "repo name or path (default: the current git repository, else pipeline-defined)",
     },
-    pipeline: { type: "string", alias: "p", description: "pipeline id (default: the orchestrator picks one)" },
+    pipeline: { type: "string", alias: "p", description: "pipeline id (default: config.pipeline)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
     label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },
@@ -298,7 +298,7 @@ const version = defineCommand({
 });
 
 const main = defineCommand({
-  meta: { name: "arise", version: cliVersion(), description: "Autonomous quest orchestrator" },
+  meta: { name: "arise", version: cliVersion(), description: "Autonomous quest runner" },
   subCommands: {
     daemon,
     dashboard: defineCommand({

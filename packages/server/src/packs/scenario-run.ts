@@ -173,7 +173,7 @@ async function execute(scenario: Scenario, ctx: RunContext, dir: string, stops: 
   stops.push(() => services.forEach((service) => service.stop()));
   await ctx.install(home);
   const packs = Object.keys(scenario.packConfig).length === 0 ? {} : { packs: { [ctx.packId]: { config: scenario.packConfig } } };
-  writeFileSync(join(home, "config.yaml"), stringify({ configVersion: 1, ...packs }));
+  writeFileSync(join(home, "config.yaml"), stringify({ configVersion: 1, model: "test/scenario", ...packs }));
   const given = Object.fromEntries(Object.entries(scenario.env).map(([key, value]) => [key, expand(value, services)]));
   const { engine, fake } = boot({ scenario, ctx, dir, env: createEnv({ ...readProcessEnv(), ...given }), stops });
   await engine.recover();

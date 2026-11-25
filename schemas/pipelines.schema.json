@@ -68,13 +68,13 @@
               "facts.set",
               "github.merge",
               "github.open-pr",
-              "intake.route",
               "pipeline.call",
               "pipeline.start",
               "repo.commit",
               "repo.diff",
               "repo.push",
               "repo.rebase",
+              "router.route",
               "script",
               "wait"
             ],
@@ -645,44 +645,6 @@
             "if": {
               "properties": {
                 "uses": {
-                  "const": "intake.route"
-                }
-              },
-              "required": ["uses"]
-            },
-            "then": {
-              "properties": {
-                "with": {
-                  "type": "object",
-                  "properties": {
-                    "agent": {
-                      "type": "string",
-                      "default": "orchestrator"
-                    },
-                    "general": {
-                      "type": "string",
-                      "default": "general"
-                    },
-                    "maxQuestionRounds": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "default": 3
-                    },
-                    "retries": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "default": 2
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "uses": {
                   "const": "pipeline.call"
                 }
               },
@@ -845,6 +807,63 @@
                 "with": {
                   "type": "object",
                   "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "uses": {
+                  "const": "router.route"
+                }
+              },
+              "required": ["uses"]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "agent": {
+                      "type": "string",
+                      "default": "router"
+                    },
+                    "pipelines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "minItems": 1
+                    },
+                    "minConfidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "default": 0.7
+                    },
+                    "ask": {
+                      "type": "boolean",
+                      "default": true
+                    },
+                    "maxRounds": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 3
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": ["interactive", "autonomous"],
+                      "default": "interactive"
+                    },
+                    "retries": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 2
+                    }
+                  },
                   "additionalProperties": false
                 }
               }
@@ -1021,12 +1040,12 @@
                                   "facts.set",
                                   "github.merge",
                                   "github.open-pr",
-                                  "intake.route",
                                   "pipeline.start",
                                   "repo.commit",
                                   "repo.diff",
                                   "repo.push",
                                   "repo.rebase",
+                                  "router.route",
                                   "script",
                                   "wait.resolve"
                                 ]
@@ -1377,44 +1396,6 @@
                                 "if": {
                                   "properties": {
                                     "uses": {
-                                      "const": "intake.route"
-                                    }
-                                  },
-                                  "required": ["uses"]
-                                },
-                                "then": {
-                                  "properties": {
-                                    "with": {
-                                      "type": "object",
-                                      "properties": {
-                                        "agent": {
-                                          "type": "string",
-                                          "default": "orchestrator"
-                                        },
-                                        "general": {
-                                          "type": "string",
-                                          "default": "general"
-                                        },
-                                        "maxQuestionRounds": {
-                                          "type": "integer",
-                                          "exclusiveMinimum": 0,
-                                          "default": 3
-                                        },
-                                        "retries": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "default": 2
-                                        }
-                                      },
-                                      "additionalProperties": false
-                                    }
-                                  }
-                                }
-                              },
-                              {
-                                "if": {
-                                  "properties": {
-                                    "uses": {
                                       "const": "pipeline.start"
                                     }
                                   },
@@ -1530,6 +1511,63 @@
                                     "with": {
                                       "type": "object",
                                       "properties": {},
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "if": {
+                                  "properties": {
+                                    "uses": {
+                                      "const": "router.route"
+                                    }
+                                  },
+                                  "required": ["uses"]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "with": {
+                                      "type": "object",
+                                      "properties": {
+                                        "agent": {
+                                          "type": "string",
+                                          "default": "router"
+                                        },
+                                        "pipelines": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 1
+                                        },
+                                        "minConfidence": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1,
+                                          "default": 0.7
+                                        },
+                                        "ask": {
+                                          "type": "boolean",
+                                          "default": true
+                                        },
+                                        "maxRounds": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "default": 3
+                                        },
+                                        "mode": {
+                                          "type": "string",
+                                          "enum": ["interactive", "autonomous"],
+                                          "default": "interactive"
+                                        },
+                                        "retries": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "default": 2
+                                        }
+                                      },
                                       "additionalProperties": false
                                     }
                                   }
@@ -1681,13 +1719,13 @@
                   "facts.set",
                   "github.merge",
                   "github.open-pr",
-                  "intake.route",
                   "pipeline.call",
                   "pipeline.start",
                   "repo.commit",
                   "repo.diff",
                   "repo.push",
                   "repo.rebase",
+                  "router.route",
                   "script",
                   "wait"
                 ],
@@ -2046,44 +2084,6 @@
                 "if": {
                   "properties": {
                     "uses": {
-                      "const": "intake.route"
-                    }
-                  },
-                  "required": ["uses"]
-                },
-                "then": {
-                  "properties": {
-                    "with": {
-                      "type": "object",
-                      "properties": {
-                        "agent": {
-                          "type": "string",
-                          "default": "orchestrator"
-                        },
-                        "general": {
-                          "type": "string",
-                          "default": "general"
-                        },
-                        "maxQuestionRounds": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "default": 3
-                        },
-                        "retries": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "default": 2
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "uses": {
                       "const": "pipeline.call"
                     }
                   },
@@ -2246,6 +2246,63 @@
                     "with": {
                       "type": "object",
                       "properties": {},
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "uses": {
+                      "const": "router.route"
+                    }
+                  },
+                  "required": ["uses"]
+                },
+                "then": {
+                  "properties": {
+                    "with": {
+                      "type": "object",
+                      "properties": {
+                        "agent": {
+                          "type": "string",
+                          "default": "router"
+                        },
+                        "pipelines": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "minItems": 1
+                        },
+                        "minConfidence": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "default": 0.7
+                        },
+                        "ask": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "maxRounds": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "default": 3
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": ["interactive", "autonomous"],
+                          "default": "interactive"
+                        },
+                        "retries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "default": 2
+                        }
+                      },
                       "additionalProperties": false
                     }
                   }
@@ -2422,12 +2479,12 @@
                                       "facts.set",
                                       "github.merge",
                                       "github.open-pr",
-                                      "intake.route",
                                       "pipeline.start",
                                       "repo.commit",
                                       "repo.diff",
                                       "repo.push",
                                       "repo.rebase",
+                                      "router.route",
                                       "script",
                                       "wait.resolve"
                                     ]
@@ -2778,44 +2835,6 @@
                                     "if": {
                                       "properties": {
                                         "uses": {
-                                          "const": "intake.route"
-                                        }
-                                      },
-                                      "required": ["uses"]
-                                    },
-                                    "then": {
-                                      "properties": {
-                                        "with": {
-                                          "type": "object",
-                                          "properties": {
-                                            "agent": {
-                                              "type": "string",
-                                              "default": "orchestrator"
-                                            },
-                                            "general": {
-                                              "type": "string",
-                                              "default": "general"
-                                            },
-                                            "maxQuestionRounds": {
-                                              "type": "integer",
-                                              "exclusiveMinimum": 0,
-                                              "default": 3
-                                            },
-                                            "retries": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "default": 2
-                                            }
-                                          },
-                                          "additionalProperties": false
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "if": {
-                                      "properties": {
-                                        "uses": {
                                           "const": "pipeline.start"
                                         }
                                       },
@@ -2931,6 +2950,63 @@
                                         "with": {
                                           "type": "object",
                                           "properties": {},
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "if": {
+                                      "properties": {
+                                        "uses": {
+                                          "const": "router.route"
+                                        }
+                                      },
+                                      "required": ["uses"]
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "with": {
+                                          "type": "object",
+                                          "properties": {
+                                            "agent": {
+                                              "type": "string",
+                                              "default": "router"
+                                            },
+                                            "pipelines": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 1
+                                            },
+                                            "minConfidence": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1,
+                                              "default": 0.7
+                                            },
+                                            "ask": {
+                                              "type": "boolean",
+                                              "default": true
+                                            },
+                                            "maxRounds": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "default": 3
+                                            },
+                                            "mode": {
+                                              "type": "string",
+                                              "enum": ["interactive", "autonomous"],
+                                              "default": "interactive"
+                                            },
+                                            "retries": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "default": 2
+                                            }
+                                          },
                                           "additionalProperties": false
                                         }
                                       }

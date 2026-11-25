@@ -30,7 +30,7 @@ async function setup() {
   const repo = join(dir, "proj");
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
-  writeFileSync(join(home, "config.yaml"), "configVersion: 1\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
   writeFileSync(join(repo, ".arise", "config.yaml"), "configVersion: 1\n");
   const fake = makeFakePorts();
   const integrations = new ModuleHost({ env: (n) => (n === "GITHUB_TOKEN" ? "test" : process.env[n]) });
@@ -187,7 +187,7 @@ describe("integrations api", () => {
     const r = await ctx.call("GET", "/integrations");
     const list = r.data.items as { id: string; source: string; status: string; steps: string[]; problems: string[] }[];
     const byId = Object.fromEntries(list.map((e) => [e.id, e]));
-    expect(Object.keys(byId).sort()).toEqual(["code", "github", "intake", "repo", "telegram"]);
+    expect(Object.keys(byId).sort()).toEqual(["code", "github", "repo", "router", "telegram"]);
     expect(byId.code).toMatchObject({ status: "active", steps: ["code.plan", "code.verify"] });
     expect(byId.github).toMatchObject({ status: "active", steps: ["github.open-pr", "github.merge"] });
     expect(byId.telegram?.status).toBe("invalid");
@@ -393,7 +393,7 @@ describe("webhooks api and router", () => {
 describe("config validate, schemas and init", () => {
   it("rejects removed wait selectors and validates scoped resolution options with positions", async () => {
     const ctx = await setup();
-    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\n");
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
     mkdirSync(join(ctx.home, "pipelines"), { recursive: true });
     const file = join(ctx.home, "pipelines", "waiting.yaml");
     writeFileSync(file, "steps:\n  - { id: w, uses: wait, with: { until: { event: custom.done }, failOn: { event: custom.failed } } }\n");
@@ -412,7 +412,7 @@ describe("config validate, schemas and init", () => {
     const ctx = await setup();
     const project = join(ctx.repo, ".arise");
     for (const root of [ctx.home, project]) {
-      writeFileSync(join(root, "config.yaml"), "configVersion: 1\n");
+      writeFileSync(join(root, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
       mkdirSync(join(root, "actions"), { recursive: true });
       mkdirSync(join(root, "pipelines"), { recursive: true });
     }
@@ -444,7 +444,7 @@ describe("config validate, schemas and init", () => {
 
   it("validates options on every then caller even when siblings contain templates", async () => {
     const ctx = await setup();
-    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\n");
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
     const call = 'uses: event.emit, with: { event: custom.done, payload: { text: "{{ event.text }}" }, typo: true }';
     for (const [kind, raw, path] of [
       ["cron", `then: { ${call} }\n`, "then.with.typo"],
@@ -466,7 +466,7 @@ describe("config validate, schemas and init", () => {
 
   it("reports invalid manifest capabilities as diagnostics rather than HTTP 500", async () => {
     const ctx = await setup();
-    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\n");
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
     mkdirSync(join(ctx.home, "actions"), { recursive: true });
     const file = join(ctx.home, "actions", "demo.bad.yaml");
     writeFileSync(file, "run: scripts/a.py\nwith: { type: object }\noutputs: { type: object }\nrequires: [missing]\n");
@@ -478,7 +478,7 @@ describe("config validate, schemas and init", () => {
 
   it("validates a path with positional errors and serves concept schemas", async () => {
     const ctx = await setup();
-    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\n");
+    writeFileSync(join(ctx.home, "config.yaml"), "configVersion: 1\nmodel: test/default\n");
     mkdirSync(join(ctx.home, "pipelines"), { recursive: true });
     writeFileSync(join(ctx.home, "pipelines", "p.yaml"), "steps:\n  - { id: s, uses: script, extra: true }\n");
     const report = await ctx.call("POST", "/registry/validate", { path: join(ctx.home, "pipelines", "p.yaml") });
@@ -500,9 +500,10 @@ describe("config validate, schemas and init", () => {
   it("initialises configVersion 1 folders, config.yaml and editor schemas", async () => {
     const ctx = await setup();
     rmSync(join(ctx.home, "config.yaml"));
-    const init = await ctx.call("POST", "/registry/init", { scope: "user" });
+    const init = await ctx.call("POST", "/registry/init", { scope: "user", model: "test/chosen" });
     expect(init.status).toBe(200);
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("configVersion: 1");
+    expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("model: test/chosen");
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("yaml-language-server");
     expect(existsSync(join(ctx.home, "schemas", "pipelines.schema.json"))).toBe(true);
     expect(existsSync(join(ctx.home, "agents"))).toBe(true);

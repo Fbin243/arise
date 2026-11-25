@@ -51,7 +51,7 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
   mkdirSync(join(home, "pipelines"), { recursive: true });
   writeFileSync(join(home, "agents", "worker.yaml"), "id: worker\nmodel: test/work\npermissions:\n  workspace: write\n");
   writeFileSync(join(home, "pipelines", "simple.yaml"), SIMPLE);
-  writeFileSync(join(home, "config.yaml"), "configVersion: 1\npipeline: simple\n");
+  writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/default\npipeline: simple\n");
   for (const [rel, text] of Object.entries(extraFiles)) {
     mkdirSync(join(home, rel, ".."), { recursive: true });
     writeFileSync(join(home, rel), text);

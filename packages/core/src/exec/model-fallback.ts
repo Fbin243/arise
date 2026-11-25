@@ -89,6 +89,7 @@ function runOnModel(d: EngineDeps, agent: Agent, job: AgentJob, m: ModelRun): Pr
 }
 
 export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob): Promise<Attempted> {
+  if (agent.model === undefined) throw new Error(`agent ${agent.id} needs a model: set model in config.yaml`);
   const models = [agent.model, ...agent.fallbackModels];
   const directory = questDir(d, job.questId);
   const call = agentCall(agent, { ...job, directory });

@@ -57,7 +57,11 @@ function semantic(dir: string, set: ModuleSet): string[] {
   const { registries, diagnostics } = loadRegistriesUnchecked([layer]);
   try {
     const kinds = new ActionRegistry(set, [layer]).sets();
-    return located([...diagnostics, ...locateProblems(validateRegistries(registries, kinds), registries)], dir, dir);
+    return located(
+      [...diagnostics, ...locateProblems(validateRegistries(registries, kinds, { requireModel: false }), registries)],
+      dir,
+      dir,
+    );
   } catch (error) {
     if (error instanceof ConceptFileError) return located(error.problems, dir, dir);
     throw error;

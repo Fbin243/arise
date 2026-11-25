@@ -66,7 +66,7 @@ export class AriseApi {
   validateConfig(options: { path?: string; repo?: string; scope?: string } = {}) {
     return unwrap(this.api.registry.validate.$post({ json: options }));
   }
-  initConfig(options: { path?: string; repo?: string; scope?: string } = {}) {
+  initConfig(options: { path?: string; repo?: string; scope?: string; model?: string } = {}) {
     return unwrap(this.api.registry.init.$post({ json: options }));
   }
   registrySchema(concept: string) {

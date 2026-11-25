@@ -55,7 +55,7 @@ async function startOne(engine: QuestService, source: string, req: StartRequest)
   const key = dedupeKey(req);
   if (key !== undefined && alreadyStarted(engine, key)) return undefined;
   const rt = req.repo === undefined ? engine.config.resolveRepo(undefined, req.pipeline) : await repoOf(engine, req.repo);
-  const facts = req.pipeline === undefined ? { "intake.mode": "autonomous", ...req.facts } : req.facts;
+  const facts = req.pipeline === undefined ? { "router.mode": "autonomous", ...req.facts } : req.facts;
   const id = await engine.commands.start(rt?.id ?? null, req.prompt, {
     ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }),
     facts,

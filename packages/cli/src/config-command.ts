@@ -38,8 +38,8 @@ export async function runValidate(client: AriseApi, args: ScopeArgs): Promise<vo
   printReport(await client.validateConfig(pickScope(args)));
 }
 
-export async function runInit(client: AriseApi, args: ScopeArgs): Promise<void> {
-  const result = await client.initConfig(pickScope(args));
+export async function runInit(client: AriseApi, args: ScopeArgs & { model?: string }): Promise<void> {
+  const result = await client.initConfig({ ...pickScope(args), ...(args.model === undefined ? {} : { model: args.model }) });
   console.log(`initialised ${result.dir} (${String(result.schemas)} schemas, ${String(result.created.length)} created)`);
   for (const created of result.created) console.log(created);
 }
@@ -64,6 +64,7 @@ export function initCommand(client: AriseApi) {
     meta: { name: "init", description: "Create configVersion 1 folders, config.yaml and editor schemas" },
     args: {
       ...SCOPE_ARGS,
+      model: { type: "string", description: "default agent model (provider/model)" },
       path: { type: "positional", required: false, description: "directory to initialise (default: user home or project .arise)" },
     },
     async run({ args }) {

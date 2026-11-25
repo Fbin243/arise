@@ -108,7 +108,7 @@ test("a failing service is reported on the module view and does not block the ot
 test("the bundled builtins expose their services without any setup in the module contract", () => {
   const host = new ModuleHost({ builtins: builtinModules(), env: () => undefined });
   const ids = host.setFor({}).list.map((m) => m.id);
-  expect(ids).toEqual(["intake", "repo", "code", "github", "telegram"]);
+  expect(ids).toEqual(["router", "repo", "code", "github", "telegram"]);
 });
 
 test("a service only reaches the client parts it declared", async () => {
