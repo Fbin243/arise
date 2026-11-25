@@ -40,15 +40,19 @@ routes:
 
 ## Credentials and listeners
 
-The API/dashboard binds `127.0.0.1:7777` (`ARISE_PORT`). All `/api/*` routes and SSE require bearer or dashboard-session authentication except minimal `GET /api/health`. Authenticated `GET /api/status` includes STOP state.
+The API/dashboard binds `127.0.0.1:7777` (`ARISE_HOST`, `ARISE_PORT`). All `/api/*` routes and SSE require bearer or dashboard-session authentication except minimal `GET /api/health`. Authenticated `GET /api/status` includes STOP state.
 
 The daemon uses `ARISE_API_TOKEN` when set, otherwise creates `$ARISE_HOME/state/api-token` (mode `0600`). This credential grants full API access. CLI, MCP, Telegram and the default Node/Bun client transport read the environment variable, then the file; use the same home/environment as the daemon. Custom fetch transports must supply credentials themselves.
 
-`arise dashboard` prints a single-use login link valid for two minutes. Startup logs also contain one. Opening the link creates an HttpOnly, SameSite=Strict cookie for API requests and streams. Sessions end on daemon restart. Browser writes require an allowed Origin.
+`arise dashboard` prints a single-use login link valid for two minutes. Startup logs also contain one. Opening the link creates an HttpOnly, SameSite=Strict cookie for API requests and streams. Sessions end on daemon restart, after 12 hours, or on `POST /api/dashboard/logout`. Browser writes require an allowed Origin.
+
+The main listener answers `403` to any request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` (any port), even with a valid token; this blocks DNS rebinding. Add names reached through a reverse proxy or LAN with `ARISE_ALLOWED_HOSTS`, a comma list of `host` (any port) or `host:port` entries. Each listed host is also accepted as a browser Origin (`http://` and `https://`).
+
+`ARISE_HOST` (default `127.0.0.1`) sets the bind address of the main listener. A non-loopback value, such as `0.0.0.0` in Docker, makes the daemon refuse to start unless `ARISE_API_TOKEN` is set in the environment or the home `.env`; the generated token file is never used for exposed binds. The daemon logs a warning when it binds beyond loopback. Treat the token as the only protection and publish the port to loopback or a trusted network only. The webhook listener always binds `127.0.0.1`.
 
 Webhooks have a separate loopback listener, `ARISE_WEBHOOK_PORT`, default `ARISE_PORT + 1` (`7778`). Only `GET /health` and `POST /hooks/:id` exist there. Set each entry's `verify` before exposing it. API credentials and dashboard login links do not belong in webhook URLs.
 
-`ARISE_TUNNEL=none` is the default. `ARISE_TUNNEL=quick` starts cloudflared against only the webhook listener. The main listener also rejects Cloudflare-forwarded requests. Never expose the main API/dashboard port publicly.
+`ARISE_TUNNEL=none` is the default. `ARISE_TUNNEL=quick` starts cloudflared against only the webhook listener. The main listener also rejects Cloudflare-forwarded requests. The webhook listener applies the same `Host` allowlist, plus the quick tunnel hostname, which is learned when the tunnel comes up because it is random per start. A reverse proxy in front of the webhook port must have its public hostname in `ARISE_ALLOWED_HOSTS`. Never expose the main API/dashboard port publicly. See [SECURITY.md](../SECURITY.md) for the threat model and how to report vulnerabilities.
 
 ## OpenCode runtime
 
@@ -130,9 +134,9 @@ Backup failure stops startup before migration. A database newer than the running
 
 Use `arise doctor` for health, `arise stop --all` for global STOP and `arise resume` to clear it. See [Recovery](recovery.md). Logs are JSON lines; metrics are available in JSON or Prometheus format through the authenticated API. Optional `observability.otlp` exports traces; restart after changing exporter settings.
 
-`docker compose up -d` starts the container setup. Register repositories at their container paths.
+`docker compose up -d` starts the container setup. The image sets `ARISE_HOST=0.0.0.0`, so compose requires `ARISE_API_TOKEN` (set it in `.env`; compose refuses to start without it) and publishes the port on `127.0.0.1` only. Register repositories at their container paths.
 
-Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Line coverage floors are fixed per package with no exceptions: core 80, sdk 90 and every other package (cli and dashboard included) 60; `bun run coverage` enforces them after `bun run test:coverage`. Do not put secrets or user registries in the source tree.
+Report vulnerabilities as described in [SECURITY.md](../SECURITY.md). Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Line coverage floors are fixed per package with no exceptions: core 80, sdk 90 and every other package (cli and dashboard included) 60; `bun run coverage` enforces them after `bun run test:coverage`. Do not put secrets or user registries in the source tree.
 
 ### Pre-public history gate
 
