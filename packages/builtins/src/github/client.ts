@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectChecks, summarize } from "./checks.js";
+import { mergePull, openPull } from "./pulls.js";
 import type { ChangedFile, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
 
 export const REVIEW_CONTEXT = "arise/review";
@@ -57,10 +58,7 @@ class OctokitClient implements GithubClient {
 
   async openPr({ repoPath, branch, base, title, body }: Parameters<GithubClient["openPr"]>[0]) {
     const s = await this.slugOf(repoPath);
-    const existing = await this.octokit.pulls.list({ ...s, head: `${s.owner}:${branch}`, state: "open" });
-    if (existing.data[0]) return { number: existing.data[0].number, url: existing.data[0].html_url };
-    const r = await this.octokit.pulls.create({ ...s, head: branch, base, title, body });
-    return { number: r.data.number, url: r.data.html_url };
+    return openPull(this.octokit.pulls, s, { branch, base, title, body });
   }
 
   async getPr(repoPath: string, number: number): Promise<PrSnapshot> {
@@ -101,7 +99,7 @@ class OctokitClient implements GithubClient {
 
   async merge(repoPath: string, number: number): Promise<void> {
     const s = await this.slugOf(repoPath);
-    await this.octokit.pulls.merge({ ...s, pull_number: number, merge_method: "squash" });
+    await mergePull(this.octokit.pulls, s, number);
   }
 
   async setCheck(repoPath: string, check: Parameters<GithubClient["setCheck"]>[1]): Promise<void> {
