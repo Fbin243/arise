@@ -1,6 +1,7 @@
 import { findComments, lineAt } from "./lexer.js";
 import { gitSymbolHits } from "./git-symbols.js";
 import { isPackageSource, pkgOf } from "./paths.js";
+import { findRustComments } from "./rust-lexer.js";
 import { isTestFile, isTestSupport, testsWithoutAssertion } from "./test-rules.js";
 
 export interface Violation {
@@ -10,14 +11,15 @@ export interface Violation {
 }
 
 const layers: Record<string, string[]> = {
-  sdk: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp"],
-  core: ["adapters", "builtins", "server", "cli", "dashboard", "mcp"],
-  adapters: ["builtins", "server", "cli", "dashboard", "mcp"],
-  builtins: ["core", "adapters", "server", "cli", "dashboard", "mcp"],
-  server: ["cli", "dashboard", "mcp"],
-  cli: ["server", "adapters", "builtins", "dashboard", "mcp", "core", "sdk"],
-  mcp: ["core", "server", "adapters", "builtins", "dashboard", "sdk"],
-  client: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp"],
+  sdk: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp", "desktop"],
+  core: ["adapters", "builtins", "server", "cli", "dashboard", "mcp", "desktop"],
+  adapters: ["builtins", "server", "cli", "dashboard", "mcp", "desktop"],
+  builtins: ["core", "adapters", "server", "cli", "dashboard", "mcp", "desktop"],
+  server: ["cli", "dashboard", "mcp", "desktop"],
+  cli: ["server", "adapters", "builtins", "dashboard", "mcp", "core", "sdk", "desktop"],
+  mcp: ["core", "server", "adapters", "builtins", "dashboard", "sdk", "desktop"],
+  client: ["core", "adapters", "builtins", "server", "cli", "dashboard", "mcp", "desktop"],
+  desktop: ["sdk", "core", "adapters", "builtins", "client", "server", "cli", "dashboard", "mcp"],
 };
 
 const allowedImports: Record<string, string[]> = {
@@ -121,7 +123,17 @@ export function nonBlankLines(src: string): number {
   return src.split("\n").filter((l) => l.trim() !== "").length;
 }
 
+function checkRustFile(file: string, src: string): Violation[] {
+  const out: Violation[] = findRustComments(src).map((c) => ({ file, line: c.line, message: "comments are not allowed" }));
+  const hit = src.toLowerCase().indexOf(consumerProject);
+  if (hit >= 0) out.push({ file, line: lineAt(src, hit), message: "never reference a consumer project" });
+  const lines = nonBlankLines(src);
+  if (lines > maxLines) out.push({ file, line: 1, message: `file has ${lines} non-blank lines (max ${maxLines})` });
+  return out;
+}
+
 export function checkFile(file: string, src: string): Violation[] {
+  if (file.endsWith(".rs")) return checkRustFile(file, src);
   const out: Violation[] = [];
   for (const comment of findComments(src)) {
     const message = comment.text.includes("biome-ignore") ? "biome-ignore is not allowed" : "comments are not allowed";

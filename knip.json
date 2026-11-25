@@ -34,6 +34,9 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["tailwindcss"]
     },
+    "packages/desktop": {
+      "project": ["src/**/*.ts"]
+    },
     "tests": {
       "entry": ["**/*.test.ts"],
       "project": ["**/*.ts"]

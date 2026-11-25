@@ -5,6 +5,7 @@ import { type TestExempt, missingTests } from "./test-rules.js";
 
 const root = new URL("..", import.meta.url).pathname;
 const patterns = ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/*/*.ts", "tests/**/*.ts", "scripts/**/*.ts"];
+const rustPatterns = ["packages/*/src-tauri/src/**/*.rs", "packages/*/src-tauri/tests/**/*.rs", "packages/*/src-tauri/build.rs"];
 
 async function main(): Promise<number> {
   const violations: Violation[] = [];
@@ -15,6 +16,11 @@ async function main(): Promise<number> {
       const file = relative(root, `${root}${path}`);
       files.push(file);
       violations.push(...checkFile(file, await Bun.file(`${root}${path}`).text()));
+    }
+  }
+  for (const pattern of rustPatterns) {
+    for await (const path of new Glob(pattern).scan({ cwd: root })) {
+      violations.push(...checkFile(path, await Bun.file(`${root}${path}`).text()));
     }
   }
   const exempt: TestExempt = await Bun.file(`${root}scripts/test-exempt.json`).json();

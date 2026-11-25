@@ -13,3 +13,6 @@ local/
 coverage
 research_notes/
 reports/
+packages/desktop/src-tauri/target
+packages/desktop/src-tauri/gen
+packages/desktop/src-tauri/binaries/*
