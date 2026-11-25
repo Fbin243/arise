@@ -2,7 +2,9 @@
 
 This package is the extension contract for arise: plugin APIs, adapter SPIs, and the script protocol. It is not an HTTP client and is unrelated to `@opencode-ai/sdk`.
 
-`apiVersion` is **2**. A plugin whose `apiVersion` does not match the host is rejected at load.
+`API_VERSION` is **1**, the same number as the product major version. A plugin whose `apiVersion` does not match the host is rejected at load, and packs declare the range they support (`arise: ">=1.0 <2"`).
+
+Licensed under Apache-2.0.
 
 ## Subpaths
 
@@ -16,4 +18,4 @@ This package is the extension contract for arise: plugin APIs, adapter SPIs, and
 
 ## Extension points
 
-There are exactly six: Action, Watcher, Webhook parser, Runtime, Guardrail, Channel. There is no Integration extension. `Module` is only a grouping type for first-party builtins (a list of `define*` contributions plus assets), not a seventh lifecycle. Builtin TypeScript modules export those `define*` contributions plus an asset directory. Configuration (Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema) is YAML. The default pipeline is `config.yaml` `pipeline:`, not a builtin field. Runtime data (Quest, Facts, Outputs, Labels, step state) is not shared across quests. There is no workspace or notifier port: git lives outside the SDK (the `repo` capability is neutral, a quest may have no repo), and notifications go through Channels.
+There are exactly six: Action, Watcher, Webhook parser, Runtime, Guardrail, Channel. There is no Integration extension. `Module` is only a grouping type for first-party builtins (a list of `define*` contributions plus assets), not a seventh lifecycle. Builtin TypeScript modules export those `define*` contributions plus an asset directory. Configuration (Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema) is YAML. Which pipeline serves a request is decided by `routes:` in `config.yaml`; there is no default pipeline. Runtime data (Quest, Facts, Outputs, Labels, step state) is not shared across quests. There is no workspace or notifier port: git lives outside the SDK (the `repo` capability is neutral, a quest may have no repo), and notifications go through Channels.

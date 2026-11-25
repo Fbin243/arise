@@ -298,7 +298,7 @@ const version = defineCommand({
   },
 });
 
-const main = defineCommand({
+export const main = defineCommand({
   meta: { name: "arise", version: cliVersion(), description: "Autonomous quest runner" },
   subCommands: {
     daemon,
@@ -346,4 +346,4 @@ const main = defineCommand({
   },
 });
 
-void runMain(main);
+if (import.meta.main) void runMain(main);

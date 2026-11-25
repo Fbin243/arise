@@ -2,6 +2,7 @@
   "name": "arise-monorepo",
   "private": true,
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "bun@1.4.4",
   "workspaces": [
@@ -21,6 +22,7 @@
     "knip": "knip",
     "sdk:api": "bun scripts/sdk-api.ts",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
+    "docs:check": "bun scripts/docs-check.ts",
     "denylist": "bun scripts/denylist.ts",
     "denylist:history": "bun scripts/denylist.ts --history",
     "audit": "bun audit --audit-level=high --prod",

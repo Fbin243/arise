@@ -12,7 +12,7 @@ bun link
 arise daemon
 ```
 
-Packages run from source; the build produces the dashboard. Keep the daemon running and use another terminal:
+Packages run from source; the build produces the dashboard. Prebuilt binaries, when published, are attached to [GitHub releases](https://github.com/Fbin243/arise/releases). Keep the daemon running and use another terminal:
 
 ```bash
 arise dashboard
@@ -37,6 +37,15 @@ routes:
 ```
 
 `arise login` connects a model provider; `arise model` lists available models. Initialise configuration with `arise init --model provider/model`, or set `model: provider/model` in `~/.arise/config.yaml`. Builtin agents inherit that model. A file-specific model wins over the default, and a config `agents.<id>.model` override wins over both. Model changes apply on the next run.
+
+## Docker
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+Set `ARISE_API_TOKEN` in `.env`; compose refuses to start without it, because the image sets `ARISE_HOST=0.0.0.0`. Set `ARISE_ALLOWED_HOSTS` to every name you use to reach the container other than `localhost`, or those requests get `403`. The port is published on `127.0.0.1` only and the state lives in the `arise-data` volume (`ARISE_HOME=/data`). Mount repositories under `/workspaces` and register them with their container paths. Pass provider credentials to the container as environment variables.
 
 ## Credentials and listeners
 
@@ -89,6 +98,8 @@ The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
 - `runtime/opencode/`: private OpenCode server state, see above.
 - `worktrees/`: repository-backed quest workdirs; `workspaces/`: repository-free scratch workdirs.
 - `logs/daemon.log`, `cron/output/`, `STOP`.
+
+Back up arise by stopping the daemon and copying `$ARISE_HOME` (database, registries and `.env`). The database is upgraded automatically on startup; see Upgrade and rollback.
 
 Managed projects may supply `config.yaml` and registry folders under `<project>/.arise/`. Bundled defaults and built-in packs provide base entries; user/project layers override them. Invalid registry entries surface problems in the log, dashboard and API. API edits reload configuration; restart after direct disk edits when a reload has not occurred.
 
@@ -146,8 +157,6 @@ Backup failure stops startup before migration. A database newer than the running
 ## Operations and development
 
 Use `arise doctor` for health, `arise stop --all` for global STOP and `arise resume` to clear it. See [Recovery](recovery.md). Logs are JSON lines; metrics are available in JSON or Prometheus format through the authenticated API. Optional `observability.otlp` exports traces; restart after changing exporter settings.
-
-`docker compose up -d` starts the container setup. The image sets `ARISE_HOST=0.0.0.0`, so compose requires `ARISE_API_TOKEN` (set it in `.env`; compose refuses to start without it) and publishes the port on `127.0.0.1` only. Register repositories at their container paths.
 
 Report vulnerabilities as described in [SECURITY.md](../SECURITY.md). Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Line coverage floors are fixed per package with no exceptions: core 80, sdk 90 and every other package (cli and dashboard included) 60; `bun run coverage` enforces them after `bun run test:coverage`. Do not put secrets or user registries in the source tree.
 

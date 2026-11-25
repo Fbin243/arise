@@ -1,26 +1,62 @@
 # Changelog
 
-## Unreleased
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - Unreleased
+
+First public release. Public numbering restarts at 1 for the configuration format, the SDK API and packs.
 
 ### Breaking changes
 
 - Every new request goes through `POST /api/requests` and `routes:`. `POST /api/quests` is removed (`prompt` is now `text`, `source` is required), `config.pipeline` is removed (the key is rejected; add `routes:` with a final `else: reject`), and `pipeline.start` without `pipeline` is routed. With no routes, a request is rejected with the list of available pipelines. `arise init` writes starter routes.
 - Quests still running on a pipeline that no longer exists (for example the removed `intake`) are terminated at startup or when a wait resolves, with reason `pipeline "intake" no longer exists`.
 - The `router.mode` fact is gone; pass `mode: "{{ event.mode }}"` in the route's `with`. Project routes are evaluated before user routes.
+- The built-in `intake` pipeline is now `router`, and the `general` pipeline moved to `examples/`.
 - Reset public numbering to 1: `configVersion` is optional (omitted means 1), other values are rejected, SDK `API_VERSION` is 1, and packs must support API 1 (`arise: ">=1.0 <2"`). Change existing configuration markers to 1 or remove them. Database migration numbering is unchanged.
-
 - Configuration is strict in every layer, with or without the existing `configVersion: 1` marker. Unsupported keys fail validation with replacement hints instead of being normalized or ignored.
-- Removed automatic configuration migration and configuration deprecation warnings. Registry validation responses no longer include `deprecations`.
+- Removed the compatibility layer: automatic configuration migration (`migrate-config`), configuration deprecation warnings and the `deprecations` field of registry validation responses.
+- Bots are now agents and notifiers are now channels, in configuration, the registry, the API, the SDK (`defineChannel`) and the dashboard.
+- Removed the quest HTTP routes `approve`, `reject`, `answer`, `feedback`, `steer`, `resume` and `retry`. Use `POST /api/quests/:id/signal` (`decide`, `message`, `resume`, `stop`) or restart; the CLI and MCP convenience commands remain.
+- Webhook ingress moved to its own listener (`ARISE_WEBHOOK_PORT`, default `ARISE_PORT + 1`) that exposes only `GET /health` and `POST /hooks/:id`.
+- Every `/api/*` route and event stream requires a bearer token or a dashboard session; only `GET /api/health` is public. API clients must send the token from `ARISE_API_TOKEN` or `$ARISE_HOME/state/api-token`.
+- The tunnel is off by default. Set `ARISE_TUNNEL=quick` to start cloudflared; it exposes only the webhook listener.
+- Event expressions and webhook payloads share one context: `body`, `headers`, `query` and `repo`.
+- OpenCode agents run on a private, isolated OpenCode server with enforced per-agent permissions. Your personal OpenCode configuration, skills, plugins and logins are no longer read; run `arise login` or export provider variables for the daemon.
 - Script outcomes, API step statuses, loop counters and graph edges use `revise`, not `changes`. Stored step projections remain compatible at the API boundary.
-- Git templates expose only `quest.branch`; core `quest.ref` remains available. Notifier payloads expose `ref` without a duplicate `branch`.
-- Notifier event filters match exact event names; use `quest.completed` and `quest.blocked` instead of completion/blocking aliases. `cleared` remains display vocabulary.
-- Session operations require a recorded runtime owner; pre-m22 default-runtime fallback is removed.
+- Git templates expose only `quest.branch`; core `quest.ref` remains available. Channel payloads expose `ref` without a duplicate `branch`.
+- Channel event filters match exact event names; use `quest.completed` and `quest.blocked` instead of completion/blocking aliases. `cleared` remains display vocabulary.
+- Session operations require a recorded runtime owner; the default-runtime fallback for older sessions is removed.
 - The built-in `code` agents have neutral display names (`planner`, `implementer`, `researcher`, `reviewer`, `ci-fixer`) and no `aliases`. The former names no longer resolve in config overrides, `then` actions or scripts; use the agent ids.
+- The SDK public types use zod 4; plugins must depend on `zod` ^4.
 
 ### Added
 
+- Routes: ordered `routes:` rules that choose a pipeline for a request, a built-in `router` pipeline, `arise route test` and `POST /api/routes/test` for dry runs, and a Routes page in the dashboard.
+- Quest controls in the CLI, MCP server and API: `decide`, `message` and `restart`.
+- Packs with namespaced layers, a lockfile and an install-time trust review.
+- Configurable bind host (`ARISE_HOST`), a `Host` allowlist (`ARISE_ALLOWED_HOSTS`) and dashboard sessions that expire after 12 hours and on logout.
+- A consistent SQLite backup beside the database before pending migrations; a database newer than the application is refused.
+- Repository OpenCode guidance (`AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`) is loaded inside quest worktrees, with a warning for such files above the repository root.
+- Pricing for the `llm` runtime.
 - The `quest.completed` event payload carries `pipeline` and `labels` (additive), so a trigger can `match` on them.
+- `arise script test --kind route`.
+- Apache-2.0 license, `NOTICE`, `SECURITY.md` with a threat model, `CONTRIBUTING.md` and issue and pull request templates.
+- `bun run denylist:history` to scan the whole Git history before a repository is made public.
+
+### Changed
+
+- Dependencies: zod 4, replacing `zod-to-json-schema` with `z.toJSONSchema`.
+- The dependency audit is a blocking CI step.
+- Coverage floors are fixed per package: core 80, sdk 90, every other package 60. Lint, type and architecture rules are enforced as errors.
 
 ### Fixed
 
 - The built-in `github.merge` is idempotent: re-running it for an already merged pull request succeeds without merging again.
+- Quest timers claimed before a pause ends are rescheduled, and in-flight work drains before the store closes on shutdown.
+- The `llm` runtime aborts the upstream request when a step is cancelled.
+- The compiled daemon restarts correctly.
+- Token verification honours the configured header.
+
+### Security
+
+- Constant-time bearer token comparison, CSRF protection for cookie sessions, DNS rebinding protection through the `Host` allowlist, and refusal to bind beyond loopback without an explicit `ARISE_API_TOKEN`. See [SECURITY.md](SECURITY.md).
