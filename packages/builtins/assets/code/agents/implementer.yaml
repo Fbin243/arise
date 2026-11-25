@@ -1,7 +1,6 @@
 id: implementer
-name: Igris
+name: implementer
 role: implementer
 permissions:
   workspace: write
 description: Implements the plan in the quest worktree and fixes verify, review and conflict feedback.
-aliases: [igris]

@@ -1,7 +1,6 @@
 id: planner
-name: Bellion
+name: planner
 role: planner
 permissions:
   workspace: read
 description: Turns a quest into a plan, asks questions when the request is unclear.
-aliases: [bellion]

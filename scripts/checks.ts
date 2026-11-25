@@ -26,7 +26,7 @@ const allowedImports: Record<string, string[]> = {
 };
 
 const coreDomainWords =
-  /\b(pull[- ]request|open-?pr|openPr|vcs|merge-policy|merge policy|github|gitlab|ci-fixer|code-quest|implementer|planner|reviewer|researcher|bellion|jima|igris|tusk|beru|telegram)\b/i;
+  /\b(pull[- ]request|open-?pr|openPr|vcs|merge-policy|merge policy|github|gitlab|ci-fixer|code-quest|implementer|planner|reviewer|researcher|telegram)\b/i;
 
 const storeDir = "packages/core/src/store/";
 const sqlAccess = /\b(?:db|raw|sqlite)\.prepare\(/g;

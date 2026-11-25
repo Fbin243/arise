@@ -186,7 +186,7 @@ describe("transcript discovery", () => {
   });
 
   it("pages messages until no cursor is left and builds sessions", async () => {
-    const s = info("s", 10, { questId }, "tusk:12345678");
+    const s = info("s", 10, { questId }, "reviewer:12345678");
     const { host } = stubHost(
       [[s]],
       {},
@@ -199,7 +199,7 @@ describe("transcript discovery", () => {
     );
     const sessions = await createOpenCodeTranscript(host).transcript(questId, []);
     expect(sessions).toHaveLength(1);
-    expect(sessions[0]).toMatchObject({ sessionId: "s", agent: "tusk", title: "tusk:12345678", created: 10, cost: 0.25 });
+    expect(sessions[0]).toMatchObject({ sessionId: "s", agent: "reviewer", title: "reviewer:12345678", created: 10, cost: 0.25 });
     expect(sessions[0]?.entries.map((e) => e.kind)).toEqual(["prompt", "text"]);
   });
 
@@ -250,9 +250,9 @@ describe("transcript discovery", () => {
   });
 
   it("prefers metadata agent over the title prefix", async () => {
-    const s = info("s", 10, { questId, agent: "bellion" }, "other:12345678");
+    const s = info("s", 10, { questId, agent: "planner" }, "other:12345678");
     const { host } = stubHost([[s]], {}, {});
     const [session] = await createOpenCodeTranscript(host).transcript(questId, []);
-    expect(session?.agent).toBe("bellion");
+    expect(session?.agent).toBe("planner");
   });
 });

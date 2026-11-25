@@ -131,8 +131,8 @@ describe("api", () => {
 describe("transcript api", () => {
   const session: TranscriptSession = {
     sessionId: "s1",
-    agent: "bellion",
-    title: "bellion:abc",
+    agent: "planner",
+    title: "planner:abc",
     created: 1,
     cost: 0.5,
     entries: [{ kind: "text", ts: 2, text: "hello", truncated: false }],
