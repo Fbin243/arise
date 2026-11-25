@@ -12,7 +12,7 @@ export function tree(files: Record<string, string>, prefix = "arise-core-"): str
   return root;
 }
 
-export const BOTS: Record<string, string> = {
+export const AGENTS: Record<string, string> = {
   "config.yaml": "configVersion: 1\n",
   "agents/worker.yaml": "id: worker\nmodel: test/work\naliases:\n  - w1\npermissions:\n  workspace: write\n",
   "agents/second.yaml": "id: second\nmodel: test/work\npermissions:\n  workspace: write\n",

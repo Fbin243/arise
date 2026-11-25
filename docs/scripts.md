@@ -7,7 +7,7 @@ You extend arise with YAML and scripts. You never write code that arise loads. A
 | Step           | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
 | Cron job       | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
 | Webhook parser | `parser:` script in `webhooks/<id>.yaml`                             | a delivery passes verification and filters          |
-| Channel        | `channels/<id>.yaml` (`notifiers/` still loads)                      | arise notifies about a quest or a delivery          |
+| Channel        | `channels/<id>.yaml`                                                 | arise notifies about a quest or a delivery          |
 | Guardrail      | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
 | File action    | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
 | Watch template | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
@@ -58,7 +58,7 @@ The script inherits the daemon environment plus:
 
 `${KEY_NAME}` is replaced with the value of that key (Keys page, `~/.arise/.env`). A missing key fails the run with a clear message before the script starts, so secrets never live in YAML. Other `$VAR` text is left alone.
 
-The working directory is the quest worktree for steps, the repository (when the job names one) or `~/.arise` for cron jobs, the repository of a project webhook or `~/.arise` for transforms, and `~/.arise` or the repository for notifiers.
+The working directory is the quest worktree for steps, the repository (when the job names one) or `~/.arise` for cron jobs, the repository of a project webhook or `~/.arise` for transforms, and `~/.arise` or the repository for channels.
 
 ### Output
 
@@ -68,7 +68,7 @@ arise reads stdout:
 2. parses as a JSON object: a structured result (fields depend on the surface).
 3. anything else: plain text.
 
-A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Exit code `75` (`EX_TEMPFAIL`) marks a step failure as transient (retried with backoff). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for notifiers); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
+A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Exit code `75` (`EX_TEMPFAIL`) marks a step failure as transient (retried with backoff). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for channels); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
 
 ## Step: `kind: script`
 
@@ -112,7 +112,7 @@ stdout (JSON object, every field optional):
   "detail": "shown on the step",
   "facts": { "deploy.build": "https://…/42/", "old.key": null },
   "events": [{ "name": "custom.deployed", "payload": { "id": 42 }, "key": "deploy-42" }],
-  "notify": "message sent through the notifiers"
+  "notify": "message sent through the channels"
 }
 ```
 
@@ -120,7 +120,7 @@ stdout (JSON object, every field optional):
 - `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
 - `repo`: absolute path of a git repository (works for a quest with or without a repo). The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
 - `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
-- `notify`: sent as an info notification to Telegram, the log and every notifier.
+- `notify`: sent as an info notification to Telegram, the log and every broadcast channel.
 
 Plain text means `success` with the text as the detail. Silent output means `success` with no detail.
 
@@ -218,7 +218,7 @@ action: { kind: pipeline, pipeline: shell-checks, repo: my-repo, prompt: "nightl
 
 - `local`: append to `~/.arise/cron/output/<job>/<timestamp>.md` (the default)
 - `telegram`: the built-in Telegram integration, when it is running
-- any notifier id from `notifiers/`
+- any channel id from `channels/`
 
 Delivery failures are written in the run detail and do not fail the run.
 
@@ -368,21 +368,21 @@ stdout:
 
 SDK `defineWebhookParser` receives `{ headers, raw, secret, body }`; its parse result contains `events` and optional `repoPath`/`deliveryId`.
 
-## Notifier
+## Channel
 
-`notifiers/<id>.yaml`:
+`channels/<id>.yaml`:
 
 ```yaml
 id: teams
-run: teams-notify.py
+send: teams-notify.py
 args: []
-env: { TEAMS_WEBHOOK_URL: "${TEAMS_WEBHOOK_URL}" }
-timeoutSec: 20
-events: [needs_human, failed, quest.completed, info] # empty or missing: all kinds; the old name cleared still matches
+env: [TEAMS_WEBHOOK_URL]
+timeout: 20s
+events: [needs_human, failed, quest.completed, info]
 enabled: true
 ```
 
-Every enabled notifier whose `events` filter matches receives each notification, next to the built-in Telegram and log notifiers. Project notifiers (`<project>/.arise/notifiers/`) only receive events of that project's quests. stdin:
+Every enabled broadcast channel whose `events` filter matches receives each notification, next to the built-in Telegram and log channels. Project channels (`<project>/.arise/channels/`) only receive events of that project's quests. stdin:
 
 ```json
 {
@@ -399,7 +399,7 @@ Every enabled notifier whose `events` filter matches receives each notification,
 }
 ```
 
-Event kinds: `needs_human`, `quest.completed` (`cleared` is accepted as an alias in filters), `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Notifiers page; other notifiers are unaffected). A notifier id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
+Event kinds: `needs_human`, `quest.completed`, `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Channels page; other channels are unaffected). A channel id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
 
 ## Examples
 
@@ -460,7 +460,7 @@ case "$result" in
 esac
 ```
 
-**Teams notifier (python).** Post to an incoming webhook (`teams-notify.py`):
+**Teams channel (python).** Post to an incoming webhook (`teams-notify.py`):
 
 ```python
 #!/usr/bin/env python3
@@ -485,7 +485,7 @@ arise script test deploy.sh --kind step --arg my-service --arg prod --env JENKIN
 
 `--arg` and `--env KEY=VALUE` can be repeated; they map to `args` and `env` of `POST /api/scripts/test`. Write `--arg=-x` for an argument that starts with a dash.
 
-It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks, Notifiers and Watchers pages also have Validate buttons (they check that the script can be found) and the Notifiers page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
+It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks, Channels and Watchers pages also have Validate buttons (they check that the script can be found) and the Channels page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
 
 ## Migrating from extensions
 
@@ -494,7 +494,7 @@ User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions
 - a custom step with a `kind: script` step,
 - a probe used by a cron job with a watcher (`watchers/<id>.yaml` or `defineWatcher`) and a wait step that uses `until: { event }` plus optional `watch: { uses, with }`,
 - a webhook provider with `signature:` plus a `transform` script,
-- a notifier with a `notifiers/<id>.yaml`.
+- a channel with a `channels/<id>.yaml`.
 
 ## Durable jobs and Trigger failures
 

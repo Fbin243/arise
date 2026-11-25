@@ -68,8 +68,8 @@ describe("default bindings", () => {
   });
 
   it("apply overrides including disabling", () => {
-    const bindings = effectiveBindings({ "go.bots": "g z", help: null });
-    expect(bindings["go.bots"]).toBe("g z");
+    const bindings = effectiveBindings({ "go.agents": "g z", help: null });
+    expect(bindings["go.agents"]).toBe("g z");
     expect(bindings.help).toBeNull();
     expect(bindings["go.quests"]).toBe("g q");
   });
@@ -79,17 +79,17 @@ describe("conflicts", () => {
   const bindings = defaultBindings();
 
   it("detects identical bindings", () => {
-    expect(conflictOf(bindings, "go.bots", "g q")).toBe("go.quests");
+    expect(conflictOf(bindings, "go.agents", "g q")).toBe("go.quests");
   });
 
   it("detects prefix overlaps in both directions", () => {
     expect(conflictOf(bindings, "focusPrompt", "g")).not.toBeNull();
-    expect(conflictOf(bindings, "go.bots", "n x")).toBe("focusPrompt");
+    expect(conflictOf(bindings, "go.agents", "n x")).toBe("focusPrompt");
   });
 
   it("allows an action to keep its own binding and ignores disabled ones", () => {
     expect(conflictOf(bindings, "go.quests", "g q")).toBeNull();
-    expect(conflictOf({ ...bindings, "go.quests": null }, "go.bots", "g q")).toBeNull();
+    expect(conflictOf({ ...bindings, "go.quests": null }, "go.agents", "g q")).toBeNull();
   });
 });
 

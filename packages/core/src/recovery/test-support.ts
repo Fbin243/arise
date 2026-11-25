@@ -14,7 +14,7 @@ import type { StepState } from "../fsm/types.js";
 import { Store } from "../store/index.js";
 import type { Telemetry } from "../telemetry/telemetry.js";
 import type { StepStatus } from "../store/schema.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 
 const LEGACY: Record<StepState, StepStatus> = {
   pending: "pending",
@@ -36,7 +36,7 @@ export interface Setup {
   pipelineYaml: string;
   config?: string;
   opts?: Parameters<typeof makeFakePorts>[0];
-  bots?: Record<string, string>;
+  agents?: Record<string, string>;
   files?: Record<string, string>;
   children?: boolean;
   telemetry?: Telemetry;
@@ -50,7 +50,7 @@ function customActions(defs: ActionDefinition[]): ActionRegistry {
 }
 
 export function setup(s: Setup) {
-  const home = tree({ ...BOTS, ...s.bots, ...s.files, "pipelines/p.yaml": s.pipelineYaml });
+  const home = tree({ ...AGENTS, ...s.agents, ...s.files, "pipelines/p.yaml": s.pipelineYaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);

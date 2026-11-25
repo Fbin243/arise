@@ -9,9 +9,9 @@ import { KeysPage } from "./pages/KeysPage";
 import { LogsPage } from "./pages/LogsPage";
 import { CronPage } from "./pages/CronPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
-import { NotifiersPage } from "./pages/NotifiersPage";
+import { ChannelsPage } from "./pages/ChannelsPage";
 import { QuestsPage } from "./pages/QuestsPage";
-import { BotsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
+import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
 import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
@@ -27,8 +27,8 @@ function Page({ route }: { route: Route }) {
       return <QuestsPage route={route} />;
     case "pipelines":
       return <PipelinesPage route={route} />;
-    case "bots":
-      return <BotsPage route={route} />;
+    case "agents":
+      return <AgentsPage route={route} />;
     case "skills":
       return <SkillsPage route={route} />;
     case "mcps":
@@ -39,8 +39,8 @@ function Page({ route }: { route: Route }) {
       return <CronPage route={route} />;
     case "webhooks":
       return <WebhooksPage route={route} />;
-    case "notifiers":
-      return <NotifiersPage route={route} />;
+    case "channels":
+      return <ChannelsPage route={route} />;
     case "integrations":
       return <IntegrationsPage />;
     case "packs":

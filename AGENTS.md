@@ -12,7 +12,7 @@
 - No `any`, no non-null assertions (`!`), no enums, no default exports, no `console` outside the cli, no nested ternaries.
 - No `biome-ignore` or inline config of any kind; it counts as a comment. Fix the code instead.
 - Handle every promise, handle every switch case, narrow `unknown` before use.
-- Hard separation: anything user-defined (bots, skills, tools, MCPs, pipelines, cron jobs, webhooks, notifiers, scripts, secrets) lives in `~/.arise/` or a project's `.arise/`, never in this repo. The repo ships generic `defaults/`, the built-ins in `packages/builtins` and samples in `examples/` only. Never write registries into the source tree; only `.arise/config.yaml` is tracked under `.arise/`, and `shadows/`, `local/` and `*.local.yaml` are never tracked.
+- Hard separation: anything user-defined (agents, skills, tools, MCPs, pipelines, cron jobs, webhooks, channels, scripts, secrets) lives in `~/.arise/` or a project's `.arise/`, never in this repo. The repo ships generic `defaults/`, the built-ins in `packages/builtins` and samples in `examples/` only. Never write registries into the source tree; only `.arise/config.yaml` is tracked under `.arise/`, and `shadows/`, `local/` and `*.local.yaml` are never tracked.
 - Run `bun run denylist` before committing: it scans tracked paths and contents for the patterns in `~/.arise/denylist.txt` (CI uses the `ARISE_DENYLIST` secret). Never print or commit the patterns themselves.
 - Never commit with failing checks: `bun run check` (lint, format, typecheck, quality ratchet, knip, sdk api, tests with coverage, diff coverage, build) must pass.
 - Never raise a count in `scripts/quality-baseline.json`: the ratchet may only go down. Lower it with `bun run quality:update` in the same change that fixes the violations. A metric whose phase in `scripts/phase.json` has been reached must be 0.
@@ -35,6 +35,6 @@
 ## Reference
 
 - Architecture: docs/architecture.md.
-- Extending arise (scripts, protocol, cron, webhooks, notifiers): docs/scripts.md.
+- Extending arise (scripts, protocol, cron, webhooks, channels): docs/scripts.md.
 - HTTP API: docs/api.md.
 - Setup and local layout: docs/setup.md.

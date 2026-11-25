@@ -3,10 +3,10 @@ import type { Facet } from "../components/RegistryList";
 import { RegistryPage } from "../components/RegistryPage";
 import { rankOf } from "../rank";
 import { asString } from "../json";
-import { BotTestPanel, McpTestPanel, SkillTestPanel, ToolTestPanel } from "../components/TestPanels";
+import { AgentTestPanel, McpTestPanel, SkillTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
 import { PipelineGraph, RunPipeline } from "./PipelinePanels";
-import { botsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
+import { agentsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
 import type { RegistryConfig } from "../components/RegistryPage";
 
 const rankFacet: Facet = {
@@ -16,11 +16,11 @@ const rankFacet: Facet = {
   of: (e) => rankOf(asString(e.value["model"])) ?? "?",
 };
 
-const bots: RegistryConfig = {
-  ...botsConfig,
+const agents: RegistryConfig = {
+  ...agentsConfig,
   mark: (e) => <RankBadge model={asString(e.value["model"])} />,
   facet: rankFacet,
-  below: (e) => <BotTestPanel entry={e} />,
+  below: (e) => <AgentTestPanel entry={e} />,
 };
 const skills: RegistryConfig = { ...skillsConfig, below: (e) => <SkillTestPanel entry={e} /> };
 const mcps: RegistryConfig = { ...mcpsConfig, below: (e) => <McpTestPanel entry={e} /> };
@@ -35,8 +35,8 @@ export function PipelinesPage({ route }: { route: Route }) {
   return <RegistryPage config={pipelines} selected={route.id} />;
 }
 
-export function BotsPage({ route }: { route: Route }) {
-  return <RegistryPage config={bots} selected={route.id} />;
+export function AgentsPage({ route }: { route: Route }) {
+  return <RegistryPage config={agents} selected={route.id} />;
 }
 
 export function SkillsPage({ route }: { route: Route }) {

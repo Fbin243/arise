@@ -7,7 +7,7 @@ import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 import { ActionRegistry } from "../actions/registry.js";
 import { JOB_TRIGGER, JOB_WAIT_RESOLVE, JOB_QUEST_ADVANCE } from "./kinds.js";
 import { Outbox } from "./outbox.js";
@@ -37,7 +37,7 @@ const PIPELINE = [
 ].join("\n");
 
 test("1000 waiting quests match 100 events with p95 under 50ms including wait advance", async () => {
-  const home = tree({ ...BOTS, "pipelines/p.yaml": PIPELINE });
+  const home = tree({ ...AGENTS, "pipelines/p.yaml": PIPELINE });
   const store = new Store();
   const life = new Lifecycle(store);
   const bus = new EventBus(store);

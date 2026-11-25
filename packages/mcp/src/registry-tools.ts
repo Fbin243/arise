@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type ApiClient, unwrap } from "@arise/client";
 import { z } from "zod";
 
-export const REGISTRY_KINDS = ["bots", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "notifiers"] as const;
+export const REGISTRY_KINDS = ["agents", "skills", "tools", "mcps", "pipelines", "cron", "webhooks", "channels"] as const;
 
 type Kind = (typeof REGISTRY_KINDS)[number];
 type Listed = Exclude<Kind, "cron" | "webhooks">;
@@ -61,7 +61,7 @@ type Respond = (run: () => Promise<string>) => Promise<{ content: { type: "text"
 const kindShape = z
   .enum(REGISTRY_KINDS)
   .describe(
-    "registry: bots, skills, tools, mcps, pipelines, cron, webhooks, or notifiers; a cron job with params, ttlMin or instances is a watch template",
+    "registry: agents, skills, tools, mcps, pipelines, cron, webhooks, or channels; a cron job with params, ttlMin or instances is a watch template",
   );
 const repoShape = z.string().optional().describe("repo id, name or path; selects project overrides");
 
@@ -86,12 +86,12 @@ export function registerRegistryTools(server: McpServer, c: ApiClient, respond: 
     "arise_registry_save",
     {
       description:
-        "Create or replace a registry entry. raw is YAML (bots, tools, mcps, pipelines, cron, webhooks, notifiers) or SKILL.md text with frontmatter (skills). Writes to ~/.arise (scope user) or <repo>/.arise (scope project). Ask the user to confirm first.",
+        "Create or replace a registry entry. raw is YAML (agents, tools, mcps, pipelines, cron, webhooks, channels) or SKILL.md text with frontmatter (skills). Writes to ~/.arise (scope user) or <repo>/.arise (scope project). Ask the user to confirm first.",
       inputSchema: {
         kind: kindShape,
         id: z.string().min(1),
         raw: z.string(),
-        system: z.string().optional().describe("bots only: system prompt"),
+        system: z.string().optional().describe("agents only: system prompt"),
         scope: z.enum(["user", "project"]).optional(),
         repo: repoShape,
       },

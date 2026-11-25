@@ -28,8 +28,6 @@ export interface Channel extends ScriptFields {
   enabled: boolean;
 }
 
-export type Notifier = Channel;
-
 export function lowerChannel(doc: ChannelDoc, id: string): Channel {
   return {
     id,

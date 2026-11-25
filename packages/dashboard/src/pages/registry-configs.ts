@@ -3,11 +3,11 @@ import { asString, asStrings } from "../json";
 
 const access = ["read", "write"];
 
-export const botsConfig: RegistryConfig = {
-  tab: "bots",
-  kind: "bots",
-  title: "Bots",
-  noun: "bot",
+export const agentsConfig: RegistryConfig = {
+  tab: "agents",
+  kind: "agents",
+  title: "Agents",
+  noun: "agent",
   describe: (e) => `${asString(e.value["role"])} · ${asString(e.value["model"])}`,
   fields: [
     { key: "name", label: "display name", kind: "text" },
@@ -150,11 +150,11 @@ export const webhooksConfig: RegistryConfig = {
   },
 };
 
-export const notifiersConfig: RegistryConfig = {
-  tab: "notifiers",
-  kind: "notifiers",
-  title: "Notifiers",
-  noun: "notifier",
+export const channelsConfig: RegistryConfig = {
+  tab: "channels",
+  kind: "channels",
+  title: "Channels",
+  noun: "channel",
   describe: (e) => `${asString(e.value["run"]) || asString(e.value["send"])} ${asStrings(e.value["args"]).join(" ")}`.trim(),
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },

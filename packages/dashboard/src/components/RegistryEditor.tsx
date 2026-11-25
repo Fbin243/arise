@@ -40,10 +40,8 @@ export function scopeLabel(scope: Scope, repoName: string | null): string {
   return "user (~/.arise)";
 }
 
-const CONCEPT: Record<string, string> = { bots: "agents", notifiers: "channels" };
-
 function conceptOf(kind: RegistryKind): string {
-  return CONCEPT[kind] ?? kind;
+  return kind;
 }
 
 function draftOf(entry: EntryDetail | null, template: Template): Json {
@@ -305,7 +303,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       setProblems([`Enter an id for the new ${noun}`]);
       return;
     }
-    const system = kind === "bots" ? asString(draft["system"]) : undefined;
+    const system = kind === "agents" ? asString(draft["system"]) : undefined;
     save.mutate({ id, body: mode === "raw" ? { raw, system: system === "" ? undefined : system } : { value: draft } });
   };
   return (

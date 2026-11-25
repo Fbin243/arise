@@ -1,5 +1,5 @@
 import {
-  type Agent as Bot,
+  type Agent,
   type Registries,
   type RegistryValues,
   type Mcp,
@@ -8,7 +8,7 @@ import {
   type Skill,
   type Tool,
   type CronJob,
-  type Notifier,
+  type Channel,
   type Webhook,
   type RuntimeFile,
   ActionRegistry,
@@ -82,11 +82,11 @@ export function pipelineGraph(p: PipelineDef) {
   return { nodes, edges };
 }
 
-export interface BotTestResult {
+export interface AgentTestResult {
   ok: boolean;
-  bot: string;
+  agent: string;
   model: string;
-  permissions: Bot["permissions"];
+  permissions: Agent["permissions"];
   skills: string[];
   tools: string[];
   mcps: string[];
@@ -96,30 +96,30 @@ export interface BotTestResult {
   problems: string[];
 }
 
-function testBot(
+function previewAgent(
   engine: QuestService,
   repo: RepoRuntime | undefined,
-  bot: Bot,
+  agent: Agent,
   body: Record<string, unknown>,
-): Omit<BotTestResult, "problems"> {
+): Omit<AgentTestResult, "problems"> {
   const snap = snapshot(engine, repo);
   const step = { skills: strings(body["skills"]), tools: strings(body["tools"]), mcps: strings(body["mcps"]) };
-  const ids = bindingIds(bot, step);
+  const ids = bindingIds(agent, step);
   try {
-    const binding = resolveBinding(snap.registries, bot, step);
+    const binding = resolveBinding(snap.registries, agent, step);
     const system = renderSystem(binding);
     const prompt = typeof body["prompt"] === "string" ? body["prompt"] : "";
     return {
       ok: true,
-      bot: bot.id,
-      model: bot.model,
-      permissions: bot.permissions,
+      agent: agent.id,
+      model: agent.model,
+      permissions: agent.permissions,
       ...ids,
       system,
       rendered: system === "" ? prompt : `${system}\n\n${prompt}`,
     };
   } catch (e) {
-    return { ok: false, bot: bot.id, model: bot.model, permissions: bot.permissions, ...ids, error: errText(e) };
+    return { ok: false, agent: agent.id, model: agent.model, permissions: agent.permissions, ...ids, error: errText(e) };
   }
 }
 
@@ -149,7 +149,7 @@ async function runWatchProbe(engine: QuestService, path: string, w: WatchDef, gi
   return { ok: out.kind !== "failed", problems: [], result: out };
 }
 
-function scriptOf(value: CronJob | Webhook | Notifier): string | undefined {
+function scriptOf(value: CronJob | Webhook | Channel): string | undefined {
   if ("schedule" in value || "params" in value) {
     const call = (value as CronJob).then;
     const run = call.with["run"];
@@ -200,8 +200,8 @@ export function testContext<Kind extends RegistryKind>(
   };
 }
 
-export function testAgent(c: TestContext<Bot>): BotTestResult {
-  return { ...testBot(c.engine, c.repo, c.value, c.body), problems: c.problems };
+export function testAgent(c: TestContext<Agent>): AgentTestResult {
+  return { ...previewAgent(c.engine, c.repo, c.value, c.body), problems: c.problems };
 }
 
 export function testSkill(c: TestContext<Skill>) {
@@ -262,7 +262,7 @@ export function testWebhookEntry(c: TestContext<Webhook>) {
   return { ok: all.length === 0, problems: all };
 }
 
-export async function testNotifier(c: TestContext<Notifier>) {
+export async function testChannel(c: TestContext<Channel>) {
   const all = scriptMissing(c.engine, c.path, c.value.run);
   if (all.length > 0 || c.body["send"] !== true) return { ok: all.length === 0, problems: all };
   const failed = await runNotifier(

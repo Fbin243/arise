@@ -7,10 +7,10 @@ import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { startsOf } from "../script/protocol.js";
 import { Store } from "../store/index.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 
 function setup(yaml: string, opts: Parameters<typeof makeFakePorts>[0] = {}, config = "") {
-  const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
+  const home = tree({ ...AGENTS, "pipelines/p.yaml": yaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
   const life = new Lifecycle(store);

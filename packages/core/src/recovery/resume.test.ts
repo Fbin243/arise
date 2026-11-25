@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 import { BUILD, setup } from "./test-support.js";
 
 describe("resume from checkpoint", () => {
@@ -168,7 +168,7 @@ describe("wait deadline", () => {
 describe("pipeline validation of recovery fields", () => {
   it("rejects maxWaitMin and remindMin on the wrong kinds", () => {
     const home = tree({
-      ...BOTS,
+      ...AGENTS,
       "pipelines/p.yaml":
         "steps:\n  - id: a\n    uses: approval\n    with: {}\n    maxWait: 5m\n  - id: b\n    uses: channel.send\n    with:\n      message: x\n    remind: 5m\n  - id: c\n    uses: script\n    with:\n      shell: x\n    maxWait: 5m\n  - id: d\n    retry:\n      max: 2\n    uses: script\n    with:\n      run: x.sh\n    timeout: 3m\n    idle: 1m\n    maxWait: 5m\n",
     });

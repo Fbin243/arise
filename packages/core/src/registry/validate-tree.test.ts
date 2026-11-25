@@ -53,7 +53,7 @@ test("a hyphenated step id in when is reported at its line with the bracket form
   expect(validateFile(join(bracket, "pipelines/p.yaml")).problems).toEqual([]);
 });
 
-test("reads skills and directory aliases but rejects unsupported keys and id mismatches", () => {
+test("reads skills but rejects unsupported directories, keys and id mismatches", () => {
   const v1 = tree({
     "bots/a.yaml": "model: p/m\naccess: read-only\n",
     "notifiers/n.yaml": "run: send.py\n",
@@ -61,7 +61,7 @@ test("reads skills and directory aliases but rejects unsupported keys and id mis
   });
   const report = validateTree(v1);
   expect(report.ok).toBe(false);
-  expect(report.problems.map(formatProblem).join("\n")).toContain("use permissions");
+  expect(report.problems.map((p) => p.message)).toEqual(["unsupported directory, use agents/", "unsupported directory, use channels/"]);
   const current = tree({
     "config.yaml": "configVersion: 1\n",
     "agents/a.yaml": "id: other\nmodel: p/m\n",
@@ -69,8 +69,10 @@ test("reads skills and directory aliases but rejects unsupported keys and id mis
   });
   expect(validateFile(join(current, "agents/a.yaml")).problems[0]?.message).toContain("must match the file name");
   expect(validateTree(current).problems.some((p) => p.message.includes("must match"))).toBe(true);
-  expect(conceptOfPath(join(v1, "bots/a.yaml"))).toBe("agents");
-  expect(conceptOfPath(join(v1, "notifiers/n.yaml"))).toBe("channels");
+  expect(conceptOfPath(join(v1, "bots/a.yaml"))).toBeUndefined();
+  expect(conceptOfPath(join(v1, "notifiers/n.yaml"))).toBeUndefined();
+  expect(validateFile(join(v1, "bots/a.yaml")).problems[0]?.message).toBe("unsupported directory, use agents/");
+  expect(validateFile(join(v1, "notifiers/n.yaml")).problems[0]?.message).toBe("unsupported directory, use channels/");
   expect(validateFile(join(v1, "README.md")).ok).toBe(false);
   const badConfig = tree({ "config.yaml": "[]\n" });
   expect(validateTree(badConfig).ok).toBe(false);

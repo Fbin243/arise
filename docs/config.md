@@ -23,6 +23,7 @@ YAML is configuration: declarations and wiring. Values computed from data belong
 
 - The directory is the kind; the file name is the id. Files have no `kind:` / `apiVersion:` header. `id` is optional; if present it must match the file name.
 - `configVersion` is optional in `config.yaml`: omitted means 1, and any value other than 1 is rejected. Pack manifests declare compatibility with `arise: ">=1.0 <2"`.
+- Agent definitions live in `agents/`; notification scripts live in `channels/`. Directory aliases are not supported.
 - Keys are camelCase. Script paths are relative to the `.arise/` root, `~/.arise/`, or a pack root.
 - Every object is strict: unknown keys are rejected so logic cannot sneak in through ad-hoc fields.
 - Expression fields: `if`, `when`, `until`. Template fields: values inside `with:`, `prompt`, `facts`, `labels` and `message` (plus `dedupeKey`, coalesce `key`, loop `checkpoint` / `exhausted`).

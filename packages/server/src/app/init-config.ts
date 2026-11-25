@@ -12,7 +12,7 @@ export interface InitResult {
   schemas: number;
 }
 
-const SKIP: ReadonlySet<string> = new Set(["config", "notifiers"]);
+const SKIP: ReadonlySet<string> = new Set(["config"]);
 const FOLDERS = CONCEPTS.filter((concept) => !SKIP.has(concept));
 
 export function initConfig(engine: QuestService, dir: string): InitResult {

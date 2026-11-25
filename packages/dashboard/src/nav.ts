@@ -18,13 +18,13 @@ export const NAV: NavGroup[] = [
       { tab: "pipelines", label: "Pipelines" },
       { tab: "cron", label: "Cron" },
       { tab: "webhooks", label: "Webhooks" },
-      { tab: "notifiers", label: "Notifiers" },
+      { tab: "channels", label: "Channels" },
     ],
   },
   {
     label: "Build",
     items: [
-      { tab: "bots", label: "Bots" },
+      { tab: "agents", label: "Agents" },
       { tab: "skills", label: "Skills" },
       { tab: "mcps", label: "MCP" },
       { tab: "tools", label: "Tools" },

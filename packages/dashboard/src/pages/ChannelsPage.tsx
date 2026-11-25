@@ -7,43 +7,43 @@ import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
-import { NotifierTestPanel } from "../components/TestPanels";
+import { ChannelTestPanel } from "../components/TestPanels";
 import { matchesQuery } from "../filter";
 import { timeAgo } from "../lanes";
 import type { Route } from "../router";
 import { surface } from "../ui";
-import { notifiersConfig } from "./registry-configs";
+import { channelsConfig } from "./registry-configs";
 
-const config = { ...notifiersConfig, below: (e: Parameters<typeof NotifierTestPanel>[0]["entry"]) => <NotifierTestPanel entry={e} /> };
+const config = { ...channelsConfig, below: (e: Parameters<typeof ChannelTestPanel>[0]["entry"]) => <ChannelTestPanel entry={e} /> };
 
 function describe(e: EntryView): string {
-  return notifiersConfig.describe?.(e) ?? "";
+  return channelsConfig.describe?.(e) ?? "";
 }
 
-function Notifiers() {
-  const list = useQuery({ queryKey: ["registry", "list", "notifiers", null], queryFn: () => api.registryList("notifiers", null) });
-  const results = useQuery({ queryKey: ["notifier-results"], queryFn: api.notifierResults, refetchInterval: 15000 });
+function Channels() {
+  const list = useQuery({ queryKey: ["registry", "list", "channels", null], queryFn: () => api.registryList("channels", null) });
+  const results = useQuery({ queryKey: ["channel-results"], queryFn: api.channelResults, refetchInterval: 15000 });
   const [text, setText] = useState("");
   const items = list.data?.items ?? [];
   const shown = items.filter((e) => matchesQuery(text, e.id, describe(e), e.source));
   const now = Date.now();
-  const paging = usePaging(shown, "Notifiers", text);
+  const paging = usePaging(shown, "Channels", text);
   return (
-    <section className="flex flex-col gap-3" aria-label="Notifiers">
+    <section className="flex flex-col gap-3" aria-label="Channels">
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.isPending && <Skeleton rows={2} />}
       {items.length > 0 && (
         <FilterBar
           query={text}
           onQuery={setText}
-          label="Search notifiers"
+          label="Search channels"
           placeholder="Search id, script…"
           shown={shown.length}
           total={items.length}
         />
       )}
-      {list.data && items.length === 0 && <EmptyState title="No notifiers" hint="Create one with New notifier." />}
-      {items.length > 0 && shown.length === 0 && <EmptyState title="No matching notifiers" hint="Change the search." />}
+      {list.data && items.length === 0 && <EmptyState title="No channels" hint="Create one with New channel." />}
+      {items.length > 0 && shown.length === 0 && <EmptyState title="No matching channels" hint="Change the search." />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((e) => {
           const r = results.data?.[e.id];
@@ -83,10 +83,10 @@ function Notifiers() {
   );
 }
 
-export function NotifiersPage({ route }: { route: Route }) {
+export function ChannelsPage({ route }: { route: Route }) {
   return (
     <ManagedPage config={config} route={route}>
-      <Notifiers />
+      <Channels />
     </ManagedPage>
   );
 }

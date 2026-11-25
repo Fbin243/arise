@@ -14,9 +14,9 @@ function reply(url: string, method: string): { status: number; body: unknown } {
   if (url.endsWith("/api/pipelines") && method === "GET") {
     return { status: 200, body: { items: [{ id: "code-quest", source: "builtin", enabled: true, problems: [] }], problems: [] } };
   }
-  if (method === "PUT" && url.includes("/api/bots/bad"))
+  if (method === "PUT" && url.includes("/api/agents/bad"))
     return { status: 422, body: { error: "validation failed", problems: ["bot bad: x"] } };
-  if (method === "PUT") return { status: 200, body: { ok: true, paths: ["/h/bots/helper.yaml"] } };
+  if (method === "PUT") return { status: 200, body: { ok: true, paths: ["/h/agents/helper.yaml"] } };
   if (url.endsWith("/api/pipelines/p/run")) return { status: 200, body: { id: "abcdef123456" } };
   return { status: 200, body: {} };
 }
@@ -46,15 +46,15 @@ describe("registry mcp tools", () => {
     expect(textOf(await client.callTool({ name: "arise_registry_list", arguments: { kind: "pipelines" } }))).toBe("code-quest [builtin]");
     const saved = await client.callTool({
       name: "arise_registry_save",
-      arguments: { kind: "bots", id: "helper", raw: "model: a/b\n", system: "hi" },
+      arguments: { kind: "agents", id: "helper", raw: "model: a/b\n", system: "hi" },
     });
-    expect(textOf(saved)).toBe("saved bots/helper to /h/bots/helper.yaml");
+    expect(textOf(saved)).toBe("saved agents/helper to /h/agents/helper.yaml");
     expect(calls.at(-1)).toEqual({
       method: "PUT",
-      url: "http://x/api/bots/helper?scope=user",
+      url: "http://x/api/agents/helper?scope=user",
       body: JSON.stringify({ raw: "model: a/b\n", system: "hi" }),
     });
-    const bad = await client.callTool({ name: "arise_registry_save", arguments: { kind: "bots", id: "bad", raw: "x: 1" } });
+    const bad = await client.callTool({ name: "arise_registry_save", arguments: { kind: "agents", id: "bad", raw: "x: 1" } });
     expect(bad.isError).toBe(true);
     expect(textOf(bad)).toContain("- bot bad: x");
     expect(textOf(await client.callTool({ name: "arise_pipeline_run", arguments: { id: "p", repo: "r", prompt: "go" } }))).toBe(

@@ -184,7 +184,7 @@ test("close aborts receive so a later signal is not routed", async () => {
   expect(applied).toEqual([]);
 });
 
-test("script notifiers and engine channels broadcast, direct channels do not", async () => {
+test("script channels and engine channels broadcast, direct channels do not", async () => {
   const sent: string[] = [];
   const channels = new ChannelRegistry();
   const engine = engineOf({

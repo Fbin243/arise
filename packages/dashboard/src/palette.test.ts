@@ -23,13 +23,13 @@ describe("palette", () => {
   });
 
   test("items are searchable only with a query", () => {
-    const items = itemEntries([{ tab: "bots", id: "reviewer", label: "reviewer", hint: "Bots" }]);
+    const items = itemEntries([{ tab: "agents", id: "reviewer", label: "reviewer", hint: "Agents" }]);
     expect(visibleEntries("", fixed, items).some((e) => e.key.startsWith("item:"))).toBe(false);
-    expect(visibleEntries("review", fixed, items)[0]?.key).toBe("item:bots:reviewer");
+    expect(visibleEntries("review", fixed, items)[0]?.key).toBe("item:agents:reviewer");
   });
 
   test("hint text still matches", () => {
-    const items = itemEntries([{ tab: "bots", id: "x", label: "x", hint: "Bots" }]);
-    expect(rank("bots", items).length).toBe(1);
+    const items = itemEntries([{ tab: "agents", id: "x", label: "x", hint: "Agents" }]);
+    expect(rank("agents", items).length).toBe(1);
   });
 });

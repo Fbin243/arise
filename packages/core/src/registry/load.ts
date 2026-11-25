@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parse } from "yaml";
 import { checkEntry } from "./check.js";
+import { unsupportedDirectories } from "./directories.js";
 import type { RegistryKind, RegistryValues } from "./schemas/kinds.js";
 import { type ConfigProblem, type YamlSource, formatProblem, parseSource, problemAt } from "./yaml-source.js";
 
@@ -125,10 +126,7 @@ function yamlFiles(kind: RegistryKind, root: string): RawFile[] {
 function rawFiles(kind: RegistryKind, layer: Layer): RawFile[] {
   const root = join(layer.dir, kind);
   if (kind === "skills") return skillFiles(root);
-  const own = yamlFiles(kind, root);
-  if (kind === "channels") return [...yamlFiles(kind, join(layer.dir, "notifiers")), ...own];
-  if (kind !== "agents") return own;
-  return [...yamlFiles(kind, join(layer.dir, "bots")), ...own];
+  return yamlFiles(kind, root);
 }
 
 export function report(notes: Notes, problem: ConfigProblem): void {
@@ -190,6 +188,7 @@ export interface Loaded {
 
 export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
   const notes: Notes = { problems: [], diagnostics: [] };
+  for (const layer of layers) for (const problem of unsupportedDirectories(layer.dir)) report(notes, problem);
   const registries: Registries = {
     agents: build("agents", layers, notes),
     skills: build("skills", layers, notes),
@@ -198,7 +197,6 @@ export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
     pipelines: build("pipelines", layers, notes),
     cron: build("cron", layers, notes),
     webhooks: build("webhooks", layers, notes),
-    notifiers: build("notifiers", layers, notes),
     channels: build("channels", layers, notes),
     runtimes: build("runtimes", layers, notes),
     triggers: build("triggers", layers, notes),

@@ -20,8 +20,8 @@ describe("router", () => {
   });
 
   it("decodes encoded ids and tolerates bad escapes", () => {
-    expect(parseHash("#/bots/a%20b")).toEqual({ tab: "bots", id: "a b" });
-    expect(parseHash("#/bots/%E0%A4%A")).toEqual({ tab: "bots", id: "%E0%A4%A" });
+    expect(parseHash("#/agents/a%20b")).toEqual({ tab: "agents", id: "a b" });
+    expect(parseHash("#/agents/%E0%A4%A")).toEqual({ tab: "agents", id: "%E0%A4%A" });
   });
 
   it("ignores query strings", () => {
@@ -35,7 +35,7 @@ describe("router", () => {
   });
 
   it("compares routes", () => {
-    expect(routeEquals({ tab: "bots", id: "a" }, { tab: "bots", id: "a" })).toBe(true);
-    expect(routeEquals({ tab: "bots", id: "a" }, { tab: "bots", id: null })).toBe(false);
+    expect(routeEquals({ tab: "agents", id: "a" }, { tab: "agents", id: "a" })).toBe(true);
+    expect(routeEquals({ tab: "agents", id: "a" }, { tab: "agents", id: null })).toBe(false);
   });
 });

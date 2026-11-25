@@ -10,14 +10,14 @@ import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 import type { EngineDeps } from "./deps.js";
 import { hasSignal, parallelSafe } from "./run-action.js";
 import { StepRuns } from "./step-runs.js";
 
 test("looks up signal handlers and parallel-safety from the action registry", () => {
   const home = tree({
-    ...BOTS,
+    ...AGENTS,
     "pipelines/p.yaml":
       "steps:\n  - id: a\n    uses: approval\n    with: {}\n  - id: b\n    uses: channel.send\n    with:\n      message: hi\n",
   });
@@ -93,7 +93,7 @@ function runMapped(yaml: string, replies: Partial<{ stdout: string }>[] = []) {
       return queue.shift() ?? { stdout: JSON.stringify({ outcome: "success", detail: "ok", outputs: { n: 7 } }) };
     },
   });
-  const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
+  const home = tree({ ...AGENTS, "pipelines/p.yaml": yaml });
   const actions = mappedActions();
   const registries = loadRegistries(standardLayers(home, null), {}, actions.sets());
   const store = new Store();
@@ -167,7 +167,7 @@ function runCore(yaml: string, extra: Record<string, string> = {}) {
   };
   const home = tree({
     "config.yaml": "configVersion: 1\n",
-    ...(extra["config.yaml"] === undefined ? BOTS : {}),
+    ...(extra["config.yaml"] === undefined ? AGENTS : {}),
     ...extra,
     "pipelines/p.yaml": yaml,
   });

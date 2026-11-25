@@ -23,7 +23,6 @@ export const REGISTRY_KINDS = [
   "pipelines",
   "cron",
   "webhooks",
-  "notifiers",
   "channels",
   "runtimes",
   "triggers",
@@ -39,7 +38,6 @@ export interface RegistryValues {
   pipelines: PipelineDef;
   cron: CronJob;
   webhooks: Webhook;
-  notifiers: Channel;
   channels: Channel;
   runtimes: RuntimeFile;
   triggers: TriggerDef;
@@ -54,7 +52,6 @@ export const SCHEMAS = {
   pipelines: PipelineDocSchema,
   cron: CronSchema,
   webhooks: WebhookSchema,
-  notifiers: ChannelSchema,
   channels: ChannelSchema,
   runtimes: RuntimeFileSchema,
   triggers: TriggerSchema,
@@ -73,8 +70,6 @@ export type Concept = keyof typeof CONCEPT_SCHEMAS;
 
 export const CONCEPTS = Object.keys(CONCEPT_SCHEMAS) as Concept[];
 
-export const SCHEMA_CONCEPTS: readonly Concept[] = CONCEPTS.filter((c) => c !== "notifiers");
-
 type Doc<K extends RegistryKind> = z.output<(typeof SCHEMAS)[K]>;
 
 const LOWER: { [K in RegistryKind]: (doc: Doc<K>, id: string) => RegistryValues[K] } = {
@@ -87,7 +82,6 @@ const LOWER: { [K in RegistryKind]: (doc: Doc<K>, id: string) => RegistryValues[
   pipelines: lowerPipeline,
   cron: lowerCron,
   webhooks: lowerWebhook,
-  notifiers: lowerChannel,
   channels: lowerChannel,
   watchers: lowerWatcher,
 };

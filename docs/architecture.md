@@ -2,7 +2,7 @@
 
 The product major version equals the SDK `API_VERSION`, currently 1. Changing the API version requires a product major release and updated pack compatibility ranges. Configuration defaults to `configVersion: 1` when the marker is omitted; other values are unsupported.
 
-Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and notifiers. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest bots, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
+Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent. The core runs DAG pipelines, keeps quests, an event bus, cron jobs, webhooks and channels. Everything domain specific that ships with arise (GitHub, plan and verify, the code-quest agents, Telegram) is a built-in integration in `packages/builtins`, registered statically. Users never write code that arise loads: they write YAML and executable scripts in any language that speak one stdin/stdout JSON protocol (`docs/scripts.md`), in the spirit of Hermes agent.
 
 ## Goals
 
@@ -35,8 +35,8 @@ Arise is a generic, project-agnostic orchestrator over the OpenCode coding agent
 | Watcher          | `watchers/<id>.yaml` or `defineWatcher`: periodic script/plugin that emits events; instances run in the background or bound to a quest |
 | Trigger          | `triggers/<id>.yaml` or implied `then:` on webhook/cron/watcher: when an event matches, run one action                                 |
 | Webhook          | inbound route `POST /hooks/<id>` with signature, parser, and `then:` (via the Trigger engine)                                          |
-| Notifier         | `notifiers/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram notifier                  |
-| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and notifiers                                |
+| Channel          | `channels/<id>.yaml`: a script that receives quest and delivery notifications next to the built-in Telegram channel                    |
+| Script           | any executable speaking the script protocol; used by steps, cron jobs, webhook transforms and channels                                 |
 | Integration      | a built-in feature (`github`, `code`, `telegram`): enable, disable, configure. Not user-extensible                                     |
 
 Watchers are standalone script or builtin monitors, not a pipeline step key. Quest-bound watches use `arise watch add --quest`; wait steps declare event triggers and an optional watch.
@@ -47,7 +47,7 @@ Watchers are standalone script or builtin monitors, not a pipeline step key. Que
 packages/sdk          @arise/sdk: internal contract: ports (incl. ScriptPort), host and step contexts, script protocol constants, signature checks
 packages/core         DAG engine, quests, store + migrations, event bus, cron service, script protocol, webhook helpers, registries, built-in validation
 packages/adapters     opencode runtime, scratch directories, log channel, shell runner, script runner (Bun.spawn)
-packages/builtins     github, code and telegram integrations plus their bots, pipelines and webhook (assets/)
+packages/builtins     github, code and telegram integrations plus their agents, pipelines and webhook (assets/)
 packages/server       boot/ (composition root, daemon), app/ (QuestService facade over QuestCommands, QuestQueries, ConfigRuntime, AutomationService, RecoveryService), http/ (Hono routes, `AppType`, SSE), infra/ (tunnel, log file, watchdog, CDC)
 packages/client       @arise/client: `hc<AppType>()` client, SSE subscriber; the only package that knows `AppType` besides the server
 packages/dashboard    console UI
@@ -61,13 +61,13 @@ Layering (enforced by `scripts/rules.ts`): `sdk` imports nothing from arise; `co
 
 ### Ports
 
-`@arise/sdk` defines `RuntimePort` (agents), `ShellPort` (run commands), `ScriptPort` (`run({ path, args, cwd, env, input, timeoutSec }) -> { exitCode, stdout, stderr, timedOut, truncated }`), plus transcript and accounts ports. There is no workspace or notifier port: notifications go through Channels, and git sits behind the internal `RepoPort` (below). The adapters package implements `ScriptPort` with `Bun.spawn` (stdin piped, stdout capped at 1 MB, `SIGTERM` then `SIGKILL` on timeout, interpreter chosen by extension for non-executable files).
+`@arise/sdk` defines `RuntimePort` (agents), `ShellPort` (run commands), `ScriptPort` (`run({ path, args, cwd, env, input, timeoutSec }) -> { exitCode, stdout, stderr, timedOut, truncated }`), plus transcript and accounts ports. Notifications go through Channels, and git sits behind the internal `RepoPort` (below). The adapters package implements `ScriptPort` with `Bun.spawn` (stdin piped, stdout capped at 1 MB, `SIGTERM` then `SIGKILL` on timeout, interpreter chosen by extension for non-executable files).
 
 ### Script protocol
 
 One runner for every surface (`packages/core/src/script/protocol.ts`, full spec in `docs/scripts.md`). arise writes `{ "protocol": 1, "kind": "step|cron|webhook|notify", ...surface fields }` to stdin and sets `ARISE_PROTOCOL`, `ARISE_KIND`, `ARISE_HOME` plus the YAML `env:` (values may reference Keys as `${KEY}`). Stdout that is empty or exactly `[SILENT]` means nothing; a JSON object is a structured result; anything else is plain text. A non-zero exit or a timeout is a failure whose detail is the stderr tail. Relative script paths resolve against `<layer>/scripts/` of the YAML's layer, then `~/.arise/scripts/`.
 
-Surfaces: watch template `cron/<id>.yaml` (kind `watch` for its instances), step `kind: script` (outcomes `success|fail|revise|wait`, `changes` is read as `revise`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and notifiers (`notifiers/<id>.yaml`).
+Surfaces: watch template `cron/<id>.yaml` (kind `watch` for its instances), step `kind: script` (outcomes `success|fail|revise|wait`, `changes` is read as `revise`, facts, events, notify; `wait` registers a quest poll that re-runs the script), cron `action: { kind: script }` (state persisted in `cron_state.state`, events on the bus, text or `notify` delivered), webhook `transform:` (payload replacement, events, ignore) and channels (`channels/<id>.yaml`).
 
 ### Step state machine
 
@@ -108,7 +108,7 @@ steps:
 
 ### Cron
 
-`cron/<id>.yaml`: `schedule`, `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, `deliver` and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (bot, prompt, skills, model pin, workdir) or `script` (run, args, env, timeoutSec). Schedule forms: cron expression, `every 30m|2h|1d`, `in 30m` (one run counted from creation or last edit of the schedule), ISO timestamp (one run) and `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`, `hourly`. `enabled` toggles scheduled running only; "run now" always works. State lives in `cron_state` (next run, script state), history in `cron_runs` (`trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`). An overlapping trigger under `concurrency: skip` is `skipped`; missed runs are replayed once only with `catchUp`. `deliver` targets: `local` (`~/.arise/cron/output/<job>/<ts>.md`), `telegram` and notifier ids. Temporary quest jobs (`quest:<quest>:<step>`) poll waiting steps (a built-in probe, or a re-run of a waiting script step) and have no toggle.
+`cron/<id>.yaml`: `schedule`, `timezone`, `enabled`, `concurrency: skip|parallel`, `catchUp`, `deliver` and an action: `pipeline` (pipeline, repo, prompt, facts), `agent` (agent, prompt, skills, model pin, workdir) or `script` (run, args, env, timeoutSec). Schedule forms: cron expression, `every 30m|2h|1d`, `in 30m` (one run counted from creation or last edit of the schedule), ISO timestamp (one run) and `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`, `hourly`. `enabled` toggles scheduled running only; "run now" always works. State lives in `cron_state` (next run, script state), history in `cron_runs` (`trigger: scheduled|manual|webhook|quest`, `status: running|success|fail|skipped`). An overlapping trigger under `concurrency: skip` is `skipped`; missed runs are replayed once only with `catchUp`. `deliver` targets: `local` (`~/.arise/cron/output/<job>/<ts>.md`), `telegram` and channel ids. Temporary quest jobs (`quest:<quest>:<step>`) poll waiting steps (a built-in probe, or a re-run of a waiting script step) and have no toggle.
 
 ### Watch templates and instances
 
@@ -120,9 +120,9 @@ A watcher or cron script may also return `start: [{ pipeline, repo, prompt, fact
 
 `webhooks/<id>.yaml` uses `verify` (`hmac-sha256`, `token` or a provider), `events`, `deliveryHeader`, `match`, a `parser` script, `prompt`, `then: [{ uses, with }]`, `deliver`, `deliverOnly`, duration-based `coalesce` and `rateLimit`. Unsupported signature, transform and action keys are rejected. Admission checks precede `202 accepted`; background work updates `webhook_deliveries`. See `docs/config.md` for configuration and `docs/api.md` for delivery responses.
 
-### Notifiers
+### Channels
 
-`notifiers/<id>.yaml` (`run`, `args`, `env`, `timeoutSec`, `events` kind filter, `enabled`) are scripts fed `{ kind: "notify", event: { kind, text, title, actions, questId, quest } }` on every notification, fanned out next to the log and Telegram notifiers (`createScriptNotifier`). Project notifiers only see their project's quests. Results are kept in memory for the dashboard.
+`channels/<id>.yaml` (`send`, `args`, `env`, `timeout`, `events` kind filter, `enabled`) defines scripts fed `{ kind: "notify", event: { kind, text, title, actions, questId, quest } }` on every matching notification, fanned out next to the log and Telegram channels. Project channels only see their project's quests. Results are kept in memory for the dashboard.
 
 ### Quests without a repository
 
@@ -134,7 +134,7 @@ A quest has key/value labels (table `quest_labels`; `labels` in the start reques
 
 ### Events
 
-The timeline kinds include `quest.blocked`, `quest.restarted` and `quest.completed`. Game-themed wording ("Penalty zone", "Quest cleared") stays only in the dashboard, the CLI and Telegram. The notification kind for a finished quest is `quest.completed`; notifier `events:` filters accept `cleared` as a compatibility alias.
+The timeline kinds include `quest.blocked`, `quest.restarted` and `quest.completed`. Game-themed wording ("Penalty zone", "Quest cleared") stays only in the dashboard, the CLI and Telegram. The notification kind for a finished quest is `quest.completed`; channel `events:` filters use this name.
 
 ### Built-in integration registration
 
@@ -156,12 +156,12 @@ Packs distribute configuration and scripts with deterministic locks, trust revie
 
   Pull request body: the quest title, the first part of the plan (at most 1500 characters, cut on a paragraph boundary and ended with `...`) and `Quest <id>`; the full plan stays in the quest.
 - `intake`: the default pipeline. Step `intake.route` asks the `orchestrator` bot to either ask questions (`QUESTIONS:`, answered through the same grill flow as the code planner: `plan.state`/`plan.questions`, `answer`/`accept` signals, at most 3 rounds) or route (`ROUTE:` with pipeline, title and prompt, checked against the enabled pipelines, retried twice; the orchestrator never picks a repository, the routed pipeline does). The route step outputs `pipeline`, `title`, `prompt` and the original `facts`; the `dispatch` step of the `intake` pipeline is a `pipeline.call` that starts the child quest with those facts, links it to the intake quest in `quest_links` (kind `call:dispatch:<token>`) and keeps the intake quest waiting until the child finishes; stopping the intake quest stops the child. There is no `intake.dispatch` event or intake service any more. Script start requests without a pipeline set `intake.mode: autonomous` so the orchestrator decides alone. Pipeline `general` with bot `general` handles requests no specific pipeline fits. A start request without a repo still runs `code-quest` on the workspace repository (`~/.arise/workspace`); pipelines that do not use git run without one.
-- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `modules.code.verify`); bots `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer` (Solo Leveling display names and aliases `bellion jima igris tusk beru`); pipeline `code-quest`.
+- `code`: steps `code.plan` (grill, direct and auto modes, researcher rounds, question and approval protocol through `signal`) and `code.verify` (commands from `modules.code.verify`); agents `planner`, `researcher`, `implementer`, `reviewer`, `ci-fixer`; pipeline `code-quest`.
 - `telegram`: a Channel (notifications, buttons) plus an HTTP client of the daemon (quest commands, live progress, model settings); it declares `requires: []` and gets no in-process parts. Plugins declare the client parts they need (`control`, `reader`, `events`, `feed`) and `ModuleHost` hands over only those.
 
 ## Dashboard
 
-Tabs: Quests, Pipelines, Cron, Webhooks, Notifiers (Work); Bots, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs (watch templates marked, without Run now) with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Notifiers lists the last delivery result of each notifier script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Cron tab also lists watch instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled template (parameters, TTL, interval, optional quest or OpenCode session); templates are edited in the cron editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` notifiers.
+Tabs: Quests, Pipelines, Cron, Webhooks, Channels (Work); Agents, Skills, MCP, Tools, Integrations (Build); Sessions, Analytics, Logs (Observe); Config, Keys, Settings (System). Cron lists jobs (watch templates marked, without Run now) with enabled toggle, schedule, action, delivery targets, next run, last status, Run now and history, above the registry editor (fields for every schedule form, `deliver` and the script, agent and pipeline actions). Webhooks lists routes with URL, secret state, signature, filters, transform, delivery and recent deliveries, a send-test form and an editor for all route fields. Channels lists the last delivery result of each channel script above the registry editor, with Validate and Send test notification. Integrations shows the built-ins with status, contributions, problems, enable toggle and config. The Cron tab also lists watch instances (status, origin, parameters, interval, time left, binding, last run, Run now, Runs history, Stop or Restart), a form to start an on-demand watch from any enabled template (parameters, TTL, interval, optional quest or OpenCode session); templates are edited in the cron editor. Shortcuts: `g i` integrations, `g j` cron, `g w` webhooks, `g n` channels. Agent and channel shortcut overrides use `go.agents` and `go.channels`; overrides stored under removed IDs reset rather than migrate.
 
 ## Recovery
 

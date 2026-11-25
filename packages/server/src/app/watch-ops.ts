@@ -25,7 +25,7 @@ function questOf(engine: QuestService, ref: string): string {
 
 function checkDeliver(engine: QuestService, targets: string[]): void {
   for (const t of targets) {
-    const known = BUILTIN_TARGETS.includes(t) || [...engine.config.baseRegistries.notifiers.keys()].includes(t);
+    const known = BUILTIN_TARGETS.includes(t) || engine.config.baseRegistries.channels.has(t);
     if (!known) throw new HttpError(400, `unknown deliver target ${t}`);
   }
 }

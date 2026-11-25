@@ -84,7 +84,7 @@ test("agents cannot ask a runtime for capabilities it does not have", () => {
   expect(() => loadRegistries(standardLayers(unknown, null, "/nonexistent"))).toThrow('unknown runtime "ghost"');
 });
 
-test("whole registries validate and disabled notifier targets only warn", () => {
+test("whole registries validate and disabled channel targets only warn", () => {
   const home = tree({
     "config.yaml": "configVersion: 1\n",
     "agents/a.yaml": "model: p/m\n",
@@ -93,7 +93,17 @@ test("whole registries validate and disabled notifier targets only warn", () => 
   });
   const r = loadRegistries(standardLayers(home, null, "/nonexistent"));
   expect(validateRegistries(r)).toEqual([]);
-  expect(warnRegistries(r)).toEqual(['cron j: notifier "off" is disabled, deliveries to it are skipped']);
+  expect(warnRegistries(r)).toEqual(['cron j: channel "off" is disabled, deliveries to it are skipped']);
+});
+
+test("the loader rejects unsupported directories without loading their entries", () => {
+  for (const [removed, current] of [
+    ["bots", "agents"],
+    ["notifiers", "channels"],
+  ]) {
+    const home = tree({ [`${removed}/a.yaml`]: "model: p/m\n" });
+    expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow(`unsupported directory, use ${current}/`);
+  }
 });
 
 test("the production loader rejects static option errors beside templates with file positions", () => {

@@ -218,7 +218,7 @@ Events: `ready` (`{}`), `change` (`[{ "seq", "entity": "quests|costs|quest_event
 
 ## Registries
 
-Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `notifiers`. The built-in integrations ship their own registry folders (bots, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; `GET /api/registry/entries/cron` and `GET /api/registry/entries/webhooks` return the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses (this replaces `?entries=1`). `POST /api/webhooks/:id/validate` validates a webhook entry without delivering anything. Every kind supports the same routes.
+Kinds: `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `runtimes`, `triggers`, `watchers`. The built-in integrations ship their own registry folders (agents, pipelines, webhooks) and load as `builtin`; `GET /api/cron` and `GET /api/webhooks` are the richer list views described below; `GET /api/registry/entries/cron` and `GET /api/registry/entries/webhooks` return the generic registry list (`{ items: EntryView[], problems, warnings }`) that the dashboard editor uses (this replaces `?entries=1`). `POST /api/webhooks/:id/validate` validates a webhook entry without delivering anything. Every kind supports the same routes.
 
 ### Entry shape (`EntryView`)
 
@@ -238,26 +238,26 @@ Kinds: `bots`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `noti
 
 ### `GET /api/<kind>?repo=`
 
-`{ "items": [EntryView], "problems": [string], "warnings": [string] }` — `items` sorted by id; `problems` is every problem in the resolved registries, including files that failed to parse (those are not in `items`). `warnings` are non-blocking: today a cron job or webhook that delivers to a disabled notifier (that target is skipped at delivery time). Each entry also carries its own `warnings`, and cron and webhook views include them.
+`{ "items": [EntryView], "problems": [string], "warnings": [string] }` — `items` sorted by id; `problems` is every problem in the resolved registries, including files that failed to parse (those are not in `items`). `warnings` are non-blocking: today a cron job or webhook that delivers to a disabled channel (that target is skipped at delivery time). Each entry also carries its own `warnings`, and cron and webhook views include them.
 
 ### `GET /api/<kind>/:id?repo=`
 
-`EntryView` plus `"files": { "<absPath>": "<file text>" }` — the winning yaml (and `.md` system prompt for bots, `SKILL.md` for skills) for editors. `404` if unknown.
+`EntryView` plus `"files": { "<absPath>": "<file text>" }` — the winning yaml (and `.md` system prompt for agents, `SKILL.md` for skills) for editors. `404` if unknown.
 
 ### `PUT /api/<kind>/:id?scope=&repo=`
 
 Create or replace the entry file in the selected scope. Body, one of:
 
 - `{ "value": { ...definition } }` — JSON object of the definition (`id` is taken from the URL).
-- `{ "raw": "yaml text" }` — YAML mapping for bots, tools, mcps, pipelines, cron, webhooks; `SKILL.md` text with optional `---` frontmatter for skills. Bots may add `"system": "prompt text"`.
+- `{ "raw": "yaml text" }` — YAML mapping for agents, tools, mcps, pipelines, cron, webhooks, channels; `SKILL.md` text with optional `---` frontmatter for skills. Agents may add `"system": "prompt text"`.
 
 Files written:
 
-| kind   | files                                                                                                                                             |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| bots   | `bots/<id>.yaml` (without `system`) and `bots/<id>.md` when `system` is given; an existing `.md` in that scope is removed when `system` is absent |
-| skills | `skills/<id>/SKILL.md` (frontmatter = every field except `body`)                                                                                  |
-| others | `<kind>/<id>.yaml`                                                                                                                                |
+| kind   | files                                                                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| agents | `agents/<id>.yaml` (without `system`) and `agents/<id>.md` when `system` is given; an existing `.md` in that scope is removed when `system` is absent |
+| skills | `skills/<id>/SKILL.md` (frontmatter = every field except `body`)                                                                                      |
+| others | `<kind>/<id>.yaml`                                                                                                                                    |
 
 Validation: Zod schema first (`422` with `problems` like `"access Invalid enum value..."`), then the whole registry is re-resolved for the scope (all registered repos for `user`); if the save introduces any new problem the previous files are restored and `422` is returned with the new problems. On success every repo runtime hot-reloads.
 
@@ -279,17 +279,17 @@ Deletes the entry's files in the selected scope. `409` if the entry is builtin a
 
 Body depends on kind; every response includes `problems` (entry problems).
 
-| kind            | body                                                                                                      | response                                                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| bots            | `{ "prompt"?: string, "skills"?: string[], "tools"?: string[], "mcps"?: string[] }` (extra step bindings) | `{ "ok": true, "bot", "model", "access", "skills": string[], "tools": string[], "mcps": string[], "system": string, "rendered": string }` or `{ "ok": false, ..., "error" }` |
-| skills          | none                                                                                                      | `{ "ok": boolean (body non-empty), "id", "name", "description", "bodyChars": number }`                                                                                       |
-| tools           | `{ "args"?: { [name]: string }, "timeoutMs"?: number (max 60000, default 15000) }`                        | `{ "ok", "exitCode": number                                                                                                                                                  | null, "timedOut", "durationMs", "stdout", "stderr", "argv": string[] }`; runs in a fresh temp dir with only `PATH`, `HOME` and the tool's env refs |
-| mcps            | `{ "timeoutMs"?: number (default 10000) }`                                                                | `{ "ok": true, "tools": [{ "name", "description" }] }` or `{ "ok": false, "tools": [], "error" }`                                                                            |
-| pipelines       | none                                                                                                      | `{ "ok", "problems", "nodes": [{ "id", "kind", "stage", "bot": string                                                                                                        | null, "waits": string[] }], "edges": [{ "from", "to", "kind": "needs                                                                               | fail | revise" }] }` |
-| cron            | none                                                                                                      | `{ "ok", "problems", "nextRuns": number[] }`                                                                                                                                 |
-| webhooks        | none                                                                                                      | `{ "ok", "problems" }` (also reports a `transform` script that cannot be found)                                                                                              |
-| notifiers       | `{ "send"?: boolean }`                                                                                    | `{ "ok", "problems" }`; with `send` a test notification is delivered through the script                                                                                      |
-| cron (template) | `{ "run"?: boolean, "params"?: { [name]: string } }`                                                      | `{ "ok", "problems" }`; with `run` the script runs once with those parameters and empty state (no instance, no delivery) and `result` shows how its output is read           |
+| kind            | body                                                                                                      | response                                                                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| agents          | `{ "prompt"?: string, "skills"?: string[], "tools"?: string[], "mcps"?: string[] }` (extra step bindings) | `{ "ok": true, "agent", "model", "permissions", "skills": string[], "tools": string[], "mcps": string[], "system": string, "rendered": string }` or `{ "ok": false, ..., "error" }` |
+| skills          | none                                                                                                      | `{ "ok": boolean (body non-empty), "id", "name", "description", "bodyChars": number }`                                                                                              |
+| tools           | `{ "args"?: { [name]: string }, "timeoutMs"?: number (max 60000, default 15000) }`                        | `{ "ok", "exitCode": number                                                                                                                                                         | null, "timedOut", "durationMs", "stdout", "stderr", "argv": string[] }`; runs in a fresh temp dir with only `PATH`, `HOME` and the tool's env refs |
+| mcps            | `{ "timeoutMs"?: number (default 10000) }`                                                                | `{ "ok": true, "tools": [{ "name", "description" }] }` or `{ "ok": false, "tools": [], "error" }`                                                                                   |
+| pipelines       | none                                                                                                      | `{ "ok", "problems", "nodes": [{ "id", "kind", "stage", "bot": string                                                                                                               | null, "waits": string[] }], "edges": [{ "from", "to", "kind": "needs                                                                               | fail | revise" }] }` |
+| cron            | none                                                                                                      | `{ "ok", "problems", "nextRuns": number[] }`                                                                                                                                        |
+| webhooks        | none                                                                                                      | `{ "ok", "problems" }` (also reports a `transform` script that cannot be found)                                                                                                     |
+| channels        | `{ "send"?: boolean }`                                                                                    | `{ "ok", "problems" }`; with `send` a test notification is delivered through the script                                                                                             |
+| cron (template) | `{ "run"?: boolean, "params"?: { [name]: string } }`                                                      | `{ "ok", "problems" }`; with `run` the script runs once with those parameters and empty state (no instance, no delivery) and `result` shows how its output is read                  |
 
 ### `POST /api/pipelines/:id/run`
 
@@ -298,7 +298,7 @@ Body `{ "repo"?: string, "prompt": string, "facts"?: object, "labels"?: object }
 ### Value shapes
 
 ```yaml
-bots:
+agents:
   {
     id,
     name?,
@@ -327,7 +327,7 @@ cron:
     enabled,
     concurrency: skip|parallel,
     catchUp,
-    deliver: [local | telegram | <notifier id>],
+    deliver: [local | telegram | <channel id>],
     then: { uses: "<action id>", with: {} },
   }
 webhooks:
@@ -343,13 +343,13 @@ webhooks:
     match: {},
     prompt?: "template with {{ dot.path }}",
     then: [{ uses: "<action id>", with: {}, when?, match?: {} }],
-    deliver: [local | telegram | <notifier id>],
+    deliver: [local | telegram | <channel id>],
     deliverOnly,
     coalesce?: { key, window: "20s", maxWait?: "2m" },
     rateLimit?: "60/min",
     enabled,
   }
-notifiers: { id, description, send, args, env, timeout, events: [needs_human|quest.completed|failed|info|question|review], enabled }
+channels: { id, description, send, receive?, args, env, timeout, defaults, events: [needs_human|quest.completed|failed|info|question|review], enabled }
 Step:
   {
     id,
@@ -368,7 +368,7 @@ LoopRule: { goto, prompt, checkpoint?, when?, maxLoops?, exhausted? }
 
 - `env`/`headers` values name variables in the daemon environment (`~/.arise/.env`), never secret values.
 - Core actions include `agent`, `approval`, `wait`, `channel.send` and `script`. Built-in integrations add namespaced actions (`github.open-pr`, `code.plan`, ...). Unsupported keys are rejected rather than migrated.
-- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, and for quests with a repo `{{quest.branch}}`. Read diffs from the `repo.diff` action output. Notifier payloads expose `event.quest.ref`, not a duplicate `branch` field. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
+- Templates (`{{name}}`, `{{a|b}}` fallbacks) resolve quest facts, `quest.id|title|prompt|pipeline|ref`, `title`, `prompt`, step outputs `steps.<id>.outputs.<field>`, and for quests with a repo `{{quest.branch}}`. Read diffs from the `repo.diff` action output. Channel payloads expose `event.quest.ref`, not a duplicate `branch` field. Cron job prompts add `{{date}} {{time}} {{job}} {{repo}} {{title}}`.
 
 ## Integrations
 
@@ -382,14 +382,14 @@ The built-in features (GitHub, code, Telegram). Nothing here is user-extensible;
 ## Scripts
 
 - `POST /api/scripts/test` body `{ "run": string, "kind": "step|cron|webhook|notify", "input"?: object, "args"?: string[], "env"?: object, "timeoutSec"?: number, "repo"?: string }` runs a script exactly as arise would (relative paths search `<repo>/.arise/scripts` then `~/.arise/scripts`; `env` values may use `${KEY}`) and returns `{ "ok", "result": { "kind": "silent" } | { "kind": "text", "text" } | { "kind": "json", "value" } | { "kind": "failed", "detail" } }`. `input` holds the surface fields sent on stdin besides `protocol` and `kind`. Backs `arise script test`.
-- `GET /api/notifier-results` → `{ "<notifier id>": { "at", "ok", "detail" } }`, the last delivery of every notifier script.
-- Notifiers are a registry kind: CRUD and `POST /api/notifiers/:id/test` (body `{ "send"?: true }`: validate, and with `send` deliver a test notification) work like the other kinds.
+- `GET /api/channel-results` → `{ "<channel id>": { "at", "ok", "detail" } }`, the last delivery of every channel script.
+- Channels are a registry kind: CRUD and `POST /api/channels/:id/test` (body `{ "send"?: true }`: validate, and with `send` deliver a test notification) work like the other kinds.
 
 ## Cron
 
 - `GET /api/cron` → `{ "items": [{ "key", "id", "repoId", "repoName", "source", "path", "schedule", "timezone", "enabled", "concurrency", "catchUp", "deliver", "action", "temp": { "questId", "stepId" }|null, "running", "nextRunAt": number|null, "upcoming": number[], "lastRun": CronRun|null, "problems" }] }`. Temporary jobs created by a waiting step's watch appear with `temp` set and cannot be toggled.
 - `POST /api/cron/:id/run` runs the job now, even when disabled, and waits up to 3 s → `{ "ok", "runId", "run": CronRun|null }`. `:id` is a key or an id; project jobs use `<repoId>:<id>`.
-- `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, Schedules accept a cron expression, `every 30m|2h|1d`, `in 30m` (one run, counted from when the job was created or its schedule edited), an ISO timestamp (one run), `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00` and `hourly`. Actions: `pipeline`, `agent` (`bot`, `prompt`, `model`, `skills`, `workdir`, `repo`) and `script` (`run`, `args`, `env`, `timeoutSec`, `repo`). `deliver` lists `local`, `telegram` and notifier ids (default `[local]`).
+- `GET /api/cron/:id/runs?limit=` → `{ "key", "runs": [CronRun] }`, Schedules accept a cron expression, `every 30m|2h|1d`, `in 30m` (one run, counted from when the job was created or its schedule edited), an ISO timestamp (one run), `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00` and `hourly`. Actions: `pipeline`, `agent` (`agent`, `prompt`, `model`, `skills`, `workdir`, `repo`) and `script` (`run`, `args`, `env`, `timeoutSec`, `repo`). `deliver` lists `local`, `telegram` and channel ids (default `[local]`).
 - `CronRun = { "id", "jobKey", "jobId", "trigger": "scheduled|manual|webhook|quest", "status": "running|success|fail|skipped", "startedAt", "finishedAt", "detail", "events" }`.
 - Create, edit, enable/disable and delete through the registry routes under `/api/cron/:id` (`PUT`, `PATCH { enabled }`, `DELETE`).
 

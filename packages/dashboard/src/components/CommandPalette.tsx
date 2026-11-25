@@ -12,13 +12,13 @@ import { KeyCombo } from "./Kbd";
 
 const KINDS: { kind: RegistryKind; tab: Tab; noun: string }[] = [
   { kind: "pipelines", tab: "pipelines", noun: "Pipeline" },
-  { kind: "bots", tab: "bots", noun: "Bot" },
+  { kind: "agents", tab: "agents", noun: "Agent" },
   { kind: "skills", tab: "skills", noun: "Skill" },
   { kind: "mcps", tab: "mcps", noun: "MCP" },
   { kind: "tools", tab: "tools", noun: "Tool" },
   { kind: "cron", tab: "cron", noun: "Cron job" },
   { kind: "webhooks", tab: "webhooks", noun: "Webhook" },
-  { kind: "notifiers", tab: "notifiers", noun: "Notifier" },
+  { kind: "channels", tab: "channels", noun: "Channel" },
 ];
 
 function useItems(): PaletteItem[] {
@@ -99,7 +99,7 @@ export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPic
           aria-autocomplete="list"
           aria-activedescendant={shown.length > 0 ? `palette-${String(index)}` : undefined}
           aria-label="Go to a page, run an action, or find an item"
-          placeholder="Type to search pages, actions, quests, bots…"
+          placeholder="Type to search pages, actions, quests, agents…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

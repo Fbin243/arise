@@ -32,7 +32,7 @@ describe("denylist", () => {
     expect(scanPath("shadows/me/notes.md", [])).toHaveLength(1);
     expect(scanPath("local/x.ts", [])).toHaveLength(1);
     expect(scanPath("conf/dev.local.yaml", [])).toHaveLength(1);
-    expect(scanPath(".arise/bots/x.yaml", [])).toHaveLength(1);
+    expect(scanPath(".arise/agents/x.yaml", [])).toHaveLength(1);
     expect(scanPath(".arise/config.yaml", [])).toEqual([]);
     expect(scanPath("packages/core/src/locale.ts", [])).toEqual([]);
     expect(scanPath("docs/acme.md", ["acme"])).toEqual([{ file: "docs/acme.md", line: 0, reason: "path matches denylist pattern #1" }]);
