@@ -11,7 +11,7 @@ import {
   testCron,
   testContext,
   testMcp,
-  testNotifier,
+  testChannel,
   testPipeline,
   testPlain,
   testRuntime,
@@ -142,9 +142,6 @@ export function registryRoutes(d: RegistryRouteDeps) {
     .route("/", kindListRoute(d, "agents", "agents"))
     .route("/", kindRoutes(d, "agents", "agents"))
     .route("/", kindTestRoute(d, "agents", "agents", testAgent))
-    .route("/", kindListRoute(d, "agents", "bots"))
-    .route("/", kindRoutes(d, "agents", "bots"))
-    .route("/", kindTestRoute(d, "agents", "bots", testAgent))
     .route("/", kindListRoute(d, "skills", "skills"))
     .route("/", kindRoutes(d, "skills", "skills"))
     .route("/", kindTestRoute(d, "skills", "skills", testSkill))
@@ -167,12 +164,9 @@ export function registryRoutes(d: RegistryRouteDeps) {
         ),
       ),
     )
-    .route("/", kindListRoute(d, "notifiers", "notifiers"))
-    .route("/", kindRoutes(d, "notifiers", "notifiers"))
-    .route("/", kindTestRoute(d, "notifiers", "notifiers", testNotifier))
     .route("/", kindListRoute(d, "channels", "channels"))
     .route("/", kindRoutes(d, "channels", "channels"))
-    .route("/", kindTestRoute(d, "channels", "channels", testNotifier))
+    .route("/", kindTestRoute(d, "channels", "channels", testChannel))
     .route("/", kindListRoute(d, "runtimes", "runtimes"))
     .route("/", kindRoutes(d, "runtimes", "runtimes"))
     .route("/", kindTestRoute(d, "runtimes", "runtimes", testRuntime))

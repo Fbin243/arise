@@ -29,7 +29,7 @@ describe("GuardSet", () => {
 });
 
 async function rig(stepYaml: string) {
-  const t = setup({ pipelineYaml: `steps:\n  - ${stepYaml.replaceAll("\n", "\n    ")}\n`, bots: {} });
+  const t = setup({ pipelineYaml: `steps:\n  - ${stepYaml.replaceAll("\n", "\n    ")}\n`, agents: {} });
   await t.dispatcher.idle();
   const deps = t.pipeline.engineDeps;
   const ops = { runOf: (id: string) => deps.runs.of(t.questId, id) };

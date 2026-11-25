@@ -9,7 +9,7 @@ import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 import { WatchService } from "../watch/service.js";
 import { bindWaitWatch, waitKey } from "./wait-watch.js";
@@ -81,7 +81,7 @@ function setup(yaml = PIPELINE) {
   };
   const set = buildSet([candidateOf(ext)], {}, () => undefined);
   const kinds = new KindRegistry(set);
-  const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
+  const home = tree({ ...AGENTS, "pipelines/p.yaml": yaml });
   const registries = loadRegistries(standardLayers(home, null), {}, kinds.sets());
   const store = new Store();
   const life = new Lifecycle(store);

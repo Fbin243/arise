@@ -1,7 +1,7 @@
 export type Tab =
   | "quests"
   | "pipelines"
-  | "bots"
+  | "agents"
   | "skills"
   | "mcps"
   | "tools"
@@ -10,7 +10,7 @@ export type Tab =
   | "logs"
   | "cron"
   | "webhooks"
-  | "notifiers"
+  | "channels"
   | "config"
   | "keys"
   | "integrations"
@@ -25,7 +25,7 @@ export interface Route {
 export const TABS: Tab[] = [
   "quests",
   "pipelines",
-  "bots",
+  "agents",
   "skills",
   "mcps",
   "tools",
@@ -34,7 +34,7 @@ export const TABS: Tab[] = [
   "logs",
   "cron",
   "webhooks",
-  "notifiers",
+  "channels",
   "config",
   "keys",
   "integrations",

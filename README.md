@@ -4,7 +4,7 @@ Generic, project-agnostic pipeline platform over the OpenCode coding agent. A qu
 
 You extend arise with YAML and scripts, never with code: any executable (bash, python, a Go binary) that reads one JSON object on stdin and prints a result works as a pipeline step, a cron job, a webhook transform, a watcher or a channel. See `docs/scripts.md`.
 
-Your own agents, skills, tools, MCPs, pipelines, cron jobs (including watch templates), webhooks, channels, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo.
+Your own agents, skills, tools, MCPs, pipelines, cron jobs (including watch templates), webhooks, channels, scripts and secrets live in `~/.arise/` or a project's `.arise/` and never enter this repo. Agent definitions use `agents/`; notification scripts use `channels/`, matching the dashboard and HTTP registry names.
 
 - `packages/sdk` `@arise/sdk`: internal contract between core and the built-ins (ports, host types, the script protocol constants)
 - `packages/core` DAG engine, quests, store, event bus, registries, cron scheduler, script protocol, webhook helpers

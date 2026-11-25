@@ -36,7 +36,7 @@ function render(): Map<string, string> {
   const actions = [...CORE_ACTIONS, ...modules.flatMap((m) => m.def.actions ?? [])];
   const schemas = configJsonSchemas({ actions });
   const out = new Map<string, string>();
-  for (const concept of CONCEPTS.filter((c) => c !== "notifiers")) {
+  for (const concept of CONCEPTS) {
     const schema = schemas[concept];
     if (schema === undefined) throw new Error(`no schema for ${concept}`);
     const violations = schemaViolations(concept, schema);

@@ -69,9 +69,9 @@ function items(data: Record<string, unknown>): { id: string; source: string; ena
 }
 
 describe("registry api", () => {
-  it("lists builtin bots and saves a user bot with a system prompt", async () => {
+  it("lists builtin agents and saves a user agent with a system prompt", async () => {
     const ctx = await setup();
-    const list = await ctx.call("GET", "/bots");
+    const list = await ctx.call("GET", "/agents");
     expect(items(list.data).map((b) => `${b.id}:${b.source}`)).toContain("planner:builtin");
     const put = await ctx.call("PUT", "/agents/helper?scope=user", {
       value: { model: "openai/gpt-x", role: "helper", system: "Be helpful.", permissions: { workspace: "read" } },
@@ -84,7 +84,7 @@ describe("registry api", () => {
     expect(test.data).toMatchObject({ ok: true, rendered: "Be helpful.\n\nhi" });
   });
 
-  it("accepts a cron job that delivers to a disabled notifier and lists a warning", async () => {
+  it("accepts a cron job that delivers to a disabled channel and lists a warning", async () => {
     const ctx = await setup();
     expect((await ctx.call("PUT", "/channels/off?scope=user", { value: { send: "a.sh", enabled: false } })).status).toBe(200);
     const put = await ctx.call("PUT", "/cron/j?scope=user", {
@@ -92,7 +92,7 @@ describe("registry api", () => {
     });
     expect(put.status).toBe(200);
     const list = await ctx.call("GET", "/cron");
-    const warning = 'cron j: notifier "off" is disabled, deliveries to it are skipped';
+    const warning = 'cron j: channel "off" is disabled, deliveries to it are skipped';
     expect(items(list.data).find((c) => c.id === "j")).toMatchObject({ problems: [], warnings: [warning] });
   });
 
@@ -104,7 +104,7 @@ describe("registry api", () => {
     expect(existsSync(join(ctx.home, "agents", "reviewer.yaml"))).toBe(false);
     const ok = await ctx.call("PATCH", "/agents/researcher?scope=user", { enabled: false });
     expect(ok.status).toBe(200);
-    expect(items((await ctx.call("GET", "/bots")).data).find((b) => b.id === "researcher")?.enabled).toBe(false);
+    expect(items((await ctx.call("GET", "/agents")).data).find((b) => b.id === "researcher")?.enabled).toBe(false);
     expect((await ctx.call("DELETE", "/agents/planner?scope=user")).status).toBe(409);
     expect((await ctx.call("DELETE", "/agents/researcher?scope=user")).status).toBe(200);
     const bad = await ctx.call("PUT", "/agents/x?scope=user", { value: { permissions: { workspace: "root" } } });
@@ -503,7 +503,7 @@ describe("config validate, schemas and init", () => {
     expect(readFileSync(join(ctx.home, "config.yaml"), "utf8")).toContain("yaml-language-server");
     expect(existsSync(join(ctx.home, "schemas", "pipelines.schema.json"))).toBe(true);
     expect(existsSync(join(ctx.home, "agents"))).toBe(true);
-    expect(existsSync(join(ctx.home, "notifiers"))).toBe(false);
+    expect(existsSync(join(ctx.home, "channels"))).toBe(true);
     expect((init.data.schemas as number) > 5).toBe(true);
   });
 });

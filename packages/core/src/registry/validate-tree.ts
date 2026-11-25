@@ -5,6 +5,7 @@ import { parseFrontmatter } from "./load.js";
 import { type Concept, CONCEPT_SCHEMAS, CONCEPTS } from "./schemas/kinds.js";
 import { type ConfigProblem, parseSource, problemAt, type YamlSource } from "./yaml-source.js";
 import { ConfigSchema } from "./schemas/config.js";
+import { directoryProblem, unsupportedDirectories } from "./directories.js";
 
 export interface ValidateReport {
   ok: boolean;
@@ -12,14 +13,11 @@ export interface ValidateReport {
   problems: ConfigProblem[];
 }
 
-const LEGACY_DIRS: Record<string, Concept> = { bots: "agents", notifiers: "channels" };
 const SKIP = new Set(["scripts", "schemas", "node_modules", "workspaces"]);
 
 export function conceptOfPath(path: string): Concept | undefined {
   if (basename(path) === "config.yaml") return "config";
   const parent = basename(dirname(path));
-  const legacy = LEGACY_DIRS[parent];
-  if (legacy !== undefined) return legacy;
   if (basename(path) === "SKILL.md") return "skills";
   return (CONCEPTS as readonly string[]).includes(parent) ? (parent as Concept) : undefined;
 }
@@ -88,10 +86,10 @@ export function validateTree(root: string): ValidateReport {
   const report: ValidateReport = { ok: true, files: 0, problems: [] };
   const config = join(root, "config.yaml");
   if (existsSync(config)) validateOne("config", config, report);
-  for (const dirName of [...CONCEPTS.filter((c) => c !== "config"), ...Object.keys(LEGACY_DIRS)]) {
+  report.problems.push(...unsupportedDirectories(root));
+  for (const dirName of CONCEPTS.filter((c) => c !== "config")) {
     if (SKIP.has(dirName)) continue;
-    const concept = LEGACY_DIRS[dirName] ?? (dirName as Concept);
-    for (const file of filesOf(root, dirName)) validateOne(concept, file, report);
+    for (const file of filesOf(root, dirName)) validateOne(dirName, file, report);
   }
   report.ok = report.problems.length === 0;
   return report;
@@ -101,13 +99,18 @@ export function validateFile(path: string): ValidateReport {
   const report: ValidateReport = { ok: true, files: 0, problems: [] };
   const concept = conceptOfPath(path);
   if (concept === undefined) {
-    report.problems.push({
-      file: path,
-      line: 1,
-      col: 1,
-      path: "",
-      message: "cannot tell which kind of file this is; put it in agents/, pipelines/, … or name it config.yaml",
-    });
+    const unsupported = directoryProblem(dirname(path));
+    report.problems.push(
+      unsupported === undefined
+        ? {
+            file: path,
+            line: 1,
+            col: 1,
+            path: "",
+            message: "cannot tell which kind of file this is; put it in agents/, pipelines/, … or name it config.yaml",
+          }
+        : { ...unsupported, file: path },
+    );
   } else {
     validateOne(concept, path, report);
   }

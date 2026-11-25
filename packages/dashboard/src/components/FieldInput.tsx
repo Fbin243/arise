@@ -20,7 +20,7 @@ function useRefOptions(spec: FieldSpec): string[] {
   const kind = spec.refKind;
   const { data } = useQuery({
     queryKey: ["registry", "list", kind, scope.repo],
-    queryFn: () => api.registryList(kind ?? "bots", scope.repo),
+    queryFn: () => api.registryList(kind ?? "agents", scope.repo),
     enabled: kind !== undefined,
   });
   return (data?.items ?? []).map((e) => e.id);

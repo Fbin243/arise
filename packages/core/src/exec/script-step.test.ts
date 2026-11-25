@@ -10,7 +10,7 @@ import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
 import { Store } from "../store/index.js";
-import { BOTS, tree } from "../test-support.js";
+import { AGENTS, tree } from "../test-support.js";
 import { ActionRegistry as KindRegistry } from "../actions/registry.js";
 
 const PIPELINE = [
@@ -54,7 +54,7 @@ function setup(replies: Reply[], yaml = PIPELINE, useRepo?: (path: string) => Pr
       return queue.shift() ?? {};
     },
   });
-  const home = tree({ ...BOTS, "pipelines/p.yaml": yaml });
+  const home = tree({ ...AGENTS, "pipelines/p.yaml": yaml });
   const registries = loadRegistries(standardLayers(home, null), {}, new KindRegistry().sets());
   const store = new Store();
   const life = new Lifecycle(store);
@@ -215,7 +215,7 @@ describe("script step", () => {
   it("validates that script fields belong to script steps and need run", () => {
     const kinds = new KindRegistry().sets();
     const bad = tree({
-      ...BOTS,
+      ...AGENTS,
       "pipelines/a.yaml":
         "steps:\n  - id: a\n    uses: channel.send\n    with:\n      run: x.sh\n  - id: b\n    uses: script\n    with: {}\n",
     });

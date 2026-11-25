@@ -172,7 +172,7 @@ export {
 } from "./registry/schemas/kinds.js";
 export { CronSchema, lowerCron, type CronJob, type CronThen, type JobInstance } from "./registry/schemas/cron.js";
 export { WebhookSchema, WebhookVerifySchema, lowerWebhook, type Webhook, type WebhookThen } from "./registry/schemas/webhook.js";
-export { ChannelSchema, type Channel, type Notifier } from "./registry/schemas/channel.js";
+export { ChannelSchema, type Channel } from "./registry/schemas/channel.js";
 export type { ScriptFields } from "./registry/schemas/script.js";
 export {
   type Source,

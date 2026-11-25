@@ -4,9 +4,9 @@ import { CONCEPTS } from "./schemas/kinds.js";
 import { conceptSchema, configJsonSchemas, schemaViolations } from "./json-schemas.js";
 import { getPath } from "../exec/template.js";
 
-test("emits a JSON Schema for every concept except the notifiers alias", () => {
+test("emits a JSON Schema for every concept", () => {
   const docs = configJsonSchemas({ actions: CORE_ACTIONS });
-  expect(Object.keys(docs).sort()).toEqual(CONCEPTS.filter((c) => c !== "notifiers").sort());
+  expect(Object.keys(docs).sort()).toEqual([...CONCEPTS].sort());
   expect(docs["pipelines"]?.["$id"]).toContain("pipelines.schema.json");
 });
 

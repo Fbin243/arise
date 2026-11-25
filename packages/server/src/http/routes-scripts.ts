@@ -42,5 +42,5 @@ export function scriptRoutes(engine: QuestService) {
       );
       return c.json({ ok: out.kind !== "failed", result: out });
     })
-    .get("/notifier-results", (c) => c.json(Object.fromEntries(engine.automation.notifierResults)));
+    .get("/channel-results", (c) => c.json(Object.fromEntries(engine.automation.notifierResults)));
 }

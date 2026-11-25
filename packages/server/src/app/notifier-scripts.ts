@@ -1,16 +1,16 @@
-import { type Broadcast, type Entry, type Notifier, type Registry, runScript, scriptDirs } from "@arise/core";
+import { type Broadcast, type Entry, type Channel, type Registry, runScript, scriptDirs } from "@arise/core";
 import { aliasesOf } from "../packs/registry.js";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import type { QuestService } from "./quest-service.js";
 
 export interface NotifierEntry {
-  entry: Entry<Notifier>;
+  entry: Entry<Channel>;
   repoId: string | null;
   repoName: string | null;
   aliases: string[];
 }
 
-function aliasNames(registry: Registry<Notifier>, id: string): string[] {
+function aliasNames(registry: Registry<Channel>, id: string): string[] {
   return [...aliasesOf(registry)].filter(([, full]) => full === id).map(([short]) => short);
 }
 

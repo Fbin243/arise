@@ -133,7 +133,7 @@ export async function runDoctor(scope: DoctorScope, ctx: DoctorContext, now = Da
   const problems = scope.config.baseProblems.length;
   checks.push(
     problems > 0
-      ? check("registry", "Registries", "warn", `${String(problems)} problems; see the pipelines and bots pages`)
+      ? check("registry", "Registries", "warn", `${String(problems)} problems; see the pipelines and agents pages`)
       : check("registry", "Registries", "ok", "valid"),
   );
   checks.push(

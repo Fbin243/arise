@@ -46,7 +46,7 @@ describe("step timeout", () => {
   it("aborts a hung agent on the runtime that owns its session, not on the default one", async () => {
     const t = setup({
       pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: remote\n    timeout: 30ms\n",
-      bots: { "agents/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\npermissions:\n  workspace: write\n" },
+      agents: { "agents/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\npermissions:\n  workspace: write\n" },
       files: { "runtimes/remote.yaml": "id: remote\ncommand: remote-agent\n" },
     });
     const aborted: string[] = [];
@@ -327,7 +327,7 @@ describe("transient errors", () => {
   it("tries fallback models before pausing", async () => {
     const t = setup({
       pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: backup\n",
-      bots: { "agents/backup.yaml": "id: backup\nmodel: test/one\nfallbackModels:\n  - test/two\npermissions:\n  workspace: write\n" },
+      agents: { "agents/backup.yaml": "id: backup\nmodel: test/one\nfallbackModels:\n  - test/two\npermissions:\n  workspace: write\n" },
     });
     const models: string[] = [];
     t.runtime.runAgent = (a) => {

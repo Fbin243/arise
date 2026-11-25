@@ -2,7 +2,7 @@ import type { ActionDefinition } from "@arise/sdk/plugin";
 import { toJSONSchema } from "zod/v4";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { ARISE_KIND } from "./schemas/common.js";
-import { type Concept, CONCEPT_SCHEMAS, SCHEMA_CONCEPTS } from "./schemas/kinds.js";
+import { type Concept, CONCEPT_SCHEMAS, CONCEPTS } from "./schemas/kinds.js";
 import { WaitTriggersSchema } from "./action-options.js";
 
 type Json = Record<string, unknown>;
@@ -76,7 +76,7 @@ export function conceptSchema(concept: Concept, sources: SchemaSources = {}): Js
 }
 
 export function configJsonSchemas(sources: SchemaSources = {}): Record<string, Json> {
-  return Object.fromEntries(SCHEMA_CONCEPTS.map((concept) => [concept, conceptSchema(concept, sources)]));
+  return Object.fromEntries(CONCEPTS.map((concept) => [concept, conceptSchema(concept, sources)]));
 }
 
 export interface SchemaViolation {

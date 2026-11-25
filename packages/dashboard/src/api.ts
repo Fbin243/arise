@@ -17,7 +17,7 @@ export type TranscriptEntry = TranscriptSession["entries"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
 export type OauthAttempt = Data<R["providers"][":id"]["oauth"]["$post"]>;
 
-export type RegistryKind = "bots" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "notifiers";
+export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels";
 export type ScopeName = "user" | "project";
 export type Source = "builtin" | "user" | "project";
 
@@ -54,7 +54,7 @@ export type GroupBy = AnalyticsView["groupBy"];
 export type SessionView = Data<R["sessions"]["$get"]>[number];
 export type DoctorReport = Data<R["health"]["doctor"]["$get"]>;
 export type CheckStatus = DoctorReport["status"];
-export type BotTest = Data<R["bots"][":id"]["test"]["$post"]>;
+export type AgentTest = Data<R["agents"][":id"]["test"]["$post"]>;
 export type PipelineTest = Data<R["pipelines"][":id"]["test"]["$post"]>;
 
 export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } | null {
@@ -162,8 +162,8 @@ export const api = {
     unwrap(kindRoute(kind)[":id"].$delete({ param: { id }, query: scopeQuery(scope) })),
   testSkill: (id: string, repo: string | null) =>
     unwrap(http().api.skills[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
-  testBot: (id: string, repo: string | null, prompt: string) =>
-    unwrap(http().api.bots[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { prompt } })),
+  testAgent: (id: string, repo: string | null, prompt: string) =>
+    unwrap(http().api.agents[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { prompt } })),
   testTool: (id: string, repo: string | null, args: Record<string, string>) =>
     unwrap(http().api.tools[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { args } })),
   testMcp: (id: string, repo: string | null) =>
@@ -174,8 +174,8 @@ export const api = {
     unwrap(http().api.cron[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: {} })),
   validateWebhook: (id: string, repo: string | null) =>
     unwrap(http().api.webhooks[":id"].validate.$post({ param: { id }, query: repoQuery(repo) })),
-  testNotifier: (id: string, repo: string | null, send: boolean) =>
-    unwrap(http().api.notifiers[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { send } })),
+  testChannel: (id: string, repo: string | null, send: boolean) =>
+    unwrap(http().api.channels[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: { send } })),
   runPipeline: (id: string, repo: string, prompt: string, facts?: Record<string, unknown>) =>
     unwrap(http().api.pipelines[":id"].run.$post({ param: { id }, json: { repo, prompt, ...(facts === undefined ? {} : { facts }) } })),
   cron: () => unwrap(http().api.cron.$get()),
@@ -192,7 +192,7 @@ export const api = {
   webhooks: () => unwrap(http().api.webhooks.$get()),
   deliveries: (id: string) => unwrap(http().api.webhooks[":id"].deliveries.$get({ param: { id }, query: { limit: "20" } })),
   testWebhook: (id: string, payload: unknown) => unwrap(http().api.webhooks[":id"].test.$post({ param: { id }, json: { payload } })),
-  notifierResults: () => unwrap(http().api["notifier-results"].$get()),
+  channelResults: () => unwrap(http().api["channel-results"].$get()),
   integrations: (repo: string | null) => unwrap(http().api.integrations.$get({ query: repoQuery(repo) })),
   setIntegrationEnabled: (id: string, scope: Scope, enabled: boolean) =>
     unwrap(http().api.integrations[":id"].$patch({ param: { id }, query: scopeQuery(scope), json: { enabled } })),

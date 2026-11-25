@@ -253,13 +253,13 @@ describe("cron script jobs", () => {
     expect(readdirSync(join(home, "cron", "output", "digest"))).toHaveLength(1);
   });
 
-  it("treats a disabled notifier target as a warning and skips it at delivery time", async () => {
+  it("treats a disabled channel target as a warning and skips it at delivery time", async () => {
     const { engine } = setup({
       "channels/off.yaml": "enabled: false\nsend: a.sh\n",
       "cron/x.yaml": "deliver:\n  - off\n  - local\nthen:\n  uses: script\n  with:\n    run: a.sh\n",
     });
     expect(engine.config.baseProblems).toEqual([]);
-    expect(warnRegistries(engine.config.baseRegistries)).toEqual(['cron x: notifier "off" is disabled, deliveries to it are skipped']);
+    expect(warnRegistries(engine.config.baseRegistries)).toEqual(['cron x: channel "off" is disabled, deliveries to it are skipped']);
     const sent = await deliver(engine, ["off", "local"], { area: "cron", source: "x", title: "x", text: "t" });
     expect(sent[0]).toBe("skipped off (notifier disabled)");
     expect(sent[1]).toStartWith("delivered local");
@@ -347,7 +347,7 @@ describe("notifier scripts", () => {
     };
   };
 
-  it("fans out to enabled notifiers whose event filter matches", async () => {
+  it("fans out to enabled channels whose event filter matches", async () => {
     const m = make();
     const { engine } = setup(m.files);
     engine.reloadAll();

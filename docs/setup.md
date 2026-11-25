@@ -31,7 +31,7 @@ Dashboard: http://127.0.0.1:7777 (loopback only; the port follows `ARISE_PORT`).
 
 ## Where your data lives
 
-Arise is a generic pipeline platform. The repo ships generic data in `defaults/` and the built-in integrations in `packages/builtins` (bots, the `code-quest` pipeline, a GitHub webhook). Everything you define lives outside the arise source tree, as YAML and scripts; you never write code that arise loads (see `docs/scripts.md`).
+Arise is a generic pipeline platform. The repo ships generic data in `defaults/` and the built-in integrations in `packages/builtins` (agents, the `code-quest` pipeline, a GitHub webhook). Everything you define lives outside the arise source tree, as YAML and scripts; you never write code that arise loads (see `docs/scripts.md`).
 
 `~/.arise/` (mode 700; override with `ARISE_HOME`):
 
@@ -39,13 +39,13 @@ Arise is a generic pipeline platform. The repo ships generic data in `defaults/`
 | -------------- | --------------------------------------------------------------------------------------------- |
 | `config.yaml`  | global config: `configVersion: 1`, limits, workspace, notify, `llm.providers`, `modules.<id>` |
 | `.env`         | secrets (mode 600), see `.env.example`; never returned in full by the API                     |
-| `agents/`      | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt (`bots/` is a v1 alias)   |
+| `agents/`      | `<id>.yaml` agent definitions plus optional `<id>.md` system prompt                           |
 | `skills/`      | `<id>/SKILL.md` folders, same layout OpenCode uses                                            |
 | `tools/`       | `<id>.yaml` shell or script tools                                                             |
 | `mcps/`        | `<id>.yaml` MCP servers (stdio or HTTP/SSE); env referenced by name only                      |
 | `cron/`        | `<id>.yaml` cron jobs (`schedule` + `then: { uses, with }`)                                   |
 | `webhooks/`    | `<id>.yaml` inbound webhook routes (`POST /hooks/<id>`)                                       |
-| `channels/`    | `<id>.yaml` channel send scripts (`notifiers/` is a v1 alias)                                 |
+| `channels/`    | `<id>.yaml` channel send scripts                                                              |
 | `watchers/`    | `<id>.yaml` watchers (`params`, `emits`, `every`, `run`) that emit events                     |
 | `triggers/`    | `<id>.yaml` event → then: rules (also implied from webhook/cron/watcher `then:`)              |
 | `actions/`     | `<id>.yaml` file-declared actions (`run` + JSON Schema `with`/`outputs`)                      |
@@ -90,7 +90,7 @@ Built-in entries can be disabled or overridden but not deleted. A user or projec
 
 ## Dashboard
 
-The dashboard is a management console: Quests (Kanban), Pipelines, Cron, Webhooks, Notifiers, Bots, Skills, MCP, Tools, Integrations, Sessions, Analytics, Logs, Config, Keys and Settings. Every registry tab reads and writes the same files listed above, with validation and hot reload.
+The dashboard is a management console: Quests (Kanban), Pipelines, Cron, Webhooks, Channels, Agents, Skills, MCP, Tools, Integrations, Sessions, Analytics, Logs, Config, Keys and Settings. Every registry tab reads and writes the same files listed above, with validation and hot reload.
 
 ## Importing existing skills
 
@@ -155,17 +155,17 @@ Inbound webhooks are registry entries (`webhooks/<id>.yaml`) served at `POST /ho
 
 ## Cron
 
-Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttlMin` or `instances` is a watch template (see `docs/scripts.md`). `enabled` switches scheduled running; "Run now" (dashboard, `arise cron run <id>`) always works. A job without `schedule` runs only manually or from a webhook. Schedules are cron expressions, `every 2h`, `in 30m`, an ISO timestamp or natural forms like `daily at 09:00` and `weekdays at 09:00`. Actions are `pipeline`, `agent` (with a `model` pin and `skills`) and `script`; output goes to `deliver` targets (`local`, `telegram`, notifier ids). An overlapping run is recorded as `skipped` (`concurrency: skip`); runs missed while the daemon was down are not replayed unless `catchUp: true`. History is kept per job (`arise cron history <id>`). See `examples/arise/cron/`.
+Cron jobs (`cron/<id>.yaml`) schedule triggers; a script job with `params`, `ttlMin` or `instances` is a watch template (see `docs/scripts.md`). `enabled` switches scheduled running; "Run now" (dashboard, `arise cron run <id>`) always works. A job without `schedule` runs only manually or from a webhook. Schedules are cron expressions, `every 2h`, `in 30m`, an ISO timestamp or natural forms like `daily at 09:00` and `weekdays at 09:00`. Actions are `pipeline`, `agent` (with a `model` pin and `skills`) and `script`; output goes to `deliver` targets (`local`, `telegram`, channel ids). An overlapping run is recorded as `skipped` (`concurrency: skip`); runs missed while the daemon was down are not replayed unless `catchUp: true`. History is kept per job (`arise cron history <id>`). See `examples/arise/cron/`.
 
 ## Models
 
-`arise model` lists the models you can use. A bot's model is the `model` field of the bot (Bots page, `bots/<id>.yaml` or `agents:` in `config.yaml`) and applies from the next agent run.
+`arise model` lists the models you can use. An agent's model is the `model` field of the agent (Agents page, `agents/<id>.yaml` or `agents:` in `config.yaml`) and applies from the next agent run.
 
 ## Integrations
 
 GitHub, code planning and Telegram are built into arise. They are not extension points: enable, disable and configure them on the Integrations tab, with `arise integration list|enable|disable <id>`, or under `modules.<id>` in `config.yaml`. Unsupported configuration sections are rejected. An integration that fails validation, for example a missing token, is disabled with its problems listed and never stops the daemon; pipelines that use its steps are then rejected with a clear message.
 
-To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and notifiers all use one protocol. See `docs/scripts.md`, the samples in `examples/arise/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
+To add your own behaviour write a script and wire it with YAML: pipeline steps, cron jobs, webhook transforms and channels all use one protocol. See `docs/scripts.md`, the samples in `examples/arise/scripts/` and the YAML in `examples/arise/`. `arise script test <path> --kind cron --input input.json [--arg x]... [--env KEY=VALUE]...` runs a script the way arise would.
 
 Telegram: create a bot with @BotFather, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in `~/.arise/.env`. The bot only reacts to that chat. It is a Channel plus an HTTP client of the daemon (`hc<AppType>()` and the `/api/events` stream): it has no direct access to the store. By default the daemon starts it against its own loopback API; to run it as a separate process set `integrations.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts` (`ARISE_API_URL` or `ARISE_PORT` selects the daemon). `ARISE_LOCALE` (or `notify.locale`, default `en`) selects the language.
 
@@ -221,7 +221,7 @@ Step timeouts, automatic retries, quota pauses, resume after a daemon restart, w
 Every process arise starts carries an `arise-` name, so `pgrep -fl arise-` lists them all.
 
 - `arise-daemon`: the daemon. Run it with `bun --watch packages/server/src/boot/main.ts` to restart automatically on source changes.
-- `arise-script:<file>`: a script run by a watcher, cron job, webhook, notifier or pipeline step.
+- `arise-script:<file>`: a script run by a watcher, cron job, webhook, channel or pipeline step.
 - `arise-tool:<command>`: a tool run from the registry.
 - `arise-mcp:<command>`: an MCP connection test.
 - `arise-tunnel`: the quick tunnel.

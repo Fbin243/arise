@@ -16,7 +16,7 @@ function problemsOf(fn: () => unknown): string[] {
   return [];
 }
 
-const BOTS = {
+const AGENTS = {
   "config.yaml": "configVersion: 1\n",
   "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
   "agents/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
@@ -59,7 +59,7 @@ describe("registries", () => {
   });
 
   it("layers integration, user and project files in order", () => {
-    const ext = tree({ ...BOTS });
+    const ext = tree({ ...AGENTS });
     const home = tree({
       "config.yaml": "configVersion: 1\n",
       "agents/reviewer.yaml": "model: openai/gpt-x\n",
@@ -82,7 +82,7 @@ describe("registries", () => {
   });
 
   it("applies config agent overrides through aliases", () => {
-    const ext = tree({ ...BOTS });
+    const ext = tree({ ...AGENTS });
     const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin" }]), {
       igris: { model: "openai/fast" },
     });
@@ -98,7 +98,7 @@ describe("registries", () => {
 
   it("rejects pipelines with dangling references and cycles", () => {
     const home = tree({
-      ...BOTS,
+      ...AGENTS,
       "pipelines/bad.yaml": [
         "steps:",
         "  - id: a",
@@ -130,9 +130,9 @@ describe("registries", () => {
     expect(problems).toContain("pipeline bad: needs form a cycle");
   });
 
-  it("flags disabled bots used by enabled pipelines", () => {
+  it("flags disabled agents used by enabled pipelines", () => {
     const home = tree({
-      ...BOTS,
+      ...AGENTS,
       "agents/reviewer.yaml": "model: test/a\nenabled: false\n",
       "pipelines/p.yaml": "steps:\n  - id: review\n    uses: agent\n    with:\n      agent: reviewer\n",
     });
@@ -140,7 +140,7 @@ describe("registries", () => {
     expect(problems).toContain('pipeline p step review: agent "reviewer" is disabled');
   });
 
-  it("warns, without a problem, about deliver targets that name a disabled notifier", () => {
+  it("warns, without a problem, about deliver targets that name a disabled channel", () => {
     const home = tree({
       "config.yaml": "configVersion: 1\n",
       "channels/off.yaml": "enabled: false\nsend: a.sh\n",
@@ -150,8 +150,8 @@ describe("registries", () => {
     const r = loadRegistries(standardLayers(home, null));
     expect(validateRegistries(r)).toEqual([]);
     expect(warnRegistries(r)).toEqual([
-      'cron j: notifier "off" is disabled, deliveries to it are skipped',
-      'webhook h: notifier "off" is disabled, deliveries to it are skipped',
+      'cron j: channel "off" is disabled, deliveries to it are skipped',
+      'webhook h: channel "off" is disabled, deliveries to it are skipped',
     ]);
   });
 
@@ -167,7 +167,7 @@ describe("registries", () => {
 
   it("reports a malformed pipeline file as a problem and keeps loading the rest", () => {
     const home = tree({
-      ...BOTS,
+      ...AGENTS,
       "pipelines/stale.yaml": "steps: not-a-list\n",
       "pipelines/good.yaml": "steps:\n  - { id: a, uses: agent, with: { agent: planner } }\n",
     });
@@ -186,7 +186,7 @@ describe("registries", () => {
 describe("wait, cron and webhook validation", () => {
   const kinds = new KindRegistry().sets();
   const check = (files: Record<string, string>) =>
-    problemsOf(() => loadRegistries(standardLayers(tree({ ...BOTS, ...files }), null), {}, kinds));
+    problemsOf(() => loadRegistries(standardLayers(tree({ ...AGENTS, ...files }), null), {}, kinds));
 
   it("rejects the watchers step key and points at quest-bound watches", () => {
     const p = check({ "config.yaml": "", "pipelines/w.yaml": "steps:\n  - { id: a, kind: wait, watchers: [ci-status] }\n" });

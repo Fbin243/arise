@@ -38,7 +38,6 @@ const LABELS: Record<RegistryKind, string> = {
   pipelines: "pipeline",
   cron: "cron",
   webhooks: "webhook",
-  notifiers: "notifier",
   channels: "channel",
   runtimes: "runtime",
   triggers: "trigger",

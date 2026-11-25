@@ -14,7 +14,7 @@ interface ActionDef {
 const defs = [
   { id: "go.quests", label: "Go to Quests", group: "Navigate", binding: "g q", tab: "quests" },
   { id: "go.pipelines", label: "Go to Pipelines", group: "Navigate", binding: "g p", tab: "pipelines" },
-  { id: "go.bots", label: "Go to Bots", group: "Navigate", binding: "g b", tab: "bots" },
+  { id: "go.agents", label: "Go to Agents", group: "Navigate", binding: "g b", tab: "agents" },
   { id: "go.skills", label: "Go to Skills", group: "Navigate", binding: "g s", tab: "skills" },
   { id: "go.tools", label: "Go to Tools", group: "Navigate", binding: "g t", tab: "tools" },
   { id: "go.mcps", label: "Go to MCP", group: "Navigate", binding: "g m", tab: "mcps" },
@@ -22,7 +22,7 @@ const defs = [
   { id: "go.packs", label: "Go to Packs", group: "Navigate", binding: "g u", tab: "packs" },
   { id: "go.cron", label: "Go to Cron", group: "Navigate", binding: "g j", tab: "cron" },
   { id: "go.webhooks", label: "Go to Webhooks", group: "Navigate", binding: "g w", tab: "webhooks" },
-  { id: "go.notifiers", label: "Go to Notifiers", group: "Navigate", binding: "g n", tab: "notifiers" },
+  { id: "go.channels", label: "Go to Channels", group: "Navigate", binding: "g n", tab: "channels" },
   { id: "go.sessions", label: "Go to Sessions", group: "Navigate", binding: "g e", tab: "sessions" },
   { id: "go.analytics", label: "Go to Analytics", group: "Navigate", binding: "g a", tab: "analytics" },
   { id: "go.logs", label: "Go to Logs", group: "Navigate", binding: "g l", tab: "logs" },

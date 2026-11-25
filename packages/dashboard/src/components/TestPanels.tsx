@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
-import type { BotTest, EntryDetail } from "../api";
+import type { AgentTest, EntryDetail } from "../api";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
 import { formatSchedule } from "../time";
@@ -45,7 +45,7 @@ export function SkillTestPanel({ entry }: { entry: EntryDetail }) {
   );
 }
 
-function BotBadges({ data }: { data: BotTest }) {
+function AgentBadges({ data }: { data: AgentTest }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <Verdict ok={data.ok} label={data.ok ? "resolves" : "fails"} />
@@ -71,12 +71,12 @@ function BotBadges({ data }: { data: BotTest }) {
   );
 }
 
-export function BotTestPanel({ entry }: { entry: EntryDetail }) {
+export function AgentTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
   const [prompt, setPrompt] = useState("");
-  const run = useMutation({ mutationFn: () => api.testBot(entry.id, scope.repo, prompt) });
+  const run = useMutation({ mutationFn: () => api.testAgent(entry.id, scope.repo, prompt) });
   return (
-    <Panel title="Preview resolved bot">
+    <Panel title="Preview resolved agent">
       <div className="flex gap-2">
         <input
           className={`${field} min-w-0 flex-1`}
@@ -90,7 +90,7 @@ export function BotTestPanel({ entry }: { entry: EntryDetail }) {
         </button>
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && <BotBadges data={run.data} />}
+      {run.data && <AgentBadges data={run.data} />}
       {run.data?.error && <ProblemList problems={[run.data.error]} />}
       {run.data?.rendered && <Out>{run.data.rendered}</Out>}
     </Panel>
@@ -207,11 +207,11 @@ export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
   );
 }
 
-export function NotifierTestPanel({ entry }: { entry: EntryDetail }) {
+export function ChannelTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const check = useMutation({ mutationFn: (send: boolean) => api.testNotifier(entry.id, scope.repo, send) });
+  const check = useMutation({ mutationFn: (send: boolean) => api.testChannel(entry.id, scope.repo, send) });
   return (
-    <Panel title="Check notifier">
+    <Panel title="Check channel">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(false)}>
           Validate
