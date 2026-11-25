@@ -1,6 +1,7 @@
 {
   "name": "@arise/server",
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "arise-daemon": "./src/boot/main.ts"
