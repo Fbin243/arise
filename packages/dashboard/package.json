@@ -12,7 +12,7 @@
   "dependencies": {
     "@arise/client": "workspace:*",
     "@tanstack/react-query": "^5.108.2",
-    "@tanstack/react-table": "8",
+    "@tanstack/react-table": "^9.3.1",
     "elkjs": "^0.12.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
