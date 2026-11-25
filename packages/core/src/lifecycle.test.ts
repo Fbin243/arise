@@ -91,6 +91,14 @@ describe("lifecycle neutral events", () => {
     expect(store.quests.must(id)).toMatchObject({ completed: 1, stage: "done", activity: "exited" });
   });
 
+  it("publishes the pipeline and labels on the quest.completed event", () => {
+    const { store, life, repo } = rig();
+    const id = life.createQuest(repo, "do it", "research", { labels: { team: "support" } });
+    life.complete(id);
+    const event = store.events.recent(10).find((e) => e.name === "quest.completed");
+    expect(event?.payload).toEqual({ quest: id, pipeline: "research", labels: { [REPO_LABEL]: "proj", team: "support" } });
+  });
+
   it("terminates a quest and cancels its running steps", () => {
     const { store, life, repo } = rig();
     const id = life.createQuest(repo, "do it", "p");

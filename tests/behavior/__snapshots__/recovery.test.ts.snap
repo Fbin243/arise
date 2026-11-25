@@ -34,7 +34,7 @@ exports[`behavior: recovery retries transient errors with backoff and then succe
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
@@ -154,7 +154,7 @@ exports[`behavior: recovery pauses on a quota error and resumes after the cooldo
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
@@ -238,7 +238,7 @@ exports[`behavior: recovery keeps a quota pause across a restart and resumes on 
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
@@ -290,7 +290,7 @@ exports[`behavior: recovery resumes a step interrupted by a restart on the new e
     "shell ok=true all green",
     "step check success | all green",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {

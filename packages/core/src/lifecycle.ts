@@ -189,7 +189,12 @@ export class Lifecycle {
     this.store.withTx(() => {
       this.touch(questId, { completed: 1, stage: "done", activity: "exited" });
       this.event(questId, "quest.completed", "quest cleared");
-      this.store.events.add({ name: "quest.completed", payload: { quest: questId }, source: "core" });
+      const quest = this.store.quests.must(questId);
+      this.store.events.add({
+        name: "quest.completed",
+        payload: { quest: questId, pipeline: quest.pipeline, labels: this.store.labels.all(questId) },
+        source: "core",
+      });
       this.wakeParents(questId);
     });
   }
