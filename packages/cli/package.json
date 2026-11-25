@@ -12,7 +12,7 @@
   "dependencies": {
     "@arise/client": "workspace:*",
     "@arise/server": "workspace:*",
-    "citty": "^0.1.6"
+    "citty": "^0.2.2"
   },
   "exports": {
     ".": "./src/index.ts",

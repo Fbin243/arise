@@ -262,7 +262,7 @@ const worktree = defineCommand({
         yes: { type: "boolean", description: "confirm when the quest is running or the worktree is dirty" },
       } as const,
       async run({ args }) {
-        const r = await client.switchWorktree(await resolveId(args.id), args.target, args.yes);
+        const r = await client.switchWorktree(await resolveId(args.id), args.target, args.yes === true);
         if (!r.needsConfirm) {
           console.log(`switched to ${r.worktree} (${r.branch})`);
           return;
