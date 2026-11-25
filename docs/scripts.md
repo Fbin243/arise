@@ -1,511 +1,223 @@
-# Scripts
+# Scripts and automation
 
-You extend arise with YAML and scripts. You never write code that arise loads. A script is any executable (bash, python, a Go binary, `kubectl`...) that reads one JSON object on stdin and prints a result on stdout. The same protocol serves four surfaces:
+Extend arise with executable files and YAML, not dynamically loaded application code. Keep files in `~/.arise/` or a managed repository's `.arise/`. Scripts run with the daemon's privileges and are not sandboxed; review scripts and packs before running them.
 
-| Surface        | Where                                                                | Runs when                                           |
-| -------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
-| Step           | `uses: script` in `pipelines/<id>.yaml` (`kind: script` still loads) | a quest reaches the step (and again while it waits) |
-| Cron job       | `then: { uses: script }` in `cron/<id>.yaml` (`action:` still loads) | on schedule, "Run now", or a webhook `cron` action  |
-| Webhook parser | `parser:` script in `webhooks/<id>.yaml`                             | a delivery passes verification and filters          |
-| Channel        | `channels/<id>.yaml`                                                 | arise notifies about a quest or a delivery          |
-| Guardrail      | `guardrails/<id>.yaml`                                               | before/after an agent or step                       |
-| File action    | `actions/<ns>.<name>.yaml`                                           | a step `uses:` that id                              |
-| Watch template | `cron/<id>.yaml` with `params`/`ttlMin`/`instances`                  | on an interval, always on or started on demand      |
+## Shared protocol
 
-An ACP runtime is declared in `runtimes/<id>.yaml` (`command`, `args`, `env`, `capabilities`). Arise talks to it over stdio; it does not load TypeScript. The process inherits the daemon environment plus the variables named in `env`. Agents pick a runtime with `runtime: opencode` (default), `runtime: llm`, or the id of a file in `runtimes/`.
+Arise sends one JSON object on stdin containing `protocol: 1`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`.
 
-GitHub, code planning and Telegram are built into arise (Integrations tab, `integrations.<id>` in `config.yaml`). They are not extension points.
+The runner sets `ARISE_PROTOCOL=1`, `ARISE_KIND`, `ARISE_HOME`, `ARISE_FEATURES=retry`. The adapter supplies the daemon's inherited environment; configured `env` entries additionally resolve secret references. Script/channel environment configuration accepts a list of names or a map of names to `${SECRET_NAME}` references, never literal secret values.
 
-## Where scripts live
+Relative files are resolved using the declaring layer's `scripts/`, then the user's `scripts/`; `scripts/name.py` can be relative to the layer root. Executable files run directly; non-executable supported extensions use an interpreter. The working directory depends on the surface (quest workdir, repository or arise home).
 
-Relative script paths resolve against the `scripts/` folder of the layer that holds the YAML file, then against `~/.arise/scripts/`:
+On exit zero:
 
-- a YAML under `~/.arise/` uses `~/.arise/scripts/`
-- a YAML under `<project>/.arise/` uses `<project>/.arise/scripts/`, then `~/.arise/scripts/`
+- Empty stdout or exactly `[SILENT]` means silent output.
+- A JSON object is structured output interpreted by the caller.
+- Anything else is text.
 
-An absolute path is used as is. A bare name that is not found in those folders is looked up on `PATH` (`run: kubectl`). Scripts must be executable (`chmod +x`) and start with a shebang. A script without the executable bit still runs through an interpreter chosen by extension (`.py` `python3`, `.sh` `bash`, `.js` `.ts` `.mjs` `bun`, `.rb` `ruby`, anything else `sh`). Samples live in `examples/arise/scripts/`; copy them to `~/.arise/scripts/`. Matching YAML is in `examples/arise/`.
+Write diagnostics to stderr, not stdout. Output is capped at 1,000,000 bytes. Nonzero exit or timeout is a failure with a diagnostic tail. Exit `75` requests a transient retry where supported. Timeouts terminate the process, escalating from SIGTERM to SIGKILL. The shared default is 300 seconds; channel default is 30 seconds.
 
-Scripts run with the daemon's privileges and environment. Only run scripts you trust.
+Test using the same runner:
 
-## Protocol v1
-
-### Input
-
-arise writes exactly one JSON object to stdin and closes it:
-
-```json
-{ "protocol": 1, "kind": "step", "...": "fields of the surface" }
+```bash
+arise script test report.py --kind cron --input input.json
+arise script test report.py --kind step --repo /path/to/project --arg daily --env TOKEN='${REPORT_TOKEN}'
 ```
 
-`kind` is `step`, `cron`, `webhook`, `notify` or `watch`. Ignore fields you do not know; new fields may appear within protocol 1.
+The test runs the file and shows its parsed output; it does not apply all surface-specific side effects.
 
-### Environment
-
-The script inherits the daemon environment plus:
-
-| Variable                          | Value                                                                                                                                                                      |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ARISE_PROTOCOL`                  | `1`                                                                                                                                                                        |
-| `ARISE_KIND`                      | `step`, `cron`, `webhook`, `notify` or `watch`                                                                                                                             |
-| `ARISE_HOME`                      | the arise home, usually `~/.arise`                                                                                                                                         |
-| `ARISE_FEATURES`                  | comma list of optional protocol features this arise understands: `retry` (the `retry` outcome and exit code 75). Absent on older daemons, so a shared script can fall back |
-| `ARISE_QUEST_ID`, `ARISE_STEP_ID` | steps only                                                                                                                                                                 |
-| `ARISE_JOB_ID`                    | cron only                                                                                                                                                                  |
-| `ARISE_HOOK_ID`                   | webhook transforms only                                                                                                                                                    |
-| `ARISE_PARAM_<NAME>`              | watch instances only: every parameter, name upper-cased                                                                                                                    |
-| `ARISE_WATCH_ID`, `ARISE_WATCHER` | watch instances only: the instance id and the template (cron job) id (plus `ARISE_QUEST_ID` when bound to a quest)                                                         |
-| `env:` entries                    | declared in the YAML; values may reference the Keys store as `${KEY_NAME}`                                                                                                 |
-
-`${KEY_NAME}` is replaced with the value of that key (Keys page, `~/.arise/.env`). A missing key fails the run with a clear message before the script starts, so secrets never live in YAML. Other `$VAR` text is left alone.
-
-The working directory is the quest worktree for steps, the repository (when the job names one) or `~/.arise` for cron jobs, the repository of a project webhook or `~/.arise` for transforms, and `~/.arise` or the repository for channels.
-
-### Output
-
-arise reads stdout:
-
-1. empty, or exactly `[SILENT]`: nothing to report.
-2. parses as a JSON object: a structured result (fields depend on the surface).
-3. anything else: plain text.
-
-A non-zero exit code or a timeout is a failure; the detail is the tail of stderr (or stdout when stderr is empty). Exit code `75` (`EX_TEMPFAIL`) marks a step failure as transient (retried with backoff). Stdout and stderr are each capped at 1 MB. `timeoutSec` defaults to 300 (30 for channels); the script gets `SIGTERM`, then `SIGKILL` two seconds later.
-
-## Step: `kind: script`
+## Pipeline steps
 
 ```yaml
-id: deploy
 steps:
-  - id: deploy
-    kind: script
-    run: jenkins-deploy.sh # required
-    args: ["my-service-deploy"] # templates like {{title}} and {{ quest.branch }} are rendered
-    env:
-      JENKINS_URL: https://jenkins.example.com
-      JENKINS_TOKEN: "${JENKINS_TOKEN}"
-    timeoutSec: 60
-    every: 30s # how often to re-run while it returns "wait" (default 60s)
-    on: { fail: { goto: deploy, maxLoops: 2 }, revise: { goto: fix }, timeout: { goto: deploy, maxLoops: 1 } }
+  - id: report
+    uses: script
+    timeout: 5m
+    with:
+      run: report.py
+      args: ["{{ quest.id }}"]
+      env: [REPORT_TOKEN]
+      every: 1m
 ```
 
-stdin:
+Input contains `quest` (`id`, `title`, `prompt`, `ref`, `plan`, repository integration fields when available), `step: { id }`, `dir`, `facts`, `entering`, `input`. `entering` distinguishes the initial execution from a waiting poll. `input` contains the step's input when supplied.
 
-```json
-{
-  "protocol": 1,
-  "kind": "step",
-  "quest": { "id": "…", "title": "…", "prompt": "…", "branch": "arise/ab12cd34", "plan": "text or null" },
-  "step": { "id": "deploy" },
-  "dir": "/path/to/the/worktree",
-  "facts": { "deploy.build": "…" },
-  "entering": true,
-  "input": { "prompt": "text from the failed step that looped here", "commit": null }
-}
-```
-
-`input` is `null` unless a loop rule (`on.fail` or `on.revise` with `goto`) sent the quest back to this step; then `input.prompt` is the rendered rule prompt (by default the previous step's detail). `entering` is `true` on the first run and `false` when a waiting step is re-run.
-
-stdout (JSON object, every field optional):
+Example output:
 
 ```json
 {
   "outcome": "success",
-  "detail": "shown on the step",
-  "facts": { "deploy.build": "https://…/42/", "old.key": null },
-  "events": [{ "name": "custom.deployed", "payload": { "id": 42 }, "key": "deploy-42" }],
-  "notify": "message sent through the channels"
+  "detail": "Report ready",
+  "outputs": { "summary": "Three findings" },
+  "facts": { "report.ready": true },
+  "events": [{ "name": "custom.report.ready", "payload": { "count": 3 }, "key": "report-42" }],
+  "notify": "Report ready"
 }
 ```
 
-- `outcome`: `success` (default), `fail`, `revise`, `wait` or `retry`. Other values, including `changes`, are rejected. `fail` and `revise` follow the step's `on:` loop rules, and block the quest for a human when there is none. `retry` says the failure is transient (network, rate limit, a service that is busy): arise runs the step again after a backoff without spending a fix loop, see "Transient failures and timeouts".
-- `facts`: merged into the quest facts (`null` deletes a key). Facts are the state you carry between runs of a waiting step; templates read them as `{{deploy.build}}`.
-- `repo`: absolute path of a git repository (works for a quest with or without a repo). The quest moves to it (registered when new) and continues in a fresh worktree of it, on the same branch name, with the agent sessions reset. Use it when the repository is only known after a planning step.
-- `events`: published on the event bus. Names must start with `custom.` (free) or match an event a built-in integration declares. Rejected events are listed in the step detail. A `key` makes `(name, key)` idempotent.
-- `notify`: sent as an info notification to Telegram, the log and every broadcast channel.
+`outcome` defaults to `success`; allowed values are `success`, `fail`, `revise`, `wait`, `retry`. Unknown outcomes fail. `facts` merges into quest facts (`null` removes a key). `outputs` is read by downstream templates as `steps.report.outputs.summary`. Optional `repo` switches the quest's repository. Event names must satisfy the event bus's namespace/schema rules; use `custom.*` for unregistered custom events.
 
-Plain text means `success` with the text as the detail. Silent output means `success` with no detail.
+`wait` reruns the script at `with.every` (default `60s`) until another outcome is returned. `retry` uses infrastructure backoff. Silent/text output succeeds (text becomes detail). `with.timeout` overrides the process deadline; otherwise a positive step `timeout` supplies it, falling back to the shared default.
 
-**Waiting.** When the script returns `wait`, the step stays in the waiting state and arise registers a poll for the quest: every `every` (and whenever an event arrives) the script is run again with `entering: false` until it returns anything other than `wait`. The poll is removed when the step finishes, fails or the quest stops. A script that is re-run must be idempotent: keep what it learned in `facts`.
+For a simple shell command use `uses: script` with `with: { shell: "bun test" }`. Choose exactly one of `run` or `shell`; `shell` is a single command line, not embedded source code.
 
-**Transient failures and timeouts.** A script tells arise that a failure is worth retrying by printing `{"outcome": "retry", "detail": "502 from the CI server"}` or by exiting with code `75` (`EX_TEMPFAIL`). The step is retried with exponential backoff and jitter (`retry: { max: 3, backoffSec: [30, 120, 480] }` on the step, default in `config.yaml` `recovery.retry`), the timeline shows `retry`, and after `max` retries the quest needs a human (the step is marked `fail`, `on.fail` is not used for infrastructure trouble). For a step that returns `wait`, a `retry` or exit 75 on a later poll just keeps it waiting (the poll tries again on its next tick). A non-zero exit whose output looks like a network or rate-limit error is treated the same way even without exit 75; a script that prints `{"outcome": "fail"}` made its own decision and is not retried. Keep scripts that can be retried or resumed after a daemon restart idempotent. `timeoutSec` (or `timeoutMin`) kills the script; the step then ends as a `timeout` and follows `on.timeout`. Steps may also set `idleMin`, `maxWaitMin` (stop waiting after N minutes, as a timeout) and `retry`; see `docs/recovery.md`.
+## Cron
 
-`kind: shell` is unchanged (`with.run`, a command line run in the quest working directory: the worktree, or the scratch directory of a quest without a repo).
-
-**Loop counts.** A rule with `maxLoops` counts its own loops (per step and outcome, kept in `step_state` as `loops.<fail|revise|timeout>`); a rule without it uses the quest-wide fix loop counter and `limits.maxFixLoops`.
-
-**Loop-only steps.** A step with `when: "input.given == true"` is skipped (state `skipped`, detail "skipped: when is false") unless a loop rule sent the quest to it with an input. Use it for fix, push and re-approval steps that sit before a waiting step and only matter after a failure or feedback loop: `fix` (the `goto` target), then `push` and a feedback gate whose `when` is `steps.fix.state == 'succeeded'`. `with: { onlyOnLoop: true }` is rejected. See `docs/config.md` ("Flow control") for `when`, `map`, `pipeline.call` and `on.cancel`.
-
-## Pipeline limits and approval gates
-
-A pipeline may raise (or lower) the quest budget for itself instead of changing the global `limits` of `config.yaml`:
+`cron/daily-report.yaml`:
 
 ```yaml
-id: long-flow
-limits: { maxFixLoops: 30, maxMinutes: 20160, maxCostPerQuestUsd: 40 }
+schedule: daily at 09:00
+timezone: UTC
+concurrency: skip
+catchUp: false
+then:
+  uses: script
+  with:
+    run: daily-report.py
+    env: [REPORT_TOKEN]
+deliver: [local]
 ```
 
-`maxFixLoops`, `maxMinutes` (wall clock since the quest started, waiting included) and `maxCostPerQuestUsd` override the config values for quests of that pipeline; `maxCostPerDayUsd` stays global.
+Schedules accept cron expressions, `every 2h`, `in 30m`, ISO timestamps, `hourly`, `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`. Omit `schedule` for manual-only jobs.
 
-An `approval` step normally waits for approve or reject. Give it `on.revise` and feedback becomes a third answer: a `message` signal (`arise steer`, `POST /api/quests/:id/message` or `/signal`, or the dashboard steer box) while the gate waits is treated as "changes requested" and the quest loops back like any `revise` outcome.
+`then` invokes an action: for example `pipeline.start` with `pipeline`, `repo`, `prompt`; `agent` with `agent`, `prompt`, optional `model`, `skills`; or `script`. Approval and wait actions cannot run from `then`.
+
+Cron script input includes `job: { id, key, trigger }`, `state`, `now` (ISO), `repo`. Structured output uses the script action's fields, plus `state` (persist for next run; null clears it) and `start` (below). Text and `notify` can be delivered to `local`, `telegram` or configured channel ids. Local cron output is written under `~/.arise/cron/output/`.
+
+`enabled: false` disables scheduling, not manual runs. `concurrency: skip` records overlap as skipped; `parallel` allows overlap. `catchUp: true` replays a missed run after downtime.
+
+```bash
+arise cron list
+arise cron run daily-report
+arise cron history daily-report
+arise cron disable daily-report
+arise cron enable daily-report
+```
+
+## Watchers
+
+Standalone watcher files use `watchers/<id>.yaml`:
 
 ```yaml
-- id: confirm
-  kind: approval
-  needs: [draft]
-  with: { text: "Publish {{title}}?" }
-  on: { revise: { goto: draft, prompt: "Revise the draft: {{detail}}", maxLoops: 5, exhausted: too many revisions } }
-```
-
-## Cron job: `action: { kind: script }`
-
-```yaml
-id: k8s-crashloop
-schedule: every 5m
-action:
-  kind: script
-  run: k8s-crashloop.py
-  args: ["--all-namespaces"]
-  env: { KUBECONFIG: "${KUBECONFIG_PATH}" }
-  timeoutSec: 60
-  repo: my-repo # optional: cwd and extra scripts folder
-deliver: [local, teams]
-```
-
-stdin:
-
-```json
-{
-  "protocol": 1,
-  "kind": "cron",
-  "job": { "id": "k8s-crashloop", "key": "k8s-crashloop", "trigger": "scheduled" },
-  "state": { "restarts": { "ns/pod/c": 3 } },
-  "now": "2026-11-17T09:00:00.000Z",
-  "repo": null
-}
-```
-
-`trigger` is `scheduled`, `manual` or `webhook`. `state` is whatever the previous run returned (`{}` at first).
-
-stdout: `{ "events": [...], "state": {...}, "notify": "text" }`, all optional.
-
-- `state` replaces the stored state (`null` clears it). It lives in the daemon database (`cron_state`).
-- `events` go to the event bus exactly like built-in events and are matched by the shared Trigger engine, including attempt-bound `wait.with.triggers`. Use `custom.*` names.
-- `notify` is delivered to the `deliver` targets.
-- Plain text output is delivered verbatim. Empty or `[SILENT]` delivers nothing and records a `silent` run. This is the no-agent mode: no LLM runs.
-
-### Schedules
-
-| Form                                     | Meaning                                                                |
-| ---------------------------------------- | ---------------------------------------------------------------------- |
-| `0 9 * * 1-5`                            | cron expression (uses the job's `timezone`)                            |
-| `every 30m`, `2h`, `1d`                  | repeating interval (`s`, `m`, `h`, `d`, at least 1s)                   |
-| `in 30m`                                 | one run, counted from when the job was created or its schedule changed |
-| `2026-12-01T09:00:00Z`                   | one run at that time (`once <ISO>` also works)                         |
-| `daily at 09:00`                         | every day                                                              |
-| `weekdays at 09:00`, `weekends at 10:00` | Monday to Friday, Saturday and Sunday                                  |
-| `every monday at 07:30`                  | one weekday (`mon` ... `sun`, full names work)                         |
-| `hourly`                                 | every hour on the hour                                                 |
-
-`timezone` is an IANA name, per job. `enabled: false` pauses the schedule; "Run now" (`POST /api/cron/:id/run`, `arise cron run`) always works. `concurrency: skip` records an overlapping trigger as `skipped`. Missed runs after downtime are not replayed unless `catchUp: true` (then once). History is kept in `cron_runs`.
-
-### Other actions and delivery
-
-```yaml
-action: { kind: agent, bot: reviewer, model: anthropic/claude-sonnet-5-5, skills: [style], repo: my-repo, prompt: "Summarise the last day" }
-action: { kind: pipeline, pipeline: shell-checks, repo: my-repo, prompt: "nightly {{date}}" }
-```
-
-`agent` runs one agent turn with the bot, extra skills and an optional per-job `model` pin (it overrides the bot's model for this job only). Its answer is delivered. `deliver` lists targets:
-
-- `local`: append to `~/.arise/cron/output/<job>/<timestamp>.md` (the default)
-- `telegram`: the built-in Telegram integration, when it is running
-- any channel id from `channels/`
-
-Delivery failures are written in the run detail and do not fail the run.
-
-## Watch template: `cron/<id>.yaml`
-
-A watch template is a cron job with a `script` action that also declares `params`, `ttlMin` or `instances`. It is never run by the scheduler itself. The definition says how to run it and which parameters it takes; **instances** run it on an interval. An instance is either **background** (declared in the YAML under `instances:`, always on, never expires) or **on demand** (started with `arise watch add`, the dashboard, the `arise_watch_add` MCP tool or `POST /api/watches`, with parameters and a TTL, optionally bound to a quest or an OpenCode session).
-
-```yaml
-id: k8s-pods
-description: Report pods in a namespace that are crash looping or not ready.
-schedule: every 1m # default interval of instances, at least 5s
-action:
-  kind: script
-  run: k8s-pods.py
-  args: ["--namespace", "{{namespace}}"] # {{param}} placeholders are replaced
-  env: { KUBECONFIG: "${KUBECONFIG_PATH}" }
-  timeoutSec: 60
-ttlMin: 120 # default TTL of an on-demand instance
-deliver: [local] # default delivery of unbound instances
+run: monitor.py
+every: 1m
+expires: 2h
 params:
-  - { name: namespace, description: Namespace to inspect, required: true }
-  - { name: level, default: ERROR }
-instances: # always-on instances; empty means on demand only
-  - { params: { namespace: prod }, every: 2m }
-enabled: true
+  type: object
+  properties:
+    target: { type: string }
+  required: [target]
+emits: [custom.monitor.changed]
 ```
 
-stdin:
+Other fields are `description`, optional `then`, `instances`, `deliver`, `enabled`. A cron script with `params`, `instances` or `expires` also defines a watch template: cron `params` is a list of `{ name, description?, required?, default? }`, whereas standalone watcher `params` is JSON Schema.
 
-```json
-{
-  "protocol": 1,
-  "kind": "watch",
-  "watcher": "k8s-pods",
-  "params": { "namespace": "dev", "level": "ERROR" },
-  "state": { "seen": {} },
-  "now": "2026-11-18T09:00:00.000Z",
-  "instance": { "id": "…", "origin": "agent", "questId": null, "sessionId": "ses_…", "expiresAt": 1795000000000 }
-}
+Instances, not templates, execute. `instances: [{ params: { target: example } }]` declares background instances. On-demand instances may bind to a quest or a recorded agent session:
+
+```bash
+arise watch watchers
+arise watch add monitor --param target=example --every 1m --ttl 120
+arise watch ls --all
+arise watch run <id>
+arise watch runs <id>
+arise watch reset <id>
+arise watch rm <id>
 ```
 
-`origin` is `background`, `agent` or `user`. Parameters are also exported as `ARISE_PARAM_<NAME>`; required ones are enforced and defaults filled in before the script starts.
+`watch add` also accepts `--quest`, `--session`, `--here` (reads `OPENCODE_SESSION_ID`), `--deliver`, `--agent`. CLI `--ttl` is minutes; configuration `expires` is a duration.
 
-stdout is the cron shape plus `done`: `{ "events": [...], "state": {...}, "notify": "text", "done": true, "start": [...] }`, all optional.
+Watch input includes `watcher`, `params`, `state`, `now`, `instance: { id, origin, questId, sessionId, expiresAt }`. Extra environment includes `ARISE_WATCH_ID`, `ARISE_WATCHER`, optional `ARISE_QUEST_ID` and parameter variables.
 
-- `start` starts quests, see "Starting quests from a script" below.
+Return `state`, `events`, `notify`, `start`, optional `done: true`. Missing `state` leaves it unchanged; null clears it. `done` ends the instance. Text is delivered directly. Notifications go to the bound quest/session and explicit delivery targets; unbound watches use the template's targets. Session delivery uses the session's recorded runtime owner.
 
-- `state` replaces the stored state of this instance (omit it to keep it, `null` clears it). Keep what you already reported there so the watcher stays quiet when nothing changed.
-- `events` go to the event bus (`custom.*`), so scoped Triggers in a wait can resolve the matching attempt with `wait.resolve`.
-- `notify` (or plain text output) is delivered, see below. Empty output or `[SILENT]` records a `silent` run.
-- `done: true` stops the instance after this run (a deploy finished, pods healthy).
-- A non-zero exit or a timeout is a failed run (`last_error` is kept). Five consecutive failures set an on-demand instance to `failed` (background instances keep retrying and only show `last_error`); a later success resets the count.
-
-**Delivery.** An unbound instance delivers `notify` to the watcher's `deliver` (or the instance's own). A quest-bound instance (`--quest <id>`) also queues the text into the quest: a `watch` timeline event plus a `quest.steer` event, which an attempt-bound Trigger can route through `wait.resolve fail` to an explicit repair step (the built-in `code-quest` does this). A session-bound instance (`--session <id>`) sends the text as a prompt into that OpenCode session through the runtime; bound instances do not also write the local file unless `--deliver local` is given.
-
-**Lifecycle.** On-demand instances expire after the TTL (`expired`), stop when their quest completes or is stopped (`stopped`, `quest ended`) and are deleted by `arise watch rm`. Background instances are reconciled from the YAML at startup and after every registry change (idempotent, keyed by watcher and parameters; entries removed from the YAML are dropped); `rm` only pauses them (`stopped`) and they come back as `active` after you restart them from the dashboard. Starting the same watcher with the same parameters and binding again refreshes the existing instance instead of creating a duplicate. Finished on-demand instances are purged after a week.
-
-**Agents.** Agent steps get a short `## Watchers` section in their system prompt (when watchers exist) that lists them and the quest-bound command. An OpenCode session outside arise finds its own id in `$OPENCODE_SESSION_ID`: `arise watch add k8s-pods --param namespace=dev --here` (or `--session "$OPENCODE_SESSION_ID"`), or the `arise_watch_add` MCP tool with `session` set to that value.
-
-`watchers:` on a pipeline step is rejected. Use `wait.with.watch` plus scoped `triggers` on the script's events or on `quest.steer`. Wait steps use `with.triggers`; `until`, `failOn` and `react` are rejected. Declare explicit repair steps and bounded `on.fail` routing instead.
-
-CLI: `arise watch watchers`, `add <watcher> --param k=v [--ttl 120] [--every 1m] [--quest id | --session id | --here] [--deliver local]`, `ls [--all]`, `run <id>`, `runs <id>`, `reset <id>` (clear state, fresh baseline), `rm <id>`. Test a script without an instance: `arise script test k8s-pods.py --kind watch --input input.json`.
-
-## Starting quests from a script
-
-A watcher run or a cron script run can start quests by returning `start`:
+Cron and watch scripts can return:
 
 ```json
 {
   "start": [
     {
-      "pipeline": "my-flow",
-      "repo": "/abs/path/to/repo",
-      "prompt": "text of the task, first line becomes the title",
-      "facts": { "ticket.key": "T-1" },
-      "dedupeKey": "T-1"
+      "pipeline": "daily-report",
+      "prompt": "Prepare the report",
+      "facts": { "report.date": "2026-11-25" },
+      "labels": { "team": "support" },
+      "dedupeKey": "daily-report-2026-11-25"
     }
   ]
 }
 ```
 
-- Only `prompt` is required. Without `pipeline` the request goes to the default pipeline (the built-in `intake` orchestrator), which runs autonomously for script requests: it routes on its own and only asks when no route makes sense. Put everything the orchestrator needs to decide (ticket text, links, repository hints) in `prompt` and `facts`.
-- `repo` is a repo id, name or absolute path. An absolute path of a git checkout that arise does not know yet is registered first. An unresolvable repo is reported in the run detail and starts nothing. Without `repo` the quest starts on the workspace repository (`~/.arise/workspace`, or `ARISE_WORKSPACE`), created and registered at daemon start.
-- `dedupeKey` makes the request idempotent: the first start records the event `quest.start` with key `<pipeline or default>:<dedupeKey>`, and later requests with the same key are skipped silently. Without it every request starts a quest.
-- Entries without `prompt` are ignored. The run detail lists each started quest.
+Start entries accept optional `repo`, `pipeline`, `facts`, `labels`, `dedupeKey`; `prompt` is required. A repeated dedupe key is skipped. Use an explicit pipeline for predictable automation.
 
-Webhook parsers emit events; `then: { uses: pipeline.start }` starts quests.
+## Webhooks
 
-## Webhook route
+`webhooks/report.yaml`:
 
 ```yaml
 verify:
-  token: { secret: GITLAB_HOOK_TOKEN, header: x-gitlab-token }
-eventHeader: x-gitlab-event
-deliveryHeader: x-gitlab-event-uuid
-events: [merge_request]
-match: { body.object_attributes.action: open }
-parser: gitlab-mr-transform.sh
-prompt: "Review merge request {{ event.body.title }} on {{ event.body.project }}: {{ event.body.url }}"
+  token: { secret: REPORT_HOOK_TOKEN, header: x-token }
+match: { body.action: ready }
+parser: parse-report.py
 then:
-  - uses: agent
-    with: { agent: reviewer, model: anthropic/claude-sonnet-5-5, repo: my-repo }
-deliver: [teams]
-coalesce: { key: "{{ event.body.project.path_with_namespace }}-{{ event.body.object_attributes.source_branch }}", window: 20s, maxWait: 2m }
-rateLimit: 60/min
+  - uses: pipeline.start
+    with:
+      pipeline: daily-report
+      prompt: "Report for {{ event.body.title }}"
 ```
 
-The route is `POST /hooks/<id>` and answers `202` once the delivery passed the quick checks; the work finishes in the background and the Webhooks page shows the result.
+Send to the separate webhook listener at `POST /hooks/report`, not the API port. `verify` supports `hmac-sha256`, `token` or a registered provider; see [Configuration](config.md). No verification is configured when `verify` is omitted, so configure it before exposing ingress.
 
-Order of processing:
+Public event payloads are `{ body, headers, query?, repo }`. Header names are lowercase. `match` uses relative paths (`body.action`); templates use `event.body.title`, `event.headers`, `event.repo`. Event metadata uses separate roots `eventName`, `eventSource`, `eventKey`.
 
-1. **Rate limit** (`rateLimit`): `429` beyond it.
-2. **Signature** (`verify`): `401` when wrong or when the secret key is unset. Use `hmac-sha256: { secret, header, prefix }`, `token: { secret, header }` or `provider` with `secret`; omit `verify` for unsigned deliveries.
-3. **Events** (`events`): the delivery is kept when the event header (`X-GitHub-Event`, `X-GitLab-Event`, or `eventHeader`, default `x-event-type`) or the payload's `object_kind`, `event_name` or `event_type` matches, ignoring case.
-4. **Idempotency**: the delivery id header (`deliveryHeader`; defaults `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`) is remembered; repeats answer `200 duplicate`.
-5. **Match** (`match`): dot-path equality relative to the normalized payload, for example `body.action: opened` or `headers.x-github-event: issues`.
-6. **Coalesce** (`coalesce.key` template, `window`, `maxWait`): bursts with the same key collapse into one run on the latest payload, with a top-level `coalesced` count (`{{ event.coalesced }}`). The window restarts on each delivery but never exceeds `maxWait` (default ten windows). With `then:`, grouping uses durable Trigger jobs and survives a restart; deliveries arriving during a run open the next group. The key reads the original body, before parsing.
-7. **Parser** (below).
-8. **`deliverOnly`**: render `prompt` and send it to `deliver`; no actions, no agent, no LLM.
-9. **Actions** (`then`), each with its own payload-relative `match`: `event.emit`, `pipeline.start`, `cron.run` or `agent`.
+A parser script receives `webhook: { id }`, `headers`, `raw`, `body`; `ARISE_HOOK_ID` is set. It can return:
 
-All event expressions and double-brace templates use the same context: `event` is the payload, and `eventName`, `eventSource`, `eventKey` are separate metadata roots. Webhook payloads are `{ body, headers, query?, repo }`; header names are lowercase, `query` contains URL query parameters, and `repo` is the resolved repository path (empty when unresolved). Use `{{ event.body.title }}`, `{{ event.headers.x-event }}` and `{{ event.repo }}`. `event.name`, `event.source` and `event.key` remain ordinary payload fields, not metadata. Bare payload paths and `payload.*`/`headers.*` roots are not supported; `event.<field>` never implicitly unwraps `body`. Unknown template paths stay as written, and exact lookups retain native types. Single braces are literal text. `match:` keys are always relative to the payload, without `event.`.
+- `{ body, repo?, events?, notify? }`: replace the body and optionally select a repository, emit events or notify delivery targets.
+- `{ ignore: true }` or silent output: ignore the delivery.
+- A plain object without those control keys: use it as the new body.
+- Text: use `{ text: "..." }` as the new body.
 
-### Parser script
+`parser` may instead name a built-in provider. Parsing precedes `then` action execution; admission filters run before parsing. Each `then` entry may have `when` and `match`.
 
-stdin:
+`events`/`eventHeader` select provider event names. `deliveryHeader` enables delivery-id dedupe. `rateLimit: 60/m` limits admission. `coalesce: { key: "{{ event.body.id }}", window: 10s, maxWait: 1m }` groups bursts. `deliverOnly: true` sends the rendered `prompt` to `deliver` targets without running actions.
 
-```json
-{
-  "protocol": 1,
-  "kind": "webhook",
-  "webhook": { "id": "gitlab-mr" },
-  "headers": { "x-gitlab-event": "…" },
-  "raw": "<raw body>",
-  "body": {}
-}
-```
+Admission finishes before `202`; work completes asynchronously. Use the dashboard delivery history or `GET /api/webhooks/:id/deliveries`. The authenticated `POST /api/webhooks/:id/test` bypasses signature checking and waits for processing.
 
-(`body` is `null` when the body is not JSON; `raw` is always the exact body.)
+## Triggers and events
 
-stdout:
-
-- JSON with any of `body`, `events`, `notify`, `repo`, `ignore`: `body` replaces only the body, `events` are emitted on the bus, `notify` is delivered to `deliver`, `repo` picks the repository, `ignore: true` drops the delivery.
-- Any other JSON object: that object becomes the new body.
-- Plain text: the body becomes `{ "text": "<output>" }`.
-- Empty or `[SILENT]`: the delivery is ignored. A non-zero exit or timeout records an error; queued stages retry with backoff.
-
-SDK `defineWebhookParser` receives `{ headers, raw, secret, body }`; its parse result contains `events` and optional `repoPath`/`deliveryId`.
-
-## Channel
-
-`channels/<id>.yaml`:
+`triggers/ready.yaml`:
 
 ```yaml
-id: teams
-send: teams-notify.py
-args: []
-env: [TEAMS_WEBHOOK_URL]
-timeout: 20s
-events: [needs_human, failed, quest.completed, info]
+when: custom.report.ready
+match: { count: 3 }
+then:
+  uses: channel.send
+  with: { message: "Ready: {{ event.count }}" }
+```
+
+Triggers fan out: all matching triggers can execute. `if` is an expression alternative to `match`; do not supply both. Optional `filter` names a script, `dedupeKey` deduplicates, `debounce` groups events, `rateLimit` and `concurrency` bound execution.
+
+A filter runs with `kind: webhook`, receiving `event`, `payload`, `trigger`. Silent output or `{ ignore: true }` drops the event; `{ payload: {...} }` replaces it; another object becomes the payload; text becomes `{ text }`.
+
+Declare custom event validation in `events/<id>.yaml` with `schema` (an object JSON Schema), optional `key` (a dotted payload path), `description`. File actions in `actions/<id>.yaml` require `run`, `with` and `outputs` object JSON Schemas; optional `requires`, `args`, `env`, `timeout`, `parallelSafe`, `permissions.network`. They use the step script protocol.
+
+## Channels
+
+`channels/report.yaml`:
+
+```yaml
+send: send-report.py
+env: [REPORT_TOKEN]
+timeout: 30s
+events: [quest.completed, quest.blocked]
 enabled: true
 ```
 
-Every enabled broadcast channel whose `events` filter matches receives each notification, next to the built-in Telegram and log channels. Project channels (`<project>/.arise/channels/`) only receive events of that project's quests. stdin:
+An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `receive`, `args`, `defaults`, `description`.
 
-```json
-{
-  "protocol": 1,
-  "kind": "notify",
-  "event": {
-    "kind": "needs_human",
-    "text": "message",
-    "title": null,
-    "actions": ["retry", "stop"],
-    "questId": "…",
-    "quest": { "title": "…", "branch": "arise/ab12cd34", "ref": "arise/ab12cd34", "repo": "my-repo" }
-  }
-}
-```
+Input is `{ protocol: 1, kind: "notify", event: { kind, text, title, actions, questId, quest } }`. `quest` is null when absent; otherwise it includes `title`, `ref`, `repo`. Exit zero means delivered; nonzero exit is recorded as failure. Latest results are in `GET /api/channel-results`.
 
-Event kinds: `needs_human`, `quest.completed`, `failed`, `info`, `question`, `review`. The output is ignored; exit non-zero to report a failure (shown on the Channels page; other channels are unaffected). A channel id can also be a `deliver` target of cron jobs and webhooks; then `event.kind` is `info`, `title` is the job or route id and `questId` is `cron:<id>` or `hooks:<id>`.
+## Guardrails
 
-## Examples
+`guardrails/<id>.yaml` declares `on` points (`beforeAgent`, `afterAgent`, `beforeStep`, `afterStep`), `run`, optional `args`, `env`, `timeout`, `appliesTo.labels`, `enabled`, `description`. Attach ids through global, pipeline or agent `guardrails`.
 
-All of these are in `examples/arise/scripts/` with their YAML in `examples/arise/`.
-
-**GitLab webhook transform (bash).** Keep only merge requests and reshape the payload (`gitlab-mr-transform.sh`):
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-input=$(cat)
-if [ "$(jq -r '.body.object_kind // ""' <<<"$input")" != "merge_request" ]; then
-  echo "[SILENT]"
-  exit 0
-fi
-jq -c '.body as $p | {
-  body: { title: $p.object_attributes.title, url: $p.object_attributes.url, branch: $p.object_attributes.source_branch, author: $p.user.username, project: $p.project.path_with_namespace },
-  notify: "Merge request \($p.object_attributes.action): \($p.object_attributes.title)"
-}' <<<"$input"
-```
-
-**Kubernetes crash loops (python cron).** Remember restart counts in `state`, emit an event only for new loops (`k8s-crashloop.py`):
-
-```python
-#!/usr/bin/env python3
-import json, subprocess, sys
-
-state = json.load(sys.stdin).get("state") or {}
-seen = state.get("restarts", {})
-pods = json.loads(subprocess.run(["kubectl", "get", "pods", "-A", "-o", "json"], capture_output=True, text=True, check=True).stdout)
-restarts, events, lines = {}, [], []
-for pod in pods["items"]:
-    for c in pod.get("status", {}).get("containerStatuses", []):
-        key = f'{pod["metadata"]["namespace"]}/{pod["metadata"]["name"]}/{c["name"]}'
-        restarts[key] = c.get("restartCount", 0)
-        if c.get("state", {}).get("waiting", {}).get("reason") == "CrashLoopBackOff" and restarts[key] > seen.get(key, 0):
-            events.append({"name": "custom.k8s.crashloop", "payload": {"pod": pod["metadata"]["name"]}, "key": f"{key}:{restarts[key]}"})
-            lines.append(f"{key} is crash looping")
-json.dump({"events": events, "state": {"restarts": restarts}, **({"notify": "\n".join(lines)} if lines else {})}, sys.stdout)
-```
-
-**Jenkins deploy step that waits (bash).** First run triggers the job and returns `wait`; re-runs poll it (`jenkins-deploy.sh`, abridged):
-
-```bash
-#!/usr/bin/env bash
-input=$(cat)
-build=$(jq -r '.facts["deploy.build"] // ""' <<<"$input")
-if [ -z "$build" ]; then
-  location=$(curl -fsS -o /dev/null -D - -X POST -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/$1/build" | tr -d '\r' | awk 'tolower($1)=="location:" {print $2}')
-  jq -nc --arg b "$location" '{outcome: "wait", detail: "queued", facts: {"deploy.build": $b}}'
-  exit 0
-fi
-result=$(curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" "${build}api/json" | jq -r '.result // ""')
-case "$result" in
-  SUCCESS) echo '{"outcome":"success","detail":"deployed"}' ;;
-  "")      echo '{"outcome":"wait","detail":"running"}' ;;
-  *)       jq -nc --arg r "$result" '{outcome: "fail", detail: $r}' ;;
-esac
-```
-
-**Teams channel (python).** Post to an incoming webhook (`teams-notify.py`):
-
-```python
-#!/usr/bin/env python3
-import json, os, sys, urllib.request
-
-event = json.load(sys.stdin)["event"]
-card = {"@type": "MessageCard", "@context": "https://schema.org/extensions", "summary": event["kind"], "title": event.get("title") or event["kind"], "text": event["text"]}
-req = urllib.request.Request(os.environ["TEAMS_WEBHOOK_URL"], data=json.dumps(card).encode(), headers={"Content-Type": "application/json"})
-urllib.request.urlopen(req, timeout=15)
-```
-
-## Testing a script
-
-Run it the way arise would, without a quest, job or delivery:
-
-```sh
-echo '{"state":{"restarts":{}}}' > input.json
-arise script test k8s-crashloop.py --kind cron --input input.json
-arise script test k8s-pods.py --kind watch --input input.json
-arise script test deploy.sh --kind step --arg my-service --arg prod --env JENKINS_URL=https://jenkins.example.com
-```
-
-`--arg` and `--env KEY=VALUE` can be repeated; they map to `args` and `env` of `POST /api/scripts/test`. Write `--arg=-x` for an argument that starts with a dash.
-
-It prints how the output is read (`json`, `text`, `silent` or `failed`). The Cron, Webhooks, Channels and Watchers pages also have Validate buttons (they check that the script can be found) and the Channels page can send a test notification. `POST /api/webhooks/:id/test` replays a payload through a route synchronously.
-
-## Migrating from extensions
-
-User TypeScript extensions (`~/.arise/extensions/`, `<project>/.arise/extensions/`) are no longer loaded and `arise extension` is gone. Configure built-ins under `modules.<id>`; `extensions.<id>` and `integrations.<id>` are rejected. Replace
-
-- a custom step with a `kind: script` step,
-- a probe used by a cron job with a watcher (`watchers/<id>.yaml` or `defineWatcher`) and a wait step that uses `until: { event }` plus optional `watch: { uses, with }`,
-- a webhook provider with `signature:` plus a `transform` script,
-- a channel with a `channels/<id>.yaml`.
-
-## Durable jobs and Trigger failures
-
-Cron, watch, trigger, event-match and retry work is stored as rows in `jobs` and claimed with a lease. Every claim gets its own random token, so two workers (or a restarted daemon) never share an owner, and a stale worker cannot complete, retry or fail a job that was reclaimed. A long handler renews its lease. A job that fails more than eight times, has a kind nobody handles, or was interrupted that often stays in `jobs` with `failed = 1` and `last_error`, and the bus gets `arise.job.failed { job, kind, dedupeKey, attempts, error }`. A recurring cron or watch job that enqueues its own next run while it executes keeps that successor.
-
-A cron run is one durable event: `cron.<id>` is stored with the `cron_runs` row in one transaction (payload `job`, `key`, `trigger`, `runId`, `date`, `time`). The shared outbox routes it to the hidden `cron:<id>` trigger, to every `triggers/*.yaml` that listens to `cron.<id>` and to wait subscriptions; the `trigger.run` job of the hidden trigger runs the action with the cron variables and settles the `cron_runs` row (`success`, `fail`, `skipped`). A daemon killed before the event is dispatched replays it on start.
-
-`triggers/<id>.yaml` files are compiled with the ones implied by webhooks, cron jobs and watchers. `filter:` is a script that receives `{ event, trigger, payload }` and answers `[SILENT]` or `{ "ignore": true }` to drop the event, a JSON object (or `{ "payload": {...} }`) to replace its payload, and exits non-zero to fail the run (the job is retried with backoff). It runs for every event source, including `hook.<id>`.
-
-A webhook with `then:` (and not `deliverOnly`) is stored first and processed by jobs: the delivery becomes `hook.<id>` and answers `202` at once. The public payload is `{ body, headers, query?, repo }`; `raw` and `delivery` are internal fields. The `webhook:<id>` stage trigger carries coalescing and rate limits; it runs the parser once, emits its `events`, delivers its `notify`, and stores `hook.<id>.ready` with the transformed body and top-level `coalesced` count. Each `then:` is its own trigger on `hook.<id>.ready` (or its explicit `when` event) with payload-relative `match`. A parser that exits non-zero fails the stage and retries with backoff; `[SILENT]` or `ignore: true` records `ignored`. Webhooks without `then:` and `deliverOnly` keep the inline path and in-memory coalescing.
-
-## Pack scripts
-
-Pack scripts use the same out-of-process protocol as local scripts. They resolve relative to the defining pack and receive `ARISE_PACK_ID`, `ARISE_PACK_VERSION`, `ARISE_PACK_DIR` and JSON `ARISE_PACK_CONFIG`. They run with the user's permissions, without a sandbox. Secret values belong in the daemon's secret/environment facilities, never in the manifest or pack tree. See [Packs](packs.md).
+Input includes `point`, `input`, `quest: { id }`, `step: { id }`. Output must be a JSON decision object: `{ decision: "allow" }`, `{ decision: "block", reason, needsHuman? }`, `{ decision: "modify", input }` or `{ decision: "retry", reason }`. Retry is only valid at `afterAgent`. Silent/text output is a configuration error, not implicit approval.
