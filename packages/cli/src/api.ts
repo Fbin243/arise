@@ -22,6 +22,8 @@ export type WatcherDefView = Data<Route["watchers"]["$get"]>["items"][number];
 export type WatchAddBody = Parameters<Route["watches"]["$post"]>[0]["json"];
 export type ScriptTestBody = Parameters<Route["scripts"]["test"]["$post"]>[0]["json"];
 export type ScriptTestResult = Data<Route["scripts"]["test"]["$post"]>;
+export type RoutePreviewView = Data<Route["routes"]["test"]["$post"]>;
+export type RouteTestBody = Parameters<Route["routes"]["test"]["$post"]>[0]["json"];
 export type WorktreeView = Data<Route["quests"][":id"]["worktrees"]["$get"]>[number];
 export type ValidateReport = Data<Route["registry"]["validate"]["$post"]>;
 export type ConfigProblem = ValidateReport["problems"][number];
@@ -142,6 +144,9 @@ export class AriseApi {
   }
   setIntegration(id: string, enabled: boolean) {
     return unwrap(this.api.integrations[":id"].$patch({ param: { id }, query: {}, json: { enabled } }));
+  }
+  routeTest(body: RouteTestBody) {
+    return unwrap(this.api.routes.test.$post({ json: body }));
   }
   testScript(body: ScriptTestBody) {
     return unwrap(this.api.scripts.test.$post({ json: body }));
