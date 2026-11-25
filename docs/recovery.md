@@ -83,7 +83,7 @@ Every `recovery.watchdogMin` minutes (default 5), the watchdog checks stuck exec
 
 Watchers record their last successful/silent/done run. A failed instance or one missing successful runs for `watcherStaleFactor` intervals (at least a minute) becomes unhealthy. Events are `arise.watcher.unhealthy` and `arise.watcher.recovered`. Failing background instances back off and can restart automatically; disabled templates are ignored.
 
-`arise doctor` and `GET /api/health/doctor` report `{ status, at, checks }`. Each check has `id`, `label`, `status`, `detail`; statuses are `ok`, `warn`, `fail`. Checks cover daemon, database integrity, disk, runtime reachability, stuck/waiting quests, watchers, registry problems and STOP. The command exits with code 1 on failure. `POST /api/health/doctor/scan` runs a watchdog scan immediately.
+`arise doctor` and `GET /api/health/doctor` report `{ status, at, checks }`. Each check has `id`, `label`, `status`, `detail`; statuses are `ok`, `warn`, `fail`. Checks cover daemon, database integrity, disk, runtime reachability (`warn` instead of `fail` when opencode is not installed), stuck/waiting quests, watchers, registry problems and STOP. The command exits with code 1 on failure. `POST /api/health/doctor/scan` runs a watchdog scan immediately.
 
 ## Defaults
 

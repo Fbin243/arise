@@ -1,4 +1,5 @@
 import { existsSync, statfsSync } from "node:fs";
+import { OPENCODE_UNAVAILABLE } from "@arise/adapters";
 import { evaluateHealth, parsePause, probeRuntimes, scanQuests } from "@arise/core";
 import type { RuntimeScope, Store, WatchService } from "@arise/core";
 import type { ConfigRuntime } from "./config-runtime.js";
@@ -71,11 +72,15 @@ function disk(scope: DoctorScope): DoctorCheck {
   }
 }
 
+export const OPENCODE_HINT = "install opencode to run agent steps";
+
 async function runtime(scope: DoctorScope): Promise<DoctorCheck> {
   const probes = await probeRuntimes(scope.runtimes);
   if (probes.length === 0) return check("runtime", "Agent runtime", "ok", "no probe available");
   const down = probes.filter((p) => !p.ok);
   if (down.length === 0) return check("runtime", "Agent runtime", "ok", "reachable");
+  if (down.every((p) => p.detail === OPENCODE_UNAVAILABLE))
+    return check("runtime", "Agent runtime", "warn", `${OPENCODE_UNAVAILABLE}; ${OPENCODE_HINT}`);
   return check(
     "runtime",
     "Agent runtime",

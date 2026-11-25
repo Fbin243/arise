@@ -1,0 +1,33 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api";
+import { runtimeNotice } from "../runtime-notice";
+import { ghostButton } from "../ui";
+
+export function RuntimeBanner() {
+  const doctor = useQuery({ queryKey: ["doctor"], queryFn: api.doctor, refetchInterval: 30_000 });
+  const [copied, setCopied] = useState(false);
+  const notice = runtimeNotice(doctor.data);
+  if (notice === undefined) return null;
+  const copy = () => {
+    void navigator.clipboard.writeText(notice.command).then(() => setCopied(true));
+  };
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/50 bg-warn/10 px-6 py-2 text-sm max-md:px-3.5"
+    >
+      <b className="font-medium text-warn">{notice.title}</b>
+      <span className="min-w-0 text-muted">
+        Pipelines without agent steps run normally.{" "}
+        <a href={notice.link} target="_blank" rel="noreferrer">
+          opencode.ai
+        </a>
+      </span>
+      <code className="ml-auto break-all text-fg max-md:ml-0">{notice.command}</code>
+      <button type="button" className={`${ghostButton} min-h-7 px-2 py-0.5`} onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
