@@ -17,7 +17,7 @@ labels: bug
 ## Environment
 
 - arise version (`arise version`):
-- Install method (source, Docker, binary):
+- Install method (source, binary):
 - OS:
 - Runtime in use (`opencode`, `llm`, `acp`):
 
