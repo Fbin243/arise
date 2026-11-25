@@ -153,7 +153,8 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       home: cfg.home,
       ...(cfg.workspace === undefined ? {} : { workspace: cfg.workspace }),
       env,
-      runtimes: (providers) => createRuntimeRegistry(runtime, { providers, env: (name) => env.get(name) }),
+      runtimes: (providers) =>
+        createRuntimeRegistry(runtime, { providers, env: (name) => env.get(name), warn: (message) => log.warn(message) }),
       modules: moduleHost,
       channels: [createLogChannel((line) => log.info(line), infra.locale)],
       namer: async (prompt) => {

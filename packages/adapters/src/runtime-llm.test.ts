@@ -93,3 +93,47 @@ test("abort mid-stream cancels the upstream http request", async () => {
     await server.stop(true);
   }
 });
+
+function usageServer(promptTokens: number, completionTokens: number): ReturnType<typeof Bun.serve> {
+  const frame = (payload: Record<string, unknown>): string =>
+    `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "m", ...payload })}\n\n`;
+  const body =
+    frame({ choices: [{ index: 0, delta: { content: "ok" }, finish_reason: null }] }) +
+    frame({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) +
+    frame({
+      choices: [],
+      usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: promptTokens + completionTokens },
+    }) +
+    "data: [DONE]\n\n";
+  return Bun.serve({ port: 0, fetch: () => new Response(body, { headers: { "content-type": "text/event-stream" } }) });
+}
+
+test("cost event prices tokens with the provider pricing and warns once when it is missing", async () => {
+  const server = usageServer(2000, 1000);
+  try {
+    const providers = { test: { baseURL: `http://127.0.0.1:${server.port}/v1` } };
+    const warnings: string[] = [];
+    const priced = createLlmRuntime({
+      resolveModel: (ref) => resolveLlmModel(ref, providers, () => undefined),
+      pricing: () => ({ input: 0.5, output: 1.5 }),
+      warn: (message) => warnings.push(message),
+    });
+    const result = await collectAgentRun(priced, req);
+    expect(result.costUsd).toBeCloseTo(0.0025, 10);
+    expect(result.tokens).toBe(3000);
+    expect(warnings).toEqual([]);
+
+    const unpriced = createLlmRuntime({
+      resolveModel: (ref) => resolveLlmModel(ref, providers, () => undefined),
+      pricing: () => undefined,
+      warn: (message) => warnings.push(message),
+    });
+    const first = await collectAgentRun(unpriced, req);
+    await collectAgentRun(unpriced, { ...req, runId: "r2" });
+    expect(first.costUsd).toBe(0);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("llm.providers.test.pricing");
+  } finally {
+    await server.stop(true);
+  }
+});

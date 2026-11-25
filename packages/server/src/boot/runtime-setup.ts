@@ -1,4 +1,4 @@
-import { createAcpRuntime, createLlmRuntime, resolveAcpEnv, resolveLlmModel, type LlmProviderConfig } from "@arise/adapters";
+import { createAcpRuntime, createLlmRuntime, providerOf, resolveAcpEnv, resolveLlmModel, type LlmProviderConfig } from "@arise/adapters";
 import type { AgentRuntime } from "@arise/sdk/ports";
 import { RuntimeRegistry, type Registries } from "@arise/core";
 import { dirname, isAbsolute, join } from "node:path";
@@ -7,6 +7,7 @@ import { aliasesOf, originOf } from "../packs/registry.js";
 interface LlmSetup {
   providers: () => Record<string, LlmProviderConfig>;
   env: (name: string) => string | undefined;
+  warn?: (message: string) => void;
 }
 
 export function createRuntimeRegistry(
@@ -16,6 +17,8 @@ export function createRuntimeRegistry(
   return new RuntimeRegistry().register(opencode).register(
     createLlmRuntime({
       resolveModel: (ref) => resolveLlmModel(ref, llm.providers(), llm.env),
+      pricing: (ref) => llm.providers()[providerOf(ref)]?.pricing,
+      ...(llm.warn === undefined ? {} : { warn: llm.warn }),
     }),
   );
 }

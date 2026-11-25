@@ -52,7 +52,7 @@ Additional top-level keys:
 - `limits.semaphores`: `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency.
 - `recovery`: retry, restart and watchdog settings; see [Recovery](recovery.md).
 - `observability.otlp`: `enabled`, `endpoint`, `serviceName`, `headerEnv` (HTTP header to secret-variable name).
-- `llm.providers.<id>`: `baseURL`, `apiKey` (environment variable name) for the `llm` runtime.
+- `llm.providers.<id>`: `baseURL`, `apiKey` (environment variable name) and `pricing` (`input`, `output`: USD per 1M tokens, used to compute run cost) for the `llm` runtime.
 - `modules.<id>`: built-in integration settings. Use `GET /api/integrations` for their schemas and state.
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md).
