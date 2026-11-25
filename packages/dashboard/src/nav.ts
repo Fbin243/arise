@@ -19,6 +19,7 @@ export const NAV: NavGroup[] = [
       { tab: "cron", label: "Cron" },
       { tab: "webhooks", label: "Webhooks" },
       { tab: "channels", label: "Channels" },
+      { tab: "routes", label: "Routes" },
     ],
   },
   {

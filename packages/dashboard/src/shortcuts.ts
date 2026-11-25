@@ -23,6 +23,7 @@ const defs = [
   { id: "go.cron", label: "Go to Cron", group: "Navigate", binding: "g j", tab: "cron" },
   { id: "go.webhooks", label: "Go to Webhooks", group: "Navigate", binding: "g w", tab: "webhooks" },
   { id: "go.channels", label: "Go to Channels", group: "Navigate", binding: "g n", tab: "channels" },
+  { id: "go.routes", label: "Go to Routes", group: "Navigate", binding: "g r", tab: "routes" },
   { id: "go.sessions", label: "Go to Sessions", group: "Navigate", binding: "g e", tab: "sessions" },
   { id: "go.analytics", label: "Go to Analytics", group: "Navigate", binding: "g a", tab: "analytics" },
   { id: "go.logs", label: "Go to Logs", group: "Navigate", binding: "g l", tab: "logs" },

@@ -16,6 +16,7 @@ import { QuestProgress } from "../components/QuestProgress";
 import { QuestTimeline } from "../components/QuestTimeline";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
+import { routedBy } from "../routes-text";
 import { useLockPageScroll } from "../use-lock-page-scroll";
 import {
   actions,
@@ -228,6 +229,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
         <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
         <span>${data.costUsd.toFixed(2)}</span>
         <span className="select-all wrap-anywhere">quest {data.id}</span>
+        {data.route !== null && <span>Routed by {routedBy(data.route)}</span>}
         {sessions.map((sid) => (
           <span key={sid} className="select-all wrap-anywhere">
             session {sid}

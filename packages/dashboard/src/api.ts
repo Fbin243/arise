@@ -55,6 +55,11 @@ export type SessionView = Data<R["sessions"]["$get"]>[number];
 export type DoctorReport = Data<R["health"]["doctor"]["$get"]>;
 export type CheckStatus = DoctorReport["status"];
 export type AgentTest = Data<R["agents"][":id"]["test"]["$post"]>;
+export type RoutesView = Data<R["routes"]["$get"]>;
+export type RouteEntry = RoutesView["routes"][number];
+export type RoutePreview = Data<R["routes"]["test"]["$post"]>;
+export type RouteTestInput = Parameters<R["routes"]["test"]["$post"]>[0]["json"];
+export type QuestRoute = NonNullable<QuestDetail["route"]>;
 export type PipelineTest = Data<R["pipelines"][":id"]["test"]["$post"]>;
 
 export function prOf(q: Pick<Quest, "facts">): { number: number; url: string } | null {
@@ -109,6 +114,8 @@ export const api = {
     prompt: string,
     opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
   ) => unwrap(http().api.requests.$post({ json: { ...(repo === undefined ? {} : { repo }), text: prompt, source: "http", ...opts } })),
+  routes: (repo: string | null) => unwrap(http().api.routes.$get({ query: repoQuery(repo) })),
+  testRoute: (body: RouteTestInput) => unwrap(http().api.routes.test.$post({ json: body })),
   answer: (id: string, text: string) =>
     unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "answer", note: text } })),
   feedback: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),

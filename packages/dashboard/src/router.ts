@@ -11,6 +11,7 @@ export type Tab =
   | "cron"
   | "webhooks"
   | "channels"
+  | "routes"
   | "config"
   | "keys"
   | "integrations"
@@ -35,6 +36,7 @@ export const TABS: Tab[] = [
   "cron",
   "webhooks",
   "channels",
+  "routes",
   "config",
   "keys",
   "integrations",

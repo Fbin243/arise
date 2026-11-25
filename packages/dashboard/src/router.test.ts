@@ -14,6 +14,11 @@ describe("router", () => {
     expect(parseHash("#/cron/nightly")).toEqual({ tab: "cron", id: "nightly" });
   });
 
+  it("routes the routes page", () => {
+    expect(parseHash("#/routes")).toEqual({ tab: "routes", id: null });
+    expect(buildHash("routes")).toBe("#/routes");
+  });
+
   it("routes settings", () => {
     expect(parseHash("#/settings")).toEqual({ tab: "settings", id: null });
     expect(buildHash("settings")).toBe("#/settings");
