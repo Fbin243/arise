@@ -7,6 +7,7 @@ import { hostTarget, outfileFor } from "./binary-targets.ts";
 const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const BARE_PATH = "/usr/bin:/bin";
 const idleMs = Number(flag("idle") ?? 3) * 1000;
 
 function inherited(env: Record<string, string | undefined>): Record<string, string> {
@@ -55,6 +56,8 @@ if (version.exitCode !== 0 || !/^arise \d+\.\d+\.\d+/.test(version.stdout.toStri
   fail(`arise version failed: ${version.stderr.toString()}`);
 console.log(version.stdout.toString().trim());
 
+if (Bun.which("opencode", { PATH: BARE_PATH }) !== null) fail(`opencode is installed in ${BARE_PATH}; the smoke must run without it`);
+
 const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
 const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
 const port = freePort();
@@ -62,7 +65,15 @@ const webhookPort = freePort();
 const started = performance.now();
 const daemon = Bun.spawn([binary, "daemon"], {
   cwd,
-  env: { ...inherited(Bun.env), ARISE_HOME: home, ARISE_PORT: String(port), ARISE_WEBHOOK_PORT: String(webhookPort), ARISE_TUNNEL: "none" },
+  env: {
+    ...inherited(Bun.env),
+    ARISE_HOME: home,
+    ARISE_PORT: String(port),
+    ARISE_WEBHOOK_PORT: String(webhookPort),
+    ARISE_TUNNEL: "none",
+    GITHUB_TOKEN: "smoke-token",
+    PATH: BARE_PATH,
+  },
   stdout: "pipe",
   stderr: "pipe",
 });

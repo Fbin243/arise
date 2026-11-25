@@ -11,6 +11,8 @@ import type {
 import { FULL_RUNTIME_CAPS, createEventStream } from "@arise/sdk/ports";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity, toAgentEvent, type ActivityEvent } from "./activity.js";
 import { connectService, type Host } from "../opencode-client.js";
+import { OpenCodeMissingError } from "./server.js";
+import { OPENCODE_UNAVAILABLE, unavailableHost } from "./unavailable.js";
 import { ancestorWarner } from "./ancestors.js";
 import { ReloadGate } from "./gate.js";
 import { watchPermissions } from "./guard.js";
@@ -353,15 +355,22 @@ class OpenCodeSessions implements OpenCodeRuntime {
   }
 }
 
-export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): Promise<OpenCodeRuntime> {
+async function connectOrDegrade(opts: OpenCodeRuntimeOptions): Promise<Host> {
   const root = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode");
-  const host =
-    opts.host ??
-    (await connectService({
+  try {
+    return await connectService({
       root,
       env: opts.inheritedEnv ?? {},
       lookup: opts.env ?? (() => undefined),
       warn: opts.warn ?? (() => undefined),
-    }));
-  return new OpenCodeSessions(host, opts);
+    });
+  } catch (error) {
+    if (!(error instanceof OpenCodeMissingError)) throw error;
+    opts.warn?.(`${OPENCODE_UNAVAILABLE}; agent runs that need it will fail until it is installed and the daemon restarts`);
+    return unavailableHost(OPENCODE_UNAVAILABLE);
+  }
+}
+
+export async function createOpenCodeRuntime(opts: OpenCodeRuntimeOptions = {}): Promise<OpenCodeRuntime> {
+  return new OpenCodeSessions(opts.host ?? (await connectOrDegrade(opts)), opts);
 }
