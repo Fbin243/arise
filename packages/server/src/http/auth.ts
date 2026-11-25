@@ -16,6 +16,16 @@ export function apiAccess(d: { auth: ApiAuth; allowedOrigins: string[] }) {
   });
 }
 
+const SESSION_TTL_MS = 12 * 3_600_000;
+
+function sessionValue(cookie: string | undefined): string | undefined {
+  return cookie
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("arise_session="))
+    ?.slice(14);
+}
+
 function equal(a: string, b: string): boolean {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(a), digest(b));
@@ -23,7 +33,7 @@ function equal(a: string, b: string): boolean {
 
 export class ApiAuth {
   private readonly codes = new Map<string, number>();
-  private readonly sessions = new Set<string>();
+  private readonly sessions = new Map<string, number>();
 
   constructor(private readonly token: string) {
     if (token === "") throw new Error("API token must not be empty");
@@ -34,12 +44,12 @@ export class ApiAuth {
   }
 
   session(cookie: string | undefined): boolean {
-    const value = cookie
-      ?.split(";")
-      .map((part) => part.trim())
-      .find((part) => part.startsWith("arise_session="))
-      ?.slice(14);
-    return value !== undefined && this.sessions.has(value);
+    const value = sessionValue(cookie);
+    if (value === undefined) return false;
+    const expires = this.sessions.get(value);
+    if (expires === undefined) return false;
+    if (expires <= Date.now()) this.sessions.delete(value);
+    return expires > Date.now();
   }
 
   loginCode(): string {
@@ -54,8 +64,15 @@ export class ApiAuth {
     const expires = this.codes.get(code);
     this.codes.delete(code);
     if (expires === undefined || expires <= Date.now()) return undefined;
+    for (const [session, sessionExpires] of this.sessions) if (sessionExpires <= Date.now()) this.sessions.delete(session);
     const session = randomBytes(32).toString("hex");
-    this.sessions.add(session);
-    return `arise_session=${session}; HttpOnly; SameSite=Strict; Path=/`;
+    this.sessions.set(session, Date.now() + SESSION_TTL_MS);
+    return `arise_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`;
+  }
+
+  logout(cookie: string | undefined): string {
+    const value = sessionValue(cookie);
+    if (value !== undefined) this.sessions.delete(value);
+    return "arise_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0";
   }
 }

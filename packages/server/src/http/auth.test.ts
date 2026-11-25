@@ -80,3 +80,38 @@ test("login codes expire and API can mint fresh codes only with a bearer", async
   expect(auth.bearer("Basic secret")).toBe(false);
   expect(auth.bearer("Bearer ")).toBe(false);
 });
+
+test("sessions expire after their lifetime", () => {
+  const auth = new ApiAuth("secret");
+  const now = Date.now;
+  try {
+    Date.now = () => 1000;
+    const cookie = auth.login(auth.loginCode()) ?? "";
+    expect(cookie).toContain("Max-Age=43200");
+    const pair = cookie.split(";")[0] ?? "";
+    expect(auth.session(pair)).toBe(true);
+    Date.now = () => 1000 + 12 * 3_600_000 - 1;
+    expect(auth.session(pair)).toBe(true);
+    Date.now = () => 1000 + 12 * 3_600_000;
+    expect(auth.session(pair)).toBe(false);
+    expect(auth.session(pair)).toBe(false);
+    expect(auth.session(undefined)).toBe(false);
+    expect(auth.session("arise_session=unknown")).toBe(false);
+  } finally {
+    Date.now = now;
+  }
+});
+
+test("logout ends the session server-side and clears the cookie", async () => {
+  const { rawApp, auth } = fixture();
+  const login = await rawApp.request(`/auth?token=${auth.loginCode()}`);
+  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const origin = "http://127.0.0.1:7777";
+  expect((await rawApp.request("/api/dashboard/logout", { method: "POST", headers: { cookie } })).status).toBe(403);
+  expect((await rawApp.request("/api/quests", { headers: { cookie } })).status).toBe(200);
+  expect((await rawApp.request("/api/dashboard/logout", { method: "POST" })).status).toBe(401);
+  const out = await rawApp.request("/api/dashboard/logout", { method: "POST", headers: { cookie, origin } });
+  expect(out.status).toBe(200);
+  expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
+  expect((await rawApp.request("/api/quests", { headers: { cookie } })).status).toBe(401);
+});
