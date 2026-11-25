@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
-import { bootConfig, readProcessEnv, stopFilePath } from "./env.js";
+import { bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 
 test("boot config reads only named variables and falls back to home-relative defaults", () => {
   const cfg = bootConfig({ ARISE_HOME: "/h", ARISE_PORT: "9000", ARISE_TUNNEL: "off", ARISE_LOCALE: "en" });
   expect(cfg).toEqual({
     home: "/h",
+    host: "127.0.0.1",
+    allowedHosts: [],
     port: 9000,
     webhookPort: 9001,
     logLevel: "info",
@@ -28,4 +30,18 @@ test("process env snapshot only keeps defined strings", () => {
   const vars = readProcessEnv();
   expect(typeof vars["PATH"]).toBe("string");
   expect(Object.values(vars).every((v) => typeof v === "string")).toBe(true);
+});
+
+test("bind host defaults to loopback and allowed hosts are a trimmed comma list", () => {
+  expect(bootConfig({}).host).toBe("127.0.0.1");
+  expect(bootConfig({}).allowedHosts).toEqual([]);
+  expect(bootConfig({ ARISE_HOST: "0.0.0.0", ARISE_ALLOWED_HOSTS: " a.example, b.example:8443 ,," })).toMatchObject({
+    host: "0.0.0.0",
+    allowedHosts: ["a.example", "b.example:8443"],
+  });
+});
+
+test("loopback detection covers IPv4, IPv6 and localhost only", () => {
+  for (const host of ["127.0.0.1", "127.1.2.3", "localhost", "::1", "[::1]"]) expect(isLoopbackHost(host)).toBe(true);
+  for (const host of ["0.0.0.0", "::", "192.168.1.5", "example.com", "127.0.0.1.example.com", ""]) expect(isLoopbackHost(host)).toBe(false);
 });

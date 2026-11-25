@@ -29,9 +29,13 @@ export function ensureWebhookSecret(home: string, env: AppEnv): void {
   env.set(WEBHOOK_SECRET, secret);
 }
 
-export function ensureApiToken(home: string, env: AppEnv): string {
+export function ensureApiToken(home: string, env: AppEnv, explicitOnly = false): string {
   const override = env.get("ARISE_API_TOKEN");
   if (override !== undefined && override !== "") return override;
+  if (explicitOnly)
+    throw new Error(
+      "ARISE_HOST is not loopback: set ARISE_API_TOKEN in the environment; a generated token file is not used on exposed binds",
+    );
   const file = join(home, "state", "api-token");
   mkdirSync(join(home, "state"), { recursive: true, mode: 0o700 });
   if (!existsSync(file)) writeFileSync(file, `${randomBytes(32).toString("hex")}\n`, { mode: 0o600, flag: "wx" });
@@ -42,10 +46,15 @@ export function ensureApiToken(home: string, env: AppEnv): string {
   return token;
 }
 
-export async function loadSecrets(home: string, processVars: Vars, githubToken: () => Promise<string>): Promise<AppEnv> {
+export async function loadSecrets(
+  home: string,
+  processVars: Vars,
+  githubToken: () => Promise<string>,
+  explicitApiToken = false,
+): Promise<AppEnv> {
   const env = createEnv({ ...readDotEnv(home), ...processVars });
   ensureWebhookSecret(home, env);
-  ensureApiToken(home, env);
+  ensureApiToken(home, env, explicitApiToken);
   if ((env.get(GITHUB_TOKEN) ?? "") === "") {
     const token = await githubToken();
     if (token !== "") env.set(GITHUB_TOKEN, token);
