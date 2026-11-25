@@ -31,7 +31,7 @@ const files = {
   ].join("\n"),
 };
 
-process.env.TEAMS_HOOK_TOKEN = "teams-secret";
+process.env["TEAMS_HOOK_TOKEN"] = "teams-secret";
 
 const post = (engine: ReturnType<typeof setup>["engine"], headers: Record<string, string>, body: unknown) =>
   handleHook(engine, "teams", { headers, raw: JSON.stringify(body), wait: true });

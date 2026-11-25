@@ -228,7 +228,7 @@ describe("background watchers", () => {
     s.engine.reloadAll();
     const list = s.engine.automation.watches.records.list();
     expect(list).toHaveLength(2);
-    expect(list.map((i) => [i.params.ns, i.everyMs, i.origin, i.expiresAt]).sort()).toEqual([
+    expect(list.map((i) => [i.params["ns"], i.everyMs, i.origin, i.expiresAt]).sort()).toEqual([
       ["a", 30_000, "background", null],
       ["b", 120_000, "background", null],
     ]);

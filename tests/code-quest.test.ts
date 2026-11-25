@@ -26,14 +26,14 @@ describe("code-quest end to end", () => {
     h.gh.pr.ciState = "success";
     h.gh.pr.checks = [{ name: "lint", state: "success" }];
     await h.pollNow();
-    expect(h.status(id).ci).toBe("wait");
+    expect(h.status(id)["ci"]).toBe("wait");
     expect(h.gh.calls).not.toContain("merge");
     h.gh.pr.checks = [
       { name: "lint", state: "success" },
       { name: "test", state: "success" },
     ];
     await h.pollNow();
-    expect(h.status(id).merge).toBe("success");
+    expect(h.status(id)["merge"]).toBe("success");
     expect(h.gh.calls).toContain("merge");
   });
 
@@ -56,7 +56,7 @@ describe("code-quest end to end", () => {
     h.gh.pr.ciState = "success";
     await h.pollNow();
     expect(h.gh.calls).toContain("check");
-    expect(h.status(id).merge).toBe("success");
+    expect(h.status(id)["merge"]).toBe("success");
     expect(h.engine.store.questEvents.list(id).some((e) => e.kind === "review_carried")).toBe(true);
   });
 
@@ -68,7 +68,7 @@ describe("code-quest end to end", () => {
     h.gh.pr.headSha = "sha2";
     h.gh.pr.ciState = "success";
     await h.pollNow();
-    expect(h.status(id).ci).toBe("wait");
+    expect(h.status(id)["ci"]).toBe("wait");
     const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
     if (observed === undefined) throw new Error("missing CI observation");
     h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
@@ -84,7 +84,7 @@ describe("code-quest end to end", () => {
     h.gh.pr.approved = false;
     h.gh.pr.changesRequested = true;
     await h.pollNow();
-    expect(h.status(id).ci).toBe("wait");
+    expect(h.status(id)["ci"]).toBe("wait");
     const observed = h.engine.store.events.bus(["github.ci.finished"], 0).at(-1);
     if (observed === undefined) throw new Error("missing CI observation");
     h.engine.bus.emit(observed.name, observed.payload, { key: `after-repair:${id}`, source: "provider-observation" });
@@ -95,7 +95,7 @@ describe("code-quest end to end", () => {
     h.engine.commands.restart(id);
     await h.settle();
     await h.pollNow();
-    expect(h.status(id).merge).toBe("success");
+    expect(h.status(id)["merge"]).toBe("success");
     expect(h.gh.calls).toContain("merge");
   });
 
@@ -131,11 +131,11 @@ describe("code-quest end to end", () => {
     await h.pollNow();
     expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
     expect(h.fake.calls).toContain("ws:push");
-    expect(h.status(id).ci).toBe("wait");
+    expect(h.status(id)["ci"]).toBe("wait");
     h.gh.pr.headSha = "sha2";
     h.gh.pr.ciState = "success";
     await h.pollNow();
-    expect(h.status(id).merge).toBe("success");
+    expect(h.status(id)["merge"]).toBe("success");
   });
 
   it("nudges the implementer when changes are requested", async () => {
@@ -257,7 +257,7 @@ describe("github integration events", () => {
     const id = await h.questId();
     h.gh.pr.merged = true;
     await h.pollNow();
-    expect(h.status(id).ci).toBe("success");
+    expect(h.status(id)["ci"]).toBe("success");
     expect(h.gh.calls).not.toContain("merge");
   });
 });

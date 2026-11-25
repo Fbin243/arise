@@ -380,7 +380,7 @@ describe("webhook signatures", () => {
   const hook = (extra: string) => ({ "webhooks/h.yaml": `then:\n  - { uses: event.emit, with: { event: custom.hit } }\n${extra}` });
   const send = (engine: QuestService, headers: Record<string, string>, body: string) =>
     handleHook(engine, "h", { headers: headers, raw: body, wait: true });
-  process.env.HOOK_KEY = "topsecret";
+  process.env["HOOK_KEY"] = "topsecret";
 
   it("verifies the github signature header", async () => {
     const { engine } = setup(
