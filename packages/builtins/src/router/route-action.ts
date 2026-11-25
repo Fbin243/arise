@@ -1,22 +1,31 @@
 import { type StepContext, type StepSignal, caps, defineAction, expandAnswers, outcome, parseQuestions, z } from "@arise/sdk";
 import { type RouterReply, type Route, checkRoute, routerPrompt, parseRouterReply, retryPrompt } from "./protocol.js";
 
-const SettingsSchema = z.object({
-  agent: z.string().default("router"),
+const Fields = {
+  agent: z.string(),
   pipelines: z.array(z.string().min(1)).min(1),
-  minConfidence: z.number().min(0).max(1).default(0.7),
-  ask: z.boolean().default(true),
-  maxRounds: z.number().int().nonnegative().default(3),
-  mode: z.enum(["interactive", "autonomous"]).default("interactive"),
-  retries: z.number().int().nonnegative().default(2),
+  minConfidence: z.number().min(0).max(1),
+  ask: z.boolean(),
+  maxRounds: z.number().int().nonnegative(),
+  mode: z.enum(["interactive", "autonomous"]),
+  retries: z.number().int().nonnegative(),
+};
+const SettingsSchema = z.object({
+  agent: Fields.agent.default("router"),
+  pipelines: Fields.pipelines,
+  minConfidence: Fields.minConfidence.default(0.7),
+  ask: Fields.ask.default(true),
+  maxRounds: Fields.maxRounds.default(3),
+  mode: Fields.mode.default("interactive"),
+  retries: Fields.retries.default(2),
 });
-const OptionsSchema = SettingsSchema.partial();
+const OptionsSchema = z.strictObject(Fields).partial();
 const OutputsSchema = z.object({
   pipeline: z.string(),
   title: z.string(),
   prompt: z.string(),
   confidence: z.number(),
-  facts: z.record(z.unknown()),
+  facts: z.record(z.string(), z.unknown()),
 });
 type Input = StepContext<z.infer<typeof OptionsSchema>>;
 type Ctx = StepContext<z.infer<typeof SettingsSchema>>;

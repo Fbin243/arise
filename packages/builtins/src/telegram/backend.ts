@@ -106,7 +106,7 @@ class HttpChatBackend implements ChatBackend {
 
   async logs(prefix: string): Promise<string> {
     const id = await this.idOf(prefix);
-    const lines = await unwrap(this.one.activity.$get({ param: { id }, query: { limit: LOG_LINES } }));
+    const lines = await unwrap(this.one.activity.$get({ param: { id }, query: { limit: String(LOG_LINES) } }));
     const text = lines.map((l) => `${new Date(l.ts).toISOString()} ${l.agent} ${l.kind === "tool" ? ">" : "-"} ${l.text}`);
     return text.length === 0 ? "no activity recorded" : text.join("\n");
   }

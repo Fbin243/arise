@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { caps, defineAction, outcome, type ActionDefinition, type Capability } from "@arise/sdk/plugin";
 import type { Layer } from "../registry/load.js";
 import { ConceptFileError, readActionFile } from "../registry/concept-file.js";
-import type { z } from "zod/v4";
+import type { z } from "zod";
 import { ACTION_ID, type ActionFile, ActionFileSchema } from "../registry/schemas/action.js";
 import { lowerScript } from "../registry/schemas/script.js";
 import { recordOf, resolveRun } from "../script/protocol.js";

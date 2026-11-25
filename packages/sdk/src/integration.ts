@@ -58,7 +58,7 @@ export function defineWebhookParser<S extends z.ZodTypeAny = z.ZodUnknown>(spec:
   const { verify } = spec;
   return {
     ...(verify === undefined ? {} : { verify }),
-    parse: (req, ctx) => spec.parse(req, { ...ctx, config: configSchema.parse(ctx.config) }),
+    parse: (req, ctx) => spec.parse(req, { ...ctx, config: configSchema.parse(ctx.config) as z.infer<S> }),
   };
 }
 

@@ -1,8 +1,8 @@
 import { caps, defineAction, outcome, z } from "@arise/sdk";
 import { CodeConfigSchema } from "./config.js";
 
-const OptionsSchema = z.object({
-  commands: z.array(z.object({ name: z.string(), run: z.string(), serial: z.boolean().default(false) })).optional(),
+const OptionsSchema = z.strictObject({
+  commands: z.array(z.strictObject({ name: z.string(), run: z.string(), serial: z.boolean().default(false) })).optional(),
 });
 
 const OutputsSchema = z.object({ ok: z.boolean(), summary: z.string() });

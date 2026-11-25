@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { z } from "zod/v4";
+import type { z } from "zod";
 import { type Checked, checkDoc } from "./check.js";
 import { ActionFileSchema } from "./schemas/action.js";
 import { EventSchemaFile } from "./schemas/event.js";

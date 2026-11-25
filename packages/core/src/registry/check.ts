@@ -1,4 +1,4 @@
-import type { z } from "zod/v4";
+import type { z } from "zod";
 import { issueProblems, templateProblemsOf } from "./diagnose.js";
 import { type RegistryKind, type RegistryValues, SCHEMAS, lowerEntry } from "./schemas/kinds.js";
 import type { ConfigProblem, YamlSource } from "./yaml-source.js";

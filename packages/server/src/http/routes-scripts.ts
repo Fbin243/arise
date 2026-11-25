@@ -8,7 +8,7 @@ import { record, requiredText, valid } from "./validate.js";
 
 const testBody = z.object({
   run: requiredText("run"),
-  kind: z.enum(SCRIPT_KINDS, { errorMap: () => ({ message: `kind must be one of ${SCRIPT_KINDS.join(", ")}` }) }),
+  kind: z.enum(SCRIPT_KINDS, { error: () => `kind must be one of ${SCRIPT_KINDS.join(", ")}` }),
   repo: z.string().optional(),
   args: z.array(z.unknown()).optional(),
   env: record.optional(),

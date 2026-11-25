@@ -11,8 +11,8 @@ export const GithubConfigSchema = z.object({
       ciOptional: z.boolean().default(false),
       requiredChecks: z.array(z.string()).default([]),
     })
-    .default({}),
-  postMerge: z.object({ revertOnDeployFailure: z.boolean().default(true), autoMergeRevert: z.boolean().default(false) }).default({}),
+    .prefault({}),
+  postMerge: z.object({ revertOnDeployFailure: z.boolean().default(true), autoMergeRevert: z.boolean().default(false) }).prefault({}),
 });
 
 export type GithubConfig = z.infer<typeof GithubConfigSchema>;

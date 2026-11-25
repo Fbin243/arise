@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { ARISE_KIND, DESCRIPTION, ENABLED, duration, expr, minutes, seconds, template, templated } from "./common.js";
 
 export const LoopRuleSchema = z.strictObject({

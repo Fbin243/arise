@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { REMOVED_KEYS } from "./diagnose.js";
 
-function unresolved(value: unknown, path: (string | number)[], exact: boolean): boolean {
+function unresolved(value: unknown, path: readonly PropertyKey[], exact: boolean): boolean {
   let node = value;
   for (const key of path) {
     if (typeof node === "string" && /^\s*{{[^{}]+}}\s*$/.test(node)) return true;
@@ -22,7 +22,12 @@ function staticIssues(issues: z.ZodIssue[], value: unknown): z.ZodIssue[] {
       }));
     }
     if (issue.code === "invalid_union") {
-      const alternatives = issue.unionErrors.map((error) => staticIssues(error.issues, value));
+      const alternatives = issue.errors.map((errors) =>
+        staticIssues(
+          errors.map((nested) => ({ ...nested, path: [...issue.path, ...nested.path] })),
+          value,
+        ),
+      );
       return alternatives.reduce((best, alternative) => (alternative.length < best.length ? alternative : best), alternatives[0] ?? []);
     }
     if (issue.code === "custom" && issue.params?.["structural"] === true) return [issue];

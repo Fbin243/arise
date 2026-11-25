@@ -4,17 +4,15 @@ import { PACK_ID } from "./manifest.js";
 
 export const GITHUB_TOPIC = "arise-pack";
 
-const IndexEntrySchema = z
-  .object({
-    id: z.string().regex(PACK_ID),
-    description: z.string().default(""),
-    source: z.string().min(1),
-    version: z.string().optional(),
-    tags: z.array(z.string()).default([]),
-  })
-  .strict();
+const IndexEntrySchema = z.strictObject({
+  id: z.string().regex(PACK_ID),
+  description: z.string().default(""),
+  source: z.string().min(1),
+  version: z.string().optional(),
+  tags: z.array(z.string()).default([]),
+});
 
-const IndexSchema = z.object({ version: z.literal(1), packs: z.array(IndexEntrySchema) }).strict();
+const IndexSchema = z.strictObject({ version: z.literal(1), packs: z.array(IndexEntrySchema) });
 
 export interface PackListing {
   id: string;

@@ -110,7 +110,7 @@ export function validateModule(
   checkRest(ext, problems);
   const missing = (ext.requiredEnv ?? []).filter((k) => (opts.env(k) ?? "") === "");
   if (missing.length > 0) problems.push(`missing env: ${missing.join(", ")}`);
-  const schema = ext.configSchema ?? z.object({}).passthrough();
+  const schema = ext.configSchema ?? z.looseObject({});
   const parsed = isSchema(schema) ? schema.safeParse(opts.rawConfig) : undefined;
   if (parsed === undefined) problems.push("configSchema is not a valid schema");
   else if (!parsed.success) for (const i of parsed.error.issues) problems.push(`config ${i.path.join(".") || "(root)"}: ${i.message}`);

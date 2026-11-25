@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED, minutes, duration } from "./common.js";
 import type { JobParam } from "./watcher.js";
 import { ThenSchema, type Then } from "./then.js";

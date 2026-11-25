@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED, duration, eventName, expr, rate, scriptPath, template } from "./common.js";
 import { MatchSchema, ThenSchema } from "./then.js";
 

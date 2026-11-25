@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
-import { toJSONSchema } from "zod/v4";
+import { z } from "zod";
 import { ConfigSchema } from "@arise/core";
 import { loadConfigFile, loadRepoConfig, projectConfigPath, readYamlFile, userConfigPath } from "../infra/config-files.js";
 import type { QuestService } from "./quest-service.js";
@@ -10,7 +10,7 @@ import { HttpError, type Target, assertWritable } from "./registry-store.js";
 import { PACKS_KEY, withoutPacks } from "../packs/settings.js";
 
 export function configJsonSchema(): unknown {
-  return toJSONSchema(ConfigSchema, { io: "input", unrepresentable: "any" });
+  return z.toJSONSchema(ConfigSchema, { io: "input", unrepresentable: "any" });
 }
 
 export function configPathOf(t: Target): string {

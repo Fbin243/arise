@@ -18,5 +18,7 @@ export function packsConfigProblems(file: string): ConfigProblem[] {
   if (problems.length > 0 || !isRecord(source.value) || source.value[PACKS_KEY] === undefined) return [];
   const parsed = PacksSettingsSchema.safeParse(source.value[PACKS_KEY]);
   if (parsed.success) return [];
-  return parsed.error.issues.map((issue) => problemAt(source, [PACKS_KEY, ...issue.path], issue.message));
+  return parsed.error.issues.map((issue) =>
+    problemAt(source, [PACKS_KEY, ...issue.path.map((key) => (typeof key === "symbol" ? String(key) : key))], issue.message),
+  );
 }

@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { expr, scriptPath, templated } from "./common.js";
 import { MatchSchema } from "./then.js";
 

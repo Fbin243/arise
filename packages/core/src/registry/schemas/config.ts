@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { WORKSPACE_ACCESS } from "./agent.js";
 import { RoutesSchema } from "./route.js";
 

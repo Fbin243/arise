@@ -2,7 +2,7 @@ import { type StepContext, type StepSignal, caps, defineAction, expandAnswers, o
 import { type CodeConfig, CodeConfigSchema } from "./config.js";
 import { type PlanReply, finalizePrompt, parsePlanReply, planningPrompt } from "./plan-protocol.js";
 
-const OptionsSchema = z.object({
+const OptionsSchema = z.strictObject({
   agent: z.string().default("planner"),
   researcher: z.string().optional(),
   researchRounds: z.number().int().nonnegative().default(2),

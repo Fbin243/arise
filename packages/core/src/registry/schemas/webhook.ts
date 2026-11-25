@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED, duration, eventName, rate, scriptPath, seconds, template } from "./common.js";
 
 const TOKEN_SIG = `${"g"}${"itlab"}` as const;

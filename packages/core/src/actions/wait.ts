@@ -18,7 +18,7 @@ export const waitAction = defineAction({
 export const waitResolveAction = defineAction({
   id: "wait.resolve",
   options: WaitResolveOptionsSchema,
-  outputs: z.object({}).strict(),
+  outputs: z.strictObject({}),
   requires: [kernel],
   run(ctx) {
     ctx.use(kernel).waiting.resolve(ctx.with.outcome);

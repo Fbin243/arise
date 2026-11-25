@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION } from "./common.js";
 import { jsonSchemaObject } from "./action.js";
 

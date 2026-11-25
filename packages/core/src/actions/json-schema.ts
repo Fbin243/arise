@@ -12,15 +12,18 @@ function pathOf(error: ErrorObject): string[] {
   ];
 }
 
-function unionErrors(error: ErrorObject, errors: ErrorObject[]): z.ZodError[] {
+function unionErrors(error: ErrorObject, errors: ErrorObject[]): z.ZodIssue[][] {
   if (error.keyword !== "anyOf" && error.keyword !== "oneOf") return [];
+  const base = pathOf(error);
   const alternatives = new Map<string, ErrorObject[]>();
   for (const child of errors) {
     if (!child.schemaPath.startsWith(`${error.schemaPath}/`)) continue;
     const key = child.schemaPath.slice(error.schemaPath.length + 1).split("/")[0] ?? "";
     alternatives.set(key, [...(alternatives.get(key) ?? []), child]);
   }
-  return [...alternatives.values()].map((alternative) => new z.ZodError(issuesOf(alternative)));
+  return [...alternatives.values()].map((alternative) =>
+    issuesOf(alternative).map((issue) => ({ ...issue, path: issue.path.slice(base.length) })),
+  );
 }
 
 function issuesOf(errors: ErrorObject[]): z.ZodIssue[] {
@@ -31,16 +34,16 @@ function issuesOf(errors: ErrorObject[]): z.ZodIssue[] {
     if (alternatives.length > 0) {
       return [
         {
-          code: z.ZodIssueCode.invalid_union,
+          code: "invalid_union" as const,
           path: pathOf(error),
           message: error.message ?? "invalid value",
-          unionErrors: alternatives,
+          errors: alternatives,
         },
       ];
     }
     return [
       {
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: pathOf(error),
         message: error.message ?? "invalid value",
         params: {
@@ -55,8 +58,8 @@ function issuesOf(errors: ErrorObject[]): z.ZodIssue[] {
 export function jsonSchema(schema: Record<string, unknown>): z.ZodType<Record<string, unknown>> {
   if (schema["type"] !== "object") throw new Error("action schemas must declare type: object");
   const validate = new Ajv({ allErrors: true }).compile(schema);
-  return z.record(z.unknown()).superRefine((value, ctx) => {
+  return z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
     if (validate(value)) return;
-    for (const issue of issuesOf(validate.errors ?? [])) ctx.addIssue(issue);
+    for (const issue of issuesOf(validate.errors ?? [])) ctx.addIssue({ ...issue, input: value });
   });
 }

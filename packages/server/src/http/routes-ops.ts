@@ -14,10 +14,12 @@ export interface OpsRouteDeps {
   onChange?: (() => void) | undefined;
 }
 
-const level = z.enum(LEVELS, { errorMap: (_issue, ctx) => ({ message: `bad level ${String(ctx.data)}` }) });
+const level = z.enum(LEVELS, { error: (issue) => `bad level ${String(issue.input)}` });
 const configBody = z.object({ value: z.unknown() });
 const keyBody = z.object({
-  value: z.string({ required_error: "value (non-empty string) required" }).min(1, "value (non-empty string) required"),
+  value: z
+    .string({ error: (issue) => (issue.input === undefined ? "value (non-empty string) required" : undefined) })
+    .min(1, "value (non-empty string) required"),
 });
 const logsQuery = z.object({ tail: z.string().optional(), level: z.union([level, z.literal("")]).optional() });
 const streamQuery = z.object({ level: z.union([level, z.literal("")]).optional() });

@@ -1,6 +1,5 @@
 import type { ActionDefinition } from "@arise/sdk/plugin";
-import { toJSONSchema } from "zod/v4";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import { ARISE_KIND } from "./schemas/common.js";
 import { type Concept, CONCEPT_SCHEMAS, CONCEPTS } from "./schemas/kinds.js";
 import { WaitTriggersSchema } from "./action-options.js";
@@ -21,10 +20,9 @@ function isRecord(v: unknown): v is Json {
 }
 
 function optionsSchema(def: ActionDefinition): Json {
-  const raw = zodToJsonSchema(def.options, { $refStrategy: "none" }) as Json;
-  const { $schema: _ignored, ...rest } = raw;
+  const { $schema: _ignored, ...rest } = z.toJSONSchema(def.options, { io: "input", unrepresentable: "any", reused: "inline" }) as Json;
   if (def.id === "wait" && isRecord(rest["properties"])) {
-    rest["properties"]["triggers"] = toJSONSchema(WaitTriggersSchema, { io: "input", unrepresentable: "any" });
+    rest["properties"]["triggers"] = z.toJSONSchema(WaitTriggersSchema, { io: "input", unrepresentable: "any" });
   }
   return rest;
 }
@@ -56,7 +54,7 @@ function enrich(node: unknown, actions: Array<{ id: string; schema: Json }>, sco
 }
 
 export function conceptSchema(concept: Concept, sources: SchemaSources = {}): Json {
-  const schema = toJSONSchema(CONCEPT_SCHEMAS[concept], { io: "input", unrepresentable: "any" }) as Json;
+  const schema = z.toJSONSchema(CONCEPT_SCHEMAS[concept], { io: "input", unrepresentable: "any" }) as Json;
   const doc: Json = { $schema: SCHEMA_BASE, $id: `${SCHEMA_ID_PREFIX}${concept}.schema.json`, title: `arise ${concept}`, ...schema };
   if (concept === "pipelines" || concept === "triggers" || concept === "cron" || concept === "webhooks" || concept === "watchers") {
     const all = perAction(sources);

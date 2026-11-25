@@ -95,8 +95,8 @@ export interface ActionDefinition {
 
 export interface ActionSpec<O, Out, S extends z.ZodTypeAny> {
   id: string;
-  options: z.ZodType<O, z.ZodTypeDef, unknown>;
-  outputs?: z.ZodType<Out, z.ZodTypeDef, unknown>;
+  options: z.ZodType<O, unknown>;
+  outputs?: z.ZodType<Out, unknown>;
   config?: S;
   requires?: readonly Capability<unknown>[];
   parallelSafe?: boolean | ((options: O, view: ParallelView) => boolean);
@@ -108,11 +108,11 @@ export function defineAction<O, Out = Record<string, unknown>, S extends z.ZodTy
   spec: ActionSpec<O, Out, S>,
 ): ActionDefinition {
   const configSchema: z.ZodTypeAny = spec.config ?? z.unknown();
-  const outputSchema: z.ZodTypeAny = spec.outputs ?? z.record(z.unknown());
+  const outputSchema: z.ZodTypeAny = spec.outputs ?? z.record(z.string(), z.unknown());
   const narrow = (ctx: StepContext): StepContext<O, z.infer<S>> => ({
     ...ctx,
     with: spec.options.parse(ctx.with),
-    config: configSchema.parse(ctx.config),
+    config: configSchema.parse(ctx.config) as z.infer<S>,
   });
   const check = <R extends { outputs?: unknown }>(result: R) => {
     const { outputs, ...rest } = result;

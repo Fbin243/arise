@@ -34,7 +34,7 @@ const range = z.string().refine((value) => validRange(value) !== null, "not a va
 const envName = z.string().regex(ENV_NAME, "an environment variable name such as ZENDESK_TOKEN");
 const entryList = z.array(z.string().regex(ENTRY_NAME)).default([]);
 
-const jsonSchema = z.record(z.unknown()).superRefine((value, ctx) => {
+const jsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
   if (value["type"] !== "object") {
     ctx.addIssue({ code: "custom", message: "config must be a JSON schema with type: object" });
     return;
@@ -46,38 +46,33 @@ const jsonSchema = z.record(z.unknown()).superRefine((value, ctx) => {
   }
 });
 
-export const ManifestSchema = z
-  .object({
-    id: packId,
-    version: z.string().refine((value) => valid(value) === value, "version must be an exact semver such as 1.4.0"),
-    arise: range,
-    description: z.string().default(""),
-    requires: z
-      .object({
-        packs: z.record(packId, range).default({}),
-        sources: z.record(packId, z.string().min(1)).default({}),
-        env: z.array(envName).default([]),
-        bins: z.array(z.string().regex(BIN_NAME)).default([]),
-      })
-      .strict()
-      .default({}),
-    conflicts: z.record(packId, range).default({}),
-    permissions: z
-      .object({
-        network: z.array(z.string().min(1)).default([]),
-        workspace: z.enum(["none", "read", "write"]).default("none"),
-        repo: z.boolean().default(false),
-        secrets: z.array(envName).default([]),
-      })
-      .strict()
-      .default({}),
-    config: jsonSchema.optional(),
-    exports: z
-      .object(Object.fromEntries(EXPORT_KINDS.map((kind) => [kind, entryList])) as Record<ExportKind, typeof entryList>)
-      .strict()
-      .default({}),
-  })
-  .strict();
+export const ManifestSchema = z.strictObject({
+  id: packId,
+  version: z.string().refine((value) => valid(value) === value, "version must be an exact semver such as 1.4.0"),
+  arise: range,
+  description: z.string().default(""),
+  requires: z
+    .strictObject({
+      packs: z.record(packId, range).default({}),
+      sources: z.record(packId, z.string().min(1)).default({}),
+      env: z.array(envName).default([]),
+      bins: z.array(z.string().regex(BIN_NAME)).default([]),
+    })
+    .prefault({}),
+  conflicts: z.record(packId, range).default({}),
+  permissions: z
+    .strictObject({
+      network: z.array(z.string().min(1)).default([]),
+      workspace: z.enum(["none", "read", "write"]).default("none"),
+      repo: z.boolean().default(false),
+      secrets: z.array(envName).default([]),
+    })
+    .prefault({}),
+  config: jsonSchema.optional(),
+  exports: z
+    .strictObject(Object.fromEntries(EXPORT_KINDS.map((kind) => [kind, entryList])) as Record<ExportKind, typeof entryList>)
+    .prefault({}),
+});
 
 export type Manifest = z.output<typeof ManifestSchema>;
 

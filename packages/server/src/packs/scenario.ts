@@ -5,107 +5,97 @@ import { z } from "zod";
 
 export const SCENARIO_DIR = "tests";
 
-const Json = z.record(z.unknown());
+const Json = z.record(z.string(), z.unknown());
 
-const ServiceSchema = z.object({ status: z.number().int().default(200), response: z.unknown().default({ ok: true }) }).strict();
+const ServiceSchema = z.strictObject({ status: z.number().int().default(200), response: z.unknown().default({ ok: true }) });
 
 const ReplySchema = z.union([z.string(), Json]);
 
 const AgentScriptSchema = z
-  .object({
+  .strictObject({
     reply: ReplySchema.optional(),
     replies: z.array(ReplySchema).min(1).optional(),
     match: z
-      .array(z.object({ contains: z.string(), reply: ReplySchema }).strict())
+      .array(z.strictObject({ contains: z.string(), reply: ReplySchema }))
       .min(1)
       .optional(),
   })
-  .strict()
   .refine(
     (value) => [value.reply, value.replies, value.match].filter((part) => part !== undefined).length === 1,
     "give exactly one of reply, replies or match",
   );
 
-const StartSchema = z
-  .object({
-    start: z
-      .object({
-        pipeline: z.string(),
-        prompt: z.string().default("scenario"),
-        facts: Json.default({}),
-        labels: z.record(z.string()).default({}),
-      })
-      .strict(),
-  })
-  .strict();
-const EmitSchema = z.object({ emit: z.object({ event: z.string(), payload: Json.default({}) }).strict() }).strict();
-const WebhookSchema = z
-  .object({
-    webhook: z
-      .object({
-        id: z.string(),
-        body: z.union([z.string(), Json]),
-        headers: z.record(z.string()).default({}),
-        sign: z
-          .object({ header: z.string(), secret: z.string(), prefix: z.string().default("") })
-          .strict()
-          .optional(),
-        status: z.number().int().optional(),
-      })
-      .strict(),
-  })
-  .strict();
-const CronSchema = z.object({ cron: z.string() }).strict();
-const DecideSchema = z
-  .object({ decide: z.object({ quest: z.number().int().min(1), choice: z.string(), note: z.string().optional() }).strict() })
-  .strict();
+const StartSchema = z.strictObject({
+  start: z.strictObject({
+    pipeline: z.string(),
+    prompt: z.string().default("scenario"),
+    facts: Json.default({}),
+    labels: z.record(z.string(), z.string()).default({}),
+  }),
+});
+const EmitSchema = z.strictObject({ emit: z.strictObject({ event: z.string(), payload: Json.default({}) }) });
+const WebhookSchema = z.strictObject({
+  webhook: z.strictObject({
+    id: z.string(),
+    body: z.union([z.string(), Json]),
+    headers: z.record(z.string(), z.string()).default({}),
+    sign: z.strictObject({ header: z.string(), secret: z.string(), prefix: z.string().default("") }).optional(),
+    status: z.number().int().optional(),
+  }),
+});
+const CronSchema = z.strictObject({ cron: z.string() });
+const DecideSchema = z.strictObject({
+  decide: z.strictObject({ quest: z.number().int().min(1), choice: z.string(), note: z.string().optional() }),
+});
 
-const WatchSchema = z
-  .object({
-    watch: z.object({ watcher: z.string(), params: z.record(z.string()).default({}), polls: z.number().int().min(1).default(1) }).strict(),
-  })
-  .strict();
+const WatchSchema = z.strictObject({
+  watch: z.strictObject({
+    watcher: z.string(),
+    params: z.record(z.string(), z.string()).default({}),
+    polls: z.number().int().min(1).default(1),
+  }),
+});
 
 export const ActionSchema = z.union([StartSchema, EmitSchema, WebhookSchema, CronSchema, DecideSchema, WatchSchema]);
 
-const QuestExpectSchema = z
-  .object({
-    pipeline: z.string(),
-    completed: z.boolean().optional(),
-    blocked: z.boolean().optional(),
-    steps: z.record(z.string()).optional(),
-    outputs: z.record(Json).optional(),
-    facts: Json.optional(),
-    labels: z.record(z.string()).optional(),
-  })
-  .strict();
+const QuestExpectSchema = z.strictObject({
+  pipeline: z.string(),
+  completed: z.boolean().optional(),
+  blocked: z.boolean().optional(),
+  steps: z.record(z.string(), z.string()).optional(),
+  outputs: z.record(z.string(), Json).optional(),
+  facts: Json.optional(),
+  labels: z.record(z.string(), z.string()).optional(),
+});
 
-const RequestExpectSchema = z
-  .object({ method: z.string().optional(), path: z.string().optional(), body: Json.optional(), headers: z.record(z.string()).optional() })
-  .strict();
-const PromptExpectSchema = z
-  .object({ contains: z.array(z.string()).default([]), notContains: z.array(z.string()).default([]), count: z.number().int().optional() })
-  .strict();
+const RequestExpectSchema = z.strictObject({
+  method: z.string().optional(),
+  path: z.string().optional(),
+  body: Json.optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+});
+const PromptExpectSchema = z.strictObject({
+  contains: z.array(z.string()).default([]),
+  notContains: z.array(z.string()).default([]),
+  count: z.number().int().optional(),
+});
 
-export const ScenarioSchema = z
-  .object({
-    description: z.string().default(""),
-    env: z.record(z.string()).default({}),
-    packConfig: Json.default({}),
-    services: z.record(ServiceSchema).default({}),
-    agents: z.record(AgentScriptSchema).default({}),
-    run: z.array(ActionSchema).min(1),
-    expect: z
-      .object({
-        quests: z.array(QuestExpectSchema).optional(),
-        requests: z.record(z.array(RequestExpectSchema)).optional(),
-        prompts: z.record(PromptExpectSchema).optional(),
-        problems: z.number().int().optional(),
-      })
-      .strict()
-      .default({}),
-  })
-  .strict();
+export const ScenarioSchema = z.strictObject({
+  description: z.string().default(""),
+  env: z.record(z.string(), z.string()).default({}),
+  packConfig: Json.default({}),
+  services: z.record(z.string(), ServiceSchema).default({}),
+  agents: z.record(z.string(), AgentScriptSchema).default({}),
+  run: z.array(ActionSchema).min(1),
+  expect: z
+    .strictObject({
+      quests: z.array(QuestExpectSchema).optional(),
+      requests: z.record(z.string(), z.array(RequestExpectSchema)).optional(),
+      prompts: z.record(z.string(), PromptExpectSchema).optional(),
+      problems: z.number().int().optional(),
+    })
+    .default({}),
+});
 
 export type Scenario = z.output<typeof ScenarioSchema>;
 export type ScenarioAction = z.output<typeof ActionSchema>;
