@@ -58,7 +58,11 @@ describe("the sample packs on a fresh machine", () => {
     async () => {
       const rig = await fresh();
       const verify = async () =>
-        ((await (await fetch(`${rig.url}/api/packs/verify`)).json()) as { results: { id: string; ok: boolean }[] }).results;
+        (
+          (await (await fetch(`${rig.url}/api/packs/verify`, { headers: { authorization: "Bearer example-api-token" } })).json()) as {
+            results: { id: string; ok: boolean }[];
+          }
+        ).results;
       expect((await verify()).every((r) => r.ok)).toBe(true);
       const dir = join(rig.home, "packs", "arise-examples", "data-report", "1.0.1");
       const file = join(dir, "scripts", "email-send.py");
@@ -85,7 +89,14 @@ describe("the sample packs on a fresh machine", () => {
     "removing a pack removes its entries, and installing it again brings them back",
     async () => {
       const rig = await fresh();
-      expect((await fetch(`${rig.url}/api/packs/arise-examples/research`, { method: "DELETE" })).status).toBe(200);
+      expect(
+        (
+          await fetch(`${rig.url}/api/packs/arise-examples/research`, {
+            method: "DELETE",
+            headers: { authorization: "Bearer example-api-token" },
+          })
+        ).status,
+      ).toBe(200);
       expect(rig.engine.config.base.pipeline.registries.pipelines.has("research")).toBe(false);
       await installPack(rig.url, packSource("research"));
       expect(rig.engine.config.base.pipeline.registries.pipelines.has("research")).toBe(true);

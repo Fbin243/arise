@@ -1,0 +1,15 @@
+import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { QuestService } from "../app/quest-service.js";
+import { handleHook } from "../app/webhook-router.js";
+
+export function createWebhookApp(engine: QuestService) {
+  return new Hono()
+    .get("/health", (c) => c.json({ ok: true }))
+    .post("/hooks/:id", async (c) => {
+      const raw = await c.req.text();
+      const headers = Object.fromEntries(c.req.raw.headers.entries());
+      const result = await handleHook(engine, c.req.param("id"), { headers, raw, query: c.req.query() });
+      return c.text(result.body, result.status as ContentfulStatusCode);
+    });
+}

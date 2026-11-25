@@ -301,6 +301,12 @@ const main = defineCommand({
   meta: { name: "arise", version: cliVersion(), description: "Autonomous quest orchestrator" },
   subCommands: {
     daemon,
+    dashboard: defineCommand({
+      meta: { name: "dashboard", description: "Print a one-time dashboard login URL (valid for two minutes)" },
+      async run() {
+        console.log(await client.dashboardUrl());
+      },
+    }),
     doctor,
     version,
     init: initCommand(client),

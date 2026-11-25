@@ -103,7 +103,7 @@ export const api = {
   quests: () => unwrap(http().api.quests.$get()),
   quest: (id: string) => unwrap(http().api.quests[":id"].$get({ param: { id } })),
   repos: () => unwrap(http().api.repos.$get()),
-  health: () => unwrap(http().api.health.$get()),
+  health: () => unwrap(http().api.status.$get()),
   start: (
     repo: string | undefined,
     prompt: string,

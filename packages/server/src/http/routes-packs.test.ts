@@ -10,6 +10,7 @@ import { ChangeBroadcaster } from "../infra/cdc.js";
 import { helloFiles } from "../packs/hello-pack.js";
 import { type Fixture, fixture, manifestText, remote, runGit, writeTree } from "../packs/test-support.js";
 import { createApp } from "./app.js";
+import { ApiAuth } from "./auth.js";
 
 const engines: QuestService[] = [];
 afterEach(() => {
@@ -40,6 +41,7 @@ function setup(indexes: string[] = []): Ctx {
   engine.config.registerRepo(f.project);
   engine.reloadAll();
   const app = createApp({
+    auth: new ApiAuth("test-api-token"),
     engine,
     accounts: {
       models: () => Promise.resolve([]),
@@ -60,7 +62,8 @@ function setup(indexes: string[] = []): Ctx {
     async call(method, path, body) {
       const res = await app.request(`/api${path}`, {
         method,
-        ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+        headers: { authorization: "Bearer test-api-token", "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: res.status, data: (await res.json()) as Record<string, unknown> };
     },

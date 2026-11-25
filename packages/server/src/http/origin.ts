@@ -1,5 +1,5 @@
-export function isAllowedOrigin(origin: string | undefined, allowed: string[]): boolean {
-  if (!origin) return true;
+export function isAllowedOrigin(origin: string | undefined, allowed: string[], authenticated = false): boolean {
+  if (!origin) return authenticated;
   return allowed.includes(origin);
 }
 

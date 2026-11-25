@@ -10,6 +10,8 @@ import { ChangeBroadcaster } from "../infra/cdc.js";
 import { QuestService } from "./quest-service.js";
 import { createApp } from "../http/app.js";
 import { defaultOrigins } from "../http/origin.js";
+import { ApiAuth } from "../http/auth.js";
+import { Hono } from "hono";
 
 const fakeAccounts: AccountsPort = {
   models: () => Promise.resolve([{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }]),
@@ -69,7 +71,9 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
   });
   const rt = engine.config.registerRepo(repo);
   const cdc = new ChangeBroadcaster(engine.store);
-  const app = createApp({
+  const auth = new ApiAuth("test-api-token");
+  const rawApp = createApp({
+    auth,
     engine,
     accounts: fakeAccounts,
     cdc,
@@ -78,5 +82,11 @@ export function setup(opts: FakeOptions = {}, transcript?: TranscriptPort, extra
     stopFile: join(dir, "STOP"),
     ...(transcript === undefined ? {} : { transcript }),
   });
-  return { engine, rt, repo, app, fake, dir, home };
+  const app = new Hono()
+    .use("*", async (c, next) => {
+      c.req.raw.headers.set("authorization", "Bearer test-api-token");
+      return await next();
+    })
+    .route("/", rawApp);
+  return { engine, rt, repo, app, rawApp, auth, fake, dir, home };
 }

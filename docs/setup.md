@@ -27,7 +27,17 @@ arise quest "add a health endpoint" --repo /path/to/project
 arise status
 ```
 
-Dashboard: http://127.0.0.1:7777 (loopback only; the port follows `ARISE_PORT`).
+Dashboard: run `arise dashboard` and open the printed one-time login URL (loopback only; the port follows `ARISE_PORT`, default `7777`). The daemon logs a login URL at startup too. Links expire after two minutes and can be used once. The resulting HttpOnly, SameSite=Strict cookie authenticates API requests and SSE; sessions end on daemon restart. Request a fresh link with `arise dashboard`.
+
+### API credentials and webhook ingress
+
+On first boot the daemon generates a 256-bit API token in `$ARISE_HOME/state/api-token`, mode `0600`. Keep it private: it grants full daemon API access. `ARISE_API_TOKEN` overrides the file (use a strong random value for Docker or CI, for example `openssl rand -hex 32`). The CLI, MCP, Telegram and the default Node/Bun `@arise/client` transport read `ARISE_API_TOKEN` first, then the token file under `ARISE_HOME` (default `~/.arise`). Use the same environment/home as the daemon; a missing token reports how to configure it. Custom client fetch transports must supply credentials themselves. Browser clients use the session cookie, never the token file.
+
+All `/api/*` methods and SSE require authentication except minimal `GET /api/health`. STOP state remains available at authenticated `/api/status`. Session-authenticated writes require an allowed browser Origin; bearer-authenticated CLI calls do not need Origin.
+
+The main API/dashboard listener binds `127.0.0.1:ARISE_PORT`. Webhooks bind a separate `127.0.0.1:ARISE_WEBHOOK_PORT`, defaulting to `ARISE_PORT + 1` (`7778` by default). Only `/hooks/:id` and `/health` exist on webhook ingress; no API or dashboard routes are mounted there. Local webhook URLs use that port, and existing HMAC/token webhook verification is unchanged.
+
+`ARISE_TUNNEL=none` is the default: cloudflared is not started. Explicitly set `ARISE_TUNNEL=quick` to expose **only the webhook listener** through cloudflared. Generated webhook URLs then use the tunnel URL. The main listener additionally rejects requests with Cloudflare headers. Neither API tokens nor dashboard login links belong in webhook URLs. No extra Docker host port is needed for a tunnel initiated inside the container.
 
 ## Where your data lives
 

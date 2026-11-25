@@ -22,3 +22,5 @@ export {
   type HookResult,
   type Resolved,
 } from "./app/webhook-router.js";
+export { ApiAuth } from "./http/auth.js";
+export { createWebhookApp } from "./http/webhooks.js";

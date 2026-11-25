@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSecrets, webhookSecretFile } from "./secrets.js";
+import { ensureApiToken, loadSecrets, webhookSecretFile } from "./secrets.js";
+import { createEnv } from "../app/env.js";
 
 function home(): string {
   return mkdtempSync(join(tmpdir(), "arise-secrets-"));
@@ -30,4 +31,20 @@ test("the webhook secret is generated once, stored apart from .env and reused", 
   const given = await loadSecrets(dir, { ARISE_WEBHOOK_SECRET: "mine", GITHUB_TOKEN: "t" }, () => Promise.reject(new Error("unused")));
   expect(given.get("ARISE_WEBHOOK_SECRET")).toBe("mine");
   expect(given.get("GITHUB_TOKEN")).toBe("t");
+});
+
+test("API tokens contain 256 random bits, persist privately, and allow an environment override", async () => {
+  const dir = home();
+  const first = await loadSecrets(dir, {}, () => Promise.resolve(""));
+  const token = first.get("ARISE_API_TOKEN") ?? "";
+  const file = join(dir, "state", "api-token");
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  expect(readFileSync(file, "utf8").trim()).toBe(token);
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  const second = await loadSecrets(dir, {}, () => Promise.resolve(""));
+  expect(second.get("ARISE_API_TOKEN")).toBe(token);
+  expect(ensureApiToken(dir, createEnv({ ARISE_API_TOKEN: "override" }))).toBe("override");
+  expect(readFileSync(file, "utf8").trim()).toBe(token);
+  writeFileSync(file, "");
+  expect(() => ensureApiToken(dir, createEnv({}))).toThrow("empty");
 });

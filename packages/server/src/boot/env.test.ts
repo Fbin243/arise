@@ -6,6 +6,7 @@ test("boot config reads only named variables and falls back to home-relative def
   expect(cfg).toEqual({
     home: "/h",
     port: 9000,
+    webhookPort: 9001,
     logLevel: "info",
     tunnel: "off",
     worktreeRoot: "/h/worktrees",

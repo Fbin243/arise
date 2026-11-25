@@ -12,6 +12,8 @@ import { createApp } from "./app.js";
 import { FileLog } from "../infra/logger.js";
 import { ARISE_ROOT, insideAriseTree } from "../app/registry-store.js";
 import { ModuleHost } from "../app/module-host.js";
+import { ApiAuth } from "./auth.js";
+import { createWebhookApp } from "./webhooks.js";
 
 const accounts: AccountsPort = {
   models: () => Promise.resolve([]),
@@ -44,6 +46,7 @@ async function setup() {
   const rt = engine.config.registerRepo(repo);
   const log = new FileLog(join(home, "logs", "daemon.log"));
   const app = createApp({
+    auth: new ApiAuth("test-api-token"),
     engine,
     accounts: accounts,
     cdc: new ChangeBroadcaster(engine.store),
@@ -56,12 +59,12 @@ async function setup() {
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: { authorization: "Bearer test-api-token", ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: res.status, data: (await res.json()) as Record<string, unknown> };
   };
-  return { dir, home, repo, engine, rt, app, call, log, fake };
+  return { dir, home, repo, engine, rt, app: createWebhookApp(engine), call, log, fake };
 }
 
 function items(data: Record<string, unknown>): { id: string; source: string; enabled: boolean }[] {

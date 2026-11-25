@@ -47,9 +47,16 @@ export type WorktreeSwitchResult = { needsConfirm: true; reasons: string[] } | {
 
 export class AriseApi {
   readonly hc: ApiClient;
+  private readonly baseUrl: string;
 
   constructor(o: ApiOptions = {}) {
-    this.hc = createApiClient(o.baseUrl ?? `http://127.0.0.1:${envVar("ARISE_PORT") ?? "7777"}`, o.fetchImpl);
+    this.baseUrl = o.baseUrl ?? `http://127.0.0.1:${envVar("ARISE_PORT") ?? "7777"}`;
+    this.hc = createApiClient(this.baseUrl, o.fetchImpl);
+  }
+
+  async dashboardUrl(): Promise<string> {
+    const { path } = await unwrap(this.api.dashboard.login.$post());
+    return new URL(path, this.baseUrl).href;
   }
 
   private get api(): Route {

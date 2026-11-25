@@ -6,6 +6,7 @@ export type Vars = Record<string, string>;
 export interface BootConfig {
   home: string;
   port: number;
+  webhookPort: number;
   logLevel: string;
   tunnel: string;
   worktreeRoot: string;
@@ -23,6 +24,7 @@ export function bootConfig(vars: Vars): BootConfig {
   return {
     home,
     port: Number(vars["ARISE_PORT"] ?? 7777),
+    webhookPort: Number(vars["ARISE_WEBHOOK_PORT"] ?? Number(vars["ARISE_PORT"] ?? 7777) + 1),
     logLevel: vars["ARISE_LOG_LEVEL"] ?? "info",
     tunnel: vars["ARISE_TUNNEL"] ?? "none",
     worktreeRoot: vars["ARISE_WORKTREE_ROOT"] ?? join(home, "worktrees"),

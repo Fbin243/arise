@@ -14,13 +14,15 @@ import {
 import { createGitRepo, resolveGithubToken } from "@arise/builtins";
 import { type EnginePorts, Telemetry, instrumentScripts, parseConfig, warnRegistries } from "@arise/core";
 import type { ProviderAuthPort } from "@arise/sdk/ports";
-import { announceUrl, createClientParts, createPublicUrl } from "../app/client-parts.js";
+import { announceUrl, createClientParts, createPublicUrl, type PublicUrl } from "../app/client-parts.js";
 import { defaultDoctorContext } from "../app/doctor.js";
 import type { AppEnv } from "../app/env.js";
 import { ModuleHost } from "../app/module-host.js";
 import { QuestService } from "../app/quest-service.js";
 import { ensureWorkspace, workspacePath } from "../app/workspace-repo.js";
 import { createApp } from "../http/app.js";
+import { ApiAuth } from "../http/auth.js";
+import { createWebhookApp } from "../http/webhooks.js";
 import { defaultOrigins } from "../http/origin.js";
 import { createStaticHandler } from "../http/static.js";
 import { ActivityHub } from "../infra/activity.js";
@@ -34,7 +36,7 @@ import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
 import { type BootConfig, type Vars, bootConfig, readProcessEnv, stopFilePath } from "./env.js";
 import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
-import { loadSecrets } from "./secrets.js";
+import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 
 export interface DaemonHandle {
@@ -50,10 +52,10 @@ function errMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-async function startTunnel(cfg: BootConfig, log: Logger): Promise<Tunnel | undefined> {
+export async function startTunnel(cfg: BootConfig, log: Logger, start = startQuickTunnel): Promise<Tunnel | undefined> {
   if (cfg.tunnel !== "quick") return undefined;
   try {
-    const tunnel = await startQuickTunnel(`http://127.0.0.1:${cfg.port}`);
+    const tunnel = await start(`http://127.0.0.1:${cfg.webhookPort}`);
     log.info({ url: tunnel.url }, "tunnel up");
     return tunnel;
   } catch (e) {
@@ -175,9 +177,42 @@ function prepare(service: QuestService, infra: Infrastructure): void {
   for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
+function httpApp(infra: Infrastructure, service: QuestService, cdc: ChangeBroadcaster, url: PublicUrl) {
+  const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
+  const dashboardDir = cfg.dashboardDir ?? join(import.meta.dir, "../../../dashboard/dist");
+  const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
+  const app = createApp({
+    auth,
+    engine: service,
+    accounts,
+    cdc,
+    activity,
+    allowedOrigins: defaultOrigins(cfg.port),
+    stopFile: service.stopFile,
+    integrations: moduleHost,
+    publicUrl: () => url.current,
+    transcript: runtime,
+    log: fileLog,
+    onRegistryChange: () => {
+      registerDeclaredRuntimes(
+        service.agentRuntimes(),
+        service.config.baseRegistries,
+        (name) => service.env(name),
+        () => infra.env.inherited(),
+      );
+      log.info("registries reloaded");
+    },
+    staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
+    restart: () => {
+      setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
+    },
+  });
+  return { app, auth };
+}
+
 export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
-  const { cfg, log, fileLog, activity, accounts, runtime, moduleHost, otlp } = infra;
+  const { cfg, log, activity, accounts, runtime, moduleHost, otlp } = infra;
   let service: QuestService;
   try {
     service = initializeService((onBackup) => buildService(infra, onBackup), log);
@@ -206,36 +241,13 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       apiUrl: `http://127.0.0.1:${cfg.port}`,
     },
   }));
-
-  const dashboardDir = cfg.dashboardDir ?? join(import.meta.dir, "../../../dashboard/dist");
-  const app = createApp({
-    engine: service,
-    accounts,
-    cdc,
-    activity,
-    allowedOrigins: defaultOrigins(cfg.port),
-    stopFile: service.stopFile,
-    integrations: moduleHost,
-    publicUrl: () => url.current,
-    transcript: runtime,
-    log: fileLog,
-    onRegistryChange: () => {
-      registerDeclaredRuntimes(
-        service.agentRuntimes(),
-        service.config.baseRegistries,
-        (name) => service.env(name),
-        () => infra.env.inherited(),
-      );
-      log.info("registries reloaded");
-    },
-    staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
-    restart: () => {
-      setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
-    },
-  });
+  const { app, auth } = httpApp(infra, service, cdc, url);
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: "127.0.0.1", idleTimeout: 0 });
+  const webhooks = Bun.serve({ fetch: createWebhookApp(service).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
   log.info({ port: cfg.port }, "arise daemon listening on loopback");
+  log.info({ url: `http://127.0.0.1:${cfg.port}/auth?token=${auth.loginCode()}` }, "dashboard one-time login (expires in two minutes)");
+  announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   const tunnel = await startTunnel(cfg, log);
   if (tunnel !== undefined) announceUrl(url, tunnel.url);
 
@@ -257,6 +269,7 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       tunnel?.stop();
       await moduleHost.stopAll();
       await server.stop(true);
+      await webhooks.stop(true);
       const drained = await service.quiesce();
       await runtime.close();
       if (drained) service.close();

@@ -6,7 +6,11 @@ Base URL: `http://127.0.0.1:<ARISE_PORT>` (default port `7777`). Every route bel
 
 - Request and response bodies are JSON (`content-type: application/json`), except SSE streams (`text/event-stream`). A body sent without a content type is read as JSON. Every route validates its input with `@hono/zod-validator`; malformed input is `400 { "error": "<reason>" }`.
 - One type source: `@arise/server/api` exports `AppType`, the type of the whole `/api` router. `@arise/client` wraps it as `hc<AppType>()` and the dashboard, CLI, MCP server and the Telegram client all call the daemon through it; there are no handwritten response types.
-- Requests from a browser must carry an allowed `Origin` (the daemon's own origin and the Vite dev server); others get `403 {"error":"origin not allowed"}`. Requests without `Origin` (curl, CLI, MCP) are allowed.
+- Every method under `/api/*`, including SSE and OPTIONS, requires `Authorization: Bearer <token>` or a dashboard session cookie, except public `GET /api/health`. Missing or incorrect credentials return `401`. Bearer tokens are compared in constant time.
+- The daemon creates a 256-bit token at `$ARISE_HOME/state/api-token` (mode `0600`); `ARISE_API_TOKEN` overrides it. The Node/Bun client, CLI, MCP and Telegram read the environment first, then this file. For curl: `curl -H "Authorization: Bearer $(cat "${ARISE_HOME:-$HOME/.arise}/state/api-token")" http://127.0.0.1:7777/api/quests`.
+- Browser requests must carry an allowed `Origin` (the daemon's own origin and the Vite dev server); others get `403 {"error":"origin not allowed"}`. Without Origin, bearer-authenticated requests and session-authenticated reads are accepted; session writes require an allowed Origin.
+- Run `arise dashboard` to print a one-use login URL valid for two minutes. `GET /auth?token=<code>` consumes the code, sets an `HttpOnly; SameSite=Strict; Path=/` cookie and redirects to `/`. The daemon also logs an initial login URL. `POST /api/dashboard/login` requires a bearer and returns `{ "path": "/auth?token=..." }`. Sessions are in memory and end on daemon restart.
+- Webhooks use a separate loopback listener (`ARISE_WEBHOOK_PORT`, default `ARISE_PORT + 1`) with only `POST /hooks/:id` and minimal `GET /health`. Webhook verification is unchanged; API routes on this listener return `404`. The main listener rejects requests carrying `cf-connecting-ip`, `cf-ray` or `cf-visitor` with `403`.
 - Errors: `{ "error": string, "problems"?: string[] }` with status `400` (bad input), `403` (write guard), `404` (unknown id), `409` (conflict, for example deleting a builtin), `422` (validation failed; `problems` lists every reason), `500` (anything else), `502`/`503` (an upstream is unavailable).
 - Timestamps are epoch milliseconds.
 - `repo` query/body values accept a repo id, name or absolute path.
@@ -28,7 +32,7 @@ Write guard: any target path inside the arise source tree is refused with `403`.
 
 ### `GET /api/health`
 
-`{ "ok": true, "stop": boolean }` — `stop` is true while the STOP file exists.
+Public, minimal `{ "ok": true }`; no daemon state is disclosed. Authenticated `GET /api/status` returns `{ "ok": true, "stop": boolean }`, where `stop` indicates the STOP file.
 
 ### `GET /api/health/doctor`
 

@@ -1,5 +1,6 @@
 import type { ActivityLine, ChangeNotice } from "@arise/sdk/ports";
 import type { Fetcher } from "./api.js";
+import { authenticatedFetch } from "./auth.js";
 
 export interface EventHandlers {
   change?(changes: ChangeNotice[]): void;
@@ -80,7 +81,7 @@ async function follow(
 
 export function subscribeEvents(baseUrl: string, handlers: EventHandlers, options: EventOptions = {}): () => void {
   const controller = new AbortController();
-  const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
+  const fetcher = options.fetcher ?? authenticatedFetch;
   const url = `${baseUrl.replace(/\/$/, "")}/api/events`;
   void follow({ url, fetcher, retryMs: options.retryMs ?? RETRY_MS }, handlers, controller.signal);
   return () => controller.abort();

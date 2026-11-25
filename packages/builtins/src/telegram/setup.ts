@@ -1,4 +1,4 @@
-import { type ApiClient, type Fetcher, createApiClient, subscribeEvents, unwrap } from "@arise/client";
+import { type ApiClient, type Fetcher, authenticatedFetch, createApiClient, subscribeEvents, unwrap } from "@arise/client";
 import { type AriseClient, defineChannel, ignoreFailure } from "@arise/sdk";
 import type { ServiceHandle } from "../service.js";
 import { createChatBackend, createHttpAccounts, timelineText } from "./backend.js";
@@ -28,7 +28,15 @@ async function snapshot(api: ApiClient, id: string) {
 }
 
 export function setupTelegram(client: TelegramClient, options: TelegramOptions = {}): Promise<ServiceHandle> {
-  const api = createApiClient(client.apiUrl, options.fetcher);
+  const fetcher: Fetcher =
+    options.fetcher ??
+    ((input, init) => {
+      const headers = new Headers(init?.headers);
+      const token = client.secrets.get("ARISE_API_TOKEN");
+      if (token !== undefined && token !== "") headers.set("authorization", `Bearer ${token}`);
+      return authenticatedFetch(input, { ...init, headers });
+    });
+  const api = createApiClient(client.apiUrl, fetcher);
   const warn = (message: string): void => client.log.warn(message);
   const telegram = createTelegramNotifier({
     token: required(client, "ARISE_TELEGRAM_TOKEN"),
@@ -56,16 +64,20 @@ export function setupTelegram(client: TelegramClient, options: TelegramOptions =
       }, DEBOUNCE_MS),
     );
   };
-  const unsubscribe = subscribeEvents(client.apiUrl, {
-    change: (changes) => {
-      for (const id of new Set(changes.flatMap((c) => (c.questId === null ? [] : [c.questId])))) schedule(id);
+  const unsubscribe = subscribeEvents(
+    client.apiUrl,
+    {
+      change: (changes) => {
+        for (const id of new Set(changes.flatMap((c) => (c.questId === null ? [] : [c.questId])))) schedule(id);
+      },
+      activity: (line) => {
+        telegram.typing(line.questId, true);
+        schedule(line.questId);
+      },
+      error: warn,
     },
-    activity: (line) => {
-      telegram.typing(line.questId, true);
-      schedule(line.questId);
-    },
-    error: warn,
-  });
+    { fetcher },
+  );
   void ignoreFailure(
     unwrap(api.api.quests.$get()).then((quests) => {
       for (const q of quests) if (q.activity === "active") telegram.typing(q.id, true);
