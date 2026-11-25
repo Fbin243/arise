@@ -111,14 +111,14 @@ describe("control.create", () => {
   });
 });
 
-describe("http resume", () => {
+describe("http message", () => {
   const post = (app: ReturnType<typeof setup>["app"], path: string, body: unknown) =>
     app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-  it("POST /quests/:id/resume resumes a blocked quest", async () => {
+  it("POST /quests/:id/message resumes a blocked quest", async () => {
     const { app, rt, fake, id, engine } = await blockedQuest();
-    expect((await post(app, `/api/quests/${id}/resume`, { text: "" })).status).toBe(400);
-    expect((await post(app, `/api/quests/${id}/resume`, { text: "do the thing" })).status).toBe(200);
+    expect((await post(app, `/api/quests/${id}/message`, { text: "" })).status).toBe(400);
+    expect((await post(app, `/api/quests/${id}/message`, { text: "do the thing" })).status).toBe(200);
     await rt.dispatcher.idle();
     expect(fake.prompts.some((p) => p.prompt === "User guidance: do the thing")).toBe(true);
     expect(engine.store.quests.must(id).needs_human).toBe(0);
@@ -126,6 +126,6 @@ describe("http resume", () => {
 
   it("approve on a blocked quest is a client-visible error", async () => {
     const { app, id } = await blockedQuest();
-    expect((await post(app, `/api/quests/${id}/approve`, {})).status).toBeGreaterThanOrEqual(400);
+    expect((await post(app, `/api/quests/${id}/decide`, { choice: "approve" })).status).toBeGreaterThanOrEqual(400);
   });
 });

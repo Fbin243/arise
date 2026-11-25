@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { SignalSchema } from "@arise/sdk/plugin";
-import { legacySignal } from "@arise/core";
 import type { ActivityHub } from "../infra/activity.js";
 import type { QuestService } from "../app/quest-service.js";
 import { optionalText, record, requiredText, valid } from "./validate.js";
@@ -21,7 +20,6 @@ const createBody = z.object({
 
 const decideBody = z.object({ choice: requiredText("choice"), note: z.string().optional() });
 const messageBody = z.object({ text: requiredText("text") });
-const retryBody = z.object({ fromStart: z.boolean().optional() });
 const stopBody = z.object({ reason: z.string().optional() });
 
 function blank(value: string | undefined): string | undefined {
@@ -69,36 +67,8 @@ export function questRoutes(d: QuestRouteDeps) {
       await quests.message(c.req.param("id"), c.req.valid("json").text);
       return c.json({ ok: true });
     })
-    .post("/quests/:id/approve", async (c) => {
-      await quests.signal(c.req.param("id"), legacySignal("approve"));
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/reject", async (c) => {
-      await quests.signal(c.req.param("id"), legacySignal("reject"));
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/answer", valid("json", messageBody), async (c) => {
-      await quests.signal(c.req.param("id"), legacySignal("answer", c.req.valid("json").text));
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/feedback", valid("json", messageBody), async (c) => {
-      await quests.signal(c.req.param("id"), legacySignal("feedback", c.req.valid("json").text));
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/steer", valid("json", messageBody), async (c) => {
-      await quests.message(c.req.param("id"), c.req.valid("json").text);
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/resume", valid("json", messageBody), (c) => {
-      quests.resume(c.req.param("id"), c.req.valid("json").text);
-      return c.json({ ok: true });
-    })
     .post("/quests/:id/stop", valid("json", stopBody), async (c) => {
       await quests.stop(c.req.param("id"), c.req.valid("json").reason);
-      return c.json({ ok: true });
-    })
-    .post("/quests/:id/retry", valid("json", retryBody), (c) => {
-      quests.restart(c.req.param("id"), { fromStart: c.req.valid("json").fromStart === true });
       return c.json({ ok: true });
     });
 }

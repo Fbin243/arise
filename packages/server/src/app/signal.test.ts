@@ -75,13 +75,6 @@ describe("POST /quests/:id/signal", () => {
     expect(((await res.json()) as { error: string }).error).toContain("kind");
   });
 
-  it("keeps the v1 reject route as a stop", async () => {
-    const ctx = await started();
-    expect((await ctx.app.request(`/api/quests/${ctx.id}/reject`, { method: "POST" })).status).toBe(200);
-    const events = ctx.engine.store.questEvents.list(ctx.id);
-    expect(events.some((e) => e.kind === "terminated" && e.detail === "rejected by human")).toBe(true);
-  });
-
   it.each([["rejected by human"], [undefined]])("stops through the current route with reason %s", async (reason) => {
     const ctx = await started();
     const response = await ctx.app.request(`/api/quests/${ctx.id}/stop`, {

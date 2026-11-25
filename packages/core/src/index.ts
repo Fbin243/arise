@@ -110,7 +110,6 @@ export { QuestExecutor } from "./quest-executor.js";
 export type { QuestExecutorDeps } from "./exec/executor-deps.js";
 export type { ChildStart } from "./exec/deps.js";
 export type { SignalOutcome } from "./exec/signal-flow.js";
-export { type LegacySignal, legacySignal } from "./signals.js";
 export type { StepError, StepState } from "./fsm/types.js";
 export { classifyStepError, toStepError } from "./recovery/classify.js";
 export {
