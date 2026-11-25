@@ -102,14 +102,20 @@ describe("arise mcp", () => {
     const client = await connect(calls);
     const text = textOf(await client.callTool({ name: "arise_start_quest", arguments: { prompt: "do it", repo: "r", planMode: "grill" } }));
     expect(text).toBe("quest 12345678 accepted");
-    expect(JSON.parse(calls.at(-1)?.body ?? "{}")).toEqual({ repo: "r", prompt: "do it", facts: { "plan.mode": "grill" } });
+    expect(JSON.parse(calls.at(-1)?.body ?? "{}")).toEqual({
+      repo: "r",
+      text: "do it",
+      source: "mcp",
+      facts: { "plan.mode": "grill" },
+    });
+    expect(calls.at(-1)?.url).toBe("http://x/api/requests");
   });
 
   it("starts quests without a repo", async () => {
     const calls: Call[] = [];
     const client = await connect(calls);
     await client.callTool({ name: "arise_start_quest", arguments: { prompt: "do it" } });
-    expect(calls.at(-1)?.body).toBe(JSON.stringify({ prompt: "do it" }));
+    expect(calls.at(-1)?.body).toBe(JSON.stringify({ text: "do it", source: "mcp" }));
   });
 
   it("reports unknown quests as tool errors", async () => {

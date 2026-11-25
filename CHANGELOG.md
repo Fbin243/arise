@@ -4,6 +4,9 @@
 
 ### Breaking changes
 
+- Every new request goes through `POST /api/requests` and `routes:`. `POST /api/quests` is removed (`prompt` is now `text`, `source` is required), `config.pipeline` is removed (the key is rejected; add `routes:` with a final `else: reject`), and `pipeline.start` without `pipeline` is routed. With no routes, a request is rejected with the list of available pipelines. `arise init` writes starter routes.
+- Quests still running on a pipeline that no longer exists (for example the removed `intake`) are terminated at startup or when a wait resolves, with reason `pipeline "intake" no longer exists`.
+- The `router.mode` fact is gone; pass `mode: "{{ event.mode }}"` in the route's `with`. Project routes are evaluated before user routes.
 - Reset public numbering to 1: `configVersion` is optional (omitted means 1), other values are rejected, SDK `API_VERSION` is 1, and packs must support API 1 (`arise: ">=1.0 <2"`). Change existing configuration markers to 1 or remove them. Database migration numbering is unchanged.
 
 - Configuration is strict in every layer, with or without the existing `configVersion: 1` marker. Unsupported keys fail validation with replacement hints instead of being normalized or ignored.

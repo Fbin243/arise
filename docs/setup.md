@@ -19,9 +19,20 @@ arise dashboard
 arise repo add /path/to/project
 arise init
 arise config validate
-arise quest "add a health endpoint" --repo /path/to/project --pipeline code-quest
+arise quest "add a health endpoint" --repo /path/to/project
 arise status
 arise show <id>
+```
+
+`arise init` writes starter `routes:` into `config.yaml`: a `router` route over your installed pipelines and a closing `else: reject`. Requests are routed by `routes:`; without routes every request is rejected with a list of available pipelines, and `arise quest --pipeline <id>` skips routing. See [Routes](config.md#routes). For an existing config add:
+
+```yaml
+routes:
+  - pipeline: router
+    with:
+      pipelines: [code-quest]
+      mode: "{{ event.mode }}"
+  - else: reject
 ```
 
 `arise login` connects a model provider; `arise model` lists available models. Initialise configuration with `arise init --model provider/model`, or set `model: provider/model` in `~/.arise/config.yaml`. Builtin agents inherit that model. A file-specific model wins over the default, and a config `agents.<id>.model` override wins over both. Model changes apply on the next run.

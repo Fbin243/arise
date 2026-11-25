@@ -10,12 +10,20 @@ export interface QuestRouteDeps {
   activity: ActivityHub;
 }
 
-const createBody = z.object({
-  prompt: requiredText("prompt"),
+const requestBody = z.object({
+  text: requiredText("text"),
+  source: requiredText("source"),
+  channel: optionalText,
   repo: optionalText,
-  pipeline: optionalText,
-  facts: record.optional(),
   labels: z.record(z.string()).optional(),
+  actor: optionalText,
+  pipeline: optionalText,
+  mode: z.enum(["interactive", "autonomous"]).optional(),
+  facts: record.optional(),
+  body: z.unknown().optional(),
+  headers: z.record(z.string()).optional(),
+  query: z.record(z.string()).optional(),
+  key: optionalText,
 });
 
 const decideBody = z.object({ choice: requiredText("choice"), note: z.string().optional() });
@@ -36,16 +44,18 @@ export function questRoutes(d: QuestRouteDeps) {
       return c.json({ id: rt.id, name: rt.name });
     })
     .get("/quests", (c) => c.json(engine.queries.list()))
-    .post("/quests", valid("json", createBody), async (c) => {
-      const body = c.req.valid("json");
-      const pipeline = blank(body.pipeline);
-      const target = engine.config.resolveRepo(blank(body.repo), pipeline);
-      const id = await quests.start(target?.id ?? null, body.prompt, {
-        ...(body.facts === undefined ? {} : { facts: body.facts }),
-        ...(body.labels === undefined ? {} : { labels: body.labels }),
-        ...(pipeline === undefined ? {} : { pipeline }),
+    .post("/requests", valid("json", requestBody), async (c) => {
+      const { channel, repo, actor, pipeline, key, ...body } = c.req.valid("json");
+      const outcome = await engine.requests.submit({
+        ...body,
+        ...(blank(channel) === undefined ? {} : { channel: blank(channel) }),
+        ...(blank(repo) === undefined ? {} : { repo: blank(repo) }),
+        ...(blank(actor) === undefined ? {} : { actor: blank(actor) }),
+        ...(blank(pipeline) === undefined ? {} : { pipeline: blank(pipeline) }),
+        ...(blank(key) === undefined ? {} : { key: blank(key) }),
       });
-      return c.json({ id });
+      if (!outcome.ok) return c.json({ error: outcome.error, suggestions: outcome.suggestions, problems: outcome.problems }, 422);
+      return c.json({ id: outcome.id, pipeline: outcome.pipeline, route: outcome.route }, outcome.duplicate ? 200 : 201);
     })
     .get("/quests/:id", (c) => {
       const detail = engine.queries.detail(c.req.param("id"));

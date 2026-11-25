@@ -35,13 +35,14 @@ describe("api", () => {
 
   it("creates a quest, parks it on the approval step and exposes detail", async () => {
     const { app, rt, engine } = setup();
-    const r = await app.request("/api/quests", {
+    const r = await app.request("/api/requests", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ repo: rt.name, prompt: "add feature", facts: { "note.mode": "x" } }),
+      body: JSON.stringify({ repo: rt.name, text: "add feature", source: "http", facts: { "note.mode": "x" } }),
     });
-    expect(r.status).toBe(200);
-    const { id } = (await r.json()) as { id: string };
+    expect(r.status).toBe(201);
+    const { id, route } = (await r.json()) as { id: string; route: { by: string; rule: string } };
+    expect(route).toEqual({ by: "static", rule: "0" });
     await rt.dispatcher.idle();
     const waiting = (await (await app.request(`/api/quests/${id}`)).json()) as {
       status: string;
@@ -51,7 +52,7 @@ describe("api", () => {
     };
     expect(waiting.status).toBe("awaiting_approval");
     expect(waiting.lane).toBe("needs_you");
-    expect(waiting.facts).toEqual({ "note.mode": "x" });
+    expect(waiting.facts).toMatchObject({ "note.mode": "x", route: { by: "static", rule: "0" }, "route.with": {} });
     expect(waiting.steps.map((s) => s.status)).toEqual(["success", "wait", "pending"]);
     const bad = await app.request(`/api/quests/${id}/decide`, {
       method: "POST",
@@ -81,10 +82,10 @@ describe("api", () => {
   it("steering a quest emits a steer event", async () => {
     const { app, rt, engine } = setup();
     const { id } = (await (
-      await app.request("/api/quests", {
+      await app.request("/api/requests", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ repo: rt.name, prompt: "x" }),
+        body: JSON.stringify({ repo: rt.name, text: "x", source: "http" }),
       })
     ).json()) as { id: string };
     await rt.dispatcher.idle();
@@ -114,7 +115,7 @@ describe("api", () => {
     "returns 404 for the removed %s route",
     async (alias) => {
       const { app, engine, rt } = setup();
-      const id = await engine.commands.start(rt.name, "work");
+      const id = await engine.commands.start(rt.name, "work", { pipeline: "simple" });
       await rt.dispatcher.idle();
       const response = await app.request(`/api/quests/${id}/${alias}`, {
         method: "POST",
@@ -308,7 +309,7 @@ describe("cdc", () => {
     const cdc = new ChangeBroadcaster(engine.store);
     const seen: number[] = [];
     cdc.subscribe((c) => seen.push(c.length));
-    await engine.commands.start(rt.name, "x");
+    await engine.commands.start(rt.name, "x", { pipeline: "simple" });
     cdc.tick();
     cdc.tick();
     expect(seen).toHaveLength(1);
@@ -321,7 +322,7 @@ describe("cdc from the transition log", () => {
     const cdc = new ChangeBroadcaster(engine.store);
     const batches: { entity: string; op: string; questId: string | null }[][] = [];
     cdc.subscribe((c) => batches.push(c.map(({ entity, op, questId }) => ({ entity, op, questId }))));
-    const id = await engine.commands.start(rt.name, "x");
+    const id = await engine.commands.start(rt.name, "x", { pipeline: "simple" });
     await rt.dispatcher.idle();
     cdc.tick();
     const all = batches.flat();

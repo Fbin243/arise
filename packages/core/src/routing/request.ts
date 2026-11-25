@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 export const RequestSchema = z
   .strictObject({
     source: z.string().min(1),
-    text: z.string().trim().min(1),
+    text: z.string().trim(),
     channel: z.string().min(1).optional(),
     repo: z.string().min(1).optional(),
     labels: z.record(z.string(), z.string()).optional(),

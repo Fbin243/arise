@@ -44,7 +44,7 @@ export const startAction = defineAction({
   id: "pipeline.start",
   options: z
     .object({
-      pipeline: z.string().min(1),
+      pipeline: z.string().min(1).optional(),
       repo: z.string().optional(),
       prompt: z.string().default(""),
       facts: z.record(z.unknown()).default({}),
@@ -56,7 +56,13 @@ export const startAction = defineAction({
   parallelSafe: true,
   async run(ctx) {
     const { pipeline, repo, prompt, facts, labels } = ctx.with;
-    const questId = await ctx.use(caps.pipelines).start({ pipeline, prompt, facts, labels, ...(repo === undefined ? {} : { repo }) });
+    const questId = await ctx.use(caps.pipelines).start({
+      prompt,
+      facts,
+      labels,
+      ...(pipeline === undefined ? {} : { pipeline }),
+      ...(repo === undefined ? {} : { repo }),
+    });
     return outcome("success", questId, { questId });
   },
 });

@@ -8,21 +8,23 @@ import type { ConfigRuntime, Loaded, QuestRuntime, RepoRuntime, RuntimeFactory }
 import { cronJobs } from "./cron-jobs.js";
 import type { Kernel } from "./kernel.js";
 import type { QuestCommands } from "./quest-commands.js";
+import type { RequestService } from "./requests.js";
 
 export interface ExecutorScope {
   kernel: Kernel;
   config: ConfigRuntime;
   automation: AutomationService;
   commands: QuestCommands;
+  requests: RequestService;
 }
 
-function startRepo(config: ConfigRuntime, request: PipelineStart, inherited: string | null): string | null {
+function startRepo(config: ConfigRuntime, request: PipelineStart & { pipeline: string }, inherited: string | null): string | null {
   if (request.repo !== undefined) return request.repo;
   if (inherited !== null) return inherited;
   return config.resolveRepo(undefined, request.pipeline)?.id ?? null;
 }
 
-function startOptions(request: ChildStart) {
+function startOptions(request: ChildStart & { pipeline: string }) {
   return {
     pipeline: request.pipeline,
     ...(request.facts === undefined ? {} : { facts: request.facts }),
@@ -32,8 +34,21 @@ function startOptions(request: ChildStart) {
   };
 }
 
+function routedStart(requests: RequestService, request: ChildStart, inherited: string | null): Promise<string> {
+  const repo = request.repo ?? inherited ?? undefined;
+  return requests.start({
+    text: request.prompt,
+    source: request.parent === undefined ? "module" : `quest:${request.parent}`,
+    ...(repo === undefined ? {} : { repo }),
+    ...(request.facts === undefined ? {} : { facts: request.facts }),
+    ...(request.labels === undefined ? {} : { labels: request.labels }),
+    ...(request.parent === undefined ? {} : { parent: request.parent }),
+    ...(request.link === undefined ? {} : { link: request.link }),
+  });
+}
+
 function executorFor(scope: ExecutorScope, loaded: Loaded, actions: ActionRegistry, repoId: string | null): QuestExecutor {
-  const { kernel, config, automation, commands } = scope;
+  const { kernel, config, automation, commands, requests } = scope;
   const { options } = kernel;
   return new QuestExecutor({
     registries: loaded.registries,
@@ -58,7 +73,12 @@ function executorFor(scope: ExecutorScope, loaded: Loaded, actions: ActionRegist
       if (job === undefined) throw new Error(`unknown cron job ${cronId}`);
       automation.cron.trigger(job, "webhook");
     },
-    startPipeline: (request) => commands.start(startRepo(config, request, repoId), request.prompt, startOptions(request)),
+    startPipeline: (request) => {
+      const { pipeline } = request;
+      return pipeline === undefined
+        ? routedStart(requests, request, repoId)
+        : commands.start(startRepo(config, { ...request, pipeline }, repoId), request.prompt, startOptions({ ...request, pipeline }));
+    },
     ...(options.tickMs === undefined ? {} : { watchdogTickMs: options.tickMs }),
     ...(options.random === undefined ? {} : { random: options.random }),
     runtimeRegistry: kernel.runtimes,

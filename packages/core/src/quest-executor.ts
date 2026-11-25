@@ -95,6 +95,10 @@ export class QuestExecutor {
     return this.d.actions;
   }
 
+  hasPipeline(questId: string): boolean {
+    return this.d.pipelines.get(this.d.store.quests.must(questId).pipeline)?.enabled === true;
+  }
+
   definition(questId: string): PipelineDef {
     const id = this.d.store.quests.must(questId).pipeline;
     const e = this.d.pipelines.get(id);

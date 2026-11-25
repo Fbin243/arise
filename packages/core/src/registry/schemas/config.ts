@@ -73,7 +73,6 @@ export const ConfigSchema = z.strictObject({
     .default(CONFIG_VERSION),
   guardrails: z.array(z.string()).default([]),
   model: z.string().min(1).optional(),
-  pipeline: z.string().optional(),
   routes: RoutesSchema.default([]),
   agents: z.record(z.string(), AgentOverrideSchema).default({}),
   workspace: z.strictObject({ base: z.string().default("main"), keep: z.boolean().default(false) }).prefault({}),

@@ -21,6 +21,7 @@ function table(routes: unknown[] = []): RouteTable {
     routes: RoutesSchema.parse(routes),
     channels: new Map([["support", "channel"]]),
     pipelines: new Set(["static", "channel", "script", "explicit", "router"]),
+    choices: ["channel", "explicit", "router", "script", "static"],
   };
 }
 
@@ -212,5 +213,5 @@ test("rejections include deterministic suggestions and explicit terminal reply t
   });
   expect(await resolveRoute(event(), table([{ else: "reject" }]))).toMatchObject({ action: "reject" });
   expect(await resolveRoute({ ...event(), name: "custom.x" }, t)).toMatchObject({ ok: false, error: "expected request.received" });
-  expect(await resolveRoute(event({ text: "" }), t)).toMatchObject({ ok: false, action: "reject" });
+  expect(await resolveRoute(event({ source: "" }), t)).toMatchObject({ ok: false, action: "reject" });
 });

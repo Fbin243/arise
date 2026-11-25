@@ -9,7 +9,7 @@ test("routes support static, script, conditions, filters and terminal replies", 
     { else: "reply", deliver: ["local"] },
   ]);
   expect(routes).toHaveLength(3);
-  expect(ConfigSchema.parse({ pipeline: "existing", routes }).pipeline).toBe("existing");
+  expect(ConfigSchema.parse({ routes }).routes).toHaveLength(3);
   expect(ConfigSchema.parse({}).routes).toEqual([]);
   expect(RouteSchema.parse({ pipeline: "p" })).toEqual({ pipeline: "p", with: {} });
   expect(RouteSchema.parse({ else: "reject" })).toEqual({ else: "reject", deliver: [] });

@@ -42,7 +42,10 @@ export async function startQuest(
   repo: string | undefined,
   planMode?: "grill" | "direct",
 ): Promise<string> {
-  const { id } = await client.start(repo, prompt, planMode === undefined ? {} : { facts: { "plan.mode": planMode } });
+  const { id } = await client.start(repo, prompt, {
+    source: "mcp",
+    ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
+  });
   return `quest ${id.slice(0, 8)} accepted`;
 }
 

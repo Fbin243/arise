@@ -588,7 +588,6 @@
                       "default": {}
                     }
                   },
-                  "required": ["pipeline"],
                   "additionalProperties": false
                 }
               }
@@ -1292,7 +1291,6 @@
                                           "default": {}
                                         }
                                       },
-                                      "required": ["pipeline"],
                                       "additionalProperties": false
                                     }
                                   }

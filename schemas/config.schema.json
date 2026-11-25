@@ -20,9 +20,6 @@
       "type": "string",
       "minLength": 1
     },
-    "pipeline": {
-      "type": "string"
-    },
     "routes": {
       "default": [],
       "type": "array",

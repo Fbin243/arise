@@ -4,7 +4,9 @@ exports[`behavior: triggers starts a quest from a cron job when its schedule fir
 {
   "log": [
     "bus cron.nightly new {"job":"nightly","key":"nightly","trigger":"scheduled","runId":"<id2>","date":"<date>","time":"<iso>","repo":"","title":"nightly <date>"}",
+    "bus request.received new {"source":"cron:nightly","text":"nightly run","repo":"proj","pipeline":"quick","facts":{},"mode":"autonomous"}",
     "timeline queued: nightly run",
+    "bus quest.routed new {"questId":"<id1>","pipeline":"quick","route":{"by":"explicit","rule":"quick","request":"<id3>"}}",
     "timeline stage: build",
     "step build pending",
     "step tell pending",
@@ -24,7 +26,14 @@ exports[`behavior: triggers starts a quest from a cron job when its schedule fir
   ],
   "quests": [
     {
-      "facts": {},
+      "facts": {
+        "route": {
+          "by": "explicit",
+          "request": "<id2>",
+          "rule": "quick",
+        },
+        "route.with": {},
+      },
       "fixLoops": 0,
       "lane": "cleared",
       "needsHumanReason": null,
@@ -52,15 +61,17 @@ exports[`behavior: triggers starts a quest from a watch run and starts again onc
   "log": [
     "script tickets.sh exit=0",
     "bus custom.ticket key=t7 new {"id":7}",
+    "bus request.received new {"source":"watch:<id3>","text":"triage ticket 7","repo":"<id4>","pipeline":"quick","facts":{},"mode":"autonomous"}",
     "timeline queued: triage ticket 7",
+    "bus quest.routed new {"questId":"<id1>","pipeline":"quick","route":{"by":"explicit","rule":"quick","request":"<id5>"}}",
     "timeline stage: build",
     "step build pending",
     "step tell pending",
     "timeline stage: build",
     "step build running",
-    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
     "agent worker: build triage ticket 7",
     "agent worker -> worker done",
+    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
     "timeline agent:worker: worker done",
     "step build success | worker done",
     "timeline stage: tell",
@@ -71,15 +82,17 @@ exports[`behavior: triggers starts a quest from a watch run and starts again onc
     "bus quest.completed new {"quest":"<id1>"}",
     "script tickets.sh exit=0",
     "bus custom.ticket key=t7 deduped {"id":7}",
+    "bus request.received new {"source":"watch:<id3>","text":"triage ticket 7","repo":"<id4>","pipeline":"quick","facts":{},"mode":"autonomous"}",
     "timeline queued: triage ticket 7",
+    "bus quest.routed new {"questId":"<id2>","pipeline":"quick","route":{"by":"explicit","rule":"quick","request":"<id6>"}}",
     "timeline stage: build",
     "step build pending",
     "step tell pending",
     "timeline stage: build",
     "step build running",
-    "bus quest.start key=quick:t7 new {"quest":"<id2>","pipeline":"quick","repo":"proj"}",
     "agent worker: build triage ticket 7",
     "agent worker -> worker done",
+    "bus quest.start key=quick:t7 new {"quest":"<id2>","pipeline":"quick","repo":"proj"}",
     "timeline agent:worker: worker done",
     "step build success | worker done",
     "timeline stage: tell",
@@ -93,7 +106,14 @@ exports[`behavior: triggers starts a quest from a watch run and starts again onc
   ],
   "quests": [
     {
-      "facts": {},
+      "facts": {
+        "route": {
+          "by": "explicit",
+          "request": "<id3>",
+          "rule": "quick",
+        },
+        "route.with": {},
+      },
       "fixLoops": 0,
       "lane": "cleared",
       "needsHumanReason": null,
@@ -113,7 +133,14 @@ exports[`behavior: triggers starts a quest from a watch run and starts again onc
       "status": "cleared",
     },
     {
-      "facts": {},
+      "facts": {
+        "route": {
+          "by": "explicit",
+          "request": "<id4>",
+          "rule": "quick",
+        },
+        "route.with": {},
+      },
       "fixLoops": 0,
       "lane": "cleared",
       "needsHumanReason": null,
@@ -141,14 +168,16 @@ exports[`behavior: triggers dedupes a watch start while the first quest is still
   "log": [
     "script tickets.sh exit=0",
     "bus custom.ticket key=t7 new {"id":7}",
+    "bus request.received new {"source":"watch:<id2>","text":"triage ticket 7","repo":"<id3>","pipeline":"quick","facts":{},"mode":"autonomous"}",
     "timeline queued: triage ticket 7",
+    "bus quest.routed new {"questId":"<id1>","pipeline":"quick","route":{"by":"explicit","rule":"quick","request":"<id4>"}}",
     "timeline stage: build",
     "step build pending",
     "step tell pending",
     "timeline stage: build",
     "step build running",
-    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
     "agent worker: build triage ticket 7",
+    "bus quest.start key=quick:t7 new {"quest":"<id1>","pipeline":"quick","repo":"proj"}",
     "script tickets.sh exit=0",
     "bus custom.ticket key=t7 deduped {"id":7}",
     "watch run success: events 1 / quest <id1:short> started on proj",
@@ -156,7 +185,14 @@ exports[`behavior: triggers dedupes a watch start while the first quest is still
   ],
   "quests": [
     {
-      "facts": {},
+      "facts": {
+        "route": {
+          "by": "explicit",
+          "request": "<id2>",
+          "rule": "quick",
+        },
+        "route.with": {},
+      },
       "fixLoops": 0,
       "lane": "working",
       "needsHumanReason": null,

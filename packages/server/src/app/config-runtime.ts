@@ -197,8 +197,7 @@ export class ConfigRuntime {
 
   resolveRepo(repoRef: string | undefined, pipeline: string | undefined): RepoRuntime | undefined {
     if (repoRef !== undefined && repoRef !== "") return this.repoByRef(repoRef);
-    const name = pipeline ?? this.base.config.pipeline;
-    const def = name === undefined ? undefined : this.base.pipeline.registries.pipelines.get(name);
+    const def = pipeline === undefined ? undefined : this.base.pipeline.registries.pipelines.get(pipeline);
     return def?.enabled === true && needsRepo(this.base.pipeline.actions, def.value) ? defaultRepo(this) : undefined;
   }
 

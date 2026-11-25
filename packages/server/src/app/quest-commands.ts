@@ -12,7 +12,7 @@ export class QuestCommands {
     private readonly automation: { watches: Pick<WatchService, "stopQuest"> },
   ) {}
 
-  start(repoRef: string | null, prompt: string, opts: QuestOptions = {}): Promise<string> {
+  start(repoRef: string | null, prompt: string, opts: QuestOptions): Promise<string> {
     return startQuest({ kernel: this.k, config: this.config }, repoRef, prompt, opts);
   }
 

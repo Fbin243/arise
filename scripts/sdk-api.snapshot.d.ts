@@ -195,7 +195,7 @@ export interface PipelinesCap {
     start(request: PipelineStart): Promise<string>;
 }
 export interface PipelineStart {
-    pipeline: string;
+    pipeline?: string;
     prompt: string;
     repo?: string;
     facts?: Record<string, unknown>;

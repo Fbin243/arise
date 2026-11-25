@@ -23,8 +23,8 @@ function toStored(r: EventRow): StoredEvent {
 export class EventsRepo {
   constructor(private readonly db: Db) {}
 
-  add(e: { name: string; payload: Record<string, unknown>; key?: string; source: string }): BusEvent | undefined {
-    const id = randomUUID();
+  add(e: { id?: string; name: string; payload: Record<string, unknown>; key?: string; source: string }): BusEvent | undefined {
+    const id = e.id ?? randomUUID();
     const createdAt = Date.now();
     const inserted = this.db.run(
       this.db.qb
@@ -98,6 +98,11 @@ export class EventsRepo {
 
   get(id: string): BusEvent | undefined {
     const row = this.db.get(this.db.qb.selectFrom("events").selectAll().where("id", "=", id));
+    return row === undefined ? undefined : toBusEvent(row);
+  }
+
+  byKey(name: string, key: string): BusEvent | undefined {
+    const row = this.db.get(this.db.qb.selectFrom("events").selectAll().where("name", "=", name).where("key", "=", key));
     return row === undefined ? undefined : toBusEvent(row);
   }
 

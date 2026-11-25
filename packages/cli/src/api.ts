@@ -217,12 +217,13 @@ export class AriseApi {
   start(
     repo: string | undefined,
     prompt: string,
-    opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
+    opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string>; source?: string } = {},
   ) {
     return unwrap(
-      this.api.quests.$post({
+      this.api.requests.$post({
         json: {
-          prompt,
+          text: prompt,
+          source: opts.source ?? "cli",
           ...(repo === undefined ? {} : { repo }),
           ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
           ...(opts.facts === undefined ? {} : { facts: opts.facts }),

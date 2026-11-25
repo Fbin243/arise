@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { AriseApi } from "./api.js";
 import { formatQuestLine, formatWorktree } from "./format.js";
 
+const ACCEPTED = { id: "abc", pipeline: "p", route: { by: "static" as const, rule: "0" } };
+
 describe("client", () => {
   it("requests and prints a one-time dashboard URL without exposing the API token", async () => {
     let seen = "";
@@ -21,12 +23,12 @@ describe("client", () => {
       baseUrl: "http://x",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
-        return new Response(JSON.stringify({ id: "abc" }), { status: 200 });
+        return new Response(JSON.stringify(ACCEPTED), { status: 201 });
       }) as never,
     });
-    expect(await c.start("r", "do it")).toEqual({ id: "abc" });
-    expect(String(seen?.url)).toBe("http://x/api/quests");
-    expect(JSON.parse(seen?.body ?? "{}")).toEqual({ repo: "r", prompt: "do it" });
+    expect(await c.start("r", "do it")).toEqual(ACCEPTED);
+    expect(String(seen?.url)).toBe("http://x/api/requests");
+    expect(JSON.parse(seen?.body ?? "{}")).toEqual({ repo: "r", text: "do it", source: "cli" });
   });
 
   it("posts quests without a repo and with labels", async () => {
@@ -35,11 +37,11 @@ describe("client", () => {
       baseUrl: "http://x",
       fetchImpl: (async (_url: string, init: RequestInit) => {
         body = init.body as string;
-        return new Response(JSON.stringify({ id: "abc" }), { status: 200 });
+        return new Response(JSON.stringify(ACCEPTED), { status: 201 });
       }) as never,
     });
-    await c.start(undefined, "do it", { labels: { team: "support" } });
-    expect(JSON.parse(body)).toEqual({ prompt: "do it", labels: { team: "support" } });
+    await c.start(undefined, "do it", { labels: { team: "support" }, source: "mcp", pipeline: "p" });
+    expect(JSON.parse(body)).toEqual({ text: "do it", source: "mcp", pipeline: "p", labels: { team: "support" } });
   });
 
   it("marks quests that have no repository in the status line", () => {

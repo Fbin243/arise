@@ -15,6 +15,7 @@ import type { AppEnv } from "./env.js";
 import { AutomationService } from "./automation-service.js";
 import { ConfigRuntime, type RepoRuntime } from "./config-runtime.js";
 import { API_VERSION } from "@arise/sdk/plugin";
+import { deliver } from "../infra/deliver.js";
 import { PackManager } from "../packs/manager.js";
 import { packScriptPort, scriptQuestId } from "../packs/script-env.js";
 import { type DoctorContext, defaultDoctorContext } from "./doctor.js";
@@ -23,6 +24,7 @@ import { type Kernel, createKernel, runtimeScopeOf } from "./kernel.js";
 import type { ServiceOptions } from "./options.js";
 import { QuestCommands } from "./quest-commands.js";
 import { QuestQueries } from "./quest-queries.js";
+import { RequestService } from "./requests.js";
 import { RecoveryService } from "./recovery-service.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
@@ -34,6 +36,7 @@ export class QuestService {
   readonly config: ConfigRuntime;
   readonly automation: AutomationService;
   readonly commands: QuestCommands;
+  readonly requests: RequestService;
   readonly queries: QuestQueries;
   readonly recovery: RecoveryService;
   readonly packs: PackManager;
@@ -64,11 +67,20 @@ export class QuestService {
     this.config.attach(this.kernel);
     this.automation = new AutomationService(this.kernel, this.config);
     this.commands = new QuestCommands(this.kernel, this.config, this.automation);
+    this.requests = new RequestService(this.kernel, this.config, (targets, text) =>
+      deliver(this, targets, { area: "hooks", source: "requests", title: "request rejected", text }),
+    );
     this.queries = new QuestQueries(this.kernel, this.config);
     this.recovery = new RecoveryService(this.kernel, this.config, this.automation, doctor);
     this.automation.wire(this);
     this.config.boot({
-      factory: runtimeFactory({ kernel: this.kernel, config: this.config, automation: this.automation, commands: this.commands }),
+      factory: runtimeFactory({
+        kernel: this.kernel,
+        config: this.config,
+        automation: this.automation,
+        commands: this.commands,
+        requests: this.requests,
+      }),
       repoAdded: async (path) => {
         await this.automation.reconcileIntegrations(this);
         for (const fn of [...this.repoListeners]) await fn(path);

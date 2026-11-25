@@ -42,10 +42,27 @@ export function loadConfigFile(file: string): { config: AriseConfig } {
   return parseConfigObject(readCoreConfig(file));
 }
 
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function isTerminal(route: unknown): boolean {
+  return isPlain(route) && "else" in route;
+}
+
+export function mergeRoutes(user: unknown, project: unknown): unknown[] {
+  const [own, shared] = [listOf(project), listOf(user)];
+  const closing = own.find(isTerminal) ?? shared.find(isTerminal);
+  const open = [...own.filter((route) => !isTerminal(route)), ...shared.filter((route) => !isTerminal(route))];
+  return closing === undefined ? open : [...open, closing];
+}
+
 export function loadRepoConfig(path: string, home?: string): { config: AriseConfig } {
   const user = home === undefined ? {} : readCoreConfig(userConfigPath(home));
   const project = readCoreConfig(projectConfigPath(path));
   parseConfigObject(user);
   parseConfigObject(project);
-  return parseConfigObject(deepMerge(user, project));
+  const merged = deepMerge(user, project);
+  const routes = mergeRoutes(user["routes"], project["routes"]);
+  return parseConfigObject(routes.length === 0 ? merged : { ...merged, routes });
 }

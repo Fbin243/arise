@@ -227,3 +227,33 @@ test("a job that can never run is kept as a failed row and announced on the bus"
   const [event] = store.events.bus(["arise.job.failed"], 0);
   expect(event?.payload).toMatchObject({ job: id, kind: "mystery", error: "unknown kind mystery" });
 });
+
+test("a wait resolution for a quest whose pipeline is gone terminates it and does not retry", async () => {
+  const store = new Store();
+  store.quests.insert({ id: "q", repoId: null, title: "t", prompt: "p", pipeline: "removed", at: 1 });
+  const binding = store.waits.create({ questId: "q", stepId: "w", cursor: 0, watch: {} });
+  const bus = new EventBus(store);
+  const engine = host(store, bus);
+  const terminated: string[] = [];
+  engine.links.runtimeOf = () =>
+    ({
+      dispatcher: {
+        busy: () => false,
+        terminateIfPipelineGone: (id: string) => {
+          terminated.push(id);
+          return true;
+        },
+      },
+      pipeline: {
+        engineDeps: undefined,
+        definition: () => {
+          throw new Error("unknown pipeline removed");
+        },
+      },
+    }) as never;
+  bindEngineJobs(engine);
+  engine.worker.enqueue({ kind: "wait.resolve", payload: { token: binding.token } });
+  await engine.worker.tick();
+  expect(terminated).toEqual(["q"]);
+  expect(store.jobs.failed()).toEqual([]);
+});

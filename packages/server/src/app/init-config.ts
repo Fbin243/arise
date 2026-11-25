@@ -15,6 +15,19 @@ export interface InitResult {
 const SKIP: ReadonlySet<string> = new Set(["config"]);
 const FOLDERS = CONCEPTS.filter((concept) => !SKIP.has(concept));
 
+export function starterRoutes(engine: QuestService): unknown[] {
+  const ids = [...engine.config.base.pipeline.registries.pipelines.values()]
+    .filter((entry) => entry.enabled)
+    .map((entry) => entry.id)
+    .sort();
+  const targets = ids.filter((id) => id !== "router");
+  const router = ids.includes("router") && targets.length > 0;
+  return [
+    ...(router ? [{ id: "router", pipeline: "router", with: { pipelines: targets, mode: "{{ event.mode }}" } }] : []),
+    { else: "reject" },
+  ];
+}
+
 export function initConfig(engine: QuestService, dir: string, model?: string): InitResult {
   assertWritable(dir);
   const created: string[] = [];
@@ -27,7 +40,10 @@ export function initConfig(engine: QuestService, dir: string, model?: string): I
   }
   const config = join(dir, "config.yaml");
   if (!existsSync(config)) {
-    writeFileSync(config, `${schemaModeline("config")}\n${stringify({ configVersion: 1, ...(model === undefined ? {} : { model }) })}`);
+    writeFileSync(
+      config,
+      `${schemaModeline("config")}\n${stringify({ configVersion: 1, ...(model === undefined ? {} : { model }), routes: starterRoutes(engine) })}`,
+    );
     created.push(config);
   }
   const schemaDir = join(dir, "schemas");

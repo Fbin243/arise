@@ -5,7 +5,8 @@ import type { Route } from "../registry/schemas/route.js";
 export interface RouteTable {
   routes: Route[];
   channels: ReadonlyMap<string, string>;
-  pipelines: ReadonlySet<string>;
+  pipelines: { has(name: string): boolean };
+  choices: string[];
 }
 
 export function routeTable(config: Pick<AriseConfig, "routes">, registries: Registries): RouteTable {
@@ -16,7 +17,8 @@ export function routeTable(config: Pick<AriseConfig, "routes">, registries: Regi
         .filter((entry) => entry.enabled && entry.value.pipeline !== undefined)
         .map((entry) => [entry.id, entry.value.pipeline ?? ""]),
     ),
-    pipelines: new Set([...registries.pipelines.values()].filter((entry) => entry.enabled).map((entry) => entry.id)),
+    pipelines: { has: (name) => registries.pipelines.get(name)?.enabled === true },
+    choices: [...new Set([...registries.pipelines.values()].filter((entry) => entry.enabled).map((entry) => entry.id))].sort(),
   };
 }
 

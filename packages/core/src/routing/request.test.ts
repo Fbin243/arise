@@ -22,8 +22,12 @@ test("request payloads normalize mode without introducing a second event envelop
       facts: { n: 2 },
     }).body,
   ).toEqual({ n: 1 });
-  for (const payload of [{}, { source: "", text: "x" }, { source: "cli", text: " " }, { source: "cli", text: "x", key: "k" }])
+  for (const payload of [{}, { source: "", text: "x" }, { source: "cli", text: "x", key: "k" }])
     expect(RequestSchema.safeParse(payload).success).toBe(false);
+});
+
+test("a request may carry an empty text when a module starts a pipeline without a prompt", () => {
+  expect(RequestSchema.parse({ source: "cron:a", text: "  ", pipeline: "p" }).text).toBe("");
 });
 
 test("routing event shapes and sources are validated", () => {

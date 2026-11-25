@@ -13,13 +13,14 @@ test("events cap counts successful emits", () => {
 });
 
 test("pipeline.start from then runs repo-less and keeps labels", async () => {
-  const starts: { repo: string | null; prompt: string; opts: Record<string, unknown> }[] = [];
+  const starts: Record<string, unknown>[] = [];
   const run = {
     repo: undefined,
+    source: "cron:job",
     engine: {
-      commands: {
-        start: (repo: string | null, prompt: string, opts: Record<string, unknown>) => {
-          starts.push({ repo, prompt, opts });
+      requests: {
+        start: (input: Record<string, unknown>) => {
+          starts.push(input);
           return Promise.resolve("q1");
         },
       },
@@ -28,7 +29,9 @@ test("pipeline.start from then runs repo-less and keeps labels", async () => {
   await pipelinesCap(run).start({ pipeline: "p", prompt: "go", labels: { team: "support" } });
   await pipelinesCap(run).start({ pipeline: "p", prompt: "again", repo: "r1", facts: { a: 1 } });
   expect(starts).toEqual([
-    { repo: null, prompt: "go", opts: { pipeline: "p", labels: { team: "support" } } },
-    { repo: "r1", prompt: "again", opts: { pipeline: "p", facts: { a: 1 } } },
+    { text: "go", source: "cron:job", pipeline: "p", labels: { team: "support" } },
+    { text: "again", source: "cron:job", pipeline: "p", repo: "r1", facts: { a: 1 } },
   ]);
+  await pipelinesCap(run).start({ prompt: "unrouted" });
+  expect(starts.at(-1)).toEqual({ text: "unrouted", source: "cron:job" });
 });

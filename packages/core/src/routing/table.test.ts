@@ -17,7 +17,9 @@ test("route tables expose enabled targets and validate static references", () =>
   const registries = loadRegistries(standardLayers(home, null, "/nonexistent"));
   const config = ConfigSchema.parse({ routes: [{ pipeline: "p" }, { id: "bad", pipeline: "off" }, { route: "r.py" }, { else: "reject" }] });
   const table = routeTable(config, registries);
-  expect([...table.pipelines]).toEqual(["p"]);
+  expect(table.pipelines.has("p")).toBe(true);
+  expect(table.pipelines.has("off")).toBe(false);
+  expect(table.choices).toEqual(["p"]);
   expect([...table.channels.keys()].sort()).toEqual(["bad", "c"]);
   expect(routeTableProblems(table)).toEqual([
     'channel bad: unknown or disabled pipeline "missing"',
@@ -31,4 +33,23 @@ test("route tables expose enabled targets and validate static references", () =>
   expect(routeTableWarnings({ ...table, routes: [{ id: "long", if: "true ".repeat(30), pipeline: "p", with: {} }] }).join()).toContain(
     "long",
   );
+});
+
+test("route tables accept the short alias of a namespaced pipeline but suggest only its full id", () => {
+  const home = tree({ "pipelines/p.yaml": "steps: [{id: s, uses: script, with: {shell: ok}}]" });
+  const registries = loadRegistries(standardLayers(home, null, "/nonexistent"));
+  const entry = registries.pipelines.get("p");
+  if (entry === undefined) throw new Error("missing pipeline");
+  const full = { ...entry, id: "acme/pack:p" };
+  class Aliased extends Map<string, typeof full> {
+    override get(key: string) {
+      return super.get(key) ?? super.get(key === "p" ? "acme/pack:p" : key);
+    }
+  }
+  const pipelines = new Aliased([["acme/pack:p", full]]);
+  const table = routeTable(ConfigSchema.parse({}), { ...registries, pipelines });
+  expect(table.pipelines.has("p")).toBe(true);
+  expect(table.pipelines.has("acme/pack:p")).toBe(true);
+  expect(table.pipelines.has("q")).toBe(false);
+  expect(table.choices).toEqual(["acme/pack:p"]);
 });
