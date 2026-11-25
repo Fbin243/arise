@@ -161,17 +161,20 @@ export function pipelinesCap(run: ThenRun) {
         .filter((e) => e.enabled)
         .map((e) => ({ id: e.id, description: e.value.description })),
     start: (request: {
-      pipeline: string;
+      pipeline?: string;
       prompt: string;
       repo?: string;
       facts?: Record<string, unknown>;
       labels?: Record<string, string>;
     }) => {
-      const labels = request.labels ?? {};
-      return run.engine.commands.start(request.repo ?? run.repo?.id ?? null, request.prompt, {
-        pipeline: request.pipeline,
+      const repo = request.repo ?? run.repo?.id;
+      return run.engine.requests.start({
+        text: request.prompt,
+        source: run.source,
+        ...(request.pipeline === undefined ? {} : { pipeline: request.pipeline }),
+        ...(repo === undefined ? {} : { repo }),
         ...(request.facts === undefined ? {} : { facts: request.facts }),
-        ...(Object.keys(labels).length === 0 ? {} : { labels }),
+        ...(request.labels === undefined || Object.keys(request.labels).length === 0 ? {} : { labels: request.labels }),
       });
     },
   };

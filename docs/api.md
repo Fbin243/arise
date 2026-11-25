@@ -24,10 +24,12 @@ Webhook ingress is a separate listener; see below. Never expose the API listener
 
 ## Repositories and quests
 
+**Breaking:** `POST /api/quests` no longer exists. Use `POST /api/requests`; `prompt` is now `text` and `source` is required.
+
 - `GET /api/repos`: registered repositories.
 - `POST /api/repos`: `{ path }`; returns `{ id, name }`.
 - `GET /api/quests`: quest summaries.
-- `POST /api/quests`: `{ prompt, repo?, pipeline?, facts?, labels? }`; returns `{ id }`. `repo` accepts an id, name or path. `labels` is a string map.
+- `POST /api/requests`: the single ingress for new work. Body: `{ text, source, channel?, repo?, labels?, actor?, pipeline?, mode?, facts?, body?, headers?, query?, key? }`. `source` names the sender (`cli`, `mcp`, `http`, `telegram`); `repo` accepts an id, name or path; `labels` is a string map; `mode` is `interactive` or `autonomous` (default by source); `facts` seed the quest (for example `plan.mode`); `key` makes redelivery idempotent. The daemon resolves the pipeline inline (explicit `pipeline`, then channel shorthand, then `routes:`), then records `request.received`, creates the quest and records `quest.routed` in one transaction. Returns `201 { id, pipeline, route: { by, rule } }`; a repeated `key` returns `200` with the original quest. No matching route returns `422 { error, suggestions, problems }` where `suggestions` lists enabled pipelines. See [Routes](config.md#routes).
 - `GET /api/quests/:id`: detail including facts, steps and timeline events.
 - `GET /api/quests/:id/activity?limit=100`: recent activity; limit is 1–200.
 - `GET /api/quests/:id/steps`: DAG and step progress.

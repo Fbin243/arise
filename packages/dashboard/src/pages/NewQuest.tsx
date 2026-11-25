@@ -43,7 +43,7 @@ export function NewQuest() {
         className={`${field} min-h-11 w-full text-lg`}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="Describe the work for the selected pipeline"
+        placeholder="Describe the work; routes pick the pipeline unless one is chosen"
         aria-label="Quest prompt"
         data-shortcut-target="quest-prompt"
       />
@@ -58,7 +58,7 @@ export function NewQuest() {
           label="Pipeline"
           value={pipeline}
           options={[
-            { value: "", label: "configured default" },
+            { value: "", label: "by routes" },
             ...(pipelines.data?.items ?? []).filter((p) => p.enabled).map((p) => ({ value: p.id, label: p.id })),
           ]}
           onChange={setPipeline}

@@ -147,7 +147,7 @@ export const CORE_OPTIONS: Record<string, z.ZodTypeAny> = {
   "facts.set": z.object({ values: z.record(z.unknown()) }).strict(),
   "pipeline.start": z
     .object({
-      pipeline: z.string().min(1),
+      pipeline: z.string().min(1).optional(),
       repo: z.string().optional(),
       prompt: z.string().default(""),
       facts: z.record(z.unknown()).default({}),

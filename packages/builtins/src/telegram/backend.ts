@@ -8,6 +8,8 @@ export type SayKind = "answer" | "feedback" | "steer" | "reply";
 export interface ChatQuestOptions {
   repo?: string;
   facts?: Record<string, unknown>;
+  actor?: string;
+  key?: string;
 }
 
 export interface ChatBackend {
@@ -76,11 +78,15 @@ class HttpChatBackend implements ChatBackend {
 
   async quest(prompt: string, opts: ChatQuestOptions): Promise<string> {
     const created = await unwrap(
-      this.api.api.quests.$post({
+      this.api.api.requests.$post({
         json: {
-          prompt,
+          text: prompt,
+          source: "telegram",
+          channel: "telegram",
           ...(opts.repo === undefined ? {} : { repo: opts.repo }),
           ...(opts.facts === undefined ? {} : { facts: opts.facts }),
+          ...(opts.actor === undefined ? {} : { actor: opts.actor }),
+          ...(opts.key === undefined ? {} : { key: opts.key }),
         },
       }),
     );

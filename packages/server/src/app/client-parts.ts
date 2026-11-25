@@ -49,15 +49,16 @@ export function createClientParts(d: ClientPartsDeps): ClientParts {
   const { app } = d;
   return {
     control: {
-      async create(prompt, opts) {
-        const target = opts.repo === undefined ? app.config.resolveRepo(undefined, opts.pipeline) : app.config.repoByRef(opts.repo);
-        return await app.commands.start(target?.id ?? null, prompt, {
+      create: (prompt, opts) =>
+        app.requests.start({
+          text: prompt,
+          source: "module",
+          ...(opts.repo === undefined ? {} : { repo: opts.repo }),
           ...(opts.pipeline === undefined ? {} : { pipeline: opts.pipeline }),
           ...(opts.facts === undefined ? {} : { facts: opts.facts }),
           ...(opts.labels === undefined ? {} : { labels: opts.labels }),
           ...(opts.parent === undefined ? {} : { parent: opts.parent }),
-        });
-      },
+        }),
       decide: (questId, choice, note) => app.commands.decide(questId, choice, note),
       message: (questId, text) => app.commands.message(questId, text),
       stop: (questId, reason) => app.commands.stop(questId, reason),

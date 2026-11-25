@@ -12,7 +12,7 @@ function engineOf(channels = new ChannelRegistry(), extra: Record<string, unknow
     channels,
     env: () => undefined,
     home: "/tmp",
-    commands: { start: quest },
+    requests: { start: quest },
     automation: { cron },
     store: { events: { bus: () => [] }, quests: { get: () => undefined } },
     bus: { emit: () => ({}) },
@@ -153,8 +153,8 @@ test("custom then options preserve native exact lookups, nested values and liter
 test("pipeline.start then facts retain event types without rendering inserted text twice", async () => {
   const starts: Record<string, unknown>[] = [];
   const engine = engineOf(new ChannelRegistry(), {
-    quest: (_repo: string, _prompt: string, extra: Record<string, unknown>) => {
-      starts.push(extra);
+    quest: (input: Record<string, unknown>) => {
+      starts.push({ pipeline: input["pipeline"], facts: input["facts"] });
       return Promise.resolve("q1");
     },
   });

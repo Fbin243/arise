@@ -145,7 +145,7 @@ describe("registry api", () => {
     expect(ctx.rt.config.limits.maxConcurrent).toBe(4);
     const bad = await ctx.call("PUT", "/config?scope=user", { value: { limits: { maxConcurrent: -1 } } });
     expect(bad.status).toBe(422);
-    const q = await ctx.call("POST", "/quests", { repo: ctx.rt.id, prompt: "x", pipeline: "code-quest" });
+    const q = await ctx.call("POST", "/requests", { repo: ctx.rt.id, text: "x", source: "http", pipeline: "code-quest" });
     const steps = await ctx.call("GET", `/quests/${String(q.data.id)}/steps`);
     expect(Array.isArray(steps.data)).toBe(true);
   });

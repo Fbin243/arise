@@ -107,3 +107,10 @@ test("routing events dedupe and roll back together across nested transactions", 
   expect(flushed).toEqual(["committed"]);
   store.close();
 });
+
+test("emit honours a caller supplied event id", () => {
+  const store = new Store();
+  const bus = new EventBus(store);
+  expect(bus.emit("custom.a", {}, { id: "given", source: "t" })?.id).toBe("given");
+  store.close();
+});

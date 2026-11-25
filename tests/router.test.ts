@@ -5,21 +5,31 @@ import { makeHarness } from "./harness.js";
 
 const ROUTE = 'ROUTE: {"pipeline":"general","title":"tidy docs","prompt":"tidy the docs folder","confidence":0.9}';
 
-async function setup(replies: string[], options: Record<string, unknown> = {}) {
-  const h = await makeHarness({ replies: { router: replies } });
+async function setup(replies: string[], options: Record<string, unknown> = {}, mode?: "interactive" | "autonomous") {
+  const routes = { pipelines: ["general"], mode: "{{ event.mode }}", ...options };
+  const h = await makeHarness({
+    replies: { router: replies },
+    config: `routes:\n  - pipeline: router\n    with: ${JSON.stringify(routes)}\n  - else: reject\n`,
+  });
   const root = join(import.meta.dir, "../examples/packs/general");
   for (const folder of ["agents", "pipelines"]) cpSync(join(root, folder), join(h.repo, ".arise", folder), { recursive: true });
   h.engine.reloadAll();
-  const id = await h.engine.commands.start(h.rt.name, "tidy the docs", {
-    pipeline: "router",
-    facts: { "route.with": { pipelines: ["general"], ...options }, "plan.mode": "direct" },
+  const accepted = await h.engine.requests.submit({
+    text: "tidy the docs",
+    source: "telegram",
+    repo: h.rt.name,
+    facts: { "plan.mode": "direct" },
+    ...(mode === undefined ? {} : { mode }),
   });
-  return { ...h, id };
+  if (!accepted.ok) throw new Error(accepted.error);
+  return { ...h, id: accepted.id, accepted };
 }
 
 describe("router", () => {
   it("calls only the allowed pipeline and preserves origin facts and confidence on the child", async () => {
     const h = await setup([ROUTE]);
+    expect(h.accepted).toMatchObject({ pipeline: "router", route: { by: "static", rule: "0" } });
+    expect(h.engine.store.facts.all(h.id)).toMatchObject({ "route.with": { mode: "interactive", pipelines: ["general"] } });
     await h.settle();
     await h.settle();
     await h.settle();
@@ -39,6 +49,13 @@ describe("router", () => {
       prompt: "tidy the docs folder",
       confidence: 0.9,
     });
+    h.engine.close();
+  });
+  it("fails closed when the request itself is autonomous", async () => {
+    const h = await setup(["QUESTIONS:\n1. Which docs?\nA) All\nB) Some\nRecommended: A"], {}, "autonomous");
+    await h.settle();
+    expect(h.engine.store.quests.must(h.id).needs_human_reason).toContain("questions are disabled or the question budget is exhausted");
+    expect(h.engine.store.facts.all(h.id)["router.mode"]).toBeUndefined();
     h.engine.close();
   });
   it("asks on low confidence and routes after the answer", async () => {

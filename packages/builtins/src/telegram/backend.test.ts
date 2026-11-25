@@ -30,3 +30,42 @@ it("sends Telegram quest controls to current routes", async () => {
     { path: "/api/quests/1234-full/message", body: { text: "guidance" } },
   ]);
 });
+
+it("submits a quest as a routed request with the chat origin and a redelivery key", async () => {
+  const calls: { path: string; body: unknown }[] = [];
+  const backend = createChatBackend(
+    createApiClient("http://daemon.test", async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      calls.push({ path: new URL(request.url).pathname, body: await request.json() });
+      return Response.json({ id: "1234-full", pipeline: "p", route: { by: "static", rule: "0" } }, { status: 201 });
+    }),
+  );
+  expect(
+    await backend.quest("ship it", { repo: "proj", facts: { "plan.mode": "direct" }, actor: "telegram:7", key: "telegram:7:42" }),
+  ).toBe("quest 1234-ful accepted");
+  expect(calls).toEqual([
+    {
+      path: "/api/requests",
+      body: {
+        text: "ship it",
+        source: "telegram",
+        channel: "telegram",
+        repo: "proj",
+        facts: { "plan.mode": "direct" },
+        actor: "telegram:7",
+        key: "telegram:7:42",
+      },
+    },
+  ]);
+});
+
+it("reports a rejected request with the pipelines the daemon suggests", async () => {
+  const backend = createChatBackend(
+    createApiClient("http://daemon.test", () =>
+      Promise.resolve(
+        Response.json({ error: "no matching route; pipelines: a, b", suggestions: ["a", "b"], problems: [] }, { status: 422 }),
+      ),
+    ),
+  );
+  await expect(backend.quest("x", {})).rejects.toThrow("no matching route; pipelines: a, b");
+});

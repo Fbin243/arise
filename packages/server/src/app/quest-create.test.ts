@@ -7,15 +7,9 @@ import { builtinModules } from "@arise/builtins";
 import { makeFakePorts } from "@arise/core";
 import { QuestService } from "./quest-service.js";
 import { ModuleHost } from "./module-host.js";
-import { questOptionsOf } from "./quest-create.js";
 import { setup } from "./test-support.js";
 
 const REPO_PIPELINE = ["id: needs-repo", "steps:", "  - { id: save, uses: repo.commit }"].join("\n");
-
-test("builds quest options from a request body, dropping empty and non-string labels", () => {
-  expect(questOptionsOf({})).toEqual({});
-  expect(questOptionsOf({ facts: { a: 1 }, labels: { team: "x", n: 3 } })).toEqual({ facts: { a: 1 }, labels: { team: "x" } });
-});
 
 test("a quest without a repo runs in a scratch directory that is removed when it ends", async () => {
   const s = setup({}, undefined, {
@@ -36,7 +30,7 @@ test("a quest without a repo runs in a scratch directory that is removed when it
 test("workspace.keep leaves the scratch directory in place", async () => {
   const s = setup({}, undefined, {
     "pipelines/chat.yaml": "id: chat\nsteps:\n  - { id: talk, uses: agent, with: { agent: worker, prompt: hi } }\n",
-    "config.yaml": "configVersion: 1\npipeline: simple\nworkspace:\n  keep: true\n",
+    "config.yaml": "configVersion: 1\nroutes:\n  - pipeline: simple\nworkspace:\n  keep: true\n",
   });
   const id = await s.engine.commands.start(null, "talk to me", { pipeline: "chat" });
   await s.engine.config.base.dispatcher.idle();
@@ -97,12 +91,12 @@ test("the http api and quest list handle quests without a repo", async () => {
   const s = setup({}, undefined, {
     "pipelines/chat.yaml": "id: chat\nsteps:\n  - { id: talk, uses: agent, with: { agent: worker, prompt: hi } }\n",
   });
-  const res = await s.app.request("/api/quests", {
+  const res = await s.app.request("/api/requests", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prompt: "hello", pipeline: "chat", labels: { team: "x" } }),
+    body: JSON.stringify({ text: "hello", source: "http", pipeline: "chat", labels: { team: "x" } }),
   });
-  expect(res.status).toBe(200);
+  expect(res.status).toBe(201);
   const { id } = (await res.json()) as { id: string };
   await s.engine.config.base.dispatcher.idle();
   const list = s.engine.queries.list();

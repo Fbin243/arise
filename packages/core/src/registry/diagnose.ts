@@ -31,6 +31,8 @@ export const REMOVED_KEYS: Record<string, string> = {
 
 export function unsupportedHint(key: string, path: readonly PropertyKey[]): string | undefined {
   if (path.length === 1 && path[0] === "workspace") return "use workspace.base or workspace.keep";
+  if (path.length === 0 && key === "pipeline")
+    return "there is no default pipeline; list routes: with a pipeline entry and a final else: reject";
   return REMOVED_KEYS[key];
 }
 

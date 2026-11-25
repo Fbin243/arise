@@ -42,7 +42,7 @@ export interface TelegramNotifier {
 
 type ControlCommand = Exclude<TelegramCommand, { kind: "models" | "login" | "worktrees" | "worktree" }>;
 
-async function run(command: ControlCommand, control: ChatBackend, locale: string): Promise<string> {
+async function run(command: ControlCommand, control: ChatBackend, locale: string, origin: { actor: string; key: string }): Promise<string> {
   switch (command.kind) {
     case "help":
       return locale === "vi" ? HELP_VI : HELP_EN;
@@ -64,6 +64,8 @@ async function run(command: ControlCommand, control: ChatBackend, locale: string
       return await control.say(command.verb, command.id, command.text);
     case "quest":
       return await control.quest(command.prompt, {
+        actor: origin.actor,
+        key: origin.key,
         ...(command.repo === undefined ? {} : { repo: command.repo }),
         ...(command.planMode === undefined ? {} : { facts: { "plan.mode": command.planMode } }),
       });
@@ -245,7 +247,8 @@ async function onCommand(session: Session, locale: string, incoming: Incoming, c
     await session.worktrees.switchTo(command.id.slice(0, 8), command.target).catch(fail);
   } else {
     await showTyping(session);
-    await sendHtml(session, await run(command, session.control, locale).catch(errorText));
+    const sender = { actor: `telegram:${String(session.chatId)}`, key: `telegram:${String(session.chatId)}:${String(incoming.messageId)}` };
+    await sendHtml(session, await run(command, session.control, locale, sender).catch(errorText));
   }
 }
 

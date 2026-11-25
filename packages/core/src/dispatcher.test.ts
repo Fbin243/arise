@@ -133,3 +133,18 @@ test("a quest blocked in an agent keeps its quest and agent holds for ten minute
     jest.useRealTimers();
   }
 }, 30_000);
+
+test("recover terminates a quest whose pipeline no longer exists instead of retrying it", async () => {
+  const t = setup({ pipelineYaml: PIPELINE });
+  await t.dispatcher.idle();
+  const gone = t.life.createQuest(null, "orphan", "removed");
+  const kept = t.life.createQuest(null, "kept", "p");
+  await expect(t.dispatcher.recover()).resolves.toBeUndefined();
+  await t.dispatcher.idle();
+  expect(t.store.quests.must(gone)).toMatchObject({ terminated: 1, needs_human: 0, stage: "failed" });
+  expect(t.store.questEvents.list(gone).some((e) => e.kind === "terminated" && e.detail === 'pipeline "removed" no longer exists')).toBe(
+    true,
+  );
+  expect(t.store.quests.must(kept).completed).toBe(1);
+  expect(t.dispatcher.terminateIfPipelineGone(kept)).toBe(false);
+});

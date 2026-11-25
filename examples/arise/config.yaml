@@ -1,6 +1,11 @@
 # yaml-language-server: $schema=../../schemas/config.schema.json
 configVersion: 1
-pipeline: router
+routes:
+  - pipeline: router
+    with:
+      pipelines: [code-quest]
+      mode: "{{ event.mode }}"
+  - else: reject
 agents:
   planner:
     model: anthropic/claude-opus-5-5

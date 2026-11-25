@@ -33,10 +33,10 @@ test(
       expect(first.home).not.toBe(second.home);
       expect(first.manager).not.toBe(second.manager);
       expect(readFileSync(join(first.home, "packs.lock"), "utf8")).toBe(readFileSync(join(second.home, "packs.lock"), "utf8"));
-      writeTree(first.home, { "config.yaml": "configVersion: 1\npipeline: first\n" });
-      writeTree(second.home, { "config.yaml": "configVersion: 1\npipeline: second\n" });
-      expect(readFileSync(join(first.home, "config.yaml"), "utf8")).toBe("configVersion: 1\npipeline: first\n");
-      expect(readFileSync(join(second.home, "config.yaml"), "utf8")).toBe("configVersion: 1\npipeline: second\n");
+      writeTree(first.home, { "config.yaml": "configVersion: 1\nmodel: test/first\n" });
+      writeTree(second.home, { "config.yaml": "configVersion: 1\nmodel: test/second\n" });
+      expect(readFileSync(join(first.home, "config.yaml"), "utf8")).toBe("configVersion: 1\nmodel: test/first\n");
+      expect(readFileSync(join(second.home, "config.yaml"), "utf8")).toBe("configVersion: 1\nmodel: test/second\n");
     }),
   E2E_TIMEOUT_MS,
 );

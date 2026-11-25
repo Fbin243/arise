@@ -33,7 +33,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["quest", () => api.quest("q"), "GET /api/quests/q"],
   ["repos", () => api.repos(), "GET /api/repos"],
   ["health", () => api.health(), "GET /api/status"],
-  ["start", () => api.start("r", "do", { pipeline: "p" }), "POST /api/quests"],
+  ["start", () => api.start("r", "do", { pipeline: "p" }), "POST /api/requests"],
   ["answer", () => api.answer("q", "t"), "POST /api/quests/q/decide"],
   ["feedback", () => api.feedback("q", "t"), "POST /api/quests/q/message"],
   ["approve", () => api.approve("q"), "POST /api/quests/q/decide"],

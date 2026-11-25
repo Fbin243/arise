@@ -150,6 +150,7 @@ async function onWaitResolve(engine: JobEngine, payload: Record<string, unknown>
     engine.worker.enqueue({ kind: JOB_WAIT_RESOLVE, payload: { token }, runAt: Date.now() + 1000, dedupeKey: `resolve:${token}` });
     return;
   }
+  if (runtime.dispatcher.terminateIfPipelineGone(binding.questId)) return;
   await finishWaitResolution(runtime.pipeline.engineDeps, runtime.pipeline.definition(binding.questId), token);
 }
 

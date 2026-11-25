@@ -36,7 +36,7 @@ export type RouteResult =
 type Selection = z.output<typeof SelectionSchema>;
 
 function rejected(table: RouteTable, error: string, errors: string[] = [], deliver: string[] = []): RouteResult {
-  return { ok: false, error, suggestions: [...table.pipelines].sort(), action: deliver.length === 0 ? "reject" : "reply", deliver, errors };
+  return { ok: false, error, suggestions: table.choices, action: deliver.length === 0 ? "reject" : "reply", deliver, errors };
 }
 
 function selected(table: RouteTable, event: BusEvent, selection: Selection, route: RouteDecision): RouteResult {

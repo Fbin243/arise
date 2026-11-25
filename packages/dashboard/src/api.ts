@@ -108,7 +108,7 @@ export const api = {
     repo: string | undefined,
     prompt: string,
     opts: { pipeline?: string; facts?: Record<string, unknown>; labels?: Record<string, string> } = {},
-  ) => unwrap(http().api.quests.$post({ json: { ...(repo === undefined ? {} : { repo }), prompt, ...opts } })),
+  ) => unwrap(http().api.requests.$post({ json: { ...(repo === undefined ? {} : { repo }), text: prompt, source: "http", ...opts } })),
   answer: (id: string, text: string) =>
     unwrap(http().api.quests[":id"].decide.$post({ param: { id }, json: { choice: "answer", note: text } })),
   feedback: (id: string, text: string) => unwrap(http().api.quests[":id"].message.$post({ param: { id }, json: { text } })),

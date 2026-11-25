@@ -88,7 +88,7 @@ function registerQuestWrites(server: McpServer, client: AriseApi): void {
     "arise_start_quest",
     {
       description:
-        "Start work in the selected pipeline, or config.pipeline when omitted. Repo is an optional registered repo name or path; without it the pipeline decides. planMode grill asks planning questions first; direct skips them.",
+        "Submit a request; the daemon's routes pick the pipeline. Repo is an optional registered repo name or path; without it the pipeline decides. planMode grill asks planning questions first; direct skips them.",
       inputSchema: { prompt: z.string().min(1), repo: z.string().min(1).optional(), planMode: z.enum(["grill", "direct"]).optional() },
     },
     ({ prompt, repo, planMode }) => respond(() => startQuest(client, prompt, repo, planMode)),

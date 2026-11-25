@@ -38,7 +38,7 @@ const accounts = {
 };
 
 function chat() {
-  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 1\npipeline: gated\n" } });
+  const rig = makeRig({ tree: { "pipelines/gated.yaml": GATED, "config.yaml": "configVersion: 1\nroutes:\n  - pipeline: gated\n" } });
   const stopFile = join(rig.dir, "STOP");
   const app = createApp({
     auth: new ApiAuth("test-api-token"),

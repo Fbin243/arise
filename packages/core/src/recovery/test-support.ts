@@ -73,7 +73,7 @@ export function setup(s: Setup) {
       ? {
           startPipeline: (request) =>
             Promise.resolve(
-              (spawn.dispatcher as Dispatcher).quest(null, request.prompt, request.pipeline, {
+              (spawn.dispatcher as Dispatcher).quest(null, request.prompt, request.pipeline ?? "p", {
                 ...(request.facts === undefined ? {} : { facts: request.facts }),
                 ...(request.labels === undefined ? {} : { labels: request.labels }),
                 ...(request.parent === undefined ? {} : { parent: request.parent }),

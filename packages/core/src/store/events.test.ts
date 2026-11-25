@@ -26,3 +26,11 @@ test("outbox lists unpublished events after a cursor and marks them published", 
   expect(store.events.unpublished()).toHaveLength(1);
   expect(store.events.get(first?.id ?? "")?.name).toBe("custom.a");
 });
+
+test("adds an event under a caller supplied id and finds it by name and key", () => {
+  const store = new Store();
+  const added = store.events.add({ id: "fixed", name: "custom.a", payload: { n: 1 }, key: "k", source: "t" });
+  expect(added?.id).toBe("fixed");
+  expect(store.events.byKey("custom.a", "k")?.id).toBe("fixed");
+  expect(store.events.byKey("custom.a", "other")).toBeUndefined();
+});

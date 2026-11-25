@@ -147,7 +147,7 @@ Cron and watch scripts can return:
 }
 ```
 
-Start entries accept optional `repo`, `pipeline`, `facts`, `labels`, `dedupeKey`; `prompt` is required. A repeated dedupe key is skipped. Use an explicit pipeline for predictable automation.
+Start entries accept optional `repo`, `pipeline`, `facts`, `labels`, `dedupeKey`; `prompt` is required. A repeated dedupe key is skipped. Without `pipeline` the entry goes through `routes:` as an autonomous request; use an explicit pipeline for predictable automation.
 
 ## Webhooks
 

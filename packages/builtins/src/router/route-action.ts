@@ -36,7 +36,7 @@ function record(v: unknown): Record<string, unknown> {
 function context(ctx: Input): Ctx {
   return {
     ...ctx,
-    with: SettingsSchema.parse({ mode: ctx.facts.get("router.mode"), ...record(ctx.facts.get("route.with")), ...ctx.with }),
+    with: SettingsSchema.parse({ ...record(ctx.facts.get("route.with")), ...ctx.with }),
   };
 }
 
@@ -47,7 +47,9 @@ function stateOf(ctx: Input): string {
 function originFacts(ctx: Ctx): Record<string, unknown> {
   const saved = ctx.facts.get("router.facts");
   if (saved !== undefined) return record(saved);
-  const own = Object.fromEntries(Object.entries(ctx.facts.all()).filter(([k]) => !k.startsWith("router.") && k !== "hint"));
+  const own = Object.fromEntries(
+    Object.entries(ctx.facts.all()).filter(([k]) => !k.startsWith("router.") && k !== "route" && k !== "route.with" && k !== "hint"),
+  );
   ctx.use(caps.facts).set("router.facts", own);
   return own;
 }

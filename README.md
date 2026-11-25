@@ -21,9 +21,11 @@ In another terminal:
 ```bash
 arise dashboard
 arise repo add /path/to/project
-arise quest "add a health endpoint" --repo /path/to/project --pipeline code-quest
+arise quest "add a health endpoint" --repo /path/to/project
 arise status
 ```
+
+`arise quest` sends a request that `routes:` in `config.yaml` resolves to a pipeline (`arise init` writes a starter; `--pipeline` skips routing); see [Routes](docs/config.md#routes).
 
 `arise dashboard` prints a single-use login link valid for two minutes. The API and dashboard bind to loopback port `7777`; the separate webhook listener defaults to `7778`. API clients authenticate with a bearer token; browser sessions use an HttpOnly cookie. A quick tunnel exposes only webhook ingress.
 

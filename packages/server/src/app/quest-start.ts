@@ -27,6 +27,11 @@ function dedupeKey(req: StartRequest): string | undefined {
   return req.dedupeKey === undefined ? undefined : `${req.pipeline ?? "default"}:${req.dedupeKey}`;
 }
 
+function repoNameOf(engine: QuestService, id: string): string | null {
+  const repoId = engine.store.quests.must(id).repo_id;
+  return repoId === null ? null : (engine.store.repos.get(repoId)?.name ?? null);
+}
+
 function questId(payload: Record<string, unknown>): string | undefined {
   return typeof payload["quest"] === "string" ? payload["quest"] : undefined;
 }
@@ -54,19 +59,21 @@ function alreadyStarted(engine: QuestService, key: string): boolean {
 async function startOne(engine: QuestService, source: string, req: StartRequest): Promise<string | undefined> {
   const key = dedupeKey(req);
   if (key !== undefined && alreadyStarted(engine, key)) return undefined;
-  const rt = req.repo === undefined ? engine.config.resolveRepo(undefined, req.pipeline) : await repoOf(engine, req.repo);
-  const facts = req.pipeline === undefined ? { "router.mode": "autonomous", ...req.facts } : req.facts;
-  const id = await engine.commands.start(rt?.id ?? null, req.prompt, {
+  const rt = req.repo === undefined ? undefined : await repoOf(engine, req.repo);
+  const id = await engine.requests.start({
+    text: req.prompt,
+    source,
+    ...(rt === undefined ? {} : { repo: rt.id }),
     ...(req.pipeline === undefined ? {} : { pipeline: req.pipeline }),
-    facts,
+    facts: req.facts,
     ...(Object.keys(req.labels).length === 0 ? {} : { labels: req.labels }),
   });
   engine.bus.emit(
     START_EVENT,
-    { quest: id, pipeline: engine.store.quests.must(id).pipeline, repo: rt?.name ?? null },
+    { quest: id, pipeline: engine.store.quests.must(id).pipeline, repo: repoNameOf(engine, id) },
     { source, ...(key === undefined ? {} : { key }) },
   );
-  return `quest ${id.slice(0, 8)} started on ${rt?.name ?? "no repo"}`;
+  return `quest ${id.slice(0, 8)} started on ${repoNameOf(engine, id) ?? "no repo"}`;
 }
 
 export async function startQuests(engine: QuestService, source: string, raw: unknown): Promise<StartReport> {

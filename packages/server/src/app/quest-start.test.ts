@@ -104,14 +104,19 @@ describe("watch start requests", () => {
     expect(s.engine.store.events.bus(["quest.start"], 0)).toHaveLength(0);
   });
 
-  it("hands entries without a pipeline to the default pipeline in autonomous mode", async () => {
+  it("routes entries without a pipeline through the routes as an autonomous request", async () => {
     const s = harness(() => ({ start: [{ prompt: "look into it", dedupeKey: "k" }] }));
     const id = (await s.api("POST", "/watches", { watcher: "finder" })).watch.id;
     expect((await s.tick(id)).run.detail).toContain("started on no repo");
     const quest = s.engine.store.quests.all()[0];
     expect(quest?.pipeline).toBe("simple");
     expect(quest?.repo_id).toBeNull();
-    expect(s.engine.store.facts.all(quest?.id ?? "")["router.mode"]).toBe("autonomous");
+    expect(s.engine.store.facts.all(quest?.id ?? "")["route"]).toMatchObject({ by: "static", rule: "0" });
+    expect(s.engine.store.facts.all(quest?.id ?? "")["router.mode"]).toBeUndefined();
+    expect(s.engine.store.events.bus(["request.received"], 0)[0]?.payload).toMatchObject({
+      source: `watch:${id}`,
+      mode: "autonomous",
+    });
   });
 
   it("ignores malformed entries", async () => {

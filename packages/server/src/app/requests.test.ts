@@ -1,0 +1,198 @@
+import { describe, expect, it } from "bun:test";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import type { ScriptRunArgs } from "@arise/sdk/ports";
+import { setup } from "./test-support.js";
+
+const CHAT = "id: chat\nsteps:\n  - { id: talk, uses: agent, with: { agent: worker, prompt: hi } }\n";
+
+function config(routes: string, extra = ""): Record<string, string> {
+  return { "config.yaml": `configVersion: 1\nmodel: test/default\nroutes:\n${routes}${extra}`, "pipelines/chat.yaml": CHAT };
+}
+
+function names(s: ReturnType<typeof setup>): string[] {
+  return s.engine.store.events.bus(["request.received", "quest.routed", "request.rejected"], 0).map((e) => e.name);
+}
+
+describe("request ingress", () => {
+  it("resolves a static route inline, then records the request, the quest and the decision in one commit", async () => {
+    const s = setup({}, undefined, config("  - { id: all, pipeline: chat }\n"));
+    const flushed: string[] = [];
+    s.engine.bus.afterEmit = (event) => flushed.push(event.name);
+    const result = await s.engine.requests.submit({
+      text: "hello",
+      source: "cli",
+      labels: { team: "x" },
+      facts: { "plan.mode": "direct" },
+      actor: "me",
+    });
+    expect(result).toMatchObject({ ok: true, pipeline: "chat", route: { by: "static", rule: "all" }, duplicate: false });
+    if (!result.ok) throw new Error("expected acceptance");
+    expect(names(s)).toEqual(["request.received", "quest.routed"]);
+    expect(flushed).toEqual([]);
+    const [received] = s.engine.store.events.bus(["request.received"], 0);
+    const [routed] = s.engine.store.events.bus(["quest.routed"], 0);
+    expect(received?.source).toBe("ingress:cli");
+    expect(received?.payload).toMatchObject({ source: "cli", text: "hello", actor: "me", mode: "interactive" });
+    expect(routed?.payload).toMatchObject({
+      questId: result.id,
+      pipeline: "chat",
+      route: { by: "static", rule: "all", request: received?.id },
+    });
+    const quest = s.engine.store.quests.must(result.id);
+    expect(quest).toMatchObject({ pipeline: "chat", prompt: "hello", repo_id: null });
+    expect(s.engine.store.labels.all(result.id)).toEqual({ team: "x" });
+    expect(s.engine.store.facts.all(result.id)).toMatchObject({
+      "plan.mode": "direct",
+      "route.with": {},
+      route: { by: "static", rule: "all", request: received?.id },
+    });
+    await s.engine.config.base.dispatcher.idle();
+    expect(s.engine.store.quests.must(result.id).completed).toBe(1);
+  });
+
+  it("rolls the request back when the quest cannot be created", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    await expect(s.engine.requests.submit({ text: "x", source: "cli", parent: "missing-parent" })).rejects.toThrow();
+    expect(names(s)).toEqual([]);
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+  });
+
+  it("lets an explicit pipeline win over channel and routes", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: simple }\n"));
+    const result = await s.engine.requests.submit({ text: "x", source: "http", pipeline: "chat", channel: "none" });
+    expect(result).toMatchObject({ ok: true, pipeline: "chat", route: { by: "explicit", rule: "chat" } });
+  });
+
+  it("routes a channel through its shorthand before the routes list", async () => {
+    const s = setup({}, undefined, {
+      ...config("  - { pipeline: simple }\n"),
+      "channels/talk.yaml": "send: send.sh\npipeline: chat\n",
+      "scripts/send.sh": "#!/bin/sh\n",
+    });
+    const result = await s.engine.requests.submit({ text: "x", source: "telegram", channel: "talk" });
+    expect(result).toMatchObject({ ok: true, pipeline: "chat", route: { by: "channel", rule: "talk" } });
+  });
+
+  it("runs a route script and takes its pipeline, prompt and facts", async () => {
+    const calls: ScriptRunArgs[] = [];
+    const s = setup(
+      {
+        script: (args) => {
+          calls.push(args);
+          return { stdout: JSON.stringify({ pipeline: "chat", prompt: "rewritten", facts: { picked: true } }) };
+        },
+      },
+      undefined,
+      { ...config("  - { id: by-script, route: scripts/pick.sh }\n"), "scripts/pick.sh": "#!/bin/sh\n" },
+    );
+    const result = await s.engine.requests.submit({ text: "original", source: "mcp" });
+    expect(result).toMatchObject({ ok: true, route: { by: "script", rule: "by-script" } });
+    if (!result.ok) throw new Error("expected acceptance");
+    expect(s.engine.store.quests.must(result.id).prompt).toBe("rewritten");
+    expect(s.engine.store.facts.all(result.id)["picked"]).toBe(true);
+    expect(JSON.parse(calls[0]?.input ?? "{}")).toMatchObject({ kind: "route", event: { text: "original", source: "mcp" } });
+  });
+
+  it("starts the router pipeline for an llm tier route and passes the request mode through with", async () => {
+    const s = setup(
+      {},
+      undefined,
+      config('  - id: ask\n    pipeline: simple\n    with: { mode: "{{ event.mode }}", pipelines: [chat] }\n'),
+    );
+    const result = await s.engine.requests.submit({ text: "x", source: "cron:nightly" });
+    if (!result.ok) throw new Error("expected acceptance");
+    expect(s.engine.store.facts.all(result.id)["route.with"]).toEqual({ mode: "autonomous", pipelines: ["chat"] });
+    expect(s.engine.store.facts.all(result.id)["router.mode"]).toBeUndefined();
+  });
+
+  it("rejects with suggestions and records request.rejected when no route matches", async () => {
+    const s = setup({}, undefined, config("  - { match: { source: telegram }, pipeline: chat }\n  - else: reject\n"));
+    const result = await s.engine.requests.submit({ text: "x", source: "cli" });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("no matching route") });
+    if (result.ok) throw new Error("expected rejection");
+    expect(result.suggestions).toEqual(["chat", "simple"]);
+    expect(names(s)).toEqual(["request.received", "request.rejected"]);
+    expect(s.engine.store.quests.all()).toHaveLength(0);
+  });
+
+  it("rejects every request when no routes are configured", async () => {
+    const s = setup({}, undefined, { "config.yaml": "configVersion: 1\nmodel: test/default\n" });
+    const result = await s.engine.requests.submit({ text: "x", source: "cli" });
+    expect(result).toMatchObject({ ok: false, suggestions: ["simple"] });
+  });
+
+  it("delivers a reply to the terminal route targets and still answers 422 style", async () => {
+    const s = setup({}, undefined, config("  - { match: { source: telegram }, pipeline: chat }\n  - { else: reply, deliver: [local] }\n"));
+    const result = await s.engine.requests.submit({ text: "x", source: "cli" });
+    expect(result.ok).toBe(false);
+    const out = join(s.home, "hooks", "output", "requests");
+    expect(existsSync(out)).toBe(true);
+    expect(readdirSync(out)).toHaveLength(1);
+  });
+
+  it("answers a redelivered key with the first quest and creates nothing new", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    const first = await s.engine.requests.submit({ text: "x", source: "telegram", key: "telegram:1:9" });
+    const again = await s.engine.requests.submit({ text: "x", source: "telegram", key: "telegram:1:9" });
+    if (!first.ok || !again.ok) throw new Error("expected acceptance");
+    expect(again).toMatchObject({ id: first.id, duplicate: true, route: first.route });
+    expect(s.engine.store.quests.all()).toHaveLength(1);
+    expect(names(s)).toEqual(["request.received", "quest.routed"]);
+  });
+
+  it("answers a redelivered rejected key with the same rejection", async () => {
+    const s = setup({}, undefined, config("  - else: reject\n"));
+    const first = await s.engine.requests.submit({ text: "x", source: "telegram", key: "k1" });
+    const again = await s.engine.requests.submit({ text: "x", source: "telegram", key: "k1" });
+    expect(first.ok).toBe(false);
+    expect(again).toEqual(first);
+    expect(names(s)).toEqual(["request.received", "request.rejected"]);
+  });
+
+  it("refuses a request that names a repository it does not know", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    await expect(s.engine.requests.submit({ text: "x", source: "cli", repo: "nope" })).rejects.toThrow("unknown repo nope");
+  });
+
+  it("start throws the rejection message for module callers", async () => {
+    const s = setup({}, undefined, config("  - else: reject\n"));
+    await expect(s.engine.requests.start({ text: "x", source: "module" })).rejects.toThrow("no matching route");
+  });
+
+  it("does not let a script forge routing events", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    expect(() => s.engine.bus.emit("quest.routed", { questId: "q" }, { source: "script" })).toThrow("reserved routing event");
+  });
+});
+
+describe("request ingress over http", () => {
+  const post = (s: ReturnType<typeof setup>, body: unknown) =>
+    s.app.request("/api/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("answers 201 with the id and route, 200 for a redelivery and 422 with suggestions for a rejection", async () => {
+    const s = setup({}, undefined, config("  - { match: { source: http }, pipeline: chat }\n  - else: reject\n"));
+    const created = await post(s, { text: "hi", source: "http", key: "k" });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { id: string; route: unknown };
+    expect(body.route).toEqual({ by: "static", rule: "0" });
+    const again = await post(s, { text: "hi", source: "http", key: "k" });
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { id: string }).id).toBe(body.id);
+    const rejected = await post(s, { text: "hi", source: "cli" });
+    expect(rejected.status).toBe(422);
+    expect(await rejected.json()).toMatchObject({ error: expect.stringContaining("no matching route"), suggestions: ["chat", "simple"] });
+  });
+
+  it("validates the body and the removed create route is gone", async () => {
+    const s = setup({}, undefined, config("  - { pipeline: chat }\n"));
+    expect((await post(s, { source: "cli" })).status).toBe(400);
+    expect((await post(s, { text: "x" })).status).toBe(400);
+    const legacy = await s.app.request("/api/quests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: "x", pipeline: "chat" }),
+    });
+    expect(legacy.status).toBe(404);
+  });
+});

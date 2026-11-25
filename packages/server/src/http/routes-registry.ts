@@ -133,8 +133,11 @@ export function registryRoutes(d: RegistryRouteDeps) {
     .route("/", configToolRoutes(d))
     .post("/pipelines/:id/run", valid("json", runBody), async (c) => {
       const body = c.req.valid("json");
-      const id = await d.engine.commands.start(body.repo, body.prompt, {
+      const id = await d.engine.requests.start({
+        text: body.prompt,
+        source: "http",
         pipeline: c.req.param("id"),
+        ...(body.repo === undefined || body.repo === "" ? {} : { repo: body.repo }),
         ...(body.facts === undefined ? {} : { facts: body.facts }),
       });
       return c.json({ id });

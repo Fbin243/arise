@@ -53,7 +53,7 @@ describe("commands.message", () => {
 
   it("steers a quest that is not blocked by emitting an event", async () => {
     const ctx = setup();
-    const id = await ctx.engine.commands.start(ctx.rt.name, "build it");
+    const id = await ctx.engine.commands.start(ctx.rt.name, "build it", { pipeline: "simple" });
     await ctx.rt.dispatcher.idle();
     expect(ctx.engine.store.quests.must(id).needs_human).toBe(0);
     await ctx.engine.commands.message(id, "also add docs");
@@ -81,7 +81,7 @@ describe("commands.decide", () => {
 
   it("approves an approval step", async () => {
     const ctx = setup();
-    const id = await ctx.engine.commands.start(ctx.rt.name, "build it");
+    const id = await ctx.engine.commands.start(ctx.rt.name, "build it", { pipeline: "simple" });
     await ctx.rt.dispatcher.idle();
     await ctx.engine.commands.decide(id, "approve");
     await ctx.rt.dispatcher.idle();
@@ -106,7 +106,7 @@ describe("control.create", () => {
     const { control, engine } = setup();
     await control.create("x", { repo: "proj", pipeline: "resumable", facts: { "note.a": 1 } });
     const [q] = engine.queries.list();
-    expect(q?.facts).toEqual({ "note.a": 1 });
+    expect(q?.facts).toMatchObject({ "note.a": 1, route: { by: "explicit", rule: "resumable" } });
     expect(engine.store.quests.must(q?.id ?? "").pipeline).toBe("resumable");
   });
 });

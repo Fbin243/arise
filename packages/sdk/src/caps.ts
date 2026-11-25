@@ -117,7 +117,7 @@ export interface PipelinesCap {
 }
 
 export interface PipelineStart {
-  pipeline: string;
+  pipeline?: string;
   prompt: string;
   repo?: string;
   facts?: Record<string, unknown>;

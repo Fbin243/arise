@@ -196,8 +196,15 @@ export class Dispatcher {
     this.releaseHolds();
     const max = this.pipeline.engineDeps.config.recovery.maxAutoResume;
     for (const q of this.store.quests.all()) {
-      if (this.recoverable(q)) await this.recoverOne(q, max);
+      if (this.recoverable(q) && !this.terminateIfPipelineGone(q.id)) await this.recoverOne(q, max);
     }
+  }
+
+  terminateIfPipelineGone(questId: string): boolean {
+    if (this.pipeline.hasPipeline(questId)) return false;
+    const { pipeline } = this.store.quests.must(questId);
+    this.life.terminate(questId, `pipeline "${pipeline}" no longer exists`);
+    return true;
   }
 
   private recoverable(q: QuestRow): boolean {

@@ -53,7 +53,7 @@ const quest = defineCommand({
       alias: "r",
       description: "repo name or path (default: the current git repository, else pipeline-defined)",
     },
-    pipeline: { type: "string", alias: "p", description: "pipeline id (default: config.pipeline)" },
+    pipeline: { type: "string", alias: "p", description: "run this pipeline and skip routing (default: the first matching route)" },
     grill: { type: "boolean", description: "always ask planning questions first" },
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
     label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },

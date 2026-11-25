@@ -14,7 +14,13 @@ Concept directories include `agents`, `skills`, `tools`, `mcps`, `pipelines`, `c
 
 ```yaml
 configVersion: 1
-pipeline: code-quest
+model: provider/model
+routes:
+  - pipeline: router
+    with:
+      pipelines: [code-quest]
+      mode: "{{ event.mode }}"
+  - else: reject
 workspace:
   base: main
   keep: false
@@ -34,7 +40,7 @@ modules:
       mode: auto
 ```
 
-`pipeline` selects the default when a start request omits one. `workspace.base` selects the worktree base branch (`auto` uses the repository default); `keep` retains repository-free scratch directories after completion.
+There is no default pipeline: the key `pipeline:` is rejected. `routes` decides which pipeline serves a request that does not name one. `workspace.base` selects the worktree base branch (`auto` uses the repository default); `keep` retains repository-free scratch directories after completion.
 
 Additional top-level keys:
 
@@ -51,11 +57,43 @@ Additional top-level keys:
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md).
 
+### Routes
+
+Every request that enters the daemon, whether from the CLI, MCP, the dashboard, a chat integration or a module, becomes a `request.received` event and is resolved to exactly one pipeline, or rejected. Order of precedence:
+
+1. An explicit pipeline (`arise quest --pipeline x`, a request `pipeline`, `/pipelines/:id/run`, a `then` that names one).
+2. A channel shorthand: `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel.
+3. The first matching entry of `routes:`.
+
+```yaml
+routes:
+  - id: teams-support
+    match: { source: "webhook:teams", body.channelId: "19:abc" }
+    pipeline: ticket-triage
+    with: { priority: high }
+  - id: by-script
+    route: scripts/route-ticket.py
+  - id: ask-the-router
+    pipeline: router
+    with: { pipelines: [ticket-triage, docs-review], minConfidence: 0.7, mode: "{{ event.mode }}" }
+  - else: reject
+```
+
+An entry has either `match` (equality on request fields, dotted paths) or `if` (a CEL expression over `event`, `eventName`, `eventSource`, `eventKey`), at most one of them; an entry with neither matches every request. `pipeline` entries may carry `with`, templated against the event and stored as the quest's `route.with` fact. `route:` runs a script of kind `route` (10 s timeout) that prints `{pipeline, with?, facts?, prompt?}` or nothing for no match; a failing script counts as no match. An optional `filter:` script narrows an entry first. `else: reject` or `else: reply` (with `deliver:` targets, for example `[local]`) may only be last. Without an `else`, or without any routes, an unmatched request is rejected with the list of available pipelines; nothing runs silently.
+
+Request fields visible to `match` and `if`: `source` (`cli`, `mcp`, `http`, `telegram`, `module`, `webhook:<id>`, `cron:<id>`, `watch:<id>`), `text`, `channel`, `repo`, `labels`, `actor`, `pipeline`, `mode` (`interactive` for people, `autonomous` for webhook, cron and watcher starts), `facts`, and for webhook sources `body`, `headers` and `query`.
+
+When a project has its own `.arise/config.yaml`, its routes are evaluated before the user's routes; a project `else` replaces the user's. A quest created with a repository uses that repository's merged config, otherwise the user config.
+
+A route that names the `router` pipeline is the LLM tier: the request becomes a normal quest that spawns the chosen pipeline as a child. Each decision is saved on the quest as the fact `route` (`by`: `explicit`, `channel`, `static`, `script` or `llm`; `rule`; `request`) and recorded as a `quest.routed` event; a rejection is recorded as `request.rejected`. Only the daemon's own ingress may emit `request.*` and `quest.routed`.
+
+`pipeline.start` in a `then` or a script `start` entry may omit `pipeline`; it then goes through the routes with the entry's `prompt` as the request text.
+
 ### Builtin router
 
 The `router` pipeline calls `router.route`, then calls the chosen pipeline as a linked child quest. It has no implicit general-purpose fallback; install `examples/packs/general` separately if wanted.
 
-The action accepts `pipelines` (a required nonempty allowlist), `minConfidence` (default `0.7`), `ask` (default `true`), `maxRounds` (default `3`), `mode` (`interactive` or `autonomous`), optional `agent` (default `router`) and `retries` (default `2`). For the bundled pipeline, supply these as the quest's `route.with` fact; explicit action inputs override that fact. Until request ingress is switched to routing, callers still select a pipeline explicitly or through `config.pipeline`. Autonomous script starts temporarily set `router.mode`.
+The action accepts `pipelines` (a required nonempty allowlist), `minConfidence` (default `0.7`), `ask` (default `true`), `maxRounds` (default `3`), `mode` (`interactive` or `autonomous`), optional `agent` (default `router`) and `retries` (default `2`). For the bundled pipeline, supply these as the quest's `route.with` fact; explicit action inputs override that fact. Route it from `routes:` with `mode: "{{ event.mode }}"` so webhook, cron and watcher requests cannot ask questions.
 
 The agent replies with `QUESTIONS:` followed by numbered questions or `ROUTE:` followed by JSON containing `pipeline`, `title`, `prompt` and `confidence` between `0` and `1`. Only allowed, enabled pipelines are shown and accepted. Confidence below the threshold asks for clarification; if questions are disabled, autonomous, or exhausted, the quest fails closed instead of dispatching. Child facts preserve origin facts such as `plan.mode` and include `route: {by: llm, confidence: ...}`.
 
@@ -104,7 +142,7 @@ Core actions:
 - `approval`, `channel.send`: `message`, `kind`, optional `deliver`.
 - `facts.set`: `values`.
 - `event.emit`: `event`, `payload`, optional `key`.
-- `pipeline.start`, `pipeline.call`: `pipeline`, `repo`, `prompt`, `facts`, `labels`; call also accepts `result`.
+- `pipeline.start`, `pipeline.call`: `pipeline`, `repo`, `prompt`, `facts`, `labels`; call also accepts `result`. `pipeline` is optional for `pipeline.start`; without it the request goes through `routes:`.
 - `cron.run`: `cron`.
 - `wait`: scoped event triggers and an optional watcher, below.
 
