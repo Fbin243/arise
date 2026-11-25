@@ -5,7 +5,7 @@ arise is a local daemon that runs durable pipelines of AI agents, scripts, appro
 ## Prerequisites
 
 - `git`.
-- [Bun](https://bun.sh) 1.4+ to run from source (not needed for Docker or a prebuilt binary).
+- [Bun](https://bun.sh) 1.4+ to run from source (not needed for a prebuilt binary).
 - The [OpenCode](https://opencode.ai) CLI 2.3.0 on `PATH` for agents with `runtime: opencode`. arise starts its own isolated OpenCode server and never reads your personal OpenCode logins, so run `arise login` once the daemon is up or export provider API keys (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) for the daemon. Without OpenCode, agents can use `runtime: llm` with an OpenAI-compatible provider; see [Setup](docs/setup.md).
 - Optional: `cloudflared` for `ARISE_TUNNEL=quick`, which exposes only the webhook listener.
 
@@ -23,15 +23,6 @@ bun link
 ```
 
 Run `bun install --frozen-lockfile` again after every `git pull`.
-
-### Docker
-
-```bash
-cp .env.example .env
-docker compose up -d
-```
-
-Set `ARISE_API_TOKEN` in `.env` (compose refuses to start without it, because the container binds `0.0.0.0`) and list every host name you use to reach it in `ARISE_ALLOWED_HOSTS`. The port is published on `127.0.0.1` only. See [Setup](docs/setup.md#docker).
 
 ### Binary
 

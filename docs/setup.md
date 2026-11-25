@@ -46,15 +46,6 @@ One binary is the CLI and the daemon: `arise daemon` runs the daemon, every othe
 
 `bun run binary:smoke` builds the host binary (`--no-build` reuses `dist/`, `--binary=<path>` tests another file, `--idle=<seconds>` sets the idle time before measuring memory), then runs `arise version`, starts `arise daemon` from an empty directory with a temporary `ARISE_HOME` and free ports, with a minimal `PATH` (no OpenCode, no `gh`) and a dummy `GITHUB_TOKEN`, and checks `/api/health`, the dashboard index, the `code-quest` pipeline and the `github` webhook. It prints the binary size, the time to a healthy daemon and the resident memory, and fails when one exceeds `scripts/perf-budget.json` (startup 2000 ms, memory 250 MB, binary 120 MB). `--startup-ms`, `--rss-mb` and `--binary-mb` override single budgets. CI runs the smoke for `linux-x64` with a 5000 ms startup limit, because shared runners are several times slower than a workstation; the release gate keeps the committed budget.
 
-## Docker
-
-```bash
-cp .env.example .env
-docker compose up -d
-```
-
-Set `ARISE_API_TOKEN` in `.env`; compose refuses to start without it, because the image sets `ARISE_HOST=0.0.0.0`. Set `ARISE_ALLOWED_HOSTS` to every name you use to reach the container other than `localhost`, or those requests get `403`. The port is published on `127.0.0.1` only and the state lives in the `arise-data` volume (`ARISE_HOME=/data`). Mount repositories under `/workspaces` and register them with their container paths. Pass provider credentials to the container as environment variables.
-
 ## Credentials and listeners
 
 The API/dashboard binds `127.0.0.1:7777` (`ARISE_HOST`, `ARISE_PORT`). All `/api/*` routes and SSE require bearer or dashboard-session authentication except minimal `GET /api/health`. Authenticated `GET /api/status` includes STOP state.
@@ -65,7 +56,7 @@ The daemon uses `ARISE_API_TOKEN` when set, otherwise creates `$ARISE_HOME/state
 
 The main listener answers `403` to any request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` (any port), even with a valid token; this blocks DNS rebinding. Add names reached through a reverse proxy or LAN with `ARISE_ALLOWED_HOSTS`, a comma list of `host` (any port) or `host:port` entries. Each listed host is also accepted as a browser Origin (`http://` and `https://`).
 
-`ARISE_HOST` (default `127.0.0.1`) sets the bind address of the main listener. A non-loopback value, such as `0.0.0.0` in Docker, makes the daemon refuse to start unless `ARISE_API_TOKEN` is set in the environment or the home `.env`; the generated token file is never used for exposed binds. The daemon logs a warning when it binds beyond loopback. Treat the token as the only protection and publish the port to loopback or a trusted network only. The webhook listener always binds `127.0.0.1`.
+`ARISE_HOST` (default `127.0.0.1`) sets the bind address of the main listener. A non-loopback value, such as `0.0.0.0`, makes the daemon refuse to start unless `ARISE_API_TOKEN` is set in the environment or the home `.env`; the generated token file is never used for exposed binds. The daemon logs a warning when it binds beyond loopback. Treat the token as the only protection and publish the port to loopback or a trusted network only. The webhook listener always binds `127.0.0.1`.
 
 Webhooks have a separate loopback listener, `ARISE_WEBHOOK_PORT`, default `ARISE_PORT + 1` (`7778`). Only `GET /health` and `POST /hooks/:id` exist there. Set each entry's `verify` before exposing it. API credentials and dashboard login links do not belong in webhook URLs.
 

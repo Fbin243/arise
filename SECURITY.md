@@ -24,7 +24,7 @@ arise is a single-user daemon that runs automation with the authority of the use
 - Local processes of the same user are trusted: they can read `$ARISE_HOME/state/api-token` and `.env`.
 - Local processes of other users are not trusted; `$ARISE_HOME` is created `0700` and secret files `0600`.
 - The browser is untrusted for cross-site and DNS rebinding attacks: a web page the user visits must not be able to reach the API.
-- The network is untrusted. The main listener binds loopback by default; the tunnel and the Docker bind are explicit opt-ins.
+- The network is untrusted. The main listener binds loopback by default; the tunnel and a non-loopback bind are explicit opt-ins.
 - The tunnel and webhook senders are untrusted. Webhook requests are accepted only when the entry's signature verification passes.
 - Packs and scripts are trusted after the user approves them. They run unsandboxed.
 

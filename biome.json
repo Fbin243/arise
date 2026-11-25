@@ -16,7 +16,6 @@
       "package.json",
       "tsconfig.base.json",
       "bunfig.toml",
-      "docker-compose.yml",
       "!**/dist",
       "!**/node_modules",
       "!bun.lock",
