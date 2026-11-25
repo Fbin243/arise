@@ -5,14 +5,14 @@ export const CodeConfigSchema = z.object({
     .object({
       commands: z.array(z.object({ name: z.string(), run: z.string(), serial: z.boolean().default(false) })).default([]),
     })
-    .default({}),
+    .prefault({}),
   plan: z
     .object({
       mode: z.enum(["grill", "direct", "auto"]).default("auto"),
       maxQuestionRounds: z.number().int().positive().default(5),
       maxRevisionRounds: z.number().int().positive().default(3),
     })
-    .default({}),
+    .prefault({}),
 });
 
 export type CodeConfig = z.infer<typeof CodeConfigSchema>;

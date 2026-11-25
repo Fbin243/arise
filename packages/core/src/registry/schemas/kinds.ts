@@ -1,4 +1,4 @@
-import type { z } from "zod/v4";
+import type { z } from "zod";
 import { type Agent, AgentSchema } from "./agent.js";
 import { ActionFileSchema } from "./action.js";
 import { type Channel, ChannelSchema, lowerChannel } from "./channel.js";

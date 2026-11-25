@@ -12,10 +12,10 @@
       "type": "string"
     },
     "send": {
-      "x-arise": "path",
-      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
     },
     "receive": {
       "type": "string",
@@ -62,9 +62,9 @@
       "additionalProperties": {}
     },
     "timeout": {
+      "type": "string",
       "x-arise": "duration",
-      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
-      "type": "string"
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$"
     },
     "events": {
       "default": [],

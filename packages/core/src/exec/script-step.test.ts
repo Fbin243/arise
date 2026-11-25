@@ -220,7 +220,7 @@ describe("script step", () => {
         "steps:\n  - id: a\n    uses: channel.send\n    with:\n      run: x.sh\n  - id: b\n    uses: script\n    with: {}\n",
     });
     expect(() => loadRegistries(standardLayers(bad, null), {}, kinds)).toThrow(
-      /Unrecognized key\(s\) in object: 'run'[\s\S]*script needs exactly one of run/,
+      /Unrecognized key: "run"[\s\S]*script needs exactly one of run/,
     );
   });
 });

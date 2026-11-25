@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED, duration, minutes, scriptPath } from "./common.js";
 import { jsonSchemaObject } from "./action.js";
 import { ThenSchema } from "./then.js";

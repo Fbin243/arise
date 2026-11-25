@@ -9,8 +9,8 @@ import type { ClientFactory, GithubClient, PrSnapshot } from "./types.js";
 
 type Ctx<O> = StepContext<O, GithubConfig>;
 
-const OpenPrSchema = z.object({ check: z.string().default("arise/review") });
-const MergeSchema = z.object({});
+const OpenPrSchema = z.strictObject({ check: z.string().default("arise/review") });
+const MergeSchema = z.strictObject({});
 const OpenPrOutputs = z.object({ number: z.number(), url: z.string(), repo: z.string() });
 const MergeOutputs = z.object({ merged: z.boolean() });
 

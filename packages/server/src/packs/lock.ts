@@ -7,26 +7,22 @@ import { PackError } from "./tree.js";
 
 export const LOCK_VERSION = 1;
 
-const LockEntrySchema = z
-  .object({
-    version: z.string().refine((value) => valid(value) === value),
-    source: z.string().min(1),
-    commit: z
-      .string()
-      .regex(/^[0-9a-f]{40}$/)
-      .nullable(),
-    hash: z.string().regex(/^sha256:[0-9a-f]{64}$/),
-    dependencies: z.record(z.string().regex(PACK_ID), z.string()).default({}),
-    explicit: z.boolean(),
-  })
-  .strict();
+const LockEntrySchema = z.strictObject({
+  version: z.string().refine((value) => valid(value) === value),
+  source: z.string().min(1),
+  commit: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .nullable(),
+  hash: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+  dependencies: z.record(z.string().regex(PACK_ID), z.string()).default({}),
+  explicit: z.boolean(),
+});
 
-const LockSchema = z
-  .object({
-    lockVersion: z.literal(LOCK_VERSION),
-    packs: z.record(z.string().regex(PACK_ID), LockEntrySchema).default({}),
-  })
-  .strict();
+const LockSchema = z.strictObject({
+  lockVersion: z.literal(LOCK_VERSION),
+  packs: z.record(z.string().regex(PACK_ID), LockEntrySchema).default({}),
+});
 
 export type LockEntry = z.output<typeof LockEntrySchema>;
 export type Lock = z.output<typeof LockSchema>;

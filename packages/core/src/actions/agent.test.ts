@@ -11,7 +11,7 @@ test("agent action is write-unsafe unless the agent is read-only", () => {
   expect(
     agentAction.parallelSafe({ agent: "scout" }, { agent: () => ({ id: "scout", model: "m", permissions: { workspace: "read" } }) }),
   ).toBe(true);
-  expect(agentAction.options.parse({ agent: "planner", prompt: "go" }).agent).toBe("planner");
+  expect(agentAction.options.parse({ agent: "planner", prompt: "go" })).toHaveProperty("agent", "planner");
 });
 
 test("renders the input checkpoint once and does not re-render an already resolved checkpoint", async () => {

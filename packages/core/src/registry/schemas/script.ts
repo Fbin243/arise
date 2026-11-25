@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { seconds } from "./common.js";
 
 const REF = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;

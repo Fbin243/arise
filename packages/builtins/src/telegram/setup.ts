@@ -23,7 +23,7 @@ function required(client: TelegramClient, name: string): string {
 async function snapshot(api: ApiClient, id: string) {
   const param = { id };
   const view = await unwrap(api.api.quests[":id"].$get({ param }));
-  const lines = await unwrap(api.api.quests[":id"].activity.$get({ param, query: { limit: LIVE_LINES } }));
+  const lines = await unwrap(api.api.quests[":id"].activity.$get({ param, query: { limit: String(LIVE_LINES) } }));
   return { view, lines };
 }
 

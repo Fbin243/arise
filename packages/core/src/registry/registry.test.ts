@@ -198,7 +198,7 @@ describe("wait, cron and webhook validation", () => {
     const p = check({
       "pipelines/n.yaml": "steps:\n  - id: a\n    uses: channel.send\n    with:\n      until:\n        event: custom.x\n",
     });
-    expect(p.join("\n")).toContain("Unrecognized key(s) in object: 'until'");
+    expect(p.join("\n")).toContain('Unrecognized key: "until"');
   });
 
   it("accepts custom and quest events and validates watch durations", () => {

@@ -13,14 +13,14 @@ import { z } from "zod";
 import { WaitOptionsSchema } from "../registry/action-options.js";
 import type { ActionStepResult } from "../fsm/types.js";
 
-const ResultSchema = z
-  .object({
-    kind: z.enum(["success", "fail", "revise", "wait", "halt", "timeout", "retry", "pause"]),
-    detail: z.string(),
-    outputs: z.record(z.unknown()).optional(),
-    needsHuman: z.boolean().optional(),
-  })
-  .strict();
+const OutputsSchema = z.record(z.string(), z.unknown());
+
+const ResultSchema = z.strictObject({
+  kind: z.enum(["success", "fail", "revise", "wait", "halt", "timeout", "retry", "pause"]),
+  detail: z.string(),
+  outputs: OutputsSchema.optional(),
+  needsHuman: z.boolean().optional(),
+});
 
 export interface ActionRun {
   d: EngineDeps;
@@ -87,7 +87,7 @@ async function runOne(a: ActionRun, slot?: Slot): Promise<ActionStepResult> {
     const final: ActionResult = {
       kind: checked.kind,
       detail: checked.detail,
-      ...(checked.outputs === undefined ? {} : { outputs: entry.def.outputs.parse(checked.outputs) }),
+      ...(checked.outputs === undefined ? {} : { outputs: OutputsSchema.parse(entry.def.outputs.parse(checked.outputs)) }),
       ...(checked.needsHuman === undefined ? {} : { needsHuman: checked.needsHuman }),
     };
     if (slot === undefined) record(a, final.outputs);

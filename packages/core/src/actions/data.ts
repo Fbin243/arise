@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export const emitAction = defineAction({
   id: "event.emit",
-  options: z.object({ event: z.string().min(1), payload: z.record(z.unknown()).default({}), key: z.string().optional() }).strict(),
+  options: z.strictObject({ event: z.string().min(1), payload: z.record(z.string(), z.unknown()).default({}), key: z.string().optional() }),
   outputs: z.object({ emitted: z.boolean() }),
   requires: [caps.events],
   parallelSafe: true,
@@ -17,7 +17,7 @@ export const emitAction = defineAction({
 
 export const factsAction = defineAction({
   id: "facts.set",
-  options: z.object({ values: z.record(z.unknown()) }).strict(),
+  options: z.strictObject({ values: z.record(z.string(), z.unknown()) }),
   outputs: z.object({ keys: z.array(z.string()) }),
   requires: [caps.facts],
   parallelSafe: true,
@@ -30,7 +30,7 @@ export const factsAction = defineAction({
 
 export const cronRunAction = defineAction({
   id: "cron.run",
-  options: z.object({ cron: z.string().min(1) }).strict(),
+  options: z.strictObject({ cron: z.string().min(1) }),
   outputs: z.object({ cron: z.string() }),
   requires: [kernel],
   parallelSafe: true,
@@ -42,15 +42,13 @@ export const cronRunAction = defineAction({
 
 export const startAction = defineAction({
   id: "pipeline.start",
-  options: z
-    .object({
-      pipeline: z.string().min(1).optional(),
-      repo: z.string().optional(),
-      prompt: z.string().default(""),
-      facts: z.record(z.unknown()).default({}),
-      labels: z.record(z.string()).default({}),
-    })
-    .strict(),
+  options: z.strictObject({
+    pipeline: z.string().min(1).optional(),
+    repo: z.string().optional(),
+    prompt: z.string().default(""),
+    facts: z.record(z.string(), z.unknown()).default({}),
+    labels: z.record(z.string(), z.string()).default({}),
+  }),
   outputs: z.object({ questId: z.string() }),
   requires: [caps.pipelines, kernel],
   parallelSafe: true,

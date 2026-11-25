@@ -16,18 +16,16 @@ import { recordAgentCost } from "./cost-recorder.js";
 import { beginAgentActivity, finishAgentActivity } from "./activity-tap.js";
 import { z } from "zod";
 
-const RequestSchema = z
-  .object({
-    agent: z.string(),
-    prompt: z.string(),
-    session: z.string().optional(),
-    checkpoint: z.string().optional(),
-    skills: z.array(z.string()).optional(),
-    tools: z.array(z.string()).optional(),
-    mcps: z.array(z.string()).optional(),
-    outputSchema: z.record(z.unknown()).optional(),
-  })
-  .strict();
+const RequestSchema = z.strictObject({
+  agent: z.string(),
+  prompt: z.string(),
+  session: z.string().optional(),
+  checkpoint: z.string().optional(),
+  skills: z.array(z.string()).optional(),
+  tools: z.array(z.string()).optional(),
+  mcps: z.array(z.string()).optional(),
+  outputSchema: z.record(z.string(), z.unknown()).optional(),
+});
 
 export interface AgentScope {
   d: EngineDeps;
@@ -92,7 +90,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       continue;
     }
     await afterAgent(d, agentCall(agent, { questId, stepId: s.stepId, directory: questDir(d, questId), checkpoint: parsed.checkpoint }));
-    return z.object({ text: z.string() }).strict().parse(after.input);
+    return z.strictObject({ text: z.string() }).parse(after.input);
   }
   throw new PolicyError("agent output rejected by guardrails after 3 attempts", false);
 }

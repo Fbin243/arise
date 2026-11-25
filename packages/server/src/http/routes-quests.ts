@@ -15,14 +15,14 @@ const requestBody = z.object({
   source: requiredText("source"),
   channel: optionalText,
   repo: optionalText,
-  labels: z.record(z.string()).optional(),
+  labels: z.record(z.string(), z.string()).optional(),
   actor: optionalText,
   pipeline: optionalText,
   mode: z.enum(["interactive", "autonomous"]).optional(),
   facts: record.optional(),
   body: z.unknown().optional(),
-  headers: z.record(z.string()).optional(),
-  query: z.record(z.string()).optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+  query: z.record(z.string(), z.string()).optional(),
   key: optionalText,
 });
 

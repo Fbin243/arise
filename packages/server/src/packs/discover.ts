@@ -7,7 +7,10 @@ import { type Manifest, PACK_ID, readManifest, resolveConfig } from "./manifest.
 import { type PackScope, installedPacks } from "./store.js";
 import { PackError, hashTree } from "./tree.js";
 
-export const PackSettingSchema = z.object({ enabled: z.boolean().default(true), config: z.record(z.unknown()).default({}) }).strict();
+export const PackSettingSchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  config: z.record(z.string(), z.unknown()).default({}),
+});
 
 export const PacksSettingsSchema = z.record(z.string().regex(PACK_ID), PackSettingSchema);
 

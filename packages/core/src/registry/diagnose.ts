@@ -1,4 +1,4 @@
-import type { ZodError } from "zod/v4";
+import type { ZodError } from "zod";
 import { type ConfigProblem, type PathKey, type YamlSource, misplacedTemplates, problemAt } from "./yaml-source.js";
 
 type Issue = ZodError["issues"][number];

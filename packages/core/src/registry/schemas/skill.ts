@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED } from "./common.js";
 
 export const SkillSchema = z.strictObject({

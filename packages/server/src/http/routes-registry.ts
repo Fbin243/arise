@@ -31,7 +31,7 @@ export interface RegistryRouteDeps {
 const idParam = z.object({ id: z.string() });
 const repoQuery = z.object({ repo: z.string().optional() });
 const toggleBody = z.object({
-  enabled: z.boolean({ required_error: "enabled (boolean) required", invalid_type_error: "enabled (boolean) required" }),
+  enabled: z.boolean({ error: "enabled (boolean) required" }),
 });
 const runBody = z.object({ repo: requiredText("repo"), prompt: requiredText("prompt"), facts: record.optional() });
 const validateBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText });

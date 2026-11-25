@@ -65,7 +65,7 @@ export function registerWatchTools(server: McpServer, client: AriseApi, respond:
         "Start an on-demand watch. Bind it to the quest you work for (quest) or to your own OpenCode session (session: run `echo $OPENCODE_SESSION_ID` in the shell to read it, never guess) so its events come back to you. It expires after ttlMin; remove it with arise_watch_remove when you no longer need it.",
       inputSchema: {
         watcher: z.string().min(1).describe("watcher id from arise_watchers"),
-        params: z.record(z.string()).optional().describe("watcher parameters, for example {namespace: 'aqr-core-dev'}"),
+        params: z.record(z.string(), z.string()).optional().describe("watcher parameters, for example {namespace: 'aqr-core-dev'}"),
         ttlMin: z.number().positive().optional().describe("minutes until the watch expires"),
         every: z.string().optional().describe("poll interval such as 30s or 2m"),
         quest: z.string().optional().describe("quest id or prefix"),

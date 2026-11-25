@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { templated } from "./common.js";
 
 export const ThenSchema = z.strictObject({

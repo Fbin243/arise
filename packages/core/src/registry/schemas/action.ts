@@ -1,5 +1,5 @@
 import Ajv from "ajv";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, duration, scriptPath } from "./common.js";
 import { envNames } from "./script.js";
 

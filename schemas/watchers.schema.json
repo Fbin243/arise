@@ -12,10 +12,10 @@
       "type": "string"
     },
     "run": {
-      "x-arise": "path",
-      "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "x-arise": "path",
+      "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
     },
     "params": {
       "type": "object",
@@ -25,14 +25,14 @@
       "additionalProperties": {}
     },
     "every": {
+      "type": "string",
       "x-arise": "duration",
-      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
-      "type": "string"
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$"
     },
     "expires": {
+      "type": "string",
       "x-arise": "duration",
-      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
-      "type": "string"
+      "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$"
     },
     "emits": {
       "default": [],
@@ -103,36 +103,39 @@
                     "minLength": 1
                   },
                   "prompt": {
-                    "type": "string",
-                    "default": ""
+                    "default": "",
+                    "type": "string"
                   },
                   "checkpoint": {
                     "type": "string"
                   },
                   "outputs": {
                     "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
                     "additionalProperties": {}
                   },
                   "skills": {
+                    "default": [],
                     "type": "array",
                     "items": {
                       "type": "string"
-                    },
-                    "default": []
+                    }
                   },
                   "tools": {
+                    "default": [],
                     "type": "array",
                     "items": {
                       "type": "string"
-                    },
-                    "default": []
+                    }
                   },
                   "mcps": {
+                    "default": [],
                     "type": "array",
                     "items": {
                       "type": "string"
-                    },
-                    "default": []
+                    }
                   },
                   "model": {
                     "type": "string"
@@ -168,8 +171,8 @@
                     "type": "string"
                   },
                   "kind": {
-                    "type": "string",
-                    "default": "info"
+                    "default": "info",
+                    "type": "string"
                   },
                   "deliver": {
                     "type": "array",
@@ -201,8 +204,8 @@
                     "type": "string"
                   },
                   "kind": {
-                    "type": "string",
-                    "default": "info"
+                    "default": "info",
+                    "type": "string"
                   },
                   "deliver": {
                     "type": "array",
@@ -231,16 +234,17 @@
                 "type": "object",
                 "properties": {
                   "agent": {
-                    "type": "string",
-                    "default": "planner"
+                    "default": "planner",
+                    "type": "string"
                   },
                   "researcher": {
                     "type": "string"
                   },
                   "researchRounds": {
+                    "default": 2,
                     "type": "integer",
                     "minimum": 0,
-                    "default": 2
+                    "maximum": 9007199254740991
                   }
                 },
                 "additionalProperties": false
@@ -274,8 +278,8 @@
                           "type": "string"
                         },
                         "serial": {
-                          "type": "boolean",
-                          "default": false
+                          "default": false,
+                          "type": "boolean"
                         }
                       },
                       "required": ["name", "run"],
@@ -332,9 +336,12 @@
                     "minLength": 1
                   },
                   "payload": {
+                    "default": {},
                     "type": "object",
-                    "additionalProperties": {},
-                    "default": {}
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
                   },
                   "key": {
                     "type": "string"
@@ -362,6 +369,9 @@
                 "properties": {
                   "values": {
                     "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
                     "additionalProperties": {}
                   }
                 },
@@ -405,8 +415,8 @@
                 "type": "object",
                 "properties": {
                   "check": {
-                    "type": "string",
-                    "default": "arise/review"
+                    "default": "arise/review",
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -436,20 +446,26 @@
                     "type": "string"
                   },
                   "prompt": {
-                    "type": "string",
-                    "default": ""
+                    "default": "",
+                    "type": "string"
                   },
                   "facts": {
+                    "default": {},
                     "type": "object",
-                    "additionalProperties": {},
-                    "default": {}
-                  },
-                  "labels": {
-                    "type": "object",
-                    "additionalProperties": {
+                    "propertyNames": {
                       "type": "string"
                     },
-                    "default": {}
+                    "additionalProperties": {}
+                  },
+                  "labels": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -552,41 +568,37 @@
                 "type": "object",
                 "properties": {
                   "agent": {
-                    "type": "string",
-                    "default": "router"
+                    "type": "string"
                   },
                   "pipelines": {
+                    "minItems": 1,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    },
-                    "minItems": 1
+                    }
                   },
                   "minConfidence": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1,
-                    "default": 0.7
+                    "maximum": 1
                   },
                   "ask": {
-                    "type": "boolean",
-                    "default": true
+                    "type": "boolean"
                   },
                   "maxRounds": {
                     "type": "integer",
                     "minimum": 0,
-                    "default": 3
+                    "maximum": 9007199254740991
                   },
                   "mode": {
                     "type": "string",
-                    "enum": ["interactive", "autonomous"],
-                    "default": "interactive"
+                    "enum": ["interactive", "autonomous"]
                   },
                   "retries": {
                     "type": "integer",
                     "minimum": 0,
-                    "default": 2
+                    "maximum": 9007199254740991
                   }
                 },
                 "additionalProperties": false
@@ -615,11 +627,11 @@
                     "type": "string"
                   },
                   "args": {
+                    "default": [],
                     "type": "array",
                     "items": {
                       "type": "string"
-                    },
-                    "default": []
+                    }
                   },
                   "env": {
                     "anyOf": [
@@ -632,6 +644,9 @@
                       },
                       {
                         "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
                         "additionalProperties": {
                           "type": "string",
                           "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
@@ -679,69 +694,59 @@
                         "when": {
                           "anyOf": [
                             {
-                              "x-arise": "event",
-                              "description": "An event name such as acme.order.created (not an expression).",
                               "type": "string",
-                              "minLength": 1
+                              "minLength": 1,
+                              "x-arise": "event",
+                              "description": "An event name such as acme.order.created (not an expression)."
                             },
                             {
                               "minItems": 1,
                               "type": "array",
                               "items": {
-                                "x-arise": "event",
-                                "description": "An event name such as acme.order.created (not an expression).",
                                 "type": "string",
-                                "minLength": 1
+                                "minLength": 1,
+                                "x-arise": "event",
+                                "description": "An event name such as acme.order.created (not an expression)."
                               }
                             }
                           ]
                         },
                         "match": {
-                          "description": "Equality match on fields: every listed field must equal the given literal.",
                           "type": "object",
                           "propertyNames": {
                             "type": "string"
                           },
                           "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              }
-                            ]
-                          }
+                            "type": ["string", "number", "boolean"]
+                          },
+                          "description": "Equality match on fields: every listed field must equal the given literal."
                         },
                         "if": {
-                          "x-arise": "expr",
-                          "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "x-arise": "expr",
+                          "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has()."
                         },
                         "filter": {
-                          "x-arise": "path",
-                          "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "x-arise": "path",
+                          "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
                         },
                         "dedupeKey": {
+                          "type": "string",
                           "x-arise": "template",
-                          "description": "Text with {{ dotted.path | fallback }} lookups only.",
-                          "type": "string"
+                          "description": "Text with {{ dotted.path | fallback }} lookups only."
                         },
                         "debounce": {
+                          "type": "string",
                           "x-arise": "duration",
-                          "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
-                          "type": "string"
+                          "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$"
                         },
                         "rateLimit": {
-                          "x-arise": "rate",
+                          "type": "string",
                           "pattern": "^\\d+\\s*/\\s*(s|m|h|min|sec|hour)$",
-                          "type": "string"
+                          "x-arise": "rate"
                         },
                         "concurrency": {
                           "type": "integer",
@@ -806,36 +811,39 @@
                                         "minLength": 1
                                       },
                                       "prompt": {
-                                        "type": "string",
-                                        "default": ""
+                                        "default": "",
+                                        "type": "string"
                                       },
                                       "checkpoint": {
                                         "type": "string"
                                       },
                                       "outputs": {
                                         "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
                                         "additionalProperties": {}
                                       },
                                       "skills": {
+                                        "default": [],
                                         "type": "array",
                                         "items": {
                                           "type": "string"
-                                        },
-                                        "default": []
+                                        }
                                       },
                                       "tools": {
+                                        "default": [],
                                         "type": "array",
                                         "items": {
                                           "type": "string"
-                                        },
-                                        "default": []
+                                        }
                                       },
                                       "mcps": {
+                                        "default": [],
                                         "type": "array",
                                         "items": {
                                           "type": "string"
-                                        },
-                                        "default": []
+                                        }
                                       },
                                       "model": {
                                         "type": "string"
@@ -871,8 +879,8 @@
                                         "type": "string"
                                       },
                                       "kind": {
-                                        "type": "string",
-                                        "default": "info"
+                                        "default": "info",
+                                        "type": "string"
                                       },
                                       "deliver": {
                                         "type": "array",
@@ -904,8 +912,8 @@
                                         "type": "string"
                                       },
                                       "kind": {
-                                        "type": "string",
-                                        "default": "info"
+                                        "default": "info",
+                                        "type": "string"
                                       },
                                       "deliver": {
                                         "type": "array",
@@ -934,16 +942,17 @@
                                     "type": "object",
                                     "properties": {
                                       "agent": {
-                                        "type": "string",
-                                        "default": "planner"
+                                        "default": "planner",
+                                        "type": "string"
                                       },
                                       "researcher": {
                                         "type": "string"
                                       },
                                       "researchRounds": {
+                                        "default": 2,
                                         "type": "integer",
                                         "minimum": 0,
-                                        "default": 2
+                                        "maximum": 9007199254740991
                                       }
                                     },
                                     "additionalProperties": false
@@ -977,8 +986,8 @@
                                               "type": "string"
                                             },
                                             "serial": {
-                                              "type": "boolean",
-                                              "default": false
+                                              "default": false,
+                                              "type": "boolean"
                                             }
                                           },
                                           "required": ["name", "run"],
@@ -1035,9 +1044,12 @@
                                         "minLength": 1
                                       },
                                       "payload": {
+                                        "default": {},
                                         "type": "object",
-                                        "additionalProperties": {},
-                                        "default": {}
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
                                       },
                                       "key": {
                                         "type": "string"
@@ -1065,6 +1077,9 @@
                                     "properties": {
                                       "values": {
                                         "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
                                         "additionalProperties": {}
                                       }
                                     },
@@ -1108,8 +1123,8 @@
                                     "type": "object",
                                     "properties": {
                                       "check": {
-                                        "type": "string",
-                                        "default": "arise/review"
+                                        "default": "arise/review",
+                                        "type": "string"
                                       }
                                     },
                                     "additionalProperties": false
@@ -1139,20 +1154,26 @@
                                         "type": "string"
                                       },
                                       "prompt": {
-                                        "type": "string",
-                                        "default": ""
+                                        "default": "",
+                                        "type": "string"
                                       },
                                       "facts": {
+                                        "default": {},
                                         "type": "object",
-                                        "additionalProperties": {},
-                                        "default": {}
-                                      },
-                                      "labels": {
-                                        "type": "object",
-                                        "additionalProperties": {
+                                        "propertyNames": {
                                           "type": "string"
                                         },
-                                        "default": {}
+                                        "additionalProperties": {}
+                                      },
+                                      "labels": {
+                                        "default": {},
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
                                       }
                                     },
                                     "additionalProperties": false
@@ -1255,41 +1276,37 @@
                                     "type": "object",
                                     "properties": {
                                       "agent": {
-                                        "type": "string",
-                                        "default": "router"
+                                        "type": "string"
                                       },
                                       "pipelines": {
+                                        "minItems": 1,
                                         "type": "array",
                                         "items": {
                                           "type": "string",
                                           "minLength": 1
-                                        },
-                                        "minItems": 1
+                                        }
                                       },
                                       "minConfidence": {
                                         "type": "number",
                                         "minimum": 0,
-                                        "maximum": 1,
-                                        "default": 0.7
+                                        "maximum": 1
                                       },
                                       "ask": {
-                                        "type": "boolean",
-                                        "default": true
+                                        "type": "boolean"
                                       },
                                       "maxRounds": {
                                         "type": "integer",
                                         "minimum": 0,
-                                        "default": 3
+                                        "maximum": 9007199254740991
                                       },
                                       "mode": {
                                         "type": "string",
-                                        "enum": ["interactive", "autonomous"],
-                                        "default": "interactive"
+                                        "enum": ["interactive", "autonomous"]
                                       },
                                       "retries": {
                                         "type": "integer",
                                         "minimum": 0,
-                                        "default": 2
+                                        "maximum": 9007199254740991
                                       }
                                     },
                                     "additionalProperties": false
@@ -1318,11 +1335,11 @@
                                         "type": "string"
                                       },
                                       "args": {
+                                        "default": [],
                                         "type": "array",
                                         "items": {
                                           "type": "string"
-                                        },
-                                        "default": []
+                                        }
                                       },
                                       "env": {
                                         "anyOf": [
@@ -1335,6 +1352,9 @@
                                           },
                                           {
                                             "type": "object",
+                                            "propertyNames": {
+                                              "type": "string"
+                                            },
                                             "additionalProperties": {
                                               "type": "string",
                                               "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
@@ -1394,9 +1414,12 @@
                         "minLength": 1
                       },
                       "with": {
+                        "default": {},
                         "type": "object",
-                        "additionalProperties": {},
-                        "default": {}
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
                       },
                       "every": {
                         "type": "string"
@@ -1431,9 +1454,9 @@
             }
           },
           "every": {
+            "type": "string",
             "x-arise": "duration",
-            "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$",
-            "type": "string"
+            "pattern": "^\\s*\\d+\\s*(ms|s|m|h|d)\\s*$"
           }
         },
         "additionalProperties": false

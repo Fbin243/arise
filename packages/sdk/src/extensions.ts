@@ -12,10 +12,10 @@ export interface GuardrailInput {
 }
 
 export const GuardrailDecisionSchema = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("allow") }).strict(),
-  z.object({ decision: z.literal("block"), reason: z.string().min(1), needsHuman: z.boolean().optional() }).strict(),
-  z.object({ decision: z.literal("modify"), input: z.record(z.unknown()) }).strict(),
-  z.object({ decision: z.literal("retry"), reason: z.string().min(1) }).strict(),
+  z.strictObject({ decision: z.literal("allow") }),
+  z.strictObject({ decision: z.literal("block"), reason: z.string().min(1), needsHuman: z.boolean().optional() }),
+  z.strictObject({ decision: z.literal("modify"), input: z.record(z.string(), z.unknown()) }),
+  z.strictObject({ decision: z.literal("retry"), reason: z.string().min(1) }),
 ]);
 
 export type GuardrailDecision = z.infer<typeof GuardrailDecisionSchema>;
@@ -59,8 +59,8 @@ export type WatcherRunInput<O = unknown, C = unknown> = {
 
 export interface Watcher<O = unknown, C = unknown> {
   id: string;
-  options: z.ZodType<O, z.ZodTypeDef, unknown>;
-  config?: z.ZodType<C, z.ZodTypeDef, unknown>;
+  options: z.ZodType<O, unknown>;
+  config?: z.ZodType<C, unknown>;
   emits?: readonly string[];
   every?: string;
   run(input: WatcherRunInput<O, C>): Promise<{ events: EmittedEvent[]; state: Record<string, unknown> }>;

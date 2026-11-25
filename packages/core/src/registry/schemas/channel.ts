@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { DESCRIPTION, ENABLED, duration, scriptPath, seconds } from "./common.js";
 import { type ScriptFields, envNames, lowerEnv } from "./script.js";
 

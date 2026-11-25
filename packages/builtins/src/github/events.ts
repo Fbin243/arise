@@ -5,16 +5,24 @@ import type { PrSnapshot } from "./types.js";
 const base = { repo: z.string(), pr: z.coerce.number() };
 
 export const EVENTS = {
-  "github.checks.completed": z
-    .object({ ...base, sha: z.string(), state: z.enum(["success", "failure"]), url: z.string(), failed: z.string().optional() })
-    .passthrough(),
-  "github.ci.finished": z
-    .object({ ...base, sha: z.string(), state: z.enum(["success", "failure"]), url: z.string(), failed: z.string().optional() })
-    .passthrough(),
-  "github.review.changes": z.object({ ...base, sha: z.string(), url: z.string() }).passthrough(),
-  "github.pr.conflict": z.object({ ...base, sha: z.string(), url: z.string() }).passthrough(),
-  "github.pr.merged": z.object({ ...base, url: z.string() }).passthrough(),
-  "github.deployment.failed": z.object({ repo: z.string(), sha: z.string(), reason: z.string() }).passthrough(),
+  "github.checks.completed": z.looseObject({
+    ...base,
+    sha: z.string(),
+    state: z.enum(["success", "failure"]),
+    url: z.string(),
+    failed: z.string().optional(),
+  }),
+  "github.ci.finished": z.looseObject({
+    ...base,
+    sha: z.string(),
+    state: z.enum(["success", "failure"]),
+    url: z.string(),
+    failed: z.string().optional(),
+  }),
+  "github.review.changes": z.looseObject({ ...base, sha: z.string(), url: z.string() }),
+  "github.pr.conflict": z.looseObject({ ...base, sha: z.string(), url: z.string() }),
+  "github.pr.merged": z.looseObject({ ...base, url: z.string() }),
+  "github.deployment.failed": z.looseObject({ repo: z.string(), sha: z.string(), reason: z.string() }),
 };
 
 export function eventsFromSnapshot(repo: string, snap: PrSnapshot, ciOptional: boolean): EmittedEvent[] {

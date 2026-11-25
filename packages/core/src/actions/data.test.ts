@@ -51,8 +51,8 @@ test("core data actions declare schemas and capabilities", () => {
   expect(factsAction.id).toBe("facts.set");
   expect(startAction.id).toBe("pipeline.start");
   expect(emitAction.options.parse({ event: "custom.x" })).toMatchObject({ payload: {} });
-  expect(factsAction.options.parse({ values: { a: 1 } }).values).toEqual({ a: 1 });
-  expect(startAction.options.parse({ pipeline: "p" }).prompt).toBe("");
+  expect(factsAction.options.parse({ values: { a: 1 } })).toHaveProperty("values", { a: 1 });
+  expect(startAction.options.parse({ pipeline: "p" })).toHaveProperty("prompt", "");
   expect(emitAction.requires.map((c) => c.id)).toEqual(["events"]);
   expect(factsAction.requires.map((c) => c.id)).toEqual(["facts"]);
   expect(startAction.requires.map((c) => c.id)).toEqual(["pipelines", "kernel"]);

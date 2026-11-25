@@ -1,6 +1,6 @@
 import type { BusEvent } from "@arise/sdk/plugin";
 import type { ScriptOutput } from "@arise/sdk/protocol";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { eventContext } from "../event-context.js";
 import { renderDeep } from "../exec/template.js";
 import { recordOf, type ScriptSpec } from "../script/protocol.js";

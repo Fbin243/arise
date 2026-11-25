@@ -19,11 +19,11 @@ export interface ExtRouteDeps {
 const repoQuery = z.object({ repo: z.string().optional() });
 const targetQuery = z.object({ scope: z.string().optional(), repo: z.string().optional() });
 const toggleBody = z.object({
-  enabled: z.boolean({ required_error: "enabled (boolean) required", invalid_type_error: "enabled (boolean) required" }),
+  enabled: z.boolean({ error: "enabled (boolean) required" }),
 });
 const configBody = z.object({ value: z.unknown() });
 const limitQuery = z.object({ limit: z.string().optional() });
-const testBody = z.object({ payload: z.unknown().optional(), headers: z.record(z.unknown()).optional() });
+const testBody = z.object({ payload: z.unknown().optional(), headers: z.record(z.string(), z.unknown()).optional() });
 
 function limitOf(v: string | undefined): number {
   return Math.min(Math.max(Number(v ?? 50) || 50, 1), 500);

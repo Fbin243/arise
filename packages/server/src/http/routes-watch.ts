@@ -12,7 +12,7 @@ const userOrigins = WATCH_ORIGINS.filter((o): o is Exclude<WatchOrigin, "backgro
 const listQuery = z.object({
   status: z
     .enum(["active", "stopped", "expired", "failed"], {
-      errorMap: () => ({ message: "status must be one of active, stopped, expired, failed" }),
+      error: () => "status must be one of active, stopped, expired, failed",
     })
     .optional(),
   quest: z.string().optional(),
@@ -21,7 +21,7 @@ const listQuery = z.object({
 
 const addBody = z.object({
   watcher: requiredText("watcher"),
-  params: z.record(z.unknown()).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
   origin: z.string().optional(),
   ttlMin: z.number().optional(),
   quest: z.string().optional(),

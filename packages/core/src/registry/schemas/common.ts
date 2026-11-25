@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 import { templateIssues } from "../../exec/template-syntax.js";
 import { exprProblem } from "../../expr/expr.js";
 

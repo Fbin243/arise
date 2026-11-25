@@ -33,36 +33,26 @@
                 "minLength": 1
               },
               "match": {
-                "description": "Equality match on fields: every listed field must equal the given literal.",
                 "type": "object",
                 "propertyNames": {
                   "type": "string"
                 },
                 "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    }
-                  ]
-                }
+                  "type": ["string", "number", "boolean"]
+                },
+                "description": "Equality match on fields: every listed field must equal the given literal."
               },
               "if": {
-                "x-arise": "expr",
-                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "x-arise": "expr",
+                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has()."
               },
               "filter": {
-                "x-arise": "path",
-                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
               },
               "pipeline": {
                 "type": "string",
@@ -88,42 +78,32 @@
                 "minLength": 1
               },
               "match": {
-                "description": "Equality match on fields: every listed field must equal the given literal.",
                 "type": "object",
                 "propertyNames": {
                   "type": "string"
                 },
                 "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    }
-                  ]
-                }
+                  "type": ["string", "number", "boolean"]
+                },
+                "description": "Equality match on fields: every listed field must equal the given literal."
               },
               "if": {
-                "x-arise": "expr",
-                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has().",
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "x-arise": "expr",
+                "description": "A boolean expression over fields (CEL subset): comparisons, in, &&, ||, ! and has()."
               },
               "filter": {
-                "x-arise": "path",
-                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
               },
               "route": {
-                "x-arise": "path",
-                "description": "Path to a script file, relative to the .arise/ root (or the pack root).",
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "x-arise": "path",
+                "description": "Path to a script file, relative to the .arise/ root (or the pack root)."
               }
             },
             "required": ["route"],

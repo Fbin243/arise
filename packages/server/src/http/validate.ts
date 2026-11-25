@@ -1,11 +1,11 @@
 import { zValidator } from "@hono/zod-validator";
 import type { ValidationTargets } from "hono";
-import { type ZodError, type ZodType, z } from "zod";
+import { type ZodType, z } from "zod";
 
-function describe(error: ZodError): string {
+function describe(error: { issues: ReadonlyArray<{ path: readonly PropertyKey[]; message: string }> }): string {
   return error.issues
     .map((issue) => {
-      const path = issue.path.join(".");
+      const path = issue.path.map(String).join(".");
       return path === "" || issue.message.includes(path) ? issue.message : `${path}: ${issue.message}`;
     })
     .join("; ");
@@ -18,11 +18,11 @@ export function valid<Target extends keyof ValidationTargets, Schema extends Zod
   });
 }
 
-export const record = z.record(z.unknown());
+export const record = z.record(z.string(), z.unknown());
 export const optionalText = z.string().trim().optional();
 export const requiredText = (label: string) =>
   z
-    .string({ required_error: `${label} required` })
+    .string({ error: (issue) => (issue.input === undefined ? `${label} required` : undefined) })
     .trim()
     .min(1, `${label} required`);
 export const scopeQuery = z.object({ scope: z.string().optional(), repo: z.string().optional() });

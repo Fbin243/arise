@@ -1,7 +1,7 @@
 import { type ActionResult, type StepContext, caps, defineAction, outcome, z } from "@arise/sdk";
 
-const CommitOptions = z.object({ message: z.string().optional() }).strict();
-const NoOptions = z.object({}).strict();
+const CommitOptions = z.strictObject({ message: z.string().optional() });
+const NoOptions = z.strictObject({});
 
 function lacksRepo(ctx: StepContext, action: string): ActionResult | undefined {
   return ctx.use(caps.repo).available() ? undefined : outcome("fail", `${action} needs a quest with a repository; this quest has none`);

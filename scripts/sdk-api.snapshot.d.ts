@@ -86,8 +86,8 @@ export interface ActionDefinition {
 }
 export interface ActionSpec<O, Out, S extends z.ZodTypeAny> {
     id: string;
-    options: z.ZodType<O, z.ZodTypeDef, unknown>;
-    outputs?: z.ZodType<Out, z.ZodTypeDef, unknown>;
+    options: z.ZodType<O, unknown>;
+    outputs?: z.ZodType<Out, unknown>;
     config?: S;
     requires?: readonly Capability<unknown>[];
     parallelSafe?: boolean | ((options: O, view: ParallelView) => boolean);
@@ -318,43 +318,19 @@ export interface GuardrailInput {
     point: GuardrailPoint;
     input: Record<string, unknown>;
 }
-export declare const GuardrailDecisionSchema: z.ZodDiscriminatedUnion<"decision", [z.ZodObject<{
+export declare const GuardrailDecisionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     decision: z.ZodLiteral<"allow">;
-}, "strict", z.ZodTypeAny, {
-    decision: "allow";
-}, {
-    decision: "allow";
-}>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
     decision: z.ZodLiteral<"block">;
     reason: z.ZodString;
     needsHuman: z.ZodOptional<z.ZodBoolean>;
-}, "strict", z.ZodTypeAny, {
-    decision: "block";
-    reason: string;
-    needsHuman?: boolean | undefined;
-}, {
-    decision: "block";
-    reason: string;
-    needsHuman?: boolean | undefined;
-}>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
     decision: z.ZodLiteral<"modify">;
     input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-}, "strict", z.ZodTypeAny, {
-    decision: "modify";
-    input: Record<string, unknown>;
-}, {
-    decision: "modify";
-    input: Record<string, unknown>;
-}>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
     decision: z.ZodLiteral<"retry">;
     reason: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    decision: "retry";
-    reason: string;
-}, {
-    decision: "retry";
-    reason: string;
-}>]>;
+}, z.core.$strict>], "decision">;
 export type GuardrailDecision = z.infer<typeof GuardrailDecisionSchema>;
 export interface Guardrail {
     id: string;
@@ -385,8 +361,8 @@ export type WatcherRunInput<O = unknown, C = unknown> = {
 } & Partial<Omit<WatcherInput<O, C>, "params" | "state">>;
 export interface Watcher<O = unknown, C = unknown> {
     id: string;
-    options: z.ZodType<O, z.ZodTypeDef, unknown>;
-    config?: z.ZodType<C, z.ZodTypeDef, unknown>;
+    options: z.ZodType<O, unknown>;
+    config?: z.ZodType<C, unknown>;
     emits?: readonly string[];
     every?: string;
     run(input: WatcherRunInput<O, C>): Promise<{
@@ -797,102 +773,38 @@ export declare const DecideSignalSchema: z.ZodObject<{
     choice: z.ZodString;
     note: z.ZodOptional<z.ZodString>;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "decide";
-    choice: string;
-    note?: string | undefined;
-    quest?: string | undefined;
-}, {
-    kind: "decide";
-    choice: string;
-    note?: string | undefined;
-    quest?: string | undefined;
-}>;
+}, z.core.$strip>;
 export declare const MessageSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"message">;
     text: z.ZodString;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "message";
-    text: string;
-    quest?: string | undefined;
-}, {
-    kind: "message";
-    text: string;
-    quest?: string | undefined;
-}>;
+}, z.core.$strip>;
 export declare const ResumeSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"resume">;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "resume";
-    quest?: string | undefined;
-}, {
-    kind: "resume";
-    quest?: string | undefined;
-}>;
+}, z.core.$strip>;
 export declare const StopSignalSchema: z.ZodObject<{
     kind: z.ZodLiteral<"stop">;
     reason: z.ZodOptional<z.ZodString>;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "stop";
-    reason?: string | undefined;
-    quest?: string | undefined;
-}, {
-    kind: "stop";
-    reason?: string | undefined;
-    quest?: string | undefined;
-}>;
-export declare const SignalSchema: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+}, z.core.$strip>;
+export declare const SignalSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"decide">;
     choice: z.ZodString;
     note: z.ZodOptional<z.ZodString>;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "decide";
-    choice: string;
-    note?: string | undefined;
-    quest?: string | undefined;
-}, {
-    kind: "decide";
-    choice: string;
-    note?: string | undefined;
-    quest?: string | undefined;
-}>, z.ZodObject<{
+}, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"message">;
     text: z.ZodString;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "message";
-    text: string;
-    quest?: string | undefined;
-}, {
-    kind: "message";
-    text: string;
-    quest?: string | undefined;
-}>, z.ZodObject<{
+}, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"resume">;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "resume";
-    quest?: string | undefined;
-}, {
-    kind: "resume";
-    quest?: string | undefined;
-}>, z.ZodObject<{
+}, z.core.$strip>, z.ZodObject<{
     kind: z.ZodLiteral<"stop">;
     reason: z.ZodOptional<z.ZodString>;
     quest: z.ZodOptional<z.ZodString>;
-}, "strip", z.ZodTypeAny, {
-    kind: "stop";
-    reason?: string | undefined;
-    quest?: string | undefined;
-}, {
-    kind: "stop";
-    reason?: string | undefined;
-    quest?: string | undefined;
-}>]>;
+}, z.core.$strip>], "kind">;
 export type DecideSignal = z.infer<typeof DecideSignalSchema>;
 export type MessageSignal = z.infer<typeof MessageSignalSchema>;
 export type ResumeSignal = z.infer<typeof ResumeSignalSchema>;
