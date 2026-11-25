@@ -75,7 +75,7 @@ describe.skipIf(PYTHON === null)("support ticket triage installed from the sampl
     "an installed agent's beforeAgent guardrail modifies the prompt before classification and automatic reply",
     async () => {
       const { rig, slack } = await start();
-      const installed = join(rig.home, "packs/arise-examples/support-triage/1.0.1");
+      const installed = join(rig.home, "packs/arise-examples/support-triage/1.0.2");
       expect(await (await rig.post("/api/packs/validate", { path: installed })).json()).toMatchObject({ ok: true, problems: [] });
       const guardrails: { path: string; input: string; stdout: string }[] = [];
       const run = rig.engine.ports.script.run.bind(rig.engine.ports.script);

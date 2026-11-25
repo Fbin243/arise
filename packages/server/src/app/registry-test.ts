@@ -112,14 +112,14 @@ function previewAgent(
     return {
       ok: true,
       agent: agent.id,
-      model: agent.model,
+      model: agent.model ?? "",
       permissions: agent.permissions,
       ...ids,
       system,
       rendered: system === "" ? prompt : `${system}\n\n${prompt}`,
     };
   } catch (e) {
-    return { ok: false, agent: agent.id, model: agent.model, permissions: agent.permissions, ...ids, error: errText(e) };
+    return { ok: false, agent: agent.id, model: agent.model ?? "", permissions: agent.permissions, ...ids, error: errText(e) };
   }
 }
 

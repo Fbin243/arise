@@ -16,6 +16,7 @@ import { readPackSettings } from "./settings.js";
 export interface ResolveInput extends Omit<LayerInput, "settings"> {
   set: ModuleSet;
   agentOverrides: Record<string, AgentOverride>;
+  model?: string | undefined;
   settings?: LayerInput["settings"];
 }
 
@@ -57,7 +58,10 @@ export function resolveRegistries(input: ResolveInput): Resolved {
   const read = input.settings === undefined ? readPackSettings(input.home, input.projectDir) : { settings: input.settings, problems: [] };
   const layered = loadLayered({ ...input, settings: read.settings });
   const actions = new PackActions(input.set, layered.plainLayers, loadContributions(layered.packs));
-  const agents = restoreOrigins(applyAgentOverrides(layered.registries.agents, input.agentOverrides), layered.registries.agents);
+  const agents = restoreOrigins(
+    applyAgentOverrides(layered.registries.agents, input.agentOverrides, input.model),
+    layered.registries.agents,
+  );
   const registries: Registries = { ...layered.registries, agents };
   const ambiguous = [...layered.ambiguous, ...actions.ambiguous];
   const loadProblems = [...read.problems, ...layered.problems, ...actions.problems];

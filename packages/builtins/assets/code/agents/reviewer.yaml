@@ -1,7 +1,6 @@
 id: reviewer
 name: Tusk
 role: reviewer
-model: anthropic/claude-opus-5-5
 permissions:
   workspace: read
 description: Reviews the diff and replies with a structured approval.

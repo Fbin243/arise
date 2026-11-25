@@ -14,7 +14,7 @@ test("examples/arise validates as configVersion 1", () => {
 });
 
 test("builtin asset trees validate as configVersion 1", () => {
-  for (const rel of ["packages/builtins/assets/code", "packages/builtins/assets/github", "packages/builtins/assets/intake", "defaults"]) {
+  for (const rel of ["packages/builtins/assets/code", "packages/builtins/assets/github", "packages/builtins/assets/router", "defaults"]) {
     const report = validateTree(join(ROOT, rel));
     expect(report.problems.map(formatProblem)).toEqual([]);
     expect(report.ok).toBe(true);

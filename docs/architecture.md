@@ -1,6 +1,6 @@
 # Architecture
 
-Arise is a local durable pipeline orchestrator. A quest runs a named DAG of actions; actions invoke agents, scripts, approvals, child pipelines and event-driven waits. Configuration is strict YAML, while user-defined computation runs in external scripts. Scripts are trusted processes, not sandboxed code.
+Arise is a local durable pipeline runner. A quest runs a named DAG of actions; actions invoke agents, scripts, approvals, child pipelines and event-driven waits. Configuration is strict YAML, while user-defined computation runs in external scripts. Scripts are trusted processes, not sandboxed code.
 
 The SDK `API_VERSION` is 1. Configuration accepts `configVersion: 1` and defaults to it when omitted. Packs declare SDK compatibility ranges.
 

@@ -1,0 +1,10 @@
+id: arise/router
+version: 1.0.0
+arise: ">=1.0 <2"
+description: The request router. The route action is registered by the TypeScript module.
+permissions:
+  workspace: write
+  repo: false
+exports:
+  agents: [router]
+  pipelines: [router]

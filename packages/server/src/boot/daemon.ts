@@ -12,7 +12,7 @@ import {
   type OpenCodeRuntime,
 } from "@arise/adapters";
 import { createGitRepo, resolveGithubToken } from "@arise/builtins";
-import { type EnginePorts, Telemetry, instrumentScripts, parseConfig, warnRegistries } from "@arise/core";
+import { type EnginePorts, Telemetry, instrumentScripts, warnRegistries } from "@arise/core";
 import type { ProviderAuthPort } from "@arise/sdk/ports";
 import { announceUrl, createClientParts, createPublicUrl, type PublicUrl } from "../app/client-parts.js";
 import { defaultDoctorContext } from "../app/doctor.js";
@@ -101,7 +101,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const locale = cfg.locale ?? userConfig.notify.locale;
   const otlp = startOtlp(userConfig.observability.otlp, { lookup: (name) => env.get(name) });
   const telemetry = new Telemetry({ log: pinoSink(log), trace: otelTraceSink() });
-  const defaults = parseConfig("");
+  const summaryModel = userConfig.summarizer.model ?? userConfig.model;
   const activity = new ActivityHub();
   const runtime = await createOpenCodeRuntime({
     env: (name) => env.get(name),
@@ -118,7 +118,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     runtime,
     repo: createGitRepo(cfg.worktreeRoot),
     workdir: createScratchDirs(),
-    shell: createShellRunner({ summarize: completionSummarizer(runtime.complete, defaults.summarizer.model) }),
+    shell: createShellRunner(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
   };
   const moduleHost = new ModuleHost({ env: (name) => env.get(name), log: { info: (m) => log.info(m), warn: (m) => log.warn(m) } });
   return {
@@ -139,7 +139,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
 
 function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) => void): QuestService {
   const { cfg, env, log, runtime, ports, moduleHost } = infra;
-  const defaults = parseConfig("");
+  const config = loadConfigFile(userConfigPath(cfg.home)).config;
   return new QuestService(
     {
       dbPath: join(cfg.home, "arise.db"),
@@ -152,7 +152,10 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       runtimes: (providers) => createRuntimeRegistry(runtime, { providers, env: (name) => env.get(name) }),
       modules: moduleHost,
       channels: [createLogChannel((line) => log.info(line), infra.locale)],
-      namer: completionNamer(runtime.complete, defaults.summarizer.model),
+      namer: async (prompt) => {
+        const model = config.summarizer.model ?? config.model;
+        return model === undefined ? null : await completionNamer(runtime.complete, model)(prompt);
+      },
       telemetry: infra.telemetry,
     },
     { ...defaultDoctorContext(stopFilePath(cfg.home)) },

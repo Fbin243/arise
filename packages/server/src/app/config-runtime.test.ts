@@ -25,6 +25,24 @@ it("validates additive route references and permits routing events only from ing
   }
 });
 
+it("resolves agent models from config overrides, files and the global default", () => {
+  const { engine } = setup({
+    "config.yaml": "model: test/default\nagents:\n  worker: { model: test/override }\n",
+    "agents/worker.yaml": "model: test/file\n",
+    "agents/file.yaml": "model: test/file\n",
+    "agents/inherited.yaml": "{}\n",
+  });
+  try {
+    expect(engine.config.baseProblems).toEqual([]);
+    const agents = engine.config.baseRegistries.agents;
+    expect(agents.get("worker")?.value.model).toBe("test/override");
+    expect(agents.get("file")?.value.model).toBe("test/file");
+    expect(agents.get("inherited")?.value.model).toBe("test/default");
+  } finally {
+    engine.close();
+  }
+});
+
 it("applies events/<name>.yaml schemas from the user layer and every project", () => {
   const { engine, dir } = setup({
     "config.yaml": "configVersion: 1\n",

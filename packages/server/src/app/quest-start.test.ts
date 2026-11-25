@@ -111,7 +111,7 @@ describe("watch start requests", () => {
     const quest = s.engine.store.quests.all()[0];
     expect(quest?.pipeline).toBe("simple");
     expect(quest?.repo_id).toBeNull();
-    expect(s.engine.store.facts.all(quest?.id ?? "")["intake.mode"]).toBe("autonomous");
+    expect(s.engine.store.facts.all(quest?.id ?? "")["router.mode"]).toBe("autonomous");
   });
 
   it("ignores malformed entries", async () => {

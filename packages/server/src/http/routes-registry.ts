@@ -35,7 +35,7 @@ const toggleBody = z.object({
 });
 const runBody = z.object({ repo: requiredText("repo"), prompt: requiredText("prompt"), facts: record.optional() });
 const validateBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText });
-const initBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText });
+const initBody = z.object({ path: optionalText, scope: optionalText, repo: optionalText, model: z.string().min(1).optional() });
 
 function present(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
@@ -122,7 +122,7 @@ function configToolRoutes(d: RegistryRouteDeps) {
     .post("/registry/init", valid("json", initBody), (c) => {
       const body = c.req.valid("json");
       const dir = initDir(engine, present(body.path), present(body.scope), present(body.repo));
-      const result = initConfig(engine, dir);
+      const result = initConfig(engine, dir, body.model);
       d.onChange?.();
       return c.json(result);
     });

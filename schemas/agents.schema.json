@@ -19,7 +19,8 @@
       "type": "string"
     },
     "model": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "runtime": {
       "default": "opencode",
@@ -118,6 +119,5 @@
       "type": "boolean"
     }
   },
-  "required": ["model"],
   "additionalProperties": false
 }

@@ -70,7 +70,7 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   const repo = join(dir, "proj");
   mkdirSync(join(repo, ".arise"), { recursive: true });
   mkdirSync(home, { recursive: true });
-  writeFileSync(join(repo, ".arise", "config.yaml"), opts.config ?? DIRECT);
+  writeFileSync(join(repo, ".arise", "config.yaml"), `model: test/default\n${opts.config ?? DIRECT}`);
   const gh = createFakeGithub(opts.prFiles);
   const integrations = new ModuleHost({
     builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),

@@ -336,7 +336,7 @@ describe("precedence and ambiguity", () => {
     expect(registries.agents.get("planner")?.value.aliases).toContain("arise/code:planner");
     const origin = originOf(registries.pipelines.get("code-quest") ?? never());
     expect(origin?.origin).toBe("pack:arise/code@1.0.0");
-    expect(engine.config.basePacks.map((p) => p.id)).toEqual(expect.arrayContaining(["arise/code", "arise/intake"]));
+    expect(engine.config.basePacks.map((p) => p.id)).toEqual(expect.arrayContaining(["arise/code", "arise/router"]));
     expect(engine.config.baseActions.get("arise/code:code.plan")?.owner).toBe("code");
     writeTree(f.home, {
       "config.yaml": "configVersion: 1\npacks:\n  arise/code:\n    config:\n      plan: { mode: direct }\n",

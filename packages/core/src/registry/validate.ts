@@ -210,9 +210,10 @@ export function isScriptRef(parser: string): boolean {
   return SCRIPT_REF.test(parser);
 }
 
-function checkAgents(r: Registries, problems: string[]): void {
+function checkAgents(r: Registries, problems: string[], requireModel: boolean): void {
   const seen = new Map<string, string>();
   for (const e of r.agents.values()) {
+    if (requireModel && e.enabled && e.value.model === undefined) problems.push(`agent ${e.id} needs a model: set model in config.yaml`);
     for (const a of e.value.aliases) {
       const owner = seen.get(a);
       if (owner !== undefined || (r.agents.has(a) && a !== e.id))
@@ -240,9 +241,9 @@ function checkStructuredOutput(p: PipelineDef, r: Registries, problems: string[]
   }
 }
 
-export function validateRegistries(r: Registries, kinds?: KindSets): string[] {
+export function validateRegistries(r: Registries, kinds?: KindSets, options: { requireModel?: boolean } = {}): string[] {
   const problems: string[] = [];
-  checkAgents(r, problems);
+  checkAgents(r, problems, options.requireModel !== false);
   for (const e of r.pipelines.values()) {
     if (!e.enabled) continue;
     problems.push(...validatePipeline(e.value, r, kinds));
@@ -265,9 +266,14 @@ function checkThenRegistries(r: Registries, kinds: KindSets | undefined, problem
   }
 }
 
-export function loadRegistries(layers: Layer[], overrides: Record<string, AgentOverride> = {}, kinds?: KindSets): Registries {
+export function loadRegistries(
+  layers: Layer[],
+  overrides: Record<string, AgentOverride> = {},
+  kinds?: KindSets,
+  model?: string,
+): Registries {
   const { registries, problems, diagnostics } = loadRegistriesUnchecked(layers);
-  const merged = { ...registries, agents: applyAgentOverrides(registries.agents, overrides) };
+  const merged = { ...registries, agents: applyAgentOverrides(registries.agents, overrides, model) };
   const semantic = validateRegistries(merged, kinds);
   const all = [...problems, ...semantic];
   if (all.length > 0) throw new RegistryError(all, [...diagnostics, ...locateProblems(semantic, merged)]);

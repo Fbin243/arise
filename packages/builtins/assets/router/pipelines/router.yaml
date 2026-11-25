@@ -1,12 +1,9 @@
-id: intake
-description: Default entry for every request. The orchestrator clarifies it and calls the pipeline that fits.
+id: router
+description: Clarifies a request and calls a pipeline from route.with.pipelines.
 steps:
   - id: route
-    uses: intake.route
+    uses: router.route
     stage: routing
-    with:
-      agent: orchestrator
-      general: general
   - id: dispatch
     uses: pipeline.call
     needs: [route]

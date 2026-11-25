@@ -34,6 +34,21 @@ test("sample pack YAML carries no schema modeline that only resolves inside the 
 });
 
 test(
+  "general pack validates and runs its fake-agent scenario with a configured default model",
+  async () => {
+    const rig = await bootExample({ example: "general", runtimes: [], env: {}, packs: ["general"] });
+    rigs.push(rig);
+    const path = join(import.meta.dir, "..", "examples", "packs", "general");
+    expect(await (await rig.post("/api/packs/validate", { path })).json()).toMatchObject({ ok: true, problems: [] });
+    expect(await (await rig.post("/api/packs/test", { path })).json()).toMatchObject({
+      ok: true,
+      results: [{ name: "general-work.yaml", ok: true, failures: [] }],
+    });
+  },
+  E2E_TIMEOUT_MS,
+);
+
+test(
   "a pack made by arise pack init validates, passes its scenario, publishes a tag and installs from that repository",
   async () => {
     const rig = await bootExample({ example: "tooling", runtimes: [], env: {}, packs: [] });

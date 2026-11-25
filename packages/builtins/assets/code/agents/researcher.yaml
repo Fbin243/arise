@@ -1,7 +1,6 @@
 id: researcher
 name: Jima
 role: researcher
-model: anthropic/claude-haiku-5-5
 permissions:
   workspace: read
 description: Answers research questions for the planner.

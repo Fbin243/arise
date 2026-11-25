@@ -15,7 +15,7 @@ export interface InitResult {
 const SKIP: ReadonlySet<string> = new Set(["config"]);
 const FOLDERS = CONCEPTS.filter((concept) => !SKIP.has(concept));
 
-export function initConfig(engine: QuestService, dir: string): InitResult {
+export function initConfig(engine: QuestService, dir: string, model?: string): InitResult {
   assertWritable(dir);
   const created: string[] = [];
   mkdirSync(dir, { recursive: true });
@@ -27,7 +27,7 @@ export function initConfig(engine: QuestService, dir: string): InitResult {
   }
   const config = join(dir, "config.yaml");
   if (!existsSync(config)) {
-    writeFileSync(config, `${schemaModeline("config")}\n${stringify({ configVersion: 1 })}`);
+    writeFileSync(config, `${schemaModeline("config")}\n${stringify({ configVersion: 1, ...(model === undefined ? {} : { model }) })}`);
     created.push(config);
   }
   const schemaDir = join(dir, "schemas");

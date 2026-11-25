@@ -7,7 +7,7 @@ export const CONFIG_VERSION = 1;
 export const AgentOverrideSchema = z.strictObject({
   name: z.string().optional(),
   role: z.string().optional(),
-  model: z.string().optional(),
+  model: z.string().min(1).optional(),
   description: z.string().optional(),
   permissions: z.strictObject({ workspace: z.enum(WORKSPACE_ACCESS) }).optional(),
   system: z.string().optional(),
@@ -72,11 +72,12 @@ export const ConfigSchema = z.strictObject({
     .optional()
     .default(CONFIG_VERSION),
   guardrails: z.array(z.string()).default([]),
+  model: z.string().min(1).optional(),
   pipeline: z.string().optional(),
   routes: RoutesSchema.default([]),
   agents: z.record(z.string(), AgentOverrideSchema).default({}),
   workspace: z.strictObject({ base: z.string().default("main"), keep: z.boolean().default(false) }).prefault({}),
-  summarizer: z.strictObject({ model: z.string().default("anthropic/claude-haiku-5-5") }).prefault({}),
+  summarizer: z.strictObject({ model: z.string().min(1).optional() }).prefault({}),
   limits: LimitsSchema.prefault({}),
   recovery: RecoverySchema.prefault({}),
   notify: z.strictObject({ locale: z.string().default("en") }).prefault({}),

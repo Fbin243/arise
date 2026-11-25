@@ -31,6 +31,8 @@ test("config validate and init call the daemon with the given path", async () =>
   expect(seen[0]).toEqual({ path: "p.yaml", repo: "r", scope: "project" });
   await runInit(client, { path: "/tmp/x" });
   expect(seen[1]).toEqual({ path: "/tmp/x" });
+  await runInit(client, { scope: "user", model: "test/chosen" });
+  expect(seen[2]).toEqual({ scope: "user", model: "test/chosen" });
   const ok = {
     validateConfig: async () => ({ ok: true, files: 2, problems: [] }),
     initConfig: async () => ({ dir: "/d", created: [], schemas: 1 }),

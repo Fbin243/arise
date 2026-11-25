@@ -24,17 +24,17 @@ export function agentOf(agents: Registry<Agent>, ref: string): Agent | undefined
 
 export function agentInfo(agents: Registry<Agent>, ref: string): AgentInfo | undefined {
   const agent = agentOf(agents, ref);
-  if (agent === undefined) return undefined;
+  if (agent === undefined || agent.model === undefined) return undefined;
   return { id: agent.id, ...(agent.name === undefined ? {} : { name: agent.name }), model: agent.model, permissions: agent.permissions };
 }
 
-export function applyAgentOverrides(agents: Registry<Agent>, overrides: Record<string, AgentOverride>): Registry<Agent> {
-  const out: Registry<Agent> = new Map([...agents].map(([k, v]) => [k, { ...v, value: { ...v.value } }]));
+export function applyAgentOverrides(agents: Registry<Agent>, overrides: Record<string, AgentOverride>, model?: string): Registry<Agent> {
+  const out: Registry<Agent> = new Map([...agents].map(([k, v]) => [k, { ...v, value: { ...v.value, model: v.value.model ?? model } }]));
   const aliases = aliasMap(agents);
   for (const [key, over] of Object.entries(overrides)) {
     const id = aliases.get(key) ?? key;
     const prev = out.get(id);
-    const merged = AgentSchema.safeParse({ ...(prev?.value ?? {}), ...over, id });
+    const merged = AgentSchema.safeParse({ model, ...(prev?.value ?? {}), ...over, id });
     if (!merged.success) continue;
     const value: Agent = { ...merged.data, id };
     out.set(id, { id, source: "project", path: prev?.path ?? "config.yaml", enabled: value.enabled, value });

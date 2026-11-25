@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type Rig, type SampleRemote, E2E_TIMEOUT_MS, PACKS_ROOT, bootExample, installPack, packSource } from "./examples-support.js";
 import { hashTree } from "../packages/server/src/packs/tree.js";
 
-const NAMES = ["support-triage", "data-report", "research"] as const;
+const NAMES = ["support-triage", "data-report", "research", "general"] as const;
 const rigs: Rig[] = [];
 afterEach(() => {
   for (const rig of rigs.splice(0)) rig.close();
@@ -32,10 +32,15 @@ describe("the sample packs on a fresh machine", () => {
       const lock = readFileSync(join(a.home, "packs.lock"), "utf8");
       expect(lock).toBe(readFileSync(join(b.home, "packs.lock"), "utf8"));
       const parsed = JSON.parse(lock) as { packs: Record<string, { version: string; hash: string; commit: string; source: string }> };
-      expect(Object.keys(parsed.packs)).toEqual(["arise-examples/data-report", "arise-examples/research", "arise-examples/support-triage"]);
+      expect(Object.keys(parsed.packs)).toEqual([
+        "arise-examples/data-report",
+        "arise-examples/general",
+        "arise-examples/research",
+        "arise-examples/support-triage",
+      ]);
       for (const name of NAMES) {
         const entry = parsed.packs[`arise-examples/${name}`];
-        expect(entry?.version).toBe("1.0.1");
+        expect(entry?.version).toBe("1.0.2");
         expect(entry?.source).toBe(packSource(name));
         expect(entry?.commit).toMatch(/^[0-9a-f]{40}$/);
         expect(entry?.hash).toBe(hashTree(join(PACKS_ROOT, name)));
@@ -43,6 +48,7 @@ describe("the sample packs on a fresh machine", () => {
       const registries = a.engine.config.base.pipeline.registries;
       expect([...registries.pipelines.keys()].filter((id) => id.startsWith("arise-examples/")).sort()).toEqual([
         "arise-examples/data-report:sales-report",
+        "arise-examples/general:general",
         "arise-examples/research:research",
         "arise-examples/research:research-topic",
         "arise-examples/research:synthesis",
@@ -64,7 +70,7 @@ describe("the sample packs on a fresh machine", () => {
           }
         ).results;
       expect((await verify()).every((r) => r.ok)).toBe(true);
-      const dir = join(rig.home, "packs", "arise-examples", "data-report", "1.0.1");
+      const dir = join(rig.home, "packs", "arise-examples", "data-report", "1.0.2");
       const file = join(dir, "scripts", "email-send.py");
       chmodSync(file, 0o644);
       writeFileSync(file, "print('tampered')\n");

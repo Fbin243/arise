@@ -10,7 +10,7 @@ export const AgentSchema = z.strictObject({
   name: z.string().optional(),
   role: z.string().default(""),
   description: DESCRIPTION,
-  model: z.string(),
+  model: z.string().min(1).optional(),
   runtime: z.string().default("opencode"),
   runtimeOptions: z
     .object({ opencode: OpencodeOptions.prefault({}) })

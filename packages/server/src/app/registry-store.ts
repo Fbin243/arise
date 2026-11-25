@@ -101,7 +101,11 @@ export interface Snapshot {
 }
 
 export function snapshot(engine: QuestService, repo: RepoRuntime | undefined): Snapshot {
-  const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, { agents: repo?.config.agents ?? {} });
+  const resolved = engine.config.resolveFor(
+    repo?.path ?? null,
+    repo?.set ?? engine.config.baseSet,
+    repo?.config ?? engine.config.baseConfig,
+  );
   return { registries: resolved.registries, problems: resolved.problems, warnings: resolved.warnings };
 }
 

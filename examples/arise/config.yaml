@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../schemas/config.schema.json
 configVersion: 1
-pipeline: intake
+pipeline: router
 agents:
   planner:
     model: anthropic/claude-opus-5-5

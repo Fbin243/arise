@@ -100,7 +100,7 @@ export class ConfigRuntime {
   resolveFor(
     projectDir: string | null,
     set: ModuleSet,
-    config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes">>,
+    config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes" | "model">>,
     extraLayers: Layer[] = [],
   ): Resolved {
     const resolved = resolveRegistries({
@@ -111,6 +111,7 @@ export class ConfigRuntime {
       moduleStates: new Map(set.list.map((entry) => [entry.dir, { enabled: entry.status === "active", problems: entry.problems }])),
       set,
       agentOverrides: config.agents,
+      model: config.model,
       apiVersion: API_VERSION,
       extraLayers,
     });
