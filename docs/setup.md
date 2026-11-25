@@ -19,6 +19,7 @@ arise dashboard
 arise repo add /path/to/project
 arise init
 arise config validate
+arise route test "add a health endpoint"
 arise quest "add a health endpoint" --repo /path/to/project
 arise status
 arise show <id>

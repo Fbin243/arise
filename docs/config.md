@@ -68,7 +68,7 @@ Every request that enters the daemon, whether from the CLI, MCP, the dashboard, 
 ```yaml
 routes:
   - id: teams-support
-    match: { source: "webhook:teams", body.channelId: "19:abc" }
+    match: { source: "webhook:teams", labels.teamsChannel: "19:abc" }
     pipeline: ticket-triage
     with: { priority: high }
   - id: by-script
@@ -81,13 +81,19 @@ routes:
 
 An entry has either `match` (equality on request fields, dotted paths) or `if` (a CEL expression over `event`, `eventName`, `eventSource`, `eventKey`), at most one of them; an entry with neither matches every request. `pipeline` entries may carry `with`, templated against the event and stored as the quest's `route.with` fact. `route:` runs a script of kind `route` (10 s timeout) that prints `{pipeline, with?, facts?, prompt?}` or nothing for no match; a failing script counts as no match. An optional `filter:` script narrows an entry first. `else: reject` or `else: reply` (with `deliver:` targets, for example `[local]`) may only be last. Without an `else`, or without any routes, an unmatched request is rejected with the list of available pipelines; nothing runs silently.
 
-Request fields visible to `match` and `if`: `source` (`cli`, `mcp`, `http`, `telegram`, `module`, `webhook:<id>`, `cron:<id>`, `watch:<id>`), `text`, `channel`, `repo`, `labels`, `actor`, `pipeline`, `mode` (`interactive` for people, `autonomous` for webhook, cron and watcher starts), `facts`, and for webhook sources `body`, `headers` and `query`.
+Request fields visible to `match` and `if`: `source` (`cli`, `mcp`, `http`, `telegram`, `module`, `webhook:<id>`, `cron:<id>`, `watch:<id>`), `text`, `channel`, `repo`, `labels`, `actor`, `pipeline`, `mode` (`interactive` for people, `autonomous` for webhook, cron and watcher starts), `facts`, and `body`, `headers` and `query` when the request was posted to `POST /api/requests` with them. A webhook `then: pipeline.start` does not forward the delivery body: it sends `source: webhook:<id>`, the rendered `prompt` as `text`, and the `facts` and `labels` you set in its `with`, so copy the fields you want to route on into `labels` (see [Microsoft Teams](recipes/teams.md)).
 
 When a project has its own `.arise/config.yaml`, its routes are evaluated before the user's routes; a project `else` replaces the user's. A quest created with a repository uses that repository's merged config, otherwise the user config.
 
 A route that names the `router` pipeline is the LLM tier: the request becomes a normal quest that spawns the chosen pipeline as a child. Each decision is saved on the quest as the fact `route` (`by`: `explicit`, `channel`, `static`, `script` or `llm`; `rule`; `request`) and recorded as a `quest.routed` event; a rejection is recorded as `request.rejected`. Only the daemon's own ingress may emit `request.*` and `quest.routed`.
 
 `pipeline.start` in a `then` or a script `start` entry may omit `pipeline`; it then goes through the routes with the entry's `prompt` as the request text.
+
+#### Testing and observing routes
+
+`arise route test "<text>" [--source cli] [--channel x] [--repo r] [--label k=v] [--pipeline p] [--json]` runs the same resolution as a real request and prints the pipeline, the tier (`by`), the matching route id or rule, the `with` values and a one-line reason, or the rejection with the available pipelines. It exits `1` on a rejection. The dashboard Routes page lists the effective routes and has a Test route form, and `POST /api/routes/test` is the underlying endpoint (see [HTTP API](api.md)). A test creates no quest, emits no event and never calls the LLM router: a route that names the `router` pipeline reports the allowlist it would offer. Route and `filter` scripts do run, so keep them free of side effects, and `route test` shows their failures under `problem`.
+
+Every real resolution increments the metric `arise_routes_total{route,tier,outcome}` (`outcome` is `routed` or `rejected`; a rejection uses `route="none"` and `tier="none"`). A quest's detail shows the decision as `route`, and the dashboard prints it as "Routed by …".
 
 ### Builtin router
 
@@ -196,7 +202,7 @@ Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempt
 
 ## Automation
 
-Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template. Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`.
+Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template. Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests that arrive with that `channel` go to the named pipeline before `routes:` is consulted (an enabled pipeline is required; a missing one is a validation problem).
 
 Triggers require `when` (event name or list) and `then`. Optional fields: `match` or `if` (mutually exclusive), `filter` (script), `dedupeKey`, `debounce`, `rateLimit`, `concurrency`, `description`, `enabled`.
 

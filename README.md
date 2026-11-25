@@ -25,7 +25,7 @@ arise quest "add a health endpoint" --repo /path/to/project
 arise status
 ```
 
-`arise quest` sends a request that `routes:` in `config.yaml` resolves to a pipeline (`arise init` writes a starter; `--pipeline` skips routing); see [Routes](docs/config.md#routes).
+`arise quest` needs a route: it sends a request that `routes:` in `config.yaml` resolves to a pipeline, and without a matching route the request is rejected with the list of available pipelines. `arise init` writes a starter, `arise quest --pipeline <id>` skips routing, and `arise route test "<text>"` shows where a request would go without starting anything; see [Routes](docs/config.md#routes).
 
 `arise dashboard` prints a single-use login link valid for two minutes. The API and dashboard bind to loopback port `7777`; the separate webhook listener defaults to `7778`. API clients authenticate with a bearer token; browser sessions use an HttpOnly cookie. A quick tunnel exposes only webhook ingress.
 
@@ -51,5 +51,6 @@ arise doctor
 - [Recovery](docs/recovery.md)
 - [Architecture](docs/architecture.md)
 - [Packs](docs/packs.md)
+- [Recipe: Microsoft Teams](docs/recipes/teams.md)
 
 Examples live in `examples/arise/` and `examples/packs/`. Run `bun run check` and `bun run denylist` before contributing.

@@ -1,6 +1,18 @@
 import { type QuestRow, type Store, type StepFacts, displayOf, parsePause } from "@arise/core";
+import { z } from "zod";
 import { planView } from "./plan-view.js";
 import type { questSteps } from "./quest-steps.js";
+
+const RouteFactSchema = z.object({
+  by: z.enum(["explicit", "channel", "static", "script", "llm"]),
+  rule: z.string().optional(),
+  confidence: z.number().optional(),
+});
+
+export function routeOf(facts: Record<string, unknown>) {
+  const parsed = RouteFactSchema.safeParse(facts["route"]);
+  return parsed.success ? parsed.data : null;
+}
 
 type StepList = (questId: string) => ReturnType<typeof questSteps>;
 type FactsOf = (q: QuestRow) => StepFacts;
@@ -53,6 +65,7 @@ export function questDetail(store: Store, viewOf: ViewOf, steps: StepList, quest
     prompt: q.prompt,
     sessionId: q.session_id,
     pipeline: q.pipeline,
+    route: routeOf(store.facts.all(questId)),
     events: store.questEvents.list(questId),
     costs,
     steps: steps(questId),

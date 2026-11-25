@@ -4,7 +4,7 @@ Extend arise with executable files and YAML, not dynamically loaded application 
 
 ## Shared protocol
 
-Arise sends one JSON object on stdin containing `protocol: 1`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`.
+Arise sends one JSON object on stdin containing `protocol: 1`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`.
 
 The runner sets `ARISE_PROTOCOL=1`, `ARISE_KIND`, `ARISE_HOME`, `ARISE_FEATURES=retry`. The adapter supplies the daemon's inherited environment; configured `env` entries additionally resolve secret references. Script/channel environment configuration accepts a list of names or a map of names to `${SECRET_NAME}` references, never literal secret values.
 
@@ -215,6 +215,31 @@ enabled: true
 An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `receive`, `args`, `defaults`, `description`.
 
 Input is `{ protocol: 1, kind: "notify", event: { kind, text, title, actions, questId, quest } }`. `quest` is null when absent; otherwise it includes `title`, `ref`, `repo`. Exit zero means delivered; nonzero exit is recorded as failure. Latest results are in `GET /api/channel-results`.
+
+## Route scripts
+
+A `routes:` entry with `route: <script>` lets a script choose the pipeline for a request (see [Routes](config.md#routes)). Use it when a `match` or `if` is not enough; keep long `if` expressions out of YAML.
+
+```yaml
+routes:
+  - id: ticket
+    match: { source: "webhook:teams" }
+    route: route-ticket.py
+  - else: reject
+```
+
+Input is `{ protocol: 1, kind: "route", event, eventName, eventSource, eventKey, trigger }`. `event` is the request (`source`, `text`, `channel`, `repo`, `labels`, `actor`, `mode`, `facts` and so on), `eventName` is `request.received`, `eventSource` is `ingress:<source>` and `trigger` is the route id or index. Output is one JSON object:
+
+```json
+{ "pipeline": "ticket-triage", "with": { "priority": "high" }, "facts": { "ticket.kind": "bug" }, "prompt": "Triage: printer is down" }
+```
+
+`pipeline` is required and must name an enabled pipeline; `with` and `facts` are stored on the quest (`route.with` and facts), and `prompt` replaces the request text. Silent output or `{ "ignore": true }` means no match, and evaluation continues with the next route. A nonzero exit, a timeout (10 seconds), text output, or JSON that does not fit is a failure: it counts as no match, is logged as `route script failed`, and is listed under `problems` by `arise route test`. If no later route matches, the request is rejected rather than falling through silently. An optional `filter:` script on any entry runs first with the same input and the trigger filter conventions (silent or `{ ignore: true }` drops the entry, `{ payload }` replaces the request).
+
+```bash
+arise script test route-ticket.py --kind route --input request.json
+arise route test "printer is down" --source webhook:teams
+```
 
 ## Guardrails
 

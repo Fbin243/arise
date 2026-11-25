@@ -48,6 +48,11 @@ export const METRICS = {
     name: "arise_trigger_suppressed_total",
     help: "Trigger firings dropped, by trigger and reason (dedupe, rate_limit).",
   },
+  routes: {
+    kind: "counter",
+    name: "arise_routes_total",
+    help: "Request resolutions, by route, tier (explicit, channel, static, script, llm) and outcome (routed, rejected).",
+  },
   guardrailBlocks: {
     kind: "counter",
     name: "arise_guardrail_blocks_total",

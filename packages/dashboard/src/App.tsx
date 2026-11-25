@@ -19,6 +19,7 @@ import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./use-route";
 import { WebhooksPage } from "./pages/WebhooksPage";
+import { RoutesPage } from "./pages/RoutesPage";
 import { PacksPage } from "./pages/PacksPage";
 
 function Page({ route }: { route: Route }) {
@@ -39,6 +40,8 @@ function Page({ route }: { route: Route }) {
       return <CronPage route={route} />;
     case "webhooks":
       return <WebhooksPage route={route} />;
+    case "routes":
+      return <RoutesPage />;
     case "channels":
       return <ChannelsPage route={route} />;
     case "integrations":

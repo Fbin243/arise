@@ -2,6 +2,7 @@
 import { defineCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { routeCommand } from "./route-command.js";
 import { scriptCommand } from "./script-command.js";
 import { AriseApi } from "./api.js";
 import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuestLine, formatStep, formatWorktree } from "./format.js";
@@ -324,6 +325,7 @@ const main = defineCommand({
     worktree,
     integration,
     script: scriptCommand(client),
+    route: routeCommand(client, currentRepo),
     cron,
     watch: watchCommand(client),
     pack: packCommand(client),

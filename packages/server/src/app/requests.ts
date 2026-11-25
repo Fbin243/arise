@@ -6,8 +6,10 @@ import {
   type RouteDecision,
   type RouteResult,
   RoutedSchema,
+  METRICS,
   type RouteScripts,
   resolveRoute,
+  type RouteTable,
   routeTable,
   runScript,
 } from "@arise/core";
@@ -38,6 +40,24 @@ export type RequestOutcome =
   | { ok: true; id: string; pipeline: string; route: Pick<RouteDecision, "by" | "rule">; duplicate: boolean }
   | { ok: false; error: string; suggestions: string[]; problems: string[] };
 
+export type RoutePreview =
+  | {
+      ok: true;
+      pipeline: string;
+      route: Pick<RouteDecision, "by" | "rule">;
+      with: Record<string, unknown>;
+      reason: string;
+      router: { pipelines: string[] } | null;
+      problems: string[];
+    }
+  | { ok: false; rejected: string; suggestions: string[]; problems: string[]; action: "reject" | "reply"; deliver: string[] };
+
+export interface RoutesView {
+  routes: RouteTable["routes"];
+  channels: { id: string; pipeline: string }[];
+  pipelines: string[];
+}
+
 export type RequestReply = (targets: string[], text: string) => Promise<string[]>;
 
 function payloadOf(input: RequestInput): unknown {
@@ -49,6 +69,21 @@ interface Received {
   event: BusEvent;
   payload: RequestPayload;
   input: RequestInput;
+}
+
+function reasonOf(route: Pick<RouteDecision, "by" | "rule">): string {
+  switch (route.by) {
+    case "explicit":
+      return `request named pipeline "${route.rule}"`;
+    case "channel":
+      return `channel "${route.rule}" routes to a fixed pipeline`;
+    case "static":
+      return `route ${route.rule} matched`;
+    case "script":
+      return `route script ${route.rule} selected the pipeline`;
+    case "llm":
+      return "the router chose the pipeline";
+  }
 }
 
 function emitOptions(received: Received, withId = true): { id?: string; key?: string; source: string } {
@@ -70,6 +105,41 @@ export class RequestService {
   async submit(input: RequestInput): Promise<RequestOutcome> {
     const known = input.key === undefined ? undefined : this.known(input.key);
     if (known !== undefined) return known;
+    const { received, repo, result } = await this.resolve(input);
+    return result.ok ? await this.accept(received, result, repo) : await this.reject(received, result);
+  }
+
+  async preview(input: RequestInput): Promise<RoutePreview> {
+    const { runtime, result } = await this.resolve(input);
+    if (!result.ok) {
+      const { error, suggestions, errors, action, deliver } = result;
+      return { ok: false, rejected: described(error, suggestions), suggestions, problems: errors, action, deliver };
+    }
+    const steps = runtime.pipeline.registries.pipelines.get(result.pipeline)?.value.steps ?? [];
+    const allowed = result.with["pipelines"];
+    const viaRouter = steps.some((step) => step.uses === "router.route") && Array.isArray(allowed);
+    return {
+      ok: true,
+      pipeline: result.pipeline,
+      route: { by: result.route.by, rule: result.route.rule },
+      with: result.with,
+      reason: reasonOf(result.route),
+      router: viaRouter ? { pipelines: allowed.filter((name): name is string => typeof name === "string") } : null,
+      problems: result.errors,
+    };
+  }
+
+  routes(repoRef?: string): RoutesView {
+    const runtime = repoRef === undefined || repoRef === "" ? this.config.base : (this.config.repoByRef(repoRef) ?? this.config.base);
+    const table = routeTable(runtime.config, runtime.pipeline.registries);
+    return {
+      routes: table.routes,
+      channels: [...table.channels].map(([id, pipeline]) => ({ id, pipeline })),
+      pipelines: table.choices,
+    };
+  }
+
+  private async resolve(input: RequestInput) {
     const parsed = RequestSchema.safeParse(payloadOf(input));
     if (!parsed.success) throw new Error(`invalid request: ${parsed.error.message}`);
     const repo = input.repo === undefined || input.repo === "" ? undefined : this.config.repoByRef(input.repo);
@@ -91,7 +161,11 @@ export class RequestService {
       routeTable(runtime.config, runtime.pipeline.registries),
       this.scripts(runtime, repo?.path),
     );
-    return result.ok ? await this.accept(received, result, repo) : await this.reject(received, result);
+    return { received, repo, runtime, result };
+  }
+
+  private count(route: string, tier: string, outcome: "routed" | "rejected"): void {
+    this.kernel.telemetry.metrics.count(METRICS.routes, { route, tier, outcome });
   }
 
   private async reject(received: Received, result: Extract<RouteResult, { ok: false }>): Promise<RequestOutcome> {
@@ -105,6 +179,7 @@ export class RequestService {
       return true;
     });
     if (!fresh) return this.known(input.key ?? "") ?? rejection;
+    this.count("none", "none", "rejected");
     if (result.action === "reply" && result.deliver.length > 0) await this.reply(result.deliver, error);
     return rejection;
   }
@@ -139,6 +214,7 @@ export class RequestService {
       if (prior === undefined) throw new Error(`request ${event.id} was recorded without a routing decision`);
       return prior;
     }
+    this.count(result.route.rule, result.route.by, "routed");
     await finishStart(this.kernel, prepared, created, result.prompt);
     return {
       ok: true,
