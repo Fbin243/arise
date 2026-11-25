@@ -10,7 +10,7 @@
     "@ai-sdk/openai": "^4.0.122",
     "@arise/core": "workspace:*",
     "@arise/sdk": "workspace:*",
-    "@opencode/client": "2.3.0",
+    "@opencode/client": "2.3.2",
     "ai": "^7.0.179",
     "execa": "^10.2.1"
   },
