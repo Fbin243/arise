@@ -33,31 +33,33 @@ async function* fromComplete(opts: LlmRuntimeOptions, req: AgentStartRequest): A
   yield { type: "text", text: await complete(req.prompt, req.model) };
 }
 
-async function* fromSdk(opts: LlmRuntimeOptions, req: AgentStartRequest): AsyncIterable<AgentEvent> {
+async function* fromSdk(opts: LlmRuntimeOptions, req: AgentStartRequest, abortSignal: AbortSignal): AsyncIterable<AgentEvent> {
   const model = modelOf(opts, req.model);
   if (req.outputSchema !== undefined) {
-    const result = await generateObject({ model, schema: jsonSchema(req.outputSchema), prompt: req.prompt });
+    const result = await generateObject({ model, schema: jsonSchema(req.outputSchema), prompt: req.prompt, abortSignal });
     yield { type: "text", text: JSON.stringify(result.object) };
     const usage = result.usage;
     yield { type: "cost", usd: 0, tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) };
     return;
   }
-  const result = streamText({ model, prompt: req.prompt });
+  const result = streamText({ model, prompt: req.prompt, abortSignal });
   for await (const delta of result.textStream) yield { type: "text", text: delta };
+  if (abortSignal.aborted) return;
   const usage = await result.usage;
   yield { type: "cost", usd: 0, tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) };
 }
 
 export function createLlmRuntime(opts: LlmRuntimeOptions = {}): AgentRuntime {
-  const runs = new Set<string>();
+  const runs = new Map<string, AbortController>();
   return {
     id: "llm",
     capabilities: LLM_RUNTIME_CAPS,
     async *start(req: AgentStartRequest): AsyncIterable<AgentEvent> {
-      runs.add(req.runId);
+      const controller = new AbortController();
+      runs.set(req.runId, controller);
       try {
         if (opts.complete !== undefined || opts.completeObject !== undefined) yield* fromComplete(opts, req);
-        else yield* fromSdk(opts, req);
+        else yield* fromSdk(opts, req, controller.signal);
         if (!runs.has(req.runId)) yield { type: "error", message: "aborted" };
         yield { type: "done", runId: req.runId };
       } catch (err) {
@@ -68,6 +70,7 @@ export function createLlmRuntime(opts: LlmRuntimeOptions = {}): AgentRuntime {
       }
     },
     abort(runId) {
+      runs.get(runId)?.abort();
       runs.delete(runId);
       return Promise.resolve();
     },
