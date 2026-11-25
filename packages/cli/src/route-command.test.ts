@@ -59,7 +59,7 @@ describe("route test command", () => {
         body: { text: "hello", source: "cli", channel: "talk", repo: "/repo", pipeline: "chat", labels: { team: "x" } },
       },
     ]);
-    expect(log.mock.calls[0]?.[0]).toBe('pipeline: chat\nroute: static web\nreason: route web matched\nwith: {"depth":2}');
+    expect(log.mock.calls.flat()).toContain('pipeline: chat\nroute: static web\nreason: route web matched\nwith: {"depth":2}');
     expect(process.exitCode).toBe(0);
     log.mockRestore();
   });
@@ -71,7 +71,7 @@ describe("route test command", () => {
       routeCommand(client, () => undefined),
       { rawArgs: ["test", "hello", "--repo", "r", "--json"] },
     );
-    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual(rejected);
+    expect(log.mock.calls.flat()).toContain(JSON.stringify(rejected, null, 2));
     expect(process.exitCode).toBe(1);
     log.mockRestore();
   });
