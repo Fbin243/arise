@@ -1,7 +1,6 @@
 id: researcher
-name: Jima
+name: researcher
 role: researcher
 permissions:
   workspace: read
 description: Answers research questions for the planner.
-aliases: [jima]

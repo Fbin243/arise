@@ -15,3 +15,12 @@
 - Git templates expose only `quest.branch`; core `quest.ref` remains available. Notifier payloads expose `ref` without a duplicate `branch`.
 - Notifier event filters match exact event names; use `quest.completed` and `quest.blocked` instead of completion/blocking aliases. `cleared` remains display vocabulary.
 - Session operations require a recorded runtime owner; pre-m22 default-runtime fallback is removed.
+- The built-in `code` agents have neutral display names (`planner`, `implementer`, `researcher`, `reviewer`, `ci-fixer`) and no `aliases`. The former names no longer resolve in config overrides, `then` actions or scripts; use the agent ids.
+
+### Added
+
+- The `quest.completed` event payload carries `pipeline` and `labels` (additive), so a trigger can `match` on them.
+
+### Fixed
+
+- The built-in `github.merge` is idempotent: re-running it for an already merged pull request succeeds without merging again.

@@ -9,15 +9,15 @@ import { AgentSchema } from "./schemas/agent.js";
 test("resolves aliases, skips disabled agents and applies overrides", () => {
   const home = tree({
     "config.yaml": "configVersion: 1\n",
-    "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
+    "agents/planner.yaml": "model: test/a\naliases: [plan-alias]\n",
     "agents/reviewer.yaml": "model: test/a\nenabled: false\n",
   });
   const agents = loadRegistries(standardLayers(home, null)).agents;
-  expect(resolveAgentId(agents, "bellion")).toBe("planner");
+  expect(resolveAgentId(agents, "plan-alias")).toBe("planner");
   expect(agentOf(agents, "planner")?.model).toBe("test/a");
   expect(agentOf(agents, "reviewer")).toBeUndefined();
   expect(agentInfo(agents, "planner")).toMatchObject({ id: "planner", permissions: { workspace: "read" } });
-  const over = applyAgentOverrides(agents, { bellion: { model: "openai/fast" } });
+  const over = applyAgentOverrides(agents, { "plan-alias": { model: "openai/fast" } });
   expect(over.get("planner")?.value.model).toBe("openai/fast");
 });
 

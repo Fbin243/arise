@@ -1,7 +1,6 @@
 id: ci-fixer
-name: Beru
+name: ci-fixer
 role: ci-fixer
 permissions:
   workspace: write
 description: Fixes failing CI on the pull request branch.
-aliases: [beru]

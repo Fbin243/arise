@@ -196,6 +196,8 @@ then:
 
 Triggers fan out: all matching triggers can execute. `if` is an expression alternative to `match`; do not supply both. Optional `filter` names a script, `dedupeKey` deduplicates, `debounce` groups events, `rateLimit` and `concurrency` bound execution.
 
+The core emits `quest.completed` with payload `{ quest, pipeline, labels }`, so a trigger can select quests with `match: { pipeline: research }` or `match: { labels.team: support }`. `quest.blocked` carries `{ quest, reason }` and `quest.restarted` carries `{ quest }`.
+
 A filter runs with `kind: webhook`, receiving `event`, `payload`, `trigger`. Silent output or `{ ignore: true }` drops the event; `{ payload: {...} }` replaces it; another object becomes the payload; text becomes `{ text }`.
 
 Declare custom event validation in `events/<id>.yaml` with `schema` (an object JSON Schema), optional `key` (a dotted payload path), `description`. File actions in `actions/<id>.yaml` require `run`, `with` and `outputs` object JSON Schemas; optional `requires`, `args`, `env`, `timeout`, `parallelSafe`, `permissions.network`. They use the step script protocol.

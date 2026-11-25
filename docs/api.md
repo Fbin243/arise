@@ -93,6 +93,12 @@ Reads may select project resolution with `repo`; writes default to user scope. P
 - `POST /api/scripts/test`: `{ run, kind, repo?, args?, env?, timeoutSec?, input? }`; returns `{ ok, result }`. Kinds: `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`.
 - `GET /api/channel-results`: in-memory latest delivery results keyed by channel id.
 
+Core events that triggers can subscribe to with `when`:
+
+- `quest.completed`: `{ quest, pipeline, labels }`; `match` can use `pipeline` or `labels.<key>`.
+- `quest.blocked`: `{ quest, reason }`.
+- `quest.restarted`: `{ quest }`.
+
 Watchers and instances:
 
 - `GET /api/watchers`: `{ items }` with available templates.

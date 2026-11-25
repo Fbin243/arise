@@ -18,9 +18,9 @@ function problemsOf(fn: () => unknown): string[] {
 
 const AGENTS = {
   "config.yaml": "configVersion: 1\n",
-  "agents/planner.yaml": "model: test/a\naliases: [bellion]\n",
-  "agents/reviewer.yaml": "model: test/a\naliases: [tusk]\n",
-  "agents/implementer.yaml": "model: test/b\naliases:\n  - igris\npermissions:\n  workspace: write\n",
+  "agents/planner.yaml": "model: test/a\naliases: [plan-alias]\n",
+  "agents/reviewer.yaml": "model: test/a\naliases: [review-alias]\n",
+  "agents/implementer.yaml": "model: test/b\naliases:\n  - impl-alias\npermissions:\n  workspace: write\n",
 };
 
 describe("step rules", () => {
@@ -78,13 +78,13 @@ describe("registries", () => {
     });
     expect(r.agents.get("planner")?.source).toBe("builtin");
     expect(r.skills.get("style")?.value).toMatchObject({ description: "house style", body: "Use tabs." });
-    expect(resolveBotId(r.agents, "igris")).toBe("implementer");
+    expect(resolveBotId(r.agents, "impl-alias")).toBe("implementer");
   });
 
   it("applies config agent overrides through aliases", () => {
     const ext = tree({ ...AGENTS });
     const r = loadRegistries(standardLayers(null, null, undefined, [{ dir: ext, source: "builtin" }]), {
-      igris: { model: "openai/fast" },
+      "impl-alias": { model: "openai/fast" },
     });
     expect(r.agents.get("implementer")?.value.model).toBe("openai/fast");
     expect(r.agents.get("implementer")?.value.permissions.workspace).toBe("write");

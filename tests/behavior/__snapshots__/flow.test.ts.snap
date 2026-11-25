@@ -89,7 +89,7 @@ exports[`behavior: step flow runs agent, shell, approval and notify through to d
     "notify info: shipped",
     "step tell success | shipped",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"flow","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
@@ -160,7 +160,7 @@ exports[`behavior: step flow loops back on fail and finishes once the check goes
     "notify info: green",
     "step tell success | green",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"loop","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
@@ -323,7 +323,7 @@ exports[`behavior: step flow waits for events, loops through the fix step on fla
     "notify info: finished",
     "step tell success | finished",
     "timeline quest.completed: quest cleared",
-    "bus quest.completed new {"quest":"<id1>"}",
+    "bus quest.completed new {"quest":"<id1>","pipeline":"waiting","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {

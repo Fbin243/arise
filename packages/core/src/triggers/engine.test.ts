@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { EventBus } from "../bus.js";
 import { JOB_TRIGGER } from "../jobs/kinds.js";
 import { JobWorker } from "../jobs/worker.js";
+import { Lifecycle } from "../lifecycle.js";
 import { Store } from "../store/index.js";
 import { triggerFromDef } from "./compile.js";
 import { TriggerEngine } from "./engine.js";
@@ -172,4 +173,29 @@ test("dedupe and rate limit suppressions are counted per trigger", () => {
     "slow:rate_limit=1",
   ]);
   expect(cap.lines.map((l) => l.message)).toEqual(["trigger suppressed", "trigger suppressed"]);
+});
+
+test("a trigger on quest.completed matches on the pipeline and labels", () => {
+  const store = new Store();
+  const worker = new JobWorker(store, {}, { now: () => 10 });
+  const engine = new TriggerEngine(store, worker);
+  store.triggers.replaceAll([
+    triggerFromDef(
+      triggerDef({
+        id: "synth",
+        when: ["quest.completed"],
+        match: { pipeline: "research", "labels.team": "support" },
+        then: { uses: "event.emit", with: { event: "custom.out" } },
+      }),
+    ),
+  ]);
+  const life = new Lifecycle(store);
+  const hit = life.createQuest(null, "a", "research", { labels: { team: "support" } });
+  const wrongPipeline = life.createQuest(null, "b", "code", { labels: { team: "support" } });
+  const wrongLabel = life.createQuest(null, "c", "research", { labels: { team: "other" } });
+  for (const id of [hit, wrongPipeline, wrongLabel]) life.complete(id);
+  const completed = store.events.recent(10).filter((e) => e.name === "quest.completed");
+  const matched = completed.filter((e) => engine.consider(e, 10).length === 1).map((e) => e.payload["quest"]);
+  expect(completed).toHaveLength(3);
+  expect(matched).toEqual([hit]);
 });

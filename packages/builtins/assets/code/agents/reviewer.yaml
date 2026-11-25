@@ -1,7 +1,6 @@
 id: reviewer
-name: Tusk
+name: reviewer
 role: reviewer
 permissions:
   workspace: read
 description: Reviews the diff and replies with a structured approval.
-aliases: [tusk]
