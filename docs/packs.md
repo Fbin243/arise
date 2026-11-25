@@ -9,13 +9,13 @@ A pack distributes configuration and scripts. It is not another extension point:
 Start the daemon, then inspect and confirm:
 
 ```sh
-arise pack add github:Fbin243/arise-packs/support-triage@v1.0.1
+arise pack add github:Fbin243/arise-packs/support-triage@v1.0.2
 arise pack add git+https://example.com/team/packs.git@v1.0.0#triage
 arise pack add ./my-pack
 arise pack add https://example.com/packs/triage.tar.gz
 ```
 
-The sample packs are published in `Fbin243/arise-packs` at tag `v1.0.1`. Local tests use temporary git remotes.
+The sample packs are published in `Fbin243/arise-packs` at tag `v1.0.2`. Local tests use temporary git remotes.
 
 Before confirmation, arise lists scripts, commands, declared permissions, environment/secret names and required binaries. Update review also shows changed manifest and script content. Inspection downloads/copies files but does not execute them. Without an interactive terminal, installation requires `--yes`; that flag explicitly approves the displayed trust request.
 
@@ -114,8 +114,8 @@ Discovery combines GitHub's `arise-pack` topic with custom JSON indexes (`--inde
     {
       "id": "arise-examples/support-triage",
       "description": "Support ticket triage",
-      "source": "github:Fbin243/arise-packs/support-triage@v1.0.1",
-      "version": "1.0.1",
+      "source": "github:Fbin243/arise-packs/support-triage@v1.0.2",
+      "version": "1.0.2",
       "tags": ["support"]
     }
   ]
