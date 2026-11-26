@@ -44,7 +44,7 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
         window::MAIN_LABEL,
         WebviewUrl::App("index.html".into()),
     )
-    .title("Arise")
+    .title(config::product_name(app.config().product_name.as_deref()))
     .initialization_script("Object.defineProperty(window, '__ARISE_DESKTOP__', { value: true });")
     .inner_size(1280.0, 800.0)
     .min_inner_size(640.0, 480.0)

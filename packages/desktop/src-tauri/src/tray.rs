@@ -59,7 +59,9 @@ pub fn install(app: &App) -> tauri::Result<()> {
         menu.append(&MenuItem::with_id(handle, id, label, true, None::<&str>)?)?;
     }
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("Arise")
+        .tooltip(crate::config::product_name(
+            app.config().product_name.as_deref(),
+        ))
         .menu(&menu)
         .on_menu_event(|app, event| {
             if let Some(action) = action_for(event.id().as_ref()) {

@@ -3,6 +3,10 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PORT: u16 = 7777;
 
+pub fn product_name(configured: Option<&str>) -> &str {
+    configured.unwrap_or("Arise")
+}
+
 const EXTRA_PATH_DIRS: [&str; 6] = [
     "/opt/homebrew/bin",
     "/usr/local/bin",
@@ -105,6 +109,13 @@ pub fn augment_path(existing: Option<&str>, user_home: Option<&Path>) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_names_distinguish_sandbox_from_operational_windows() {
+        assert_eq!(product_name(Some("Arise Sandbox")), "Arise Sandbox");
+        assert_eq!(product_name(Some("Arise")), "Arise");
+        assert_eq!(product_name(None), "Arise");
+    }
 
     #[test]
     fn home_prefers_the_environment_value() {
