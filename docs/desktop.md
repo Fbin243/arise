@@ -48,6 +48,20 @@ Requirements: macOS 13 or later, or Linux with webkit2gtk 4.1 (Ubuntu 22.04 or e
 
 On GNOME the tray icon needs the AppIndicator extension; without it the app still works but the tray menu is not shown.
 
+### Debian release-candidate upgrades
+
+Release packaging normalizes Debian control versions from `1.0.0-rc.N` to `1.0.0~rc.N`, so RCs sort before stable. The app, tags and asset filenames retain SemVer; other platforms are unchanged. Stable Debian versions are unchanged.
+
+**Private RC1 exception ([#69](https://github.com/Fbin243/arise/issues/69)):** the published RC1 `.deb` contains `1.0.0-rc.1`, which Debian sorts _after_ both normalized RC2 and `1.0.0`. Correcting later packages cannot repair that installed version. RC1's tag and assets remain unchanged.
+
+If you installed that `.deb`, quit the app and stop any separately started daemon, then back up `~/.arise` (or your `ARISE_HOME`). Once a corrected RC2 or stable package is published, download it and verify its checksum. Select that exact local file for a one-time explicit downgrade:
+
+```bash
+sudo apt-get --allow-downgrades --no-remove install ./linux-x64-Arise_1.0.0-rc.2_amd64.deb
+```
+
+Substitute the actual downloaded filename (for stable, `linux-x64-Arise_1.0.0_amd64.deb`). Review the proposed change before confirming; do not add `-y` or use this exception for unrelated packages. This reinstalls the application without deleting `~/.arise`; do not purge the package or remove your data directory. Check `dpkg-query -W -f='${Version}\n' arise` afterward: expect `1.0.0~rc.2` or `1.0.0`, while `arise version` still reports SemVer. Subsequent normalized RC-to-stable upgrades use the ordinary install command.
+
 ## What it does
 
 1. **One instance.** Launching it again only focuses the existing window.
