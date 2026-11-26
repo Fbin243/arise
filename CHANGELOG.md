@@ -4,10 +4,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.0-rc.3] - 2026-11-26
+
+Private release candidate. The default release is Mac-only: two Darwin CLI tarballs, the Apple silicon DMG and `SHA256SUMS`. GUI/clean-machine testing, real-work soak and public/security acceptance remain unverified.
+
 ### Changed
 
 - Future desktop releases omit the Intel macOS DMG to reduce hosted-runner usage. Apple silicon macOS remains enabled and Linux desktop bundles remain available by opt-in; Intel CLI archives are still cross-compiled on Apple silicon. Published assets are unchanged.
 - CI and Mac release jobs default to the private Apple silicon self-hosted runner. Linux builds and validation, including Linux x64 artifacts, are temporarily opt-in rather than removed; default releases contain both Darwin CLI archives, the Apple silicon DMG and checksums. Repository variables can restore Linux work and hosted Mac runners.
+- Local Linux Docker builds are build tooling, not application distribution. Emulated builds and checksums do not establish native Linux runtime acceptance; Intel CLI cross-compilation does not establish native Intel validation.
 
 ## [1.0.0-rc.2] - 2026-11-26
 

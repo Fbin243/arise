@@ -19,7 +19,9 @@ RC1's Debian control version `1.0.0-rc.1` sorts after stable ([#69](https://gith
 
 The normalization fix merged in PR #71 with all five final checks green, including the 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT regressions ([CI](https://github.com/Fbin243/arise/actions/runs/45751366423)). This is not a clean-machine installation test.
 
-RC2 (`1.0.0-rc.2`) is prepared but unpublished; corrected full bundles must still pass the release gates before publication.
+RC2 (`v1.0.0-rc.2`) remains an immutable, unpublished tag: Intel desktop sidecar startup exceeded the unchanged 2000 ms gate on both attempts. RC3 (`1.0.0-rc.3`) is prepared but has no tag or published assets yet; its enabled bundles must pass the release gates before publication.
+
+PR #76 merged the private self-hosted Mac runner configuration. Its [post-merge run](https://github.com/Fbin243/arise/actions/runs/45768810055) exposed the cache action removing the shared Rustup manager. PR #77 restricts that action to GitHub-hosted runners and merged after all enabled CI checks passed; the restored toolchain remained functional after cleanup. Local desktop checks passed, including all 40 Rust tests. Local emulated Linux Docker builds and all four artifact checksums passed, but establish no native Linux runtime/performance acceptance. Docker is build tooling, not application distribution. Linux release work remains deferred behind opt-ins; the default RC3 inventory is exactly two Darwin CLI tarballs, the Apple silicon DMG and `SHA256SUMS`.
 
 RC1's [release workflow](https://github.com/Fbin243/arise/actions/runs/45744418456) passed on attempt 2 after Intel/Linux startup-budget failures; no code or thresholds changed, and the cause remains unproven. All eight published archive checksums passed subsequent verification. GUI/tray checks, old-database migration, live-agent recovery and 3–7-day real-work soak remain unverified.
 
@@ -117,9 +119,9 @@ Refs under `refs/pull/*` are scanned only if present locally. Review findings be
 
 ## Remaining validation
 
-RC1 publication, its nine-asset inventory and eight artifact checksums are confirmed. RC2 preparation and the Debian regressions do not verify corrected release bundles, GUI behavior or public stable-release readiness.
+RC1 publication, its nine-asset inventory and eight artifact checksums are confirmed. RC3 preparation, prior green Mac CI and the Debian regressions do not verify RC3 release assets, GUI behavior or public stable-release readiness.
 
-- [ ] Build and validate corrected RC2 bundles through the release workflow before publication; inspect all enabled assets and checksums. Linux x64 and arm64 validation remains deferred while Linux opt-ins are disabled; inspect Debian control versions when Linux bundles are enabled.
+- [ ] Build and validate RC3 bundles through the release workflow before publication; inspect all four default assets and checksums. Linux x64 and arm64 validation remains deferred while Linux opt-ins are disabled; inspect Debian control versions when Linux bundles are enabled.
 - [ ] Validate old-database migration, live-agent recovery and 3–7-day real-work soak; these remain unverified.
 - [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
 - [ ] Subsequently test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Native Intel CLI testing remains unverified; an Intel DMG is not part of the future release matrix.
