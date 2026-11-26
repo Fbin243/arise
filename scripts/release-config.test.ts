@@ -4,6 +4,64 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ciConfig, denylistPolicy, expectedAssets, macRunner, releaseConfig, validateAssets } from "./release-config.ts";
 
+interface WorkflowStep {
+  name?: string;
+  uses?: string;
+  if?: string;
+  run?: string;
+}
+interface WorkflowJob {
+  if?: string;
+  needs?: string | string[];
+  steps: WorkflowStep[];
+  strategy?: { matrix: string };
+}
+interface Workflow {
+  jobs: Record<string, WorkflowJob>;
+}
+
+for (const [file, jobName, commands] of [
+  ["ci.yml", "desktop-check", ["cargo --version", "cargo clippy --version", "cargo fmt --version"]],
+  ["release.yml", "desktop", ["cargo --version", 'rustup target list --installed | grep -qx "$TRIPLE"']],
+] as const) {
+  test(`${file} confines every Rust cache action to hosted runners and retains self-hosted validation`, async () => {
+    const text = await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text();
+    const workflow = Bun.YAML.parse(text) as Workflow;
+    const caches = Object.values(workflow.jobs).flatMap((job) => job.steps.filter((step) => step.uses?.startsWith("Swatinem/rust-cache@")));
+    expect(caches.length).toBeGreaterThan(0);
+    for (const cache of caches) {
+      expect(cache.if).toBe("runner.environment == 'github-hosted'");
+    }
+    const steps = workflow.jobs[jobName]?.steps ?? [];
+    expect(steps.find((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"))?.if).toBe("runner.environment == 'github-hosted'");
+    const existing = steps.find((step) => step.name === "existing rust toolchain");
+    expect(existing?.if).toBe("runner.environment != 'github-hosted'");
+    expect(existing?.run?.trim().split("\n")).toEqual([...commands]);
+  });
+}
+
+test("Rust cache safety retains required desktop jobs and enabled-platform gates", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  expect(ci.jobs["check"]?.if).toBe(
+    `(github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)`,
+  );
+  expect(ci.jobs["linux-check"]?.if).toBe("vars.ARISE_LINUX_CI == 'true'");
+  expect(ci.jobs["desktop-check"]?.if).toBeUndefined();
+  expect(ci.jobs["desktop-check"]?.needs).toBe("check");
+  expect(ci.jobs["desktop-check"]?.strategy?.matrix).toMatch(/^\$\{\{ fromJSON\(needs\.check\.outputs\.ci_matrix\) \}\}$/);
+  expect(ci.jobs["desktop-check"]?.steps.find((step) => step.run === "bun run desktop:check")?.if).toBeUndefined();
+  expect(ci.jobs["desktop-check"]?.steps.some((step) => step.run === "bun run desktop:check")).toBe(true);
+  const release = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  expect(release.jobs["verify"]?.if).toBe(`github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]'`);
+  expect(release.jobs["desktop"]?.if).toBeUndefined();
+  expect(release.jobs["desktop"]?.needs).toBe("verify");
+  expect(release.jobs["desktop"]?.strategy?.matrix).toMatch(/^\$\{\{ fromJSON\(needs\.verify\.outputs\.desktop_matrix\) \}\}$/);
+  const bundle = release.jobs["desktop"]?.steps.find((step) => step.name === "bundle");
+  expect(bundle?.if).toBeUndefined();
+  expect(bundle?.run).toBe('bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" -- --locked');
+  expect(release.jobs["checksums"]?.needs).toEqual(["verify", "cli", "desktop"]);
+});
+
 test("dry runs default to self-hosted Apple silicon with both Darwin CLI archives", () => {
   const config = releaseConfig({}, "0.0.0");
   expect(config["tag"]).toBe("v0.0.0");
