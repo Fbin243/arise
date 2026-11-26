@@ -8,4 +8,8 @@ The user approved omitting Intel desktop builds to conserve hosted-runner quota.
 
 Local Linux build tooling now rejects remote Docker endpoints and caps combined subprocess logs at 32 MiB. The integrated focused suite passed 31 tests. Final full checks and independent re-review are pending; actual container execution is blocked while OrbStack is stopped. On this Mac arm64 host, Linux x64 requires explicit emulated-build-only mode and cannot establish native runtime/performance acceptance. No images, hosted jobs or services have been started.
 
+Mac CI/release jobs now default to the private self-hosted runner; Linux rows remain opt-in and required when enabled. Focused tests passed (60 passed, 11 Linux-only skips); full `bun run check` passed (2182 passed, 11 skips), as did actionlint, documentation static checks and forbidden-path denylist checks (content patterns unavailable). Next: parent review, then an authorized workflow run; neither hosted nor self-hosted execution has been verified.
+
+A repeated full check hit an unchanged OpenCode crash-recovery test failure (restarted server exited with SIGKILL). Its focused suite passed all 13 tests and the subsequent full check passed without code or assertion changes.
+
 Corrected RC2 bundles still require release-workflow validation. GUI/clean-machine interaction, old-database migration, live-agent recovery, 3–7-day real-work soak, cosign/SBOM, dashboard-size budget and public/security gates remain unverified. See [release validation and policy](../release-checklist.md) for the authoritative status, requirements and remaining checks. No public/stable acceptance is implied.

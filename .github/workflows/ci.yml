@@ -10,16 +10,27 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-latest
+    if: >-
+      (github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
     timeout-minutes: 30
+    outputs:
+      ci_matrix: ${{ steps.config.outputs.ci_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - id: config
+        env:
+          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
+          LINUX_CI: ${{ vars.ARISE_LINUX_CI }}
+        run: bun scripts/release-config.ts ci
       - run: bun run lint
       - name: denylist
         run: bun run denylist
@@ -39,45 +50,74 @@ jobs:
       - name: audit
         run: bun run audit
   binary:
-    runs-on: ubuntu-latest
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.ci_matrix) }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run build:binary --target=linux-x64
+      - run: bun run build:binary --host
         timeout-minutes: 10
-      - run: bun run binary:smoke --no-build --idle=10 --startup-ms=5000
+      - run: bun run binary:smoke --no-build --idle=10
+        if: runner.os == 'macOS'
         timeout-minutes: 5
-  macos-test:
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun test --ci
-        timeout-minutes: 15
-  desktop-check:
-    runs-on: ubuntu-22.04
+      - run: bun run binary:smoke --no-build --idle=10 --startup-ms=5000
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+  linux-check:
+    needs: check
+    if: vars.ARISE_LINUX_CI == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+        timeout-minutes: 25
+  desktop-check:
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.ci_matrix) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - name: system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        if: runner.environment == 'github-hosted'
         with:
           components: clippy, rustfmt
+      - name: existing rust toolchain
+        if: runner.environment != 'github-hosted'
+        run: |
+          cargo --version
+          cargo clippy --version
+          cargo fmt --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: packages/desktop/src-tauri

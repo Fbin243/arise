@@ -19,17 +19,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    if: github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]'
+    runs-on: ${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
     timeout-minutes: 45
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
       desktop_matrix: ${{ steps.meta.outputs.desktop_matrix }}
+      cli_matrix: ${{ steps.meta.outputs.cli_matrix }}
+      mac_runner: ${{ steps.meta.outputs.mac_runner }}
+      expected_assets: ${{ steps.meta.outputs.expected_assets }}
       content_scan: ${{ steps.denylist.outputs.content_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -39,18 +44,21 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
           ARM_RUNNERS: ${{ vars.ARISE_DESKTOP_ARM64 }}
+          LINUX_RELEASE: ${{ vars.ARISE_LINUX_RELEASE }}
+          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
         run: bun scripts/release-config.ts
       - name: verify tag and publication ancestry
-        env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
         run: |
           bun scripts/release.ts verify-tag "$TAG"
           if [ "$PUBLISH" = "true" ]; then
             [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" = "$TAG" ] || { echo "publishing requires running on the tag"; exit 1; }
-            git fetch origin main
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" git fetch origin main
             git merge-base --is-ancestor HEAD origin/main || { echo "tag is not on main"; exit 1; }
           fi
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
+          GH_TOKEN: ${{ github.token }}
       - name: denylist
         id: denylist
         run: |
@@ -68,22 +76,15 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            name: macos
-            targets: darwin-arm64 darwin-x64
-            native: darwin-arm64
-          - os: ubuntu-latest
-            name: linux
-            targets: linux-x64 linux-arm64
-            native: linux-x64
+      matrix: ${{ fromJSON(needs.verify.outputs.cli_matrix) }}
     env:
       VERSION: ${{ needs.verify.outputs.version }}
       TARGETS: ${{ matrix.targets }}
       NATIVE: ${{ matrix.native }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -116,8 +117,10 @@ jobs:
           mkdir -p "stage/v$VERSION"
           cp "release/arise-$VERSION-$NATIVE.tar.gz" "stage/v$VERSION/"
           (cd "stage/v$VERSION" && shasum -a 256 -- * > SHA256SUMS)
-          ARISE_RELEASE_BASE="file://$PWD/stage" ARISE_VERSION="$VERSION" ARISE_INSTALL_DIR="$RUNNER_TEMP/bin" sh scripts/install.sh
-          "$RUNNER_TEMP/bin/arise" version
+          install_dir=$(mktemp -d "$RUNNER_TEMP/arise-install.XXXXXX")
+          trap 'rm -rf "$install_dir"' EXIT
+          ARISE_RELEASE_BASE="file://$PWD/stage" ARISE_VERSION="$VERSION" ARISE_INSTALL_DIR="$install_dir" sh scripts/install.sh
+          "$install_dir/arise" version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cli-${{ matrix.name }}
@@ -140,6 +143,8 @@ jobs:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -150,8 +155,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential file libxdo-dev libssl-dev python3
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        if: runner.environment == 'github-hosted'
         with:
           targets: ${{ matrix.triple }}
+      - name: existing rust toolchain
+        if: runner.environment != 'github-hosted'
+        env:
+          TRIPLE: ${{ matrix.triple }}
+        run: |
+          cargo --version
+          rustup target list --installed | grep -qx "$TRIPLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: packages/desktop/src-tauri
@@ -182,9 +195,10 @@ jobs:
       - name: smoke the macOS bundle
         if: runner.os == 'macOS'
         run: |
-          mount="$RUNNER_TEMP/dmg"
+          mount=$(mktemp -d "$RUNNER_TEMP/arise-dmg.XXXXXX")
+          trap 'rmdir "$mount"' EXIT
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
-          trap 'hdiutil detach "$mount" -force' EXIT
+          trap 'hdiutil detach "$mount" -force; rmdir "$mount"' EXIT
           sidecar="$mount/Arise.app/Contents/MacOS/arise"
           "$sidecar" version
           bun run binary:smoke --no-build --binary="$sidecar" --idle=5
@@ -193,10 +207,12 @@ jobs:
         run: |
           appimage=$(ls release/*.AppImage)
           chmod +x "$appimage"
-          mkdir -p "$RUNNER_TEMP/appimage" "$RUNNER_TEMP/deb"
-          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
-          dpkg-deb -x release/*.deb "$RUNNER_TEMP/deb"
-          for root in "$RUNNER_TEMP/appimage/squashfs-root" "$RUNNER_TEMP/deb"; do
+          extract=$(mktemp -d "$RUNNER_TEMP/arise-bundles.XXXXXX")
+          trap 'rm -rf "$extract"' EXIT
+          mkdir "$extract/appimage" "$extract/deb"
+          (cd "$extract/appimage" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
+          dpkg-deb -x release/*.deb "$extract/deb"
+          for root in "$extract/appimage/squashfs-root" "$extract/deb"; do
             sidecar="$root/usr/bin/arise"
             [ -x "$sidecar" ] || { echo "no executable arise sidecar in $root"; exit 1; }
             "$sidecar" version
@@ -210,18 +226,28 @@ jobs:
           retention-days: 14
   checksums:
     needs: [verify, cli, desktop]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: "{cli,desktop}-*"
           merge-multiple: true
           path: release
+      - name: require the enabled asset inventory
+        env:
+          EXPECTED_ASSETS: ${{ needs.verify.outputs.expected_assets }}
+        run: bun scripts/release-config.ts validate-assets
       - name: checksums
         run: |
           ls -l release
-          (cd release && sha256sum -- * > ../SHA256SUMS)
+          (cd release && shasum -a 256 -- * > ../SHA256SUMS)
           mv SHA256SUMS release/SHA256SUMS
           cat release/SHA256SUMS
       - name: private repository provenance limitation
@@ -234,7 +260,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   provenance:
-    needs: checksums
+    needs: [verify, checksums]
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -254,9 +280,9 @@ jobs:
     needs: [verify, checksums, provenance]
     if: >-
       always() && !cancelled() && needs.checksums.result == 'success' &&
-      (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') &&
+      (needs.provenance.result == 'success' || (github.event.repository.private && needs.provenance.result == 'skipped')) &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
     timeout-minutes: 15
     permissions:
       contents: write
@@ -267,6 +293,8 @@ jobs:
       ARISE_CONTENT_SCAN: ${{ needs.verify.outputs.content_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json

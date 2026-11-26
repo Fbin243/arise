@@ -6,7 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- Future desktop releases omit the Intel macOS DMG to reduce hosted-runner usage. Apple silicon macOS and Linux desktop bundles remain; Intel CLI archives are still cross-compiled on Apple silicon. Published assets are unchanged.
+- Future desktop releases omit the Intel macOS DMG to reduce hosted-runner usage. Apple silicon macOS remains enabled and Linux desktop bundles remain available by opt-in; Intel CLI archives are still cross-compiled on Apple silicon. Published assets are unchanged.
+- CI and Mac release jobs default to the private Apple silicon self-hosted runner. Linux builds and validation, including Linux x64 artifacts, are temporarily opt-in rather than removed; default releases contain both Darwin CLI archives, the Apple silicon DMG and checksums. Repository variables can restore Linux work and hosted Mac runners.
 
 ## [1.0.0-rc.2] - 2026-11-26
 
