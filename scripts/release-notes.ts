@@ -23,16 +23,16 @@ export function extractSection(changelog: string, version: string): string {
 export function renderNotes(changelog: string, tag: string, provenance = false, contentScan = false): string {
   const version = tagVersion(tag);
   const desktop = `${REPO_URL}/blob/${tag}/docs/desktop.md`;
-  const note = `The desktop app is unsigned and not notarized, so the first launch needs an extra step: see [Desktop app](${desktop}).`;
+  const note = `Desktop bundles are unsigned by a publisher; macOS artifacts use ad-hoc signing and are not notarized. Verify the release checksum before following the [Desktop app](${desktop}) installation instructions. Checksums provide integrity, not publisher authentication.`;
   const status = isPrerelease(version) ? "This is a release candidate.\n\n" : "";
   const supply = provenance
     ? "Build provenance was generated: verify downloaded assets with `gh attestation verify <file> --repo Fbin243/arise`."
     : "Build provenance attestations are not available for this private-repository release. SHA256SUMS checks integrity, not publisher identity.";
   const scan = contentScan
     ? "Content denylist scan enforced with configured patterns."
-    : "**WARNING: Content denylist scan was not performed because patterns are unavailable.** Forbidden-path checks ran. Private RC publication is allowed with this disclosed limitation; real-pattern content and history scans are mandatory before making the repository public.";
+    : "**WARNING: Content denylist scan was not performed because patterns are unavailable.** Forbidden-path checks ran; real-pattern content and history scans are mandatory before making the repository public.";
   const pending =
-    "Cosign signatures, CycloneDX SBOMs, GUI cold-start latency, dashboard-size budget and clean-machine interaction remain pending, not verified. The approved private RC may publish without a prior dry run or clean-machine/public-history gate; mandatory builds, checksums and extracted-sidecar smoke run in this RC workflow. Public stable-release requirements are not waived.";
+    "Cosign signatures, CycloneDX SBOMs, GUI cold-start latency, dashboard-size budget and clean-machine interaction remain pending, not verified. Mandatory builds, checksums and extracted-sidecar smoke are required before publication; headless smoke does not verify GUI installation. Public stable-release requirements are not waived.";
   return `${status}${extractSection(changelog, version)}\n\n---\n\n${scan}\n\n${note}\n\n${supply} No cosign signatures or SBOM are provided.\n\n${pending}\n`;
 }
 

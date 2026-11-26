@@ -12,9 +12,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [1.0.0-rc.1] - 2026-11-26
 
-First private release candidate, prepared for publication after review and green CI. Product numbering starts at 1 for the configuration format, the SDK API and packs; this is not a public or stable release.
+First private release candidate, published on 2026-11-26. Product numbering starts at 1 for the configuration format, the SDK API and packs; this is not a public or stable release.
 
-Content denylist patterns are currently unavailable: forbidden-path checks remain required, but no content-scan pass is claimed. Real-pattern content and full-history scans remain mandatory before making the repository public. Private builds omit provenance attestations; cosign signatures and SBOMs remain pending. Hosted release bundles, clean-machine desktop interaction, GUI latency, a numeric dashboard-size budget and RC soak remain unverified. The real private RC workflow must pass mandatory builds, checksums and extracted-sidecar smoke before publication; a prior dry run is optional.
+The private release includes four CLI archives, two macOS DMGs, Linux x64 AppImage/deb bundles and `SHA256SUMS`. All eight artifact checksums were verified; checksums provide integrity, not publisher authentication.
+
+Content denylist patterns were unavailable: forbidden-path checks remain required, but no content-scan pass is claimed. Real-pattern content and full-history scans remain mandatory before making the repository public. Private builds omit provenance attestations; no cosign signatures or SBOMs are provided. Clean-machine desktop interaction, GUI latency, a numeric dashboard-size budget and RC soak remain unverified. The release workflow requires builds, checksums and extracted-sidecar smoke before publication; headless smoke does not verify GUI installation.
+
+The published RC1 Debian control version `1.0.0-rc.1` sorts above stable `1.0.0`. Future packaging is corrected, but existing RC1 installs need the [one-time transition](https://github.com/Fbin243/arise/blob/b3b5ffb2543aa034502791f7a2ba4f1cc9d3af4f/docs/desktop.md#debian-release-candidate-upgrades); the published RC1 tag and assets are unchanged. See [Release validation](https://github.com/Fbin243/arise/blob/main/docs/release-checklist.md) for current status and remaining checks.
 
 ### Breaking changes
 
@@ -50,7 +54,7 @@ Content denylist patterns are currently unavailable: forbidden-path checks remai
 - Pricing for the `llm` runtime.
 - The `quest.completed` event payload carries `pipeline` and `labels` (additive), so a trigger can `match` on them.
 - `arise script test --kind route`.
-- A desktop app for macOS and Linux (Tauri, unsigned) that starts or attaches to the daemon, signs in without a link and keeps a tray icon with Open Dashboard, Open in Browser, Restart daemon, Open logs and Quit. It is additional: the daemon still serves the dashboard at `http://127.0.0.1:7777` for any browser. See `docs/desktop.md`.
+- A desktop app for macOS and Linux (Tauri, unsigned) that starts or attaches to the daemon, signs in without a link and keeps a tray icon with Open Dashboard, Open in Browser, Restart daemon, Open logs and Quit. It is additional: the daemon still serves the dashboard at `http://127.0.0.1:7777` for any browser. See [Desktop app](https://github.com/Fbin243/arise/blob/v1.0.0-rc.1/docs/desktop.md).
 - A release workflow: a version tag builds CLI tarballs for macOS and Linux (arm64 and x64), desktop bundles (`.dmg`, AppImage, `.deb`) and `SHA256SUMS`, and publishes a GitHub release. Public-repository builds generate provenance attestations; private builds explicitly skip them. `bun scripts/release.ts bump <version>` synchronizes package, Bun lockfile and desktop versions; `verify-tag <tag>` checks package and desktop versions against the tag.
 - `scripts/install.sh` installs the CLI from a release after verifying its checksum.
 - Apache-2.0 license, `NOTICE`, `SECURITY.md` with a threat model, `CONTRIBUTING.md` and issue and pull request templates.
@@ -72,4 +76,4 @@ Content denylist patterns are currently unavailable: forbidden-path checks remai
 
 ### Security
 
-- Constant-time bearer token comparison, CSRF protection for cookie sessions, DNS rebinding protection through the `Host` allowlist, and refusal to bind beyond loopback without an explicit `ARISE_API_TOKEN`. See [SECURITY.md](SECURITY.md).
+- Constant-time bearer token comparison, CSRF protection for cookie sessions, DNS rebinding protection through the `Host` allowlist, and refusal to bind beyond loopback without an explicit `ARISE_API_TOKEN`. See [SECURITY.md](https://github.com/Fbin243/arise/blob/v1.0.0-rc.1/SECURITY.md).
