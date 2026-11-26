@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { denylistPolicy, releaseConfig } from "./release-config.ts";
 
-test("dry runs default to the current version and mandatory native runners", () => {
+test("dry runs default to Apple silicon and Linux desktop runners without an Intel job", () => {
   const config = releaseConfig({}, "0.0.0");
   expect(config["tag"]).toBe("v0.0.0");
-  expect(JSON.parse(config["desktop_matrix"] ?? "").include).toHaveLength(3);
-  expect(config["desktop_matrix"]).toContain("macos-15-intel");
-  expect(config["desktop_matrix"]).toContain("appimage,deb");
+  expect(JSON.parse(config["desktop_matrix"] ?? "").include).toEqual([
+    { os: "macos-15", triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "dmg" },
+    { os: "ubuntu-22.04", triple: "x86_64-unknown-linux-gnu", target: "linux-x64", bundles: "appimage,deb" },
+  ]);
+  expect(config["desktop_matrix"]).not.toContain("darwin-x64");
+  expect(config["desktop_matrix"]).not.toContain("macos-15-intel");
 });
 
 test("dispatch tag wins over the ref and optional arm runners require opt-in", () => {
@@ -18,8 +21,16 @@ test("dispatch tag wins over the ref and optional arm runners require opt-in", (
     "0.0.0",
   );
   expect(config["version"]).toBe("1.0.0-rc.1");
-  expect(JSON.parse(config["desktop_matrix"] ?? "").include).toHaveLength(4);
+  expect(JSON.parse(config["desktop_matrix"] ?? "").include).toHaveLength(3);
+  expect(config["desktop_matrix"]).not.toContain("macos-15-intel");
   expect(releaseConfig({ GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v2.0.0" }, "0.0.0")["tag"]).toBe("v2.0.0");
+});
+
+test("CLI cross-compilation retains the Intel archive without an Intel runner", async () => {
+  const workflow = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
+  expect(workflow).toContain("targets: darwin-arm64 darwin-x64");
+  expect(workflow).toContain("native: darwin-arm64");
+  expect(workflow).not.toContain("macos-15-intel");
 });
 
 test("rejects shell and output-file injection before writing outputs", () => {

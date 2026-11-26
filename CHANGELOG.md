@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Future desktop releases omit the Intel macOS DMG to reduce hosted-runner usage. Apple silicon macOS and Linux desktop bundles remain; Intel CLI archives are still cross-compiled on Apple silicon. Published assets are unchanged.
+
 ## [1.0.0-rc.2] - 2026-11-26
 
 ### Fixed

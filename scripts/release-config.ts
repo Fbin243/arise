@@ -23,7 +23,6 @@ export function releaseConfig(env: Record<string, string | undefined>, version: 
   const parsed = tagVersion(tag);
   const include = [
     { os: "macos-15", triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "dmg" },
-    { os: "macos-15-intel", triple: "x86_64-apple-darwin", target: "darwin-x64", bundles: "dmg" },
     { os: "ubuntu-22.04", triple: "x86_64-unknown-linux-gnu", target: "linux-x64", bundles: "appimage,deb" },
   ];
   if (env["ARM_RUNNERS"] === "true") {

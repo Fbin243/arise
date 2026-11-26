@@ -46,12 +46,14 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 - **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs the denylist policy, `bun run check` and dependency audit.
 - **cli:** builds four self-contained executables; macOS binaries are ad-hoc signed. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs the native binary smoke test with 60 seconds idle and tests the installer against the generated archive.
-- **desktop:** builds a target-specific sidecar, then native DMGs on `macos-15` (arm64) and `macos-15-intel` (x64), and AppImage/deb on `ubuntu-22.04` (x64). Normalizes Debian control versions, enforces a 150 MiB file budget and smoke-tests the daemon extracted from every bundle without opening a GUI.
+- **desktop:** builds a target-specific sidecar, then a native DMG on `macos-15` (arm64), and AppImage/deb on `ubuntu-22.04` (x64). Intel DMGs are omitted to reduce hosted-runner usage; published RC1 assets are unchanged. Normalizes Debian control versions, enforces a 150 MiB file budget and smoke-tests the daemon extracted from every bundle without opening a GUI.
 - **checksums:** collects CLI and desktop artifacts and creates `SHA256SUMS`.
 - **provenance:** runs for public repositories only.
 - **release:** waits for mandatory artifacts/checksums and applicable provenance, then publishes changelog notes, limitations and unsigned-app instructions. RC tags are marked as prereleases.
 
 The optional Linux arm64 desktop row requires runner access and account quota. Set the repository variable `ARISE_DESKTOP_ARM64=true` only after confirming access to `ubuntu-22.04-arm`. Once enabled, that build is required. Linux arm64 CLI cross-compilation is always included.
+
+Without the optional row, future releases expect eight files: four CLI archives, one Apple silicon DMG, Linux x64 AppImage/deb and `SHA256SUMS`. The Intel CLI archive is cross-compiled on Apple silicon, not smoke-tested on native Intel hardware. No self-hosted runner is configured by this change, and GitHub does not automatically fall back to one when hosted quota is exhausted.
 
 Actions are pinned to full commit SHAs, Bun installs are frozen, and the release's Cargo build uses `--locked`. The CI test matrix covers Linux and macOS; that does not establish clean-machine GUI compatibility.
 
@@ -110,7 +112,7 @@ RC1 publication, its nine-asset inventory and eight artifact checksums are confi
 - [ ] Build and validate corrected RC2 bundles through the release workflow before publication; inspect Debian control versions, all assets and checksums.
 - [ ] Validate old-database migration, live-agent recovery and 3–7-day real-work soak; these remain unverified.
 - [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
-- [ ] Subsequently test clean macOS arm64/Intel and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution.
+- [ ] Subsequently test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Native Intel CLI testing remains unverified; an Intel DMG is not part of the future release matrix.
 - [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed. These and GUI/dashboard validation do not block the approved private RC, but no public stable-release approval is implied.
 - [ ] Before making the repository public, configure real denylist patterns, scan current content including new files and full history, and complete the existing pre-public security/release gates. Findings require an explicit decision; do not invent patterns or rewrite history.
 - [ ] Public builds require provenance to succeed; verify with `gh attestation verify <file> --repo Fbin243/arise`.
