@@ -193,6 +193,8 @@ The desktop app bundles this binary as a sidecar and starts `arise daemon` with 
 
 For compilation targets and the binary smoke test, see [Release validation](release-checklist.md#build-and-smoke-test-binaries).
 
+Maintainer CI uses the private Apple silicon self-hosted runner by default. Linux x64 release artifacts and Linux validation are temporarily deferred, not removed. See [Runner and platform controls](release-checklist.md#runner-and-platform-controls) for labels, Linux opt-ins, hosted-runner restoration and the public-repository/fork-PR prohibition.
+
 ## Credentials and listeners
 
 The API/dashboard binds `127.0.0.1:7777` (`ARISE_HOST`, `ARISE_PORT`). All `/api/*` routes and SSE require bearer or dashboard-session authentication except minimal `GET /api/health`. Authenticated `GET /api/status` includes STOP state.

@@ -29,6 +29,7 @@
     "audit": "bun audit --audit-level=high --prod",
     "config:schema": "bun scripts/config-schema.ts",
     "build:binary": "bun scripts/build-binary.ts",
+    "build:linux:local": "bun scripts/local-linux-build.ts",
     "binary:smoke": "bun scripts/binary-smoke.ts",
     "desktop:version": "bun scripts/desktop-version.ts",
     "desktop:sidecar": "bun scripts/desktop-sidecar.ts",

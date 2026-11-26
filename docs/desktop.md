@@ -12,6 +12,8 @@ The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases
 - Intel macOS: `darwin-x64-Arise_1.0.0-rc.1_x64.dmg`.
 - Linux x64: `linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` or `linux-x64-Arise_1.0.0-rc.1_amd64.deb`.
 
+Future desktop releases omit the Intel DMG to reduce hosted-runner usage. The published RC1 Intel DMG remains available and unchanged. Intel CLI archives remain cross-compiled on Apple silicon; use the CLI and browser dashboard if a later release has no Intel desktop bundle. Cross-compilation does not establish native Intel runtime compatibility.
+
 Requirements: macOS 13+, or Linux with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). No Bun or source checkout is needed. Repository workflows need Git; bundled agents also need [OpenCode](#opencode) and provider/model setup. Linux arm64 desktop bundles and Windows builds are not included in this RC.
 
 ### Download and verify

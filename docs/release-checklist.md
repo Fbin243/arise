@@ -45,15 +45,27 @@ These commands publish through CI; they are not a local validation exercise. Run
 ### Workflow gates
 
 - **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs the denylist policy, `bun run check` and dependency audit.
-- **cli:** builds four self-contained executables; macOS binaries are ad-hoc signed. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs the native binary smoke test with 60 seconds idle and tests the installer against the generated archive.
-- **desktop:** builds a target-specific sidecar, then native DMGs on `macos-15` (arm64) and `macos-15-intel` (x64), and AppImage/deb on `ubuntu-22.04` (x64). Normalizes Debian control versions, enforces a 150 MiB file budget and smoke-tests the daemon extracted from every bundle without opening a GUI.
-- **checksums:** collects CLI and desktop artifacts and creates `SHA256SUMS`.
+- **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive. Darwin x64 is cross-compiled, not natively smoke-tested.
+- **desktop:** builds a target-specific sidecar and an Apple silicon DMG. Linux x64 AppImage/deb rows remain defined but disabled by default; Intel DMGs remain omitted. Enabled Linux bundles retain Debian control-version normalization. Every enabled bundle must pass the 150 MiB file budget and extracted-sidecar smoke; the DMG is mounted without opening a GUI.
+- **checksums:** requires the exact enabled CLI/desktop asset inventory, then creates `SHA256SUMS`.
 - **provenance:** runs for public repositories only.
 - **release:** waits for mandatory artifacts/checksums and applicable provenance, then publishes changelog notes, limitations and unsigned-app instructions. RC tags are marked as prereleases.
 
-The optional Linux arm64 desktop row requires runner access and account quota. Set the repository variable `ARISE_DESKTOP_ARM64=true` only after confirming access to `ubuntu-22.04-arm`. Once enabled, that build is required. Linux arm64 CLI cross-compilation is always included.
+### Runner and platform controls
 
-Actions are pinned to full commit SHAs, Bun installs are frozen, and the release's Cargo build uses `--locked`. The CI test matrix covers Linux and macOS; that does not establish clean-machine GUI compatibility.
+Mac-capable jobs use the registered `arise-mac-arm64` runner with labels `self-hosted`, `macOS`, `ARM64`, `arise`. One runner executes jobs serially. The repository variable `ARISE_MAC_RUNNER` overrides these labels as a nonempty JSON array; set it to `["macos-15"]` to restore hosted Apple silicon jobs without changing code. The initial job reads the variable directly; `scripts/release-config.ts` computes downstream runner selection, matrices and expected assets.
+
+Linux work is temporarily deferred to conserve hosted quota, not dropped:
+
+- `ARISE_LINUX_RELEASE=true` enables Linux x64 and arm64 CLI builds/native smoke plus Linux x64 AppImage/deb builds and smoke.
+- `ARISE_DESKTOP_ARM64=true` additionally enables Linux arm64 desktop bundles, but only when Linux release work is enabled. Confirm access to `ubuntu-22.04-arm` first.
+- `ARISE_LINUX_CI=true` enables Linux checks, including the 11 real-Linux Debian regressions, binary smoke and desktop checks.
+
+Unset variables default to Linux disabled. Every enabled row is required: a build, smoke, size or inventory failure blocks release. Default releases contain four files: Darwin arm64 and x64 CLI tarballs, the Apple silicon DMG and `SHA256SUMS`. Enabling Linux release work produces eight files; adding Linux arm64 desktop produces ten. Linux x64 artifacts are temporarily neither produced nor validated by default. Published RC1 assets are unchanged.
+
+The self-hosted runner must never serve a public repository or fork PR code: jobs require a private repository, with only the exact hosted override `["macos-15"]` allowed for public repositories. CI rejects fork PRs explicitly. Before changing visibility, switch to hosted runners and complete the pre-public gates. Checkout credentials are not persisted; secrets remain step environment values. Smoke uses isolated temporary homes and ports; install/mount temporary directories are removed on exit. The runner runs as the user's account, so same-repository changes must be trusted.
+
+Actions are pinned to full commit SHAs, Bun installs are frozen, and the release's Cargo build uses `--locked`. Default CI runs checks, native binary smoke and desktop Rust checks on macOS; the former separate macOS test job is covered by the main check job. Linux validation requires opt-in. Neither establishes clean-machine GUI compatibility.
 
 ### Nonpublishing workflow run
 
@@ -107,10 +119,10 @@ Refs under `refs/pull/*` are scanned only if present locally. Review findings be
 
 RC1 publication, its nine-asset inventory and eight artifact checksums are confirmed. RC2 preparation and the Debian regressions do not verify corrected release bundles, GUI behavior or public stable-release readiness.
 
-- [ ] Build and validate corrected RC2 bundles through the release workflow before publication; inspect Debian control versions, all assets and checksums.
+- [ ] Build and validate corrected RC2 bundles through the release workflow before publication; inspect all enabled assets and checksums. Linux x64 and arm64 validation remains deferred while Linux opt-ins are disabled; inspect Debian control versions when Linux bundles are enabled.
 - [ ] Validate old-database migration, live-agent recovery and 3–7-day real-work soak; these remain unverified.
 - [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
-- [ ] Subsequently test clean macOS arm64/Intel and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution.
+- [ ] Subsequently test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Native Intel CLI testing remains unverified; an Intel DMG is not part of the future release matrix.
 - [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed. These and GUI/dashboard validation do not block the approved private RC, but no public stable-release approval is implied.
 - [ ] Before making the repository public, configure real denylist patterns, scan current content including new files and full history, and complete the existing pre-public security/release gates. Findings require an explicit decision; do not invent patterns or rewrite history.
 - [ ] Public builds require provenance to succeed; verify with `gh attestation verify <file> --repo Fbin243/arise`.
