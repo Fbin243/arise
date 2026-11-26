@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local-page",
+  "description": "Startup and error screen bundled with the app. The dashboard origin gets no capability.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["allow-status", "allow-retry", "allow-open-logs", "core:event:allow-listen", "core:event:allow-unlisten"]
+}

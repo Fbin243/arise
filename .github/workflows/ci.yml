@@ -25,6 +25,7 @@ jobs:
         timeout-minutes: 10
       - run: bun run knip
       - run: bun run sdk:api
+      - run: bun run desktop:version
       - run: bun run test:coverage
         timeout-minutes: 15
       - run: bun run coverage

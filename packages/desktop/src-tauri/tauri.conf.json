@@ -5,16 +5,32 @@
   "identifier": "dev.arise.desktop",
   "mainBinaryName": "arise-desktop",
   "build": {
-    "frontendDist": "../web"
+    "frontendDist": "../web",
+    "beforeBuildCommand": "bun run build:web",
+    "beforeDevCommand": "bun run build:web"
   },
   "app": {
-    "windows": [{ "title": "Arise", "width": 1280, "height": 800 }],
+    "windows": [],
     "security": {
-      "csp": "default-src 'self'"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {
     "active": true,
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "targets": ["app", "dmg", "appimage", "deb"],
+    "createUpdaterArtifacts": false,
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop shell for the arise daemon",
+    "externalBin": ["binaries/arise"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "13.0"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1"]
+      }
+    }
   }
 }

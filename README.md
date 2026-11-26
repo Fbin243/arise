@@ -26,7 +26,18 @@ Run `bun install --frozen-lockfile` again after every `git pull`.
 
 ### Binary
 
-Prebuilt binaries are attached to [GitHub releases](https://github.com/Fbin243/arise/releases).
+Prebuilt binaries are attached to [GitHub releases](https://github.com/Fbin243/arise/releases). The single `arise` executable is both the CLI and the daemon.
+
+### Desktop app
+
+The desktop app (macOS and Linux) is an additional way to run arise: it starts or attaches to the daemon, signs you in and keeps a tray icon. It is not required and does not replace the web dashboard, which the daemon always serves at `http://127.0.0.1:7777`. The bundles are unsigned, so the first launch needs an extra step; see [Desktop app](docs/desktop.md) for install, how to open an unsigned app and troubleshooting.
+
+## Using the dashboard
+
+There are two ways, and you can use both at once:
+
+- **Web:** run `arise daemon`, then `arise dashboard` prints a single-use login link for `http://127.0.0.1:7777`. Open it in any browser.
+- **Desktop app:** open Arise. It needs no link; the tray item **Open in Browser** opens the same dashboard in your browser.
 
 ## Quickstart
 
@@ -102,7 +113,7 @@ arise has no telemetry. It makes no network calls to its authors. The only netwo
 
 ## Documentation
 
-[Setup](docs/setup.md) · [Configuration](docs/config.md) · [Scripts](docs/scripts.md) · [HTTP API](docs/api.md) · [Recovery](docs/recovery.md) · [Architecture](docs/architecture.md) · [Packs](docs/packs.md) · [Recipe: Microsoft Teams](docs/recipes/teams.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Setup](docs/setup.md) · [Desktop app](docs/desktop.md) · [Configuration](docs/config.md) · [Scripts](docs/scripts.md) · [HTTP API](docs/api.md) · [Recovery](docs/recovery.md) · [Architecture](docs/architecture.md) · [Packs](docs/packs.md) · [Recipe: Microsoft Teams](docs/recipes/teams.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 Examples live in `examples/arise/` and `examples/packs/`.
 

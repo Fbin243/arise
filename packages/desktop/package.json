@@ -5,17 +5,21 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "tauri dev",
+    "dev": "bun run build:web && tauri dev",
     "tauri": "tauri",
+    "build:web": "bun build src/main.ts --outfile web/main.js --target browser --minify",
     "build": "tauri build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "bun test src",
-    "check:rust": "cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test"
+    "check:rust": "bun ../../scripts/desktop-rust.ts"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6"
   },
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.0"
   }
 }
