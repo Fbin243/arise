@@ -2,9 +2,13 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - Unreleased
+## [Unreleased]
 
-First public release. Public numbering restarts at 1 for the configuration format, the SDK API and packs.
+## [1.0.0-rc.1] - 2026-11-26
+
+First private release candidate, prepared for publication after review and green CI. Product numbering starts at 1 for the configuration format, the SDK API and packs; this is not a public or stable release.
+
+Content denylist patterns are currently unavailable: forbidden-path checks remain required, but no content-scan pass is claimed. Real-pattern content and full-history scans remain mandatory before making the repository public. Private builds omit provenance attestations; cosign signatures and SBOMs remain pending. Hosted release bundles, clean-machine desktop interaction, GUI latency, a numeric dashboard-size budget and RC soak remain unverified. The real private RC workflow must pass mandatory builds, checksums and extracted-sidecar smoke before publication; a prior dry run is optional.
 
 ### Breaking changes
 

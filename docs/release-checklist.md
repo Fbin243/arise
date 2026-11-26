@@ -4,7 +4,7 @@
 
 **Approved private RC policy:** publish the real private release candidate from `main` without waiting for a nonpublishing dry run, clean-machine testing or the pre-public history gate. Mandatory builds, checksums and extracted-sidecar smoke must succeed during that first real RC workflow before publication. Missing content denylist patterns are disclosed, not a private-RC blocker; real-pattern content/history scans remain mandatory before making the repository public. This exception does not approve or waive public stable-release requirements.
 
-The release workflow and installer are implemented without changing the current `0.0.0` version. Required outputs are four CLI tarballs, two native macOS DMGs, Linux x64 AppImage and Debian package, and `SHA256SUMS`. Linux arm64 desktop is opt-in.
+The release workflow and installer were implemented in PR #67 (release plan PR23), merged at `e2fcdcc8dcf52503fe216753f2e9f3692ad20d84` with all hosted checks green. The separate PR24 preparation now sets every product version to `1.0.0-rc.1` with version-only lockfile changes and a dated RC changelog section; it does not publish or tag a release. Required outputs are four CLI tarballs, two native macOS DMGs, Linux x64 AppImage and Debian package, and `SHA256SUMS`. Linux arm64 desktop is opt-in.
 
 CI/release actions are SHA-pinned. Linux and macOS tests, frozen Bun installs, locked Cargo commands, denylist, native daemon budgets, extracted desktop sidecar health and desktop file-size checks are configured. No application or dashboard behavior changes are included.
 
@@ -22,10 +22,25 @@ Local verification (macOS arm64, 2026-11-26):
 
 Linux and Intel packaging, hosted workflow execution, provenance generation, GUI latency and clean-machine interaction have not been verified locally.
 
+## Version preparation verification (PR24)
+
+Local macOS arm64 verification on 2026-11-26, based on `e2fcdcc8dcf52503fe216753f2e9f3692ad20d84`:
+
+- `bun scripts/release.ts bump 1.0.0-rc.1`, `bun install --frozen-lockfile`, `bun scripts/release.ts verify-tag v1.0.0-rc.1` and `bun run desktop:version` passed. Bun/Cargo lockfile diffs change only workspace/product versions, not dependency resolutions.
+- The six focused release/config/notes/desktop-version/installer/smoke test files passed: 42 tests, zero failures.
+- `bun run check` passed: 2122 tests, zero failures, 15 unchanged snapshots; lint, format, typechecks, Knip, SDK API, desktop version, generated schemas, package coverage, diff coverage and dashboard build passed. Diff coverage used the existing local `main` merge-base `6b13e262`; no branch refs were moved. The first attempt was interrupted by the user during tests, not a check failure; the complete serial rerun passed.
+- `bun run desktop:check` passed serially after the full check: 17 TypeScript tests and 40 Rust tests, zero failures, with locked Cargo formatting/Clippy/test gates.
+- `bun run denylist` passed forbidden-path checks only: neither the local pattern file nor `ARISE_DENYLIST` is available. No content or full-history scan pass is claimed; the approved private RC may proceed with disclosure, but real-pattern scans remain required before public visibility.
+- `git diff --check` passed. No workflow was changed, so actionlint was not rerun for PR24. No source code, tests, coverage floors or lint rules were changed.
+- Parent independently reviewed the version-only diff and reran `bun run check` (2122 tests, zero failures, 15 unchanged snapshots) and serial `desktop:check` (40 Rust tests); both passed. Exact-tag metadata and forbidden-path denylist checks also passed; content patterns remain unavailable.
+
+Logs are retained outside the repository at `/private/var/folders/t3/_qgkw0ln1vl8_rrgh96799fm0000gn/T/opencode/pr24-*.log`; `pr24-check.log` is the interrupted attempt and `pr24-check-rerun.log` is the passing full run. `pr24-pr67-ci.json` records the merged automation PR's hosted checks. Exact-tag verification validates metadata only: no tag was created, and no RC assets were built or published by this preparation.
+
 ## Private candidate publication and subsequent validation
 
-- [ ] Review and merge the automation change with green CI, including macOS tests and desktop Rust checks; parent integrates newer dependency merges and runs an independent full check.
-- [ ] Use the separate version-bump change, review lockfiles/changelog, merge into `main`, and create the real private candidate tag. `dry_run=true` remains available but is optional, not a prerequisite.
+- [x] Review and merge the automation change with green CI, including macOS tests and desktop Rust checks; parent integrated newer dependency merges and ran an independent full check. PR #67 merged at `e2fcdcc8dcf52503fe216753f2e9f3692ad20d84`; all five reported hosted checks passed.
+- [x] Prepare the separate PR24 version-bump change and dated `1.0.0-rc.1` changelog; no source, dependency-resolution or workflow changes.
+- [ ] Parent independently reviews/checks PR24, commits, pushes and opens its PR, then merges into `main` only with green hosted CI. Create the real private candidate tag afterward. `dry_run=true` remains available but is optional, not a prerequisite.
 - [ ] During the real RC workflow, require all four CLI tarballs and four mandatory desktop bundles, exact-version and temporary-home health smoke from every extracted sidecar, and `SHA256SUMS` before the release job may publish.
 - [ ] During that workflow, enforce startup/RSS/binary budgets after 60 seconds idle on native macOS arm64 and Linux x64 and the exclusive 150 MiB desktop-file budget.
 - [ ] Inspect the published private RC assets and checksums; verify there are no filename collisions or missing bundle types. Confirm release notes disclose absent content scans, unavailable private provenance and pending validations.
