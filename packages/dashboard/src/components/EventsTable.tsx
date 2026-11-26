@@ -1,4 +1,4 @@
-import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { columnSizingFeature, createColumnHelper, flexRender, tableFeatures, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import type { QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
@@ -19,9 +19,11 @@ const DOT: Record<string, string> = {
   plain: "bg-line-2",
 };
 
-const helper = createColumnHelper<Row>();
+const features = tableFeatures({ columnSizingFeature });
 
-const columns = [
+const helper = createColumnHelper<typeof features, Row>();
+
+const columns = helper.columns([
   helper.accessor((r) => r.event.ts, {
     id: "time",
     header: "Time",
@@ -57,14 +59,14 @@ const columns = [
       return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code">{detail}</pre>;
     },
   }),
-];
+]);
 
 export function EventsTable({ events }: { events: QuestEvent[] }) {
   const data = useMemo<Row[]>(
     () => events.map((event, i) => ({ event, gap: i > 0 ? event.ts - (events.at(i - 1)?.ts ?? event.ts) : null })),
     [events],
   );
-  const instance = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getRowId: (r) => String(r.event.id) });
+  const instance = useTable({ features, data, columns, getRowId: (r) => String(r.event.id) });
   return (
     <div className={tableBox}>
       <table className={`${table} min-w-176 table-fixed`}>
@@ -88,7 +90,7 @@ export function EventsTable({ events }: { events: QuestEvent[] }) {
         <tbody>
           {instance.getRowModel().rows.map((r) => (
             <tr key={r.id} className="align-top">
-              {r.getVisibleCells().map((c) => (
+              {r.getAllCells().map((c) => (
                 <td key={c.id} className={td}>
                   {flexRender(c.column.columnDef.cell, c.getContext())}
                 </td>
