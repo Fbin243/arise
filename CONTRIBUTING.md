@@ -36,6 +36,7 @@ Git hooks (installed by `bun install`) check staged content, lint, format and ty
 - `bun run desktop:check` runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, and the package typecheck and tests. CI runs it in the `desktop-check` job.
 - Run the shell with `bun run --filter @arise/desktop tauri dev` after preparing the sidecar: `bun run build:binary --host && bun run desktop:sidecar --host`. `bun run desktop:build` does both and produces the bundles.
 - `bun run desktop:version` checks that the desktop version files match the root version; `bun run desktop:version --set <version>` updates them.
+- Releases are built by `.github/workflows/release.yml` (see [Setup](docs/setup.md#releases)). `bun scripts/release.ts bump <version>` updates every version; `bun scripts/release.ts verify-tag v<version>` checks them against a tag.
 - The dashboard is not part of the desktop bundle. Do not make the daemon's dashboard serving or login depend on the desktop app.
 - Rust sources follow the same rules as TypeScript: no comments, files under 500 lines, and no `unwrap`, `expect`, `panic!` or `todo!` (denied in `Cargo.toml`). Commit `Cargo.lock`.
 

@@ -6,8 +6,8 @@ export const CHECK_ENV = { TAURI_CONFIG: JSON.stringify({ bundle: { externalBin:
 
 export const STEPS: readonly (readonly string[])[] = [
   ["cargo", "fmt", "--check"],
-  ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-  ["cargo", "test"],
+  ["cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
+  ["cargo", "test", "--locked"],
 ];
 
 export function runSteps(steps: readonly (readonly string[])[], cwd: string, env: Record<string, string>): number {

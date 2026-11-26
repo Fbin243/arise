@@ -26,11 +26,34 @@ Run `bun install --frozen-lockfile` again after every `git pull`.
 
 ### Binary
 
-Prebuilt binaries are attached to [GitHub releases](https://github.com/Fbin243/arise/releases). The single `arise` executable is both the CLI and the daemon.
+Prebuilt binaries are attached to [GitHub releases](https://github.com/Fbin243/arise/releases) as `arise-<version>-<os>-<arch>.tar.gz` for `darwin-arm64`, `darwin-x64`, `linux-x64` and `linux-arm64`, together with `SHA256SUMS`. The single `arise` executable is both the CLI and the daemon.
+
+Install script (CLI only). Download it, read it, then run it; it checks the tarball against `SHA256SUMS` before installing to `~/.local/bin`:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Fbin243/arise/main/scripts/install.sh
+sh install.sh
+```
+
+`ARISE_VERSION=1.0.0` installs a specific version (the default is the latest release, which never is a release candidate, so pass `ARISE_VERSION=1.0.0-rc.1` for one), and `ARISE_INSTALL_DIR` changes the target directory.
+
+Manual install:
+
+```bash
+curl -fsSLO https://github.com/Fbin243/arise/releases/download/v1.0.0/arise-1.0.0-linux-x64.tar.gz
+curl -fsSLO https://github.com/Fbin243/arise/releases/download/v1.0.0/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf arise-1.0.0-linux-x64.tar.gz
+install arise-1.0.0-linux-x64/arise ~/.local/bin/arise
+```
+
+On macOS use `grep '  arise-1.0.0-darwin-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c`. Checksums detect corruption, not publisher identity. Public-repository builds also generate provenance: `gh attestation verify <file> --repo Fbin243/arise`. Private-repository builds skip attestations explicitly; no cosign signatures or SBOM are produced yet.
+
+The repository is currently private: anonymous raw URLs and release downloads do not work, and the installer does not implement GitHub authentication. Until public releases are available, use an authenticated checkout and build from source, or download assets with `gh release download <tag> --repo Fbin243/arise` after `gh auth login`, verify `SHA256SUMS`, and install manually. `ARISE_RELEASE_BASE` can point the installer at a trusted mirror (`<base>/v<version>/<asset>`); set `ARISE_VERSION` when using a mirror. No release is implied by these example version numbers.
 
 ### Desktop app
 
-The desktop app (macOS and Linux) is an additional way to run arise: it starts or attaches to the daemon, signs you in and keeps a tray icon. It is not required and does not replace the web dashboard, which the daemon always serves at `http://127.0.0.1:7777`. The bundles are unsigned, so the first launch needs an extra step; see [Desktop app](docs/desktop.md) for install, how to open an unsigned app and troubleshooting.
+The desktop app (macOS and Linux) is an additional way to run arise: it starts or attaches to the daemon, signs you in and keeps a tray icon. It is not required and does not replace the web dashboard, which the daemon always serves at `http://127.0.0.1:7777`. Releases include a `.dmg` for macOS (Apple silicon and Intel), an AppImage and a `.deb` for Linux x64. The bundles are unsigned, so the first launch needs an extra step; see [Desktop app](docs/desktop.md) for install, how to open an unsigned app and troubleshooting.
 
 ## Using the dashboard
 
