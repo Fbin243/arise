@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { bytesToMb, checkBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
+import { stopSmokeProcess } from "./smoke-process.ts";
 
 const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
@@ -11,7 +12,9 @@ const BARE_PATH = "/usr/bin:/bin";
 const idleMs = Number(flag("idle") ?? 3) * 1000;
 
 function inherited(env: Record<string, string | undefined>): Record<string, string> {
-  return Object.fromEntries(Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
+  return Object.fromEntries(
+    Object.entries(env).flatMap(([name, value]) => (value === undefined || name.startsWith("ARISE_") ? [] : [[name, value]])),
+  );
 }
 
 function fail(message: string): never {
@@ -27,7 +30,7 @@ function freePort(): number {
 
 async function healthy(at: number): Promise<boolean> {
   try {
-    const res = await fetch(`http://127.0.0.1:${String(at)}/api/health`);
+    const res = await fetch(`http://127.0.0.1:${String(at)}/api/health`, { signal: AbortSignal.timeout(1000) });
     return res.ok;
   } catch {
     return false;
@@ -35,7 +38,10 @@ async function healthy(at: number): Promise<boolean> {
 }
 
 async function authed(at: number, token: string, route: string): Promise<string> {
-  const res = await fetch(`http://127.0.0.1:${String(at)}${route}`, { headers: { authorization: `Bearer ${token}` } });
+  const res = await fetch(`http://127.0.0.1:${String(at)}${route}`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(5000),
+  });
   if (!res.ok) fail(`GET ${route} returned ${String(res.status)}`);
   return res.text();
 }
@@ -50,9 +56,14 @@ if (!args.includes("--no-build")) {
   if (build.exitCode !== 0) fail("build failed");
 }
 
-const binary = flag("binary") ?? resolve(root, outfileFor(hostTarget()));
-const version = Bun.spawnSync([binary, "version"]);
-if (version.exitCode !== 0 || !/^arise \d+\.\d+\.\d+/.test(version.stdout.toString()))
+const binary = resolve(root, flag("binary") ?? outfileFor(hostTarget()));
+const version = Bun.spawnSync([binary, "version"], { timeout: 10000 });
+const packageInfo: unknown = await Bun.file(join(root, "package.json")).json();
+if (typeof packageInfo !== "object" || packageInfo === null || !("version" in packageInfo) || typeof packageInfo.version !== "string") {
+  fail("root version is missing");
+}
+const expectedVersion = packageInfo.version;
+if (version.exitCode !== 0 || !version.stdout.toString().startsWith(`arise ${String(expectedVersion)} (api `))
   fail(`arise version failed: ${version.stderr.toString()}`);
 console.log(version.stdout.toString().trim());
 
@@ -63,10 +74,12 @@ const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
 const port = freePort();
 const webhookPort = freePort();
 const started = performance.now();
+const log = openSync(join(home, "smoke.log"), "w");
 const daemon = Bun.spawn([binary, "daemon"], {
   cwd,
   env: {
     ...inherited(Bun.env),
+    HOME: home,
     ARISE_HOME: home,
     ARISE_PORT: String(port),
     ARISE_WEBHOOK_PORT: String(webhookPort),
@@ -74,19 +87,19 @@ const daemon = Bun.spawn([binary, "daemon"], {
     GITHUB_TOKEN: "smoke-token",
     PATH: BARE_PATH,
   },
-  stdout: "pipe",
-  stderr: "pipe",
+  stdout: log,
+  stderr: log,
 });
 let failure: string | undefined;
 try {
   const deadline = started + 20000;
   while (!(await healthy(port))) {
-    if (daemon.exitCode !== null) fail(`daemon exited with ${String(daemon.exitCode)}: ${await new Response(daemon.stderr).text()}`);
+    if (daemon.exitCode !== null) fail(`daemon exited with ${String(daemon.exitCode)}: ${readFileSync(join(home, "smoke.log"), "utf8")}`);
     if (performance.now() > deadline) fail("daemon did not become healthy within 20s");
     await Bun.sleep(25);
   }
   const startupMs = performance.now() - started;
-  const index = await (await fetch(`http://127.0.0.1:${String(port)}/`)).text();
+  const index = await (await fetch(`http://127.0.0.1:${String(port)}/`, { signal: AbortSignal.timeout(5000) })).text();
   if (!index.includes('id="root"')) fail("dashboard index was not served");
   const token = readFileSync(join(home, "state", "api-token"), "utf8").trim();
   if (!(await authed(port, token, "/api/pipelines")).includes('"code-quest"')) fail("registry has no code-quest pipeline");
@@ -108,10 +121,13 @@ try {
 } catch (error) {
   failure = error instanceof Error ? error.message : String(error);
 } finally {
-  daemon.kill("SIGTERM");
-  await daemon.exited;
-  rmSync(home, { recursive: true, force: true });
-  rmSync(cwd, { recursive: true, force: true });
+  try {
+    await stopSmokeProcess(daemon);
+  } finally {
+    closeSync(log);
+    rmSync(home, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  }
 }
 if (failure !== undefined) {
   console.error(`binary smoke failed: ${failure}`);

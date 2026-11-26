@@ -5,6 +5,8 @@ describe("desktop rust checks", () => {
   it("runs fmt, clippy with warnings denied and tests", () => {
     expect(STEPS.map((step) => step.slice(0, 2).join(" "))).toEqual(["cargo fmt", "cargo clippy", "cargo test"]);
     expect(STEPS[1]).toContain("warnings");
+    expect(STEPS[1]).toContain("--locked");
+    expect(STEPS[2]).toContain("--locked");
   });
 
   it("skips the sidecar requirement through the tauri config override", () => {

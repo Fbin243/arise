@@ -41,6 +41,8 @@ First public release. Public numbering restarts at 1 for the configuration forma
 - The `quest.completed` event payload carries `pipeline` and `labels` (additive), so a trigger can `match` on them.
 - `arise script test --kind route`.
 - A desktop app for macOS and Linux (Tauri, unsigned) that starts or attaches to the daemon, signs in without a link and keeps a tray icon with Open Dashboard, Open in Browser, Restart daemon, Open logs and Quit. It is additional: the daemon still serves the dashboard at `http://127.0.0.1:7777` for any browser. See `docs/desktop.md`.
+- A release workflow: a version tag builds CLI tarballs for macOS and Linux (arm64 and x64), desktop bundles (`.dmg`, AppImage, `.deb`) and `SHA256SUMS`, and publishes a GitHub release. Public-repository builds generate provenance attestations; private builds explicitly skip them. `bun scripts/release.ts bump <version>` synchronizes package, Bun lockfile and desktop versions; `verify-tag <tag>` checks package and desktop versions against the tag.
+- `scripts/install.sh` installs the CLI from a release after verifying its checksum.
 - Apache-2.0 license, `NOTICE`, `SECURITY.md` with a threat model, `CONTRIBUTING.md` and issue and pull request templates.
 - `bun run denylist:history` to scan the whole Git history before a repository is made public.
 
