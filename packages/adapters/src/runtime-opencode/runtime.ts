@@ -52,10 +52,13 @@ function profileOf(a: AgentRunArgs): Profile {
   return { id: a.agent, model: a.model, binding: a.binding, tools };
 }
 
-function splitModel(model: string): { providerID: string; id: string } {
+function splitModel(model: string): { providerID: string; id: string; variant?: string } {
   const i = model.indexOf("/");
   if (i < 0) throw new Error(`model must be provider/model: ${model}`);
-  return { providerID: model.slice(0, i), id: model.slice(i + 1) };
+  const separator = model.indexOf("#", i + 1);
+  const id = model.slice(i + 1, separator < 0 ? undefined : separator);
+  const variant = separator < 0 ? undefined : model.slice(separator + 1);
+  return { providerID: model.slice(0, i), id, ...(variant === undefined ? {} : { variant }) };
 }
 
 interface Owner {

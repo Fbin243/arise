@@ -162,6 +162,32 @@ test("switches agent and permissions when a session is reused by another agent",
   await runtime.close();
 });
 
+test("separates model variants when creating and resuming sessions", async () => {
+  const host = recordingHost([]);
+  const models: unknown[] = [];
+  const create = host.sessions.create;
+  host.sessions.create = async (input) => {
+    models.push(input?.model);
+    return create(input);
+  };
+  host.sessions.switchModel = async (input) => {
+    models.push(input.model);
+  };
+  const runtime = await createOpenCodeRuntime({ host });
+  try {
+    await collectAgentRun(runtime, { ...req, model: "test/fake#medium" });
+    await collectAgentRun(runtime, { ...req, model: "test/fake#high", sessionId: "ses-1" });
+    await collectAgentRun(runtime, { ...req, sessionId: "ses-1" });
+    expect(models).toEqual([
+      { providerID: "test", id: "fake", variant: "medium" },
+      { providerID: "test", id: "fake", variant: "high" },
+      { providerID: "test", id: "fake" },
+    ]);
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("native requests enter an account-scoped context and resumed sessions retain the original account", async () => {
   const root = mkdtempSync(join(tmpdir(), "opencode", "arise-native-runtime-"));
   try {
