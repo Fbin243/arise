@@ -25,21 +25,27 @@ arise is a single-user daemon that runs automation with the authority of the use
 - Local processes of other users are not trusted; `$ARISE_HOME` is created `0700` and secret files `0600`.
 - The browser is untrusted for cross-site and DNS rebinding attacks: a web page the user visits must not be able to reach the API.
 - The network is untrusted. The main listener binds loopback by default; the tunnel and a non-loopback bind are explicit opt-ins.
-- The tunnel and webhook senders are untrusted. Webhook requests are accepted only when the entry's signature verification passes.
+- The tunnel and webhook senders are untrusted. An entry's `verify` setting can require HMAC, token or provider verification. Without `verify`, the webhook entry accepts requests without sender authentication. Configure verification before exposing a webhook listener.
 - Packs and scripts are trusted after the user approves them. They run unsandboxed.
 
 ### What is protected
 
 | Threat | Mitigation | Tests |
 | --- | --- | --- |
-| Unauthenticated API access, including from other local processes without the token | Bearer token or dashboard session on every `/api/*` route and SSE stream, compared in constant time; only minimal `GET /api/health` is public | `packages/server/src/http/auth.test.ts` |
-| Cross-site requests from a browser (CSRF) | Dashboard cookie is `HttpOnly; SameSite=Strict`; non-GET requests with a cookie need an allowed `Origin`; a missing `Origin` is accepted only with a valid bearer | `packages/server/src/http/auth.test.ts` |
+| Unauthenticated API access, including from other local processes without the token | Bearer token or dashboard session on every `/api/*` route and SSE stream; only minimal `GET /api/health` is public. Bearer tokens use constant-time comparison; dashboard sessions are validated against server-side state | `packages/server/src/http/auth.test.ts` |
+| Cross-site requests from a browser (CSRF) | Dashboard cookie is `HttpOnly; SameSite=Strict`. Cookie-only non-GET/HEAD requests require an allowed `Origin`; bearer requests and cookie-authenticated GET/HEAD requests may omit `Origin` | `packages/server/src/http/auth.test.ts` |
 | Stolen dashboard login links or sessions | Login codes are random, single use and expire in two minutes; sessions expire after 12 hours, on logout and on restart | `packages/server/src/http/auth.test.ts` |
 | DNS rebinding | `Host` allowlist (loopback names plus `ARISE_ALLOWED_HOSTS`) on both listeners; a foreign `Host` is rejected even with a valid token | `packages/server/src/http/host-guard.test.ts` |
 | Internet exposure through the tunnel | The tunnel is off by default; when enabled it targets only the webhook listener, and the main listener rejects Cloudflare-forwarded requests | `packages/server/src/boot/daemon.test.ts`, `packages/server/src/http/auth.test.ts` |
-| Forged webhooks | Per-entry HMAC verification; the webhook listener exposes only `/health` and `/hooks/:id` | `packages/server/src/http/webhooks.test.ts` |
-| Accidental exposure when binding beyond loopback | `ARISE_HOST` defaults to `127.0.0.1`; a non-loopback value requires `ARISE_API_TOKEN` from the environment, never the generated file, or the daemon refuses to start; the webhook listener always stays on loopback | `packages/server/src/boot/env.test.ts`, `packages/server/src/boot/secrets.test.ts`, `packages/server/src/boot/daemon.test.ts` |
+| Forged webhooks | Optional per-entry HMAC, token or provider verification; configure it before exposure. Entries without `verify` are unauthenticated. The webhook listener exposes only `/health` and `/hooks/:id` | `packages/server/src/http/webhooks.test.ts` |
+| Accidental exposure when binding beyond loopback | `ARISE_HOST` defaults to `127.0.0.1`; a non-loopback value requires an explicit `ARISE_API_TOKEN` from the daemon environment (process variables or `$ARISE_HOME/.env`), never the generated token file, or startup fails. The webhook listener stays on loopback | `packages/server/src/boot/env.test.ts`, `packages/server/src/boot/secrets.test.ts`, `packages/server/src/boot/daemon.test.ts` |
 | Secrets on disk readable by others | Home `0700`, token and secret files `0600`, generated secrets never written to `.env` | `packages/server/src/boot/secrets.test.ts` |
+
+### Agent runtime limits
+
+The private OpenCode server separates runtime configuration, sessions and saved credentials from the user's OpenCode service. It is not an OS sandbox. Generated permissions block OpenCode's external-directory mechanism and repository plugins, but allowed shell commands, scripts and MCP processes run with the daemon user's authority and can access resources outside a worktree.
+
+A workspace-read agent can still have side-effecting executables bound to it. Repository and ancestor guidance remain trusted inputs; see [OpenCode runtime isolation](docs/architecture.md#opencode-runtime-isolation).
 
 ### Desktop app
 
@@ -48,7 +54,7 @@ The desktop app (`packages/desktop`) is a shell around the daemon; the dashboard
 | Threat | Mitigation | Tests |
 | --- | --- | --- |
 | The dashboard page calling Tauri commands | Only the bundled startup and error page has an IPC capability (`capabilities/local-page.json`, local origin only, with three app commands and event listening). The dashboard origin, `http://127.0.0.1:<port>`, has no capability, so it cannot invoke any command or plugin | `packages/desktop/src-tauri/capabilities/local-page.json` |
-| Navigation to other sites inside the app window | The window may navigate only to the bundled page and the exact daemon origin; other web links, and `window.open`, go to the default browser; other schemes are dropped | `window.rs` unit tests |
+| Navigation to other sites inside the app window | The window permits the bundled page, `about:` pages and the exact daemon origin; other HTTP/HTTPS/mail links and `window.open` go to the default browser, and other schemes are dropped | `window.rs` unit tests |
 | API token in a URL or in browser history | The shell reads `ARISE_API_TOKEN` or `$ARISE_HOME/state/api-token` and calls `POST /api/dashboard/login` with a bearer header; only the returned single-use link is opened, and only when it points at `http://127.0.0.1:<port>`. The token is never put in a URL, a log or the webview | `login.rs` unit tests |
 | Arbitrary programs started from the webview | The shell starts only the bundled `arise` sidecar with the argument `daemon`, from Rust; no shell plugin permission is granted to any webview | `daemon.rs` unit tests |
 | Killing a daemon the user runs | On quit the app stops the daemon only when line 2 of `$ARISE_HOME/state/daemon.pid` is the app's own pid | `process.rs` unit tests |

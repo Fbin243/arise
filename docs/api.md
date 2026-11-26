@@ -8,7 +8,7 @@ All API routes and streams require `Authorization: Bearer <token>` or a dashboar
 
 `POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions end on daemon restart, after 12 hours, or on `POST /api/dashboard/logout`, which clears the cookie. Browser-session writes (including logout) require an allowed Origin. `arise dashboard` prints a fresh link.
 
-Every request, including `/api/health`, must carry an allowed `Host`: `127.0.0.1`, `localhost` or `[::1]` (any port), or an entry of the daemon process's `ARISE_ALLOWED_HOSTS`. Otherwise the response is `403 { "error": "host not allowed" }` regardless of credentials. A supplied foreign Origin is rejected even with bearer authentication. The main listener also rejects Cloudflare forwarding headers.
+Every request, including `/api/health`, must carry an allowed `Host`: `127.0.0.1`, `localhost` or `[::1]` (any port), or an entry of the daemon process's `ARISE_ALLOWED_HOSTS`. Otherwise the response is `403 { "error": "host not allowed" }` regardless of credentials. On authenticated API routes, a supplied foreign Origin is rejected even with bearer authentication. The main listener also rejects Cloudflare forwarding headers.
 
 Webhook ingress is a [separate listener](#webhook-ingress). Never expose the API listener through a public proxy. Do not put the API token in query parameters, webhook URLs, logs or shared examples.
 

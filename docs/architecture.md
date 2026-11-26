@@ -12,7 +12,7 @@ The SDK `API_VERSION` is 1. Configuration accepts `configVersion: 1` and default
 - `packages/builtins`: statically registered domain integrations and bundled assets; imports SDK and the HTTP client.
 - `packages/server`: composition root, application services, HTTP routes and infrastructure; wires core, adapters and built-ins.
 - `packages/client`: typed Hono client and stream transport; imports SDK and only the `AppType` type from the server.
-- `packages/cli`, `packages/mcp`, `packages/dashboard`: daemon clients, not store clients.
+- `packages/cli`, `packages/mcp`, `packages/dashboard`, `packages/desktop`: daemon clients, not store clients. The desktop shell imports no arise package.
 
 `defaults/` contains generic registry assets; `examples/` contains sample configuration and scripts. User configuration belongs only in the arise home or a project's `.arise/`.
 
@@ -32,19 +32,25 @@ Pipeline steps use `uses` to name an action and `with` for its validated options
 
 The step FSM stores control state in `step_state`: `pending`, `ready`, `running`, `succeeded`, `failed`, `retry_wait`, `paused`, `waiting`, `needs_human`, `skipped`, `cancelled`. A pure transition function decides the next state and effects; its imperative shell applies state, counters and transition records transactionally. Asynchronous effects are executed outside that transaction.
 
-Action outcomes include `success`, `fail`, `revise`, `wait`, `halt`; script actions additionally accept `retry`. Bounded `on.fail`, `on.revise`, `on.timeout` rules reset selected work. Infrastructure failures use typed errors and durable retry/quota timers rather than consuming repair loops.
+The action-result contract includes `success`, `fail`, `revise`, `wait`, `halt`, `timeout`, `retry` and `pause`. The built-in script action accepts only `success`, `fail`, `revise`, `wait` and `retry` in JSON output; execution failures can also become timeouts, infrastructure retries or quota pauses.
 
-Quest display state and lanes are derived at read time from control state and hints. Step API responses still read a **temporary `quest_steps` projection**, including persisted display status and detail. This is planned architectural debt, not the control-state authority: `step_state` drives execution and `step_transitions` provides its audit trail. The API exposes `revise` for revision outcomes.
+Bounded `on.fail`, `on.revise` and `on.timeout` rules reset selected work. Infrastructure failures use typed errors and durable retry/quota timers rather than consuming repair loops.
+
+Quest display state and lanes are derived at read time from control state and hints. Step API responses read the `quest_steps` projection, which persists display status and detail for compatibility. This projection is not the execution authority: `step_state` drives execution and `step_transitions` records its audit trail. The API exposes `revise` for revision outcomes.
 
 Facts (`quest_facts`) hold quest data, not retry/pause counters. Step outputs are separately addressable through `steps.<id>.outputs`; a facts/output compatibility bridge remains for built-in output declarations.
 
 ## Request routing
 
-Every start of work enters through one service, `RequestService.submit`, behind `POST /api/requests`. The CLI, MCP, dashboard, chat integrations, webhook, cron and watcher starts and module starts all call it; only an explicit pipeline start (`--pipeline`, `/pipelines/:id/run`) names the pipeline itself, and it still goes through `submit`. The service builds a `request.received` event and resolves it with the pure resolver in core (`routing/`): an explicit pipeline, then a channel `pipeline:` shorthand, then the first matching entry of `routes:` (static `match`/`if`, or a `route` script of kind `route`). There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
+Every start of work enters through `RequestService.submit`, behind `POST /api/requests`. The CLI, MCP, dashboard, chat integrations, webhooks, cron, watchers and modules use this service. An explicit pipeline start (`--pipeline`, `/pipelines/:id/run`) names the pipeline but still goes through `submit`.
 
-An accepted request records `request.received`, creates the quest and records `quest.routed` in one transaction; the decision (`by`, `rule`, `request`) is also stored as the quest fact `route`. A rejection records `request.rejected`. A repeated idempotency key returns the original outcome and creates nothing. Only the daemon's ingress may emit `request.*` and `quest.routed`. The LLM tier is an ordinary pipeline (the built-in `router`) that a route selects: it asks questions if allowed and calls the chosen pipeline as a child quest, restricted to the allowlist in its `with`.
+The service builds a `request.received` event and uses the resolver in core (`routing/`): explicit pipeline first, then channel `pipeline:` shorthand, then the first matching `routes:` entry. Rules use static `match`/`if` conditions or a script of kind `route`. There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
 
-`POST /api/routes/test` and `arise route test` run the same resolver without writing anything, and the dashboard Routes page uses them. Resolutions are counted in `arise_routes_total`. Quest display state never stores routing; the route is read from facts.
+An accepted request records `request.received`, creates the quest and records `quest.routed` in one transaction. Its decision (`by`, `rule`, `request`) is also stored as the quest fact `route`. A rejection records `request.rejected`. A repeated idempotency key returns the original outcome and creates nothing. Only the daemon's ingress may emit `request.*` and `quest.routed`.
+
+The built-in `router` is an ordinary pipeline selected by a route, not a separate ingress path. It asks questions if allowed and calls the chosen pipeline as a child quest, restricted to the allowlist in its `with`.
+
+`POST /api/routes/test` and `arise route test` resolve a request without creating a quest or recording ingress/routing events. Route and filter scripts still execute with the daemon's authority and may have side effects. The dashboard Routes page uses this preview. Accepted and rejected submissions, not previews, increment `arise_routes_total`. Routing decisions are read from quest facts, not stored as quest display state.
 
 ## Events and durable jobs
 
@@ -66,35 +72,42 @@ With a repository, a quest uses a repository workdir. Without one, agent work ca
 
 ## OpenCode runtime isolation
 
-The daemon owns one private OpenCode server (pinned to OpenCode 2.3.0) on a free loopback port behind a random password. It runs with its own config, data, state, cache and home under `$ARISE_HOME/runtime/opencode`,. The machine and user scope is blocked: the server never reads `~/.config/opencode`, `~/.claude`, `~/.agents` or a user's OpenCode database and credentials. The target repository scope is not blocked: inside a worktree OpenCode behaves like regular OpenCode and loads the repository's `AGENTS.md`, `.claude/` and `.opencode/` skills, `opencode.json(c)` and `.opencode/` configuration. Sessions live in that server's own database, so they never appear in a user's OpenCode. The adapter health-checks the server, restarts it after a crash, compares its reported version with the pin (a mismatch is logged, nothing else changes) and stops it with the daemon. All sessions and worktrees share this one process.
+The daemon owns one private OpenCode server on a free loopback port behind a random password. The adapter targets OpenCode 2.3.0; a reported version mismatch is logged, not rejected. All sessions and worktrees share this process.
 
-Permissions are enforced by OpenCode, not described in prompts. On every registry load the adapter generates the server configuration: built-in agents are disabled, the default agent denies everything, and every OpenCode-runtime agent `x` becomes the agent `arise-x`. Each session is created on that agent with an ordered rule list that starts with a deny-all rule, then the always-safe baseline, then only what the agent's bindings declare. OpenCode drops tools that are denied outright from the model's tool list and rejects the rest at call time. An agent that does not declare a skill or MCP server cannot see, load or call it.
+The server uses separate configuration, data, state, cache and home paths under `$ARISE_HOME/runtime/opencode`, rather than the user's OpenCode configuration, database or saved credentials. Sessions belong to this private server and do not appear in the user's OpenCode service. The adapter health-checks the process, restarts it after a crash and stops it with the daemon.
 
-| Declaration                                            | OpenCode rules                                                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| baseline                                               | allow `read`, `glob`, `grep`, `list`, `todowrite`, `todoread`                                                                |
-| `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                                  |
-| every agent                                            | deny `external_directory`, `question`, `subagent`, `execute`, `browser`, `generate_image` and the session/worktree utilities |
-| tool bindings                                          | allow `shell` for `<command> <args> *` of each bound tool only                                                               |
-| skill bindings                                         | allow `skill` for that skill's generated id; skill text is materialized as an OpenCode skill, not pasted into the prompt     |
-| MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; allow `<server>_*` and that server's resources only for agents that bind it      |
-| `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                                    |
+Repository guidance is still loaded: `AGENTS.md`, `.claude/` and `.opencode/` skills, `opencode.json(c)` and `.opencode/` configuration. OpenCode can also load configuration and `AGENTS.md`/`CLAUDE.md` from ancestor directories up to the filesystem root. Arise warns about recognized guidance files above the repository root. Use only trusted repositories.
 
-Tool classification is a static table for the pinned version (`runtime-opencode/policy.ts`), because OpenCode 2.3.0 exposes no tool catalog. A test fails when a tool documented for that version is missing from the table; at runtime, an unlisted tool name seen in session events is logged once and stays denied by the deny-all rule. Any permission question OpenCode raises is rejected and logged, so a session never waits for a human.
+OpenCode enforces permissions; prompts do not. On each registry load the adapter generates server configuration: built-in agents are disabled, the default agent denies everything, and each OpenCode-runtime agent `x` becomes `arise-x`. Session rules start with deny-all, add baseline tools, then grant the agent's declared bindings.
 
-Two hard policies in the generated configuration cannot be undone by repository configuration, because OpenCode evaluates policies from the broader (global) configuration after the narrower (project) ones: `tool.use` deny on `external_directory:*`, and `plugin.use` deny on `*`. Repository files can add agents, skills, MCP servers, commands and `permissions`, but a repository plugin is never loaded and no tool reaches outside the worktree. Agent permissions that arise sets on each session still apply last.
+| Declaration                                            | Generated OpenCode rules                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| baseline                                               | allow `read`, `glob`, `grep`, `list`, `todowrite`, `todoread`                                                     |
+| `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                       |
+| every agent                                            | deny `external_directory`, `question`, `subagent`, `execute`, `browser` and `generate_image`                      |
+| session/worktree utilities                             | deny session rename/move and worktree create/list/remove by action name; see the removal caveat below             |
+| tool bindings                                          | allow `shell` for `<command> <args> *` of each bound tool only                                                    |
+| skill bindings                                         | allow `skill` for that skill's generated id; materialize skill text as an OpenCode skill, not in the prompt       |
+| MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; grant `<server>_*` and that server's resources to agents that bind it |
+| `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                         |
 
-Security note (trusted repositories): repository configuration can widen what arise agents see and may do inside the worktree, for example by adding MCP servers or instructions. arise accepts this as a trusted-repository risk, the same as running OpenCode in that repository by hand. OpenCode also searches for configuration and `AGENTS.md`/`CLAUDE.md` from the worktree up to the filesystem root, so files in directories above the repository are loaded too; arise logs a warning for each such file it finds.
+In OpenCode 2.3.0, `opencode_worktree_remove` uses the `edit` permission, not an action named after the tool. It can therefore be offered to workspace-write agents despite the adapter's tool-name deny entry. Arise does not create its worktrees through OpenCode's worktree utility. Do not treat the utility restriction as filesystem confinement.
+
+Tool classification lives in `runtime-opencode/policy.ts`; OpenCode 2.3.0 exposes no tool catalog. A test checks that documented tools have classifications. Unlisted tool names seen in session events are logged once; unrecognized actions remain denied by default. Permission questions are rejected and logged automatically, so sessions never wait for a human permission reply.
+
+Two hard policies in the generated configuration cannot be undone by repository configuration: `tool.use` deny on `external_directory:*`, and `plugin.use` deny on `*`. OpenCode evaluates the broader global policies after project policies. Session permissions also apply. Arise grants its generated skills and MCP servers only to agents that bind them, but trusted repository configuration can add agents, skills, MCP servers, commands and instructions.
+
+These controls block repository plugins and OpenCode's external-directory mechanism, not OS access. Allowed shell commands, scripts and MCP processes can access resources outside the worktree. Shell commands inherit the daemon environment; no scoped API tokens or OS sandbox exist for these processes. `permissions.workspace: read` does not make bound executables read-only.
 
 Changing the generated configuration needs an OpenCode reload, which interrupts running steps. The adapter therefore applies it only after in-flight runs finish and holds new runs back for the duration; configurations that do not change cause no reload. A session reused by a different agent is switched to that agent and its permissions before the next prompt.
-
-Known limits (tracked for later): shell commands still inherit the daemon environment; no scoped API tokens or OS sandbox exist for allowed shell commands; `opencode_worktree_remove` uses the `edit` action, so write agents can see it, but the server records no worktrees because creation is denied.
 
 ## Automation and notifications
 
 Cron entries schedule a `then` action; manual runs use the same execution path. Watch templates produce persisted instances with parameters, state, cadence and expiration. Instances may run in the background or bind to a quest/session.
 
-Webhook admission verifies signatures/tokens, filters subscriptions and payloads, checks rate limits and deduplicates deliveries before accepting asynchronous work. Parsers normalize bodies or emit provider events; `then` actions execute through triggers. Delivery history records processing outcomes.
+Webhook admission applies the entry's configured HMAC, token or provider verification, subscription and payload filters, optional rate limit and delivery-key deduplication. Verification is optional: an entry without `verify` accepts requests without sender authentication. Deduplication requires a delivery identifier in the configured or provider-default header.
+
+Parsers normalize bodies or emit provider events; `then` actions execute through triggers. Delivery history records processing outcomes.
 
 Channels fan notifications out to log, Telegram and configured send scripts. Project channels are scoped to project quests. Channel `events` filters use actual notification kinds such as `quest.completed` and `quest.blocked`.
 

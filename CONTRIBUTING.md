@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping. arise is a Bun monorepo written in TypeScript.
+Arise is a Bun monorepo written in TypeScript. Use this guide to set up a checkout and verify a contribution.
 
 ## Setup
 
-Requirements: [Bun](https://bun.sh) 1.4+, `git`, and the [OpenCode](https://opencode.ai) CLI if you run agents.
+Use [Bun](https://bun.sh) 1.4+ and `git`. OpenCode-runtime execution also requires the [OpenCode](https://opencode.ai) CLI; the adapter targets version 2.3.0. The `llm` runtime and declared ACP runtimes have their own provider or executable requirements; see [Configuration](docs/config.md).
 
 ```bash
 git clone https://github.com/Fbin243/arise.git
@@ -14,7 +14,7 @@ bun install --frozen-lockfile
 
 Run `bun install --frozen-lockfile` again after every `git pull` or branch switch. A stale `node_modules` shows up as errors such as `Cannot find module '@arise/sdk/plugin'`.
 
-Packages run from source with no build step; only the dashboard builds (`bun run build`). To use your checkout as the `arise` command, run `bun link` in `packages/cli`.
+The daemon and CLI workspace packages run from source. `bun run build` builds the dashboard; the desktop app has a separate build described below. To use your checkout as the `arise` command, run `bun link` in `packages/cli`.
 
 ## Before you push
 
@@ -23,7 +23,11 @@ bun run check
 bun run denylist
 ```
 
-`bun run check` runs lint, format check, typecheck, unused-code analysis, SDK API and config schema checks, tests with coverage, per-package coverage floors, diff coverage and the dashboard build. `bun test` runs the tests alone and also verifies that every `arise <command>` in the documentation exists in the CLI. `bun run format` fixes formatting. `bun run denylist` scans tracked files for private patterns; it needs `~/.arise/denylist.txt` or `ARISE_DENYLIST` to check content.
+`bun run check` runs lint, format check, typecheck, unused-code analysis, SDK API, desktop-version and config-schema checks, tests with coverage, per-package and diff-coverage gates, and the dashboard build.
+
+`bun test` runs tests without the other quality gates. Its documentation test checks recognized CLI command/subcommand names in selected Markdown files; it does not validate every flag, argument, link or example. Run `bun run docs:check` for that command-name check alone. `bun run format` fixes formatting.
+
+`bun run denylist` checks tracked paths and, when private patterns are available through `~/.arise/denylist.txt` or `ARISE_DENYLIST`, tracked content. A forbidden-path-only pass is not a content-scan pass.
 
 Git hooks (installed by `bun install`) check staged content, lint, format and types, and enforce commit messages.
 
@@ -36,7 +40,7 @@ Git hooks (installed by `bun install`) check staged content, lint, format and ty
 - `bun run desktop:check` runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, and the package typecheck and tests. CI runs it in the `desktop-check` job.
 - Run the shell with `bun run --filter @arise/desktop tauri dev` after preparing the sidecar: `bun run build:binary --host && bun run desktop:sidecar --host`. `bun run desktop:build` does both and produces the bundles.
 - `bun run desktop:version` checks that the desktop version files match the root version; `bun run desktop:version --set <version>` updates them.
-- Releases are built by `.github/workflows/release.yml` (see [Setup](docs/setup.md#releases)). `bun scripts/release.ts bump <version>` updates every version; `bun scripts/release.ts verify-tag v<version>` checks them against a tag.
+- Releases are built by `.github/workflows/release.yml` (see [Release validation](docs/release-checklist.md)). `bun scripts/release.ts bump <version>` updates every version; `bun scripts/release.ts verify-tag v<version>` checks them against a tag.
 - The dashboard is not part of the desktop bundle. Do not make the daemon's dashboard serving or login depend on the desktop app.
 - Rust sources follow the same rules as TypeScript: no comments, files under 500 lines, and no `unwrap`, `expect`, `panic!` or `todo!` (denied in `Cargo.toml`). Commit `Cargo.lock`.
 
