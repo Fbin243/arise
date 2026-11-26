@@ -21,15 +21,18 @@
     "format:check": "biome format .",
     "knip": "knip",
     "sdk:api": "bun scripts/sdk-api.ts",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
-    "desktop:check": "bun run --filter @arise/desktop typecheck && bun test packages/desktop && bun run --filter @arise/desktop check:rust",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run knip && bun run sdk:api && bun run desktop:version && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
+    "desktop:check": "bun run desktop:version && bun run --filter @arise/desktop typecheck && bun test packages/desktop && bun run --filter @arise/desktop check:rust",
     "docs:check": "bun scripts/docs-check.ts",
     "denylist": "bun scripts/denylist.ts",
     "denylist:history": "bun scripts/denylist.ts --history",
     "audit": "bun audit --audit-level=high --prod",
     "config:schema": "bun scripts/config-schema.ts",
     "build:binary": "bun scripts/build-binary.ts",
-    "binary:smoke": "bun scripts/binary-smoke.ts"
+    "binary:smoke": "bun scripts/binary-smoke.ts",
+    "desktop:version": "bun scripts/desktop-version.ts",
+    "desktop:sidecar": "bun scripts/desktop-sidecar.ts",
+    "desktop:build": "bun run build:binary --host && bun run desktop:sidecar --host && bun run --filter @arise/desktop build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

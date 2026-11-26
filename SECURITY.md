@@ -41,6 +41,21 @@ arise is a single-user daemon that runs automation with the authority of the use
 | Accidental exposure when binding beyond loopback | `ARISE_HOST` defaults to `127.0.0.1`; a non-loopback value requires `ARISE_API_TOKEN` from the environment, never the generated file, or the daemon refuses to start; the webhook listener always stays on loopback | `packages/server/src/boot/env.test.ts`, `packages/server/src/boot/secrets.test.ts`, `packages/server/src/boot/daemon.test.ts` |
 | Secrets on disk readable by others | Home `0700`, token and secret files `0600`, generated secrets never written to `.env` | `packages/server/src/boot/secrets.test.ts` |
 
+### Desktop app
+
+The desktop app (`packages/desktop`) is a shell around the daemon; the dashboard is still served by the daemon over HTTP and is never bundled into the app.
+
+| Threat | Mitigation | Tests |
+| --- | --- | --- |
+| The dashboard page calling Tauri commands | Only the bundled startup and error page has an IPC capability (`capabilities/local-page.json`, local origin only, with three app commands and event listening). The dashboard origin, `http://127.0.0.1:<port>`, has no capability, so it cannot invoke any command or plugin | `packages/desktop/src-tauri/capabilities/local-page.json` |
+| Navigation to other sites inside the app window | The window may navigate only to the bundled page and the exact daemon origin; other web links, and `window.open`, go to the default browser; other schemes are dropped | `window.rs` unit tests |
+| API token in a URL or in browser history | The shell reads `ARISE_API_TOKEN` or `$ARISE_HOME/state/api-token` and calls `POST /api/dashboard/login` with a bearer header; only the returned single-use link is opened, and only when it points at `http://127.0.0.1:<port>`. The token is never put in a URL, a log or the webview | `login.rs` unit tests |
+| Arbitrary programs started from the webview | The shell starts only the bundled `arise` sidecar with the argument `daemon`, from Rust; no shell plugin permission is granted to any webview | `daemon.rs` unit tests |
+| Killing a daemon the user runs | On quit the app stops the daemon only when line 2 of `$ARISE_HOME/state/daemon.pid` is the app's own pid | `process.rs` unit tests |
+| Orphaned daemon after an app crash | The daemon watches `ARISE_PARENT_PID` and stops within seconds | `packages/server/src/boot/parent-watch.test.ts` |
+
+The release bundles are unsigned and not notarised: verify the checksum published with the release, and see [docs/desktop.md](docs/desktop.md) for how to open an unsigned app. A local process of the same user can still read the token file, as before.
+
 ### Out of scope
 
 - A compromised machine or user account: anyone who can read `$ARISE_HOME` or run code as the user already has every asset above.

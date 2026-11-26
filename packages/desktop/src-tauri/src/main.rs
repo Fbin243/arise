@@ -1,5 +1,95 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+mod config;
+mod daemon;
+mod flow;
+mod health;
+mod login;
+mod process;
+mod status;
+mod tray;
+mod window;
+
+use config::Config;
+use flow::{Shared, Target};
+use tauri::webview::NewWindowResponse;
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
+
+fn open_external(app: &tauri::AppHandle, url: &Url) {
+    if window::opens_externally(url) {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    }
+}
+
+fn create_window(app: &tauri::App) -> tauri::Result<()> {
+    let shared = app.state::<Shared>();
+    let origin = shared
+        .config
+        .as_ref()
+        .ok()
+        .and_then(|config| Url::parse(&config.origin()).ok());
+    let navigation_handle = app.handle().clone();
+    let new_window_handle = app.handle().clone();
+    let main = WebviewWindowBuilder::new(
+        app,
+        window::MAIN_LABEL,
+        WebviewUrl::App("index.html".into()),
+    )
+    .title("Arise")
+    .inner_size(1280.0, 800.0)
+    .min_inner_size(640.0, 480.0)
+    .on_navigation(move |url| {
+        let allowed = window::allows_navigation(url, origin.as_ref());
+        if !allowed {
+            open_external(&navigation_handle, url);
+        }
+        allowed
+    })
+    .on_new_window(move |url, _features| {
+        open_external(&new_window_handle, &url);
+        NewWindowResponse::Deny
+    })
+    .build()?;
+    if let Ok(mut local) = shared.local_url.lock() {
+        *local = main.url().ok();
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), tauri::Error> {
-    tauri::Builder::default().run(tauri::generate_context!())
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::reveal(app)
+        }))
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(Shared::new(Config::from_env()))
+        .invoke_handler(tauri::generate_handler![
+            commands::status,
+            commands::retry,
+            commands::open_logs
+        ])
+        .setup(|app| {
+            create_window(app)?;
+            tray::install(app)?;
+            flow::spawn(app.handle(), |app| flow::open(app, Target::Window));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())?;
+    app.run(|app, event| match event {
+        RunEvent::Exit => flow::shutdown(app),
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => window::reveal(app),
+        _ => {}
+    });
+    Ok(())
 }
