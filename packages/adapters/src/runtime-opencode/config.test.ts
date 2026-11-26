@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { RuntimeConfig, render } from "./config.js";
@@ -17,11 +17,12 @@ test("renders locked defaults, disabled built-ins and explicit profiles", () => 
   );
   const config = rendered.config;
   expect(config["default_agent"]).toBe("arise-locked");
-  expect(config["plugins"]).toEqual([]);
+  expect(config["plugins"]).toEqual(["@tarquinen/opencode-dcp@3.2.1"]);
   expect(config["instructions"]).toBeUndefined();
   expect(config["policies"]).toEqual([
     { action: "tool.use", resource: "external_directory:*", effect: "deny" },
     { action: "plugin.use", resource: "*", effect: "deny" },
+    { action: "plugin.use", resource: "@tarquinen/opencode-dcp", effect: "allow" },
   ]);
   expect(config["skills"]).toEqual(["/skills"]);
   expect(config["agents"]).toMatchObject({
@@ -83,6 +84,49 @@ test("fails a run that needs an unavailable MCP server and warns on registry rel
     config.replace([{ ...profile, binding: { ...profile.binding, mcps: [broken] } }]);
     expect(warnings[0]).toContain("unavailable");
     expect(() => config.needs({ ...profile, binding: { ...profile.binding, mcps: [broken] } })).toThrow("mcp broken is unavailable");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("defaults DCP to a private 100K context threshold and grants compression to agents", () => {
+  const dir = mkdtempSync(join(tmpdir(), "arise-dcp-"));
+  try {
+    const config = new RuntimeConfig(dir, () => undefined);
+    const path = join(config.directory, "dcp.json");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      enabled: true,
+      autoUpdate: false,
+      compress: {
+        permission: "allow",
+        maxContextLimit: 100000,
+        minContextLimit: 100000,
+        summaryBuffer: false,
+        nudgeFrequency: 1,
+        nudgeForce: "strong",
+      },
+    });
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(render({ profiles: [profile], skills: [], mcps: [] }, "/skills", () => undefined).config["agents"]).toMatchObject({
+      "arise-reader": { permissions: expect.arrayContaining([{ action: "compress", resource: "*", effect: "allow" }]) },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("preserves existing DCP JSON and JSONC settings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "arise-dcp-preserve-"));
+  try {
+    for (const extension of ["json", "jsonc"]) {
+      const root = join(dir, extension);
+      mkdirSync(join(root, "config"), { recursive: true });
+      const path = join(root, "config", `dcp.${extension}`);
+      writeFileSync(path, '{"enabled":false}');
+      new RuntimeConfig(root, () => undefined);
+      expect(readFileSync(path, "utf8")).toBe('{"enabled":false}');
+      if (extension === "jsonc") expect(existsSync(join(root, "config", "dcp.json"))).toBe(false);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

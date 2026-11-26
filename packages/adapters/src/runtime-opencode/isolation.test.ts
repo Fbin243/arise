@@ -263,6 +263,12 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     host.profileSettings?.write({ autoSwitch: false });
   });
 
+  test("offers the pinned DCP compression tool in the isolated runtime", async () => {
+    const result = await attempt(reader, "read", { path: join(directory, "opencode.json") });
+    expect(result.offered).toContain("compress");
+    expect(result.prompt).toContain("compress");
+  }, 60000);
+
   test("loads the repository's own skills, agents and configuration like regular OpenCode", async () => {
     let skills = "";
     for (let tries = 0; tries < 50 && !skills.includes("repoclaudedir"); tries += 1) {
@@ -315,7 +321,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     const target = join(directory, "reader.txt");
     const denied = await attempt(reader, "write", { path: target, content: "x" });
     expect(existsSync(target)).toBe(false);
-    expect(denied.offered.sort()).toEqual(["glob", "grep", "read"]);
+    expect(denied.offered.sort()).toEqual(["compress", "glob", "grep", "read"]);
     const outside = join(root, "outside.txt");
     await attempt(writer, "write", { path: outside, content: "x" });
     expect(existsSync(outside)).toBe(false);

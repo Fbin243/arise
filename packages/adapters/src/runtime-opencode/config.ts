@@ -9,6 +9,7 @@ const LOCKED = [{ action: "*", resource: "*", effect: "deny" }];
 const POLICIES = [
   { action: "tool.use", resource: "external_directory:*", effect: "deny" },
   { action: "plugin.use", resource: "*", effect: "deny" },
+  { action: "plugin.use", resource: "@tarquinen/opencode-dcp", effect: "allow" },
 ];
 
 export interface Catalog {
@@ -56,7 +57,7 @@ export function render(catalog: Catalog, skillsDirectory: string, lookup: EnvLoo
     agents,
     mcp: { servers },
     skills: [skillsDirectory],
-    plugins: [],
+    plugins: ["@tarquinen/opencode-dcp@3.2.1"],
     policies: POLICIES,
     snapshots: false,
     formatter: false,
@@ -83,7 +84,29 @@ export class RuntimeConfig {
     this.path = join(this.directory, "opencode.json");
     this.skillsDirectory = join(this.directory, "bound-skills");
     mkdirSync(this.skillsDirectory, { recursive: true, mode: 0o700 });
+    this.writeDcp();
     this.commit();
+  }
+
+  private writeDcp(): void {
+    const path = join(this.directory, "dcp.json");
+    if (existsSync(path) || existsSync(join(this.directory, "dcp.jsonc"))) return;
+    writeFileSync(
+      path,
+      JSON.stringify({
+        enabled: true,
+        autoUpdate: false,
+        compress: {
+          permission: "allow",
+          maxContextLimit: 100000,
+          minContextLimit: 100000,
+          summaryBuffer: false,
+          nudgeFrequency: 1,
+          nudgeForce: "strong",
+        },
+      }),
+      { mode: 0o600 },
+    );
   }
 
   replace(profiles: Profile[]): boolean {

@@ -24,7 +24,8 @@ export function modelFixture() {
       const body: unknown = await request.json();
       requests.push(JSON.stringify(body));
       const messages = typeof body === "object" && body !== null && "messages" in body ? body.messages : [];
-      const script = scripts.get(lastUserText(messages));
+      const text = lastUserText(messages);
+      const script = scripts.get(text) ?? [...scripts].findLast(([prompt]) => text.includes(prompt))?.[1];
       const choices =
         script === undefined || hasToolResult(messages)
           ? { delta: { content: "done" }, finish_reason: "stop" }

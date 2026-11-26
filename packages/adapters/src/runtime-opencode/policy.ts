@@ -10,6 +10,7 @@ export const TOOL_CLASSES: Readonly<Record<string, "safe" | "edit" | "declared" 
   list: "safe",
   todowrite: "safe",
   todoread: "safe",
+  compress: "safe",
   edit: "edit",
   write: "edit",
   patch: "edit",
