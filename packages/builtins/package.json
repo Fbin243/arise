@@ -11,8 +11,8 @@
     "@arise/sdk": "workspace:*",
     "@octokit/rest": "^21.0.0",
     "execa": "^10.2.1",
-    "grammy": "^1.30.0",
-    "minimatch": "^10.0.1"
+    "grammy": "^1.48.0",
+    "minimatch": "^11.0.9"
   },
   "exports": {
     ".": "./src/index.ts"
