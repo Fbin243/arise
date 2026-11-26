@@ -17,7 +17,7 @@ Downloads require an account with repository access. Checksums provide integrity
 
 RC1's Debian control version `1.0.0-rc.1` sorts after stable ([#69](https://github.com/Fbin243/arise/issues/69)). Release packaging now converts only Debian control versions to `1.0.0~rc.N` before size, sidecar smoke, upload and checksum gates. Payload bytes, product versions and SemVer filenames are preserved. Existing RC1 installs need the [one-time explicit local-package downgrade](desktop.md#debian-release-candidate-upgrades); the published RC1 tag and assets will not be replaced.
 
-The 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT regressions passed in [PR #71 CI](https://github.com/Fbin243/arise/actions/runs/45750170267). This is not a clean-machine installation test. Corrected full bundles must still pass the release gates in a new RC.
+PR #71 merged with all five final checks green, including the 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT regressions ([CI](https://github.com/Fbin243/arise/actions/runs/45751366423)). This is not a clean-machine installation test. RC2 (`1.0.0-rc.2`) is prepared but unpublished; corrected full bundles must still pass the release gates before publication.
 
 RC1's [release workflow](https://github.com/Fbin243/arise/actions/runs/45744418456) passed on attempt 2 after Intel/Linux startup-budget failures; no code or thresholds changed, and the cause remains unproven. All eight published archive checksums passed subsequent verification. GUI/tray checks, old-database migration, live-agent recovery and 3–7-day real-work soak remain unverified.
 
