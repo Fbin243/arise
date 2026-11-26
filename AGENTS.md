@@ -24,10 +24,12 @@
 - Bun is the package manager, runtime (`bun:sqlite`, `Bun.serve`) and test runner (`bun:test`). Packages run from `src` with no build step; only the dashboard builds.
 - Biome lints and formats (every rule is an error; the only overrides are the package entrypoints, the env modules and test files); `scripts/rules.ts` enforces no comments, no consumer project references, layering (including builtins importing only `@arise/sdk`), no domain words in core, no git terms in core and sdk, no `as unknown as`/`as never`, no swallowed rejections, SQL only in the store, a sibling test for every core and sdk source, a test with no `expect`, and the 500-line file limit for every package; `scripts/denylist.ts` enforces the denylist and forbidden paths.
 - Dashboard: React, Vite and Tailwind CSS v4 utilities.
+- Desktop: `packages/desktop` is a Tauri v2 shell with a TypeScript `src/` and a Rust crate in `src-tauri/`. It imports no arise package and talks to the daemon over HTTP only. Rust has its own gate, `bun run desktop:check` (`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, package typecheck and tests), run by the `desktop-check` CI job; `bun run check` does not need Rust.
+- Rust rules: no comments of any kind (`//`, `///`, `//!`, `/* */`), files stay under 500 lines (both enforced by `scripts/rules.ts`), and `[lints.clippy]` in `Cargo.toml` denies `unwrap_used`, `expect_used`, `panic` and `todo`. Commit `Cargo.lock`; never commit `src-tauri/target`, `gen` or `binaries`.
 
 ## Commands
 
-- `bun run lint`, `bun run format`, `bun run format:check`, `bun run typecheck`, `bun test`, `bun run build`, `bun run check`, `bun run denylist`.
+- `bun run lint`, `bun run format`, `bun run format:check`, `bun run typecheck`, `bun test`, `bun run build`, `bun run check`, `bun run desktop:check`, `bun run denylist`.
 - Quality gate: `bun run knip` (unused exports, files, dependencies), `bun run sdk:api`, `bun run test:coverage`, `bun run coverage` (fixed floors: core 80, sdk 90, every other package 60, no exceptions), `bun run coverage:diff` (changed lines vs the merge-base with `main`).
 - CI only: `bun run audit` (runs `bun audit`, needs the network).
 - Pre-commit hook runs the denylist check on staged content, then lint, format check and typecheck. The commit-msg hook enforces Conventional Commits and warns when a `fix:` commit stages no `*.test.ts`.

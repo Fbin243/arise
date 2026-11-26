@@ -22,6 +22,7 @@
     "knip": "knip",
     "sdk:api": "bun scripts/sdk-api.ts",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run knip && bun run sdk:api && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
+    "desktop:check": "bun run --filter @arise/desktop typecheck && bun test packages/desktop && bun run --filter @arise/desktop check:rust",
     "docs:check": "bun scripts/docs-check.ts",
     "denylist": "bun scripts/denylist.ts",
     "denylist:history": "bun scripts/denylist.ts --history",

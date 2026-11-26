@@ -27,13 +27,23 @@ bun run denylist
 
 Git hooks (installed by `bun install`) check staged content, lint, format and types, and enforce commit messages.
 
+## Desktop app
+
+`packages/desktop` is the Tauri v2 desktop shell. You only need Rust for it; `bun run check` never requires Rust.
+
+- Install the stable Rust toolchain with `rustup` (including `clippy` and `rustfmt`).
+- On Linux, install the WebKit build dependencies: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` and `build-essential`. On macOS the Xcode command line tools are enough.
+- `bun run desktop:check` runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, and the package typecheck and tests. CI runs it in the `desktop-check` job.
+- Run the shell with `bun run --filter @arise/desktop tauri dev`.
+- Rust sources follow the same rules as TypeScript: no comments, files under 500 lines, and no `unwrap`, `expect`, `panic!` or `todo!` (denied in `Cargo.toml`). Commit `Cargo.lock`.
+
 ## Commits and pull requests
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`, with `!` and a `BREAKING CHANGE:` footer for incompatible changes. A `fix:` commit must include a test that reproduces the bug. Keep pull requests small and focused, and describe what changed and how you verified it.
 
 ## Rules
 
-- No comments in source files. Make the code say it, and put explanations in `docs/`.
+- No comments in source files, Rust included. Make the code say it, and put explanations in `docs/`.
 - No `any`, no non-null assertions (`!`), no enums, no default exports, no nested ternaries, no `console` outside `packages/cli`, no `biome-ignore` or inline lint configuration. Handle every promise and every switch case, and narrow `unknown` before use.
 - Respect the package layering: `@arise/sdk` imports nothing from arise; `core` imports only `sdk`; `adapters` import only `core` and `sdk`; `builtins` import only `sdk` and `@arise/client`; `client` imports only `sdk` and the `AppType` type from `@arise/server/api`; `server` imports `core`, `adapters`, `builtins` and `sdk`; `cli` and `mcp` talk to the daemon over HTTP only.
 - Core stays generic: no GitHub, VCS, pull request, merge, plan, verify or chat-tool vocabulary in `packages/core/src`. Domain behaviour goes in a built-in integration under `packages/builtins`; user-defined behaviour is a script that arise runs, never code that arise loads.

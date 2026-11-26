@@ -19,6 +19,9 @@
       "!**/dist",
       "!**/node_modules",
       "!bun.lock",
+      "!packages/desktop/src-tauri/target",
+      "!packages/desktop/src-tauri/gen",
+      "!packages/desktop/src-tauri/binaries",
       "!scripts/sdk-api.snapshot.d.ts"
     ]
   },
@@ -96,7 +99,8 @@
         "packages/cli/src/main.ts",
         "packages/mcp/src/index.ts",
         "packages/mcp/src/main.ts",
-        "packages/client/src/index.ts"
+        "packages/client/src/index.ts",
+        "packages/desktop/src/index.ts"
       ],
       "linter": { "rules": { "performance": { "noBarrelFile": "off" } } }
     },

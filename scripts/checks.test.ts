@@ -95,3 +95,30 @@ describe("checkFile", () => {
     ]);
   });
 });
+
+describe("checkFile for desktop", () => {
+  it("forbids arise imports in the desktop package", () => {
+    expect(messages("packages/desktop/src/a.ts", 'import { x } from "@arise/sdk";')).toEqual(["desktop must not depend on sdk"]);
+    expect(messages("packages/desktop/src/a.ts", 'import { x } from "@arise/client";')).toEqual(["desktop must not depend on client"]);
+  });
+
+  it("forbids other packages from importing desktop", () => {
+    expect(messages("packages/core/src/a.ts", 'import { x } from "@arise/desktop";')).toEqual(["core must not depend on desktop"]);
+  });
+
+  it("reports comments in rust sources", () => {
+    const src = 'fn a() {} // one\n/// two\nfn b() { let s = "// no"; }';
+    expect(checkFile("packages/desktop/src-tauri/src/main.rs", src)).toEqual([
+      { file: "packages/desktop/src-tauri/src/main.rs", line: 1, message: "comments are not allowed" },
+      { file: "packages/desktop/src-tauri/src/main.rs", line: 2, message: "comments are not allowed" },
+    ]);
+  });
+
+  it("limits rust files to 500 non-blank lines and rejects consumer references", () => {
+    const lines = Array.from({ length: 501 }, (_, i) => `const A${i}: u32 = ${i};`).join("\n");
+    expect(messages("packages/desktop/src-tauri/src/big.rs", lines)).toEqual(["file has 501 non-blank lines (max 500)"]);
+    const name = ["fbin", "playground"].join("-");
+    expect(messages("packages/desktop/src-tauri/src/a.rs", `const A: &str = "${name}";`)).toEqual(["never reference a consumer project"]);
+    expect(messages("packages/desktop/src-tauri/src/ok.rs", "fn main() {}")).toEqual([]);
+  });
+});
