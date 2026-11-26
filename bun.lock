@@ -14,7 +14,7 @@
     },
     "packages/adapters": {
       "name": "@arise/adapters",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@ai-sdk/openai": "^4.0.122",
         "@arise/core": "workspace:*",
@@ -26,7 +26,7 @@
     },
     "packages/builtins": {
       "name": "@arise/builtins",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@arise/client": "workspace:*",
         "@arise/sdk": "workspace:*",
@@ -38,7 +38,7 @@
     },
     "packages/cli": {
       "name": "@arise/cli",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "bin": {
         "arise": "./src/main.ts",
       },
@@ -50,7 +50,7 @@
     },
     "packages/client": {
       "name": "@arise/client",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@arise/sdk": "workspace:*",
         "hono": "^4.13.20",
@@ -61,7 +61,7 @@
     },
     "packages/core": {
       "name": "@arise/core",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@arise/sdk": "workspace:*",
         "@marcbachmann/cel-js": "^8.0.0",
@@ -74,7 +74,7 @@
     },
     "packages/dashboard": {
       "name": "@arise/dashboard",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@arise/client": "workspace:*",
         "@tanstack/react-query": "^5.108.3",
@@ -98,7 +98,7 @@
     },
     "packages/desktop": {
       "name": "@arise/desktop",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@tauri-apps/api": "^2.12.0",
       },
@@ -108,7 +108,7 @@
     },
     "packages/mcp": {
       "name": "@arise/mcp",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "bin": {
         "arise-mcp": "./src/main.ts",
       },
@@ -121,14 +121,14 @@
     },
     "packages/sdk": {
       "name": "@arise/sdk",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/server": {
       "name": "@arise/server",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "bin": {
         "arise-daemon": "./src/boot/main.ts",
       },
@@ -157,7 +157,7 @@
     },
     "tests": {
       "name": "@arise/e2e",
-      "version": "1.0.0-rc.3",
+      "version": "1.0.0",
       "dependencies": {
         "@arise/adapters": "workspace:*",
         "@arise/builtins": "workspace:*",

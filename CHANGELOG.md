@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-27
+
+First non-prerelease version, distributed through the private repository. Default assets are Darwin arm64 and x64 CLI archives, the Apple silicon macOS DMG and `SHA256SUMS`. Linux artifacts remain opt-in; no Intel DMG is produced.
+
+### Added
+
+- Saved provider account profiles, account labels, usage displays and an opt-in automatic account switch within the same provider. Automatic switching is disabled by default; Claude account selection applies only to new sessions.
+- Global account and diagnostic panels, list search and keyboard navigation, reusable motion and icon tooltips, and refreshed desktop and tray icons.
+
+### Changed
+
+- Dashboard configuration editing preserves unrelated YAML content.
+- Package, CLI and desktop versions are synchronized at `1.0.0`. Configuration format and SDK API remain at version 1.
+
+### Known limitations
+
+- macOS artifacts are ad-hoc signed, not publisher-signed or notarized. Private releases have no provenance attestations, cosign signatures or SBOMs.
+- Clean-machine GUI installation, native Intel CLI validation, old-database migration, live-agent recovery and a 3–7-day real-work soak remain unverified. This version does not establish public-release readiness or bug-free autonomous operation.
+- Real denylist patterns are not configured locally or in CI. Forbidden-path checks still run; no content or full-history scan is claimed. Public distribution remains blocked on the existing security and release gates.
+
 ## [1.0.0-rc.3] - 2026-11-26
 
 Private release candidate. The default release is Mac-only: two Darwin CLI tarballs, the Apple silicon DMG and `SHA256SUMS`. GUI/clean-machine testing, real-work soak and public/security acceptance remain unverified.
