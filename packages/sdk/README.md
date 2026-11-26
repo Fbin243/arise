@@ -1,21 +1,50 @@
 # @arise/sdk
 
-This package is the extension contract for arise: plugin APIs, adapter SPIs, and the script protocol. It is not an HTTP client and is unrelated to `@opencode-ai/sdk`.
+This package defines arise's TypeScript contracts for first-party integrations and runtime/process adapters, plus the out-of-process script protocol. It is not an HTTP client and is unrelated to `@opencode-ai/sdk`.
 
-`API_VERSION` is **1**, the same number as the product major version. A plugin whose `apiVersion` does not match the host is rejected at load, and packs declare the range they support (`arise: ">=1.0 <2"`).
+These APIs do not provide a user plugin loader. Builtin TypeScript definitions are statically registered by the application. User extensions are [scripts](../../docs/scripts.md), YAML definitions and [packs](../../docs/packs.md); the daemon does not import user TypeScript.
+
+`API_VERSION` is **1**, the same number as the product major version. Registered modules whose `apiVersion` does not match the host are rejected. Packs declare a compatible product range, such as `arise: ">=1.0 <2"`; their own versions are independent.
 
 Licensed under Apache-2.0.
 
 ## Subpaths
 
-| Import                | Audience        | Contents                                                                                                                                          |
-| --------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@arise/sdk/plugin`   | plugin authors  | `defineAction`, `defineGuardrail`, `defineChannel`, `defineWatcher`, `defineRuntime`, `defineWebhookParser`, capabilities, `AriseClient`, signals |
-| `@arise/sdk/ports`    | adapter authors | `AgentRuntime` / `RuntimePort`, `ScriptPort`, `ShellPort`                                                                                         |
-| `@arise/sdk/protocol` | script authors  | script protocol, webhook signatures, watcher / guardrail / channel I/O                                                                            |
+| Import                | Audience                 | Contents                                                                                                                                                            |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@arise/sdk/plugin`   | integration contributors | `defineAction`, `defineGuardrail`, `defineChannel`, `defineWatcher`, `defineRuntime`, `defineWebhookParser`, capabilities, `AriseClient`, signals and extension I/O |
+| `@arise/sdk/ports`    | adapter authors          | `AgentRuntime` / `RuntimePort`, `ScriptPort`, `ShellPort`, notification and process I/O                                                                             |
+| `@arise/sdk/protocol` | script authors           | `SCRIPT_PROTOCOL`, `SCRIPT_KINDS`, parsed `ScriptOutput`, builtin delivery targets and webhook signatures                                                           |
 
-`@arise/sdk` re-exports all three. Built-in packages import `@arise/sdk` only.
+`@arise/sdk` re-exports all three. The SDK imports no other arise package. Builtins use these contracts and may use `@arise/client` for daemon HTTP calls. SDK `AriseClient` is an interface, not the concrete HTTP transport.
 
 ## Extension points
 
-There are exactly six: Action, Watcher, Webhook parser, Runtime, Guardrail, Channel. There is no Integration extension. `Module` is only a grouping type for first-party builtins (a list of `define*` contributions plus assets), not a seventh lifecycle. Builtin TypeScript modules export those `define*` contributions plus an asset directory. Configuration (Agent, Pipeline, Trigger, Cron, Skill, MCP, Event schema) is YAML. Which pipeline serves a request is decided by `routes:` in `config.yaml`; there is no default pipeline. Runtime data (Quest, Facts, Outputs, Labels, step state) is not shared across quests. There is no workspace or notifier port: git lives outside the SDK (the `repo` capability is neutral, a quest may have no repo), and notifications go through Channels.
+There are exactly six contracts:
+
+- **Action:** validated step options/outputs, execution results and optional signal handling.
+- **Watcher:** polling input, state and emitted events.
+- **Webhook parser:** verification and payload-to-event parsing.
+- **Runtime:** agent execution, capabilities and abort.
+- **Guardrail:** allow, block, modify or after-agent retry decisions.
+- **Channel:** notification delivery.
+
+There is no separate Integration lifecycle. `Module` groups first-party `define*` contributions; the builtin registration supplies an asset directory alongside them. It is not a seventh extension point.
+
+## Results and script protocol
+
+Native actions return `ActionResult` with `kind`, `detail` and optional `outputs`/`needsHuman`. Kinds are `success`, `fail`, `revise`, `wait`, `halt`, `timeout`, `retry`, `pause`.
+
+Do not copy this list into a file script's JSON `outcome`. The process runner uses protocol `1`, kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`, and parsed outputs `silent`, `text`, `json`, `failed`. Each caller interprets that output:
+
+- Generic script file steps accept success/fail/revise/wait/retry and receive the generic quest/step envelope.
+- File-declared actions receive options under `params`, require JSON and accept success/fail/revise/wait/halt.
+- Shell steps do not use JSON stdin/stdout protocol.
+
+See [Scripts](../../docs/scripts.md) for exact fields, silence semantics, timeouts and side effects.
+
+## Configuration and runtime data
+
+Agents, pipelines, triggers, cron, skills, MCP definitions and event schemas are configuration, not additional SDK lifecycles. `routes` in `config.yaml` chooses the pipeline for a request without an explicit pipeline; there is no default pipeline.
+
+Quest facts, outputs, labels and step state are scoped to each quest, not shared global state. There is no workspace or notifier port: the neutral `repo` capability can be unavailable for a repository-free quest, concrete repository behavior lives outside the SDK, and notifications go through Channels.
