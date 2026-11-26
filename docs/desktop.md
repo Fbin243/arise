@@ -1,52 +1,78 @@
 # Desktop app
 
-arise has two ways to reach the dashboard, and they work side by side:
+The desktop app starts or finds the arise daemon, signs in to its dashboard and keeps a tray icon. Closing the window leaves cron jobs and webhooks running.
 
-- **Web dashboard.** Run `arise daemon` (from source or the prebuilt binary) and open `http://127.0.0.1:7777` in any browser, using the single-use link from `arise dashboard`. Nothing about this path depends on the desktop app.
-- **Desktop app.** A small Tauri shell that starts or finds the daemon for you, signs in without a link, and keeps a tray icon so cron jobs and webhooks keep running when the window is closed.
-
-The desktop app does not contain the dashboard. The dashboard stays inside the daemon and is served over HTTP exactly as before; the app only opens a window on `http://127.0.0.1:<port>` and can hand the same address to your browser (tray item **Open in Browser**). You can run the web dashboard and the desktop app at the same time against the same daemon.
+The daemon serves the dashboard; the app opens it at `http://127.0.0.1:<port>`. You can use the app and a browser at the same time. For a [web-only setup](#using-only-the-browser), run the daemon from the CLI or source instead.
 
 ## Install
 
-Releases are attached to [GitHub releases](https://github.com/Fbin243/arise/releases): `Arise_<version>_<arch>.dmg` for macOS (Apple silicon and Intel), and an AppImage and a `.deb` for Linux. The bundles are **not signed or notarised**, so the first launch needs one extra step.
+The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1), published on 2026-11-26, includes:
 
-Requirements: macOS 13 or later, or Linux with webkit2gtk 4.1 (Ubuntu 22.04 or equivalent, glibc 2.35 or later). `git` must be installed. The OpenCode CLI is only needed for agent steps; see [OpenCode](#opencode).
+- Apple silicon macOS: `darwin-arm64-Arise_1.0.0-rc.1_aarch64.dmg`.
+- Intel macOS: `darwin-x64-Arise_1.0.0-rc.1_x64.dmg`.
+- Linux x64: `linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` or `linux-x64-Arise_1.0.0-rc.1_amd64.deb`.
+
+Requirements: macOS 13+, or Linux with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). No Bun or source checkout is needed. Repository workflows need Git; bundled agents also need [OpenCode](#opencode) and provider/model setup. Linux arm64 desktop bundles and Windows builds are not included in this RC.
+
+### Download and verify
+
+Use a GitHub account with repository access. After `gh auth login`, download one asset and its checksums in an empty directory. This example selects Apple silicon macOS; replace `asset` with the filename for your platform:
+
+```bash
+asset=darwin-arm64-Arise_1.0.0-rc.1_aarch64.dmg
+gh release download v1.0.0-rc.1 --repo Fbin243/arise \
+  --pattern "$asset" --pattern SHA256SUMS
+grep "  ${asset}$" SHA256SUMS | shasum -a 256 -c
+```
+
+On Linux, use `sha256sum -c` instead of `shasum -a 256 -c`. Confirm the selected file prints `OK` before installation. You can also download through a signed-in browser; anonymous release and raw installer URLs do not work while the repository is private.
+
+Checksums detect corruption, not publisher identity. These builds are **not publisher-signed or notarized**: macOS uses ad-hoc signing only. The private RC has no provenance attestations, cosign signatures or SBOM. Headless sidecar checks in the release workflow do not verify clean-machine GUI installation or startup latency.
 
 ### macOS
 
-1. Open the `.dmg` and drag `Arise.app` to Applications.
+1. Verify the download, open the `.dmg` and drag `Arise.app` to Applications.
 2. First launch:
    - macOS 14 and earlier: right-click `Arise.app`, choose **Open**, then **Open**.
    - macOS 15 (Sequoia) and later: the right-click route is usually not enough. Open the app once (macOS blocks it), then go to **System Settings → Privacy & Security**, scroll to the message about Arise and choose **Open Anyway**.
-   - If the browser download makes macOS say that the app is damaged, remove the quarantine flag and open it again:
+   - If macOS reports the app as damaged, first recheck the checksum and source. Only for a verified download you trust, remove its quarantine flag and open it again:
 
      ```bash
      xattr -dr com.apple.quarantine /Applications/Arise.app
      ```
 
-   Files fetched with `curl` carry no quarantine flag and open normally.
+   Removing quarantine bypasses that macOS protection for this app; it does not verify the publisher. Do not disable Gatekeeper system-wide.
 
 ### Linux
 
 - AppImage:
 
   ```bash
-  chmod +x Arise_*.AppImage
-  ./Arise_*.AppImage
+  chmod +x linux-x64-Arise_1.0.0-rc.1_amd64.AppImage
+  ./linux-x64-Arise_1.0.0-rc.1_amd64.AppImage
   ```
 
-  Ubuntu 22.04 and later need `libfuse2` (`sudo apt install libfuse2`), or run `./Arise_*.AppImage --appimage-extract-and-run`.
+  AppImages may require FUSE 2 support (`sudo apt install libfuse2` on Ubuntu 22.04; package names vary on newer distributions). Alternatively, run `./linux-x64-Arise_1.0.0-rc.1_amd64.AppImage --appimage-extract-and-run`. WebKitGTK and tray-library dependencies still need to be available.
 
 - Debian and Ubuntu package:
 
   ```bash
-  sudo apt install ./<downloaded file>.deb
+  sudo apt install ./linux-x64-Arise_1.0.0-rc.1_amd64.deb
   ```
 
   This pulls in `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1`. The package installs `arise-desktop` and the bundled `arise` binary side by side.
 
+  **RC1 upgrade limitation:** Debian considers package version `1.0.0-rc.1` newer than stable `1.0.0`. A normal version-ordered upgrade may not select stable. Follow the future transition guidance in [issue #69](https://github.com/Fbin243/arise/issues/69); do not assume an automatic upgrade.
+
 On GNOME the tray icon needs the AppIndicator extension; without it the app still works but the tray menu is not shown.
+
+## First launch
+
+Open Arise. It should start or attach to the daemon and display the dashboard without asking you to paste a login link. Closing the window hides it; use the tray to reopen it or quit.
+
+To run agents, install OpenCode and restart the daemon from the tray. Choose **Models** to open the **Providers** panel and connect a provider. In **Config**, set `model` to an available `provider/model` reference. See [model setup](setup.md#connect-a-provider-and-choose-a-model) for configuration initialization and a first quest. The desktop app does not install a globally available `arise` command on macOS; install the [CLI](setup.md#binary) separately to follow terminal examples.
+
+Without GitHub credentials, the bundled coding pipeline reports validation problems even though the dashboard is usable. The [local first-run example](setup.md#first-local-quest) avoids GitHub and agent steps. Before starting `code-quest`, configure GitHub/push credentials and review its effects: it can push, open a pull request and merge.
 
 ## What it does
 
@@ -73,20 +99,20 @@ You never need the app. With the daemon running (`arise daemon`), `arise dashboa
 
 ## OpenCode
 
-The app starts without OpenCode. When it is missing, the dashboard shows a banner with the install command, `arise doctor` warns, and only steps that run agents on the OpenCode runtime fail, with a clear message. Install it from [opencode.ai](https://opencode.ai), then use **Restart daemon** from the tray. See [Setup](setup.md#binary).
+The app starts without OpenCode. When it is missing, the dashboard shows a banner with the install command, `arise doctor` warns, and OpenCode agent steps fail. Install the supported OpenCode 2.3.0 CLI from [opencode.ai](https://opencode.ai), then use **Restart daemon** from the tray. Its provider login is separate from your personal OpenCode login; see [Setup](setup.md#opencode-runtime).
 
 ## Troubleshooting
 
-- **"Port 7777 is used by another program."** Something other than arise listens on the port. Stop it, or set `ARISE_PORT` for the app (launch it from a terminal with `ARISE_PORT=7790 open -a Arise` on macOS or `ARISE_PORT=7790 ./Arise_*.AppImage` on Linux). The CLI needs the same `ARISE_PORT`.
+- **"Port 7777 is used by another program."** Something other than arise listens on the port. Stop it, or quit Arise and launch it directly from a terminal with `ARISE_PORT=7790 /Applications/Arise.app/Contents/MacOS/arise-desktop` on macOS or `ARISE_PORT=7790 ./linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` on Linux. Ensure the webhook port (by default `7791` in this example) is also free. The CLI needs the same `ARISE_PORT`.
 - **"The daemon did not start."** Open the logs (tray, or `$ARISE_HOME/logs/desktop-sidecar.log`). A common cause is another daemon using the same `ARISE_HOME`.
 - **"Could not sign in."** The app needs the API token of the daemon it attached to. If that daemon uses `ARISE_API_TOKEN` from its environment, start the app with the same variable, or use the home that holds `state/api-token`.
 - **The window is blank after the daemon restarted by itself.** Dashboard sessions end when the daemon restarts; choose **Open Dashboard** in the tray.
 - **No tray icon on Linux.** Install the AppIndicator support for your desktop (`gnome-shell-extension-appindicator` on GNOME).
-- **Reset.** Quit the app, then remove `$ARISE_HOME/logs/desktop-sidecar.log` if it grows too large. Your data lives in `$ARISE_HOME`; uninstalling the app never touches it.
+- **Large sidecar log.** Quit the app before rotating or removing `$ARISE_HOME/logs/desktop-sidecar.log`. Your data lives in `$ARISE_HOME`; removing the application does not remove that home. See [Local data](setup.md#local-data) and [Upgrade and rollback](setup.md#upgrade-and-rollback) before changing or restoring it.
 
 ## Building from source
 
-Requirements: Bun, the stable Rust toolchain and, on Linux, the WebKit build packages listed in [CONTRIBUTING](../CONTRIBUTING.md#desktop-app).
+Start from the [source checkout](setup.md#from-source) with dependencies installed. You also need the stable Rust toolchain and, on Linux, the WebKit build packages listed in [CONTRIBUTING](../CONTRIBUTING.md#desktop-app).
 
 ```bash
 bun run desktop:build
