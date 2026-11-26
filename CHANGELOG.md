@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-11-26
+
+### Fixed
+
+- Debian release-candidate packages now use control versions such as `1.0.0~rc.2`, which sort before stable releases. App versions, tags and filenames retain SemVer (`1.0.0-rc.2`). Existing RC1 Debian installs need a [one-time transition](https://github.com/Fbin243/arise/blob/v1.0.0-rc.2/docs/desktop.md#debian-release-candidate-upgrades); published RC1 assets remain unchanged.
+
 ## [1.0.0-rc.1] - 2026-11-26
 
 First private release candidate, prepared for publication after review and green CI. Product numbering starts at 1 for the configuration format, the SDK API and packs; this is not a public or stable release.
