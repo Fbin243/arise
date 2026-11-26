@@ -2,6 +2,16 @@
 
 P0–P11 remain complete; no refactor phase is resumed and the Phase 3 WIP patch must never be reapplied.
 
+Current release follow-up (2026-11-26): PR #68 merged and private `v1.0.0-rc.1` published from `d4b20753d292a64057d1d6b0a37a6204a12c73e4`; the release workflow passed on attempt 2 and all eight artifact checksums were checked. Issue [#69](https://github.com/Fbin243/arise/issues/69) now blocks release progression: Debian RC1 metadata sorts after stable.
+
+The isolated `fix/debian-rc-order` change normalizes only Debian control metadata before existing release gates, preserves payload bytes and SemVer filenames, and adds real-Linux regressions plus the one-time RC1 transition warning. Product versions remain `1.0.0-rc.1`; no tag or published asset is modified.
+
+Local verification: implementation and independent full `bun run check` runs passed (2141 tests, zero failures, 15 unchanged snapshots; 11 Linux-only cases skipped on macOS). Independent review found no actionable issues and reran the six Python archive regressions. A temporary published-package copy rewrite, actionlint, documentation static checks, exact RC1 metadata and whitespace checks passed. Denylist checked forbidden paths only because content patterns are unavailable.
+
+PR #71's initial hosted checks passed, including all 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT cases and the Rust desktop gate. Its integration with documentation PR #70 preserves the revised onboarding and adds the Debian transition instructions. Next: rerun integrated checks and merge only with green CI, then prepare a separate RC2 version PR. GUI/clean-machine checks, real-work soak, old-database migration and public/security gates remain unverified; see [release validation](../release-checklist.md).
+
+The preparation records below predate publication.
+
 PR23 release automation merged as PR #67 at `e2fcdcc8dcf52503fe216753f2e9f3692ad20d84` on 2026-11-26. All five reported hosted checks passed: check, binary, macos-test, desktop-check and GitGuardian. User-approved policy: the real private RC may publish from `main` without a prior dry run, clean-machine validation or public-history gate. Mandatory builds, checksums and extracted-sidecar smoke still gate publication in that workflow. Missing content denylist patterns permit private RC publication only with explicit warning/summary/release-note disclosure; public builds fail without effective patterns. Real-pattern content/history scans remain mandatory before making the repository public.
 
 Cosign/SBOM, GUI latency, dashboard-size budget and clean-machine validation remain pending, not verified or waived for public stable release. See [release validation and next steps](../release-checklist.md) and [release setup](../setup.md#releases).

@@ -13,6 +13,14 @@ The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases
 
 Downloads require an account with repository access. Checksums provide integrity, not publisher authentication. No provenance attestations, cosign signatures or SBOM accompany this private release. macOS artifacts are ad-hoc signed, not publisher-signed or notarized.
 
+### Debian RC1 upgrade limitation
+
+RC1's Debian control version `1.0.0-rc.1` sorts after stable ([#69](https://github.com/Fbin243/arise/issues/69)). Release packaging now converts only Debian control versions to `1.0.0~rc.N` before size, sidecar smoke, upload and checksum gates. Payload bytes, product versions and SemVer filenames are preserved. Existing RC1 installs need the [one-time explicit local-package downgrade](desktop.md#debian-release-candidate-upgrades); the published RC1 tag and assets will not be replaced.
+
+The 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT regressions passed in [PR #71 CI](https://github.com/Fbin243/arise/actions/runs/45750170267). This is not a clean-machine installation test. Corrected full bundles must still pass the release gates in a new RC.
+
+RC1's [release workflow](https://github.com/Fbin243/arise/actions/runs/45744418456) passed on attempt 2 after Intel/Linux startup-budget failures; no code or thresholds changed, and the cause remains unproven. All eight published archive checksums passed subsequent verification. GUI/tray checks, old-database migration, live-agent recovery and 3–7-day real-work soak remain unverified.
+
 ## Prepare and publish a version
 
 `.github/workflows/release.yml` accepts tags `v<major>.<minor>.<patch>` and `v<major>.<minor>.<patch>-rc.<n>`.
@@ -36,7 +44,7 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 - **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs the denylist policy, `bun run check` and dependency audit.
 - **cli:** builds four self-contained executables; macOS binaries are ad-hoc signed. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs the native binary smoke test with 60 seconds idle and tests the installer against the generated archive.
-- **desktop:** builds a target-specific sidecar, then native DMGs on `macos-15` (arm64) and `macos-15-intel` (x64), and AppImage/deb on `ubuntu-22.04` (x64). Enforces a 150 MiB file budget and smoke-tests the daemon extracted from every bundle without opening a GUI.
+- **desktop:** builds a target-specific sidecar, then native DMGs on `macos-15` (arm64) and `macos-15-intel` (x64), and AppImage/deb on `ubuntu-22.04` (x64). Normalizes Debian control versions, enforces a 150 MiB file budget and smoke-tests the daemon extracted from every bundle without opening a GUI.
 - **checksums:** collects CLI and desktop artifacts and creates `SHA256SUMS`.
 - **provenance:** runs for public repositories only.
 - **release:** waits for mandatory artifacts/checksums and applicable provenance, then publishes changelog notes, limitations and unsigned-app instructions. RC tags are marked as prereleases.
@@ -131,10 +139,10 @@ Logs are retained outside the repository at `/private/var/folders/t3/_qgkw0ln1vl
 
 - [x] Review and merge the automation change with green CI, including macOS tests and desktop Rust checks; parent integrated newer dependency merges and ran an independent full check. PR #67 merged at `e2fcdcc8dcf52503fe216753f2e9f3692ad20d84`; all five reported hosted checks passed.
 - [x] Prepare the separate PR24 version-bump change and dated `1.0.0-rc.1` changelog; no source, dependency-resolution or workflow changes.
-- [ ] Parent independently reviews/checks PR24, commits, pushes and opens its PR, then merges into `main` only with green hosted CI. Create the real private candidate tag afterward. `dry_run=true` remains available but is optional, not a prerequisite.
-- [ ] During the real RC workflow, require all four CLI tarballs and four mandatory desktop bundles, exact-version and temporary-home health smoke from every extracted sidecar, and `SHA256SUMS` before the release job may publish.
-- [ ] During that workflow, enforce startup/RSS/binary budgets after 60 seconds idle on native macOS arm64 and Linux x64 and the exclusive 150 MiB desktop-file budget.
-- [ ] Inspect the published private RC assets and checksums; verify there are no filename collisions or missing bundle types. Confirm release notes disclose absent content scans, unavailable private provenance and pending validations.
+- [x] Parent reviewed/merged PR24 as PR #68 with green CI, then published the real private `v1.0.0-rc.1` from updated `main`; the optional dry run was not required.
+- [x] The real RC workflow required all four CLI tarballs and four mandatory desktop bundles, exact-version and temporary-home health smoke from every extracted sidecar, and `SHA256SUMS` before publication.
+- [x] That workflow enforced native startup/RSS/binary budgets and the exclusive 150 MiB desktop-file budget; it passed on attempt 2 without changing thresholds.
+- [x] Published private RC inventory and all eight checksums were inspected. Release notes disclose absent content scans, unavailable private provenance and pending validations. Debian ordering blocker #69 was found subsequently; RC1 is not stable acceptance.
 - [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
 - [ ] Subsequently test clean macOS arm64/Intel and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution.
 - [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed. These and GUI/dashboard validation do not block the approved private RC, but no public stable-release approval is implied.

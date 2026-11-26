@@ -62,9 +62,23 @@ Checksums detect corruption, not publisher identity. These builds are **not publ
 
   This pulls in `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1`. The package installs `arise-desktop` and the bundled `arise` binary side by side.
 
-  **RC1 upgrade limitation:** Debian considers package version `1.0.0-rc.1` newer than stable `1.0.0`. A normal version-ordered upgrade may not select stable. Follow the future transition guidance in [issue #69](https://github.com/Fbin243/arise/issues/69); do not assume an automatic upgrade.
+  **RC1 upgrade limitation:** Debian considers package version `1.0.0-rc.1` newer than stable `1.0.0`. A normal version-ordered upgrade may not select stable. Follow the [one-time transition](#debian-release-candidate-upgrades); do not assume an automatic upgrade.
 
 On GNOME the tray icon needs the AppIndicator extension; without it the app still works but the tray menu is not shown.
+
+### Debian release-candidate upgrades
+
+Release packaging normalizes Debian control versions from `1.0.0-rc.N` to `1.0.0~rc.N`, so RCs sort before stable. The app, tags and asset filenames retain SemVer; other platforms are unchanged. Stable Debian versions are unchanged.
+
+**Private RC1 exception ([#69](https://github.com/Fbin243/arise/issues/69)):** the published RC1 `.deb` contains `1.0.0-rc.1`, which Debian sorts _after_ both normalized RC2 and `1.0.0`. Correcting later packages cannot repair that installed version. RC1's tag and assets remain unchanged.
+
+If you installed that `.deb`, quit the app and stop any separately started daemon, then back up `~/.arise` (or your `ARISE_HOME`). Once a corrected RC2 or stable package is published, download it and verify its checksum. Select that exact local file for a one-time explicit downgrade:
+
+```bash
+sudo apt-get --allow-downgrades --no-remove install ./linux-x64-Arise_1.0.0-rc.2_amd64.deb
+```
+
+Substitute the actual downloaded filename (for stable, `linux-x64-Arise_1.0.0_amd64.deb`). Review the proposed change before confirming; do not add `-y` or use this exception for unrelated packages. This reinstalls the application without deleting `~/.arise`; do not purge the package or remove your data directory. Check `dpkg-query -W -f='${Version}\n' arise` afterward: expect `1.0.0~rc.2` or `1.0.0`, while `arise version` still reports SemVer. Subsequent normalized RC-to-stable upgrades use the ordinary install command.
 
 ## First launch
 
