@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
@@ -273,6 +273,35 @@ test("completes prompts on the locked agent", async () => {
   expect(await runtime.complete("test/fake", "hello")).toBe("hello from oc");
   expect(calls).toEqual(["create:arise-complete:*"]);
   await runtime.close();
+});
+
+test("retains the isolated completion location across reloads and subsequent runs", async () => {
+  const home = mkdtempSync(join(tmpdir(), "arise-completion-home-"));
+  const directory = join(home, "runtime", "opencode", "completions");
+  const locations: string[] = [];
+  const host = fakeHost();
+  const create = host.sessions.create;
+  host.sessions.create = async (input) => {
+    if (input?.location?.directory) locations.push(input.location.directory);
+    return create(input);
+  };
+  host.apply = async () => {
+    expect(existsSync(directory)).toBe(true);
+  };
+  const runtime = await createOpenCodeRuntime({ host, home });
+  try {
+    await runtime.complete("test/fake", "first");
+    expect(locations[0]).toBe(directory);
+    expect(statSync(directory).mode & 0o777).toBe(0o700);
+    await host.apply();
+    await collectAgentRun(runtime, req);
+    await runtime.complete("test/fake", "second");
+    expect(locations.filter((location) => location === directory)).toHaveLength(2);
+    await runtime.close();
+    expect(existsSync(directory)).toBe(true);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test("checks the active provider before starting runs and helper completions", async () => {

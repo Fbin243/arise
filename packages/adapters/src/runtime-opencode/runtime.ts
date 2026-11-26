@@ -19,8 +19,8 @@ import { watchPermissions } from "./guard.js";
 import { agentName, permissions, type Profile } from "./policy.js";
 import { createOpenCodeTranscript } from "./transcript.js";
 import { contextMessages } from "../context-messages.js";
-import { mkdtemp, rm } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { isQuotaError } from "../provider-profiles.js";
 import { claudeQuota } from "../claude-quota.js";
@@ -196,11 +196,13 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly warn: (message: string) => void;
   private readonly checkAncestors: (directory: string) => void;
   private readonly onActivity: ((line: ActivityLine) => void) | undefined;
+  private readonly completionDirectory: string;
 
   constructor(
     readonly host: Host,
     opts: OpenCodeRuntimeOptions,
   ) {
+    this.completionDirectory = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode", "completions");
     this.transcripts = createOpenCodeTranscript(host);
     this.warn = opts.warn ?? (() => undefined);
     this.onActivity = opts.onActivity;
@@ -361,7 +363,8 @@ class OpenCodeSessions implements OpenCodeRuntime {
   };
 
   private async completeSession(modelRef: string, prompt: string, credential?: string): Promise<string> {
-    const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
+    const dir = this.completionDirectory;
+    await mkdir(dir, { recursive: true, mode: 0o700 });
     const sessionID: string = (
       await this.host.sessions.create({
         title: "arise:complete",
@@ -381,7 +384,6 @@ class OpenCodeSessions implements OpenCodeRuntime {
     await this.host.sessions.wait({ sessionID });
     const messages = contextMessages(await this.host.sessions.context({ sessionID }));
     const last = messages.filter((m) => m.type === "assistant").pop();
-    await rm(dir, { recursive: true, force: true });
     return textOf(last?.content);
   }
 
