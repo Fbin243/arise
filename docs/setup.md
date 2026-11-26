@@ -1,31 +1,172 @@
 # Setup
 
+Install arise, open its dashboard and run a first quest. Choose the CLI, desktop app or source checkout; they use the same daemon and local data.
+
+## Requirements
+
+- **Prebuilt CLI:** macOS or Linux, arm64 or x64. Neither Bun nor a source checkout is required.
+- **Desktop app:** macOS 13+ (Apple silicon or Intel), or Linux x64 with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). See [Desktop app](desktop.md) for system packages and unsigned-build warnings.
+- **Source:** Git and [Bun](https://bun.sh) 1.4+; `package.json` pins Bun 1.4.4 for development and CI.
+- **Repository workflows:** Git on the daemon's `PATH`. The bundled `code-quest` also needs a GitHub repository, push credentials and `GITHUB_TOKEN` or an authenticated `gh` CLI for its GitHub steps.
+- **Agent runtimes:** the bundled agents use [OpenCode](https://opencode.ai) 2.3.0 on the daemon's `PATH` and a model provider configured separately for arise. `runtime: llm` instead needs an OpenAI-compatible provider; declared ACP runtimes need their configured executable. See [OpenCode runtime](#opencode-runtime) and [LLM providers](#llm-providers).
+- **Scripts:** install the interpreters your scripts need. Non-executable `.js`, `.mjs` and `.ts` files use Bun; `.py` uses Python 3, `.sh` uses Bash and `.rb` uses Ruby. Executable scripts use their own interpreter.
+- **Optional webhook tunnel:** `cloudflared` for `ARISE_TUNNEL=quick`.
+
+The daemon and dashboard start without OpenCode; OpenCode agent steps cannot run until it is installed and the daemon restarted. Installing arise does not install agent runtimes or script interpreters. Windows is not supported.
+
 ## Install and run
 
-Requires Bun 1.4+ and the OpenCode CLI.
+The repository is currently private. Use a GitHub account with repository access for source checkout or release downloads. The prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1) was published on 2026-11-26.
+
+- [CLI binary](#binary): install one executable, then start the daemon in a terminal.
+- [Desktop app](desktop.md#install): install a DMG, AppImage or deb; opening Arise starts or attaches to the daemon.
+- [Source checkout](#from-source): run the CLI and daemon with Bun.
+
+After installing, continue with [Start the daemon and open the dashboard](#start-the-daemon-and-open-the-dashboard).
+
+## Binary
+
+Each release CLI archive contains `arise`, `LICENSE`, `NOTICE` and `README.md`. Choose `darwin-arm64`, `darwin-x64`, `linux-x64` or `linux-arm64`.
+
+Authenticate with `gh auth login` if needed. In an empty download directory, this example selects Apple silicon macOS; change `target` for your machine:
 
 ```bash
+version=1.0.0-rc.1
+target=darwin-arm64
+archive="arise-${version}-${target}.tar.gz"
+gh release download "v${version}" --repo Fbin243/arise \
+  --pattern "$archive" --pattern SHA256SUMS
+grep "  ${archive}$" SHA256SUMS | shasum -a 256 -c
+```
+
+On Linux, use `sha256sum -c` instead of `shasum -a 256 -c`. Confirm that verification prints `OK` for the selected archive before extracting or running it:
+
+```bash
+tar -xzf "$archive"
+mkdir -p "$HOME/.local/bin"
+install "arise-${version}-${target}/arise" "$HOME/.local/bin/arise"
+export PATH="$HOME/.local/bin:$PATH"
+arise version
+```
+
+Add that directory to `PATH` in your shell profile to keep it available in new terminals. The RC reports version `1.0.0-rc.1` plus API and config versions. Checksums detect corruption, not publisher identity. This private release has no provenance attestations, cosign signatures or SBOM.
+
+### Install script and mirrors
+
+`scripts/install.sh` installs the CLI only. It checks the archive against `SHA256SUMS` and defaults to `~/.local/bin`. It does **not** implement GitHub authentication: anonymous raw installer URLs and release download URLs do not work while the repository is private. Use the authenticated manual download above.
+
+From an authenticated checkout, you can inspect and run the installer against a trusted mirror:
+
+```bash
+ARISE_VERSION=1.0.0-rc.1 ARISE_RELEASE_BASE=https://mirror.example/arise \
+  sh scripts/install.sh
+```
+
+The mirror must serve `<base>/v<version>/<asset>` and `SHA256SUMS`; replace the example URL with your trusted mirror. `ARISE_INSTALL_DIR` changes the destination. Without `ARISE_VERSION`, the script resolves GitHub's latest stable release, which excludes release candidates; set the version explicitly for an RC or mirror.
+
+## From source
+
+Clone with Git credentials that have repository access:
+
+```bash
+git clone https://github.com/Fbin243/arise.git
+cd arise
 bun install --frozen-lockfile
 bun run build
 cd packages/cli
 bun link
+cd ../..
+arise version
+```
+
+`bun link` registers the `arise` command in Bun's global bin directory; ensure that directory is on `PATH`. Alternatively, from the repository root run `bun packages/cli/src/main.ts <command>`. Keep the checkout: packages run from source, and `bun run build` produces the dashboard.
+
+After each `git pull`, run `bun install --frozen-lockfile` and `bun run build`, then restart the daemon.
+
+## Start the daemon and open the dashboard
+
+For a CLI or source install:
+
+```bash
 arise daemon
 ```
 
-Packages run from source; the build produces the dashboard. Prebuilt binaries, when published, are attached to [GitHub releases](https://github.com/Fbin243/arise/releases). The daemon serves the dashboard itself at `http://127.0.0.1:7777`; `arise dashboard` prints the single-use login link for any browser. The [desktop app](desktop.md) is an optional shell that starts or attaches to the same daemon and opens the same address; it does not change how the daemon serves the dashboard. Keep the daemon running and use another terminal:
+Keep that terminal running. In another terminal with the same `ARISE_HOME` and port settings:
 
 ```bash
 arise dashboard
-arise repo add /path/to/project
-arise init
-arise config validate
-arise route test "add a health endpoint"
-arise quest "add a health endpoint" --repo /path/to/project
-arise status
-arise show <id>
 ```
 
-`arise init` writes starter `routes:` into `config.yaml`: a `router` route over your installed pipelines and a closing `else: reject`. Requests are routed by `routes:`; without routes every request is rejected with a list of available pipelines, and `arise quest --pipeline <id>` skips routing. See [Routes](config.md#routes). For an existing config add:
+Open the printed login link within two minutes. The default dashboard address is `http://127.0.0.1:7777`. The link is single-use; run the command again for a new one. The desktop app signs in automatically and offers **Open in Browser** in its tray menu; a separate CLI install is not required to use the app.
+
+If a port is occupied, choose a free main port and webhook port with `ARISE_PORT` and `ARISE_WEBHOOK_PORT` before starting the daemon. The webhook port defaults to the main port plus one. Set the same `ARISE_PORT` for CLI commands. See [Credentials and listeners](#credentials-and-listeners) before changing bind addresses or exposing ports.
+
+## Connect a provider and choose a model
+
+These steps use the bundled OpenCode agents. Install OpenCode 2.3.0 first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
+
+1. Run `arise login` to **list** providers and connection state.
+2. For a provider with OAuth, run `arise login <provider-id>` and follow the sign-in instructions. For an API key, choose **Models** in the dashboard to open the **Providers** panel and save the key there, or add the provider's environment variable (such as `OPENAI_API_KEY`) to `$ARISE_HOME/.env` and restart the daemon. Keep `.env` mode `0600`. Avoid putting keys in shell history; the CLI's `--key` option takes a literal key.
+3. Run `arise model` and copy an available `provider/model` reference.
+4. On a fresh home, replace `provider/model` below with that reference:
+
+```bash
+arise init --model provider/model
+arise config validate
+arise doctor
+```
+
+`arise init` creates registry folders, editor schemas and a starter `config.yaml` with a router route over installed enabled pipelines and a closing `else: reject`. It **does not overwrite an existing config**, even with `--model`. For an existing home, set `model` in the dashboard's **Config** page or edit `~/.arise/config.yaml` and restart the daemon.
+
+Builtin agents inherit the configured model. A model in an agent file wins over the default; config `agents.<id>.model` wins over both. Model changes apply to subsequent runs.
+
+Check validation and doctor output before starting agent work. On a fresh home without GitHub credentials, `config validate` exits nonzero because the bundled `code-quest` references GitHub actions and events whose module requires `GITHUB_TOKEN`. This does not prevent the daemon or dashboard from starting, but the coding pipeline is not ready. Configure GitHub credentials in the daemon environment or home `.env` (or use an authenticated `gh` CLI), restart and validate again before a coding quest. A missing OpenCode installation is a separate runtime warning.
+
+### First local quest
+
+To check orchestration without running an agent step or modifying a repository, create `$ARISE_HOME/pipelines/first-run.yaml` (`~/.arise/pipelines/first-run.yaml` by default). You can do this before provider setup: run `arise init` without `--model` to create the folders if needed.
+
+On an existing home with `model` or `summarizer.model` configured, quest naming can still call a model even when the pipeline has no agent steps. A fresh home without either setting avoids that call.
+
+```yaml
+description: Check that a quest can complete
+steps:
+  - id: ready
+    uses: facts.set
+    with:
+      values:
+        result: ready
+```
+
+Restart the daemon after saving the file, then run these commands from outside a Git repository:
+
+```bash
+arise quest "Check the local setup" --pipeline first-run
+arise status
+```
+
+The CLI prints an accepted quest ID; `arise status` should then show **Quest cleared**. Inspect it with `arise show <id>` or open it in the dashboard. This explicit pipeline does not use the GitHub integration or call an agent, so it can run while those prerequisites are missing. It checks local orchestration, not provider authentication or coding-workflow readiness.
+
+### Run a coding quest
+
+The bundled `code-quest` plans, edits, verifies, reviews, pushes a branch, opens a GitHub pull request, waits for CI and merges. Use a trusted test repository where you authorize those effects, with working push credentials and a GitHub token that can perform those operations. Ensure its configured base branch exists (`workspace.base` defaults to `main`; use `auto` for the repository default).
+
+Replace `/path/to/project` with that repository's absolute path:
+
+```bash
+arise repo add /path/to/project
+arise route test "add a health endpoint" --repo /path/to/project
+arise quest "add a health endpoint" --repo /path/to/project --pipeline code-quest
+arise status
+```
+
+`route test` checks routing without creating a quest or calling the LLM router; configured route/filter scripts do execute. The explicit `--pipeline code-quest` in this first coding run skips routing. Omit it to use your configured routes.
+
+Follow the accepted ID with `arise show <id>`. Answer planning questions with `arise answer <id> "..."`, approve a proposed plan with `arise approve <id>` or request revisions with `arise feedback <id> "..."`. Other controls include `arise steer`, `arise reject` and `arise decide`; the dashboard presents the choices for waiting steps. `arise stop --all` sets global STOP; `arise resume` clears it. These are work controls, not daemon shutdown commands: use Ctrl-C in the daemon terminal or quit the desktop app to stop its owned daemon.
+
+### Routes in an existing config
+
+Without matching routes, a request is rejected with the list of available pipelines. Merge this into an existing `config.yaml` to route requests through the bundled router:
 
 ```yaml
 routes:
@@ -36,19 +177,21 @@ routes:
   - else: reject
 ```
 
-`arise login` connects a model provider; `arise model` lists available models. Initialise configuration with `arise init --model provider/model`, or set `model: provider/model` in `~/.arise/config.yaml`. Builtin agents inherit that model. A file-specific model wins over the default, and a config `agents.<id>.model` override wins over both. Model changes apply on the next run.
+The router allowlist above contains only `code-quest`; add other pipelines when you intend to route to them. See [Routes](config.md#routes) for precedence, conditions and non-LLM alternatives.
 
-## Binary
+## Binary runtime details
 
-`bun run build:binary` builds the dashboard and compiles self-contained `arise` executables into `dist/` (gitignored): `dist/arise-darwin-arm64`, `dist/arise-darwin-x64`, `dist/arise-linux-x64` and `dist/arise-linux-arm64`. Pass `--host` for the current machine only or `--target=linux-x64` (repeatable) for specific targets. Windows is not supported.
+The compiled executable embeds defaults, built-in assets and the dashboard. At daemon start it extracts them to `$ARISE_HOME/runtime/assets/<hash>/`; the hash covers the content and older extractions are removed. Do not edit extracted assets. `ARISE_DASHBOARD_DIR` overrides the dashboard directory. `arise version` works without a running daemon.
 
-One binary is the CLI and the daemon: `arise daemon` runs the daemon, every other command talks to it over HTTP, and `arise version` prints the version without loading the server. The binary needs neither Bun nor the source tree. It embeds the defaults, the built-in packs and the dashboard, and extracts them once to `$ARISE_HOME/runtime/assets/<hash>/` at daemon start (the hash covers the content; older extractions are removed). `ARISE_DASHBOARD_DIR` still overrides the dashboard directory. User scripts ending in `.js`, `.mjs` or `.ts` are run with `bun`, which must then be on `PATH`; agent runs that use the OpenCode runtime need the OpenCode CLI on `PATH`. Without it the daemon still starts and logs a warning. `arise doctor` and `GET /api/health/doctor` report the `runtime` check as `warn` ("install opencode to run agent steps"), the dashboard shows a persistent banner with the install command until the check is `ok`, and agent runs that use OpenCode fail with "opencode runtime unavailable: opencode not found on PATH"; restart the daemon after installing it. The `llm` and `acp` runtimes and pipelines without agent steps are not affected.
+If OpenCode is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent banner and OpenCode agent steps fail with `opencode runtime unavailable: opencode not found on PATH`. Other runtimes and pipelines without agent steps remain available.
 
-An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id. The daemon then checks every 2 seconds that this process still exists (`kill -0`) and shuts down gracefully, as on `SIGTERM`, within seconds of its disappearance, so a crashed parent leaves no orphan. A restart (`SIGUSR2` or `POST /api/restart`) keeps the variable. While running, the daemon writes `$ARISE_HOME/state/daemon.pid` (mode `0600`): line 1 is the daemon pid, line 2 the `ARISE_PARENT_PID` when set. A graceful stop removes it; after a crash the file may be stale, so check that the pid is alive before trusting it.
+An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id. The daemon checks every two seconds that the parent exists (`kill -0`) and shuts down gracefully when it disappears. A restart (`SIGUSR2` or `POST /api/restart`) keeps the variable.
+
+While running, the daemon writes `$ARISE_HOME/state/daemon.pid` (mode `0600`): line 1 is the daemon pid, line 2 the `ARISE_PARENT_PID` when set. A graceful stop removes it; after a crash the file may be stale, so check that the pid is alive before trusting it.
 
 The desktop app bundles this binary as a sidecar and starts `arise daemon` with `ARISE_PARENT_PID` set; see [Desktop app](desktop.md). The bundled daemon uses the same `ARISE_HOME` (default `~/.arise`) and `ARISE_PORT` as a daemon you start yourself, so the app attaches to a running daemon instead of starting a second one.
 
-`bun run binary:smoke` builds the host binary (`--no-build` reuses `dist/`, `--binary=<path>` tests another file, `--idle=<seconds>` sets the idle time before measuring memory), then runs `arise version`, starts `arise daemon` from an empty directory with a temporary `ARISE_HOME` and free ports, with a minimal `PATH` (no OpenCode, no `gh`) and a dummy `GITHUB_TOKEN`, and checks `/api/health`, the dashboard index, the `code-quest` pipeline and the `github` webhook. It prints the binary size, the time to a healthy daemon and the resident memory, and fails when one exceeds `scripts/perf-budget.json` (startup 2000 ms, memory 250 MB, binary 120 MB). `--startup-ms`, `--rss-mb` and `--binary-mb` override single budgets. CI runs the smoke for `linux-x64` with a 5000 ms startup limit, because shared runners are several times slower than a workstation; the release gate keeps the committed budget.
+For compilation targets and the binary smoke test, see [Release validation](release-checklist.md#build-and-smoke-test-binaries).
 
 ## Credentials and listeners
 
@@ -85,7 +228,7 @@ Security notes:
 
 Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-permissions).
 
-Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login` are saved in the arise-owned database. Provider login is separate for arise: logins stored by your own OpenCode are never read or copied (OpenCode 2.3.0 keeps them in its database and offers no read-only reference), so run `arise login` or export the provider variable for the daemon.
+Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login <provider-id>` or the dashboard are saved in the arise-owned database. Personal OpenCode logins are never read or copied; connect the provider separately for arise.
 
 arise supports OpenCode 2.3.0. The daemon logs a warning at startup if the binary reports another version; unknown tools stay denied. The OpenCode CLI must be on `PATH` of the daemon.
 
@@ -119,7 +262,9 @@ The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Overr
 
 For Telegram, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in the home `.env`; it only accepts that chat. It is a channel and authenticated HTTP client. To run separately, set `modules.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts`, with matching API credentials and `ARISE_API_URL` or `ARISE_PORT`. Locale is selected by `ARISE_LOCALE` or `notify.locale`.
 
-For an OpenAI-compatible provider:
+### LLM providers
+
+For agents using `runtime: llm`, configure an OpenAI-compatible provider in `config.yaml`:
 
 ```yaml
 llm:
@@ -129,7 +274,7 @@ llm:
       apiKey: OPENAI_API_KEY
 ```
 
-An agent can use `runtime: llm` with a provider/model name. `apiKey` names a secret variable, not its value.
+An agent can use `runtime: llm` with a provider/model name. `apiKey` names a secret variable, not its value. Set that variable in the daemon environment or home `.env`. This does not change the runtime of bundled OpenCode agents; define or override the appropriate agent files when choosing another runtime.
 
 Add `pricing` so the `llm` runtime reports real cost. Prices are USD per 1M tokens:
 
@@ -154,42 +299,24 @@ Install reviewed workflows with `arise pack add <source>`. See [Packs](packs.md)
 
 ## Upgrade and rollback
 
+For binary upgrades, stop the daemon, back up the home, replace the executable with a verified release and restart. For desktop upgrades, quit Arise before replacing the app/package; it uses the same home on the next launch.
+
+The published RC1 Debian package has a [version-ordering limitation](https://github.com/Fbin243/arise/issues/69): package managers consider `1.0.0-rc.1` newer than stable `1.0.0`. A normal version-ordered upgrade may not select stable; follow the future transition guidance in that issue rather than assuming an automatic upgrade.
+
 Before pending migrations on an existing database, arise creates a consistent SQLite backup beside it: `arise.db.bak-<schema-index>-<timestamp>-<unique-id>`. Startup logs its path and retains the five most recent automatic backups. Fresh, in-memory and up-to-date databases are not backed up.
 
 Backup failure stops startup before migration. A database newer than the running application is refused. For rollback, stop the daemon, preserve the current database and its `-wal`/`-shm` files elsewhere, then copy a compatible backup to `arise.db` with no stale sidecars alongside it. Start the matching application version. Restoring discards changes since the backup.
 
 ## Releases
 
-A release is built by `.github/workflows/release.yml` from a tag `v<major>.<minor>.<patch>` or `v<major>.<minor>.<patch>-rc.<n>`.
-
-**Approved private RC exception:** the real private release candidate may publish from `main` without a prior nonpublishing dry run, clean-machine validation or the pre-public history gate. Mandatory builds, checksums and extracted-sidecar smoke must pass during that real RC workflow before publication. Missing content denylist patterns do not block this private RC: forbidden-path checks always run, and the workflow warns prominently in annotations, its summary and release notes that no content scan occurred. Effective configured patterns are enforced normally; public releases fail without them. Real-pattern content and full-history scans remain mandatory before making the repository public. This does not waive or approve any public stable-release gate.
-
-1. Bump every version: `bun scripts/release.ts bump 1.0.0-rc.1`. It rewrites the version of the root and every workspace `package.json` and, through `scripts/desktop-version.ts`, the desktop `package.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, then runs `bun install --lockfile-only --ignore-scripts` to synchronize `bun.lock`. Review the diff (versions and lockfile only), verify `bun install --frozen-lockfile`, and make sure `CHANGELOG.md` has a section for the version; a release candidate falls back to the section of its base version (`## [1.0.0]` for `1.0.0-rc.1`).
-2. Open a pull request, merge it into `main`, then tag the merge commit and push the tag: `git tag -a v1.0.0-rc.1 -m v1.0.0-rc.1 && git push origin v1.0.0-rc.1`.
-3. The workflow runs `verify` (tag format, version lockstep with `bun scripts/release.ts verify-tag <tag>`, the publication tag being on `main`, denylist, `bun run check`, audit), `cli` (four tarballs `arise-<version>-<os>-<arch>.tar.gz` containing `arise`, `LICENSE`, `NOTICE` and `README.md`; macOS binaries are ad-hoc signed; the native binary runs `binary:smoke` with 60 seconds idle and the install script), `desktop` (native macOS arm64 on `macos-15`, Intel on `macos-15-intel`, Linux x64 on `ubuntu-22.04`; target-specific sidecar before platform-specific bundles, 150 MiB file budget, and `binary:smoke` on the sidecar extracted from each `.dmg`, AppImage and `.deb` without opening a GUI), `checksums` (`SHA256SUMS`), `provenance` (public repositories only), and `release` (after mandatory builds and applicable provenance succeed, marked as a prerelease for `-rc.N` tags, with changelog notes and unsigned-app instructions).
-
-To try a release without publishing, run the workflow from the Actions tab or `gh workflow run release.yml --ref <branch> -f dry_run=true` (optionally `-f tag=v1.0.0-rc.1`, which must match the checked-out versions). With no tag input a branch dry run uses its current version, including `0.0.0`. It skips the `release` job and keeps the assets as the `release-assets` workflow artifact for 14 days. Publishing from `workflow_dispatch` (`dry_run=false`) must run on the tag itself; neither dispatch mode creates a tag.
-
-The optional Linux arm64 desktop row needs a supported runner and account quota: set the repository variable `ARISE_DESKTOP_ARM64` to `true` only after confirming access to `ubuntu-22.04-arm`. Once enabled it is a required build, not a silently ignored failure. Linux arm64 CLI cross-compilation is always included.
-
-All actions in CI/release are pinned to full commit SHAs; Bun installs are frozen and Cargo build/check commands are locked. Tests run on Linux and macOS. `macos-15` replaces the retired `macos-14` runner; `macos-15-intel` is a supported Intel label in [GitHub's runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
-
-The current repository is private and personally owned. GitHub artifact attestations for private repositories require eligible Enterprise organization support; this workflow conservatively disables provenance for all private repositories, grants no attestation permissions to build/checksum jobs, and records the limitation in the job summary and release notes. Public builds require provenance to succeed before publishing. Checksum verification alone does not authenticate the publisher. See [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds). Anonymous installer URLs do not work while private; use authenticated `gh release download` or build from an authenticated checkout.
-
-CycloneDX SBOMs and cosign signatures remain deferred pending a reviewed generator for both lockfiles and a signing policy that does not expose private repository metadata in a public transparency log. No signature verification is claimed. GUI cold-start latency (<5 seconds), clean-machine desktop interaction and a numeric dashboard-size budget remain pending; headless sidecar health is not evidence of GUI latency. These limitations do not block the approved private RC and are disclosed rather than claimed complete. Existing daemon startup/RSS/binary budgets are enforced unchanged. Follow the [release validation checklist](release-checklist.md) for publication and subsequent validation; public stable-release requirements remain unchanged.
+Maintainer procedures, artifact validation and publication limits are in [Release validation](release-checklist.md). For installation, use [Binary](#binary) or [Desktop app](desktop.md#install).
 
 ## Operations and development
 
 Use `arise doctor` for health, `arise stop --all` for global STOP and `arise resume` to clear it. See [Recovery](recovery.md). Logs are JSON lines; metrics are available in JSON or Prometheus format through the authenticated API. Optional `observability.otlp` exports traces; restart after changing exporter settings.
 
-Report vulnerabilities as described in [SECURITY.md](../SECURITY.md). Before contributing, run `bun run check` and `bun run denylist`. The check includes lint (Biome plus the `scripts/rules.ts` checks), format, types, unused-code analysis, schema/API consistency, tests, coverage and build. Git hooks check staged denylist content, lint, format, types and Conventional Commit messages. The local `~/.arise/denylist.txt` remains private; CI uses `ARISE_DENYLIST`. Line coverage floors are fixed per package with no exceptions: core 80, sdk 90 and every other package (cli and dashboard included) 60; `bun run coverage` enforces them after `bun run test:coverage`. Do not put secrets or user registries in the source tree.
+Report vulnerabilities as described in [SECURITY.md](../SECURITY.md). Development checks and contribution rules are in [CONTRIBUTING](../CONTRIBUTING.md). Do not put secrets or user registries in the source tree.
 
 ### Pre-public history gate
 
-`bun run denylist` only checks the current tree. Git history is published as it is when a repository becomes public, so run `bun run denylist:history` (`bun scripts/denylist.ts --history`) in a full clone, on a machine that has `~/.arise/denylist.txt` or `ARISE_DENYLIST`, before changing visibility. It is not part of `bun run check`: it reads every blob reachable from `git rev-list --all` and depends on repository history rather than the working tree.
-
-It scans file contents of every reachable blob, every path that ever existed, ref names, and commit metadata (author and committer names and emails, messages and trailers). Findings print as `<commit>:<path>:<line>` or `commit <sha> <field>` plus the pattern number from the denylist, never the pattern text. Any finding, including a forbidden path such as `shadows/` that was tracked at any point, exits non-zero.
-
-It also prints information that needs no patterns: the distinct author and committer identities, blobs larger than 1 MB, internal paths (`docs/refactor/**`, `unit-test-review.md`, `skills/**`), and absolute local paths such as `/Users/<name>/` or `/home/<name>/` (generic names like `runner` are ignored). These sections do not fail the run; add `--strict` to exit non-zero when any of the last three is present. Identities are listed for review and never fail.
-
-Refs under `refs/pull/*` are scanned only if they exist in the clone. Do not rewrite history in response to a finding without an explicit decision.
+The required visibility-change checks moved to [Pre-public history gate](release-checklist.md#pre-public-history-gate). A current-tree denylist pass is not a history scan.
