@@ -8,7 +8,7 @@ The isolated `fix/debian-rc-order` change normalizes only Debian control metadat
 
 Local verification: implementation and independent full `bun run check` runs passed (2141 tests, zero failures, 15 unchanged snapshots; 11 Linux-only cases skipped on macOS). Independent review found no actionable issues and reran the six Python archive regressions. A temporary published-package copy rewrite, actionlint, documentation static checks, exact RC1 metadata and whitespace checks passed. Denylist checked forbidden paths only because content patterns are unavailable.
 
-Next: publish the fix PR and require hosted Linux verification before merge and a separate RC2 version PR. GUI/clean-machine checks, real-work soak, old-database migration and public/security gates remain unverified; see [release validation](../release-checklist.md). No Rust files changed; Rust checks were not rerun for this packaging-only change.
+PR #71's initial hosted checks passed, including all 11 real-Linux `dpkg`/`dpkg-deb`/simulated APT cases and the Rust desktop gate. Its integration with documentation PR #70 preserves the revised onboarding and adds the Debian transition instructions. Next: rerun integrated checks and merge only with green CI, then prepare a separate RC2 version PR. GUI/clean-machine checks, real-work soak, old-database migration and public/security gates remain unverified; see [release validation](../release-checklist.md).
 
 The preparation records below predate publication.
 
