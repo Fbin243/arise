@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { getPath, setPath, unsetPath } from "./json";
-import { groupFields, schemaFields } from "./schema-form";
+import { schemaFields } from "./schema-form";
 
 const schema = {
   type: "object",
@@ -41,10 +41,6 @@ describe("schemaFields", () => {
     expect(schemaFields("x")).toEqual([]);
   });
 
-  it("groups by first path segment", () => {
-    const groups = groupFields(fields).map(([name]) => name);
-    expect(groups).toEqual(["general", "limits"]);
-  });
 });
 
 describe("path helpers", () => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Lane } from "../api";
 import { matchesQuery } from "../filter";
@@ -8,9 +9,10 @@ import { useScope } from "../scope";
 import { useDrawerFocus } from "../use-drawer-focus";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
-import { FilterSelect, PageTitle } from "../components/Page";
+import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
-import { backdrop, ghostButton, label } from "../ui";
+import { ghostButton, label } from "../ui";
+import { Presence } from "../components/Presence";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
@@ -53,7 +55,7 @@ export function QuestsPage({ route }: { route: Route }) {
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
   return (
-    <div className="flex flex-col gap-4">
+    <PageLayout>
       <PageTitle
         title="Quests"
         actions={
@@ -91,19 +93,14 @@ export function QuestsPage({ route }: { route: Route }) {
                 setLane("all");
               }}
             >
-              Clear filters
+              <ActionLabel icon="close" label="Clear filters" />
             </button>
           }
         />
       )}
       <Board quests={paging.rows} onOpen={(id) => navigate("quests", id)} open={route.id} />
       <Pager {...paging.pager} />
-      {route.id && (
-        <>
-          <button type="button" aria-label="Close quest" className={backdrop} onClick={() => navigate("quests")} />
-          <Detail id={route.id} onClose={() => navigate("quests")} />
-        </>
-      )}
-    </div>
+      <Presence show={route.id !== null}>{route.id && <Detail key={route.id} id={route.id} onClose={() => navigate("quests")} />}</Presence>
+    </PageLayout>
   );
 }

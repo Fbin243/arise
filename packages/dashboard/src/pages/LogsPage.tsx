@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { LogEntry, LogLevel } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { Reveal } from "../components/Reveal";
 import { FilterBar } from "../components/FilterBar";
-import { FilterSelect, PageTitle, Segmented } from "../components/Page";
+import { FilterSelect, PageLayout, PageTitle, Segmented } from "../components/Page";
 import { matchesQuery } from "../filter";
 import { asString, isRecord } from "../json";
 import { formatTime } from "../time";
@@ -49,10 +50,10 @@ function useTail(level: LogLevel, live: boolean, initial: LogEntry[] | undefined
   return [...(initial ?? []), ...extra].slice(-KEEP);
 }
 
-function Line({ e }: { e: LogEntry }) {
+export function LogLine({ entry: e, id }: { entry: LogEntry; id?: string }) {
   const fields = Object.keys(e.fields).length > 0 ? JSON.stringify(e.fields) : "";
   return (
-    <div className="flex gap-2 py-0.5">
+    <div data-nav-item={id ?? String(e.ts)} className="flex gap-2 py-0.5">
       <time className="shrink-0 text-dim tabular-nums">{formatTime(e.ts)}</time>
       <span className={`w-11 shrink-0 uppercase ${levelTone[e.level]}`}>{e.level}</span>
       <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
@@ -70,13 +71,14 @@ export function LogsPage() {
   const tail = useTail(level, live, query.data?.entries);
   const [text, setText] = useState("");
   const entries = tail.filter((e) => matchesQuery(text, e.msg, JSON.stringify(e.fields)));
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const count = entries.length;
   useEffect(() => {
-    if (count >= 0) end.current?.scrollIntoView({ block: "end" });
-  }, [count]);
+    const element = log.current;
+    if (live && count >= 0 && element) element.scrollTop = element.scrollHeight;
+  }, [count, live]);
   return (
-    <div className="flex flex-col gap-4">
+    <PageLayout>
       <PageTitle
         title="Logs"
         blurb={query.data?.path ?? undefined}
@@ -93,7 +95,7 @@ export function LogsPage() {
         }
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={6} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
       {tail.length > 0 && (
         <FilterBar
           query={text}
@@ -107,13 +109,13 @@ export function LogsPage() {
       {query.data && tail.length === 0 && <EmptyState title="No log entries" />}
       {tail.length > 0 && entries.length === 0 && <EmptyState title="No matching log entries" />}
       {entries.length > 0 && (
-        <div className={`${terminal} max-h-[calc(100dvh-16rem)] min-h-80 px-3 py-2.5`} role="log" aria-live="off">
+        <div ref={log} className={`${terminal} min-w-0 max-h-[max(16rem,calc(100dvh-16rem))] overscroll-contain px-3 py-2.5`} role="log" aria-live="off">
           {entries.map((e, i) => (
-            <Line key={`${String(e.ts)}-${String(i)}`} e={e} />
+            <LogLine key={`${String(e.ts)}-${String(i)}`} id={`${String(e.ts)}-${String(i)}`} entry={e} />
           ))}
-          <div ref={end} />
         </div>
       )}
-    </div>
+      </Reveal>
+    </PageLayout>
   );
 }

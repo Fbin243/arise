@@ -33,16 +33,23 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
         .and_then(|config| Url::parse(&config.origin()).ok());
     let navigation_handle = app.handle().clone();
     let new_window_handle = app.handle().clone();
+    let dev_origin = app
+        .config()
+        .build
+        .dev_url
+        .clone()
+        .filter(|_| tauri::is_dev());
     let main = WebviewWindowBuilder::new(
         app,
         window::MAIN_LABEL,
         WebviewUrl::App("index.html".into()),
     )
     .title("Arise")
+    .initialization_script("Object.defineProperty(window, '__ARISE_DESKTOP__', { value: true });")
     .inner_size(1280.0, 800.0)
     .min_inner_size(640.0, 480.0)
     .on_navigation(move |url| {
-        let allowed = window::allows_navigation(url, origin.as_ref());
+        let allowed = window::allows_navigation(url, origin.as_ref(), dev_origin.as_ref());
         if !allowed {
             open_external(&navigation_handle, url);
         }

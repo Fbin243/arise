@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { api } from "../api";
 import type { RegistryKind } from "../api";
 import { stepIndex } from "../dropdown";
@@ -9,6 +9,8 @@ import { useSettings } from "../settings-store";
 import { effectiveBindings } from "../shortcuts";
 import type { Tab } from "../router";
 import { KeyCombo } from "./Kbd";
+import { useDismissLayer } from "../use-dismiss-layer";
+import { usePresenceState } from "./Presence";
 
 const KINDS: { kind: RegistryKind; tab: Tab; noun: string }[] = [
   { kind: "pipelines", tab: "pipelines", noun: "Pipeline" },
@@ -41,8 +43,98 @@ function useItems(): PaletteItem[] {
   }, [quests.data, lists, scope.repo]);
 }
 
+interface ResultsProps {
+  shown: PaletteEntry[];
+  index: number;
+  results: RefObject<HTMLDivElement | null>;
+  setActive: (index: number) => void;
+  pick: (entry: PaletteEntry | undefined) => void;
+}
+
+interface KeyControls extends ResultsProps {
+  search: RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+}
+
+function paletteKey(e: KeyboardEvent, controls: KeyControls): void {
+  const { search, results, shown, index, pick, setActive, onClose } = controls;
+  if (e.nativeEvent.isComposing) return;
+  const editing = e.target instanceof HTMLInputElement;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    onClose();
+    return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    if (editing) results.current?.focus();
+    else pick(shown[index]);
+    return;
+  }
+  const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (!editing && plain && (e.key === "h" || e.key === "/")) {
+    e.preventDefault();
+    search.current?.focus();
+    return;
+  }
+  if (!editing && plain && e.key === "l") {
+    e.preventDefault();
+    pick(shown[index]);
+    return;
+  }
+  if (paletteNavigation(e, editing)) {
+    e.preventDefault();
+    setActive(stepIndex(e.key, index, shown.length));
+  }
+}
+
+function paletteNavigation(e: KeyboardEvent, editing: boolean): boolean {
+  if (["ArrowDown", "ArrowUp"].includes(e.key)) return true;
+  if (["Home", "End"].includes(e.key) && e.ctrlKey) return true;
+  return !editing && !e.ctrlKey && !e.metaKey && !e.altKey && ["j", "k", "Home", "End"].includes(e.key);
+}
+
+function PaletteSearch({ search, query, activeId, onQuery }: {
+  search: RefObject<HTMLInputElement | null>; query: string; activeId: string | undefined; onQuery: (query: string) => void;
+}) {
+  return <input ref={search} autoFocus type="text" role="combobox" aria-expanded="true" aria-controls="palette-list"
+    aria-autocomplete="list" aria-activedescendant={activeId}
+    aria-label="Go to a page, run an action, or find an item"
+    placeholder="Type to search pages, actions, quests, agents…"
+    value={query} onChange={(e) => onQuery(e.target.value)}
+    className="w-full border-0 border-b border-line bg-transparent px-4 py-3 text-base text-fg outline-none placeholder:text-muted" />;
+}
+
+function PaletteResults({ shown, index, results, setActive, pick }: ResultsProps) {
+  let lastGroup = "";
+  return <div ref={results} id="palette-list" role="listbox" aria-label="Results" tabIndex={-1}
+    aria-activedescendant={shown.length > 0 ? `palette-${String(index)}` : undefined}
+    className="max-h-[min(24rem,60dvh)] overflow-y-auto p-1">
+    {shown.map((entry, i) => {
+      const heading = entry.group !== lastGroup;
+      lastGroup = entry.group;
+      return <Fragment key={entry.key}>
+        {heading && <div aria-hidden="true" className="px-3 pt-2 pb-1 font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase">{entry.group}</div>}
+        <div id={`palette-${String(i)}`} ref={(el) => { if (i === index) el?.scrollIntoView({ block: "nearest" }); }}
+          role="option" aria-selected={i === index} onMouseMove={() => setActive(i)} tabIndex={-1}
+          onClick={() => pick(entry)} onFocus={() => setActive(i)}
+          className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-md ${i === index ? "bg-panel-2 text-fg outline outline-1 outline-accent" : ""}`}>
+          <span className="min-w-0 wrap-anywhere">{entry.label}
+            {entry.hint !== "" && <span className="ml-2 text-xs text-muted">{entry.hint}</span>}
+          </span>
+          {entry.binding !== null && <KeyCombo binding={entry.binding} />}
+        </div>
+      </Fragment>;
+    })}
+  </div>;
+}
+
 export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPick: (entry: PaletteEntry) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const state = usePresenceState();
+  useDismissLayer(state === "open", ref, onClose);
   const settings = useSettings();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -61,93 +153,26 @@ export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPic
     onClose();
     onPick(entry);
   };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
-      return;
-    }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      pick(shown[index]);
-      return;
-    }
-    if (["ArrowDown", "ArrowUp"].includes(e.key) || (e.key === "Home" && e.ctrlKey) || (e.key === "End" && e.ctrlKey)) {
-      e.preventDefault();
-      setActive(stepIndex(e.key, index, shown.length));
-    }
-  };
-  let lastGroup = "";
+  const controls = { search, results, shown, index, pick, setActive, onClose };
   return (
     <dialog
       ref={ref}
       aria-label="Command palette"
+      data-state={state}
+      inert={state === "closed"}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
-      onKeyDown={onKeyDown}
-      className="frame m-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] overflow-visible border border-accent/50 bg-bg-2 p-0 text-fg backdrop:bg-bg/80"
+      onKeyDown={(e) => paletteKey(e, controls)}
+      className="frame motion-modal m-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] overflow-visible border border-accent/50 bg-bg-2 p-0 text-fg backdrop:bg-bg/80"
     >
       <div className="flex flex-col">
-        <input
-          autoFocus
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="palette-list"
-          aria-autocomplete="list"
-          aria-activedescendant={shown.length > 0 ? `palette-${String(index)}` : undefined}
-          aria-label="Go to a page, run an action, or find an item"
-          placeholder="Type to search pages, actions, quests, agents…"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          className="w-full border-0 border-b border-line bg-transparent px-4 py-3 text-base text-fg outline-none placeholder:text-muted"
-        />
-        <div id="palette-list" role="listbox" aria-label="Results" tabIndex={-1} className="max-h-[min(24rem,60dvh)] overflow-y-auto p-1">
-          {shown.map((entry, i) => {
-            const heading = entry.group !== lastGroup;
-            lastGroup = entry.group;
-            return (
-              <Fragment key={entry.key}>
-                {heading && (
-                  <div
-                    aria-hidden="true"
-                    className="px-3 pt-2 pb-1 font-display text-2xs font-semibold tracking-[0.16em] text-muted uppercase"
-                  >
-                    {entry.group}
-                  </div>
-                )}
-                <div
-                  id={`palette-${String(i)}`}
-                  ref={(el) => {
-                    if (i === index) el?.scrollIntoView({ block: "nearest" });
-                  }}
-                  role="option"
-                  aria-selected={i === index}
-                  onMouseMove={() => setActive(i)}
-                  tabIndex={-1}
-                  onClick={() => pick(entry)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") pick(entry);
-                  }}
-                  className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-md ${i === index ? "bg-panel-2 text-fg outline outline-1 outline-accent" : ""}`}
-                >
-                  <span className="min-w-0 wrap-anywhere">
-                    {entry.label}
-                    {entry.hint !== "" && <span className="ml-2 text-xs text-muted">{entry.hint}</span>}
-                  </span>
-                  {entry.binding !== null && <KeyCombo binding={entry.binding} />}
-                </div>
-              </Fragment>
-            );
-          })}
-        </div>
+        <PaletteSearch search={search} query={query} activeId={shown.length > 0 ? `palette-${String(index)}` : undefined}
+          onQuery={(next) => { setQuery(next); setActive(0); }} />
+        <PaletteResults {...controls} />
         <p role="status" className="m-0 border-t border-line px-4 py-2 text-xs text-muted">
-          {shown.length === 0 ? "No matches" : `${String(shown.length)} results · ↑↓ move · Enter select · Esc close`}
+          {shown.length === 0 ? "No matches" : `${String(shown.length)} results · Enter to leave search · j/k or ↑↓ move · Enter/l select · h edit · Esc close`}
         </p>
       </div>
     </dialog>

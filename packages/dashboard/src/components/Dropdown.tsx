@@ -1,3 +1,6 @@
+import { Icon } from "./Icon";
+import { useDismissLayer } from "../use-dismiss-layer";
+import { Presence, usePresenceState } from "./Presence";
 import {
   useCallback,
   useEffect,
@@ -11,7 +14,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { classifyKey, filterIndexes, matchIndex, placeMenu, SEARCH_MIN, stepIndex, type Placement } from "../dropdown";
+import { classifyKey, filterIndexes, matchIndex, placeMenu, revealMenuOption, SEARCH_MIN, stepIndex, type Placement } from "../dropdown";
 import { field } from "../ui";
 
 export interface DropdownOption {
@@ -70,27 +73,30 @@ function inside(refs: Refs, target: EventTarget | null): boolean {
 }
 
 function useDismiss(open: boolean, refs: Refs, close: () => void): void {
+  useDismissLayer(open, refs.menu, close, { trigger: refs.trigger });
   useEffect(() => {
     if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!inside(refs, e.target)) close();
-    };
+    const origin = refs.trigger.current?.getBoundingClientRect();
     const away = (e: Event) => {
-      if (!(e.target instanceof Node && refs.menu.current?.contains(e.target) === true)) close();
+      if (e.target instanceof Node && refs.menu.current?.contains(e.target)) return;
+      const current = refs.trigger.current?.getBoundingClientRect();
+      if (current?.top !== origin?.top || current?.left !== origin?.left) close();
     };
-    document.addEventListener("pointerdown", outside);
     window.addEventListener("scroll", away, true);
     window.addEventListener("resize", close);
     return () => {
-      document.removeEventListener("pointerdown", outside);
       window.removeEventListener("scroll", away, true);
       window.removeEventListener("resize", close);
     };
   }, [open, close, refs]);
 }
 
-function useTypeahead(find: (text: string) => void) {
+function useTypeahead(find: (text: string) => void, resetKey: string) {
   const typed = useRef({ text: "", timer: 0 });
+  useEffect(() => {
+    typed.current.text = "";
+    return () => window.clearTimeout(typed.current.timer);
+  }, [resetKey]);
   return (char: string) => {
     window.clearTimeout(typed.current.timer);
     typed.current.text += char;
@@ -115,6 +121,7 @@ interface ListProps {
   searchBox: RefObject<HTMLInputElement | null>;
   onQuery: (next: string) => void;
   onSearchKey: (e: KeyboardEvent<HTMLInputElement>) => void;
+  onKey: (e: KeyboardEvent<HTMLElement>) => void;
   onLeave: (e: FocusEvent<HTMLElement>) => void;
   onActive: (index: number) => void;
   onPick: (index: number) => void;
@@ -141,9 +148,7 @@ function OptionRow({
       onMouseDown={(e) => e.preventDefault()}
       onMouseMove={() => onActive(index)}
       onClick={() => onPick(index)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onPick(index);
-      }}
+      onFocus={() => onActive(index)}
       className={`flex min-h-8 cursor-pointer items-center gap-2 px-3 py-1.5 text-md text-fg ${index === active ? "bg-panel-2" : ""}`}
     >
       <span aria-hidden="true" className={`w-3 shrink-0 text-accent ${index === selected ? "" : "invisible"}`}>
@@ -155,15 +160,24 @@ function OptionRow({
 }
 
 function DropdownList(p: ListProps) {
+  const state = usePresenceState();
   return (
     <div
       ref={p.menu}
+      data-state={state}
+      inert={state === "closed"}
       id={`${p.id}-list`}
       role="listbox"
       aria-label={p.label}
       tabIndex={-1}
+      aria-activedescendant={p.visible.includes(p.active) ? `${p.id}-${String(p.active)}` : undefined}
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLInputElement) return;
+        p.onKey(e);
+      }}
+      onBlur={p.onLeave}
       style={p.style}
-      className="z-60 overflow-y-auto border border-edge bg-panel py-1 text-fg shadow-lg"
+      className="motion-drop z-60 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain border border-edge bg-panel py-1 text-fg shadow-lg"
     >
       {p.searchable && (
         <input
@@ -235,15 +249,16 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, refs, close);
   useEffect(() => {
-    if (open && searchable) searchBox.current?.focus();
+    if (open && searchable) searchBox.current?.focus({ preventScroll: true });
   }, [open, searchable]);
   useEffect(() => {
-    if (open) document.getElementById(`${id}-${String(active)}`)?.scrollIntoView({ block: "nearest" });
+    const option = document.getElementById(`${id}-${String(active)}`);
+    if (open && menu.current && option) revealMenuOption(menu.current, option);
   }, [open, active, id]);
   const show = (at: number) => {
     const rect = trigger.current?.getBoundingClientRect();
     if (rect === undefined) return;
-    setPlace(placeMenu(rect, window.innerHeight));
+    setPlace(placeMenu(rect, window.innerHeight, window.innerWidth));
     setActive(Math.max(at, 0));
     setQuery("");
     setOpen(true);
@@ -252,7 +267,7 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
     const option = options[index];
     if (option !== undefined) onChange(option.value);
     setOpen(false);
-    trigger.current?.focus();
+    trigger.current?.focus({ preventScroll: true });
   };
   const visible = filterIndexes(options, query);
   return {
@@ -276,40 +291,47 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
   };
 }
 
+function searchKey(m: MenuState, e: KeyboardEvent<HTMLInputElement>): void {
+  if (e.nativeEvent.isComposing) return;
+  if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+    e.preventDefault();
+    const target = m.visible[stepIndex(e.key, Math.max(m.visible.indexOf(m.active), 0), m.visible.length)];
+    if (target !== undefined) m.setActive(target);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    m.menu.current?.focus({ preventScroll: true });
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    m.setOpen(false);
+    m.trigger.current?.focus({ preventScroll: true });
+  } else if (e.key === "Tab") {
+    m.setOpen(false);
+  }
+}
+
 function useMenuKeys(m: MenuState, { value, options, onChange }: Pick<Props, "value" | "options" | "onChange">) {
   const search = useTypeahead((text) => {
-    const found = matchIndex(
-      options.map((o) => o.label),
-      m.open ? m.active : m.selected,
-      text,
-    );
-    if (found < 0) return;
-    if (m.open) m.setActive(found);
-    else onChange(options[found]?.value ?? value);
-  });
+    const indexes = m.open ? m.visible : options.map((_, index) => index);
+    const found = matchIndex(indexes.map((index) => options[index]?.label ?? ""), indexes.indexOf(m.open ? m.active : m.selected), text);
+    const index = indexes[found];
+    if (index === undefined) return;
+    if (m.open) m.setActive(index);
+    else onChange(options[index]?.value ?? value);
+  }, `${String(m.open)}:${m.query}`);
   const onQuery = (next: string) => {
     m.setQuery(next);
     const first = filterIndexes(options, next)[0];
     if (first !== undefined) m.setActive(first);
   };
-  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => searchKey(m, e);
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (m.open && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "/" || e.key === "h") && m.searchable) {
       e.preventDefault();
-      const target = m.visible[stepIndex(e.key, Math.max(m.visible.indexOf(m.active), 0), m.visible.length)];
-      if (target !== undefined) m.setActive(target);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (m.visible.includes(m.active)) m.pick(m.active);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      m.setOpen(false);
-      m.trigger.current?.focus();
-    } else if (e.key === "Tab") {
-      m.setOpen(false);
+      m.searchBox.current?.focus({ preventScroll: true });
+      return;
     }
-  };
-  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     switch (classifyKey(e, { open: m.open, searchable: m.searchable })) {
       case "open":
         e.preventDefault();
@@ -322,21 +344,23 @@ function useMenuKeys(m: MenuState, { value, options, onChange }: Pick<Props, "va
         return;
       case "navigate":
         e.preventDefault();
-        m.setActive(stepIndex(e.key, m.active, options.length));
+        m.setActive(m.visible[stepIndex(e.key, m.visible.indexOf(m.active), m.visible.length)] ?? -1);
         return;
       case "pick":
         e.preventDefault();
-        m.pick(m.active);
+        if (m.visible.includes(m.active)) m.pick(m.active);
         return;
       case "escape":
         e.preventDefault();
         e.stopPropagation();
         m.setOpen(false);
+        m.trigger.current?.focus({ preventScroll: true });
         return;
       case "tab":
         m.setOpen(false);
         return;
       case "type":
+        e.preventDefault();
         search(e.key);
         return;
       case "none":
@@ -372,11 +396,9 @@ export function Dropdown(props: Props) {
         onBlur={leave}
       >
         <span className="min-w-0 truncate">{options[selected]?.label ?? value}</span>
-        <svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6" className="shrink-0 text-muted">
-          <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <Icon name="down" className="text-muted" />
       </button>
-      {open && (
+      <Presence show={open}>
         <DropdownList
           id={id}
           label={label}
@@ -391,11 +413,12 @@ export function Dropdown(props: Props) {
           searchBox={m.searchBox}
           onQuery={keys.onQuery}
           onSearchKey={keys.onSearchKey}
+          onKey={keys.onKey}
           onLeave={leave}
           onActive={m.setActive}
           onPick={m.pick}
         />
-      )}
+      </Presence>
     </div>
   );
 }

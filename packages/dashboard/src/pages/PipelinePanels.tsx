@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail } from "../api";
 import { DagView } from "../components/DagView";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
+import { Reveal } from "../components/Reveal";
 import { Panel } from "../components/TestPanels";
 import { useToast } from "../components/Toast";
 import { navigate } from "../router";
@@ -23,7 +25,7 @@ export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onRevea
   });
   return (
     <Panel title="Graph">
-      {query.isPending && <Skeleton rows={2} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       {query.data && (
         <>
@@ -54,6 +56,7 @@ export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onRevea
           )}
         </>
       )}
+      </Reveal>
     </Panel>
   );
 }
@@ -89,14 +92,14 @@ export function RunPipeline({ entry }: { entry: EntryDetail }) {
           onChange={setRepo}
         />
         <input
-          className={`${field} min-w-60 flex-1`}
+          className={`${field} min-w-0 flex-[1_1_15rem]`}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Prompt for this run"
           aria-label="Prompt"
         />
         <button type="submit" className={primaryButton} disabled={run.isPending || !entry.enabled}>
-          Run
+          <ActionLabel icon="play" label="Run" showLabel />
         </button>
       </form>
       {!entry.enabled && <p className="text-xs text-warn">This pipeline is disabled.</p>}

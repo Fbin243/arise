@@ -22,6 +22,8 @@ import { contextMessages } from "../context-messages.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { isQuotaError } from "../provider-profiles.js";
+import { claudeQuota } from "../claude-quota.js";
 
 export interface OpenCodeRuntimeOptions {
   onActivity?: (line: ActivityLine) => void;
@@ -59,6 +61,10 @@ function splitModel(model: string): { providerID: string; id: string } {
 interface Owner {
   questId: string;
   agent: string;
+  provider?: string;
+  credential?: string;
+  rotation?: Promise<string | undefined>;
+  reported?: Map<string, Promise<string | undefined>>;
 }
 
 function sessionOf(event: { data?: unknown }): string | undefined {
@@ -85,14 +91,32 @@ interface Watch {
   emit: ((line: ActivityLine) => void) | undefined;
 }
 
-function noteActivity(event: ActivityEvent, id: string | undefined, watch: Watch): void {
+function noteActivity(event: ActivityEvent, id: string | undefined, watch: Watch, continuing: boolean): void {
   const mapped = toActivity(event, watch.activityState);
   if (mapped !== null && watch.emit !== undefined) {
     const owner = watch.owners.get(mapped.sessionID);
     if (owner !== undefined && mapped.text.trim() !== "") watch.emit({ ...owner, kind: mapped.kind, text: mapped.text, ts: mapped.ts });
   }
   const agentEvent = toAgentEvent(event, watch.agentState);
-  if (agentEvent !== null && id !== undefined) watch.buffers.get(id)?.push(agentEvent);
+  if (agentEvent !== null && id !== undefined && !(continuing && agentEvent.type === "error")) watch.buffers.get(id)?.push(agentEvent);
+}
+
+async function noteQuota(host: Host, event: ActivityEvent, watch: Watch): Promise<boolean> {
+  if (event.type !== "session.retry.scheduled" && event.type !== "session.step.failed") return false;
+  const owner = watch.owners.get(event.data.sessionID);
+  const error = owner?.provider === "claude-agent" ? claudeQuota(event.data.error) : event.data.error;
+  if (!isQuotaError(error)) return false;
+  if (!owner?.provider || !owner.credential || host.reportProviderQuota === undefined) return false;
+  const reported = owner.reported ?? new Map<string, Promise<string | undefined>>();
+  owner.reported = reported;
+  const known = reported.get(event.data.assistantMessageID);
+  const rotation = known ?? host.reportProviderQuota(owner.provider, error, owner.credential);
+  if (known === undefined) {
+    reported.set(event.data.assistantMessageID, rotation);
+    owner.rotation = rotation;
+  }
+  const switched = await rotation;
+  return owner.provider !== "claude-agent" && switched !== undefined;
 }
 
 function watchActivity(host: Host, watch: Watch): void {
@@ -102,7 +126,9 @@ function watchActivity(host: Host, watch: Watch): void {
       if (event.type === "server.connected") continue;
       const id = sessionOf(event);
       if (id !== undefined) watch.touched.set(id, Date.now());
-      if (isActivityEvent(event)) noteActivity(event, id, watch);
+      if (isActivityEvent(event)) {
+        noteActivity(event, id, watch, await noteQuota(host, event, watch));
+      }
     }
   })().then(undefined, (err: unknown) => {
     watch.emit?.({ questId: "", agent: "opencode", kind: "error", text: errorText(err), ts: Date.now() });
@@ -112,6 +138,11 @@ function watchActivity(host: Host, watch: Watch): void {
 const PING_TIMEOUT_MS = 5000;
 
 const WAIT_RETRIES = 20;
+
+const CONTINUE_TEXT =
+  "Your previous attempt stopped because the account ran out of usage. The account was switched; continue from where you stopped.";
+
+const MAX_SWITCHES = 8;
 
 function argsOf(req: AgentStartRequest): AgentRunArgs {
   return {
@@ -161,6 +192,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly gate = new ReloadGate();
   private readonly warn: (message: string) => void;
   private readonly checkAncestors: (directory: string) => void;
+  private readonly onActivity: ((line: ActivityLine) => void) | undefined;
 
   constructor(
     readonly host: Host,
@@ -168,6 +200,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   ) {
     this.transcripts = createOpenCodeTranscript(host);
     this.warn = opts.warn ?? (() => undefined);
+    this.onActivity = opts.onActivity;
     this.checkAncestors = ancestorWarner(this.warn);
     this.stopGuard = watchPermissions(host, opts.warn ?? (() => undefined));
     watchActivity(host, {
@@ -239,7 +272,19 @@ class OpenCodeSessions implements OpenCodeRuntime {
       () => this.host.apply?.(profile) ?? Promise.resolve(),
     );
     try {
-      await this.execute(a, profile, req, stream);
+      const pinned = a.sessionId === undefined ? undefined : this.host.nativeAccounts?.credential(a.sessionId);
+      const model = splitModel(a.model);
+      const shared = model.providerID === "claude-agent" && a.sessionId !== undefined && pinned === undefined;
+      const credential = shared ? undefined : (pinned ?? (await this.host.prepareProvider?.(model.providerID)));
+      const owner: Owner = {
+        questId: a.questId,
+        agent: a.agent,
+        provider: model.providerID,
+        ...(typeof credential === "string" ? { credential } : {}),
+      };
+      const execute = () => this.execute(a, profile, { ...req, owner }, stream);
+      if (this.host.withProvider) await this.host.withProvider(model.providerID, credential, execute);
+      else await execute();
     } finally {
       release();
     }
@@ -248,13 +293,13 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private async execute(
     a: AgentRunArgs,
     profile: Profile,
-    req: AgentStartRequest,
+    req: AgentStartRequest & { owner: Owner },
     stream: { emit(item: AgentEvent): void },
   ): Promise<void> {
     this.checkAncestors(a.directory);
     const sessionID = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
-    this.owners.set(sessionID, { questId: a.questId, agent: a.agent });
+    this.owners.set(sessionID, req.owner);
     this.touched.set(sessionID, Date.now());
     let sawText = false;
     this.buffers.set(sessionID, {
@@ -265,8 +310,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     });
     a.onSession?.(sessionID);
     const system = a.binding.system.trim();
-    await this.host.sessions.prompt({ sessionID, text: system === "" ? a.prompt : `${system}\n\n${a.prompt}` });
-    await waitPatiently(this.host, sessionID);
+    await this.converse(a, req.owner, sessionID, system === "" ? a.prompt : `${system}\n\n${a.prompt}`);
     const result = await this.resultOf(a, sessionID);
     this.buffers.delete(sessionID);
     if (!sawText && result.text !== "") stream.emit({ type: "text", text: result.text });
@@ -275,19 +319,45 @@ class OpenCodeSessions implements OpenCodeRuntime {
     stream.emit({ type: "done", runId: result.sessionId });
   }
 
+  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string, first: string): Promise<void> {
+    let text = first;
+    for (let switches = 0; ; switches += 1) {
+      delete owner.rotation;
+      await this.host.sessions.prompt({ sessionID, text });
+      await waitPatiently(this.host, sessionID);
+      const next = await owner.rotation;
+      if (owner.provider === "claude-agent") return;
+      if (next === undefined || next === owner.credential || switches >= MAX_SWITCHES) return;
+      if ((await this.host.sessions.get({ sessionID })).outcome !== "failed") return;
+      owner.credential = next;
+      this.onActivity?.({
+        questId: a.questId,
+        agent: a.agent,
+        kind: "step",
+        text: "Usage limit reached; switched account and continuing.",
+        ts: Date.now(),
+      });
+      text = CONTINUE_TEXT;
+    }
+  }
+
   complete = async (modelRef: string, prompt: string): Promise<string> => {
     const release = await this.gate.enter(
       () => false,
       () => Promise.resolve(),
     );
     try {
-      return await this.completeSession(modelRef, prompt);
+      const credential = await this.host.prepareProvider?.(splitModel(modelRef).providerID);
+      const complete = () => this.completeSession(modelRef, prompt, credential);
+      return this.host.withProvider
+        ? await this.host.withProvider(splitModel(modelRef).providerID, credential, complete)
+        : await complete();
     } finally {
       release();
     }
   };
 
-  private async completeSession(modelRef: string, prompt: string): Promise<string> {
+  private async completeSession(modelRef: string, prompt: string, credential?: string): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "arise-complete-"));
     const sessionID: string = (
       await this.host.sessions.create({
@@ -298,6 +368,12 @@ class OpenCodeSessions implements OpenCodeRuntime {
         location: { directory: dir },
       })
     ).id;
+    this.owners.set(sessionID, {
+      questId: "",
+      agent: "arise-complete",
+      provider: splitModel(modelRef).providerID,
+      ...(credential === undefined ? {} : { credential }),
+    });
     await this.host.sessions.prompt({ sessionID, text: prompt });
     await this.host.sessions.wait({ sessionID });
     const messages = contextMessages(await this.host.sessions.context({ sessionID }));
@@ -363,6 +439,7 @@ async function connectOrDegrade(opts: OpenCodeRuntimeOptions): Promise<Host> {
       env: opts.inheritedEnv ?? {},
       lookup: opts.env ?? (() => undefined),
       warn: opts.warn ?? (() => undefined),
+      settingsFile: join(opts.home ?? join(homedir(), ".arise"), "state", "profile-settings.json"),
     });
   } catch (error) {
     if (!(error instanceof OpenCodeMissingError)) throw error;

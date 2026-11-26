@@ -1,5 +1,6 @@
 import { chip, field, ghostButton, laneText, num, pill, primaryButton, sysWindow, stepTone } from "../../ui";
 import { Section } from "./controls";
+import { ActionLabel } from "../Icon";
 
 export function PreviewPanel() {
   return (
@@ -22,10 +23,10 @@ export function PreviewPanel() {
         <div className="flex flex-col items-start gap-3">
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButton}>
-              Primary
+              <ActionLabel icon="check" label="Primary" showLabel />
             </button>
             <button type="button" className={ghostButton}>
-              Ghost
+              <ActionLabel icon="settings" label="Ghost" />
             </button>
           </div>
           <input className={`${field} w-full`} placeholder="Text field" aria-label="Preview field" />

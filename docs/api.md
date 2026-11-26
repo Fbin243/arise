@@ -182,6 +182,10 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 - `POST /api/providers/:id/oauth`: `{ methodId }`; starts an authentication attempt.
 - `GET /api/providers/:id/oauth/:attempt`: attempt status.
 - `POST /api/providers/:id/oauth/:attempt/complete`: `{ code? }`.
+- `GET /api/provider-profiles`: every saved account with its provider, label, active flag and usage.
+- `POST /api/providers/:id/profiles/:profile/activate`, `PATCH /api/providers/:id/profiles/:profile` (`{ label }`), `DELETE /api/providers/:id/profiles/:profile`: manage one account of provider `:id`.
+- `GET /api/provider-profiles/settings`: `{ autoSwitch }`; off by default and stored in `state/profile-settings.json`.
+- `PUT /api/provider-profiles/settings`: `{ autoSwitch }`. When on, a run that hits a usage limit switches to another usable account of the same provider and continues the same session once; when off, the run fails without switching. Accounts of other providers are never used.
 
 ## Settings and observability
 

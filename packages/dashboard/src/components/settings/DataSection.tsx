@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { ActionLabel } from "../Icon";
 import { importSettings, serializeSettings } from "../../settings";
 import { getSettings, replaceSettings, resetSettings } from "../../settings-store";
 import { button, dangerButton, field, ghostButton, primaryButton } from "../../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { Presence } from "../Presence";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
 import { Row, Section } from "./controls";
@@ -46,7 +48,7 @@ export function DataSection() {
     <Section title="Backup and reset">
       <Row name="Export">
         <button type="button" className={button} onClick={() => download(serializeSettings(getSettings()))}>
-          Export settings
+          <ActionLabel icon="download" label="Export settings" />
         </button>
       </Row>
       <Row name="Import">
@@ -67,10 +69,10 @@ export function DataSection() {
               onChange={(e) => readFile(e.target.files?.[0])}
             />
             <button type="button" className={primaryButton} disabled={text.trim() === ""} onClick={runImport}>
-              Import
+              <ActionLabel icon="upload" label="Import" showLabel />
             </button>
             <button type="button" className={ghostButton} onClick={() => setText(serializeSettings(getSettings()))}>
-              Load current
+              <ActionLabel icon="copy" label="Load current" />
             </button>
           </div>
           <ProblemList problems={errors} />
@@ -78,10 +80,10 @@ export function DataSection() {
       </Row>
       <Row name="Reset">
         <button type="button" className={dangerButton} onClick={() => setConfirmReset(true)}>
-          Reset all settings
+          <ActionLabel icon="reset" label="Reset all settings" showLabel />
         </button>
       </Row>
-      {confirmReset && (
+      <Presence show={confirmReset}>
         <ConfirmDialog
           title="Reset all settings?"
           confirmLabel="Reset"
@@ -95,7 +97,7 @@ export function DataSection() {
         >
           <p className="text-md text-muted">Theme, typography, layout and keyboard shortcuts return to their defaults.</p>
         </ConfirmDialog>
-      )}
+      </Presence>
     </Section>
   );
 }

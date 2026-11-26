@@ -1,80 +1,76 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, problemsOf } from "../api";
+import { api, problemsOf, type ConfigView } from "../api";
+import { ActionButton } from "../components/ActionButton";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
-import { FieldInput } from "../components/FieldInput";
-import { PageTitle } from "../components/Page";
+import { Reveal } from "../components/Reveal";
+import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
-import { getPath, setPath, unsetPath, type Json } from "../json";
-import { groupFields, schemaFields } from "../schema-form";
 import { useScope } from "../scope";
-import { label, meta, primaryButton, surface } from "../ui";
-import type { ConfigView } from "../api";
-import type { FieldSpec } from "../fields";
+import { field, fieldLabel, hint, meta } from "../ui";
 
-function Form({ view, fields }: { view: ConfigView; fields: FieldSpec[] }) {
+function Editor({ view }: { view: ConfigView }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { scope } = useScope();
-  const [draft, setDraft] = useState<Json>(view.value);
+  const [draft, setDraft] = useState(view.raw);
+  const [saved, setSaved] = useState(view.raw);
   const [problems, setProblems] = useState<string[]>([]);
+  const dirty = draft !== saved;
   const save = useMutation({
-    mutationFn: () => api.saveConfig(scope, draft),
+    mutationFn: () => api.saveConfigYaml(scope, draft),
     onSuccess: (res) => {
+      setSaved(res.config.raw);
+      setDraft(res.config.raw);
       setProblems(res.reloadProblems);
       toast.push("ok", `Saved ${res.path}`);
       void qc.invalidateQueries({ queryKey: ["config"] });
     },
-    onError: (err) => setProblems(problemsOf(err)),
-  });
-  const change = (key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value)));
-  const withDefaults = fields.map((f) => {
-    const effective = getPath(view.effective, f.key);
-    return f.placeholder === undefined && effective !== undefined && typeof effective !== "object"
-      ? { ...f, placeholder: String(effective) }
-      : f;
+    onError: (error) => setProblems(problemsOf(error)),
   });
   return (
-    <div className="flex flex-col gap-5">
-      <p className={`${meta} break-all`}>
-        {view.path}
-        {view.exists ? "" : " (not created yet)"}
-      </p>
-      {groupFields(withDefaults).map(([group, list]) => (
-        <section key={group} className={`${surface} p-5`}>
-          <h2 className={`${label} -mx-5 -mt-5 mb-5 flex items-center gap-2 border-b border-line px-5 py-2.5`}>
-            <span aria-hidden="true" className="size-1.5 bg-accent" />
-            {group}
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {list.map((f) => (
-              <FieldInput key={f.key} spec={f} value={getPath(draft, f.key)} onChange={(v) => change(f.key, v)} />
-            ))}
-          </div>
-        </section>
-      ))}
+    <form className="flex min-w-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (dirty && !save.isPending) save.mutate(); }}>
+      <p className={`${meta} break-all`}>{view.path}{view.exists ? "" : " (not created yet)"}</p>
+      <label className="flex min-w-0 flex-col gap-2">
+        <span className={fieldLabel}>Config YAML</span>
+        <textarea
+          className={`${field} min-h-96 w-full resize-y font-mono text-sm leading-relaxed`}
+          rows={24}
+          wrap="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          value={draft}
+          disabled={save.isPending}
+          onChange={(event) => { setDraft(event.target.value); setProblems([]); }}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+              event.preventDefault();
+              if (dirty && !save.isPending) save.mutate();
+            }
+          }}
+        />
+      </label>
+      <p className={hint}>Edits this file only. Inherited defaults are not included. YAML and config validation run before saving.</p>
       <ProblemList problems={problems} />
-      <div className="border-t border-line pt-4">
-        <button type="button" className={primaryButton} disabled={save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? "Saving…" : "Save config"}
-        </button>
+      <div className="flex items-center gap-3">
+        <ActionButton type="submit" icon={save.isPending ? "loader" : "save"} label={save.isPending ? "Saving…" : "Save config"} aria-keyshortcuts="Control+S Meta+S" disabled={!dirty || save.isPending} />
+        <span className={hint} role="status">{dirty ? "Unsaved changes" : "No unsaved changes"}</span>
       </div>
-    </div>
+    </form>
   );
 }
 
 export function ConfigPage() {
   const { scope } = useScope();
-  const schema = useQuery({ queryKey: ["config", "schema"], queryFn: api.configSchema, staleTime: Number.POSITIVE_INFINITY });
   const config = useQuery({ queryKey: ["config", "value", scope.scope, scope.repo], queryFn: () => api.config(scope) });
-  const error = schema.error ?? config.error;
-  const fields = schema.data === undefined ? [] : schemaFields(schema.data);
   return (
-    <div>
+    <PageLayout>
       <PageTitle title="Config" />
-      {error && <ErrorState message={error.message} onRetry={() => void config.refetch()} />}
-      {!error && (!schema.data || !config.data) && <Skeleton rows={6} />}
-      {schema.data !== undefined && config.data && <Form key={`${config.data.path}:${scope.scope}`} view={config.data} fields={fields} />}
-    </div>
+      {config.error && <ErrorState message={config.error.message} onRetry={() => void config.refetch()} />}
+      <Reveal loading={config.isPending} fallback={<Skeleton rows={6} />}>
+      {config.data && <Editor key={`${config.data.path}:${scope.scope}`} view={config.data} />}
+      </Reveal>
+    </PageLayout>
   );
 }

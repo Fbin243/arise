@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Presence } from "../components/Presence";
+import { Reveal } from "../components/Reveal";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
-import { PageTitle } from "../components/Page";
+import { PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { matchesQuery } from "../filter";
 import { useToast } from "../components/Toast";
@@ -51,7 +54,7 @@ export function KeysPage() {
   const paging = usePaging(keys, "Keys", text);
   const valid = validKeyName(name.trim()) && value !== "" && !value.includes("\n");
   return (
-    <div className="flex flex-col gap-5">
+    <PageLayout>
       <PageTitle title="Keys" blurb="Stored in ~/.arise/.env. Values are write-only." />
       <form
         className={`${sysWindow} flex flex-wrap items-end gap-3 p-4`}
@@ -60,7 +63,7 @@ export function KeysPage() {
           if (valid) set.mutate();
         }}
       >
-        <label className="flex min-w-48 flex-1 flex-col gap-1.5">
+        <label className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
           <span className={fieldLabel}>Name</span>
           <input
             className={`${field} font-mono`}
@@ -70,7 +73,7 @@ export function KeysPage() {
             autoComplete="off"
           />
         </label>
-        <label className="flex min-w-60 flex-[2] flex-col gap-1.5">
+        <label className="flex min-w-0 flex-[2_1_15rem] flex-col gap-1.5">
           <span className={fieldLabel}>Value</span>
           <input
             type="password"
@@ -81,12 +84,12 @@ export function KeysPage() {
           />
         </label>
         <button type="submit" className={primaryButton} disabled={!valid || set.isPending}>
-          Set key
+          <ActionLabel icon="key" label="Set key" showLabel />
         </button>
       </form>
       <ProblemList problems={problems} />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {query.data?.length === 0 && <EmptyState title="No keys stored" />}
       {query.data && query.data.length > 0 && (
         <FilterBar
@@ -107,27 +110,28 @@ export function KeysPage() {
               <span className="font-mono text-sm text-muted">{k.redacted}</span>
               <span className="w-20 text-right font-mono text-xs text-dim max-sm:ml-auto">{String(k.length)} chars</span>
               <button type="button" data-delete="" className={dangerButton} onClick={() => setRemoving(k.name)}>
-                Delete
+                <ActionLabel icon="delete" label="Delete" />
               </button>
             </li>
           ))}
         </ul>
       )}
       <Pager {...paging.pager} />
-      {removing !== null && (
+      </Reveal>
+      <Presence show={removing !== null}>
         <ConfirmDialog
           title={`Delete ${removing}?`}
           confirmLabel="Delete"
           danger
           disabled={del.isPending}
-          onConfirm={() => del.mutate(removing)}
+          onConfirm={() => { if (removing !== null) del.mutate(removing); }}
           onCancel={() => setRemoving(null)}
         >
           <p className="text-md text-muted">
             The key is removed from ~/.arise/.env. Entries that refer to it will fail until it is set again.
           </p>
         </ConfirmDialog>
-      )}
-    </div>
+      </Presence>
+    </PageLayout>
   );
 }

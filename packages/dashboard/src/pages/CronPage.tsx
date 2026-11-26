@@ -1,15 +1,17 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { CronRun, CronView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { Reveal } from "../components/Reveal";
 import { useToast } from "../components/Toast";
 import { RegistryDetail } from "../components/RegistryPage";
 import { RegistryEditor } from "../components/RegistryEditor";
 import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
-import { FilterSelect, PageTitle } from "../components/Page";
+import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
 import { matchesQuery } from "../filter";
 import { asRecord, asString } from "../json";
 import { timeAgo } from "../lanes";
@@ -50,10 +52,11 @@ function RunRow({ run }: { run: CronRun }) {
 
 function History({ job }: { job: CronView }) {
   const query = useQuery({ queryKey: ["cron", "runs", job.key], queryFn: () => api.cronRuns(job.key), refetchInterval: 10000 });
-  if (query.isPending) return <Skeleton rows={2} />;
   const runs = query.data?.runs ?? [];
-  if (runs.length === 0) return <p className="px-3 py-2 text-sm text-muted">No runs yet.</p>;
   return (
+    <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
+    {runs.length === 0 && <p className="px-3 py-2 text-sm text-muted">No runs yet.</p>}
+    {runs.length > 0 &&
     <div className={tableBox}>
       <table className={table}>
         <thead>
@@ -71,7 +74,8 @@ function History({ job }: { job: CronView }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </div>}
+    </Reveal>
   );
 }
 
@@ -144,26 +148,26 @@ function JobButtons({
     <span className="ml-auto flex gap-2">
       {!temp && (
         <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-          {job.enabled ? "Disable" : "Enable"}
+          <ActionLabel icon="power" label={job.enabled ? "Disable" : "Enable"} />
         </button>
       )}
       {job.template ? (
         <button type="button" className={button} aria-expanded={state.starting} onClick={() => state.setStarting(!state.starting)}>
-          Start watch
+          <ActionLabel icon="play" label="Start watch" />
         </button>
       ) : (
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Run now
+          <ActionLabel icon="play" label="Run now" />
         </button>
       )}
       {!job.template && (
         <button type="button" className={ghostButton} aria-expanded={state.open} onClick={() => state.setOpen(!state.open)}>
-          History
+          <ActionLabel icon="clock" label="History" />
         </button>
       )}
       {!temp && (
         <button type="button" data-nav-open="" className={ghostButton} onClick={() => navigate("cron", job.id)}>
-          Edit
+          <ActionLabel icon="edit" label="Edit" />
         </button>
       )}
     </span>
@@ -248,7 +252,7 @@ function Jobs() {
   return (
     <div className="flex flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {items.length > 0 && (
         <FilterBar
           query={text}
@@ -270,6 +274,7 @@ function Jobs() {
       </ul>
       <Pager {...paging.pager} />
       <OrphanInstances known={items.map((j) => j.id)} />
+      </Reveal>
     </div>
   );
 }
@@ -277,7 +282,7 @@ function Jobs() {
 function Back({ onBack }: { onBack: () => void }) {
   return (
     <button type="button" data-back="" className={ghostButton} onClick={onBack}>
-      Back to jobs
+      <ActionLabel icon="back" label="Back to jobs" />
     </button>
   );
 }
@@ -286,7 +291,7 @@ export function CronPage({ route }: { route: Route }) {
   const [creating, setCreating] = useState(false);
   if (creating) {
     return (
-      <div>
+      <PageLayout>
         <PageTitle title="New cron job" actions={<Back onBack={() => setCreating(false)} />} />
         <RegistryEditor
           key="new"
@@ -301,28 +306,28 @@ export function CronPage({ route }: { route: Route }) {
           }}
           onDeleted={() => setCreating(false)}
         />
-      </div>
+      </PageLayout>
     );
   }
   if (route.id !== null) {
     return (
-      <div>
+      <PageLayout>
         <PageTitle title={route.id} actions={<Back onBack={() => navigate("cron")} />} />
         <RegistryDetail config={config} id={route.id} onDeleted={() => navigate("cron")} />
-      </div>
+      </PageLayout>
     );
   }
   return (
-    <div>
+    <PageLayout>
       <PageTitle
         title="Cron"
         actions={
           <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
-            New job
+            <ActionLabel icon="plus" label="New job" />
           </button>
         }
       />
       <Jobs />
-    </div>
+    </PageLayout>
   );
 }

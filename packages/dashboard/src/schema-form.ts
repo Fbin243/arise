@@ -58,17 +58,3 @@ function walk(node: Json, prefix: string): FieldSpec[] {
 export function schemaFields(schema: unknown): FieldSpec[] {
   return walk(asRecord(schema), "");
 }
-
-export function fieldGroup(key: string): string {
-  const at = key.indexOf(".");
-  return at < 0 ? "general" : key.slice(0, at);
-}
-
-export function groupFields(fields: FieldSpec[]): [string, FieldSpec[]][] {
-  const groups = new Map<string, FieldSpec[]>();
-  for (const f of fields) {
-    const name = fieldGroup(f.key);
-    groups.set(name, [...(groups.get(name) ?? []), f]);
-  }
-  return [...groups.entries()];
-}

@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { InspectionView, PackView, PlannedPackView } from "../api";
 import { Badge, type BadgeTone } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton, WarningList } from "../components/EmptyState";
-import { PageTitle } from "../components/Page";
+import { Reveal } from "../components/Reveal";
+import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { parseJson } from "../json";
 import { listText, permissionText } from "../packs-text";
@@ -39,10 +41,10 @@ function TrustPanel({ view, onDone }: { view: InspectionView; onDone: () => void
           disabled={confirm.isPending || view.problems.length > 0}
           onClick={() => confirm.mutate()}
         >
-          Confirm and install
+          <ActionLabel icon="download" label="Confirm and install" showLabel />
         </button>
         <button type="button" className={ghostButton} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-          Cancel
+          <ActionLabel icon="close" label="Cancel" />
         </button>
       </div>
       {confirm.error && <ProblemList problems={problemsOf(confirm.error)} />}
@@ -133,7 +135,7 @@ function ConfigEditor({ pack }: { pack: PackView }) {
       {pack.configSchema === null && <p className={hint}>This pack declares no config.</p>}
       <div>
         <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate()}>
-          Save config
+          <ActionLabel icon="save" label="Save config" />
         </button>
       </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
@@ -170,19 +172,19 @@ function Card({ pack, newer, onInspect }: { pack: PackView; newer: boolean; onIn
         {newer && <Badge tone="warn">update available</Badge>}
         <span className="ml-auto flex flex-wrap gap-2">
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Config
+            <ActionLabel icon="settings" label="Config" />
           </button>
           {!builtin && newer && (
             <button type="button" className={button} disabled={update.isPending} onClick={() => update.mutate()}>
-              Update
+              <ActionLabel icon="refresh" label="Update" />
             </button>
           )}
           <button type="button" className={button} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-            {pack.enabled ? "Disable" : "Enable"}
+            <ActionLabel icon="power" label={pack.enabled ? "Disable" : "Enable"} />
           </button>
           {!builtin && (
             <button type="button" className={dangerButton} disabled={remove.isPending} onClick={() => remove.mutate()}>
-              Remove
+              <ActionLabel icon="delete" label="Remove" />
             </button>
           )}
         </span>
@@ -224,7 +226,7 @@ function InstallForm({ onInspect }: { onInspect: (view: InspectionView) => void 
           aria-label="Pack source"
         />
         <button type="submit" className={button} disabled={inspect.isPending || source.trim() === ""}>
-          Inspect
+          <ActionLabel icon="search" label="Inspect" showLabel />
         </button>
       </div>
       {inspect.error && <ProblemList problems={problemsOf(inspect.error)} />}
@@ -244,7 +246,7 @@ export function PacksPage() {
   const newer = new Set((outdated.data?.items ?? []).filter((item) => item.newer).map((item) => item.id));
   const packs = query.data?.packs ?? [];
   return (
-    <div>
+    <PageLayout>
       <PageTitle
         title="Packs"
         blurb="Shareable bundles of agents, pipelines, actions, watchers and more, installed from git. Pack scripts run with your permissions; arise does not sandbox them."
@@ -252,7 +254,7 @@ export function PacksPage() {
       <InstallForm onInspect={setReview} />
       {review !== null && <TrustPanel view={review} onDone={() => setReview(null)} />}
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {query.data && packs.length === 0 && (
         <EmptyState title="No packs installed" hint="Paste a source above, for example github:owner/repo/pack@v1.0.0." />
       )}
@@ -261,6 +263,7 @@ export function PacksPage() {
           <Card key={pack.id} pack={pack} newer={newer.has(pack.id)} onInspect={setReview} />
         ))}
       </ul>
-    </div>
+      </Reveal>
+    </PageLayout>
   );
 }

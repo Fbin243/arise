@@ -27,6 +27,18 @@ describe("settings load and save", () => {
     expect(loadSettings(memory())).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("defaults to 12px without replacing a saved font size", () => {
+    expect(DEFAULT_SETTINGS.fontSize).toBe(12);
+    expect(loadSettings(null).fontSize).toBe(12);
+    expect(loadSettings(memory()).fontSize).toBe(12);
+    expect(parseSettings({ theme: "jade" }).settings.fontSize).toBe(12);
+    expect(parseSettings({ fontSize: 99 }).settings.fontSize).toBe(12);
+    for (const fontSize of [10, 14, 20]) {
+      const store = memory({ [SETTINGS_KEY]: JSON.stringify({ fontSize }) });
+      expect(loadSettings(store).fontSize).toBe(fontSize);
+    }
+  });
+
   it("round-trips a saved value", () => {
     const store = memory();
     const next = {

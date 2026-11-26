@@ -15,7 +15,9 @@ export type QuestPause = NonNullable<Quest["pause"]>;
 export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["sessions"][number];
 export type TranscriptEntry = TranscriptSession["entries"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
-export type OauthAttempt = Data<R["providers"][":id"]["oauth"]["$post"]>;
+export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
+export type ProviderConnect = Parameters<R["providers"][":id"]["connect"]["$post"]>[0]["json"];
+export type ConnectionAttempt = NonNullable<Data<R["providers"][":id"]["connect"]["$post"]>["attempt"]>;
 
 export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels";
 export type ScopeName = "user" | "project";
@@ -100,6 +102,18 @@ export const api = {
   transcript: (id: string) => unwrap(http().api.quests[":id"].transcript.$get({ param: { id } })),
   models: () => unwrap(http().api.models.$get()),
   providers: () => unwrap(http().api.providers.$get()),
+  profiles: () => unwrap(http().api["provider-profiles"].$get()),
+  profileSettings: () => unwrap(http().api["provider-profiles"].settings.$get()),
+  setProfileSettings: (autoSwitch: boolean) => unwrap(http().api["provider-profiles"].settings.$put({ json: { autoSwitch } })),
+  activateProfile: (id: string, profile: string) => unwrap(http().api.providers[":id"].profiles[":profile"].activate.$post({ param: { id, profile } })),
+  renameProfile: (id: string, profile: string, label: string) => unwrap(http().api.providers[":id"].profiles[":profile"].$patch({ param: { id, profile }, json: { label } })),
+  deleteProfile: (id: string, profile: string) => unwrap(http().api.providers[":id"].profiles[":profile"].$delete({ param: { id, profile } })),
+  connectProvider: (id: string, input: ProviderConnect) =>
+    unwrap(http().api.providers[":id"].connect.$post({ param: { id }, json: input })),
+  connectionStatus: (id: string, attempt: ConnectionAttempt) =>
+    unwrap(http().api.providers[":id"].connection[":kind"][":attempt"].$get({ param: { id, kind: attempt.kind, attempt: attempt.attemptId } })),
+  cancelConnection: (id: string, attempt: ConnectionAttempt) =>
+    unwrap(http().api.providers[":id"].connection[":kind"][":attempt"].$delete({ param: { id, kind: attempt.kind, attempt: attempt.attemptId } })),
   connectKey: (id: string, key: string) => unwrap(http().api.providers[":id"].key.$post({ param: { id }, json: { key } })),
   startOauth: (id: string, methodId: string) => unwrap(http().api.providers[":id"].oauth.$post({ param: { id }, json: { methodId } })),
   oauthStatus: (id: string, attempt: string) => unwrap(http().api.providers[":id"].oauth[":attempt"].$get({ param: { id, attempt } })),
@@ -225,6 +239,7 @@ export const api = {
   validateRegistry: (body: { path?: string; scope?: string; repo?: string }) => unwrap(http().api.registry.validate.$post({ json: body })),
   config: (scope: Scope) => unwrap(http().api.config.$get({ query: scopeQuery(scope) })),
   saveConfig: (scope: Scope, value: unknown) => unwrap(http().api.config.$put({ query: scopeQuery(scope), json: { value } })),
+  saveConfigYaml: (scope: Scope, raw: string) => unwrap(http().api.config.$put({ query: scopeQuery(scope), json: { raw } })),
   keys: () => unwrap(http().api.keys.$get()),
   setKey: (name: string, value: string) => unwrap(http().api.keys[":name"].$put({ param: { name }, json: { value } })),
   deleteKey: (name: string) => unwrap(http().api.keys[":name"].$delete({ param: { name } })),

@@ -1,4 +1,5 @@
 import { Dropdown } from "../Dropdown";
+import { ActionLabel } from "../Icon";
 import { type ReactNode, useState } from "react";
 import { clampTo, parseEntry, stepBy } from "../../stepper";
 import { button, field, ghostButton, hint, label, surface } from "../../ui";
@@ -42,10 +43,10 @@ export function Toggle({ checked, name, onChange }: { checked: boolean; name: st
         className={`relative inline-block h-6 w-11 shrink-0 border transition-colors duration-150 ${checked ? "border-accent bg-accent" : "border-edge bg-panel-2"}`}
       >
         <span
-          className={`absolute top-0.5 size-4.5 transition-[left] duration-150 ${checked ? "left-5.5 bg-accent-ink" : "left-0.5 bg-muted"}`}
+          className={`absolute top-0.5 left-0.5 size-4.5 motion-smooth ${checked ? "translate-x-5 bg-accent-ink" : "translate-x-0 bg-muted"}`}
         />
       </span>
-      <span aria-hidden="true" className={`w-7 text-left text-xs font-semibold ${checked ? "text-accent" : "text-muted"}`}>
+      <span aria-hidden="true" className={`inline-flex h-6 w-7 items-center justify-center text-center text-xs leading-none font-semibold ${checked ? "text-accent" : "text-muted"}`}>
         {checked ? "On" : "Off"}
       </span>
     </button>
@@ -89,7 +90,7 @@ export function Stepper({
           disabled={value <= min}
           onClick={() => move(-1)}
         >
-          −
+          <ActionLabel icon="minus" label="Decrease" />
         </button>
         <input
           type="text"
@@ -135,12 +136,12 @@ export function Stepper({
           disabled={value >= max}
           onClick={() => move(1)}
         >
-          +
+          <ActionLabel icon="plus" label="Increase" />
         </button>
       </fieldset>
       <span className="text-md text-muted">{unit}</span>
       <button type="button" className={ghostButton} disabled={value === fallback} onClick={() => onChange(fallback)}>
-        Reset
+        <ActionLabel icon="reset" label="Reset" />
       </button>
       <span className={hint}>
         {min}–{max}

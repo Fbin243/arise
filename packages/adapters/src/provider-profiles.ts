@@ -1,0 +1,180 @@
+import type { ProfileSettings, ProfileUsage, ProviderProfile } from "@arise/sdk/ports";
+import type { Host } from "./opencode-client.js";
+import { selectProfile } from "./profile-selection.js";
+import { memoryProfileSettings, type ProfileSettingsStore } from "./profile-settings.js";
+import { readProfileUsage } from "./profile-usage.js";
+import { defaultClaudeHostSources } from "./profile-usage-host.js";
+import { claudeQuota } from "./claude-quota.js";
+
+type Credential = Awaited<ReturnType<Host["credential"]["list"]>>[number];
+interface QuotaError {
+  type?: string;
+  message: string;
+  status?: number;
+  response?: { body: string };
+  retryAfterMs?: number;
+}
+interface Selection {
+  id?: string;
+  switched: boolean;
+}
+const managers = new WeakMap<Host, ProviderProfiles>();
+
+export function isQuotaError(error: QuotaError): boolean {
+  if (error.status === undefined || ![400, 402, 403, 429].includes(error.status)) return false;
+  return /insufficient_quota|usage_limit_reached|quota_exceeded|billing_hard_limit_reached|credit balance is too low/i.test(
+    `${error.type} ${error.message} ${error.response?.body ?? ""}`,
+  );
+}
+
+export class ProviderProfiles {
+  readonly connecting = new Set<string>();
+  private readonly usage = new Map<string, ProfileUsage>();
+  private readonly blockedUntil = new Map<string, number>();
+  private readonly pending = new Map<string, Promise<string | undefined>>();
+  private readonly reading = new Map<string, Promise<ProfileUsage>>();
+  constructor(
+    private readonly host: Host,
+    private readonly readUsage: (credential: Credential) => Promise<ProfileUsage> = readProfileUsage,
+    private readonly store: ProfileSettingsStore = memoryProfileSettings(),
+  ) {}
+
+  private async quota(credential: Credential): Promise<ProfileUsage> {
+    const cached = this.usage.get(credential.id);
+    if (cached && (Date.now() - cached.checkedAt < 60_000 || (this.blockedUntil.get(credential.id) ?? 0) > Date.now())) return cached;
+    const existing = this.reading.get(credential.id);
+    if (existing !== undefined) return existing;
+    const reading = this.readUsage(credential).then((result) => {
+      this.usage.set(credential.id, result);
+      this.blockedUntil.delete(credential.id);
+      return result;
+    });
+    this.reading.set(credential.id, reading);
+    try {
+      return await reading;
+    } finally {
+      this.reading.delete(credential.id);
+    }
+  }
+
+  async list(): Promise<ProviderProfile[]> {
+    const [credentials, integrations] = await Promise.all([this.host.credential.list(), this.host.integration.list()]);
+    return Promise.all(
+      credentials
+        .filter((credential) => !this.connecting.has(credential.label) && !this.connecting.has(credential.id))
+        .map(async (credential): Promise<ProviderProfile> => {
+          const connection = integrations.data
+            .find((item) => item.id === credential.integrationID)
+            ?.connections.find((item) => item.type === "credential" && item.id === credential.id);
+          return {
+            id: credential.id,
+            provider: credential.integrationID,
+            label: credential.label,
+            active: credential.active,
+            method: credential.value.type,
+            needsAuth:
+              this.host.nativeAccounts?.directory(credential.id) === undefined
+                ? connection?.status?.status === "needs_auth"
+                : !((await this.host.nativeAuth?.(credential.id)) ?? true),
+            usage: await this.displayUsage(credential),
+          };
+        }),
+    );
+  }
+
+  private async displayUsage(credential: Credential): Promise<ProfileUsage> {
+    const usage = await this.quota(credential);
+    if (credential.integrationID !== "claude-agent") return usage;
+    const identity = this.host.nativeAccounts?.directory(credential.id) === undefined ? "Shared Claude Code login." : "New sessions only.";
+    return { ...usage, message: [identity, usage.message].filter(Boolean).join(" ") };
+  }
+
+  private async owned(provider: string, id: string): Promise<Credential> {
+    const credential = (await this.host.credential.list()).find((item) => item.id === id && item.integrationID === provider);
+    if (!credential) throw new Error("Profile does not belong to this provider");
+    return credential;
+  }
+
+  async activate(provider: string, id: string): Promise<void> {
+    await this.owned(provider, id);
+    await this.host.credential.activate({ credentialID: id });
+  }
+
+  async rename(provider: string, id: string, label: string): Promise<void> {
+    await this.owned(provider, id);
+    await this.host.credential.update({ credentialID: id, label });
+  }
+
+  async remove(provider: string, id: string): Promise<void> {
+    await this.owned(provider, id);
+    await this.host.credential.remove({ credentialID: id });
+    this.usage.delete(id);
+    this.blockedUntil.delete(id);
+  }
+
+  async prepare(provider: string, error?: QuotaError, expected?: string): Promise<string | undefined> {
+    return (await this.serialize(provider, error, expected)).id;
+  }
+
+  async report(provider: string, error: QuotaError, expected?: string): Promise<string | undefined> {
+    const selection = await this.serialize(provider, error, expected);
+    return selection.switched ? selection.id : undefined;
+  }
+
+  settings(): ProfileSettings {
+    return this.store.read();
+  }
+
+  updateSettings(settings: ProfileSettings): ProfileSettings {
+    return this.store.write(settings);
+  }
+
+  private serialize(provider: string, error?: QuotaError, expected?: string): Promise<Selection> {
+    const previous = this.pending.get(provider) ?? Promise.resolve();
+    const select = () => this.selectAvailable(provider, error, expected);
+    const next = previous.then(select, select);
+    const tail = next.then(
+      (selection) => selection.id,
+      () => undefined,
+    );
+    this.pending.set(provider, tail);
+    return next.finally(() => {
+      if (this.pending.get(provider) === tail) this.pending.delete(provider);
+    });
+  }
+
+  private async selectAvailable(provider: string, error?: QuotaError, expected?: string): Promise<Selection> {
+    const failure = provider === "claude-agent" && error !== undefined ? claudeQuota(error) : error;
+    const credentials = (await this.list()).filter((item) => item.provider === provider);
+    const nativeReport = provider === "claude-agent" && error !== undefined;
+    const active = credentials.find((item) => (nativeReport && expected !== undefined ? item.id === expected : item.active));
+    if (!active) return { switched: false };
+    const rotate = provider !== "claude-agent" && this.store.read().autoSwitch;
+    if (expected !== undefined && active.id !== expected) return { id: active.id, switched: rotate };
+    if (failure && isQuotaError(failure)) {
+      const reset = Math.max(60_000, failure.retryAfterMs ?? 300_000);
+      this.blockedUntil.set(active.id, Date.now() + reset);
+      this.usage.set(active.id, { status: "exhausted", windows: [], checkedAt: Date.now(), message: "Provider reported exhausted quota." });
+    } else if (active.usage.status !== "exhausted") return { id: active.id, switched: false };
+    const candidate = rotate ? selectProfile(credentials, Date.now()) : undefined;
+    if (candidate && !credentials.some((item) => item.id === candidate.id && item.active)) await this.activate(provider, candidate.id);
+    return { id: candidate?.id ?? active.id, switched: candidate !== undefined };
+  }
+}
+
+export function providerProfiles(host: Host): ProviderProfiles {
+  const existing = managers.get(host);
+  if (existing) return existing;
+  const manager = new ProviderProfiles(
+    host,
+    (credential) =>
+      readProfileUsage(
+        credential,
+        fetch,
+        host.claudeUsageSources?.(credential.id) ?? defaultClaudeHostSources(host.nativeAccounts?.directory(credential.id)),
+      ),
+    host.profileSettings,
+  );
+  managers.set(host, manager);
+  return manager;
+}

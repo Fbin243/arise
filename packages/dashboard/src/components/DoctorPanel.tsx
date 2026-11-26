@@ -1,16 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useDismissLayer } from "../use-dismiss-layer";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { CheckStatus } from "../api";
 import { formatTime } from "../time";
-import { ghostButton, label } from "../ui";
+import { createPortal } from "react-dom";
+import { MessageDetails } from "./MessageDetails";
+import { IconButton, type IconButtonTone } from "./IconButton";
+import { DoctorChecks } from "./DoctorChecks";
+import { usePresence } from "../motion";
+import { Reveal } from "./Reveal";
+import { Swap } from "./Motion";
 
-const dot: Record<CheckStatus, string> = { ok: "bg-ok", warn: "bg-warn", fail: "bg-bad" };
 const text: Record<CheckStatus, string> = { ok: "text-ok", warn: "text-warn", fail: "text-bad" };
 
-function toneOf(stopped: boolean, status: CheckStatus | undefined): string {
-  if (stopped) return "bg-bad";
-  return status === undefined ? "bg-line-2" : dot[status];
+function toneOf(stopped: boolean, status: CheckStatus | undefined): IconButtonTone {
+  if (stopped || status === "fail") return "danger";
+  if (status === "ok") return "success";
+  return status === "warn" ? "warning" : "neutral";
 }
 
 function stateOf(known: boolean, stopped: boolean): string {
@@ -20,70 +27,48 @@ function stateOf(known: boolean, stopped: boolean): string {
 
 export function HealthIndicator({ stopped, known }: { stopped: boolean; known: boolean }) {
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open);
   const ref = useRef<HTMLSpanElement>(null);
+  const popup = useRef<HTMLElement>(null);
+  useDismissLayer(open, popup, () => setOpen(false), { trigger: ref, preserveNavigation: true });
+  const [position, setPosition] = useState({ top: 60, right: 16 });
   const doctor = useQuery({ queryKey: ["doctor"], queryFn: api.doctor, refetchInterval: 30_000 });
-  useEffect(() => {
-    if (!open) return;
-    const close = (ev: MouseEvent) => {
-      if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false);
-    };
-    const esc = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
   const status = doctor.data?.status;
   const tone = toneOf(stopped, status);
   const state = stateOf(known, stopped);
   const attention = (doctor.data?.checks ?? []).filter((c) => c.status !== "ok").length;
   return (
     <span ref={ref} className="relative max-sm:hidden">
-      <button
-        type="button"
-        className={`${label} flex min-h-9 items-center gap-2 border border-transparent px-2 hover:border-line-2`}
-        title="Daemon state and health checks"
+      <IconButton icon="activity" label={`System ${state}${attention ? ` · ${attention} checks need attention` : ""}`}
+        tone={tone}
         aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => setOpen(!open)}
-      >
-        <span aria-hidden="true" className={`size-1.5 ${known ? tone : "bg-line-2"}`} />
-        System {state}
-        {attention > 0 && <span className={`font-mono tracking-normal ${status === "fail" ? "text-bad" : "text-warn"}`}>{attention}</span>}
-      </button>
-      {open && (
-        <section
+        onClick={() => {
+          const rect = ref.current?.getBoundingClientRect();
+          if (rect) setPosition({ top: rect.bottom + 8, right: 16 });
+          setOpen(!open);
+        }}
+      />
+      {presence.mounted && createPortal(
+        <section ref={popup} data-nav-scope data-state={presence.state} inert={!open} style={{ ...position, maxHeight: `calc(100dvh - ${position.top + 16}px)` }}
           role="dialog"
           aria-label="Health checks"
-          className="frame absolute top-full right-0 z-10 mt-2 w-[min(30rem,90vw)] border border-line-2 bg-bg-2 p-3 shadow-lg"
+          className="motion-drop fixed z-50 w-[min(34rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain border border-line-2 bg-bg-2 p-4 shadow-lg"
         >
-          <div className="mb-2 flex items-center gap-2">
-            <h2 className={label}>Doctor</h2>
-            {status && <span className={`font-mono text-2xs uppercase ${text[status]}`}>{status}</span>}
-            <button type="button" className={`${ghostButton} ml-auto min-h-7 px-2 py-0.5`} onClick={() => void doctor.refetch()}>
-              Re-check
-            </button>
+          <div className="mb-3 flex items-center gap-2">
+            <h2 className="flex-1 font-display text-sm font-semibold uppercase">Doctor</h2>
+            {status && <Swap className={`font-mono text-2xs uppercase ${text[status]}`} value={status} />}
+            <button type="button" className="px-2 py-1 text-xs text-muted enabled:hover:bg-accent/10 enabled:hover:text-accent disabled:opacity-55"
+              disabled={doctor.isFetching} onClick={() => void doctor.refetch()}>Re-check</button>
+            <button type="button" aria-label="Close Doctor" className="px-2 py-1 text-xs text-muted hover:bg-accent/10 hover:text-accent"
+              onClick={() => setOpen(false)}>Close</button>
           </div>
-          {doctor.error && <p className="text-xs text-bad">{doctor.error.message}</p>}
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {(doctor.data?.checks ?? []).map((c) => (
-              <li key={c.id} className="grid grid-cols-[auto_8rem_1fr] items-baseline gap-2 text-xs">
-                <span aria-hidden="true" className={`size-1.5 translate-y-px ${dot[c.status]}`} />
-                <span className="font-medium">
-                  {c.label}
-                  <span className="sr-only"> {c.status}</span>
-                </span>
-                <span className="min-w-0 wrap-anywhere text-muted">{c.detail}</span>
-              </li>
-            ))}
-          </ul>
+          {doctor.error && <MessageDetails message={doctor.error.message} />}
+          <Reveal loading={doctor.isPending} fallback={<p role="status" className="text-xs text-muted">Checking system health…</p>}>
+          {doctor.data && <DoctorChecks doctor={doctor.data} />}
           {doctor.data && <p className="mt-2 font-mono text-2xs text-dim">checked {formatTime(doctor.data.at)}</p>}
-        </section>
-      )}
+          </Reveal>
+        </section>, document.body)}
     </span>
   );
 }

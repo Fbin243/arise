@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, sliceOf } from "../paging";
 import { ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
+import { Icon } from "./Icon";
 
 const SIZE_KEY = "arise.pageSize";
 const pageMemory = new Map<string, number>();
@@ -84,10 +85,11 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
               type="button"
               className={pageButton}
               aria-label="Previous page"
+              data-shortcut-action="page.prev"
               disabled={slice.page <= 1}
               onClick={() => onPage(slice.page - 1)}
             >
-              <span aria-hidden="true">←</span>
+              <Icon name="back" />
             </button>
           </li>
           {tokens.map((t) =>
@@ -114,10 +116,11 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
               type="button"
               className={pageButton}
               aria-label="Next page"
+              data-shortcut-action="page.next"
               disabled={slice.page >= slice.pages}
               onClick={() => onPage(slice.page + 1)}
             >
-              <span aria-hidden="true">→</span>
+              <Icon name="forward" />
             </button>
           </li>
         </ul>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "../Icon";
 import { actionOf, ACTION_GROUPS, ACTIONS, conflictOf, effectiveBindings, type ShortcutAction } from "../../shortcuts";
 import { overriddenCount } from "../../settings";
 import { setShortcut, updateSettings, useSettings } from "../../settings-store";
@@ -52,7 +53,7 @@ function ActionRow({ action }: { action: ShortcutAction }) {
           setShortcut(action.id, undefined);
         }}
       >
-        Reset
+        <ActionLabel icon="reset" label="Reset" />
       </button>
       {message !== null && (
         <span role="alert" className="basis-full text-xs text-bad">
@@ -67,7 +68,7 @@ export function ShortcutsSection() {
   const settings = useSettings();
   return (
     <Section title="Keyboard shortcuts">
-      <Row name="Enable shortcuts" note="Click a binding to record keys. Esc cancels">
+      <Row name="Enable shortcuts" note="Click a binding to record keys. Esc or Ctrl+C cancels, even when shortcuts are off. Cmd+C still copies.">
         <Toggle
           name="Enable shortcuts"
           checked={settings.shortcutsEnabled}
@@ -79,7 +80,7 @@ export function ShortcutsSection() {
           disabled={overriddenCount(settings) === 0}
           onClick={() => updateSettings({ shortcuts: {} })}
         >
-          Reset all bindings
+          <ActionLabel icon="reset" label="Reset all bindings" />
         </button>
       </Row>
       {ACTION_GROUPS.map((group) => (

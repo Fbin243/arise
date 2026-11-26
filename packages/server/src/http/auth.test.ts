@@ -102,6 +102,22 @@ test("sessions expire after their lifetime", () => {
   }
 });
 
+test("sessions survive a daemon restart with the same token but not a token change or tampering", () => {
+  const cookie = (new ApiAuth("secret").login(new ApiAuth("x").loginCode()) ?? "").split(";")[0] ?? "";
+  expect(cookie).toBe("");
+  const first = new ApiAuth("secret");
+  const pair = (first.login(first.loginCode()) ?? "").split(";")[0] ?? "";
+  expect(new ApiAuth("secret").session(pair)).toBe(true);
+  expect(new ApiAuth("other").session(pair)).toBe(false);
+  const [expires, nonce, signature] = pair.slice(14).split(".");
+  expect(new ApiAuth("secret").session(`arise_session=${String(Number(expires) + 1)}.${nonce}.${signature}`)).toBe(false);
+  expect(new ApiAuth("secret").session(`arise_session=${expires}.${nonce}.${signature}.extra`)).toBe(false);
+  expect(new ApiAuth("secret").session(`arise_session=soon.${nonce}.${signature}`)).toBe(false);
+  expect(new ApiAuth("secret").session(`arise_session=${expires}`)).toBe(false);
+  first.logout(pair);
+  expect(first.session(pair)).toBe(false);
+});
+
 test("logout ends the session server-side and clears the cookie", async () => {
   const { rawApp, auth } = fixture();
   const login = await rawApp.request(`/auth?token=${auth.loginCode()}`);

@@ -56,7 +56,7 @@ describe("activity mapping", () => {
     const events: ActivityEvent[] = [
       { type: "session.reasoning.ended", created, data: { sessionID, text: `think ${"y".repeat(400)}` } },
       { type: "session.text.ended", created, data: { sessionID, text: "done" } },
-      { type: "session.step.failed", created, data: { sessionID, error: { message: "boom" } } },
+      { type: "session.step.failed", created, data: { sessionID, assistantMessageID: "m1", error: { message: "boom" } } },
       { type: "session.execution.failed", created, data: { sessionID, error: { message: "fatal" } } },
     ];
     const out = events.map((e) => toActivity(e, state));
@@ -70,7 +70,11 @@ describe("activity mapping", () => {
   it("schedules retries in seconds", () => {
     const state = createActivityState();
     const r = toActivity(
-      { type: "session.retry.scheduled", created, data: { sessionID, at: created + 4400, error: { message: "rate limited" } } },
+      {
+        type: "session.retry.scheduled",
+        created,
+        data: { sessionID, assistantMessageID: "m1", at: created + 4400, error: { message: "rate limited" } },
+      },
       state,
     );
     expect(r).toMatchObject({ kind: "error", text: "retry in 4s: rate limited" });
@@ -101,7 +105,14 @@ describe("activity mapping", () => {
     });
     expect(toAgentEvent({ type: "session.reasoning.ended", created, data: { sessionID, text: "think" } }, state)).toBeNull();
     expect(
-      toAgentEvent({ type: "session.retry.scheduled", created, data: { sessionID, at: created + 1000, error: { message: "x" } } }, state),
+      toAgentEvent(
+        {
+          type: "session.retry.scheduled",
+          created,
+          data: { sessionID, assistantMessageID: "m1", at: created + 1000, error: { message: "x" } },
+        },
+        state,
+      ),
     ).toBeNull();
     toAgentEvent({ type: "session.tool.input.started", created, data: { id: "t2", name: "edit" } }, state);
     expect(

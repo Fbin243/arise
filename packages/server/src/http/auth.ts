@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createMiddleware } from "hono/factory";
 import { isAllowedOrigin } from "./origin.js";
 
@@ -33,7 +33,7 @@ function equal(a: string, b: string): boolean {
 
 export class ApiAuth {
   private readonly codes = new Map<string, number>();
-  private readonly sessions = new Map<string, number>();
+  private readonly revoked = new Map<string, number>();
 
   constructor(private readonly token: string) {
     if (token === "") throw new Error("API token must not be empty");
@@ -43,13 +43,18 @@ export class ApiAuth {
     return header?.startsWith("Bearer ") === true && equal(header.slice(7), this.token);
   }
 
+  private sign(payload: string): string {
+    return createHmac("sha256", this.token).update(`arise-session:${payload}`).digest("hex");
+  }
+
   session(cookie: string | undefined): boolean {
     const value = sessionValue(cookie);
-    if (value === undefined) return false;
-    const expires = this.sessions.get(value);
-    if (expires === undefined) return false;
-    if (expires <= Date.now()) this.sessions.delete(value);
-    return expires > Date.now();
+    if (value === undefined || this.revoked.has(value)) return false;
+    const [expires, nonce, signature, ...rest] = value.split(".");
+    if (expires === undefined || nonce === undefined || signature === undefined || rest.length > 0) return false;
+    const until = Number(expires);
+    if (!Number.isSafeInteger(until) || until <= Date.now()) return false;
+    return equal(signature, this.sign(`${expires}.${nonce}`));
   }
 
   loginCode(): string {
@@ -64,15 +69,16 @@ export class ApiAuth {
     const expires = this.codes.get(code);
     this.codes.delete(code);
     if (expires === undefined || expires <= Date.now()) return undefined;
-    for (const [session, sessionExpires] of this.sessions) if (sessionExpires <= Date.now()) this.sessions.delete(session);
-    const session = randomBytes(32).toString("hex");
-    this.sessions.set(session, Date.now() + SESSION_TTL_MS);
+    const now = Date.now();
+    for (const [session, sessionExpires] of this.revoked) if (sessionExpires <= now) this.revoked.delete(session);
+    const payload = `${String(now + SESSION_TTL_MS)}.${randomBytes(16).toString("hex")}`;
+    const session = `${payload}.${this.sign(payload)}`;
     return `arise_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`;
   }
 
   logout(cookie: string | undefined): string {
     const value = sessionValue(cookie);
-    if (value !== undefined) this.sessions.delete(value);
+    if (value !== undefined) this.revoked.set(value, Date.now() + SESSION_TTL_MS);
     return "arise_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0";
   }
 }

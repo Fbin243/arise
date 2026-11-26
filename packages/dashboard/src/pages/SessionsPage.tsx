@@ -9,8 +9,11 @@ import { formatDuration, timeAgo } from "../lanes";
 import { useScope } from "../scope";
 import { useDrawerFocus } from "../use-drawer-focus";
 import { TranscriptSessionView } from "../TranscriptPanel";
-import { backdrop, field, panel, panelHeader, panelTitle, surface } from "../ui";
-import { CloseButton, PageTitle } from "../components/Page";
+import { field, panel, panelHeader, panelTitle, surface } from "../ui";
+import { Drawer } from "../components/Drawer";
+import { Presence } from "../components/Presence";
+import { Reveal } from "../components/Reveal";
+import { CloseButton, PageLayout, PageTitle } from "../components/Page";
 
 function Viewer({ session, onClose }: { session: SessionView; onClose: () => void }) {
   const { data, error } = useQuery({
@@ -20,7 +23,7 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
   });
   const match = data?.sessions.find((s) => s.sessionId === session.sessionId);
   return (
-    <aside className={panel} aria-label="Transcript viewer">
+    <Drawer className={panel} label="Transcript viewer" onClose={onClose}>
       <header className={panelHeader}>
         <div className="min-w-0">
           <Badge tone="accent">{session.bot ?? "session"}</Badge>
@@ -34,11 +37,12 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
       </header>
       <div className="mt-4">
         {error && <ErrorState message={error.message} />}
-        {!error && !data && <Skeleton rows={5} />}
+        <Reveal loading={!error && !data} fallback={<Skeleton rows={5} />}>
         {data && !match && <EmptyState title="Transcript not available" />}
         {match && <TranscriptSessionView session={match} />}
+        </Reveal>
       </div>
-    </aside>
+    </Drawer>
   );
 }
 
@@ -51,17 +55,17 @@ export function SessionsPage() {
   const now = Date.now();
   const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`);
   return (
-    <div>
+    <PageLayout>
       <PageTitle title="Sessions" />
       <input
-        className={`${field} mb-4 w-full max-w-md`}
+        className={`${field} w-full max-w-md`}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search session, quest, bot, model…"
         aria-label="Search sessions"
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={6} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
       {query.data?.length === 0 && <EmptyState title="No sessions" />}
       {query.data && query.data.length > 0 && (
         <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
@@ -91,13 +95,9 @@ export function SessionsPage() {
           ))}
         </ul>
       )}
+      </Reveal>
       <Pager {...paging.pager} />
-      {open && (
-        <>
-          <button type="button" aria-label="Close transcript" className={backdrop} onClick={() => setOpen(null)} />
-          <Viewer session={open} onClose={() => setOpen(null)} />
-        </>
-      )}
-    </div>
+      <Presence show={open !== null}>{open && <Viewer session={open} onClose={() => setOpen(null)} />}</Presence>
+    </PageLayout>
   );
 }

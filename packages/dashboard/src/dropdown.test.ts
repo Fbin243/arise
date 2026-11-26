@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "bun:test";
-import { classifyKey, filterIndexes, matchIndex, placeMenu, stepIndex } from "./dropdown";
+import { classifyKey, filterIndexes, matchIndex, placeMenu, revealMenuOption, stepIndex } from "./dropdown";
+import { Window } from "happy-dom";
 
 describe("stepIndex", () => {
   test("moves and clamps", () => {
@@ -10,6 +11,8 @@ describe("stepIndex", () => {
     expect(stepIndex("End", 0, 3)).toBe(2);
     expect(stepIndex("x", 1, 3)).toBe(1);
     expect(stepIndex("ArrowDown", 0, 0)).toBe(-1);
+    expect(stepIndex("j", 0, 3)).toBe(1);
+    expect(stepIndex("k", 2, 3)).toBe(1);
   });
 });
 
@@ -44,6 +47,34 @@ describe("placeMenu", () => {
     expect(p.top).toBeUndefined();
     expect(p.maxHeight).toBe(288);
   });
+  test("menu bounds stay inside narrow and short viewports without creating document overflow", () => {
+    const p = placeMenu({ top: 20, bottom: 45, left: 350, width: 400 }, 70, 390);
+    expect(p.left).toBe(8);
+    expect(p.minWidth).toBe(374);
+    expect(p.maxHeight).toBe(13);
+    expect(placeMenu({ top: 0, bottom: 60, left: -20, width: 100 }, 60, 80).maxHeight).toBe(0);
+  });
+});
+
+test("keyboard navigation scrolls only the menu, never its page ancestors", async () => {
+  const window = new Window();
+  try {
+    const menu = window.document.createElement("div");
+    const option = window.document.createElement("div");
+    menu.getBoundingClientRect = () => new window.DOMRect(0, 100, 100, 100);
+    option.getBoundingClientRect = () => new window.DOMRect(0, 220, 100, 20);
+    revealMenuOption(menu, option);
+    expect(menu.scrollTop).toBe(40);
+    option.getBoundingClientRect = () => new window.DOMRect(0, 80, 100, 20);
+    revealMenuOption(menu, option);
+    expect(menu.scrollTop).toBe(20);
+    option.getBoundingClientRect = () => new window.DOMRect(0, 120, 100, 20);
+    revealMenuOption(menu, option);
+    expect(menu.scrollTop).toBe(20);
+    expect(window.document.documentElement.scrollTop).toBe(0);
+  } finally {
+    await window.happyDOM.close();
+  }
 });
 
 describe("filterIndexes", () => {
@@ -71,7 +102,7 @@ describe("classifyKey", () => {
     ...mods,
   });
   it("opens a closed menu on navigation, enter and space", () => {
-    for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", " "]) {
+    for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", " ", "j", "k", "l"]) {
       expect(classifyKey(key(k), { open: false, searchable: false })).toBe("open");
     }
   });
@@ -80,6 +111,8 @@ describe("classifyKey", () => {
     expect(classifyKey(key("a"), { open: false, searchable: false })).toBe("type");
     expect(classifyKey(key("a", { ctrlKey: true }), { open: false, searchable: false })).toBe("none");
     expect(classifyKey(key("F1"), { open: false, searchable: false })).toBe("none");
+    expect(classifyKey(key("h"), { open: false, searchable: true })).toBe("none");
+    expect(classifyKey(key("l", { metaKey: true }), { open: false, searchable: true })).toBe("none");
   });
   it("handles keys on an open menu", () => {
     const open = { open: true, searchable: true };
@@ -89,5 +122,9 @@ describe("classifyKey", () => {
     expect(classifyKey(key("Tab"), open)).toBe("tab");
     expect(classifyKey(key("x"), open)).toBe("type");
     expect(classifyKey(key("Shift"), open)).toBe("none");
+    expect(classifyKey(key("j"), open)).toBe("navigate");
+    expect(classifyKey(key("k"), open)).toBe("navigate");
+    expect(classifyKey(key("l"), open)).toBe("pick");
+    expect(classifyKey(key("h"), open)).toBe("escape");
   });
 });

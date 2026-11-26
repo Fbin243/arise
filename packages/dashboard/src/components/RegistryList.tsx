@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from "react";
+import { ActionLabel } from "./Icon";
 import type { EntryView } from "../api";
 import { field, primaryButton } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
+import { Reveal } from "./Reveal";
 import { Pager, usePaging } from "./Pager";
 import { FilterSelect } from "./Page";
+import { focusSearchResults } from "../list-nav";
 
 type EntryFilter = "all" | "enabled" | "disabled";
 const ENTRY_FILTERS: readonly EntryFilter[] = ["all", "enabled", "disabled"];
@@ -36,6 +39,22 @@ export interface Facet {
   of: (entry: EntryView) => string;
 }
 
+function RegistrySearch({ noun, query, onQuery, onNew }: {
+  noun: string; query: string; onQuery: (value: string) => void; onNew: () => void;
+}) {
+  return <div className="flex gap-2">
+    <input type="search" className={`${field} min-w-0 flex-1`} value={query}
+      onChange={(e) => onQuery(e.target.value)} onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        focusSearchResults(e.currentTarget);
+      }} placeholder={`Search ${noun}s`} aria-label={`Search ${noun}s`} autoComplete="off" spellCheck={false} />
+    <button type="button" className={`${primaryButton} shrink-0`} onClick={onNew}>
+      <ActionLabel icon="plus" label={`New ${noun}`} />
+    </button>
+  </div>;
+}
+
 export function RegistryList({ title, noun, items, loading, selected, describe, mark, facet, onSelect, onNew }: Props) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<EntryFilter>("all");
@@ -47,22 +66,8 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
   const unfiltered = query.trim() === "" && state === "all" && group === "all";
   const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`);
   return (
-    <section className="flex min-h-0 flex-col gap-3" aria-label={`${title} list`}>
-      <div className="flex gap-2">
-        <input
-          type="search"
-          className={`${field} min-w-0 flex-1`}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search ${noun}s`}
-          aria-label={`Search ${noun}s`}
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button type="button" className={`${primaryButton} shrink-0`} onClick={onNew}>
-          New {noun}
-        </button>
-      </div>
+    <section data-search-scope className="flex min-h-0 min-w-0 flex-col gap-3" aria-label={`${title} list`}>
+      <RegistrySearch noun={noun} query={query} onQuery={setQuery} onNew={onNew} />
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="State" value={state} options={ENTRY_FILTERS} labels={ENTRY_LABELS} onChange={setState} />
@@ -80,7 +85,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           </span>
         </div>
       )}
-      {loading && <Skeleton />}
+      <Reveal loading={loading} fallback={<Skeleton />}>
       {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
       {shown.length > 0 && (
         <ul className="m-0 flex list-none flex-col border-t border-line p-0">
@@ -96,7 +101,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
                   onClick={() => onSelect(e.id)}
                   className={`flex w-full cursor-pointer flex-col gap-1 border-b border-l-2 border-b-line px-3 py-2.5 text-left transition-colors duration-150 ${active ? "border-l-accent bg-accent/8" : "border-l-transparent hover:bg-panel"} ${e.enabled ? "" : "opacity-55"}`}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 max-w-full items-center gap-2">
                     {mark?.(e)}
                     <span className={`min-w-0 flex-1 truncate font-medium ${active ? "text-accent" : ""}`} title={e.id}>
                       {e.id}
@@ -116,6 +121,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           })}
         </ul>
       )}
+      </Reveal>
       <Pager {...paging.pager} />
     </section>
   );

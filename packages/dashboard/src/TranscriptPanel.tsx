@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { api, type TranscriptEntry, type TranscriptSession } from "./api";
 import { Collapsible } from "./components/Collapsible";
@@ -127,7 +128,7 @@ export function TranscriptPanel({ questId }: { questId: string }) {
       actions={
         open && (
           <button type="button" className={ghostButton} disabled={isFetching} onClick={() => void refetch()}>
-            Refresh
+            <ActionLabel icon="refresh" label="Refresh" />
           </button>
         )
       }

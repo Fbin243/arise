@@ -202,6 +202,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
         OPENCODE_CONFIG_CONTENT: readFileSync(join(leakHome, ".config", "opencode", "opencode.json"), "utf8"),
       },
       warn: (message) => warnings.push(message),
+      settingsFile: join(root, "state", "profile-settings.json"),
     });
     runtime = await createOpenCodeRuntime({ host, warn: (message) => warnings.push(message) });
     runtime.configure([reader, writer, runner]);
@@ -252,6 +253,15 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(config).not.toContain("GLOBAL_INSTRUCTION_SENTINEL");
     expect(foreignMcp.hits()).toBe(0);
   }, 30000);
+
+  test("keeps the account switching toggle in the state directory and reports no switch without accounts", async () => {
+    expect(host.profileSettings?.read()).toEqual({ autoSwitch: false });
+    host.profileSettings?.write({ autoSwitch: true });
+    expect(JSON.parse(readFileSync(join(root, "state", "profile-settings.json"), "utf8"))).toEqual({ autoSwitch: true });
+    const error = { type: "provider", message: "usage_limit_reached", status: 429 };
+    expect(await host.reportProviderQuota?.("fixture", error, "missing")).toBeUndefined();
+    host.profileSettings?.write({ autoSwitch: false });
+  });
 
   test("loads the repository's own skills, agents and configuration like regular OpenCode", async () => {
     let skills = "";

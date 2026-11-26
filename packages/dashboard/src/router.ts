@@ -16,7 +16,8 @@ export type Tab =
   | "keys"
   | "integrations"
   | "packs"
-  | "settings";
+  | "settings"
+  | "error";
 
 export interface Route {
   tab: Tab;
@@ -42,6 +43,7 @@ export const TABS: Tab[] = [
   "integrations",
   "packs",
   "settings",
+  "error",
 ];
 
 export const DEFAULT_ROUTE: Route = { tab: "quests", id: null };
@@ -63,7 +65,8 @@ export function parseHash(hash: string): Route {
   const trimmed = hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   const [head = "", ...rest] = trimmed.split("/");
   if (head === "watchers") return { tab: "cron", id: decode(rest.join("/")) };
-  if (!isTab(head)) return DEFAULT_ROUTE;
+  if (head === "") return DEFAULT_ROUTE;
+  if (!isTab(head)) return { tab: "error", id: trimmed };
   return { tab: head, id: decode(rest.join("/")) };
 }
 

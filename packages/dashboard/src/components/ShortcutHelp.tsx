@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { ActionLabel } from "./Icon";
 import { useSettings } from "../settings-store";
 import { ACTION_GROUPS, ACTIONS, effectiveBindings } from "../shortcuts";
 import { navigate } from "../router";
 import { button, field } from "../ui";
 import { KeyCombo } from "./Kbd";
+import { useDismissLayer } from "../use-dismiss-layer";
+import { usePresenceState } from "./Presence";
 
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const state = usePresenceState();
+  useDismissLayer(state === "open", ref, onClose);
   const settings = useSettings();
   const bindings = effectiveBindings(settings.shortcuts);
   const [query, setQuery] = useState("");
@@ -28,6 +33,8 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
     <dialog
       ref={ref}
       data-shortcut-help="true"
+      data-state={state}
+      inert={state === "closed"}
       tabIndex={-1}
       aria-labelledby="shortcut-help-title"
       onCancel={(e) => {
@@ -40,12 +47,13 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
         e.stopPropagation();
         onClose();
       }}
-      className="frame m-auto outline-none w-[min(34rem,calc(100%-2rem))] animate-enter overflow-visible border border-accent/50 bg-bg-2 p-5 text-fg backdrop:bg-bg/80"
+      className="frame m-auto outline-none w-[min(34rem,calc(100%-2rem))] motion-modal overflow-visible border border-accent/50 bg-bg-2 p-5 text-fg backdrop:bg-bg/80"
     >
       <div className="flex max-h-[calc(100dvh-5rem)] flex-col gap-3">
         <h2 id="shortcut-help-title" className="font-display text-xl font-semibold tracking-[0.03em]">
           Keyboard shortcuts
         </h2>
+        <p className="text-xs text-muted">Ctrl+C always acts as Esc, including in text fields. Cmd+C still copies.</p>
         {!settings.shortcutsEnabled && <p className="text-md text-warn">Shortcuts are switched off in Settings.</p>}
         <input
           type="search"
@@ -82,10 +90,10 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
               navigate("settings");
             }}
           >
-            Customise
+            <ActionLabel icon="settings" label="Customise" />
           </button>
           <button type="button" className={button} onClick={onClose}>
-            Close
+            <ActionLabel icon="close" label="Close" />
           </button>
         </div>
       </div>

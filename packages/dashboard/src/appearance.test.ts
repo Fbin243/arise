@@ -13,7 +13,7 @@ describe("appearanceOf", () => {
       "data-caps": "on",
       "data-sidebar": "open",
     });
-    expect(result.properties["font-size"]).toBe(`${(10 * 16) / 14}px`);
+    expect(result.properties["font-size"]).toBe(`${(12 * 16) / 14}px`);
     expect(result.properties["--font-ui"]).toBe(UI_FONT_STACKS.display.body);
     expect(result.properties["--font-heading"]).toBe(UI_FONT_STACKS.display.heading);
     expect(result.properties["--font-mono"]).toBe(MONO_FONT_STACKS.plex);
@@ -44,7 +44,7 @@ describe("appearanceOf", () => {
     );
     expect(result.properties["font-size"]).toBe(`${(20 * 16) / 14}px`);
     expect(result.properties["--leading-body"]).toBe("1.35");
-    expect(result.properties["--lane-min"]).toBe("300px");
+    expect(result.properties["--lane-min"]).toBeUndefined();
     expect(result.attributes["data-caps"]).toBe("off");
     expect(result.attributes["data-motion"]).toBe("reduce");
     expect(result.attributes["data-sidebar"]).toBe("collapsed");

@@ -1,0 +1,208 @@
+:root {
+  --motion-in: 0.16s;
+  --motion-out: 0.14s;
+  --motion-tip: 0.1s;
+  --motion-delay: 0.15s;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes motion-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes motion-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes motion-drop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes motion-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes motion-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes motion-collapse-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes motion-collapse-out {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes motion-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes motion-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility motion-fade {
+  animation: motion-fade-in var(--motion-in) var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-fade-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-pop {
+  animation: motion-pop-in var(--motion-in) var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-pop-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-drop {
+  transform-origin: top;
+  animation: motion-drop-in var(--motion-in) var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-drop-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-drawer {
+  animation: motion-drawer-in var(--motion-in) var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-drawer-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-tip {
+  animation: motion-fade-in var(--motion-tip) var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-fade-out var(--motion-tip) var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-modal {
+  animation: motion-pop-in var(--motion-in) var(--motion-ease) backwards;
+  &::backdrop {
+    animation: motion-fade-in var(--motion-in) var(--motion-ease) backwards;
+  }
+  &[data-state="closed"] {
+    animation: motion-pop-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+    &::backdrop {
+      animation: motion-fade-out var(--motion-out) var(--motion-ease) forwards;
+    }
+  }
+}
+
+@utility motion-modal-drawer {
+  animation: motion-drawer-in var(--motion-in) var(--motion-ease) backwards;
+  &::backdrop {
+    animation: motion-fade-in var(--motion-in) var(--motion-ease) backwards;
+  }
+  &[data-state="closed"] {
+    animation: motion-drawer-out var(--motion-out) var(--motion-ease) forwards;
+    pointer-events: none;
+    &::backdrop {
+      animation: motion-fade-out var(--motion-out) var(--motion-ease) forwards;
+    }
+  }
+}
+
+@utility motion-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: motion-collapse-in 0.2s var(--motion-ease) backwards;
+  &[data-state="closed"] {
+    animation: motion-collapse-out 0.2s var(--motion-ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@utility motion-delay {
+  animation: motion-fade-in var(--motion-in) var(--motion-ease) var(--motion-delay) backwards;
+}
+
+@utility motion-swap {
+  animation: motion-fade-in 0.2s var(--motion-ease) backwards;
+}
+
+@utility motion-spin {
+  &[data-spinning="true"] svg {
+    animation: motion-rotate 0.8s linear infinite;
+  }
+}
+
+@utility motion-bar {
+  transform-origin: left;
+  transition: transform 0.4s var(--motion-ease);
+  animation: motion-bar-grow 0.5s var(--motion-ease) backwards;
+}
+
+@utility motion-smooth {
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  transition-duration: 0.2s;
+  transition-timing-function: var(--motion-ease);
+}
+
+@utility motion-details {
+  @supports selector(::details-content) {
+    interpolate-size: allow-keywords;
+    &::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size 0.2s var(--motion-ease),
+        content-visibility 0.2s allow-discrete;
+    }
+    &[open]::details-content {
+      block-size: auto;
+    }
+  }
+}

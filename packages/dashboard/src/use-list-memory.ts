@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { itemIdOf, rememberItem, restoreItem } from "./list-nav";
+import { inSidebar, itemIdOf, rememberItem, restoreItem } from "./list-nav";
 import type { Route } from "./router";
 
 export function useListMemory(route: Route): void {
@@ -8,9 +8,9 @@ export function useListMemory(route: Route): void {
   current.current = route;
   useEffect(() => {
     const onFocus = (event: FocusEvent) => {
-      const { tab, id } = current.current;
+      const { tab } = current.current;
       const item = itemIdOf(event.target);
-      if (id === null && item !== null) rememberItem(tab, item);
+      if (item !== null && event.target instanceof HTMLElement && event.target.closest("#main")) rememberItem(tab, item);
     };
     document.addEventListener("focusin", onFocus);
     return () => document.removeEventListener("focusin", onFocus);
@@ -18,6 +18,6 @@ export function useListMemory(route: Route): void {
   useEffect(() => {
     const before = previous.current;
     previous.current = route;
-    if (route.id === null && before.id !== null && before.tab === route.tab) restoreItem(route.tab);
+    if (route.id === null && before.id !== null && before.tab === route.tab && !inSidebar()) restoreItem(route.tab);
   }, [route]);
 }

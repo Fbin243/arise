@@ -17,15 +17,25 @@ import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
 import { WhichKey } from "./components/WhichKey";
+import { UsageStatus } from "./components/UsageStatus";
+import { Icon } from "./components/Icon";
+import { Presence } from "./components/Presence";
+import { IconButton } from "./components/IconButton";
+import { IconTooltip } from "./components/IconTooltip";
 import type { PaletteEntry } from "./palette";
-import { dangerButton, ghostButton, iconButton, label, tab, tabOff, tabOn, tabs } from "./ui";
+import { label, tab, tabOff, tabOn, tabs } from "./ui";
 
 function Mark() {
   return (
-    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" className="shrink-0">
-      <path d="M0.5 0.5 H21 L27.5 7 V27.5 H7 L0.5 21 Z" fill="none" stroke="var(--color-accent)" />
-      <path d="M8 20 L14 7 L20 20 M10.6 15 H17.4" fill="none" stroke="var(--color-fg)" strokeWidth="1.6" strokeLinecap="square" />
-    </svg>
+    <img src="/mark.svg" width="28" height="28" alt="" className="shrink-0" />
+  );
+}
+
+function ModelsButton({ onOpen }: { onOpen: () => void }) {
+  const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, staleTime: 30_000 });
+  return (
+    <IconButton icon={providers.isPending ? "loader" : "users"} label="Models" shortcutAction="models" onClick={onOpen}
+      className={providers.isPending ? "[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none" : ""} />
   );
 }
 
@@ -66,7 +76,7 @@ function Sidebar({ route }: { route: Route }) {
                   aria-current={on ? "page" : undefined}
                   className={`flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-md whitespace-nowrap no-underline transition-colors duration-150 hover:no-underline max-md:border-b-2 max-md:border-l-0 max-md:px-2.5 ${on ? "border-accent bg-accent/8 font-medium text-accent" : "border-transparent text-muted hover:bg-panel hover:text-fg focus-visible:bg-accent/15"}`}
                 >
-                  {item.label}
+                  <Icon name={item.icon} />{item.label}
                 </a>
               );
             })}
@@ -144,17 +154,13 @@ function ScopeBanner() {
 
 function SidebarToggle({ collapsed }: { collapsed: boolean }) {
   return (
-    <button
-      type="button"
-      className={iconButton}
-      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+    <IconButton
+      icon={collapsed ? "expand" : "collapse"}
+      label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      shortcutAction="toggleSidebar"
       aria-expanded={!collapsed}
       onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
-    >
-      <svg aria-hidden="true" width="14" height="12" viewBox="0 0 14 12">
-        <path d="M0 1 H14 M0 6 H14 M0 11 H14" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    </button>
+    />
   );
 }
 
@@ -209,40 +215,36 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </div>
         <Sidebar route={route} />
       </aside>
-      <div className="min-w-0">
+      <div className="@container/page min-w-0">
         <RuntimeBanner />
         <header className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
-          <span className="ml-auto flex items-center gap-2 max-md:gap-1.5">
+          <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />
-            <button
-              type="button"
-              className={`${ghostButton} max-sm:px-2`}
-              aria-label="Open command palette"
-              aria-keyshortcuts="Control+K Meta+K"
+            <IconButton
+              icon="search"
+              label="Open command palette"
+              shortcutAction="palette palette.cmd"
               onClick={openPalette}
-            >
-              Search
-            </button>
-            <button type="button" className={`${ghostButton} max-sm:px-2`} onClick={() => setAccountsOpen(true)}>
-              Models
-            </button>
-            <button type="button" className={`${stopped ? dangerButton : ghostButton} max-sm:px-2`} onClick={() => toggle.mutate()}>
-              {stopped ? "Resume" : "Stop all"}
-            </button>
+            />
+            <ModelsButton onOpen={openModels} />
+            <UsageStatus onOpen={openModels} />
+            <IconButton icon={stopped ? "play" : "stop"} label={stopped ? "Resume" : "Stop all"} disabled={toggle.isPending}
+              tone={stopped ? "danger" : "neutral"} onClick={() => toggle.mutate()} />
             <RestartButton />
           </span>
         </header>
         <ScopeBanner />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
-          {children}
+        <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
+          <div key={route.tab} className="motion-fade">{children}</div>
         </main>
       </div>
       {hint !== null && <WhichKey hint={hint} />}
-      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} onPick={pick} />}
-      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
-      {accountsOpen && <AccountsPanel onClose={() => setAccountsOpen(false)} />}
+      <Presence show={paletteOpen}><CommandPalette onClose={() => setPaletteOpen(false)} onPick={pick} /></Presence>
+      <Presence show={helpOpen}><ShortcutHelp onClose={() => setHelpOpen(false)} /></Presence>
+      <Presence show={accountsOpen}><AccountsPanel onClose={() => setAccountsOpen(false)} /></Presence>
+      <IconTooltip />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, http } from "../api";
-import { ghostButton } from "../ui";
+import { IconButton } from "./IconButton";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { Presence } from "./Presence";
 
 const POLL_MS = 1000;
 const DOWN_MS = 1500;
@@ -42,18 +43,18 @@ export function RestartButton() {
   };
   return (
     <>
-      <button type="button" className={`${ghostButton} max-sm:px-2`} disabled={state === "restarting"} onClick={() => setAsking(true)}>
-        {state === "restarting" ? "Restarting…" : "Restart"}
-      </button>
+      <IconButton icon={state === "restarting" ? "loader" : "reset"} label={state === "restarting" ? "Restarting…" : "Restart"}
+        disabled={state === "restarting"} onClick={() => setAsking(true)} />
       {state === "failed" && (
         <span role="alert" className="text-xs text-bad">
           Server did not come back
         </span>
       )}
-      {asking && (
+      <Presence show={asking}>
         <ConfirmDialog
           title="Restart the arise server?"
           confirmLabel="Restart"
+          confirmIcon="reset"
           danger
           onConfirm={() => void confirm()}
           onCancel={() => setAsking(false)}
@@ -63,7 +64,7 @@ export function RestartButton() {
             reloads when the server is back.
           </p>
         </ConfirmDialog>
-      )}
+      </Presence>
     </>
   );
 }

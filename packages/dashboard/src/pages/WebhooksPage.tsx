@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { DeliveryView, WebhookView } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
+import { Reveal } from "../components/Reveal";
 import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
 import { FilterSelect } from "../components/Page";
@@ -31,9 +33,10 @@ const tone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
 function Deliveries({ id }: { id: string }) {
   const query = useQuery({ queryKey: ["webhooks", "deliveries", id], queryFn: () => api.deliveries(id), refetchInterval: 10000 });
   const rows: DeliveryView[] = query.data?.deliveries ?? [];
-  if (query.isPending) return <Skeleton rows={2} />;
-  if (rows.length === 0) return <p className="text-sm text-muted">No deliveries yet.</p>;
   return (
+    <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
+    {rows.length === 0 && <p className="text-sm text-muted">No deliveries yet.</p>}
+    {rows.length > 0 &&
     <div className={tableBox}>
       <table className={table}>
         <thead>
@@ -61,7 +64,8 @@ function Deliveries({ id }: { id: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </div>}
+    </Reveal>
   );
 }
 
@@ -86,7 +90,7 @@ function SendTest({ id }: { id: string }) {
       />
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={send.isPending} onClick={() => send.mutate()}>
-          Send test
+          <ActionLabel icon="send" label="Send test" showLabel />
         </button>
         {send.data && (
           <span className="font-mono text-xs text-muted">
@@ -123,7 +127,7 @@ function HookCard({ hook }: { hook: WebhookView }) {
         )}
         <div className="ml-auto flex gap-2">
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Deliveries
+            <ActionLabel icon="list" label="Deliveries" />
           </button>
           <EditButton config={config} id={hook.id} />
         </div>
@@ -177,7 +181,7 @@ function Hooks() {
   return (
     <section className="flex flex-col gap-3" aria-label="Webhook routes">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {items.length > 0 && (
         <FilterBar
           query={text}
@@ -198,6 +202,7 @@ function Hooks() {
         ))}
       </ul>
       <Pager {...paging.pager} />
+      </Reveal>
     </section>
   );
 }

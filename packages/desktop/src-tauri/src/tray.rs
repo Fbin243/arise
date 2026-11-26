@@ -3,6 +3,10 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{App, AppHandle};
 
+#[cfg(target_os = "macos")]
+const MENU_BAR_ICON: tauri::image::Image<'static> =
+    tauri::include_image!("icons/tray-template.png");
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayAction {
     OpenDashboard,
@@ -62,6 +66,11 @@ pub fn install(app: &App) -> tauri::Result<()> {
                 dispatch(app, action);
             }
         });
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.icon(MENU_BAR_ICON.clone()).icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
@@ -95,5 +104,26 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), ITEMS.len());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn menu_bar_icon_is_a_transparent_monochrome_outline() {
+        let icon = &MENU_BAR_ICON;
+        assert_eq!((icon.width(), icon.height()), (36, 36));
+        let (pixels, remainder) = icon.rgba().as_chunks::<4>();
+        assert!(remainder.is_empty());
+        assert_eq!(pixels.len(), 36 * 36);
+        assert!(pixels.iter().all(|pixel| pixel[..3] == [0, 0, 0]));
+        assert!(pixels.iter().any(|pixel| pixel[3] == 255));
+        assert!(pixels.iter().any(|pixel| pixel[3] > 0 && pixel[3] < 255));
+        assert!(pixels.iter().filter(|pixel| pixel[3] == 0).count() > pixels.len() / 2);
+        for index in 0..36 {
+            assert_eq!(pixels[index][3], 0);
+            assert_eq!(pixels[35 * 36 + index][3], 0);
+            assert_eq!(pixels[index * 36][3], 0);
+            assert_eq!(pixels[index * 36 + 35][3], 0);
+        }
+        assert_eq!(pixels[9 * 36 + 9][3], 0);
     }
 }

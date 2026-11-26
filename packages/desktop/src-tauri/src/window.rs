@@ -19,8 +19,11 @@ pub fn is_daemon_origin(url: &Url, origin: Option<&Url>) -> bool {
     }
 }
 
-pub fn allows_navigation(url: &Url, origin: Option<&Url>) -> bool {
-    is_local_page(url) || url.scheme() == "about" || is_daemon_origin(url, origin)
+pub fn allows_navigation(url: &Url, origin: Option<&Url>, dev_origin: Option<&Url>) -> bool {
+    is_local_page(url)
+        || url.scheme() == "about"
+        || is_daemon_origin(url, origin)
+        || is_daemon_origin(url, dev_origin)
 }
 
 pub fn opens_externally(url: &Url) -> bool {
@@ -55,7 +58,7 @@ mod tests {
 
     fn navigable(value: &str, origin: Option<&str>) -> bool {
         let origin = origin.and_then(|value| Url::parse(value).ok());
-        on(value, |url| allows_navigation(url, origin.as_ref()))
+        on(value, |url| allows_navigation(url, origin.as_ref(), None))
     }
 
     #[test]
@@ -75,6 +78,30 @@ mod tests {
         assert!(!navigable("http://localhost:7777/", origin));
         assert!(!navigable("https://example.com/", origin));
         assert!(!navigable("http://127.0.0.1:7777/", None));
+        assert!(!navigable("http://127.0.0.1:1430/", origin));
+    }
+
+    #[test]
+    fn configured_dev_page_stays_in_the_window_without_allowing_other_loopback_origins() {
+        let origin = Url::parse("http://127.0.0.1:7777").ok();
+        let dev = Url::parse("http://127.0.0.1:1430").ok();
+        let allowed = |value| {
+            on(value, |url| {
+                allows_navigation(url, origin.as_ref(), dev.as_ref())
+            })
+        };
+        assert!(allowed("http://127.0.0.1:1430/"));
+        assert!(allowed("http://127.0.0.1:1430/index.html"));
+        assert!(allowed("http://127.0.0.1:7777/auth?token=test"));
+        assert!(!allowed("http://127.0.0.1:1431/"));
+        assert!(!allowed("http://localhost:1430/"));
+        assert!(!allowed("https://127.0.0.1:1430/"));
+        assert!(!allowed("http://127.0.0.1.evil.test:1430/"));
+        assert!(!allowed("https://example.com/"));
+        let other_dev = Url::parse("http://127.0.0.1:1431").ok();
+        assert!(on("http://127.0.0.1:1431/", |url| {
+            allows_navigation(url, origin.as_ref(), other_dev.as_ref())
+        }));
     }
 
     #[test]

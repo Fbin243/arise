@@ -6,6 +6,10 @@ interface Base {
 
 interface StructuredError {
   message: string;
+  type?: string;
+  status?: number;
+  response?: { body: string };
+  retryAfterMs?: number;
 }
 
 interface ToolContent {
@@ -23,8 +27,11 @@ export type ActivityEvent =
   | (Base & { type: "session.text.ended"; data: { sessionID: string; text: string } })
   | (Base & { type: "session.reasoning.ended"; data: { sessionID: string; text: string } })
   | (Base & { type: "session.step.started"; data: { sessionID: string } })
-  | (Base & { type: "session.step.failed"; data: { sessionID: string; error: StructuredError } })
-  | (Base & { type: "session.retry.scheduled"; data: { sessionID: string; at: number; error: StructuredError } });
+  | (Base & { type: "session.step.failed"; data: { sessionID: string; assistantMessageID: string; error: StructuredError } })
+  | (Base & {
+      type: "session.retry.scheduled";
+      data: { sessionID: string; assistantMessageID: string; at: number; error: StructuredError };
+    });
 
 export interface ActivityState {
   toolNames: Map<string, string>;

@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { ActionLabel, Icon } from "./Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatchInstanceView, WatchRun } from "../api";
 import { Badge, type BadgeTone } from "./Badge";
 import { ErrorState, Skeleton } from "./EmptyState";
+import { Reveal } from "./Reveal";
 import { Pager, usePaging } from "./Pager";
 import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
@@ -33,10 +35,11 @@ function bound(w: WatchInstanceView): string {
 
 function Runs({ id }: { id: string }) {
   const query = useQuery({ queryKey: ["watches", "runs", id], queryFn: () => api.watchRuns(id), refetchInterval: 10000 });
-  if (query.isPending) return <Skeleton rows={2} />;
   const runs: WatchRun[] = query.data?.runs ?? [];
-  if (runs.length === 0) return <p className="px-3 py-2 text-sm text-muted">No runs yet.</p>;
   return (
+    <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
+    {runs.length === 0 && <p className="px-3 py-2 text-sm text-muted">No runs yet.</p>}
+    {runs.length > 0 &&
     <div className={tableBox}>
       <table className={table}>
         <thead>
@@ -62,7 +65,8 @@ function Runs({ id }: { id: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </div>}
+    </Reveal>
   );
 }
 
@@ -111,22 +115,22 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
         <span className="ml-auto flex gap-2">
           {active && (
             <button type="button" className={button} disabled={run.isPending || w.running} onClick={() => run.mutate()}>
-              Run now
+              <ActionLabel icon="play" label="Run now" />
             </button>
           )}
           {!active && (
             <button type="button" className={ghostButton} disabled={resume.isPending} onClick={() => resume.mutate()}>
-              Restart
+              <ActionLabel icon="refresh" label="Restart" />
             </button>
           )}
           <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
-            Reset state
+            <ActionLabel icon="reset" label="Reset state" />
           </button>
           <button type="button" data-nav-open="" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Runs
+            <ActionLabel icon="list" label="Runs" />
           </button>
           <button type="button" data-delete="" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>
-            {w.origin === "background" && active ? "Pause" : "Stop"}
+            <ActionLabel icon={w.origin === "background" && active ? "pause" : "stop"} label={w.origin === "background" && active ? "Pause" : "Stop"} />
           </button>
         </span>
       </div>
@@ -176,11 +180,11 @@ export function TemplateInstances({ watcherId }: { watcherId: string }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "▾" : "▸"} Instances ({activeCount} running)
+          <Icon name={open ? "down" : "right"} /> Instances ({activeCount} running)
         </button>
         {open && finished > 0 && (
           <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
-            {all ? "Hide finished" : `Show finished (${String(finished)})`}
+            <ActionLabel icon={all ? "hide" : "eye"} label={all ? "Hide finished" : `Show finished (${String(finished)})`} />
           </button>
         )}
       </div>

@@ -1,16 +1,24 @@
 import type { ProviderAuthPort as AccountsPort, LoginMethod, ModelEntry, ProviderEntry } from "@arise/sdk/ports";
 import type { Host } from "./opencode-client.js";
+import { providerProfiles } from "./provider-profiles.js";
+import { ProviderAuthFlow } from "./provider-auth-flow.js";
 
-function methodsOf(methods: readonly { type: string; id?: string; label?: string }[]): LoginMethod[] {
-  const out: LoginMethod[] = [];
-  for (const m of methods) {
-    if (m.type === "key") out.push({ id: "key", kind: "key", label: m.label ?? "API key" });
-    else if (m.type === "oauth" && m.id !== undefined) out.push({ id: m.id, kind: "oauth", label: m.label ?? m.id });
-  }
-  return out;
+type Integration = Awaited<ReturnType<Host["integration"]["list"]>>["data"][number];
+
+function methodsOf(methods: Integration["methods"]): LoginMethod[] {
+  return methods.map((m): LoginMethod => {
+    if (m.type === "env") return { id: "env", kind: m.type, label: "Environment variables", names: m.names };
+    if (m.type === "command") return { id: m.id, kind: m.type, label: m.label, command: m.command };
+    return { id: m.type === "key" ? "key" : m.id, kind: m.type, label: m.label ?? "API key", ...(m.form ? { form: m.form } : {}) };
+  });
+}
+
+function isConnected(connections: Integration["connections"]): boolean {
+  return connections.some((connection) => connection.status?.status !== "needs_auth");
 }
 
 export function createOpenCodeAccounts(host: Host): AccountsPort {
+  const flow = new ProviderAuthFlow(host);
   return {
     async models() {
       const res = await host.model.list({ types: ["chat"] });
@@ -27,8 +35,14 @@ export function createOpenCodeAccounts(host: Host): AccountsPort {
         (i): ProviderEntry => ({
           id: i.id,
           name: i.name,
-          connected: i.connections.length > 0,
-          methods: methodsOf(i.methods),
+          connected: isConnected(i.connections),
+          methods: methodsOf(i.methods).flatMap((method): LoginMethod[] => {
+            if (i.id !== "claude-agent" || method.id !== "claude-login" || !host.claudeLogin) return [method];
+            return [
+              { ...method, kind: "command", label: "Sign in to Claude Pro / Max", command: ["claude", "auth", "login", "--claudeai"] },
+              { id: "claude-login-existing", kind: "external", label: "Use shared Claude Code login (not isolated)" },
+            ];
+          }),
         }),
       );
     },
@@ -52,5 +66,14 @@ export function createOpenCodeAccounts(host: Host): AccountsPort {
     async completeOauth(provider, attemptId, code) {
       await host.integration.oauth.complete({ integrationID: provider, attemptID: attemptId, code });
     },
+    connect: (provider, input) => flow.connect(provider, input),
+    connectionStatus: (provider, attempt) => flow.status(provider, attempt),
+    cancelConnection: (provider, attempt) => flow.cancel(provider, attempt),
+    profiles: () => providerProfiles(host).list(),
+    activateProfile: (provider, id) => providerProfiles(host).activate(provider, id),
+    renameProfile: (provider, id, label) => providerProfiles(host).rename(provider, id, label),
+    deleteProfile: (provider, id) => providerProfiles(host).remove(provider, id),
+    profileSettings: async () => providerProfiles(host).settings(),
+    setProfileSettings: async (settings) => providerProfiles(host).updateSettings(settings),
   };
 }

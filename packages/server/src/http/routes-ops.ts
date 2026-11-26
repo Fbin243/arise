@@ -5,6 +5,7 @@ import { analytics, sessions } from "../app/insights.js";
 import { HttpError, targetOf } from "../app/registry-store.js";
 import type { QuestService } from "../app/quest-service.js";
 import { configJsonSchema, listKeys, readConfig, setKey, writeConfig } from "../app/settings.js";
+import { writeConfigYaml } from "../app/config-yaml.js";
 import { type FileLog, LEVELS, type LevelName, levelRank } from "../infra/logger.js";
 import { scopeQuery, valid } from "./validate.js";
 
@@ -15,7 +16,7 @@ export interface OpsRouteDeps {
 }
 
 const level = z.enum(LEVELS, { error: (issue) => `bad level ${String(issue.input)}` });
-const configBody = z.object({ value: z.unknown() });
+const configBody = z.union([z.object({ raw: z.string() }), z.object({ value: z.unknown() })]);
 const keyBody = z.object({
   value: z
     .string({ error: (issue) => (issue.input === undefined ? "value (non-empty string) required" : undefined) })
@@ -57,7 +58,8 @@ export function opsRoutes(d: OpsRouteDeps) {
     .put("/config", valid("query", scopeQuery), valid("json", configBody), (c) => {
       const q = c.req.valid("query");
       const t = targetOf(engine, q.scope, q.repo);
-      const r = writeConfig(engine, t, c.req.valid("json").value);
+      const body = c.req.valid("json");
+      const r = "raw" in body ? writeConfigYaml(engine, t, body.raw) : writeConfig(engine, t, body.value);
       d.onChange?.();
       return c.json({ ok: true, ...r, config: readConfig(engine, t) });
     })

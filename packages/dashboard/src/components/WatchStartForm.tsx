@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "./Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatcherDefView } from "../api";
@@ -116,10 +117,10 @@ export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDon
       </div>
       <div className="flex gap-2">
         <button type="button" className={button} disabled={start.isPending} onClick={() => start.mutate()}>
-          Start watch
+          <ActionLabel icon="play" label="Start watch" showLabel />
         </button>
         <button type="button" className={ghostButton} onClick={onDone}>
-          Cancel
+          <ActionLabel icon="close" label="Cancel" />
         </button>
       </div>
     </div>

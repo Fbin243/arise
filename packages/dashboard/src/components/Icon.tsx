@@ -1,0 +1,38 @@
+import {
+  Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Blocks, BookOpen, Bot, Braces,
+  CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, CircleCheck, CircleHelp,
+  ClipboardCopy, Clock, Code, Copy, Download, Eye, EyeOff, FileText, Gauge, GitBranch, KeyRound,
+  List, LoaderCircle, Maximize, Menu, MessageSquare, Minus, Package, PanelLeftClose, PanelLeftOpen,
+  Pause, Pencil, Play, Plus, Power, RefreshCw, RotateCcw, Save, Search, Send, Settings, ShieldCheck,
+  SkipForward, Square, Terminal, Trash2, Unplug, Upload, Users, Webhook, Wrench, X, ZoomIn, ZoomOut,
+} from "lucide-react";
+import type { ActionId } from "../shortcuts";
+import { Spin } from "./Motion";
+
+const icons = {
+  activity: Activity, back: ArrowLeft, forward: ArrowRight, external: ArrowUpRight, blocks: Blocks,
+  book: BookOpen, bot: Bot, braces: Braces, calendar: CalendarClock, chart: ChartNoAxesCombined,
+  check: Check, down: ChevronDown, right: ChevronRight, success: CircleCheck, help: CircleHelp,
+  clipboard: ClipboardCopy, clock: Clock, code: Code, copy: Copy, download: Download, eye: Eye,
+  hide: EyeOff, file: FileText, gauge: Gauge, branch: GitBranch, key: KeyRound, list: List,
+  loader: LoaderCircle, maximize: Maximize, menu: Menu, message: MessageSquare, minus: Minus,
+  package: Package, collapse: PanelLeftClose, expand: PanelLeftOpen, pause: Pause, edit: Pencil,
+  play: Play, plus: Plus, power: Power, refresh: RefreshCw, reset: RotateCcw, save: Save,
+  search: Search, send: Send, settings: Settings, approve: ShieldCheck, skip: SkipForward,
+  stop: Square, terminal: Terminal, delete: Trash2, disconnect: Unplug, upload: Upload,
+  users: Users, webhook: Webhook, wrench: Wrench, close: X, zoomIn: ZoomIn, zoomOut: ZoomOut,
+  end: ArrowDownToLine,
+};
+
+export type IconName = keyof typeof icons;
+
+export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
+  const Glyph = icons[name];
+  return <Glyph aria-hidden="true" focusable="false" size={16} strokeWidth={1.75} className={`shrink-0 ${className}`} />;
+}
+
+export function ActionLabel({ icon, label, showLabel = false, busy, shortcutAction }: { icon: IconName; label: string; showLabel?: boolean; busy?: boolean; shortcutAction?: ActionId }) {
+  return <span title={label} data-shortcut-action={shortcutAction} data-icon-action={showLabel ? undefined : ""} className="inline-flex items-center justify-center gap-2 align-middle">
+    {busy === undefined ? <Icon name={icon} /> : <Spin active={busy}><Icon name={icon} /></Spin>}<span className={showLabel ? "" : "sr-only"}>{label}</span>
+  </span>;
+}

@@ -35,7 +35,6 @@ export const APPEARANCE_PROPERTIES = [
   "--font-heading",
   "--font-mono",
   "--leading-body",
-  "--lane-min",
   "--color-accent",
   "--color-accent-hi",
   "--color-accent-ink",
@@ -63,7 +62,6 @@ export function appearanceOf(settings: Settings, prefersLight: boolean): Appeara
     "--font-heading": stack.heading,
     "--font-mono": MONO_FONT_STACKS[settings.monoFont],
     "--leading-body": settings.leading === "compact" ? "1.35" : "1.5",
-    "--lane-min": `${settings.laneWidth}px`,
   };
   if (settings.accent !== null) Object.assign(properties, accentProperties(settings.accent, theme));
   return {

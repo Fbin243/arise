@@ -2,10 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { buildHash, DEFAULT_ROUTE, parseHash, routeEquals } from "./router";
 
 describe("router", () => {
-  it("falls back to quests for empty or unknown hashes", () => {
+  it("opens quests for empty hashes and the error page for unknown paths", () => {
     expect(parseHash("")).toEqual(DEFAULT_ROUTE);
     expect(parseHash("#/")).toEqual(DEFAULT_ROUTE);
-    expect(parseHash("#/nope/1")).toEqual(DEFAULT_ROUTE);
+    expect(parseHash("#/nope/1")).toEqual({ tab: "error", id: "nope/1" });
+    expect(parseHash("#/error")).toEqual({ tab: "error", id: null });
   });
 
   it("parses tab and id", () => {

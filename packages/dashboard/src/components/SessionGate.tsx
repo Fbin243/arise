@@ -1,0 +1,38 @@
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ActionLabel } from "./Icon";
+import { ApiError } from "@arise/client";
+import { api } from "../api";
+import { button } from "../ui";
+import { LoadingIndicator } from "./EmptyState";
+import { ErrorPage } from "../pages/ErrorPage";
+
+export function SessionGate({ children }: { children: ReactNode }) {
+  const session = useQuery({
+    queryKey: ["health"],
+    queryFn: api.health,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 1,
+    refetchInterval: 5000,
+  });
+  if (!session.isPending && !session.error) return children;
+  const signIn = session.error instanceof ApiError && session.error.status === 401;
+  if (session.error && !signIn) return <main className="min-h-dvh min-w-0 px-5 py-8 sm:px-8 sm:py-16">
+    <ErrorPage kind="connection" message={session.error.message} busy={session.isFetching} onRetry={() => void session.refetch()} />
+  </main>;
+  return (
+    <main className="mx-auto grid w-full max-w-lg gap-5 px-6 py-16 text-fg">
+      <img src="/mark.svg" alt="" className="size-12" />
+      <h1 className="font-display text-2xl font-semibold">{signIn ? "Sign in to Arise" : "Connecting to Arise"}</h1>
+      {session.isPending ? <LoadingIndicator label="Checking dashboard session…" /> : <>
+        {signIn ? <div className="grid gap-3 text-md text-muted">
+          <p>This browser needs its own dashboard session. Desktop sign-in is not shared with your browser, and sessions end when the API token changes.</p>
+          <p>In the Arise tray menu, choose <strong className="text-fg">Open in Browser</strong> to open a fresh, signed-in dashboard.</p>
+          <p>If you use the CLI, run <code className="text-fg">arise dashboard</code> and open the new login link. Links are single-use and expire after two minutes.</p>
+        </div> : null}
+        <button type="button" className={`${button} justify-self-start`} disabled={session.isFetching} onClick={() => void session.refetch()}>
+          {session.isFetching ? <LoadingIndicator label="Checking session…" /> : <ActionLabel icon="refresh" label="Check connection again" showLabel />}
+        </button>
+      </>}
+    </main>
+  );
+}

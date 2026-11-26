@@ -14,9 +14,14 @@ export interface Surface {
 
 export async function start(bridge: Bridge, surface: Surface): Promise<void> {
   let state: Status = INITIAL;
-  const show = (): void => surface.show(renderView(viewOf(state)));
+  let steps: string[] = [viewOf(INITIAL).message];
+  const show = (): void => surface.show(renderView(viewOf(state), steps));
   const apply = (event: StatusEvent): void => {
-    state = reduce(state, event);
+    const next = reduce(state, event);
+    if (next.kind === "failed" || (next.kind === "starting" && state.kind === "failed")) steps = [];
+    state = next;
+    const message = viewOf(state).message;
+    if (state.kind !== "failed" && steps.at(-1) !== message) steps = [...steps, message];
     show();
   };
   const accept = (payload: unknown): void => {

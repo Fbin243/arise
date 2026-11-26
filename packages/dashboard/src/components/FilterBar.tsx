@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { field } from "../ui";
+import { focusSearchResults } from "../list-nav";
 
 interface Props {
   query: string;
@@ -20,6 +21,11 @@ export function FilterBar({ query, onQuery, label, placeholder, shown, total, ch
         className={`${field} min-w-0 flex-1 basis-56`}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          focusSearchResults(e.currentTarget);
+        }}
         placeholder={placeholder ?? label}
         aria-label={label}
         autoComplete="off"

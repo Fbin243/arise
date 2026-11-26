@@ -1,4 +1,4 @@
-import { PageTitle } from "../components/Page";
+import { PageLayout, PageTitle } from "../components/Page";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { DataSection } from "../components/settings/DataSection";
 import { LayoutSection } from "../components/settings/LayoutSection";
@@ -8,7 +8,7 @@ import { TypographySection } from "../components/settings/TypographySection";
 
 export function SettingsPage() {
   return (
-    <div>
+    <PageLayout>
       <PageTitle title="Settings" />
       <div className="flex flex-col gap-6">
         <PreviewPanel />
@@ -18,6 +18,6 @@ export function SettingsPage() {
         <ShortcutsSection />
         <DataSection />
       </div>
-    </div>
+    </PageLayout>
   );
 }

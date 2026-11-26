@@ -1,18 +1,24 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { ActionLabel, type IconName } from "./Icon";
 import { button, dangerButton, primaryButton } from "../ui";
+import { useDismissLayer } from "../use-dismiss-layer";
+import { usePresenceState } from "./Presence";
 
 interface Props {
   title: string;
   children?: ReactNode;
   confirmLabel: string;
+  confirmIcon?: IconName;
   danger?: boolean;
   disabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, danger = false, disabled = false, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const state = usePresenceState();
+  useDismissLayer(state === "open", ref, onCancel);
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
@@ -22,11 +28,14 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, d
   return (
     <dialog
       ref={ref}
+      aria-label={title}
+      data-state={state}
+      inert={state === "closed"}
       onCancel={(e) => {
         e.preventDefault();
         onCancel();
       }}
-      className={`frame m-auto w-[min(28.75rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] animate-enter overflow-visible border bg-bg-2 p-5 text-fg backdrop:bg-bg/80 ${tone}`}
+      className={`frame m-auto w-[min(28.75rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] motion-modal overflow-visible border bg-bg-2 p-5 text-fg backdrop:bg-bg/80 ${tone}`}
     >
       <form
         method="dialog"
@@ -40,10 +49,10 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, d
         {children}
         <div className="mt-2 flex flex-wrap justify-end gap-2">
           <button type="button" className={button} onClick={onCancel}>
-            Cancel
+            <ActionLabel icon="close" label="Cancel" showLabel />
           </button>
           <button type="submit" className={danger ? dangerButton : primaryButton} disabled={disabled}>
-            {confirmLabel}
+            <ActionLabel icon={confirmIcon ?? (danger ? "delete" : "check")} label={confirmLabel} showLabel />
           </button>
         </div>
       </form>

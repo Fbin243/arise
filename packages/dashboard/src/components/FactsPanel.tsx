@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { parseFacts } from "../facts";
@@ -34,7 +35,7 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
             setOpen(!open);
           }}
         >
-          {open ? "Close" : "Edit"}
+          <ActionLabel icon={open ? "close" : "edit"} label={open ? "Close" : "Edit"} />
         </button>
       }
     >
@@ -57,7 +58,7 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
           {!parsed.ok && <span className={reason}>{parsed.error}</span>}
           <p className={hint}>Keys you remove are deleted. The edit is recorded on the timeline.</p>
           <button type="submit" className={button} disabled={!parsed.ok || save.isPending}>
-            Save facts
+            <ActionLabel icon="save" label="Save facts" />
           </button>
         </form>
       )}

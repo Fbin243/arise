@@ -44,15 +44,15 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
     <button
       type="button"
       data-nav-item={q.id}
-      className={`block w-full cursor-pointer border border-l-2 p-3 text-left transition-colors duration-150 ${edge}`}
+      className={`block min-w-0 w-full cursor-pointer border border-l-2 p-2 @min-[800px]:p-3 text-left transition-colors duration-150 ${edge}`}
       onClick={onOpen}
     >
-      <div className="mb-1.5 flex items-center gap-2 text-2xs">
+      <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
         <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
-        <span className="font-mono text-muted">{q.id.slice(0, 8)}</span>
+        <span className="min-w-0 max-w-full truncate font-mono text-muted" title={q.id}>{q.id.slice(0, 8)}</span>
         {running && <span className="sr-only">running</span>}
-        {q.costUsd > 0 && <span className="font-mono text-fg">${q.costUsd.toFixed(2)}</span>}
-        <span className={`ml-auto shrink-0 ${muted}`}>{timeAgo(q.updatedAt, now)}</span>
+        {q.costUsd > 0 && <span className="min-w-0 max-w-full truncate font-mono text-fg" title={`$${q.costUsd.toFixed(2)}`}>${q.costUsd.toFixed(2)}</span>}
+        <span className={`ml-auto min-w-0 max-w-full truncate ${muted}`}>{timeAgo(q.updatedAt, now)}</span>
       </div>
       <div
         className={
@@ -70,8 +70,8 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
       )}
       <Stepper stage={q.stage} progress={q.progress} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className={pill(q.status)}>{statusLabel(q.status)}</span>
-        {pr && <span className={chip}>PR #{pr.number}</span>}
+        <span className={`min-w-0 max-w-full wrap-anywhere ${pill(q.status)}`}>{statusLabel(q.status)}</span>
+        {pr && <span className={`min-w-0 max-w-full wrap-anywhere ${chip}`}>PR #{pr.number}</span>}
       </div>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
     </button>
@@ -82,27 +82,29 @@ export function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: 
   const groups = groupByLane(quests);
   const now = useNow();
   return (
-    <div className="grid grid-cols-[repeat(5,minmax(var(--lane-min,200px),1fr))] items-start gap-3 overflow-x-auto pb-2 max-[1100px]:grid-cols-[repeat(5,calc(var(--lane-min,200px)_+_60px))] max-[700px]:grid-cols-1">
-      {LANES.map((l) => {
-        const count = groups[l.id].length;
-        return (
-          <section key={l.id} className="min-h-40 border border-line bg-bg-2" aria-label={l.title}>
-            <h2 className={`${label} flex items-center gap-2 border-b border-line px-3 py-2.5`}>
-              <span aria-hidden="true" className={`size-1.5 ${laneMark[l.id]}`} />
-              <span className={count > 0 ? laneText[l.id] : ""}>{l.title}</span>
-              <span className={`ml-auto font-mono tracking-normal ${count > 0 ? "text-fg" : "text-dim"}`}>
-                {String(count).padStart(2, "0")}
-              </span>
-            </h2>
-            <div className="flex flex-col gap-2 p-2">
-              {groups[l.id].map((q) => (
-                <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
-              ))}
-              {count === 0 && <div className="py-5 text-center font-mono text-2xs text-dim">No quests</div>}
-            </div>
-          </section>
-        );
-      })}
+    <div className="@container min-w-0">
+      <div className="grid min-w-0 grid-cols-1 @min-[480px]:grid-cols-5 items-start gap-3" aria-label="Quest board">
+        {LANES.map((l) => {
+          const count = groups[l.id].length;
+          return (
+            <section key={l.id} className="min-h-40 min-w-0 border border-line bg-bg-2" aria-label={l.title}>
+              <h2 className={`${label} flex items-center gap-1 border-b border-line px-2 py-2.5 @min-[800px]:gap-2 @min-[800px]:px-3`}>
+                <span aria-hidden="true" className={`size-1.5 ${laneMark[l.id]}`} />
+                <span className={`min-w-0 flex-1 wrap-anywhere ${count > 0 ? laneText[l.id] : ""}`}>{l.title}</span>
+                <span className={`ml-auto shrink-0 font-mono tracking-normal ${count > 0 ? "text-fg" : "text-dim"}`}>
+                  {String(count).padStart(2, "0")}
+                </span>
+              </h2>
+              <div className="flex flex-col gap-2 p-2">
+                {groups[l.id].map((q) => (
+                  <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
+                ))}
+                {count === 0 && <div className="py-5 text-center font-mono text-2xs text-dim">No quests</div>}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

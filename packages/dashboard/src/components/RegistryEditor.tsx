@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ActionLabel } from "./Icon";
 import { findStep } from "../yaml-steps";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
@@ -10,6 +11,7 @@ import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, primaryButton, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { Presence } from "./Presence";
 import { ProblemList, WarningList } from "./EmptyState";
 import { FieldInput } from "./FieldInput";
 import { useToast } from "./Toast";
@@ -189,7 +191,7 @@ function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate
       <span className="flex flex-wrap gap-2 sm:ml-auto">
         {spec !== null && (
           <button type="button" className={ghostButton} onClick={onMode} aria-pressed={mode === "raw"}>
-            {mode === "form" ? "Raw YAML" : "Form"}
+            <ActionLabel icon={mode === "form" ? "code" : "list"} label={mode === "form" ? "Raw YAML" : "Form"} />
           </button>
         )}
         {entry && (
@@ -200,10 +202,10 @@ function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate
               disabled={actions.toggle.isPending}
               onClick={() => actions.toggle.mutate(!entry.enabled)}
             >
-              {entry.enabled ? "Disable" : "Enable"}
+              <ActionLabel icon="power" label={entry.enabled ? "Disable" : "Enable"} />
             </button>
             <button type="button" className={button} onClick={onDuplicate}>
-              Duplicate
+              <ActionLabel icon="copy" label="Duplicate" />
             </button>
             <button
               type="button"
@@ -213,7 +215,7 @@ function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate
               title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined}
               onClick={onDelete}
             >
-              Delete
+              <ActionLabel icon="delete" label="Delete" shortcutAction="delete" />
             </button>
           </>
         )}
@@ -237,7 +239,7 @@ interface DialogsProps {
 function EditorDialogs(p: DialogsProps) {
   return (
     <>
-      {p.confirmDelete && (
+      <Presence show={p.confirmDelete}>
         <ConfirmDialog
           title={`Delete ${p.id}?`}
           confirmLabel="Delete"
@@ -248,8 +250,8 @@ function EditorDialogs(p: DialogsProps) {
         >
           <p className="text-md text-muted">Removes the {p.noun} files from the selected scope. This cannot be undone.</p>
         </ConfirmDialog>
-      )}
-      {p.duplicating && (
+      </Presence>
+      <Presence show={p.duplicating}>
         <ConfirmDialog
           title={`Duplicate ${p.id}`}
           confirmLabel="Duplicate"
@@ -262,7 +264,7 @@ function EditorDialogs(p: DialogsProps) {
             <input className={`${field} font-mono`} value={p.copyId} onChange={(e) => p.setCopyId(e.target.value)} />
           </label>
         </ConfirmDialog>
-      )}
+      </Presence>
     </>
   );
 }
@@ -350,7 +352,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       <ProblemList problems={problems} />
       <div className="-mx-5 flex flex-wrap items-center gap-3 border-t border-line px-5 pt-4 max-sm:-mx-3.5 max-sm:px-3.5">
         <button type="button" className={primaryButton} disabled={save.isPending} onClick={submit}>
-          {save.isPending ? "Saving…" : "Save"}
+          <ActionLabel icon={save.isPending ? "loader" : "save"} label={save.isPending ? "Saving…" : "Save"} />
         </button>
       </div>
       {entry && below?.(entry)}

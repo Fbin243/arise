@@ -16,7 +16,7 @@ import {
   togglePreview,
   pageStep,
 } from "./list-nav";
-import { handleEditKey } from "./edit-mode";
+import { closeTopmost } from "./dismissal";
 import type { PaletteCommand } from "./palette";
 import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
@@ -68,27 +68,6 @@ export function focusPrompt(): void {
     const found = document.querySelector<HTMLElement>(PROMPT_SELECTOR);
     found?.focus();
   }, 80);
-}
-
-function closeTopmost(): void {
-  const focused = document.activeElement;
-  if (
-    focused instanceof HTMLInputElement ||
-    focused instanceof HTMLTextAreaElement ||
-    focused instanceof HTMLSelectElement ||
-    (focused instanceof HTMLElement && focused.isContentEditable)
-  ) {
-    focused.blur();
-    return;
-  }
-  if (document.querySelector("dialog[data-shortcut-help][open]") !== null) return;
-  const closers = document.querySelectorAll<HTMLElement>("[aria-label^='Close ']");
-  const last = closers.item(closers.length - 1);
-  if (last) {
-    last.click();
-    return;
-  }
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 function back(): void {
@@ -211,10 +190,6 @@ export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandl
   }
 }
 
-function consumedByField(event: KeyboardEvent, chord: string | null): boolean {
-  return !event.isComposing && handleEditKey(event, chord);
-}
-
 function acceptedBindings(event: KeyboardEvent, chord: string | null, bindings: Bindings): Bindings | null {
   const target = event.target instanceof HTMLElement ? event.target : null;
   const modalOpen = otherModalOpen();
@@ -276,8 +251,13 @@ function clearHint(m: Machine): void {
 }
 
 function onChord(m: Machine, event: KeyboardEvent, bindings: Bindings): void {
+  if (event.defaultPrevented) return;
+  if (event.key === "Escape") {
+    m.state.current = IDLE;
+    clearHint(m);
+    return;
+  }
   const chord = chordOf(event);
-  if (consumedByField(event, chord)) return;
   const active = acceptedBindings(event, chord, bindings);
   if (active === null || chord === null) return;
   const result = advance(m.state.current, chord, active, { now: Date.now() });

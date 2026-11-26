@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { ProviderAuthPort as AccountsHost } from "@arise/sdk/ports";
 import { requiredText, valid } from "./validate.js";
+import { providerConnectRoutes } from "./provider-connect-routes.js";
+import { providerProfileRoutes } from "./provider-profile-routes.js";
 
 const keyBody = z.object({ key: requiredText("key") });
 const oauthBody = z.object({ methodId: requiredText("methodId") });
@@ -9,6 +11,8 @@ const completeBody = z.object({ code: z.string().trim().optional() });
 
 export function accountRoutes(accounts: AccountsHost) {
   return new Hono()
+    .route("/", providerConnectRoutes(accounts))
+    .route("/", providerProfileRoutes(accounts))
     .get("/models", async (c) => c.json({ available: await accounts.models() }))
     .get("/providers", async (c) => c.json(await accounts.providers()))
     .post("/providers/:id/key", valid("json", keyBody), async (c) => {

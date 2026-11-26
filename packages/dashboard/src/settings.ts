@@ -21,7 +21,7 @@ export const DENSITIES = ["compact", "comfortable"] as const;
 export const MOTIONS = ["system", "reduce", "full"] as const;
 export const TIME_FORMATS = ["auto", "12h", "24h"] as const;
 
-export const FONT_SIZE = { min: 10, max: 20, fallback: 10 } as const;
+export const FONT_SIZE = { min: 10, max: 20, fallback: 12 } as const;
 export const LANE_WIDTH = { min: 160, max: 360, fallback: 200 } as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -44,6 +44,7 @@ export interface Settings {
   motion: Motion;
   laneWidth: number;
   sidebarCollapsed: boolean;
+  usageStatusVisible: boolean;
   timeFormat: TimeFormat;
   shortcutsEnabled: boolean;
   shortcuts: ShortcutOverrides;
@@ -61,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: "system",
   laneWidth: LANE_WIDTH.fallback,
   sidebarCollapsed: false,
+  usageStatusVisible: false,
   timeFormat: "auto",
   shortcutsEnabled: true,
   shortcuts: {},
@@ -171,6 +173,7 @@ export function parseSettings(raw: unknown): ParseResult {
     motion: pick(pass, "motion", oneOf(MOTIONS)),
     laneWidth: pick(pass, "laneWidth", intBetween(LANE_WIDTH.min, LANE_WIDTH.max)),
     sidebarCollapsed: pick(pass, "sidebarCollapsed", bool),
+    usageStatusVisible: pick(pass, "usageStatusVisible", bool),
     timeFormat: pick(pass, "timeFormat", oneOf(TIME_FORMATS)),
     shortcutsEnabled: pick(pass, "shortcutsEnabled", bool),
     shortcuts: parseShortcuts(pass),

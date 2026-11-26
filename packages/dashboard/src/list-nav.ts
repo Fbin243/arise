@@ -1,4 +1,5 @@
 import { updateSettings } from "./settings-store";
+import { parseHash } from "./router";
 
 const PREVIEW_KEY = "arise.preview";
 
@@ -25,12 +26,14 @@ const DIALOG = "dialog[open]:not([data-shortcut-help]):not([aria-label='Command 
 
 export function scopeOf(): HTMLElement | Document {
   const dialogs = document.querySelectorAll<HTMLElement>(DIALOG);
-  return dialogs.item(dialogs.length - 1) ?? document;
+  const active = document.activeElement;
+  const region = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-nav-scope]") : null;
+  return dialogs.item(dialogs.length - 1) ?? region ?? document;
 }
 
 function scoped(selector: string): HTMLElement[] {
   const root = scopeOf();
-  if (root instanceof Document) return [...document.querySelectorAll<HTMLElement>(`${MAIN} ${selector}`)];
+  if (root === document) return [...document.querySelectorAll<HTMLElement>(`${MAIN} ${selector}`)];
   return [...root.querySelectorAll<HTMLElement>(selector)];
 }
 
@@ -60,8 +63,67 @@ function isNative(el: HTMLElement): boolean {
 
 const SIDEBAR = "nav[aria-label='Main']";
 const SIDEBAR_BURST_MS = 1200;
-const PAGE_DELAY_MS = 60;
 let lastStep = 0;
+let cancelTransfer: (() => void) | null = null;
+let mainFocusTimer: number | null = null;
+
+function cancelPendingFocus(): void {
+  cancelTransfer?.();
+  cancelTransfer = null;
+  if (mainFocusTimer !== null) window.clearTimeout(mainFocusTimer);
+  mainFocusTimer = null;
+}
+
+function focusRow(target: HTMLElement, preview = false): void {
+  if (!isNative(target) && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (preview && target.hasAttribute("data-nav-preview")) openItem();
+}
+
+function transferToList(tab: string, preview: boolean): void {
+  cancelPendingFocus();
+  const main = document.getElementById("main");
+  if (!main) return;
+  const origin = document.activeElement;
+  const wanted = parseHash(window.location.hash).id ?? recallItem(tab);
+  const finish = (): void => cancelPendingFocus();
+  const attempt = (): void => {
+    if (scopeOf() !== document) return finish();
+    if (parseHash(window.location.hash).tab !== tab) return finish();
+    if (main.getAttribute("data-nav-page") !== tab) return;
+    const list = items();
+    const target = list.find((item) => item.getAttribute("aria-current") === "true")
+      ?? list.find((item) => item.getAttribute("data-nav-item") === wanted) ?? list[0];
+    if (target) {
+      finish();
+      focusRow(target, preview);
+    } else if (!main.querySelector('[aria-busy="true"]')) {
+      finish();
+      focusMainNow();
+    }
+  };
+  const observer = new MutationObserver(attempt);
+  const onFocus = (): void => {
+    if (document.activeElement !== origin) finish();
+  };
+  const timer = window.setTimeout(() => {
+    finish();
+    if (parseHash(window.location.hash).tab === tab && document.activeElement === origin) focusMainNow();
+  }, 10_000);
+  cancelTransfer = () => {
+    observer.disconnect();
+    window.clearTimeout(timer);
+    document.removeEventListener("focusin", onFocus);
+    document.removeEventListener("pointerdown", finish, true);
+    document.removeEventListener("keydown", finish, true);
+  };
+  observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-nav-page", "aria-busy"] });
+  document.addEventListener("focusin", onFocus);
+  document.addEventListener("pointerdown", finish, true);
+  document.addEventListener("keydown", finish, true);
+  attempt();
+}
 
 function sidebarLinks(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(`${SIDEBAR} a`)].filter(visible);
@@ -73,6 +135,7 @@ export function inSidebar(): boolean {
 }
 
 export function stepSidebar(to: number | "first" | "last"): void {
+  cancelPendingFocus();
   const links = sidebarLinks();
   const active = document.activeElement;
   const at = active === null ? -1 : (links as Element[]).indexOf(active);
@@ -92,16 +155,10 @@ export function stepSidebar(to: number | "first" | "last"): void {
 
 export function enterPage(): void {
   const active = document.activeElement;
+  const tab = active instanceof HTMLAnchorElement && active.closest(SIDEBAR)
+    ? parseHash(active.getAttribute("href") ?? "").tab : parseHash(window.location.hash).tab;
   if (!previewing() && active instanceof HTMLAnchorElement && active.closest(SIDEBAR) !== null) active.click();
-  window.setTimeout(() => {
-    const first = items()[0];
-    if (first === undefined) {
-      focusMainNow();
-      return;
-    }
-    if (!isNative(first) && !first.hasAttribute("tabindex")) first.setAttribute("tabindex", "-1");
-    first.focus({ preventScroll: true });
-  }, PAGE_DELAY_MS);
+  transferToList(tab, previewing());
 }
 
 function focusMainNow(): void {
@@ -120,6 +177,7 @@ export function backTarget(): boolean {
 }
 
 export function moveItem(delta: number): void {
+  cancelPendingFocus();
   if (inSidebar()) {
     stepSidebar(delta);
     return;
@@ -127,15 +185,10 @@ export function moveItem(delta: number): void {
   const list = items();
   const next = list[stepNav(list.length, currentItem(list), delta)];
   if (next === undefined) return;
-  if (!isNative(next) && !next.hasAttribute("tabindex")) next.setAttribute("tabindex", "-1");
-  next.focus({ preventScroll: true });
-  next.scrollIntoView({ block: "nearest" });
-  if (previewing() && next.hasAttribute("data-nav-preview")) openItem();
+  focusRow(next, previewing());
 }
 
 const memory = new Map<string, string>();
-const RESTORE_TRIES = 12;
-const RESTORE_DELAY_MS = 60;
 
 export function itemIdOf(target: EventTarget | null): string | null {
   if (!(target instanceof HTMLElement)) return null;
@@ -151,38 +204,15 @@ export function recallItem(tab: string): string | null {
   return memory.get(tab) ?? null;
 }
 
-export function restoreItem(tab: string, tries = RESTORE_TRIES): void {
-  const wanted = recallItem(tab);
-  if (wanted === null) {
-    focusMain();
-    return;
-  }
-  const list = items();
-  const target = list.find((el) => el.getAttribute("data-nav-item") === wanted);
-  if (target === undefined) {
-    if (tries > 0) {
-      window.setTimeout(() => restoreItem(tab, tries - 1), RESTORE_DELAY_MS);
-      return;
-    }
-    const first = list[0];
-    if (first === undefined) {
-      focusMain();
-      return;
-    }
-    if (!isNative(first) && !first.hasAttribute("tabindex")) first.setAttribute("tabindex", "-1");
-    first.focus({ preventScroll: true });
-    return;
-  }
-  if (!isNative(target) && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-  target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: "nearest" });
+export function restoreItem(tab: string): void {
+  transferToList(tab, false);
 }
 
 export function focusItemById(id: string): boolean {
   const target = items().find((el) => el.getAttribute("data-nav-item") === id);
   if (target === undefined) return false;
-  target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: "nearest" });
+  cancelPendingFocus();
+  focusRow(target);
   return true;
 }
 
@@ -219,13 +249,25 @@ export function focusSearch(): void {
   input.select();
 }
 
+export function focusSearchResults(input: HTMLElement): void {
+  cancelPendingFocus();
+  const root = input.closest<HTMLElement>("[data-search-scope], dialog, #main");
+  const first = [...(root?.querySelectorAll<HTMLElement>(ITEM) ?? [])].find(visible);
+  if (first) focusRow(first);
+  else input.blur();
+}
+
 export function pageStep(label: "Next page" | "Previous page"): void {
   const buttons = scoped(`button[aria-label='${label}']`);
   buttons.find((b) => !b.matches(":disabled") && visible(b))?.click();
 }
 
 export function focusMain(): void {
-  window.setTimeout(() => document.getElementById("main")?.focus({ preventScroll: true }), 60);
+  cancelPendingFocus();
+  mainFocusTimer = window.setTimeout(() => {
+    mainFocusTimer = null;
+    focusMainNow();
+  }, 60);
 }
 
 export function toggleSidebarFocus(): void {
@@ -237,6 +279,7 @@ export function toggleSidebarFocus(): void {
 }
 
 export function focusSidebar(): void {
+  cancelPendingFocus();
   const open = (): void => {
     const links = [...document.querySelectorAll<HTMLElement>("nav[aria-label='Main'] a")].filter(visible);
     const target = links.find((a) => a.getAttribute("aria-current") === "page") ?? links[0];

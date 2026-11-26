@@ -26,7 +26,9 @@ export function readConfig(engine: QuestService, t: Target) {
   const value = readYamlFile(path);
   const effective =
     t.repo === undefined ? loadConfigFile(userConfigPath(t.dir)).config : loadRepoConfig(t.repo.path, engine.home ?? undefined).config;
-  return { scope: t.scope, repo: t.repo?.id ?? null, path, exists: existsSync(path), value, effective };
+  const exists = existsSync(path);
+  const raw = exists ? readFileSync(path, "utf8") : "";
+  return { scope: t.scope, repo: t.repo?.id ?? null, path, exists, raw, value, effective };
 }
 
 export function writeConfig(engine: QuestService, t: Target, value: unknown): { path: string; reloadProblems: string[] } {

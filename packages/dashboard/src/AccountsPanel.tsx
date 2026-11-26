@@ -1,173 +1,117 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type OauthAttempt, type Provider } from "./api";
-import { EmptyState, ErrorState, Skeleton } from "./components/EmptyState";
+import { useDismissLayer } from "./use-dismiss-layer";
+import { usePresenceState } from "./components/Presence";
+import { Reveal } from "./components/Reveal";
+import { Swap } from "./components/Motion";
+import { ActionLabel } from "./components/Icon";
+import { useQuery } from "@tanstack/react-query";
+import { api, type Provider, type ProviderProfile } from "./api";
+import { EmptyState, ErrorState, LoadingIndicator, Skeleton } from "./components/EmptyState";
 import { FilterBar } from "./components/FilterBar";
 import { Pager, usePaging } from "./components/Pager";
 import { matchesQuery } from "./filter";
 import { CloseButton, FilterSelect } from "./components/Page";
-import { useToast } from "./components/Toast";
-import { button, chip, chipOk, errorText, field, inline, panelHeader, panelTitle, primaryButton, row } from "./ui";
+import { ProviderConnection } from "./components/ProviderConnection";
+import { ProviderLogo } from "./components/ProviderLogo";
+import { ProviderProfiles } from "./components/ProviderProfiles";
+import { button, chip, chipOk, panelHeader, panelTitle } from "./ui";
+import { providerSearchTerms } from "./provider-connections";
+import { groupProviders, providerFamily, type ProviderGroup } from "./provider-groups";
 
 type ProviderFilter = "all" | "connected" | "not_connected";
 const PROVIDER_FILTERS: readonly ProviderFilter[] = ["all", "connected", "not_connected"];
 const PROVIDER_LABELS: Record<ProviderFilter, string> = { all: "All", connected: "Connected", not_connected: "Not connected" };
 
-function ProviderRow({ provider }: { provider: Provider }) {
-  const qc = useQueryClient();
-  const [key, setKey] = useState("");
-  const [attempt, setAttempt] = useState<OauthAttempt | null>(null);
-  const [code, setCode] = useState("");
-  const refresh = () => {
-    setKey("");
-    setCode("");
-    setAttempt(null);
-    void qc.invalidateQueries({ queryKey: ["providers"] });
-    void qc.invalidateQueries({ queryKey: ["models"] });
-  };
-  const toast = useToast();
-  const saveKey = useMutation({
-    mutationFn: () => api.connectKey(provider.id, key),
-    onSuccess: () => {
-      refresh();
-      toast.push("ok", `${provider.name} key saved`);
-    },
-  });
-  const oauth = provider.methods.find((m) => m.kind === "oauth");
-  const start = useMutation({
-    mutationFn: () => api.startOauth(provider.id, oauth?.id ?? ""),
-    onSuccess: (a) => {
-      setAttempt(a);
-      window.open(a.url, "_blank", "noopener");
-    },
-  });
-  const finish = useMutation({
-    mutationFn: () => api.completeOauth(provider.id, attempt?.attemptId ?? "", code),
-    onSuccess: refresh,
-  });
-  const check = useMutation({
-    mutationFn: () => api.oauthStatus(provider.id, attempt?.attemptId ?? ""),
-    onSuccess: (s) => s.status === "complete" && refresh(),
-  });
-  const error = saveKey.error ?? start.error ?? finish.error ?? check.error;
+export function ProviderCard({ provider, onSelect }: { provider: Provider; onSelect: () => void }) {
   return (
-    <div className={row}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 font-medium wrap-anywhere">{provider.name}</span>
-        <span className={provider.connected ? chipOk : chip}>{provider.connected ? "connected" : "not connected"}</span>
+    <button type="button" data-nav-item={provider.id} onClick={onSelect} aria-label={`Configure ${provider.name}`}
+      className="group flex w-full items-center gap-3 border border-line bg-panel p-4 text-left transition-colors hover:border-accent/60 hover:bg-panel-2">
+      <ProviderLogo id={provider.id} name={provider.name} />
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="font-medium wrap-anywhere">{provider.name}</span>
+        <span className="font-mono text-xs text-muted wrap-anywhere">{provider.id}</span>
+        <span className="text-xs text-muted">{provider.methods.length} connection {provider.methods.length === 1 ? "method" : "methods"}</span>
+      </span>
+      <span className="grid shrink-0 justify-items-end gap-2">
+        <span className={provider.connected ? chipOk : chip}><Swap value={provider.connected ? "Connected" : "Not connected"} /></span>
+        <span aria-hidden="true" className="text-muted group-hover:text-accent">↗</span>
+      </span>
+    </button>
+  );
+}
+
+function ProviderList({ providers, onSelect }: { providers: ProviderGroup[]; onSelect: (id: string) => void }) {
+  const [text, setText] = useState("");
+  const [pf, setPf] = useState<ProviderFilter>("all");
+  const provs = providers.filter((p) => matchesQuery(text, p.name, p.id, ...p.members.flatMap((id) => [id, providerSearchTerms(id)])) && (pf === "all" || p.connected === (pf === "connected")));
+  const paging = usePaging(provs, "Providers", `${text}|${pf}`);
+  return (
+    <div className="grid gap-4 py-4">
+      <p className="text-md text-muted">Select a provider to connect or update credentials. Providers and sign-in methods come from Arise's private OpenCode runtime.</p>
+      <FilterBar query={text} onQuery={setText} label="Search providers" placeholder="Search providers…" shown={provs.length} total={providers.length}>
+        <FilterSelect label="Connection" value={pf} options={PROVIDER_FILTERS} labels={PROVIDER_LABELS} onChange={setPf} />
+      </FilterBar>
+      {provs.length === 0 && <EmptyState title="No matching providers" />}
+      <div className="grid gap-2">
+        {paging.rows.map((provider) => <ProviderCard key={provider.id} provider={provider} onSelect={() => onSelect(provider.id)} />)}
       </div>
-      {provider.methods.some((m) => m.kind === "key") && (
-        <form
-          className={`${inline} flex-wrap`}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (key !== "") saveKey.mutate();
-          }}
-        >
-          <input
-            className={`${field} min-w-0 flex-1`}
-            type="password"
-            autoComplete="off"
-            placeholder={provider.connected ? "Replace API key" : "API key"}
-            aria-label={`${provider.name} API key`}
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-          <button type="submit" className={primaryButton} disabled={key === "" || saveKey.isPending}>
-            Save key
-          </button>
-        </form>
-      )}
-      {oauth && !attempt && (
-        <button type="button" className={button} onClick={() => start.mutate()} disabled={start.isPending}>
-          Sign in with {oauth.label}
-        </button>
-      )}
-      {attempt && (
-        <div className={`${inline} flex-wrap`}>
-          <a href={attempt.url} target="_blank" rel="noopener noreferrer">
-            Open sign-in page
-          </a>
-          {attempt.needsCode ? (
-            <>
-              <input
-                className={`${field} min-w-0 flex-1`}
-                placeholder="Code"
-                aria-label="Sign-in code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-              <button type="button" className={primaryButton} disabled={code === ""} onClick={() => finish.mutate()}>
-                Complete
-              </button>
-            </>
-          ) : (
-            <button type="button" className={button} onClick={() => check.mutate()}>
-              I signed in
-            </button>
-          )}
-        </div>
-      )}
-      {error && <div className={errorText}>{error.message}</div>}
+      <Pager {...paging.pager} />
     </div>
   );
 }
 
 export function AccountsPanel({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
+  const state = usePresenceState();
+  useDismissLayer(state === "open", ref, onClose);
+  const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, staleTime: 30_000 });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ProviderProfile | undefined>();
+  const [view, setView] = useState<"profiles" | "providers">("profiles");
+  const groups = groupProviders(providers.data ?? []);
+  const active = groups.find((provider) => provider.id === selected);
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
     return () => el?.close();
   }, []);
-  const [text, setText] = useState("");
-  const [pf, setPf] = useState<ProviderFilter>("all");
-  const connected = (providers.data ?? []).filter((p) => p.connected).length;
-  const provs = (providers.data ?? []).filter(
-    (p) => matchesQuery(text, p.name, p.id) && (pf === "all" || p.connected === (pf === "connected")),
-  );
-  const providerPaging = usePaging(provs, "Providers", `${text}|${pf}`);
+  const connected = groups.filter((provider) => provider.connected).length;
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="accounts-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-none w-[min(37.5rem,100%)] max-w-none animate-drawer overflow-y-auto border-0 border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 text-fg backdrop:bg-bg/75"
-    >
+    <dialog ref={ref} aria-labelledby="accounts-title" data-state={state} inert={state === "closed"} onCancel={(e) => {
+      e.preventDefault();
+      onClose();
+    }} className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-none w-[min(40rem,100%)] max-w-none motion-modal-drawer overflow-y-auto border-0 border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 text-fg backdrop:bg-bg/75">
       <header className={panelHeader}>
-        <h2 id="accounts-title" className={`${panelTitle} mt-0 min-w-0`}>
-          {`Providers (${String(connected)} connected)`}
-        </h2>
-        <CloseButton label="Close providers" onClick={onClose} />
-      </header>
-      {providers.isPending && <Skeleton rows={3} />}
-      {providers.error && <ErrorState message={providers.error.message} onRetry={() => void providers.refetch()} />}
-      {providers.data && providers.data.length === 0 && (
-        <EmptyState title="No providers" hint="The runtime reports no providers to connect." />
-      )}
-      {providers.data && providers.data.length > 0 && (
-        <div className="mb-2">
-          <FilterBar
-            query={text}
-            onQuery={setText}
-            label="Search providers"
-            placeholder="Search providers…"
-            shown={provs.length}
-            total={providers.data.length}
-          >
-            <FilterSelect label="Connection" value={pf} options={PROVIDER_FILTERS} labels={PROVIDER_LABELS} onChange={setPf} />
-          </FilterBar>
+        <div><h2 id="accounts-title" className={`${panelTitle} mt-0`}>Models</h2>
+          <div className="mt-1 text-xs text-muted">
+            {providers.data && <p>{connected} connected · {groups.length} available</p>}
+            {providers.isFetching && providers.data && <LoadingIndicator label="Refreshing providers…" />}
+          </div></div>
+        <div className="flex items-center gap-2">
+          <button type="button" className={button} aria-label="Refresh providers" disabled={providers.isFetching}
+            onClick={() => void providers.refetch()}><ActionLabel icon="refresh" label="Refresh providers" /></button>
+          <CloseButton label="Close providers" onClick={onClose} />
         </div>
+      </header>
+      {!active && <div className="flex gap-2 pt-4">
+        <button type="button" className={chip} aria-pressed={view === "profiles"} onClick={() => setView("profiles")}><ActionLabel icon="users" label="Profiles & usage" showLabel /></button>
+        <button type="button" className={chip} aria-pressed={view === "providers"} onClick={() => setView("providers")}><ActionLabel icon="search" label="Browse providers" showLabel /></button>
+      </div>}
+      <Reveal loading={providers.isPending} fallback={<div className="grid gap-3 py-4">
+        <Skeleton rows={4} label="Loading providers…" />
+        <p className="text-xs text-muted">Starting the private runtime can take a moment on first launch.</p>
+      </div>}>
+      {providers.error && <ErrorState message={providers.error.message} onRetry={() => void providers.refetch()} />}
+      {providers.data?.length === 0 && <EmptyState title="No providers" hint="The runtime reports no providers to connect." />}
+      {active ? <ProviderConnection key={`${active.id}:${editing?.id ?? "new"}`} provider={active} {...(editing ? { profile: editing } : {})}
+        onBack={() => { setSelected(null); setEditing(undefined); }}
+        onConnected={() => { setSelected(null); setEditing(undefined); setView("profiles"); }} /> : (
+        providers.data && (view === "profiles"
+          ? <ProviderProfiles providers={groups} onAdd={(id) => { setEditing(undefined); setView("providers"); if (id) setSelected(providerFamily(id).id); }}
+            onReauth={(profile) => { setEditing(profile); setSelected(providerFamily(profile.provider).id); }} />
+          : <ProviderList providers={groups} onSelect={setSelected} />)
       )}
-      {providers.data && providers.data.length > 0 && provs.length === 0 && <EmptyState title="No matching providers" />}
-      {providerPaging.rows.map((p) => (
-        <ProviderRow key={p.id} provider={p} />
-      ))}
-      <Pager {...providerPaging.pager} />
+      </Reveal>
     </dialog>
   );
 }

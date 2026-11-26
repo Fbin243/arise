@@ -21,6 +21,9 @@ import { useRoute } from "./use-route";
 import { WebhooksPage } from "./pages/WebhooksPage";
 import { RoutesPage } from "./pages/RoutesPage";
 import { PacksPage } from "./pages/PacksPage";
+import { SessionGate } from "./components/SessionGate";
+import { ErrorPage } from "./pages/ErrorPage";
+import { startDismissals } from "./dismissal";
 
 function Page({ route }: { route: Route }) {
   switch (route.tab) {
@@ -60,6 +63,8 @@ function Page({ route }: { route: Route }) {
       return <KeysPage />;
     case "settings":
       return <SettingsPage />;
+    case "error":
+      return <ErrorPage kind={route.id === null ? "render" : "not-found"} />;
   }
 }
 
@@ -68,7 +73,7 @@ function titleOf(route: Route): string {
   return item ? `${item.label} · Arise` : "Arise";
 }
 
-export function App() {
+function AuthenticatedApp() {
   useLiveUpdates();
   const route = useRoute();
   useEffect(() => {
@@ -85,4 +90,9 @@ export function App() {
       </ToastProvider>
     </ScopeProvider>
   );
+}
+
+export function App() {
+  useEffect(startDismissals, []);
+  return <SessionGate><AuthenticatedApp /></SessionGate>;
 }

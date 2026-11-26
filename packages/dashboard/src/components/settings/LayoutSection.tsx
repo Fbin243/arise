@@ -1,7 +1,7 @@
 import { Segmented } from "../Page";
-import { DENSITIES, LANE_WIDTH, MOTIONS, TIME_FORMATS, type Motion, type TimeFormat } from "../../settings";
+import { DENSITIES, MOTIONS, TIME_FORMATS, type Motion, type TimeFormat } from "../../settings";
 import { updateSettings, useSettings } from "../../settings-store";
-import { Row, Section, Stepper, Toggle } from "./controls";
+import { Row, Section, Toggle } from "./controls";
 
 const MOTION_LABELS: Record<Motion, string> = { system: "follow OS", reduce: "reduce", full: "full" };
 const TIME_LABELS: Record<TimeFormat, string> = { auto: "locale", "12h": "12-hour", "24h": "24-hour" };
@@ -22,17 +22,8 @@ export function LayoutSection() {
           onChange={(motion) => updateSettings({ motion })}
         />
       </Row>
-      <Row name="Lane width">
-        <Stepper
-          name="Lane width"
-          value={settings.laneWidth}
-          min={LANE_WIDTH.min}
-          max={LANE_WIDTH.max}
-          step={20}
-          fallback={LANE_WIDTH.fallback}
-          unit="px"
-          onChange={(laneWidth) => updateSettings({ laneWidth })}
-        />
+      <Row name="Kanban layout">
+        <span>Automatic: five equal lanes, stacked on narrow boards.</span>
       </Row>
       <Row name="Collapse sidebar">
         <Toggle

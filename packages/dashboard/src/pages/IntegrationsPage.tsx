@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { ModuleView } from "../api";
 import { Badge, type BadgeTone } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
-import { PageTitle } from "../components/Page";
+import { Reveal } from "../components/Reveal";
+import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { parseJson } from "../json";
 import { useScope } from "../scope";
@@ -59,7 +61,7 @@ function ConfigEditor({ ext }: { ext: ModuleView }) {
       />
       <div>
         <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate()}>
-          Save config
+          <ActionLabel icon="save" label="Save config" />
         </button>
       </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
@@ -87,10 +89,10 @@ function Card({ ext }: { ext: ModuleView }) {
         {ext.runtimeError !== null && <Badge tone="bad">{ext.runtimeError}</Badge>}
         <span className="ml-auto flex gap-2">
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Config
+            <ActionLabel icon="settings" label="Config" />
           </button>
           <button type="button" className={button} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-            {ext.enabled ? "Disable" : "Enable"}
+            <ActionLabel icon="power" label={ext.enabled ? "Disable" : "Enable"} />
           </button>
         </span>
       </div>
@@ -110,19 +112,20 @@ export function IntegrationsPage() {
   const query = useQuery({ queryKey: ["integrations", scope.repo], queryFn: () => api.integrations(scope.repo), refetchInterval: 15000 });
   const items = query.data?.items ?? [];
   return (
-    <div>
+    <PageLayout>
       <PageTitle
         title="Integrations"
         blurb="Features built into arise: GitHub, code quests and Telegram. Enable, disable and configure them here. Anything else is a script: see docs/scripts.md."
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {query.data && items.length === 0 && <EmptyState title="No built-in integrations" />}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {items.map((e) => (
           <Card key={e.id} ext={e} />
         ))}
       </ul>
-    </div>
+      </Reveal>
+    </PageLayout>
   );
 }

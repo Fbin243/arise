@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ActionLabel, Icon } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { QuestStep } from "../api";
@@ -76,15 +77,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
   return (
     <details className="group mt-3 border border-line bg-panel p-3" open aria-label={`Step ${step.id}`}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-md select-none [&::-webkit-details-marker]:hidden">
-        <svg
-          aria-hidden="true"
-          width="10"
-          height="10"
-          viewBox="0 0 10 10"
-          className="shrink-0 transition-transform duration-150 group-open:rotate-90"
-        >
-          <path d="M3 1 L8 5 L3 9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <Icon name="right" className="transition-transform duration-150 group-open:rotate-90" />
         <span className="font-medium">{step.id}</span>
         <Badge tone={tone[step.status]}>{step.status}</Badge>
         {step.kind && <span className="font-mono text-2xs text-muted">{step.kind}</span>}
@@ -95,7 +88,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
       {step.kind !== null && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={button} disabled={locked || retry.isPending} onClick={() => retry.mutate()}>
-            Retry step
+            <ActionLabel icon="refresh" label="Retry step" />
           </button>
           <button
             type="button"
@@ -104,7 +97,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
             aria-pressed={mode === "skip"}
             onClick={() => setMode(mode === "skip" ? null : "skip")}
           >
-            Skip
+            <ActionLabel icon="skip" label="Skip" />
           </button>
           <button
             type="button"
@@ -113,11 +106,11 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
             aria-pressed={mode === "goto"}
             onClick={() => setMode(mode === "goto" ? null : "goto")}
           >
-            Go to here
+            <ActionLabel icon="forward" label="Go to here" />
           </button>
           {running && !finished && (
             <button type="button" className={dangerButton} disabled={interrupt.isPending} onClick={() => interrupt.mutate()}>
-              Interrupt
+              <ActionLabel icon="stop" label="Interrupt" />
             </button>
           )}
         </div>
@@ -139,7 +132,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
             aria-label={mode === "skip" ? "Skip reason" : "Guidance"}
           />
           <button type="submit" className={button} disabled={skip.isPending || go.isPending}>
-            {mode === "skip" ? "Mark successful" : "Reset and continue"}
+            <ActionLabel icon={mode === "skip" ? "check" : "reset"} label={mode === "skip" ? "Mark successful" : "Reset and continue"} showLabel />
           </button>
         </form>
       )}

@@ -50,7 +50,33 @@ describe("start", () => {
     expect(t.screens.at(-1)).toContain('data-action="retry"');
     t.act("retry");
     expect(t.calls).toContain("retry");
-    expect(t.screens.at(-1)).toContain("Starting Arise");
+    expect(t.screens.at(-1)).toContain('<li class="now"><span>Looking for a running daemon…</span></li>');
+    expect(t.screens.at(-1)).not.toContain("data-action");
+  });
+
+  it("appends each distinct step as a log line and drops repeats", async () => {
+    const t = setup({ kind: "starting", step: "checking" });
+    await start(t.bridge, t.surface);
+    t.push({ kind: "starting", step: "spawning" });
+    t.push({ kind: "starting", step: "spawning" });
+    t.push({ kind: "starting", step: "waiting" });
+    t.push({ kind: "ready" });
+    const last = t.screens.at(-1) ?? "";
+    expect(last.match(/<li class="done">/g)?.length).toBe(3);
+    expect(last).toContain('<li class="done"><span>Starting the daemon…</span></li>');
+    expect(last).toContain('<li class="now"><span>Opening the dashboard…</span></li>');
+    expect(last.indexOf("Looking for")).toBeLessThan(last.indexOf("Starting the daemon"));
+  });
+
+  it("clears the log after a failure and restarts it on retry", async () => {
+    const t = setup({ kind: "starting", step: "spawning" });
+    await start(t.bridge, t.surface);
+    t.push({ kind: "failed", reason: "timeout", detail: "slow", port: undefined });
+    expect(t.screens.at(-1)).not.toContain("Starting the daemon");
+    t.act("retry");
+    const last = t.screens.at(-1) ?? "";
+    expect(last).not.toContain("Starting the daemon");
+    expect(last.match(/<li/g)?.length).toBe(1);
   });
 
   it("opens the logs and ignores unknown actions", async () => {

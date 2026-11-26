@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "./components/Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type PlanQuestion, type QuestDetail } from "./api";
 import { actions, button, field, option, planBox, planPre, planTitle, primaryButton, questionSet, reason } from "./ui";
@@ -21,7 +22,7 @@ function CustomAnswer({ pending, onSubmit }: { pending: boolean; onSubmit: (valu
         aria-label="Your answer"
       />
       <button type="button" className={primaryButton} disabled={custom.trim() === "" || pending} onClick={() => onSubmit(custom.trim())}>
-        OK
+        <ActionLabel icon="check" label="OK" showLabel />
       </button>
     </div>
   );
@@ -86,7 +87,7 @@ function QuestionForm({
               ))}
             {answer === undefined && !typing && (
               <button type="button" className={option} disabled={pending} onClick={() => setTyping(true)}>
-                Type your own answer
+                <ActionLabel icon="edit" label="Type your own answer" showLabel />
               </button>
             )}
             {answer === undefined && typing && (
@@ -132,13 +133,13 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
               aria-label="Your answers"
             />
             <button type="button" className={primaryButton} disabled={text.trim() === ""} onClick={() => answer.mutate(text)}>
-              Send answers
+              <ActionLabel icon="send" label="Send answers" showLabel />
             </button>
           </div>
         )}
         <div className={actions}>
           <button type="button" className={button} onClick={() => answer.mutate("yes all")}>
-            Accept recommendations
+            <ActionLabel icon="approve" label="Accept recommendations" showLabel />
           </button>
         </div>
         {answer.error && <span className={reason}>{answer.error.message}</span>}
@@ -159,7 +160,7 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
         />
         <div className={actions}>
           <button type="button" className={button} disabled={text.trim() === ""} onClick={() => feedback.mutate()}>
-            Request changes
+            <ActionLabel icon="edit" label="Request changes" showLabel />
           </button>
         </div>
         {feedback.error && <span className={reason}>{feedback.error.message}</span>}

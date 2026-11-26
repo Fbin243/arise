@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Repo } from "../api";
@@ -74,7 +75,7 @@ export function NewQuest() {
           onChange={setPlanMode}
         />
         <button type="submit" className={`${primaryButton} ml-auto max-sm:w-full`} disabled={start.isPending}>
-          {start.isPending ? "Issuing…" : "Issue quest"}
+          <ActionLabel icon={start.isPending ? "loader" : "plus"} label={start.isPending ? "Issuing…" : "Issue quest"} showLabel />
         </button>
       </div>
       {start.error && <span className={reason}>{start.error.message}</span>}

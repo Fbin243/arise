@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { RoutePreview } from "../api";
 import { Badge } from "../components/Badge";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
-import { PageTitle } from "../components/Page";
+import { Reveal } from "../components/Reveal";
+import { PageLayout, PageTitle } from "../components/Page";
 import { Panel } from "../components/TestPanels";
 import { routeRows, routeTestInput } from "../routes-text";
 import { useScope } from "../scope";
@@ -76,22 +78,22 @@ function TestRoute({ pipelines }: { pipelines: string[] }) {
   return (
     <Panel title="Test route">
       <p className="text-sm text-muted">Shows where a request would go. It starts no quest and calls no model.</p>
-      <label className="flex flex-col gap-1">
+      <label className="flex min-w-0 flex-col gap-1">
         <span className={fieldLabel}>Request text</span>
         <textarea className={`${field} min-h-16 w-full`} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Source</span>
           <input className={field} value={source} onChange={(e) => setSource(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Channel</span>
           <input className={field} value={channel} onChange={(e) => setChannel(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Pipeline (skips routing)</span>
-          <select className={field} value={pipeline} onChange={(e) => setPipeline(e.target.value)}>
+          <select className={`${field} w-full`} value={pipeline} onChange={(e) => setPipeline(e.target.value)}>
             <option value="">none</option>
             {pipelines.map((id) => (
               <option key={id} value={id}>
@@ -100,14 +102,14 @@ function TestRoute({ pipelines }: { pipelines: string[] }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className={fieldLabel}>Labels (key=value, comma separated)</span>
           <input className={field} value={labels} onChange={(e) => setLabels(e.target.value)} />
         </label>
       </div>
       <div>
         <button type="button" className={button} disabled={run.isPending || text.trim() === ""} onClick={() => run.mutate()}>
-          Test route
+          <ActionLabel icon="play" label="Test route" showLabel />
         </button>
       </div>
       {run.data && <Resolution data={run.data} />}
@@ -122,13 +124,13 @@ export function RoutesPage() {
   const rows = routeRows(query.data?.routes ?? []);
   const channels = query.data?.channels ?? [];
   return (
-    <div className="flex flex-col gap-5">
+    <PageLayout>
       <PageTitle
         title="Routes"
         blurb="Every request is matched against these routes in order; the first match picks the pipeline. A named pipeline or a channel pipeline wins over this list. With no match, the request is rejected."
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={3} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>
       {query.data && rows.length === 0 && (
         <EmptyState title="No routes" hint="Add a routes list to config.yaml, or every request without a named pipeline is rejected." />
       )}
@@ -145,6 +147,7 @@ export function RoutesPage() {
         </Panel>
       )}
       <TestRoute pipelines={query.data?.pipelines ?? []} />
-    </div>
+      </Reveal>
+    </PageLayout>
   );
 }

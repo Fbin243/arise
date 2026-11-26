@@ -1,4 +1,5 @@
 import type { ThemeId } from "../../settings";
+import { ActionLabel } from "../Icon";
 import { updateSettings, useSettings } from "../../settings-store";
 import { THEMES, themeInfo, type ThemeInfo } from "../../themes";
 import { ghostButton } from "../../ui";
@@ -60,7 +61,7 @@ export function AppearanceSection() {
         />
         <span className="font-mono text-md text-muted">{shown}</span>
         <button type="button" className={ghostButton} disabled={settings.accent === null} onClick={() => updateSettings({ accent: null })}>
-          Clear
+          <ActionLabel icon="close" label="Clear" />
         </button>
       </Row>
     </Section>

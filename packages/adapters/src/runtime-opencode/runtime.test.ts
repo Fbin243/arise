@@ -6,6 +6,7 @@ import { collectAgentRun } from "@arise/core";
 import { createEventStream, FULL_RUNTIME_CAPS, type AgentStartRequest } from "@arise/sdk/ports";
 import type { Host } from "../opencode-client.js";
 import { createOpenCodeRuntime } from "./runtime.js";
+import { ClaudeAccounts } from "../claude-accounts.js";
 
 interface LiveEvent {
   type: string;
@@ -15,7 +16,7 @@ interface LiveEvent {
 
 const binding = { system: "", permissions: { workspace: "read" as const }, skills: [], tools: [], mcps: [] };
 
-function fakeHost(outcome = "success"): Host {
+function fakeHost(outcome: string | (() => string) = "success"): Host {
   const empty = { async *[Symbol.asyncIterator]() {} };
   return {
     event: { subscribe: () => empty },
@@ -24,7 +25,11 @@ function fakeHost(outcome = "success"): Host {
       switchModel: async () => undefined,
       prompt: async () => undefined,
       wait: async () => undefined,
-      get: async () => ({ tokens: { input: 2, output: 3, reasoning: 0 }, cost: 0.5, outcome }),
+      get: async () => ({
+        tokens: { input: 2, output: 3, reasoning: 0 },
+        cost: 0.5,
+        outcome: typeof outcome === "string" ? outcome : outcome(),
+      }),
       context: async () => [{ type: "assistant", content: [{ type: "text", text: "hello from oc" }] }],
       list: async () => ({ data: [] }),
       interrupt: async () => undefined,
@@ -157,6 +162,45 @@ test("switches agent and permissions when a session is reused by another agent",
   await runtime.close();
 });
 
+test("native requests enter an account-scoped context and resumed sessions retain the original account", async () => {
+  const root = mkdtempSync(join(tmpdir(), "opencode", "arise-native-runtime-"));
+  try {
+    const calls: string[] = [];
+    const accounts = new ClaudeAccounts(root);
+    accounts.bind("original", join(accounts.root, crypto.randomUUID(), "claude"));
+    accounts.pin("ses-1", "original");
+    const host = recordingHost(calls, {
+      nativeAccounts: accounts,
+      prepareProvider: async () => {
+        calls.push("select");
+        return "new";
+      },
+      withProvider: async (provider, credential, run) => {
+        calls.push(`${provider}:${credential}`);
+        return run();
+      },
+    });
+    const runtime = await createOpenCodeRuntime({ host });
+    await collectAgentRun(runtime, { ...req, model: "claude-agent/same-model", sessionId: "ses-1" });
+    expect(calls).toContain("claude-agent:original");
+    expect(calls).not.toContain("select");
+    calls.length = 0;
+    await collectAgentRun(runtime, { ...req, model: "claude-agent/same-model", sessionId: "legacy-shared" });
+    expect(calls).toContain("claude-agent:undefined");
+    expect(calls).not.toContain("select");
+    calls.length = 0;
+    await collectAgentRun(runtime, { ...req, model: "claude-agent/same-model" });
+    expect(calls).toContain("select");
+    expect(calls).toContain("claude-agent:new");
+    calls.length = 0;
+    expect(await runtime.complete("claude-agent/same-model", "fake completion")).toBe("hello from oc");
+    expect(calls).toContain("claude-agent:new");
+    await runtime.close();
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
 test("passes declared web tools and drains runs before reloading configuration", async () => {
   const calls: string[] = [];
   const profiles: string[] = [];
@@ -203,4 +247,125 @@ test("completes prompts on the locked agent", async () => {
   expect(await runtime.complete("test/fake", "hello")).toBe("hello from oc");
   expect(calls).toEqual(["create:arise-complete:*"]);
   await runtime.close();
+});
+
+test("checks the active provider before starting runs and helper completions", async () => {
+  const prepared: string[] = [];
+  const host = fakeHost();
+  host.prepareProvider = async (provider) => {
+    prepared.push(provider);
+    return "profile-a";
+  };
+  const runtime = await createOpenCodeRuntime({ host });
+  await collectAgentRun(runtime, req);
+  await runtime.complete("other/model", "hello");
+  expect(prepared).toEqual(["test", "other"]);
+  await runtime.close();
+});
+
+type RemoteEvent = ReturnType<Host["event"]["subscribe"]> extends AsyncIterable<infer Item> ? Item : never;
+
+interface QuotaScenario {
+  events: number;
+  failed: number;
+  switchTo: (report: number) => string | undefined;
+  model?: string;
+}
+
+async function quotaRun(scenario: QuotaScenario) {
+  const subscribers: ReturnType<typeof createEventStream<RemoteEvent>>[] = [];
+  const reports: string[] = [];
+  const prompts: string[] = [];
+  let signal = Promise.withResolvers<void>();
+  let round = 0;
+  const host = fakeHost(() => (round <= scenario.failed ? "failed" : "success"));
+  host.event.subscribe = (() => {
+    const stream = createEventStream<RemoteEvent>();
+    subscribers.push(stream);
+    return stream;
+  }) as Host["event"]["subscribe"];
+  host.prepareProvider = async () => "profile-a";
+  host.reportProviderQuota = async (provider, error, expected) => {
+    reports.push(`${provider}:${expected}:${error.status}`);
+    const next = scenario.switchTo(reports.length);
+    signal.resolve();
+    return next;
+  };
+  const prompt = host.sessions.prompt;
+  host.sessions.prompt = async (input) => {
+    prompts.push(input.text);
+    return prompt(input);
+  };
+  host.sessions.wait = async () => {
+    round += 1;
+    if (round > scenario.events) return;
+    signal = Promise.withResolvers<void>();
+    const base = { created: 1, durable: { aggregateID: "ses-1", seq: 1, version: 1 as const } };
+    const data = {
+      sessionID: "ses-1",
+      assistantMessageID: `msg-${round}`,
+      error: { type: "provider", message: "usage_limit_reached", status: 429 },
+    };
+    for (const subscriber of subscribers) {
+      subscriber.emit({ ...base, id: `retry-${round}`, type: "session.retry.scheduled", data: { ...data, attempt: 1, at: 1 } });
+      subscriber.emit({ ...base, id: `failed-${round}`, type: "session.step.failed", data });
+    }
+    await signal.promise;
+  };
+  const activity: string[] = [];
+  const runtime = await createOpenCodeRuntime({ host, onActivity: (line) => activity.push(line.text) });
+  const result = await collectAgentRun(runtime, { ...req, model: scenario.model ?? req.model }).then(
+    (value) => value,
+    (error: unknown) => error,
+  );
+  for (const subscriber of subscribers) subscriber.close();
+  await runtime.close();
+  return { result, reports, prompts, activity };
+}
+
+test("a quota failure with a switched credential re-prompts the same session once and finishes", async () => {
+  const run = await quotaRun({ events: 1, failed: 1, switchTo: () => "profile-b" });
+  expect(run.result).toMatchObject({ text: "hello from oc", sessionId: "ses-1" });
+  expect(run.reports).toEqual(["test:profile-a:429"]);
+  expect(run.prompts).toHaveLength(2);
+  expect(run.prompts[0]).toBe("hi");
+  expect(run.prompts[1]).toContain("continue from where you stopped");
+  expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual(["Usage limit reached; switched account and continuing."]);
+});
+
+test("a quota failure without a switch fails the run and replays nothing", async () => {
+  const run = await quotaRun({ events: 1, failed: 1, switchTo: () => undefined });
+  expect(run.result).toBeInstanceOf(Error);
+  expect(String(run.result)).toContain("writer failed");
+  expect(run.reports).toEqual(["test:profile-a:429"]);
+  expect(run.prompts).toEqual(["hi"]);
+  expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual([]);
+});
+
+test("native Claude quota fails closed even if a host claims another account was selected", async () => {
+  const run = await quotaRun({ events: 1, failed: 1, switchTo: () => "profile-b", model: "claude-agent/same-model" });
+  expect(run.result).toBeInstanceOf(Error);
+  expect(run.reports).toEqual(["claude-agent:profile-a:429"]);
+  expect(run.prompts).toEqual(["hi"]);
+  expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual([]);
+});
+
+test("a switch while the session recovered by itself does not re-prompt", async () => {
+  const run = await quotaRun({ events: 1, failed: 0, switchTo: () => "profile-b" });
+  expect(run.result).toMatchObject({ text: "hello from oc" });
+  expect(run.prompts).toEqual(["hi"]);
+});
+
+test("each continuation reports against the credential that just failed and the loop is bounded", async () => {
+  const run = await quotaRun({ events: 20, failed: 20, switchTo: (n) => `profile-${n}` });
+  expect(run.result).toBeInstanceOf(Error);
+  expect(run.prompts).toHaveLength(9);
+  expect(run.reports.slice(0, 3)).toEqual(["test:profile-a:429", "test:profile-1:429", "test:profile-2:429"]);
+  expect(run.reports).toHaveLength(9);
+});
+
+test("a report naming the credential already in use does not continue", async () => {
+  const run = await quotaRun({ events: 1, failed: 1, switchTo: () => "profile-a" });
+  expect(run.result).toBeInstanceOf(Error);
+  expect(run.prompts).toEqual(["hi"]);
 });

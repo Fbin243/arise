@@ -2,15 +2,34 @@ import { OpenCode as RemoteClient } from "@opencode/client";
 import { RuntimeConfig } from "./runtime-opencode/config.js";
 import { startOwnedServer } from "./runtime-opencode/server.js";
 import type { Profile } from "./runtime-opencode/policy.js";
+import { fileProfileSettings, memoryProfileSettings, type ProfileSettingsStore } from "./profile-settings.js";
+import { providerProfiles } from "./provider-profiles.js";
+import { createClaudeLogin, type ClaudeLogin } from "./claude-login.js";
+import { claudeHost } from "./claude-host.js";
+import type { ClaudeAccounts } from "./claude-accounts.js";
+import type { ClaudeHostSources } from "./profile-usage-host.js";
 
 type Client = ReturnType<typeof RemoteClient.make>;
 export type Host = Client & {
   sessions: Client["session"];
+  endpoint?: { url: string; headers: Record<string, string>; request: typeof fetch };
+  nativeAccounts?: ClaudeAccounts;
+  nativeAuth?: (credential: string) => Promise<boolean>;
+  claudeUsageSources?: (credential: string) => ClaudeHostSources;
+  withProvider?: <T>(provider: string, credential: string | undefined, run: () => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
   configure?: (profiles: Profile[]) => boolean;
   needsReload?: (profile: Profile) => boolean;
   apply?: (profile?: Profile) => Promise<void>;
   knownServers?: () => string[];
+  claudeLogin?: ClaudeLogin;
+  prepareProvider?: (provider: string) => Promise<string | undefined>;
+  profileSettings?: ProfileSettingsStore;
+  reportProviderQuota?: (
+    provider: string,
+    error: { type?: string; message: string; status?: number; response?: { body: string }; retryAfterMs?: number },
+    expected?: string,
+  ) => Promise<string | undefined>;
 };
 
 export async function connectService(options: {
@@ -18,6 +37,8 @@ export async function connectService(options: {
   env: NodeJS.ProcessEnv;
   lookup: (name: string) => string | undefined;
   warn: (message: string) => void;
+  settingsFile?: string;
+  accountWorker?: boolean;
 }): Promise<Host> {
   const config = new RuntimeConfig(options.root, options.lookup, options.warn);
   const server = await startOwnedServer(options);
@@ -29,9 +50,13 @@ export async function connectService(options: {
     { preconnect: globalThis.fetch.preconnect },
   );
   const client = RemoteClient.make({ baseUrl: server.url, fetch: longPollFetch, headers: server.headers });
-  return {
+  const claudeLogin = createClaudeLogin(options.env);
+  const base: Host = {
     ...client,
     sessions: client.session,
+    claudeLogin,
+    endpoint: { url: server.url, headers: server.headers, request: longPollFetch },
+    profileSettings: options.settingsFile === undefined ? memoryProfileSettings() : fileProfileSettings(options.settingsFile),
     configure: (profiles) => config.replace(profiles),
     needsReload: (profile) => config.needs(profile),
     apply: async (profile) => {
@@ -48,6 +73,45 @@ export async function connectService(options: {
       }
     },
     knownServers: () => config.servers(),
-    close: () => server.close(),
+    close: async () => {
+      try {
+        await claudeLogin.close();
+      } finally {
+        await server.close();
+      }
+    },
   };
+  const host = options.accountWorker
+    ? base
+    : claudeHost(base, {
+        ...options,
+        create: (worker) => connectService({ ...options, ...worker, accountWorker: true }),
+      });
+  const accounts = providerProfiles(host);
+  host.prepareProvider = async (provider) => {
+    let active: string | undefined;
+    try {
+      active = await accounts.prepare(provider);
+    } catch {
+      options.warn("Provider quota could not be checked; retaining the current profile.");
+      if (provider === "claude-agent") {
+        try {
+          active = (await host.credential.list()).find((credential) => credential.integrationID === provider && credential.active)?.id;
+        } catch {
+          throw new Error("The native Claude account could not be identified. No request was sent.");
+        }
+      }
+    }
+    return active;
+  };
+  host.reportProviderQuota = async (provider, error, expected) => {
+    let switched: string | undefined;
+    try {
+      switched = await accounts.report(provider, error, expected);
+    } catch {
+      options.warn("Provider profile rotation failed; no task was replayed.");
+    }
+    return switched;
+  };
+  return host;
 }

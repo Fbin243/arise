@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { EntryView } from "../api";
 import { Badge, EnabledBadge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
+import { Reveal } from "../components/Reveal";
 import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
@@ -31,7 +32,7 @@ function Channels() {
   return (
     <section className="flex flex-col gap-3" aria-label="Channels">
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
-      {list.isPending && <Skeleton rows={2} />}
+      <Reveal loading={list.isPending} fallback={<Skeleton rows={2} />}>
       {items.length > 0 && (
         <FilterBar
           query={text}
@@ -79,6 +80,7 @@ function Channels() {
         })}
       </ul>
       <Pager {...paging.pager} />
+      </Reveal>
     </section>
   );
 }

@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { AnalyticsRow, GroupBy } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
-import { FilterSelect, PageTitle } from "../components/Page";
+import { Reveal } from "../components/Reveal";
+import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { useScope } from "../scope";
 import { label, surface, sysWindow, table, tableBox, td, th } from "../ui";
@@ -27,7 +28,7 @@ function Columns({ rows }: { rows: AnalyticsRow[] }) {
       </figcaption>
       <div className="flex h-44 items-end gap-0.75 border-b border-line-2" role="img" aria-label="Cost by day">
         {rows.map((r) => (
-          <div key={r.key} className="group flex h-full min-w-1 flex-1 items-end" title={`${r.key}: $${r.usd.toFixed(3)}`}>
+          <div key={r.key} className="group flex h-full min-w-0 flex-1 items-end" title={`${r.key}: $${r.usd.toFixed(3)}`}>
             <div
               className="w-full bg-accent/70 transition-[height,background-color] duration-150 group-hover:bg-accent"
               style={{ height: `${String(Math.max(2, (r.usd / max) * 100))}%` }}
@@ -48,11 +49,11 @@ function Bars({ rows }: { rows: AnalyticsRow[] }) {
   return (
     <ul className={`${surface} m-0 flex list-none flex-col gap-2.5 p-4`}>
       {rows.map((r) => (
-        <li key={r.key} className="grid grid-cols-[minmax(80px,180px)_1fr_auto] items-center gap-3 text-sm">
+        <li key={r.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_auto]">
           <span className="truncate font-mono text-muted" title={r.key}>
             {r.key}
           </span>
-          <span className="h-2 border border-line bg-bg">
+          <span className="order-3 col-span-2 h-2 border border-line bg-bg sm:order-0 sm:col-span-1">
             <span className="block h-full bg-accent/80" style={{ width: `${String(Math.max(1, (r.usd / max) * 100))}%` }} />
           </span>
           <span className="font-mono">${r.usd.toFixed(3)}</span>
@@ -81,7 +82,7 @@ export function AnalyticsPage() {
   });
   const paging = usePaging(query.data?.rows ?? [], "Analytics", `${groupBy}|${days}|${scope.repo ?? ""}`);
   return (
-    <div className="flex flex-col gap-5">
+    <PageLayout>
       <PageTitle
         title="Analytics"
         actions={
@@ -92,7 +93,7 @@ export function AnalyticsPage() {
         }
       />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-      {query.isPending && <Skeleton rows={5} />}
+      <Reveal loading={query.isPending} fallback={<Skeleton rows={5} />}>
       {query.data && (
         <>
           <dl className="m-0 grid grid-cols-3 gap-4 max-sm:grid-cols-1">
@@ -129,6 +130,7 @@ export function AnalyticsPage() {
           <Pager {...paging.pager} />
         </>
       )}
-    </div>
+      </Reveal>
+    </PageLayout>
   );
 }

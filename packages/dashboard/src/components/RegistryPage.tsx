@@ -6,9 +6,10 @@ import type { FieldSpec } from "../fields";
 import { navigate, type Tab } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState, ProblemList, Skeleton, WarningList } from "./EmptyState";
-import { PageTitle } from "./Page";
+import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor, type EditorContext, type Template } from "./RegistryEditor";
 import { RegistryList, type Facet } from "./RegistryList";
+import { Reveal } from "./Reveal";
 
 export interface RegistryConfig {
   tab: Tab;
@@ -30,10 +31,10 @@ export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConf
     queryKey: ["registry", "get", config.kind, id, scope.repo],
     queryFn: () => api.registryGet(config.kind, id, scope.repo),
   });
-  if (query.error) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
-  if (!query.data) return <Skeleton rows={6} />;
   return (
-    <RegistryEditor
+    <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
+    {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
+    {query.data && <RegistryEditor
       key={`${id}:${scope.repo ?? "none"}`}
       kind={config.kind}
       noun={config.noun}
@@ -44,7 +45,8 @@ export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConf
       below={config.below}
       onSaved={(saved) => navigate(config.tab, saved)}
       onDeleted={onDeleted}
-    />
+    />}
+    </Reveal>
   );
 }
 
@@ -61,12 +63,12 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
   };
   const showNew = creating && selected === null;
   return (
-    <div className="flex flex-col gap-4">
+    <PageLayout>
       <PageTitle title={config.title} actions={actions} />
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
       {list.data && <ProblemList problems={list.data.problems ?? []} />}
       {list.data && <WarningList warnings={list.data.warnings ?? []} />}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 @min-[760px]/page:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <RegistryList
           title={config.title}
           noun={config.noun}
@@ -104,6 +106,6 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
           {!showNew && selected === null && (list.data?.items.length ?? 0) > 0 && <EmptyState title={`No ${config.noun} selected`} />}
         </div>
       </div>
-    </div>
+    </PageLayout>
   );
 }

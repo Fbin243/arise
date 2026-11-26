@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ActionLabel } from "./Icon";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { AgentTest, EntryDetail } from "../api";
@@ -11,7 +12,7 @@ import { ProblemList } from "./EmptyState";
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border border-line bg-bg-2 p-4 max-sm:p-3">
+    <section className="flex min-w-0 flex-col gap-3 border border-line bg-bg-2 p-4 max-sm:p-3">
       <h3 className={`${label} flex items-center gap-2`}>
         <span aria-hidden="true" className="size-1.5 bg-accent" />
         {title}
@@ -36,7 +37,7 @@ export function SkillTestPanel({ entry }: { entry: EntryDetail }) {
     <Panel title="Check skill">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Run check
+          <ActionLabel icon="play" label="Run check" />
         </button>
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? `${String(run.data.bodyChars)} chars` : "empty body"} />}
       </div>
@@ -86,7 +87,7 @@ export function AgentTestPanel({ entry }: { entry: EntryDetail }) {
           aria-label="Task prompt"
         />
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Render
+          <ActionLabel icon="eye" label="Render" />
         </button>
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
@@ -127,7 +128,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
       </div>
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          {run.isPending ? "Running…" : "Run"}
+          <ActionLabel icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Running…" : "Run"} />
         </button>
         {run.data && <Verdict ok={run.data.ok} label={exit} />}
       </div>
@@ -146,7 +147,7 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
     <Panel title="Connection">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          {run.isPending ? "Connecting…" : "Test connection"}
+          <ActionLabel icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Connecting…" : "Test connection"} />
         </button>
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? `${String(run.data.tools.length)} tools` : "failed"} />}
       </div>
@@ -173,7 +174,7 @@ export function CronTestPanel({ entry }: { entry: EntryDetail }) {
     <Panel title="Validate cron job">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Validate
+          <ActionLabel icon="check" label="Validate" />
         </button>
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
       </div>
@@ -197,7 +198,7 @@ export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
     <Panel title="Validate webhook">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          Validate
+          <ActionLabel icon="check" label="Validate" />
         </button>
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
       </div>
@@ -214,10 +215,10 @@ export function ChannelTestPanel({ entry }: { entry: EntryDetail }) {
     <Panel title="Check channel">
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(false)}>
-          Validate
+          <ActionLabel icon="check" label="Validate" />
         </button>
         <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(true)}>
-          Send test notification
+          <ActionLabel icon="send" label="Send test notification" showLabel />
         </button>
         {check.data && <Verdict ok={check.data.ok} label={check.data.ok ? "ok" : "failed"} />}
       </div>

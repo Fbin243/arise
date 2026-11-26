@@ -44,6 +44,10 @@ class Login implements LoginFlow {
 
   private async beginMethod(provider: ProviderEntry, method: LoginMethod): Promise<void> {
     const { t } = this;
+    if (method.kind !== "key" && method.kind !== "oauth") {
+      await this.send(`${provider.name}: ${method.label}\nOpen Providers in the dashboard to use this method.`);
+      return;
+    }
     if (method.kind === "key") {
       this.pending = { kind: "key", provider: provider.id };
       await this.send(t.sendKey);

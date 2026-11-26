@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { Drawer } from "../components/Drawer";
+import { Presence } from "../components/Presence";
+import { Reveal } from "../components/Reveal";
+import { Swap } from "../components/Motion";
+import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
@@ -42,7 +47,7 @@ import {
 function PauseButton({ pending, onPause }: { pending: boolean; onPause: () => void }) {
   return (
     <button type="button" className={ghostButton} disabled={pending} onClick={onPause}>
-      Pause
+      <ActionLabel icon="pause" label="Pause" />
     </button>
   );
 }
@@ -127,25 +132,25 @@ function ActionBar({
     <div className={actions}>
       {canApprove && (
         <button type="button" className={primaryButton} onClick={() => m.act.mutate("approve")}>
-          {planState === "approval" ? "Approve plan" : "Approve"}
+          <ActionLabel icon="approve" label={planState === "approval" ? "Approve plan" : "Approve"} showLabel />
         </button>
       )}
       {(blocked || paused) && (
         <button type="button" className={button} onClick={() => m.act.mutate("retry")}>
-          {paused ? "Resume now" : "Re-arise"}
+          <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
         </button>
       )}
       {canPause && <PauseButton pending={m.pauseQuest.isPending} onPause={() => m.pauseQuest.mutate()} />}
       {(blocked || paused) && (
         <button type="button" className={ghostButton} onClick={onRestart}>
-          Restart from beginning
+          <ActionLabel icon="reset" label="Restart from beginning" />
         </button>
       )}
       <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
-        Reject
+        <ActionLabel icon="close" label="Reject" />
       </button>
       <button type="button" className={dangerButton} onClick={() => m.act.mutate("stop")}>
-        Stop
+        <ActionLabel icon="stop" label="Stop" />
       </button>
       {pr && (
         <a href={pr.url} target="_blank" rel="noreferrer">
@@ -175,7 +180,7 @@ function GuidanceForm({ value, onChange, resume }: { value: string; onChange: (v
         rows={3}
       />
       <button type="submit" className={primaryButton} disabled={resume.isPending}>
-        Resume
+        <ActionLabel icon="play" label="Resume" showLabel />
       </button>
       {resume.error && <span className={reason}>{resume.error.message}</span>}
     </form>
@@ -199,19 +204,9 @@ function SteerForm({ value, onChange, steer }: { value: string; onChange: (v: st
         aria-label="Steer the agent"
       />
       <button type="submit" className={primaryButton}>
-        Send
+        <ActionLabel icon="send" label="Send" />
       </button>
     </form>
-  );
-}
-
-function Loading() {
-  return (
-    <aside className={panelFull} aria-label="Quest" data-scroll-panel>
-      <div className={panelBody}>
-        <p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>
-      </div>
-    </aside>
   );
 }
 
@@ -256,7 +251,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
       <Collapsible title="Events">
         <EventsTable events={data.events} />
       </Collapsible>
-      {confirmRestart && (
+      <Presence show={confirmRestart}>
         <ConfirmDialog
           title="Restart from the beginning?"
           confirmLabel="Restart"
@@ -267,7 +262,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
         >
           <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
         </ConfirmDialog>
-      )}
+      </Presence>
     </>
   );
 }
@@ -281,14 +276,15 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   });
-  if (!data) return <Loading />;
-  const sessions = [...new Set([...data.sessions, ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
+  const sessions = [...new Set([...(data?.sessions ?? []), ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
   return (
-    <aside className={panelFull} aria-label="Quest" data-scroll-panel>
+    <Drawer className={panelFull} label="Quest" onClose={onClose}>
       <div className={panelBody}>
+        <Reveal loading={!data} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
+        {data && <>
         <header className={panelHeader}>
           <div className="min-w-0">
-            <span className={pill(data.status)}>{statusLabel(data.status)}</span>
+            <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
             <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
               {shortTitle(data.title)}
             </h2>
@@ -296,8 +292,10 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           <CloseButton label="Close quest" onClick={onClose} />
         </header>
         <DetailBody data={data} sessions={sessions} />
+        </>}
+        </Reveal>
       </div>
-    </aside>
+    </Drawer>
   );
 }
 

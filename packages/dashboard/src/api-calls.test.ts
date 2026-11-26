@@ -4,6 +4,7 @@ import { api, setHttpClient } from "./api";
 
 const seen: string[] = [];
 const bodies: unknown[] = [];
+const putBodies: unknown[] = [];
 
 function install(): void {
   setHttpClient(
@@ -11,6 +12,7 @@ function install(): void {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const url = new URL(request.url);
       seen.push(`${request.method} ${url.pathname}${url.search}`);
+      if (request.method === "PUT") putBodies.push(await request.json().catch(() => undefined));
       if (request.method === "POST") bodies.push(await request.json().catch(() => undefined));
       return new Response("{}", { headers: { "content-type": "application/json" } });
     }),
@@ -25,6 +27,9 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["activity", () => api.activity("q"), "GET /api/quests/q/activity"],
   ["models", () => api.models(), "GET /api/models"],
   ["providers", () => api.providers(), "GET /api/providers"],
+  ["profiles", () => api.profiles(), "GET /api/provider-profiles"],
+  ["profileSettings", () => api.profileSettings(), "GET /api/provider-profiles/settings"],
+  ["setProfileSettings", () => api.setProfileSettings(true), "PUT /api/provider-profiles/settings"],
   ["connectKey", () => api.connectKey("p", "k"), "POST /api/providers/p/key"],
   ["startOauth", () => api.startOauth("p", "m"), "POST /api/providers/p/oauth"],
   ["oauthStatus", () => api.oauthStatus("p", "a"), "GET /api/providers/p/oauth/a"],
@@ -109,6 +114,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["validateRegistry", () => api.validateRegistry({ path: "p" }), "POST /api/registry/validate"],
   ["config", () => api.config(user), "GET /api/config?scope=user"],
   ["saveConfig", () => api.saveConfig(user, {}), "PUT /api/config?scope=user"],
+  ["saveConfigYaml", () => api.saveConfigYaml(user, "configVersion: 1\n"), "PUT /api/config?scope=user"],
   ["keys", () => api.keys(), "GET /api/keys"],
   ["setKey", () => api.setKey("K", "v"), "PUT /api/keys/K"],
   ["deleteKey", () => api.deleteKey("K"), "DELETE /api/keys/K"],
@@ -135,6 +141,13 @@ describe("every api call maps onto the typed daemon route", () => {
     expect(seen[0]).toContain("GET /api/analytics?groupBy=day&from=");
     expect(seen[0]).toContain("repo=r");
     expect(seen[1]).toBe("GET /api/sessions?limit=300&q=find");
+  });
+
+  it("sends the auto-switch toggle as a boolean body", async () => {
+    putBodies.length = 0;
+    await api.setProfileSettings(true);
+    await api.setProfileSettings(false);
+    expect(putBodies).toEqual([{ autoSwitch: true }, { autoSwitch: false }]);
   });
 
   it("preserves rejection reasons, resume guidance and restart options", async () => {
