@@ -166,6 +166,7 @@ jobs:
           cargo --version
           rustup target list --installed | grep -qx "$TRIPLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: packages/desktop/src-tauri
           key: ${{ matrix.triple }}
