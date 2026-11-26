@@ -2,30 +2,72 @@
 
 Extend arise with executable files and YAML, not dynamically loaded application code. Keep files in `~/.arise/` or a managed repository's `.arise/`. Scripts run with the daemon's privileges and are not sandboxed; review scripts and packs before running them.
 
+Start with [a local file script](#try-a-file-script), then choose its execution surface:
+
+- [Pipeline steps](#pipeline-steps), [shell commands](#shell-commands) or [file-declared actions](#file-declared-actions).
+- [Cron](#cron), [watchers](#watchers) and [starting quests](#starting-quests-from-scripts).
+- [Webhooks](#webhooks), [triggers](#triggers-and-events), [channels](#channels), [route scripts](#route-scripts) and [guardrails](#guardrails).
+
+## Try a file script
+
+You need a running [daemon and CLI](setup.md#start-the-daemon-and-open-the-dashboard), plus Python 3 on the daemon's `PATH`. Set the same `ARISE_HOME` and API connection settings for both. No model is needed for this script test.
+
+Save this as `$ARISE_HOME/scripts/report.py` (`~/.arise/scripts/report.py` by default), outside the arise source checkout:
+
+```python
+import json
+import sys
+
+request = json.load(sys.stdin)
+items = request.get("facts", {}).get("report.items", [])
+print(json.dumps({
+    "outcome": "success",
+    "detail": "Report ready",
+    "outputs": {"summary": f"{len(items)} findings"},
+}))
+```
+
+On the CLI machine, save `input.json` in your current directory:
+
+```json
+{ "facts": { "report.items": ["First finding", "Second finding", "Third finding"] } }
+```
+
+Run:
+
+```bash
+arise script test report.py --kind step --input input.json
+```
+
+The result starts with `json:` and includes `outputs.summary: "3 findings"`. The CLI reads `input.json`; the daemon resolves and executes `report.py`. With a separate daemon host or filesystem, those paths must exist on the appropriate machine.
+
+`script test` uses the real process runner but only parses stdout. It does not apply facts, emit returned events, start quests or validate every surface-specific response. Test the script in its intended pipeline or automation after this first check.
+
 ## Shared protocol
 
 Arise sends one JSON object on stdin containing `protocol: 1`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`.
 
 The runner sets `ARISE_PROTOCOL=1`, `ARISE_KIND`, `ARISE_HOME`, `ARISE_FEATURES=retry`. The adapter supplies the daemon's inherited environment; configured `env` entries additionally resolve secret references. Script/channel environment configuration accepts a list of names or a map of names to `${SECRET_NAME}` references, never literal secret values.
 
-Relative files are resolved using the declaring layer's `scripts/`, then the user's `scripts/`; `scripts/name.py` can be relative to the layer root. Executable files run directly; non-executable supported extensions use an interpreter. The working directory depends on the surface (quest workdir, repository or arise home).
+Relative files are resolved using the declaring layer's `scripts/`, then the user's `scripts/`; `scripts/name.py` can be relative to the layer root. Absolute paths are also accepted. Executable files run directly. Non-executable `.py` files use Python 3, `.sh` Bash, `.js`/`.mjs`/`.ts` Bun and `.rb` Ruby; other non-executable files use `sh`. Install the required interpreter on the daemon machine. The working directory depends on the surface: quest workdir, repository or arise home.
 
 On exit zero:
 
-- Empty stdout or exactly `[SILENT]` means silent output.
+- Empty stdout or exactly `[SILENT]`, after trimming whitespace, means silent output.
 - A JSON object is structured output interpreted by the caller.
 - Anything else is text.
 
-Write diagnostics to stderr, not stdout. Output is capped at 1,000,000 bytes. Nonzero exit or timeout is a failure with a diagnostic tail. Exit `75` requests a transient retry where supported. Timeouts terminate the process, escalating from SIGTERM to SIGKILL. The shared default is 300 seconds; channel default is 30 seconds.
+Write diagnostics to stderr, not stdout. A JSON array, malformed JSON or JSON mixed with diagnostic text is text output, not a structured result. Stdout and stderr are each capped at 1,000,000 bytes; truncation can change how stdout is parsed.
 
-Test using the same runner:
+Nonzero exit or timeout is a failure with a diagnostic tail. Exit `75` marks a transient failure where the caller supports retry. Timeouts terminate the process with SIGTERM, escalating to SIGKILL after two seconds. The shared process default is 300 seconds; channel default is 30 seconds.
+
+For a script that expects command arguments or secrets, testing also supports:
 
 ```bash
-arise script test report.py --kind cron --input input.json
 arise script test report.py --kind step --repo /path/to/project --arg daily --env TOKEN='${REPORT_TOKEN}'
 ```
 
-The test runs the file and shows its parsed output; it does not apply all surface-specific side effects.
+Replace the repository path with a managed repository and configure `REPORT_TOKEN` in the daemon's secrets first. `--arg` and `--env` are repeatable; use `--arg=-x` for an argument beginning with a dash. The single quotes preserve the secret reference instead of expanding it in your shell.
 
 ## Pipeline steps
 
@@ -41,7 +83,7 @@ steps:
       every: 1m
 ```
 
-Input contains `quest` (`id`, `title`, `prompt`, `ref`, `plan`, repository integration fields when available), `step: { id }`, `dir`, `facts`, `entering`, `input`. `entering` distinguishes the initial execution from a waiting poll. `input` contains the step's input when supplied.
+This is the generic `uses: script` file-step contract, not the shell or named-action contract. Input contains `quest` (`id`, `title`, `prompt`, `ref`, `plan`, repository integration fields when available), `step: { id }`, `dir`, `facts`, `entering`, `input`. `entering` distinguishes the initial execution from a waiting poll. `input` contains the step's input when supplied. The runner also sets `ARISE_QUEST_ID` and `ARISE_STEP_ID`.
 
 Example output:
 
@@ -60,7 +102,36 @@ Example output:
 
 `wait` reruns the script at `with.every` (default `60s`) until another outcome is returned. `retry` uses infrastructure backoff. Silent/text output succeeds (text becomes detail). `with.timeout` overrides the process deadline; otherwise a positive step `timeout` supplies it, falling back to the shared default.
 
-For a simple shell command use `uses: script` with `with: { shell: "bun test" }`. Choose exactly one of `run` or `shell`; `shell` is a single command line, not embedded source code.
+Native SDK actions return `ActionResult.kind`, whose outcomes also include `halt`, `timeout` and `pause`. Those are not additional valid JSON `outcome` strings for this generic file step; process failures may be mapped internally to timeout, retry or pause. See [SDK contracts](../packages/sdk/README.md#results-and-script-protocol).
+
+### Shell commands
+
+For a simple command, choose `shell` instead of `run`:
+
+```yaml
+steps:
+  - id: check
+    uses: script
+    timeout: 5m
+    with:
+      shell: "bun test"
+```
+
+This example needs a workspace with Bun and tests. Choose exactly one of `run` or `shell`; shell is one command line, not multiline embedded source.
+
+Shell execution has **no JSON stdin or stdout protocol**. Exit status determines success or failure; successful detail and `outputs.summary` are `all 1 checks passed`. Printed JSON does not set facts, outcomes or structured outputs. Failure detail contains summarized logs, or a truncated log tail when no summarizer is configured.
+
+`with.args`, `with.env`, `with.timeout` and `with.every` do not configure shell execution. Its runner has a separate 15-minute deadline; the step's engine `timeout` can impose a shorter bound. See [Time limits](recovery.md#time-limits).
+
+### File-declared actions
+
+Use `actions/<namespace.name>.yaml` for a reusable action with validated options. It requires `run`, `with` and `outputs` object JSON Schemas. Optional fields are `requires`, `args`, `env`, `timeout`, `parallelSafe`, `permissions.network`.
+
+In a pipeline, its process shares protocol 1 and kind `step`, but receives `{ params, quest, facts, steps }`: `params` contains the caller's `with` options. It does not receive the generic file step's `entering`, `dir` and `input` envelope. A `then` caller uses its own cron/webhook kind while preserving this named-action envelope.
+
+Return a JSON object containing optional `outcome` (default `success`), `detail` and `outputs`. This wrapper accepts `success`, `fail`, `revise`, `wait`, `halt`; unlike the generic file step it does not accept `retry`. Outputs are validated against the declared schema. Silent/text output is an error, and process failures become `fail`.
+
+The wrapper does not apply generic script result fields such as `facts`, `events`, `notify` or `repo`. Declaring a capability or network permission does not turn JSON output into a capability call or sandbox the process. See [data-report](../examples/packs/data-report/README.md) for a named action reading `params`.
 
 ## Cron
 
@@ -81,11 +152,13 @@ deliver: [local]
 
 Schedules accept cron expressions, `every 2h`, `in 30m`, ISO timestamps, `hourly`, `daily at 09:00`, `weekdays at 09:00`, `weekends at 09:00`, `every monday at 09:00`. Omit `schedule` for manual-only jobs.
 
+For wall-clock schedules, omitted `timezone` uses the daemon process's local timezone, **not UTC**. Set an IANA timezone explicitly for predictable scheduling. `every` and `in` are elapsed durations; ISO one-shot timestamps are parsed as dates, so include `Z` or an offset rather than relying on the timezone field.
+
 `then` invokes an action: for example `pipeline.start` with `pipeline`, `repo`, `prompt`; `agent` with `agent`, `prompt`, optional `model`, `skills`; or `script`. Approval and wait actions cannot run from `then`.
 
-Cron script input includes `job: { id, key, trigger }`, `state`, `now` (ISO), `repo`. Structured output uses the script action's fields, plus `state` (persist for next run; null clears it) and `start` (below). Text and `notify` can be delivered to `local`, `telegram` or configured channel ids. Local cron output is written under `~/.arise/cron/output/`.
+With `then.uses: script` and a file `run`, input has kind `cron` and includes `job: { id, key, trigger }`, `state`, `now` (ISO), `repo`. Structured output uses the generic script action's fields, plus `state` (persist for next run; null clears it) and `start` (below). These cron state/start controls are not automatically applied to other named actions. Text and `notify` can be delivered to `local`, `telegram` or configured channel ids. Local cron output is written under `$ARISE_HOME/cron/output/`.
 
-`enabled: false` disables scheduling, not manual runs. `concurrency: skip` records overlap as skipped; `parallel` allows overlap. `catchUp: true` replays a missed run after downtime.
+Defaults are `enabled: true`, `concurrency: skip`, `catchUp: false`, `deliver: [local]`. `enabled: false` disables scheduling, not manual runs. Skip records overlap as skipped; parallel allows overlap. `catchUp: true` replays a missed run after downtime.
 
 ```bash
 arise cron list
@@ -94,6 +167,8 @@ arise cron history daily-report
 arise cron disable daily-report
 arise cron enable daily-report
 ```
+
+The enable/disable commands write user/project cron entries. Installed pack entries are read-only through individual registry controls; use `arise pack config owner/pack --disable` to disable the pack, or define a writable override for an individual entry.
 
 ## Watchers
 
@@ -125,11 +200,15 @@ arise watch reset <id>
 arise watch rm <id>
 ```
 
-`watch add` also accepts `--quest`, `--session`, `--here` (reads `OPENCODE_SESSION_ID`), `--deliver`, `--agent`. CLI `--ttl` is minutes; configuration `expires` is a duration.
+`watch add` also accepts `--quest`, `--session`, `--here` (reads `OPENCODE_SESSION_ID`), `--deliver`, `--agent`. Bind to a quest or session, not both. CLI `--ttl` is positive minutes; configuration `expires` is a duration. Default cadence is one minute, minimum five seconds; default TTL is 120 minutes unless the template supplies another value.
 
-Watch input includes `watcher`, `params`, `state`, `now`, `instance: { id, origin, questId, sessionId, expiresAt }`. Extra environment includes `ARISE_WATCH_ID`, `ARISE_WATCHER`, optional `ARISE_QUEST_ID` and parameter variables.
+Unknown parameters and missing required parameters are rejected. Standalone JSON Schema properties describe named parameters; runtime parameter handling uses strings and string defaults, not general arbitrary-type JSON Schema validation.
+
+Watch input includes `watcher`, `params`, `state`, `now`, `instance: { id, origin, questId, sessionId, expiresAt }`. Extra environment includes `ARISE_WATCH_ID`, `ARISE_WATCHER`, optional `ARISE_QUEST_ID` and `ARISE_PARAM_<UPPERCASE_NAME>` parameter variables.
 
 Return `state`, `events`, `notify`, `start`, optional `done: true`. Missing `state` leaves it unchanged; null clears it. `done` ends the instance. Text is delivered directly. Notifications go to the bound quest/session and explicit delivery targets; unbound watches use the template's targets. Session delivery uses the session's recorded runtime owner.
+
+### Starting quests from scripts
 
 Cron and watch scripts can return:
 
@@ -147,7 +226,9 @@ Cron and watch scripts can return:
 }
 ```
 
-Start entries accept optional `repo`, `pipeline`, `facts`, `labels`, `dedupeKey`; `prompt` is required. A repeated dedupe key is skipped. Without `pipeline` the entry goes through `routes:` as an autonomous request; use an explicit pipeline for predictable automation.
+Start entries accept optional `repo`, `pipeline`, `facts`, `labels`, `dedupeKey`; `prompt` is required. The pipeline plus dedupe key suppresses another start while the earlier quest or one of its descendants is active. Once that chain ends, a later start can reuse the key. This is not the persistent request-key replay behavior of `POST /api/requests`.
+
+Without `pipeline` the entry goes through `routes:` as an autonomous request; use an explicit pipeline for predictable automation. Inspect run diagnostics for rejected starts rather than assuming every returned entry created a quest.
 
 ## Webhooks
 
@@ -180,7 +261,7 @@ A parser script receives `webhook: { id }`, `headers`, `raw`, `body`; `ARISE_HOO
 
 `events`/`eventHeader` select provider event names. `deliveryHeader` enables delivery-id dedupe. `rateLimit: 60/m` limits admission. `coalesce: { key: "{{ event.body.id }}", window: 10s, maxWait: 1m }` groups bursts. `deliverOnly: true` sends the rendered `prompt` to `deliver` targets without running actions.
 
-Admission finishes before `202`; work completes asynchronously. Use the dashboard delivery history or `GET /api/webhooks/:id/deliveries`. The authenticated `POST /api/webhooks/:id/test` bypasses signature checking and waits for processing.
+Admission finishes before `202`; work completes asynchronously. Use the dashboard delivery history or `GET /api/webhooks/:id/deliveries`. The authenticated `POST /api/webhooks/:id/test` bypasses signature checking, admission rate limits and delivery-id dedupe, and waits for processing. It is not a test of production ingress authentication.
 
 ## Triggers and events
 
@@ -200,7 +281,7 @@ The core emits `quest.completed` with payload `{ quest, pipeline, labels }`, so 
 
 A filter runs with `kind: webhook`, receiving `event`, `payload`, `trigger`. Silent output or `{ ignore: true }` drops the event; `{ payload: {...} }` replaces it; another object becomes the payload; text becomes `{ text }`.
 
-Declare custom event validation in `events/<id>.yaml` with `schema` (an object JSON Schema), optional `key` (a dotted payload path), `description`. File actions in `actions/<id>.yaml` require `run`, `with` and `outputs` object JSON Schemas; optional `requires`, `args`, `env`, `timeout`, `parallelSafe`, `permissions.network`. They use the step script protocol.
+Declare custom event validation in `events/<id>.yaml` with `schema` (an object JSON Schema), optional `key` (a dotted payload path), `description`. Reusable executable actions have their own [file-declared action contract](#file-declared-actions).
 
 ## Channels
 
@@ -214,7 +295,7 @@ events: [quest.completed, quest.blocked]
 enabled: true
 ```
 
-An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `receive`, `args`, `defaults`, `description`.
+An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `receive`, `args`, `defaults`, `description`, and optional request-routing `pipeline`. Channel timeout defaults to `30s`.
 
 Input is `{ protocol: 1, kind: "notify", event: { kind, text, title, actions, questId, quest } }`. `quest` is null when absent; otherwise it includes `title`, `ref`, `repo`. Exit zero means delivered; nonzero exit is recorded as failure. Latest results are in `GET /api/channel-results`.
 
@@ -236,12 +317,25 @@ Input is `{ protocol: 1, kind: "route", event, eventName, eventSource, eventKey,
 { "pipeline": "ticket-triage", "with": { "priority": "high" }, "facts": { "ticket.kind": "bug" }, "prompt": "Triage: printer is down" }
 ```
 
-`pipeline` is required and must name an enabled pipeline; `with` and `facts` are stored on the quest (`route.with` and facts), and `prompt` replaces the request text. Silent output or `{ "ignore": true }` means no match, and evaluation continues with the next route. A nonzero exit, a timeout (10 seconds), text output, or JSON that does not fit is a failure: it counts as no match, is logged as `route script failed`, and is listed under `problems` by `arise route test`. If no later route matches, the request is rejected rather than falling through silently. An optional `filter:` script on any entry runs first with the same input and the trigger filter conventions (silent or `{ ignore: true }` drops the entry, `{ payload }` replaces the request).
+`pipeline` is required. `with` and `facts` default to `{}`; `prompt` defaults to the request text. Script facts override origin keys, then daemon `route` and `route.with` metadata take precedence.
 
-```bash
-arise script test route-ticket.py --kind route --input request.json
-arise route test "printer is down" --source webhook:teams
+Silence or `{ "ignore": true }` means no match. Nonzero exit, timeout (10 seconds), text or malformed JSON selection counts as a script failure: evaluation continues and diagnostics appear in `problems` in route preview or rejection responses. A valid selection of an unknown or disabled pipeline rejects immediately; it does not try later entries.
+
+Optional `filter` runs first with the same framing and trigger filter conventions. It may drop the entry or replace the payload used for selection, but does not itself rewrite final quest text/facts/labels. Use the route script's explicit output fields for enrichment.
+
+For `arise script test route-ticket.py --kind route --input request.json`, create `request.json` with this shape:
+
+```json
+{
+  "event": { "source": "webhook:teams", "text": "printer is down", "mode": "autonomous" },
+  "eventName": "request.received",
+  "eventSource": "ingress:webhook:teams",
+  "eventKey": null,
+  "trigger": "ticket"
+}
 ```
+
+Then use `arise route test "printer is down" --source webhook:teams` to check real route selection. Both commands execute scripts with daemon privileges; route preview creates no quest but is not inherently side-effect-free.
 
 ## Guardrails
 

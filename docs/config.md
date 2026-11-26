@@ -1,16 +1,22 @@
 # Configuration
 
-Configuration is strict YAML: unknown keys are errors. Use scripts for computation, not inline code in YAML. `arise init` creates configuration folders and editor schemas; `arise config validate [path]` validates a file or tree. The generated definitions in `schemas/` and `GET /api/registry/schemas/:concept` are the complete field reference.
+Use this reference to configure settings, agents, pipelines and automation. Start with [Setup](setup.md) for installation and model selection, or [Scripts](scripts.md) to write an executable extension.
+
+Configuration is strict YAML: unknown keys are errors. Use scripts for computation, not inline code in YAML. `arise init` creates configuration folders and editor schemas; `arise config validate [path]` validates a file or tree. Restart the daemon after direct file edits; API edits reload configuration.
+
+The generated definitions in `schemas/` and `GET /api/registry/schemas/:concept` describe authoring fields and action options. Runtime defaults, permissions and side effects also depend on the execution surface, as described below. Resolved API values can use numeric timing fields rather than YAML durations.
 
 ## Layers
 
-Definitions resolve by id across bundled defaults, installed packs, user configuration (`~/.arise/`) and project configuration (`<repo>/.arise/`). Project definitions override user definitions. Pack names and precedence are described in [Packs](packs.md). API edits write to user or project files, never bundled assets.
+Definitions resolve by id across bundled defaults, installed packs, user configuration (`$ARISE_HOME`, default `~/.arise/`) and project configuration (`<repo>/.arise/`). Project definitions override user definitions. Pack names and precedence are described in [Packs](packs.md#resolution-and-configuration). API edits write user or project overrides, never bundled or installed pack files.
+
+Global `config.yaml` settings merge recursively by object key, with project values overriding user values; ordinary arrays replace rather than append. Each layer is validated before merging. Routes have a separate [merge rule](#routes).
 
 Concept directories include `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `watchers`, `triggers`, `actions`, `events`, `guardrails` and `runtimes`. Most entries are `<id>.yaml`; skills use `<id>/SKILL.md`. Agent system prompts can be stored in `<id>.md` beside the YAML. Scripts live in `scripts/`.
 
 ## Global settings
 
-`configVersion` is optional and defaults to `1`; no other value is accepted. This example uses current keys:
+`configVersion` is optional and defaults to `1`; no other value is accepted. In this example, workspace, limit and locale values are defaults. Replace `provider/model` with an available model; the routes and module settings are examples, not universal defaults:
 
 ```yaml
 configVersion: 1
@@ -40,30 +46,34 @@ modules:
       mode: auto
 ```
 
-There is no default pipeline: the key `pipeline:` is rejected. `routes` decides which pipeline serves a request that does not name one. `workspace.base` selects the worktree base branch (`auto` uses the repository default); `keep` retains repository-free scratch directories after completion.
+There is no default model or pipeline: top-level `pipeline:` is rejected, and omitted `routes` defaults to `[]`. A new config created by `init` contains starter routes over enabled pipelines; init does not overwrite an existing config. `workspace.base` selects the worktree base branch (`auto` uses the repository default); `keep` retains repository-free scratch directories after completion.
 
 Additional top-level keys:
 
 - `agents`: per-id overrides for `name`, `role`, `model`, `description`, `permissions.workspace`, `system`, `enabled`.
 - `model`: default model for agents without a file model. Builtin agents do not hardcode a provider or model.
-- `guardrails`: default guardrail ids.
+- `guardrails`: default guardrail ids; defaults to `[]`.
 - `summarizer.model`: model used for summaries and branch naming, falling back to `model`. Without either, logs are truncated without an LLM and branch naming uses its non-LLM fallback.
-- `limits.byLabel.<key>.<value>`: `maxConcurrent` and `maxCostPerDayUsd`.
-- `limits.semaphores`: `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency.
+- `limits.byLabel.<key>.<value>`: optional positive `maxConcurrent` and `maxCostPerDayUsd`; no label limits by default.
+- `limits.semaphores`: optional positive `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency. Maps default to `{}`; no global semaphore limit is set by default.
 - `recovery`: retry, restart and watchdog settings; see [Recovery](recovery.md).
-- `observability.otlp`: `enabled`, `endpoint`, `serviceName`, `headerEnv` (HTTP header to secret-variable name).
-- `llm.providers.<id>`: `baseURL`, `apiKey` (environment variable name) and `pricing` (`input`, `output`: USD per 1M tokens, used to compute run cost) for the `llm` runtime.
-- `modules.<id>`: built-in integration settings. Use `GET /api/integrations` for their schemas and state.
+- `observability.otlp`: `enabled` (default `false`), optional `endpoint`, `serviceName` (default `arise`), `headerEnv` (HTTP header to secret-variable name, default `{}`). Restart after exporter changes.
+- `llm.providers.<id>`: optional `baseURL`, `apiKey` (environment variable name) and `pricing` (`input`, `output`: nonnegative USD per 1M tokens) for the `llm` runtime. Providers default to `{}`. See [LLM providers](setup.md#llm-providers).
+- `modules.<id>`: built-in integration settings, default `{}`. `GET /api/integrations` reports state, contributions and problems, not configuration schemas. Bundled pack details expose their `configSchema` through `GET /api/packs/:owner/:name`.
 
-Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md).
+`agents` defaults to `{}`; `summarizer.model` is unset. Cost limits depend on reported cost: an `llm` provider without `pricing` reports zero cost, so its runs cannot trigger monetary caps. Configure actual provider prices rather than treating the limits as a provider-side spending restriction.
+
+Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md). Use pack settings commands or endpoints for API edits to `packs`, not the general config PUT endpoint.
 
 ### Routes
 
-Every request that enters the daemon, whether from the CLI, MCP, the dashboard, a chat integration or a module, becomes a `request.received` event and is resolved to exactly one pipeline, or rejected. Order of precedence:
+New work from the CLI, MCP, dashboard, a chat integration or a module passes through request ingress. The daemon resolves it to one pipeline or rejects it, recording `request.received` and the decision. Order of precedence:
 
 1. An explicit pipeline (`arise quest --pipeline x`, a request `pipeline`, `/pipelines/:id/run`, a `then` that names one).
 2. A channel shorthand: `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel.
 3. The first matching entry of `routes:`.
+
+This example requires the named pipelines to be enabled and the named scripts to exist:
 
 ```yaml
 routes:
@@ -79,19 +89,33 @@ routes:
   - else: reject
 ```
 
-An entry has either `match` (equality on request fields, dotted paths) or `if` (a CEL expression over `event`, `eventName`, `eventSource`, `eventKey`), at most one of them; an entry with neither matches every request. `pipeline` entries may carry `with`, templated against the event and stored as the quest's `route.with` fact. `route:` runs a script of kind `route` (10 s timeout) that prints `{pipeline, with?, facts?, prompt?}` or nothing for no match; a failing script counts as no match. An optional `filter:` script narrows an entry first. `else: reject` or `else: reply` (with `deliver:` targets, for example `[local]`) may only be last. Without an `else`, or without any routes, an unmatched request is rejected with the list of available pipelines; nothing runs silently.
+- An entry may have `match` (equality on request fields, dotted paths) or `if` (a CEL expression over `event`, `eventName`, `eventSource`, `eventKey`), not both. Neither means match every request.
+- Choose exactly one of `pipeline` or `route`. Static `pipeline` entries accept templated `with`, default `{}`, stored as the quest's `route.with` fact. `route` runs a [route script](scripts.md#route-scripts) with a 10-second deadline.
+- Optional `id` values must be unique. Entries without an id use their zero-based index as the rule name.
+- Optional `filter` runs after the condition matches and before selection. It can drop an entry or replace the payload used for rendering `with` and running its route script. It does not by itself replace the final quest's prompt, labels or origin facts.
+- `else: reject` or `else: reply` may only be last. Reply requires nonempty `deliver` targets, such as `[local]`. Without a matching route, the request is rejected with available pipelines, even when no terminal entry exists.
 
-Request fields visible to `match` and `if`: `source` (`cli`, `mcp`, `http`, `telegram`, `module`, `webhook:<id>`, `cron:<id>`, `watch:<id>`), `text`, `channel`, `repo`, `labels`, `actor`, `pipeline`, `mode` (`interactive` for people, `autonomous` for webhook, cron and watcher starts), `facts`, and `body`, `headers` and `query` when the request was posted to `POST /api/requests` with them. A webhook `then: pipeline.start` does not forward the delivery body: it sends `source: webhook:<id>`, the rendered `prompt` as `text`, and the `facts` and `labels` you set in its `with`, so copy the fields you want to route on into `labels` (see [Microsoft Teams](recipes/teams.md)).
+Route scripts return `{pipeline, with?, facts?, prompt?}`. `with` and `facts` default to `{}`; `prompt` defaults to the request text. Script facts override matching origin keys, then daemon-generated `route` and `route.with` metadata take precedence. Silence or `{ignore: true}` means no match. Script failures continue to later entries with diagnostics; selecting an unknown or disabled pipeline rejects immediately rather than trying a fallback. Script errors also suppress a terminal `else: reply` delivery.
+
+Request fields visible to `match` and `if`:
+
+- Required `source` and `text`. Source is a nonempty sender name; common values include `cli`, `mcp`, `http`, `telegram`, `module`, `webhook:<id>`, `cron:<id>` and `watch:<id>`.
+- Optional `channel`, `repo`, `labels` (string map), `actor`, `pipeline`, `facts`, `body`, `headers` and `query` (string maps).
+- `mode`: `interactive` or `autonomous`. When omitted, sources starting `webhook:`, `cron:` or `watch:` default to autonomous; other sources default to interactive. An explicit mode overrides this default.
+
+A webhook `then: pipeline.start` does not forward the delivery body or headers. It sends the rendered `prompt` as `text`, its `facts` and `labels`, and `source: webhook:<id>`. Copy fields you need for routing into labels or facts; see [Microsoft Teams](recipes/teams.md).
 
 When a project has its own `.arise/config.yaml`, its routes are evaluated before the user's routes; a project `else` replaces the user's. A quest created with a repository uses that repository's merged config, otherwise the user config.
 
-A route that names the `router` pipeline is the LLM tier: the request becomes a normal quest that spawns the chosen pipeline as a child. Each decision is saved on the quest as the fact `route` (`by`: `explicit`, `channel`, `static`, `script` or `llm`; `rule`; `request`) and recorded as a `quest.routed` event; a rejection is recorded as `request.rejected`. Only the daemon's own ingress may emit `request.*` and `quest.routed`.
+A route that names the `router` pipeline creates a normal quest that selects and calls a child pipeline. Ingress decisions are saved as the `route` fact (`by`: `explicit`, `channel`, `static` or `script`; `rule`; request event id in `request`) and recorded as `quest.routed`; rejections record `request.rejected`. The router's child facts also describe its LLM decision, with `by: llm` and confidence. Only the daemon's own ingress may emit `request.*` and `quest.routed`.
 
 `pipeline.start` in a `then` or a script `start` entry may omit `pipeline`; it then goes through the routes with the entry's `prompt` as the request text.
 
 #### Testing and observing routes
 
-`arise route test "<text>" [--source cli] [--channel x] [--repo r] [--label k=v] [--pipeline p] [--json]` runs the same resolution as a real request and prints the pipeline, the tier (`by`), the matching route id or rule, the `with` values and a one-line reason, or the rejection with the available pipelines. It exits `1` on a rejection. The dashboard Routes page lists the effective routes and has a Test route form, and `POST /api/routes/test` is the underlying endpoint (see [HTTP API](api.md)). A test creates no quest, emits no event and never calls the LLM router: a route that names the `router` pipeline reports the allowlist it would offer. Route and `filter` scripts do run, so keep them free of side effects, and `route test` shows their failures under `problem`.
+`arise route test "<text>" [--source cli] [--channel x] [--repo r] [--label k=v] [--pipeline p] [--json]` prints the selected pipeline, tier (`by`), matching rule, `with` values and reason, or the rejection with available pipelines. It exits `1` on rejection. The dashboard Routes page lists effective routes and provides a Test route form backed by `POST /api/routes/test`.
+
+A preview creates no quest or routing events, does not increment route-resolution metrics and never runs the LLM router. For a router route it reports the allowlist. **Route and filter scripts still execute with daemon privileges and can have side effects.** Keep them side-effect-free if you want a safe preview. JSON previews expose failures in `problems`; default CLI text prints each with a `problem:` prefix. See [HTTP API](api.md#repositories-and-quests).
 
 Every real resolution increments the metric `arise_routes_total{route,tier,outcome}` (`outcome` is `routed` or `rejected`; a rejection uses `route="none"` and `tier="none"`). A quest's detail shows the decision as `route`, and the dashboard prints it as "Routed by …".
 
@@ -99,14 +123,15 @@ Every real resolution increments the metric `arise_routes_total{route,tier,outco
 
 The `router` pipeline calls `router.route`, then calls the chosen pipeline as a linked child quest. It has no implicit general-purpose fallback; install `examples/packs/general` separately if wanted.
 
-The action accepts `pipelines` (a required nonempty allowlist), `minConfidence` (default `0.7`), `ask` (default `true`), `maxRounds` (default `3`), `mode` (`interactive` or `autonomous`), optional `agent` (default `router`) and `retries` (default `2`). For the bundled pipeline, supply these as the quest's `route.with` fact; explicit action inputs override that fact. Route it from `routes:` with `mode: "{{ event.mode }}"` so webhook, cron and watcher requests cannot ask questions.
+The action accepts `pipelines` (a required nonempty allowlist), `minConfidence` (default `0.7`), `ask` (default `true`), `maxRounds` (default `3`), `mode` (`interactive` by default, or `autonomous`), optional `agent` (default `router`) and `retries` (default `2`). For the bundled pipeline, supply these through `routes[].with`, saved as the quest's `route.with` fact; explicit action inputs override that fact. Pass `mode: "{{ event.mode }}"` so autonomous requests cannot ask questions.
 
 The agent replies with `QUESTIONS:` followed by numbered questions or `ROUTE:` followed by JSON containing `pipeline`, `title`, `prompt` and `confidence` between `0` and `1`. Only allowed, enabled pipelines are shown and accepted. Confidence below the threshold asks for clarification; if questions are disabled, autonomous, or exhausted, the quest fails closed instead of dispatching. Child facts preserve origin facts such as `plan.mode` and include `route: {by: llm, confidence: ...}`.
 
 ## Agents, tools and runtimes
 
+An agent file can inherit the global model:
+
 ```yaml
-model: anthropic/claude-sonnet-5-5
 runtime: opencode
 permissions: { workspace: read }
 skills: []
@@ -114,9 +139,13 @@ mcps: []
 system: "Summarize the evidence without editing files."
 ```
 
-An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Workspace access is `read` or `write`; the default is `read`. `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool for the agent, and `webfetch` or `websearch` allow those OpenCode actions.
+An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Runtime defaults to `opencode`; workspace access defaults to `read` and may be `write`.
 
-Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`. ACP runtime files use `protocol: acp`, `command`, `args`, `env`, `capabilities`, `description`, `enabled`. Capabilities are `structuredOutput`, `tools`, `mcp`, `conversation`, `abort`.
+Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
+
+Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
+
+ACP runtime files use `protocol: acp`, `command`, `args`, `env`, `capabilities`, `description`, `enabled`. Select the file's id with agent `runtime: <id>`; `acp` is a protocol, not a pre-registered runtime id. Capabilities default to `structuredOutput: false`, `tools: false`, `mcp: false`, `conversation: true`, `abort: true`. The `llm` runtime supports structured output but not tools or MCPs.
 
 ### OpenCode permissions
 
@@ -126,15 +155,19 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `permissions.workspace: read` (default)                | `edit`, `write`, `patch` denied                                                                                                       |
 | `permissions.workspace: write`                         | `edit`, `write`, `patch` allowed inside the workspace; `external_directory` stays denied                                              |
-| `tools` (arise tools from `tools/`)                    | `shell` allowed only for each tool's `command args *`                                                                                 |
+| `runtimeOptions.opencode.tools.<id>: true`             | Binds a tool from `tools/`; `shell` allowed only for its `command args *` prefix                                                      |
 | `skills`                                               | `skill` allowed for those skills only                                                                                                 |
 | `mcps`                                                 | each MCP runs as an OpenCode server named `arise-<id>-<digest>`; only agents that bind it may call `<server>_*` or read its resources |
 | `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                        |
 | nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
 
+Generated policy also denies session rename/move and worktree create/list/remove by action name. In supported OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents.
+
+These are OpenCode tool permissions, **not an OS sandbox**: a declared shell command or MCP process can write files or access the network even when workspace access is `read`. Denying `external_directory` does not confine every subprocess to the worktree.
+
 Repository files (`AGENTS.md`, `opencode.json(c)`, `.opencode/`, `.claude/` skills) are loaded like in regular OpenCode, but `external_directory` access and plugins are denied by policy that repository configuration cannot override.
 
-Step-level `skills`, `tools` and `mcps` extend the agent for that step. Skill bodies and tool lists are no longer appended to the prompt; the `system` text is sent as written. OpenCode permission questions are rejected automatically. Details: [Architecture](architecture.md#opencode-runtime-isolation) and [Setup](setup.md#opencode-runtime).
+Step-level `with.skills`, `with.tools` and `with.mcps` extend the agent for that step. Skills are exposed through the skill tool, not appended to the prompt; the `system` text is sent as written. OpenCode permission questions are rejected automatically. Details: [Architecture](architecture.md#opencode-runtime-isolation) and [Setup](setup.md#opencode-runtime).
 
 ## Pipelines
 
@@ -162,7 +195,7 @@ Each step requires `id` and `uses`. Options belong under `with`; other fields ar
 Core actions:
 
 - `agent`: `agent`, `prompt`, optional `checkpoint`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`.
-- `script`: exactly one of `run` (file) or `shell` (one command line), with optional `args`, `env`, `timeout`, `every`.
+- `script`: exactly one of `run` (file) or `shell` (one command line). File execution accepts `args`, `env`, `timeout`, `every`; shell execution has a [different I/O and timeout contract](scripts.md#shell-commands).
 - `approval`, `channel.send`: `message`, `kind`, optional `deliver`.
 - `facts.set`: `values`.
 - `event.emit`: `event`, `payload`, optional `key`.
@@ -202,7 +235,9 @@ Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempt
 
 ## Automation
 
-Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template. Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests that arrive with that `channel` go to the named pipeline before `routes:` is consulted (an enabled pipeline is required; a missing one is a validation problem).
+Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Omitted timezone uses daemon-local time for wall-clock schedules; set an explicit IANA zone such as `UTC` for predictable scheduling. Defaults are `catchUp: false`, `concurrency: skip`, `deliver: [local]`, `enabled: true`. Omit schedule for manual-only jobs. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template.
+
+Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests with that channel go to its enabled pipeline before routes. Channel timeout defaults to `30s`; empty events accepts all notification kinds.
 
 Triggers require `when` (event name or list) and `then`. Optional fields: `match` or `if` (mutually exclusive), `filter` (script), `dedupeKey`, `debounce`, `rateLimit`, `concurrency`, `description`, `enabled`.
 
@@ -216,6 +251,6 @@ verify:
     prefix: "sha256="
 ```
 
-Alternatively use `token: { secret: HOOK_SECRET, header: x-token }` or `provider: github.hooks` with an optional `secret` variable name. `coalesce` takes `key`, `window`, optional `maxWait`; `rateLimit` is a rate such as `60/m`.
+Alternatively use `token: { secret: HOOK_SECRET, header: x-token }` or `provider: github.hooks` with an optional `secret` variable name. **Omitting verify leaves ingress unauthenticated.** Configure verification before exposing a hook. `coalesce` takes `key`, `window`, optional `maxWait`; `rateLimit` is a rate such as `60/m`.
 
 Webhook event payloads are `{ body, headers, query?, repo }`, with lowercase headers. Match `body.action` or `headers.x-github-event`; render `{{ event.body.issue.title }}` or `{{ event.repo }}`. Each `then` entry takes `uses`, `with`, optional `when` and `match`. See [Scripts](scripts.md) for executable contracts and examples.
