@@ -67,7 +67,10 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() -> Result<(), tauri::Error> {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "desktop-automation")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::reveal(app)
         }))
