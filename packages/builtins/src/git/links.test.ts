@@ -18,16 +18,17 @@ function call(dir: string, over: Partial<AgentCall> = {}): AgentCall {
   return { questId: "q", stepId: "build", agent: "worker", write: true, dir, checkpoint: undefined, ...over };
 }
 
-test("auto commit saves only for write agents and falls back to the step name", async () => {
+test("auto commit requires an explicit checkpoint and a write agent", async () => {
   const saved: string[] = [];
   const link = autoCommit(async (_dir, message) => {
     saved.push(message);
     return true;
   });
   await link.after?.(call("/x", { write: false }));
+  await link.after?.(call("/x", { write: false, checkpoint: "custom" }));
   await link.after?.(call("/x"));
   await link.after?.(call("/x", { checkpoint: "custom" }));
-  expect(saved).toEqual(["quest: build", "custom"]);
+  expect(saved).toEqual(["custom"]);
   expect(link.id).toBe("repo.autoCommit");
 });
 

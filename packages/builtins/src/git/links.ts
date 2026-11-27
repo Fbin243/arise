@@ -5,7 +5,7 @@ export function autoCommit(save: (dir: string, message: string) => Promise<boole
   return {
     id: "repo.autoCommit",
     async after(call) {
-      if (call.write) await save(call.dir, call.checkpoint ?? `quest: ${call.stepId}`);
+      if (call.write && call.checkpoint !== undefined) await save(call.dir, call.checkpoint);
     },
   };
 }
