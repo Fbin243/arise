@@ -99,7 +99,8 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     await engine.automation.cron.idle();
     await engine.automation.watches.idle();
     await engine.worker.idle();
-    await sleep(40);
+    engine.outbox.drain();
+    await engine.worker.idle();
     await rt.dispatcher.idle();
   };
   const pollNow = async () => {

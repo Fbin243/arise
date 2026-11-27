@@ -13,6 +13,8 @@
     "build": "bun run --filter @arise/dashboard build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
+    "test:fast": "bun test --ci ./packages/sdk/src ./packages/core/src/fsm ./packages/core/src/registry/schemas ./packages/core/src/derive.test.ts ./packages/core/src/budget.test.ts ./packages/adapters/src/runtime-opencode/policy.test.ts ./packages/dashboard/src/settings.test.ts ./packages/dashboard/src/time.test.ts ./packages/dashboard/src/model-options.test.ts ./packages/dashboard/src/rank.test.ts",
+    "check:fast": "bun run lint && bun run format:check && bun run typecheck && bun run test:fast",
     "test:coverage": "bun test --ci --coverage --coverage-reporter=lcov --coverage-dir=coverage",
     "coverage": "bun scripts/coverage.ts",
     "coverage:diff": "bun scripts/diff-coverage.ts",
@@ -43,7 +45,7 @@
     "typescript": "^7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "bun scripts/denylist.ts --staged && bun run lint && bun run format:check && bun run typecheck",
+    "pre-commit": "bun scripts/denylist.ts --staged && bun run check:fast",
     "commit-msg": "bun scripts/commit-msg.ts $1"
   }
 }
