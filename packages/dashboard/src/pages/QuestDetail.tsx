@@ -232,7 +232,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} />
+      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeSessionId={data.sessionId} />
       <SteerForm value={text} onChange={setText} steer={m.steer} />
       <PlanPanel data={data} />
       <QuestTimeline questId={data.id} live={data.stage !== "done" && data.stage !== "failed"} now={now} />

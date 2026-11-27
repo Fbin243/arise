@@ -6,6 +6,7 @@ import {
   createLogChannel,
   createOpenCodeAccounts,
   createOpenCodeRuntime,
+  createModelsPricing,
   createScratchDirs,
   createScriptRunner,
   createShellRunner,
@@ -82,6 +83,7 @@ function createLogger(cfg: BootConfig): { log: Logger; fileLog: FileLog } {
 }
 
 interface Infrastructure {
+  pricing: { messageCost?: (value: unknown) => Promise<number | undefined> };
   cfg: BootConfig;
   roots: AssetRoots;
   env: AppEnv;
@@ -109,8 +111,10 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const telemetry = new Telemetry({ log: pinoSink(log), trace: otelTraceSink() });
   const summaryModel = userConfig.summarizer.model ?? userConfig.model;
   const activity = new ActivityHub();
+  const pricing: Infrastructure["pricing"] = {};
   const runtime = await createOpenCodeRuntime({
     home: cfg.home,
+    priceMessage: async (value) => pricing.messageCost?.(value),
     inheritedEnv: env.inherited(),
     warn: (message) => log.warn(message),
     env: (name) => env.get(name),
@@ -135,6 +139,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
   });
   return {
+    pricing,
     cfg,
     roots,
     env,
@@ -181,6 +186,7 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
 
 function prepare(service: QuestService, infra: Infrastructure): void {
   const { cfg, log } = infra;
+  infra.pricing.messageCost = createModelsPricing(service.store.catalogs, { warn: (message) => log.warn(message) }).messageCost;
   service.config.loadRepos();
   try {
     ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));

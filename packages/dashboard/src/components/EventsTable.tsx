@@ -4,6 +4,7 @@ import type { QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
 import { formatTime } from "../time";
 import { num, table, tableBox, td, th } from "../ui";
+import { ExpandableText } from "./ExpandableText";
 
 type QuestEvent = QuestDetail["events"][number];
 
@@ -56,7 +57,7 @@ const columns = helper.columns([
     cell: (c) => {
       const detail = c.getValue();
       if (detail === "") return <span className="text-dim">–</span>;
-      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code">{detail}</pre>;
+      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code"><ExpandableText text={detail} /></pre>;
     },
   }),
 ]);
@@ -66,6 +67,21 @@ export function EventsTable({ events }: { events: QuestEvent[] }) {
     () => events.map((event, i) => ({ event, gap: i > 0 ? event.ts - (events.at(i - 1)?.ts ?? event.ts) : null })),
     [events],
   );
+  const older = data.slice(0, -3);
+  return (
+    <div>
+      {older.length > 0 && (
+        <details className="mb-2">
+          <summary className="cursor-pointer py-1 text-muted">Earlier events ({older.length})</summary>
+          <EventRows data={older} />
+        </details>
+      )}
+      <EventRows data={data.slice(-3)} />
+    </div>
+  );
+}
+
+function EventRows({ data }: { data: Row[] }) {
   const instance = useTable({ features, data, columns, getRowId: (r) => String(r.event.id) });
   return (
     <div className={tableBox}>

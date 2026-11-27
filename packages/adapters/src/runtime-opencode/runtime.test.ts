@@ -59,7 +59,7 @@ test("maps a fake OpenCode session onto AgentEvent", async () => {
   await runtime.close();
 });
 
-test("accounts for zero-cost OpenCode usage using official model prices without charging resumed totals twice", async () => {
+test("accounts for catalog-priced usage without charging resumed totals twice", async () => {
   const host = fakeHost();
   Object.assign(host.sessions, { switchAgent: async () => undefined, update: async () => undefined });
   const get = host.sessions.get;
@@ -79,7 +79,7 @@ test("accounts for zero-cost OpenCode usage using official model prices without 
       }),
     },
   });
-  const runtime = await createOpenCodeRuntime({ host });
+  const runtime = await createOpenCodeRuntime({ host, priceMessage: async () => 0.0031 });
   try {
     expect((await collectAgentRun(runtime, req)).costUsd).toBeCloseTo(0.0031);
     expect((await collectAgentRun(runtime, { ...req, runId: "r2", sessionId: "ses-1" })).costUsd).toBe(0);

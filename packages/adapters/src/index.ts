@@ -1,4 +1,5 @@
 export { createOpenCodeAccounts } from "./accounts-opencode.js";
+export { createModelsPricing } from "./models-pricing.js";
 export { contextMessages, type ContextMessage } from "./context-messages.js";
 export { mcpConfig, resolveRefs, type EnvLookup, type McpConfig } from "./mcp-attach.js";
 export { createLogChannel } from "./log-channel.js";

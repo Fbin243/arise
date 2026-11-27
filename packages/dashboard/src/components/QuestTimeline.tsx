@@ -32,7 +32,7 @@ export function QuestTimeline({ questId, live, now }: { questId: string; live: b
         <div className="border border-line bg-bg px-3 py-2">
           <p className={`${num} mb-2 flex justify-between text-xs text-dim`}>
             <span>{formatTime(view.start)}</span>
-            <span>{formatDuration(view.end - view.start)} · ${costs.reduce((total, cost) => total + cost.usd, 0).toFixed(3)} total</span>
+            <span>{formatDuration(view.end - view.start)} · ${costs.reduce((total, cost) => total + cost.usd, 0).toFixed(3)}</span>
           </p>
           <ul className="m-0 grid list-none gap-1.5 p-0" aria-label="Step timeline">
             {view.lanes.map((lane) => (

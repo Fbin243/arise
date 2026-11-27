@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { CatalogsRepo } from "./catalogs.js";
 import { AgentSessionsRepo } from "./agent-sessions.js";
 import { ChangesRepo } from "./changes.js";
 import { CostsRepo } from "./costs.js";
@@ -31,6 +32,7 @@ export interface StoreOptions {
 }
 
 export class Store implements StorePort {
+  readonly catalogs: CatalogsRepo;
   private readonly db: Db;
   readonly repos: ReposRepo;
   readonly quests: QuestsRepo;
@@ -60,6 +62,7 @@ export class Store implements StorePort {
 
   constructor(file = ":memory:", options: StoreOptions = {}) {
     this.db = openDb(file, options.onBackup);
+    this.catalogs = new CatalogsRepo(this.db);
     this.repos = new ReposRepo(this.db);
     this.quests = new QuestsRepo(this.db);
     this.steps = new StepsRepo(this.db);

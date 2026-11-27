@@ -21,6 +21,7 @@ function fixture(): { raw: Database; file: string; directory: string } {
 
 function pending(raw: Database): void {
   raw.run("CREATE TABLE messages (id TEXT PRIMARY KEY)");
+  raw.run("DROP TABLE catalogs");
   raw.query("DELETE FROM _migrations WHERE idx = ?").run(MIGRATIONS.length - 1);
 }
 
@@ -61,10 +62,12 @@ test("backs up committed WAL data and the old schema before migrating, then skip
   expect(saved.query<{ n: number }, []>("SELECT MAX(idx) AS n FROM _migrations").get()?.n).toBe(MIGRATIONS.length - 2);
   expect(saved.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
   expect(saved.query("SELECT name FROM sqlite_master WHERE name = 'messages'").get()).not.toBeNull();
+  expect(saved.query("SELECT name FROM sqlite_master WHERE name = 'catalogs'").get()).toBeNull();
   saved.close();
   migrate(raw);
   expect(readdirSync(directory).filter((name) => name.includes(".bak-"))).toHaveLength(1);
-  expect(raw.query("SELECT name FROM sqlite_master WHERE name = 'messages'").get()).toBeNull();
+  expect(raw.query("SELECT name FROM sqlite_master WHERE name = 'messages'").get()).not.toBeNull();
+  expect(raw.query("SELECT name FROM sqlite_master WHERE name = 'catalogs'").get()).not.toBeNull();
   raw.close();
 });
 

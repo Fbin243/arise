@@ -1,4 +1,5 @@
 import type { AgentSessionsRepo } from "./agent-sessions.js";
+import type { CatalogsRepo } from "./catalogs.js";
 import type { JobsRepo } from "./jobs.js";
 import type { EventsRepo } from "./events.js";
 import type { SubscriptionsRepo } from "./subscriptions.js";
@@ -22,6 +23,7 @@ import type { WatchRepo } from "./watches.js";
 import type { WaitBindingsRepo } from "./wait-bindings.js";
 
 export interface StorePort {
+  catalogs: CatalogsRepo;
   repos: ReposRepo;
   quests: QuestsRepo;
   steps: StepsRepo;

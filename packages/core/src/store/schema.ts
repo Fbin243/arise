@@ -224,6 +224,7 @@ export interface AgentSessionsTable {
 }
 
 export interface Schema {
+  catalogs: { id: string; source: string; fetched_at: number; payload_json: string };
   agent_sessions: AgentSessionsTable;
   repos: ReposTable;
   quests: QuestsTable;

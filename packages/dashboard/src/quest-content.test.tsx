@@ -7,6 +7,8 @@ import { TranscriptSessionView } from "./TranscriptPanel";
 import type { TranscriptSession } from "./api";
 import { Detail } from "./pages/QuestDetail";
 import { QuestTimeline } from "./components/QuestTimeline";
+import { EventsTable } from "./components/EventsTable";
+import { ExpandableText } from "./components/ExpandableText";
 
 const window = new Window({ url: "http://quest.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -17,6 +19,51 @@ for (const [key, value] of Object.entries({
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
 }
 const { createRoot } = await import("react-dom/client");
+
+test("long values show both ends and expand the missing middle on demand", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const text = "start" + "a".repeat(300) + "hidden-middle" + "b".repeat(300) + "end";
+  try {
+    await act(async () => root.render(<ExpandableText text={text} />));
+    expect(container.textContent).toStartWith("start");
+    expect(container.textContent).toEndWith("end");
+    expect(container.textContent).not.toContain("hidden-middle");
+    await act(async () => container.querySelector("button")?.click());
+    expect(container.textContent).toBe(text);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test("only the active agent starts expanded and completion collapses its session", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const session: TranscriptSession = { sessionId: "s", agent: "worker", title: "Work", created: 1, cost: 0, entries: [] };
+  try {
+    await act(async () => root.render(<TranscriptSessionView session={session} />));
+    expect(container.querySelector("details")?.open).toBe(false);
+    await act(async () => root.render(<TranscriptSessionView session={session} active />));
+    expect(container.querySelector("details")?.open).toBe(true);
+    await act(async () => root.render(<TranscriptSessionView session={session} active={false} />));
+    expect(container.querySelector("details")?.open).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test("events retain history collapsed and show only three recent rows by default", () => {
+  const events = Array.from({ length: 5 }, (_, i) => ({ id: String(i), kind: "stage", detail: `Event ${i}`, ts: i * 1000 }));
+  const container = document.createElement("div");
+  container.innerHTML = renderToStaticMarkup(<EventsTable events={events} />);
+  const older = container.querySelector("details");
+  expect(older?.open).toBe(false);
+  expect(older?.querySelector("summary")?.textContent).toBe("Earlier events (2)");
+  expect(older?.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(container.querySelector(":scope > div > div tbody")?.querySelectorAll("tr")).toHaveLength(3);
+  expect(container.textContent).toContain("Event 0");
+  expect(container.textContent).toContain("Event 4");
+});
 
 afterAll(async () => {
   for (const [key, descriptor] of originals) {
@@ -57,7 +104,7 @@ test("timeline shows step elapsed time and accumulated retry costs in a single s
   client.clear();
 });
 
-test("unified logs omit thoughts, retain older entries and expand recent tool output", async () => {
+test("unified logs keep tool input and output collapsed until explicitly expanded", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -76,6 +123,9 @@ test("unified logs omit thoughts, retain older entries and expand recent tool ou
     expect(container.textContent).not.toContain("Private thought");
     expect(container.textContent).toContain("Older message");
     expect(container.textContent).toContain("first\nsecond");
+    expect(container.querySelectorAll("time")).toHaveLength(4);
+    expect(container.querySelector("time")?.getAttribute("dateTime")).toBe(new Date(1).toISOString());
+    expect(container.querySelector("time")?.textContent?.trim().length).toBeGreaterThan(0);
     const name = container.querySelector("summary[title]");
     expect(name?.className).toContain("truncate");
     expect(name?.className).toContain("whitespace-nowrap");
@@ -85,7 +135,11 @@ test("unified logs omit thoughts, retain older entries and expand recent tool ou
     await act(async () => older.querySelector("summary")?.click());
     expect(older.open).toBe(true);
     const tool = [...container.querySelectorAll("details")].find((element) => element.querySelector(":scope > summary")?.textContent?.includes("Run tests"));
-    expect(tool?.open).toBe(true);
+    expect(tool?.open).toBe(false);
+    expect(tool?.querySelector("summary")?.textContent).toContain("Run tests");
+    if (!tool) throw new Error("Missing tool details");
+    await act(async () => tool.querySelector("summary")?.click());
+    expect(tool.open).toBe(true);
     expect(tool?.textContent).toContain("Tests passed");
   } finally {
     await act(async () => root.unmount());

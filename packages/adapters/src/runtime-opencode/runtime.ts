@@ -19,7 +19,7 @@ import { watchPermissions } from "./guard.js";
 import { agentName, permissions, type Profile } from "./policy.js";
 import { createOpenCodeTranscript } from "./transcript.js";
 import { contextMessages } from "../context-messages.js";
-import { officialSessionCost } from "./pricing.js";
+import { sessionCost, type PriceMessage } from "./pricing.js";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +28,7 @@ import { claudeQuota } from "../claude-quota.js";
 import { createRuntimeForms } from "./forms.js";
 
 export interface OpenCodeRuntimeOptions {
+  priceMessage?: PriceMessage;
   onActivity?: (line: ActivityLine) => void;
   host?: Host;
   env?: (name: string) => string | undefined;
@@ -201,12 +202,14 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly checkAncestors: (directory: string) => void;
   private readonly onActivity: ((line: ActivityLine) => void) | undefined;
   private readonly completionDirectory: string;
+  private readonly priceMessage: PriceMessage;
 
   constructor(
     readonly host: Host,
     opts: OpenCodeRuntimeOptions,
   ) {
     this.forms = createRuntimeForms(host);
+    this.priceMessage = opts.priceMessage ?? (async () => undefined);
     this.completionDirectory = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode", "completions");
     this.transcripts = createOpenCodeTranscript(host);
     this.warn = opts.warn ?? (() => undefined);
@@ -254,9 +257,9 @@ class OpenCodeSessions implements OpenCodeRuntime {
     const info = await this.host.sessions.get({ sessionID });
     const totalTokens =
       info.tokens.input + info.tokens.output + info.tokens.reasoning + (info.tokens.cache?.read ?? 0) + (info.tokens.cache?.write ?? 0);
-    const cost = info.cost > 0 ? info.cost : await officialSessionCost(this.host, sessionID);
+    const cost = info.cost > 0 ? info.cost : await sessionCost(this.host, sessionID, this.priceMessage);
     if (info.cost === 0 && cost > 0) {
-      this.warn(`Session ${sessionID}: cost estimated from official OpenAI Standard API token rates, not a subscription invoice`);
+      this.warn(`Session ${sessionID}: cost estimated using models.dev API token rates, not a subscription invoice`);
     }
     const costDelta = cost - (this.lastCost.get(sessionID) ?? 0);
     const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
