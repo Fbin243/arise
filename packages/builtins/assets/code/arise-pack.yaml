@@ -32,4 +32,4 @@ config:
         maxRevisionRounds: { type: integer, minimum: 1 }
 exports:
   agents: [ci-fixer, implementer, planner, researcher, reviewer]
-  pipelines: [code-quest]
+  pipelines: [code-quest, agent-dialogue]

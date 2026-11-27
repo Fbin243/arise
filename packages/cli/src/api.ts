@@ -48,6 +48,12 @@ export interface PackScopeArgs {
 export type WorktreeSwitchResult = { needsConfirm: true; reasons: string[] } | { needsConfirm: false; worktree: string; branch: string };
 
 export class AriseApi {
+  ask(input: { quest: string; agent: string; message: string; key: string }) {
+    return unwrap(this.api.agents.ask.$post({ json: input }));
+  }
+  dialogueAnswer(id: string) {
+    return unwrap(this.api.agents.ask[":id"].$get({ param: { id } }));
+  }
   readonly hc: ApiClient;
   private readonly baseUrl: string;
 

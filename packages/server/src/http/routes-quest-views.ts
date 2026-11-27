@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { TranscriptPort } from "@arise/sdk/ports";
+import type { RuntimeFormsPort, TranscriptPort } from "@arise/sdk/ports";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
 import { listWorktrees, switchWorktree } from "../app/worktrees.js";
@@ -9,13 +9,61 @@ import { requiredText, valid } from "./validate.js";
 export interface QuestViewDeps {
   engine: QuestService;
   transcript?: TranscriptPort | undefined;
+  forms?: RuntimeFormsPort | undefined;
 }
 
 const worktreeBody = z.object({ target: requiredText("target"), confirm: z.boolean().optional() });
+const replyBody = z.object({ answer: z.record(z.string(), z.unknown()) });
+
+function formError(error: unknown) {
+  if (error instanceof Error && "status" in error) {
+    switch (error.status) {
+      case 400:
+      case 404:
+      case 409:
+      case 503:
+        return error.status;
+      default:
+        return 502;
+    }
+  }
+  return 502;
+}
+
+function formRoutes(d: QuestViewDeps) {
+  const { engine } = d;
+  return new Hono()
+    .get("/quests/:id/sessions/:session/forms", async (c) => {
+      if (!engine.store.quests.get(c.req.param("id"))) return c.json({ error: "not found" }, 404);
+      if (!d.forms) return c.json({ error: "forms unavailable" }, 503);
+      c.header("cache-control", "no-store");
+      try {
+        return c.json({ forms: await d.forms.list(c.req.param("id"), c.req.param("session")) });
+      } catch (error) {
+        return c.json({ error: "Unable to load runtime questions" }, formError(error));
+      }
+    })
+    .post("/quests/:id/sessions/:session/forms/:form/reply", valid("json", replyBody), async (c) => {
+      if (!engine.store.quests.get(c.req.param("id"))) return c.json({ error: "not found" }, 404);
+      if (!d.forms) return c.json({ error: "forms unavailable" }, 503);
+      try {
+        await d.forms.reply({
+          questId: c.req.param("id"),
+          sessionId: c.req.param("session"),
+          formId: c.req.param("form"),
+          answer: c.req.valid("json").answer,
+        });
+        return c.json({ ok: true });
+      } catch (error) {
+        return c.json({ error: "Unable to answer runtime question" }, formError(error));
+      }
+    });
+}
 
 export function questViewRoutes(d: QuestViewDeps) {
   const { engine } = d;
   return new Hono()
+    .route("/", formRoutes(d))
     .get("/quests/:id/transcript", async (c) => {
       const q = engine.store.quests.get(c.req.param("id"));
       if (!q) return c.json({ error: "not found" }, 404);

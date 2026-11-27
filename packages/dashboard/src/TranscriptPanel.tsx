@@ -3,6 +3,7 @@ import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { api, type TranscriptEntry, type TranscriptSession } from "./api";
 import { Collapsible } from "./components/Collapsible";
+import { RuntimeQuestions } from "./RuntimeQuestions";
 import { formatDateTime } from "./time";
 import { isTruncated, sessionLabel, statusMark, toolCategory } from "./transcript";
 import {
@@ -100,12 +101,15 @@ export function TranscriptSessionView({ session }: { session: TranscriptSession 
   );
 }
 
-function Body({ sessions }: { sessions: TranscriptSession[] }) {
+function Body({ questId, sessions }: { questId: string; sessions: TranscriptSession[] }) {
   if (sessions.length === 0) return <div className={transcriptEmpty}>No transcript recorded</div>;
   return (
     <div className={transcriptBox}>
       {sessions.map((s) => (
-        <TranscriptSessionView key={s.sessionId} session={s} />
+        <div key={s.sessionId}>
+          <RuntimeQuestions questId={questId} sessionId={s.sessionId} />
+          <TranscriptSessionView session={s} />
+        </div>
       ))}
     </div>
   );
@@ -135,7 +139,7 @@ export function TranscriptPanel({ questId }: { questId: string }) {
     >
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
       {!error && !data && <div className={transcriptEmpty}>Loading transcript...</div>}
-      {!error && data && <Body sessions={data.sessions} />}
+      {!error && data && <Body questId={questId} sessions={data.sessions} />}
     </Collapsible>
   );
 }

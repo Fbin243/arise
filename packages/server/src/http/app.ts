@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ProviderAuthPort as AccountsHost, TranscriptPort } from "@arise/sdk/ports";
+import type { ProviderAuthPort as AccountsHost, RuntimeFormsPort, TranscriptPort } from "@arise/sdk/ports";
 import type { ModuleHost } from "../app/module-host.js";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
@@ -34,6 +34,7 @@ export interface HttpDeps {
   integrations?: ModuleHost | undefined;
   publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
+  forms?: RuntimeFormsPort;
   staticHandler?: ((path: string) => Promise<Response | null>) | undefined;
   log?: FileLog | undefined;
   onRegistryChange?: (() => void) | undefined;
@@ -93,7 +94,7 @@ export function createApi(d: HttpDeps) {
     })
     .route("/", systemRoutes({ stopFile: d.stopFile, cdc: d.cdc, activity: d.activity, restart: d.restart ?? (() => undefined) }))
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
-    .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript }))
+    .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
     .route("/", accountRoutes(d.accounts))
     .route(
       "/",

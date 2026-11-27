@@ -1,0 +1,12 @@
+description: A bounded advice-only agent consultation.
+limits:
+  maxLoops: 0
+  maxMinutes: 3
+  maxCostUsd: 1
+steps:
+  - id: answer
+    uses: agent
+    timeout: 120s
+    with:
+      agent: "{{ dialogue.agent }}"
+      prompt: "{{ quest.prompt }}"

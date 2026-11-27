@@ -4,6 +4,7 @@ import { SignalSchema } from "@arise/sdk/plugin";
 import type { ActivityHub } from "../infra/activity.js";
 import type { QuestService } from "../app/quest-service.js";
 import { optionalText, record, requiredText, valid } from "./validate.js";
+import { askAgent, dialogueResult } from "../app/agent-dialogue.js";
 
 export interface QuestRouteDeps {
   engine: QuestService;
@@ -29,6 +30,12 @@ const requestBody = z.object({
 const decideBody = z.object({ choice: requiredText("choice"), note: z.string().optional() });
 const messageBody = z.object({ text: requiredText("text") });
 const stopBody = z.object({ reason: z.string().optional() });
+const askBody = z.object({
+  quest: requiredText("quest"),
+  agent: requiredText("agent"),
+  message: z.string().trim().min(1).max(16000),
+  key: z.string().trim().min(1).max(120),
+});
 
 function requestInput(body: z.infer<typeof requestBody>) {
   const { channel, repo, actor, pipeline, key, ...rest } = body;
@@ -50,6 +57,8 @@ export function questRoutes(d: QuestRouteDeps) {
   const { engine } = d;
   const quests = engine.commands;
   return new Hono()
+    .post("/agents/ask", valid("json", askBody), async (c) => c.json(await askAgent(engine, c.req.valid("json")), 201))
+    .get("/agents/ask/:id", (c) => c.json(dialogueResult(engine, c.req.param("id"))))
     .get("/repos", (c) => c.json(engine.store.repos.all()))
     .post("/repos", valid("json", z.object({ path: requiredText("path") })), async (c) => {
       const rt = await engine.connectRepo(c.req.valid("json").path);

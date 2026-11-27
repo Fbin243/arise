@@ -14,6 +14,7 @@ export type StepStatus = QuestStep["status"];
 export type QuestPause = NonNullable<Quest["pause"]>;
 export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["sessions"][number];
 export type TranscriptEntry = TranscriptSession["entries"][number];
+export type RuntimeForm = Data<R["quests"][":id"]["sessions"][":session"]["forms"]["$get"]>["forms"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
 export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
 export type ProviderConnect = Parameters<R["providers"][":id"]["connect"]["$post"]>[0]["json"];
@@ -100,6 +101,15 @@ const kindRoute = (kind: RegistryKind): R[RegistryKind] => http().api[kind];
 export const api = {
   activity: (id: string) => unwrap(http().api.quests[":id"].activity.$get({ param: { id }, query: {} })),
   transcript: (id: string) => unwrap(http().api.quests[":id"].transcript.$get({ param: { id } })),
+  forms: (id: string, session: string) =>
+    unwrap(http().api.quests[":id"].sessions[":session"].forms.$get({ param: { id, session } })),
+  replyForm: (id: string, session: string, form: string, answer: Record<string, unknown>) =>
+    unwrap(
+      http().api.quests[":id"].sessions[":session"].forms[":form"].reply.$post({
+        param: { id, session, form },
+        json: { answer },
+      }),
+    ),
   models: () => unwrap(http().api.models.$get()),
   providers: () => unwrap(http().api.providers.$get()),
   profiles: () => unwrap(http().api["provider-profiles"].$get()),

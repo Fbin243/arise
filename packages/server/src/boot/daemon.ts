@@ -214,6 +214,7 @@ function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: Cha
     integrations: moduleHost,
     publicUrl: () => url.current,
     transcript: runtime,
+    forms: runtime.forms,
     log: fileLog,
     onRegistryChange: () => {
       registerDeclaredRuntimes(

@@ -14,6 +14,7 @@ import { packCommand } from "./pack-command.js";
 import { watchCommand } from "./watch-command.js";
 import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion, versionSummary } from "./version.js";
+import { askCommand } from "./ask-command.js";
 
 const client = new AriseApi();
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
@@ -151,6 +152,7 @@ const stop = defineCommand({
 const repo = defineCommand({
   meta: { name: "repo", description: "Manage repositories" },
   subCommands: {
+    ask: askCommand(client),
     add: defineCommand({
       meta: { name: "add", description: "Register a repository" },
       args: { path: { type: "positional", required: true, description: "path to the repository" } },

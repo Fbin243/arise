@@ -24,6 +24,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isQuotaError } from "../provider-profiles.js";
 import { claudeQuota } from "../claude-quota.js";
+import { createRuntimeForms } from "./forms.js";
 
 export interface OpenCodeRuntimeOptions {
   onActivity?: (line: ActivityLine) => void;
@@ -37,6 +38,7 @@ export interface OpenCodeRuntimeOptions {
 export type Completer = (model: string, prompt: string) => Promise<string>;
 
 export interface OpenCodeRuntime extends AgentRuntime, RuntimePort, TranscriptPort {
+  readonly forms: ReturnType<typeof createRuntimeForms>;
   complete: Completer;
   close(): Promise<void>;
   readonly host: Host;
@@ -182,6 +184,7 @@ function textOf(content: { type: string; text?: string | undefined }[] | undefin
 }
 
 class OpenCodeSessions implements OpenCodeRuntime {
+  readonly forms: ReturnType<typeof createRuntimeForms>;
   readonly id = "opencode";
   readonly capabilities = FULL_RUNTIME_CAPS;
   private readonly lastCost = new Map<string, number>();
@@ -202,6 +205,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     readonly host: Host,
     opts: OpenCodeRuntimeOptions,
   ) {
+    this.forms = createRuntimeForms(host);
     this.completionDirectory = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode", "completions");
     this.transcripts = createOpenCodeTranscript(host);
     this.warn = opts.warn ?? (() => undefined);

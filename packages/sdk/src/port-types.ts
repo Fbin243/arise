@@ -99,6 +99,25 @@ export interface TranscriptPort {
   transcript(questId: string, knownSessionIds: string[]): Promise<TranscriptSession[]>;
 }
 
+export interface RuntimeForm {
+  id: string;
+  sessionID: string;
+  title: string;
+  fields: {
+    key: string;
+    title: string;
+    description?: string | undefined;
+    type: string;
+    custom?: boolean | undefined;
+    options?: { value: string; label: string; description?: string | undefined }[] | undefined;
+  }[];
+}
+
+export interface RuntimeFormsPort {
+  list(questId: string, sessionId: string): Promise<RuntimeForm[]>;
+  reply(input: { questId: string; sessionId: string; formId: string; answer: Record<string, unknown> }): Promise<void>;
+}
+
 export interface ShellCommand {
   name: string;
   run: string;

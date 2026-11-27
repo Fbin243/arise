@@ -261,6 +261,7 @@ describe("examples", () => {
     ];
     const r = loadRegistries(standardLayers(join(root, "examples", "arise"), null, undefined, layers), {}, undefined, "test/default");
     expect([...r.pipelines.keys()].sort()).toEqual([
+      "agent-dialogue",
       "call-review",
       "code-quest",
       "deploy-and-wait",
