@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "bun run build:web && tauri dev",
+    "dev": "tauri dev --config src-tauri/tauri.dev.json",
     "tauri": "tauri",
     "build:web": "bun build src/main.ts --outfile web/main.js --target browser --minify",
     "build": "tauri build",

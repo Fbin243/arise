@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ActionLabel } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
@@ -6,13 +6,19 @@ import { parseFacts } from "../facts";
 import { useToast } from "./Toast";
 import { Collapsible } from "./Collapsible";
 import { button, field, ghostButton, hint, reason } from "../ui";
+import { useFindReveal } from "../page-find-state";
 
-export function FactsPanel({ questId, facts }: { questId: string; facts: Record<string, unknown> }) {
+export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId: string; facts: Record<string, unknown> }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const parsed = parseFacts(text);
+  const serialized = useMemo(() => JSON.stringify(facts, null, 2), [facts]);
+  useFindReveal(serialized, () => {
+    setText(serialized);
+    setOpen(true);
+  }, !open);
+  const parsed = useMemo(() => parseFacts(text), [text]);
   const save = useMutation({
     mutationFn: (value: Record<string, unknown>) => api.editFacts(questId, value),
     onSuccess: (r) => {
@@ -31,7 +37,7 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
           className={`${ghostButton} min-h-7 px-2 py-0.5`}
           aria-expanded={open}
           onClick={() => {
-            setText(JSON.stringify(facts, null, 2));
+            setText(serialized);
             setOpen(!open);
           }}
         >
@@ -64,4 +70,4 @@ export function FactsPanel({ questId, facts }: { questId: string; facts: Record<
       )}
     </Collapsible>
   );
-}
+});

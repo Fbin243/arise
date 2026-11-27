@@ -1,5 +1,21 @@
 import { expect, test } from "bun:test";
-import type { ConnectionAttempt, LoginMethod, ProviderConnect, ProviderProfile } from "./provider-auth.js";
+import type { ConnectionAttempt, LoginMethod, ModelEntry, ProviderConnect, ProviderProfile } from "./provider-auth.js";
+
+test("model contracts preserve optional base and context token rates", () => {
+  const model: ModelEntry = {
+    ref: "p/m",
+    provider: "p",
+    name: "Model",
+    prices: [
+      { input: 0, output: 2, cache: { read: 0, write: 0.5 } },
+      { tier: { type: "context", size: 200_000 }, input: 1, output: 4, cache: { read: 0.1, write: 1 } },
+    ],
+  };
+  expect(model.prices?.[0]?.input).toBe(0);
+  expect(model.prices?.[1]?.tier?.size).toBe(200_000);
+  const unknown: ModelEntry = { ref: "p/u", provider: "p", name: "Unknown" };
+  expect(unknown.prices).toBeUndefined();
+});
 
 test("provider contract represents every runtime method without losing legacy identifiers or forms", () => {
   const methods: LoginMethod[] = [

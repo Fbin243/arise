@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
@@ -10,7 +10,9 @@ import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { parseJson } from "../json";
 import { useScope } from "../scope";
+import { useFindReveal } from "../page-find-state";
 import { button, field, ghostButton, hint, surface } from "../ui";
+import { useJsonDraft } from "../json-draft";
 
 const statusTone: Record<string, BadgeTone> = { active: "ok", disabled: "neutral", invalid: "bad" };
 
@@ -39,7 +41,7 @@ function ConfigEditor({ ext }: { ext: ModuleView }) {
   const { scope } = useScope();
   const qc = useQueryClient();
   const toast = useToast();
-  const [text, setText] = useState(JSON.stringify(ext.rawConfig, null, 2));
+  const { text, setText, changed } = useJsonDraft(ext.rawConfig);
   const save = useMutation({
     mutationFn: () => {
       const parsed = parseJson(text);
@@ -65,6 +67,7 @@ function ConfigEditor({ ext }: { ext: ModuleView }) {
         </button>
       </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
+      {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}
     </div>
   );
 }
@@ -74,6 +77,8 @@ function Card({ ext }: { ext: ModuleView }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const configText = useMemo(() => JSON.stringify(ext.rawConfig, null, 2), [ext.rawConfig]);
+  useFindReveal(configText, () => setOpen(true), !open);
   const toggle = useMutation({
     mutationFn: () => api.setIntegrationEnabled(ext.id, scope, !ext.enabled),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["integrations"] }),
@@ -102,7 +107,7 @@ function Card({ ext }: { ext: ModuleView }) {
       )}
       <Contributions ext={ext} />
       <ProblemList problems={ext.problems} />
-      {open && <ConfigEditor key={JSON.stringify(ext.rawConfig)} ext={ext} />}
+      {open && <ConfigEditor ext={ext} />}
     </li>
   );
 }

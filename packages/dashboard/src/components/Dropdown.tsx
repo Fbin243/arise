@@ -131,6 +131,8 @@ function OptionRow({
   id,
   option,
   index,
+  position,
+  size,
   selected,
   active,
   onActive,
@@ -138,6 +140,8 @@ function OptionRow({
 }: Pick<ListProps, "id" | "selected" | "active" | "onActive" | "onPick"> & {
   option: DropdownOption;
   index: number;
+  position: number;
+  size: number;
 }) {
   return (
     <div
@@ -145,6 +149,8 @@ function OptionRow({
       role="option"
       tabIndex={-1}
       aria-selected={index === selected}
+      aria-posinset={position}
+      aria-setsize={size}
       onMouseDown={(e) => e.preventDefault()}
       onMouseMove={() => onActive(index)}
       onClick={() => onPick(index)}
@@ -161,6 +167,10 @@ function OptionRow({
 
 function DropdownList(p: ListProps) {
   const state = usePresenceState();
+  const position = Math.max(0, p.visible.indexOf(p.active));
+  const [windowStart, setWindowStart] = useState(() => Math.max(0, position - 20));
+  const start = position < windowStart || position >= windowStart + 60 ? Math.max(0, position - 20) : windowStart;
+  const shown = p.visible.slice(start, start + 60);
   return (
     <div
       ref={p.menu}
@@ -194,14 +204,18 @@ function DropdownList(p: ListProps) {
         />
       )}
       {p.visible.length === 0 && <div className="px-3 py-2 text-md text-muted">No matches</div>}
-      {segments(p.options, p.visible).map((seg) => (
-        <Group key={seg.group ?? "none"} id={`${p.id}-g-${seg.group ?? ""}`} name={seg.group}>
+      {start > 0 && <button type="button" className="w-full px-3 py-2 text-left text-sm text-accent"
+        onClick={() => { const next = Math.max(0, start - 40); setWindowStart(next); p.onActive(p.visible[next] ?? p.active); }}>Earlier options</button>}
+      {segments(p.options, shown).map((seg) => (
+        <Group key={seg.items[0]?.index ?? "empty"} id={`${p.id}-g-${String(seg.items[0]?.index ?? "")}`} name={seg.group}>
           {seg.items.map(({ option, index }) => (
             <OptionRow
               key={option.value}
               id={p.id}
               option={option}
               index={index}
+              position={p.visible.indexOf(index) + 1}
+              size={p.visible.length}
               selected={p.selected}
               active={p.active}
               onActive={p.onActive}
@@ -210,6 +224,8 @@ function DropdownList(p: ListProps) {
           ))}
         </Group>
       ))}
+      {start + shown.length < p.visible.length && <button type="button" className="w-full px-3 py-2 text-left text-sm text-accent"
+        onClick={() => { const next = start + 40; setWindowStart(next); p.onActive(p.visible[next] ?? p.active); }}>More options</button>}
     </div>
   );
 }
@@ -269,7 +285,7 @@ function useMenuState({ value, options, onChange }: Pick<Props, "value" | "optio
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   };
-  const visible = filterIndexes(options, query);
+  const visible = useMemo(() => filterIndexes(options, query), [options, query]);
   return {
     id,
     open,

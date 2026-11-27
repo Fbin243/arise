@@ -70,7 +70,7 @@ function Runs({ id }: { id: string }) {
   );
 }
 
-function InstanceCard({ w }: { w: WatchInstanceView }) {
+function InstanceCard({ w, find }: { w: WatchInstanceView; find: Record<string, string | undefined> }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -100,7 +100,7 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
   return (
-    <li data-nav-item={w.id} className={`${surface} flex flex-col gap-2 p-4`}>
+    <li {...find} data-nav-item={w.id} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{w.watcherId}</span>
         <Badge tone={statusTone[w.status] ?? "neutral"}>{w.status}</Badge>
@@ -144,18 +144,23 @@ function InstanceCard({ w }: { w: WatchInstanceView }) {
       </p>
       {w.health.unhealthy && <p className={`text-xs wrap-anywhere ${healthLook(w).text}`}>{w.health.detail}</p>}
       {w.lastError !== null && !w.health.unhealthy && <p className="text-xs wrap-anywhere text-bad">{w.lastError}</p>}
-      {open && <Runs id={w.id} />}
+      {open && <div data-page-find-native=""><Runs id={w.id} /></div>}
     </li>
   );
 }
 
+function instanceText(item: WatchInstanceView): string {
+  return [item.watcherId, item.status, item.origin, item.health.detail, item.lastError, item.stopReason,
+    ...Object.entries(item.params).map(([key, value]) => `${key}=${value}`), `${item.runs} runs`, item.lastRun?.status].join("\n");
+}
+
 function InstanceItems({ items }: { items: WatchInstanceView[] }) {
-  const paging = usePaging(items, "Instances");
+  const paging = usePaging(items, "Instances", "", instanceText);
   return (
     <>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-2 p-0">
         {paging.rows.map((w) => (
-          <InstanceCard key={w.id} w={w} />
+          <InstanceCard key={w.id} w={w} find={paging.findProps(w)} />
         ))}
       </ul>
       <Pager {...paging.pager} />

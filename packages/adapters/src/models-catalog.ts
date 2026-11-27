@@ -4,10 +4,14 @@ const amount = z.number().finite().nonnegative();
 const base = z.object({ input: amount, output: amount, cache_read: amount.optional(), cache_write: amount.optional() });
 const tier = base.partial().extend({ tier: z.object({ type: z.literal("context"), size: amount }) });
 export const ModelRateSchema = base.extend({ tiers: z.array(tier).default([]) });
-export const CatalogRateSchema = z.object({ provider: z.string(), model: z.string(), cost: ModelRateSchema });
+const releaseDate = z.iso.date().optional().catch(undefined);
+export const CatalogRateSchema = z.object({ provider: z.string(), model: z.string(), release_date: releaseDate, cost: ModelRateSchema });
 export const CatalogRatesSchema = z.array(CatalogRateSchema).min(1);
 export type CatalogRate = z.infer<typeof CatalogRateSchema>;
-const document = z.record(z.string(), z.object({ models: z.record(z.string(), z.object({ cost: z.unknown().optional() })) }));
+const document = z.record(
+  z.string(),
+  z.object({ models: z.record(z.string(), z.object({ release_date: releaseDate, cost: z.unknown().optional() })) }),
+);
 
 export function parseModelCatalog(value: unknown): CatalogRate[] {
   const providers = document.parse(value);
@@ -15,7 +19,7 @@ export function parseModelCatalog(value: unknown): CatalogRate[] {
   for (const [provider, item] of Object.entries(providers)) {
     for (const [model, entry] of Object.entries(item.models)) {
       if (entry.cost === undefined) continue;
-      rates.push({ provider, model, cost: ModelRateSchema.parse(entry.cost) });
+      rates.push({ provider, model, release_date: entry.release_date, cost: ModelRateSchema.parse(entry.cost) });
     }
   }
   return CatalogRatesSchema.parse(rates);
@@ -33,6 +37,17 @@ export const UsageMessageSchema = z.object({
   }),
 });
 
+const reportedCost = z.object({ type: z.literal("assistant"), cost: amount.positive() });
+
+export function nativeMessageCost(value: unknown): number | undefined {
+  const reported = reportedCost.safeParse(value);
+  if (reported.success) return reported.data.cost;
+  const parsed = UsageMessageSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { input, output, reasoning, cache } = parsed.data.tokens;
+  return input + output + reasoning + cache.read + cache.write === 0 ? 0 : undefined;
+}
+
 function contextRate(cost: CatalogRate["cost"], context: number) {
   const applicable = cost.tiers.filter((t) => context > t.tier.size).sort((a, b) => a.tier.size - b.tier.size);
   let rate = { ...cost };
@@ -49,23 +64,31 @@ function contextRate(cost: CatalogRate["cost"], context: number) {
 }
 
 export function catalogMessageCost(value: unknown, rates: readonly CatalogRate[]): number | undefined {
+  const native = nativeMessageCost(value);
+  if (native !== undefined) return native;
+  return catalogMessageBreakdown(value, rates)?.total;
+}
+
+export function catalogMessageBreakdown(value: unknown, rates: readonly CatalogRate[]) {
   const parsed = UsageMessageSchema.safeParse(value);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) return;
   const item = parsed.data;
-  if (item.cost !== undefined && item.cost > 0) return item.cost;
   const { input, output, reasoning, cache } = item.tokens;
-  if (input + output + reasoning + cache.read + cache.write === 0) return 0;
   const model = item.model.id.split("#")[0];
-  const row = rates.find((r) => r.provider === item.model.providerID && r.model === model);
-  if (!row) return undefined;
+  const provider = item.model.providerID;
+  const row =
+    rates.find((r) => r.provider === provider && r.model === model) ??
+    (provider === "claude-agent" ? rates.find((r) => r.provider === "anthropic" && r.model === model) : undefined);
+  if (!row) return;
   const rate = contextRate(row.cost, input + cache.read + cache.write);
-  if (cache.read > 0 && rate.cache_read === undefined) return undefined;
-  if (cache.write > 0 && rate.cache_write === undefined) return undefined;
-  return (
-    (input * rate.input +
-      (output + reasoning) * rate.output +
-      cache.read * (rate.cache_read ?? 0) +
-      cache.write * (rate.cache_write ?? 0)) /
-    1_000_000
-  );
+  if (cache.read > 0 && rate.cache_read === undefined) return;
+  if (cache.write > 0 && rate.cache_write === undefined) return;
+  const parts = {
+    input: (input * rate.input) / 1_000_000,
+    output: (output * rate.output) / 1_000_000,
+    reasoning: (reasoning * rate.output) / 1_000_000,
+    cacheRead: (cache.read * (rate.cache_read ?? 0)) / 1_000_000,
+    cacheWrite: (cache.write * (rate.cache_write ?? 0)) / 1_000_000,
+  };
+  return { ...parts, total: parts.input + parts.output + parts.reasoning + parts.cacheRead + parts.cacheWrite };
 }

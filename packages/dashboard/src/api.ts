@@ -16,6 +16,8 @@ export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["
 export type TranscriptEntry = TranscriptSession["entries"][number];
 export type RuntimeForm = Data<R["quests"][":id"]["sessions"][":session"]["forms"]["$get"]>["forms"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
+export type Model = Data<R["models"]["$get"]>["available"][number];
+export type ModelPricesView = Data<R["model-prices"]["$get"]>;
 export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
 export type ProviderConnect = Parameters<R["providers"][":id"]["connect"]["$post"]>[0]["json"];
 export type ConnectionAttempt = NonNullable<Data<R["providers"][":id"]["connect"]["$post"]>["attempt"]>;
@@ -111,6 +113,7 @@ export const api = {
       }),
     ),
   models: () => unwrap(http().api.models.$get()),
+  modelPrices: () => unwrap(http().api["model-prices"].$get()),
   providers: () => unwrap(http().api.providers.$get()),
   profiles: () => unwrap(http().api["provider-profiles"].$get()),
   profileSettings: () => unwrap(http().api["provider-profiles"].settings.$get()),
@@ -260,6 +263,6 @@ export const api = {
         query: { groupBy, from: String(Date.now() - days * 86400000), to: String(Date.now()), ...repoQuery(repo) },
       }),
     ),
-  sessions: (q: string, repo: string | null) =>
-    unwrap(http().api.sessions.$get({ query: { limit: "300", ...(q.trim() === "" ? {} : { q: q.trim() }), ...repoQuery(repo) } })),
+  sessions: (q: string, repo: string | null, signal?: AbortSignal) =>
+    unwrap(http().api.sessions.$get({ query: { limit: "300", ...(q.trim() === "" ? {} : { q: q.trim() }), ...repoQuery(repo) } }, { init: { signal } })),
 };

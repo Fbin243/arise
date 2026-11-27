@@ -255,6 +255,11 @@ class OpenCodeSessions implements OpenCodeRuntime {
 
   private async resultOf(a: AgentRunArgs, sessionID: string): Promise<AgentRunResult> {
     const info = await this.host.sessions.get({ sessionID });
+    const messages = contextMessages(await this.host.sessions.context({ sessionID }));
+    if (info.outcome === "failed") {
+      const failure = [...messages].reverse().find((m) => m.error !== undefined)?.error;
+      throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
+    }
     const totalTokens =
       info.tokens.input + info.tokens.output + info.tokens.reasoning + (info.tokens.cache?.read ?? 0) + (info.tokens.cache?.write ?? 0);
     const cost = info.cost > 0 ? info.cost : await sessionCost(this.host, sessionID, this.priceMessage);
@@ -265,13 +270,8 @@ class OpenCodeSessions implements OpenCodeRuntime {
     const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
     this.lastCost.set(sessionID, cost);
     this.lastTokens.set(sessionID, totalTokens);
-    const messages = contextMessages(await this.host.sessions.context({ sessionID }));
     const assistants = messages.filter((m) => m.type === "assistant");
     const text = textOf(assistants[assistants.length - 1]?.content);
-    if (info.outcome === "failed") {
-      const failure = [...messages].reverse().find((m) => m.error !== undefined)?.error;
-      throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
-    }
     return {
       sessionId: sessionID,
       text,

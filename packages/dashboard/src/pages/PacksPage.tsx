@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
@@ -11,7 +11,9 @@ import { useToast } from "../components/Toast";
 import { parseJson } from "../json";
 import { listText, permissionText } from "../packs-text";
 import { useScope } from "../scope";
+import { useFindReveal } from "../page-find-state";
 import { button, dangerButton, field, ghostButton, hint, primaryButton, surface } from "../ui";
+import { useJsonDraft } from "../json-draft";
 
 const statusTone: Record<string, BadgeTone> = { active: "ok", disabled: "neutral", invalid: "bad" };
 
@@ -110,7 +112,7 @@ function ConfigEditor({ pack }: { pack: PackView }) {
   const { scope } = useScope();
   const qc = useQueryClient();
   const toast = useToast();
-  const [text, setText] = useState(JSON.stringify(pack.config, null, 2));
+  const { text, setText, changed } = useJsonDraft(pack.config);
   const save = useMutation({
     mutationFn: () => {
       const parsed = parseJson(text);
@@ -139,6 +141,7 @@ function ConfigEditor({ pack }: { pack: PackView }) {
         </button>
       </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
+      {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}
     </div>
   );
 }
@@ -148,6 +151,8 @@ function Card({ pack, newer, onInspect }: { pack: PackView; newer: boolean; onIn
   const qc = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const configText = useMemo(() => JSON.stringify(pack.config, null, 2), [pack.config]);
+  useFindReveal(configText, () => setOpen(true), !open);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["packs"] });
   const toggle = useMutation({
     mutationFn: () => api.savePackSettings(pack.id, scope, { enabled: !pack.enabled }),
@@ -200,7 +205,7 @@ function Card({ pack, newer, onInspect }: { pack: PackView; newer: boolean; onIn
       {pack.requires.env.length > 0 && <p className={hint}>Needs {pack.requires.env.join(", ")}</p>}
       <ProblemList problems={pack.problems} />
       {update.error && <ProblemList problems={problemsOf(update.error)} />}
-      {open && <ConfigEditor key={JSON.stringify(pack.config)} pack={pack} />}
+      {open && <ConfigEditor pack={pack} />}
     </li>
   );
 }

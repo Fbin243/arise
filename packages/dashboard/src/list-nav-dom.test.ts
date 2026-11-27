@@ -166,3 +166,44 @@ test("focused global-panel lists navigate their own rows without moving focus to
   moveVertical(1);
   expect(document.activeElement?.getAttribute("data-nav-item")).toBe("page-row");
 });
+
+test("keyboard transfers keep one explicit focus frame across sidebar, cards and empty main", () => {
+  main().innerHTML = '<button data-nav-item="card-a">A</button><button data-nav-item="card-b">B</button>';
+  focusSidebar();
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+  enterPage();
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("card-a");
+  expect(document.querySelectorAll("[data-keyboard-focus]")).toHaveLength(1);
+  moveVertical(1);
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("card-b");
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+  focusSidebar();
+  expect(document.querySelectorAll("#main [data-keyboard-focus]")).toHaveLength(0);
+  main().replaceChildren();
+  enterPage();
+  expect(document.activeElement?.id).toBe("main");
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+});
+
+test("a loading kanban keeps sidebar focus until its first card is ready", async () => {
+  main().innerHTML = '<div aria-label="Quest board" aria-busy="true"></div>';
+  sidebar();
+  enterPage();
+  expect(document.activeElement?.closest("nav")).not.toBeNull();
+  main().innerHTML = '<div aria-label="Quest board"><button data-nav-item="quest-ready">Ready</button></div>';
+  await Bun.sleep(10);
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("quest-ready");
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+});
+
+test("sidebar stepping moves the frame and returns it without leaving stale highlights", () => {
+  focusSidebar();
+  moveVertical(1);
+  expect(document.activeElement?.getAttribute("href")).toBe("#/skills");
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+  moveVertical(1);
+  expect(document.activeElement?.getAttribute("href")).toBe("#/skills");
+  moveVertical(-1);
+  expect(document.activeElement?.getAttribute("href")).toBe("#/agents");
+  expect(document.querySelectorAll("[data-keyboard-focus]")).toHaveLength(1);
+});

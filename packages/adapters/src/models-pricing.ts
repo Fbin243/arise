@@ -1,4 +1,11 @@
-import { CatalogRatesSchema, UsageMessageSchema, catalogMessageCost, parseModelCatalog, type CatalogRate } from "./models-catalog.js";
+import {
+  CatalogRatesSchema,
+  UsageMessageSchema,
+  catalogMessageCost,
+  nativeMessageCost,
+  parseModelCatalog,
+  type CatalogRate,
+} from "./models-catalog.js";
 
 const SOURCE = "https://models.dev/api.json";
 const DAY = 86_400_000;
@@ -70,16 +77,10 @@ export function createModelsPricing(store: CatalogStore, options: PricingOptions
   }
   return {
     async messageCost(value: unknown): Promise<number | undefined> {
+      const native = nativeMessageCost(value);
+      if (native !== undefined) return native;
       const parsed = UsageMessageSchema.safeParse(value);
       if (!parsed.success) return undefined;
-      if (parsed.data.cost !== undefined && parsed.data.cost > 0) return parsed.data.cost;
-      if (
-        Object.values(parsed.data.tokens.cache).reduce(
-          (a, b) => a + b,
-          parsed.data.tokens.input + parsed.data.tokens.output + parsed.data.tokens.reasoning,
-        ) === 0
-      )
-        return 0;
       return catalogMessageCost(value, await loadRates());
     },
   };

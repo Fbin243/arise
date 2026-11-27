@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, sliceOf } from "../paging";
 import { ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./Icon";
+import { usePagingFind } from "../paging-find";
 
 const SIZE_KEY = "arise.pageSize";
 const pageMemory = new Map<string, number>();
@@ -27,6 +28,8 @@ function saveSize(size: number): void {
 export interface Paging<T> {
   rows: T[];
   pager: PagerProps;
+  findRef: (element: HTMLElement | null) => void;
+  findProps: (item: T) => { "data-find-document": string | undefined; "data-page-find-indexed": string | undefined };
 }
 
 export interface PagerProps {
@@ -38,26 +41,27 @@ export interface PagerProps {
   onSize: (size: number) => void;
 }
 
-export function usePaging<T>(items: readonly T[], label: string, resetKey = ""): Paging<T> {
+export function usePaging<T>(items: readonly T[], label: string, resetKey = "", text?: (item: T) => string): Paging<T> {
   const [page, setPageState] = useState(() => pageMemory.get(label) ?? 1);
-  const setPage = (next: number) => {
+  const setPage = useCallback((next: number) => {
     pageMemory.set(label, next);
     setPageState(next);
-  };
+  }, [label]);
   const [size, setSize] = useState(loadSize);
   const [seen, setSeen] = useState(resetKey);
   if (seen !== resetKey) {
     setSeen(resetKey);
     setPage(1);
   }
-  const current = clampPage(page, items.length, size);
+  const find = usePagingFind(items, text, size);
+  const current = clampPage(find.page ?? page, items.length, size);
   const rows = useMemo(() => pageItems(items, current, size), [items, current, size]);
   const onSize = (next: number) => {
     saveSize(next);
     setSize(next);
     setPage(1);
   };
-  return { rows, pager: { label, page: current, size, total: items.length, onPage: setPage, onSize } };
+  return { rows, findRef: find.findRef, findProps: find.findProps, pager: { label, page: current, size, total: items.length, onPage: setPage, onSize } };
 }
 
 const pageButton = `${ghostButton} min-w-9 justify-center px-2 tabular-nums`;

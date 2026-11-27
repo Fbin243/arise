@@ -19,6 +19,7 @@
 - Every lint rule and every `scripts/rules.ts` check is a hard error with no baseline: fix the code, never add a suppression, an override or an allowance. Functions stay within 4 parameters, 80 lines and cognitive complexity 15; no `as unknown as`, no `as never`, no swallowed rejections (`.catch(() => undefined)`, empty `catch`, `void error`), no git terms in core or sdk, no barrel files or re-exports outside package entrypoints, no `process.env` outside the env modules, no property access through an index signature.
 - New code must have tests: every non-index source file in `packages/core/src` and `packages/sdk/src` has a `<name>.test.ts` beside it (or under `__tests__`), every `test`/`it` block contains an `expect`, and changed lines meet diff coverage (90% core and sdk, 70% elsewhere).
 - A bug fix comes with a test that reproduces the bug. Commit messages follow Conventional Commits (`type(scope): subject`).
+- For UI state, clocks, search, lists, streams, graphs or transcript reads, follow [bounded UI work](docs/insights/bounded-ui-work.md): keep work proportional to the visible or changed data, preserve search and freshness, and test large fixtures before claiming responsiveness.
 
 ## Stack
 

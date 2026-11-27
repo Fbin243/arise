@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { api } from "../api";
 import { formatDuration } from "../lanes";
 import { placement, type Tone, timelineView, toneOf } from "../timeline";
@@ -22,8 +23,13 @@ export function QuestTimeline({ questId, live, now }: { questId: string; live: b
     queryFn: () => api.timeline(questId),
     refetchInterval: live ? LIVE_REFRESH_MS : false,
   });
-  const view = timelineView(data?.transitions ?? [], live, now);
+  const view = useMemo(() => timelineView(data?.transitions ?? [], live, now), [data?.transitions, live, now]);
   const costs = data?.costs ?? [];
+  const byStep = useMemo(() => {
+    const totals = new Map<string | null, number>();
+    for (const cost of data?.costs ?? []) totals.set(cost.step, (totals.get(cost.step) ?? 0) + cost.usd);
+    return totals;
+  }, [data?.costs]);
   return (
     <Collapsible title="Timeline">
       {view.lanes.length === 0 ? (
@@ -43,7 +49,7 @@ export function QuestTimeline({ questId, live, now }: { questId: string; live: b
                 <span className={`${num} col-start-3 row-start-1 whitespace-nowrap text-right text-xs text-muted`} title="Elapsed time including waits · recorded cost across all runs">
                   {formatDuration(lane.segments.reduce((total, segment) => total + segment.end - segment.start, 0))}
                   {" · $"}
-                  {costs.filter((cost) => cost.step === lane.stepId).reduce((total, cost) => total + cost.usd, 0).toFixed(3)}
+                  {(byStep.get(lane.stepId) ?? 0).toFixed(3)}
                 </span>
                 <span className="relative col-start-2 row-start-1 block h-3 bg-panel-2">
                   {lane.segments.map((segment) => {

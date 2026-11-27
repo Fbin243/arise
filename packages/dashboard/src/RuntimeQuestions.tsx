@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type RuntimeForm } from "./api";
 import { ghostButton } from "./ui";
@@ -55,11 +55,12 @@ function Question({ questId, form }: { questId: string; form: RuntimeForm }) {
   );
 }
 
-export function RuntimeQuestions({ questId, sessionId }: { questId: string; sessionId: string }) {
+export const RuntimeQuestions = memo(function RuntimeQuestions({ questId, sessionId, active = true }: { questId: string; sessionId: string; active?: boolean }) {
   const query = useQuery({
     queryKey: ["runtime-forms", questId, sessionId],
     queryFn: () => api.forms(questId, sessionId),
-    refetchInterval: 3000,
+    refetchInterval: (query) => active || (query.state.data?.forms.length ?? 0) > 0 ? 3000 : false,
+    staleTime: 3000,
     refetchOnWindowFocus: true,
   });
   return (
@@ -68,4 +69,4 @@ export function RuntimeQuestions({ questId, sessionId }: { questId: string; sess
       {query.data?.forms.map((form) => <Question key={form.id} questId={questId} form={form} />)}
     </section>
   );
-}
+});

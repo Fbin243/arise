@@ -76,9 +76,17 @@ function cancelPendingFocus(): void {
 
 function focusRow(target: HTMLElement, preview = false): void {
   if (!isNative(target) && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-  target.focus({ preventScroll: true });
+  focusNavigation(target);
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (preview && target.hasAttribute("data-nav-preview")) openItem();
+}
+
+function focusNavigation(target: HTMLElement): void {
+  if (document.activeElement === target && target.hasAttribute("data-keyboard-focus")) return;
+  for (const previous of document.querySelectorAll("[data-keyboard-focus]")) previous.removeAttribute("data-keyboard-focus");
+  target.setAttribute("data-keyboard-focus", "");
+  target.addEventListener("blur", () => target.removeAttribute("data-keyboard-focus"), { once: true });
+  target.focus({ preventScroll: true });
 }
 
 function transferToList(tab: string, preview: boolean): void {
@@ -143,7 +151,8 @@ export function stepSidebar(to: number | "first" | "last"): void {
   const index = typeof to === "number" ? stepNav(links.length, at, to) : (jumps[to] ?? 0);
   const target = links[index];
   if (target === undefined) return;
-  target.focus();
+  focusNavigation(target);
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
   const href = target.getAttribute("href");
   if (!previewing()) return;
   if (href === null || target.getAttribute("aria-current") === "page") return;
@@ -162,7 +171,8 @@ export function enterPage(): void {
 }
 
 function focusMainNow(): void {
-  document.getElementById("main")?.focus({ preventScroll: true });
+  const main = document.getElementById("main");
+  if (main) focusNavigation(main);
 }
 
 export function moveVertical(delta: number): void {
@@ -283,7 +293,7 @@ export function focusSidebar(): void {
   const open = (): void => {
     const links = [...document.querySelectorAll<HTMLElement>("nav[aria-label='Main'] a")].filter(visible);
     const target = links.find((a) => a.getAttribute("aria-current") === "page") ?? links[0];
-    target?.focus();
+    if (target) focusNavigation(target);
   };
   if (document.querySelector("nav[aria-label='Main']")?.closest("aside")?.classList.contains("hidden")) {
     updateSettings({ sidebarCollapsed: false });

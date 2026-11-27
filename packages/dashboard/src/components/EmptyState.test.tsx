@@ -31,4 +31,6 @@ test("loading and alert effects are theme driven and defer to reduced motion", a
   expect(css).toContain(".sys-skeleton::after");
   expect(css).toContain("var(--color-accent)");
   expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+  expect(css).toContain(':root:not([data-motion="full"]) .sys-loader [data-rune]');
+  expect(css).toContain(':root[data-motion="reduce"] .sys-loader [data-rune]');
 });

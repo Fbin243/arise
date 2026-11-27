@@ -32,6 +32,8 @@ const defs = [
   { id: "go.settings", label: "Go to Settings", group: "Navigate", binding: "g o", tab: "settings" },
   { id: "palette", label: "Open command palette", group: "Interface", binding: "ctrl+k", tab: null, global: true },
   { id: "palette.cmd", label: "Open command palette (Cmd)", group: "Interface", binding: "meta+k", tab: null, global: true },
+  { id: "page.find", label: "Find in page", group: "Interface", binding: "ctrl+f", tab: null, global: true },
+  { id: "page.find.cmd", label: "Find in page (Cmd)", group: "Interface", binding: "meta+f", tab: null, global: true },
   { id: "models", label: "Open models and providers", group: "Interface", binding: "m", tab: null },
   { id: "search", label: "Focus search", group: "Lists", binding: "/", tab: null },
   { id: "list.next", label: "Next item", group: "Lists", binding: "j", tab: null },
@@ -240,7 +242,7 @@ export interface KeyContext {
   repeatable?: boolean;
 }
 
-const REPEATABLE_ACTIONS: readonly ActionId[] = ["scroll.down", "scroll.up"];
+const REPEATABLE_ACTIONS: readonly ActionId[] = ["scroll.down", "scroll.up", "list.next", "list.prev"];
 
 export function isRepeatableChord(chord: string | null, bindings: Bindings): boolean {
   if (chord === null) return false;
@@ -270,7 +272,7 @@ export function continuations(buffer: string[], bindings: Bindings): { chord: st
 }
 
 export function closesHelp(id: ActionId): boolean {
-  return id !== "help" && id !== "close";
+  return id !== "help" && id !== "close" && id !== "page.find" && id !== "page.find.cmd";
 }
 
 const KEY_NAMES: Record<string, string> = {

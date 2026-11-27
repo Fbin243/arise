@@ -268,8 +268,7 @@ export async function listMessages(host: TranscriptHost, sessionID: string, max 
   return { messages, more: true };
 }
 
-async function buildSession(host: TranscriptHost, session: TranscriptSessionInfo): Promise<TranscriptSession> {
-  const { messages, more } = await listMessages(host, session.id);
+function buildSession(session: TranscriptSessionInfo, { messages, more }: MessageListing): TranscriptSession {
   const entries = toTranscriptEntries(messages);
   if (more) {
     const ts = messages[messages.length - 1]?.time?.created ?? session.time.created;
@@ -285,26 +284,66 @@ async function buildSession(host: TranscriptHost, session: TranscriptSessionInfo
   };
 }
 
-export function createOpenCodeTranscript(host: TranscriptHost): TranscriptPort {
-  return {
-    async transcript(questId, knownSessionIds) {
-      const problems: string[] = [];
-      const sessions = await discoverSessions(host, questId, knownSessionIds, (message) => {
-        problems.push(message);
+function sessionReader(host: TranscriptHost): (sessionID: string) => Promise<MessageListing> {
+  const pending = new Map<string, Promise<MessageListing>>();
+  const waiting: (() => void)[] = [];
+  let active = 0;
+  async function load(sessionID: string): Promise<MessageListing> {
+    if (active >= 4)
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
       });
-      const out: TranscriptSession[] = [];
-      for (const session of sessions) out.push(await buildSession(host, session));
-      if (problems.length > 0) {
-        out.push({
-          sessionId: "",
-          agent: "opencode",
-          title: "transcript",
-          created: 0,
-          cost: 0,
-          entries: problems.map((text) => ({ kind: "error", ts: 0, text })),
-        });
-      }
-      return out;
+    else active += 1;
+    try {
+      return await listMessages(host, sessionID);
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active -= 1;
+    }
+  }
+  return (sessionID) => {
+    const previous = pending.get(sessionID);
+    if (previous !== undefined) return previous;
+    const request = load(sessionID).finally(() => {
+      pending.delete(sessionID);
+    });
+    pending.set(sessionID, request);
+    return request;
+  };
+}
+
+export function createOpenCodeTranscript(host: TranscriptHost): TranscriptPort {
+  const pending = new Map<string, Promise<TranscriptSession[]>>();
+  const read = sessionReader(host);
+  async function load(questId: string, knownSessionIds: readonly string[]): Promise<TranscriptSession[]> {
+    const problems: string[] = [];
+    const sessions = await discoverSessions(host, questId, knownSessionIds, (message) => {
+      problems.push(message);
+    });
+    const out = await Promise.all(sessions.map(async (session) => buildSession(session, await read(session.id))));
+    if (problems.length > 0) {
+      out.push({
+        sessionId: "",
+        agent: "opencode",
+        title: "transcript",
+        created: 0,
+        cost: 0,
+        entries: problems.map((text) => ({ kind: "error", ts: 0, text })),
+      });
+    }
+    return out;
+  }
+  return {
+    transcript(questId, knownSessionIds) {
+      const key = JSON.stringify([questId, [...new Set(knownSessionIds)].sort()]);
+      const previous = pending.get(key);
+      if (previous !== undefined) return previous;
+      const request = load(questId, knownSessionIds).finally(() => {
+        pending.delete(key);
+      });
+      pending.set(key, request);
+      return request;
     },
   };
 }

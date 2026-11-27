@@ -67,6 +67,27 @@ pub fn request_login_url(config: &Config) -> Result<Url, String> {
     Url::parse(&target).map_err(|error| error.to_string())
 }
 
+pub fn frontend_login_target(login: Url, frontend: Option<&Url>) -> Result<Url, String> {
+    let Some(frontend) = frontend else {
+        return Ok(login);
+    };
+    if frontend.scheme() != "http"
+        || frontend.host_str() != Some("127.0.0.1")
+        || frontend.host_str() != login.host_str()
+        || !frontend.username().is_empty()
+        || frontend.password().is_some()
+    {
+        return Err(
+            "development frontend must use the same loopback host as the daemon".to_string(),
+        );
+    }
+    let mut target = frontend.clone();
+    target.set_path(login.path());
+    target.set_query(login.query());
+    target.set_fragment(login.fragment());
+    Ok(target)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,5 +138,37 @@ mod tests {
     fn malformed_answers_are_rejected() {
         assert!(login_target("nope", ORIGIN).is_err());
         assert!(login_target("{}", ORIGIN).is_err());
+    }
+
+    #[test]
+    fn development_sign_in_preserves_the_path_and_code_on_the_same_loopback_host() {
+        let login = Url::parse("http://127.0.0.1:7777/auth?token=test");
+        let frontend = Url::parse("http://127.0.0.1:5173");
+        assert!(matches!((login, frontend), (Ok(login), Ok(frontend))
+            if frontend_login_target(login.clone(), Some(&frontend))
+                .is_ok_and(|url| url.as_str() == "http://127.0.0.1:5173/auth?token=test")));
+    }
+
+    #[test]
+    fn production_sign_in_keeps_the_daemon_origin() {
+        let login = Url::parse("http://127.0.0.1:7777/auth?token=test");
+        assert!(matches!(login, Ok(login)
+            if frontend_login_target(login.clone(), None)
+                .is_ok_and(|url| url.as_str() == "http://127.0.0.1:7777/auth?token=test")));
+    }
+
+    #[test]
+    fn development_never_sends_the_login_code_to_a_different_host() {
+        for raw in [
+            "https://example.com/",
+            "http://localhost:5173/",
+            "http://user@127.0.0.1:5173/",
+            "https://127.0.0.1:5173/",
+        ] {
+            let login = Url::parse("http://127.0.0.1:7777/auth?token=test");
+            let frontend = Url::parse(raw);
+            assert!(matches!((login, frontend), (Ok(login), Ok(frontend))
+                if frontend_login_target(login.clone(), Some(&frontend)).is_err()));
+        }
     }
 }

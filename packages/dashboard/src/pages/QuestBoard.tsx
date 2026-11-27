@@ -1,5 +1,5 @@
 import { shortTitle } from "../title";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { prOf, type Quest } from "../api";
 import type { StepStatus } from "../api";
 import { progressStates, type StepTone } from "../progress";
@@ -36,23 +36,31 @@ export function Stepper({ stage, progress }: { stage: string; progress?: { id: s
   );
 }
 
-function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () => void; active: boolean }) {
+function Age({ updatedAt }: { updatedAt: number }) {
+  const now = useNow();
+  return <span className={`ml-auto min-w-0 max-w-full truncate ${muted}`}>{timeAgo(updatedAt, now)}</span>;
+}
+
+const Card = memo(function Card({ q, onOpen, active, find }: {
+  q: Quest; onOpen: (id: string) => void; active: boolean; find?: Record<string, string | undefined>;
+}) {
   const running = q.activity === "active";
   const pr = prOf(q);
   const edge = active ? "border-accent border-l-accent bg-accent/6" : `border-line ${cardEdge[q.lane]} bg-panel hover:border-line-2`;
   return (
     <button
       type="button"
+      {...find}
       data-nav-item={q.id}
       className={`block min-w-0 w-full cursor-pointer border border-l-2 p-2 @min-[800px]:p-3 text-left transition-colors duration-150 ${edge}`}
-      onClick={onOpen}
+      onClick={() => onOpen(q.id)}
     >
       <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
         <span aria-hidden="true" className={running ? "size-1.5 animate-pulse bg-ok" : "size-1.5 bg-line-2"} />
         <span className="min-w-0 max-w-full truncate font-mono text-muted" title={q.id}>{q.id.slice(0, 8)}</span>
         {running && <span className="sr-only">running</span>}
         {q.costUsd > 0 && <span className="min-w-0 max-w-full truncate font-mono text-fg" title={`$${q.costUsd.toFixed(2)}`}>${q.costUsd.toFixed(2)}</span>}
-        <span className={`ml-auto min-w-0 max-w-full truncate ${muted}`}>{timeAgo(q.updatedAt, now)}</span>
+        <Age updatedAt={q.updatedAt} />
       </div>
       <div
         className={
@@ -76,13 +84,18 @@ function Card({ q, now, onOpen, active }: { q: Quest; now: number; onOpen: () =>
       {q.lane === "needs_you" && q.needsHumanReason && <div className={reason}>{q.needsHumanReason}</div>}
     </button>
   );
-}
+});
 
-export function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: string) => void; open: string | null }) {
-  const groups = groupByLane(quests);
-  const now = useNow();
+export function Board({ quests, onOpen, open, busy = false, findProps }: {
+  quests: Quest[];
+  onOpen: (id: string) => void;
+  open: string | null;
+  busy?: boolean;
+  findProps?: (quest: Quest) => Record<string, string | undefined>;
+}) {
+  const groups = useMemo(() => groupByLane(quests), [quests]);
   return (
-    <div className="@container min-w-0">
+    <div className="@container min-w-0" aria-busy={busy || undefined}>
       <div className="grid min-w-0 grid-cols-1 @min-[480px]:grid-cols-5 items-start gap-3" aria-label="Quest board">
         {LANES.map((l) => {
           const count = groups[l.id].length;
@@ -97,7 +110,7 @@ export function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: 
               </h2>
               <div className="flex flex-col gap-2 p-2">
                 {groups[l.id].map((q) => (
-                  <Card key={q.id} q={q} now={now} active={open === q.id} onOpen={() => onOpen(q.id)} />
+                  <Card key={q.id} q={q} active={open === q.id} onOpen={onOpen} find={findProps?.(q)} />
                 ))}
                 {count === 0 && <div className="py-5 text-center font-mono text-2xs text-dim">No quests</div>}
               </div>
@@ -109,11 +122,12 @@ export function Board({ quests, onOpen, open }: { quests: Quest[]; onOpen: (id: 
   );
 }
 
-export function useNow(): number {
+export function useNow(enabled = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!enabled) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [enabled]);
   return now;
 }

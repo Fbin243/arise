@@ -10,6 +10,7 @@ import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
 import { accountRoutes } from "./accounts-routes.js";
+import { modelPricesRoutes } from "./model-prices-routes.js";
 import { automationRoutes } from "./routes-automation.js";
 import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
@@ -96,6 +97,7 @@ export function createApi(d: HttpDeps) {
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
     .route("/", accountRoutes(d.accounts))
+    .route("/", modelPricesRoutes(d.engine.store.catalogs))
     .route(
       "/",
       automationRoutes({

@@ -25,7 +25,9 @@ export function createOpenCodeAccounts(host: Host): AccountsPort {
       const unique = new Map<string, ModelEntry>();
       for (const m of res.data) {
         const ref = `${m.providerID}/${m.modelID}`;
-        if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) unique.set(ref, { ref, provider: m.providerID, name: m.name });
+        if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) {
+          unique.set(ref, { ref, provider: m.providerID, name: m.name, ...(m.cost ? { prices: m.cost } : {}) });
+        }
       }
       return [...unique.values()];
     },

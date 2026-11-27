@@ -59,9 +59,9 @@ test("events retain history collapsed and show only three recent rows by default
   const older = container.querySelector("details");
   expect(older?.open).toBe(false);
   expect(older?.querySelector("summary")?.textContent).toBe("Earlier events (2)");
-  expect(older?.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(older?.querySelectorAll("tbody tr")).toHaveLength(0);
   expect(container.querySelector(":scope > div > div tbody")?.querySelectorAll("tr")).toHaveLength(3);
-  expect(container.textContent).toContain("Event 0");
+  expect(container.textContent).not.toContain("Event 0");
   expect(container.textContent).toContain("Event 4");
 });
 
@@ -121,10 +121,12 @@ test("unified logs keep tool input and output collapsed until explicitly expande
   try {
     await act(async () => root.render(<TranscriptSessionView session={session} />));
     expect(container.textContent).not.toContain("Private thought");
-    expect(container.textContent).toContain("Older message");
+    expect(container.textContent).not.toContain("Older message");
+    expect(container.querySelectorAll("time")).toHaveLength(0);
+    await act(async () => container.querySelector("summary")?.click());
     expect(container.textContent).toContain("first\nsecond");
-    expect(container.querySelectorAll("time")).toHaveLength(4);
-    expect(container.querySelector("time")?.getAttribute("dateTime")).toBe(new Date(1).toISOString());
+    expect(container.querySelectorAll("time")).toHaveLength(3);
+    expect(container.querySelector("time")?.getAttribute("dateTime")).toBe(new Date(3).toISOString());
     expect(container.querySelector("time")?.textContent?.trim().length).toBeGreaterThan(0);
     const name = container.querySelector("summary[title]");
     expect(name?.className).toContain("truncate");
@@ -134,6 +136,8 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     expect(older.open).toBe(false);
     await act(async () => older.querySelector("summary")?.click());
     expect(older.open).toBe(true);
+    expect(container.textContent).toContain("Older message");
+    expect(container.querySelectorAll("time")).toHaveLength(4);
     const tool = [...container.querySelectorAll("details")].find((element) => element.querySelector(":scope > summary")?.textContent?.includes("Run tests"));
     expect(tool?.open).toBe(false);
     expect(tool?.querySelector("summary")?.textContent).toContain("Run tests");

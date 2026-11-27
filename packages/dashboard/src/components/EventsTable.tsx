@@ -1,16 +1,19 @@
 import { columnSizingFeature, createColumnHelper, flexRender, tableFeatures, useTable } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import type { QuestDetail } from "../api";
 import { formatDuration, toneOf } from "../lanes";
 import { formatTime } from "../time";
-import { num, table, tableBox, td, th } from "../ui";
+import { ghostButton, num, table, tableBox, td, th } from "../ui";
+import { useFindDocuments } from "../page-find-index";
 import { ExpandableText } from "./ExpandableText";
+import { DeferredDetails } from "./DeferredDetails";
 
 type QuestEvent = QuestDetail["events"][number];
 
 interface Row {
   event: QuestEvent;
   gap: number | null;
+  index: number;
 }
 
 const DOT: Record<string, string> = {
@@ -62,26 +65,41 @@ const columns = helper.columns([
   }),
 ]);
 
-export function EventsTable({ events }: { events: QuestEvent[] }) {
+export const EventsTable = memo(function EventsTable({ events }: { events: QuestEvent[] }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
+  const selected = selection?.index ?? null;
   const data = useMemo<Row[]>(
-    () => events.map((event, i) => ({ event, gap: i > 0 ? event.ts - (events.at(i - 1)?.ts ?? event.ts) : null })),
+    () => events.map((event, i) => ({ event, index: i, gap: i > 0 ? event.ts - (events.at(i - 1)?.ts ?? event.ts) : null })),
     [events],
   );
   const older = data.slice(0, -3);
+  const text = useMemo(() => events.slice(0, -3).map((event) => `${event.kind}\n${event.detail}`).join("\n"), [events]);
+  const documents = useMemo(() => data.flatMap((row) => Object.entries({
+    time: formatTime(row.event.ts), gap: row.gap === null ? "–" : `+${formatDuration(row.gap)}`,
+    kind: row.event.kind, detail: row.event.detail || "–",
+  }).map(([key, value]) => ({ key: `${row.index}:${key}`, text: value }))), [data]);
+  const indexed = useFindDocuments(root, documents, (key) => setSelection((previous) => ({ index: Number(key.split(":")[0]), revision: (previous?.revision ?? 0) + 1 })));
   return (
-    <div>
+    <div ref={root}>
       {older.length > 0 && (
-        <details className="mb-2">
-          <summary className="cursor-pointer py-1 text-muted">Earlier events ({older.length})</summary>
-          <EventRows data={older} />
-        </details>
+        <DeferredDetails className="mb-2" indexed={indexed} forceOpen={selected !== null && selected < older.length ? selection?.revision ?? 0 : 0} text={text} summary={<summary className="cursor-pointer py-1 text-muted">Earlier events ({older.length})</summary>}>
+          <EventHistory data={older} selected={selected !== null && selected < older.length ? selected : null} indexed={indexed} />
+        </DeferredDetails>
       )}
-      <EventRows data={data.slice(-3)} />
+      <EventRows data={data.slice(-3)} indexed={indexed} />
     </div>
   );
+});
+
+function EventHistory({ data, selected, indexed }: { data: Row[]; selected: number | null; indexed: boolean }) {
+  const [limit, setLimit] = useState(25);
+  const start = selected === null ? Math.max(0, data.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
+  const end = selected === null ? data.length : Math.min(data.length, selected + Math.floor(limit / 2) + 1);
+  return <><EventRows data={data.slice(start, end)} indexed={indexed} />{end - start < data.length && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more earlier events ({data.length - (end - start)})</button>}</>;
 }
 
-function EventRows({ data }: { data: Row[] }) {
+function EventRows({ data, indexed }: { data: Row[]; indexed: boolean }) {
   const instance = useTable({ features, data, columns, getRowId: (r) => String(r.event.id) });
   return (
     <div className={tableBox}>
@@ -105,9 +123,9 @@ function EventRows({ data }: { data: Row[] }) {
         </thead>
         <tbody>
           {instance.getRowModel().rows.map((r) => (
-            <tr key={r.id} className="align-top">
+            <tr key={r.id} data-page-find-indexed={indexed ? "" : undefined} className="align-top">
               {r.getAllCells().map((c) => (
-                <td key={c.id} className={td}>
+                <td key={c.id} className={td} data-find-document={`${r.original.index}:${c.column.id}`}>
                   {flexRender(c.column.columnDef.cell, c.getContext())}
                 </td>
               ))}

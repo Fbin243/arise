@@ -152,7 +152,6 @@ const stop = defineCommand({
 const repo = defineCommand({
   meta: { name: "repo", description: "Manage repositories" },
   subCommands: {
-    ask: askCommand(client),
     add: defineCommand({
       meta: { name: "add", description: "Register a repository" },
       args: { path: { type: "positional", required: true, description: "path to the repository" } },
@@ -323,6 +322,7 @@ export const main = defineCommand({
     ),
     feedback: textAction("feedback", "Ask for changes to the proposed plan", (id, text) => client.feedback(id, text)),
     stop,
+    ask: askCommand(client),
     repo,
     worktree,
     integration,

@@ -1,6 +1,6 @@
 use crate::config::Config;
 use crate::daemon::{ensure_running, restart, Failure};
-use crate::login::request_login_url;
+use crate::login::{frontend_login_target, request_login_url};
 use crate::process::stop_owned_daemon;
 use crate::status::{failed, publish, Reason, Status, StatusStore, Step};
 use crate::window;
@@ -85,6 +85,19 @@ fn prepare(app: &AppHandle, shared: &Shared, config: &Config) -> Result<Url, Sta
 fn deliver(app: &AppHandle, shared: &Shared, url: Url, target: Target) {
     match target {
         Target::Window => {
+            let frontend = app
+                .config()
+                .build
+                .dev_url
+                .as_ref()
+                .filter(|_| tauri::is_dev());
+            let url = match frontend_login_target(url, frontend) {
+                Ok(url) => url,
+                Err(detail) => {
+                    fail(app, shared, failed(Reason::LoginError, detail, None));
+                    return;
+                }
+            };
             publish(app, &shared.status, Status::Ready);
             window::navigate(app, url);
             window::reveal(app);

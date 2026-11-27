@@ -13,6 +13,7 @@ mod window;
 
 use config::Config;
 use flow::{Shared, Target};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::webview::NewWindowResponse;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
@@ -42,7 +43,7 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
     let main = WebviewWindowBuilder::new(
         app,
         window::MAIN_LABEL,
-        WebviewUrl::App("index.html".into()),
+        WebviewUrl::App(window::startup_path(tauri::is_dev()).into()),
     )
     .title(config::product_name(app.config().product_name.as_deref()))
     .initialization_script("Object.defineProperty(window, '__ARISE_DESKTOP__', { value: true });")
@@ -67,6 +68,7 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() -> Result<(), tauri::Error> {
+    let started = AtomicBool::new(false);
     let builder = tauri::Builder::default();
     #[cfg(feature = "desktop-automation")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
@@ -82,10 +84,16 @@ fn main() -> Result<(), tauri::Error> {
             commands::retry,
             commands::open_logs
         ])
+        .on_page_load(move |webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished
+                && !started.swap(true, Ordering::SeqCst)
+            {
+                flow::spawn(webview.app_handle(), |app| flow::open(app, Target::Window));
+            }
+        })
         .setup(|app| {
             create_window(app)?;
             tray::install(app)?;
-            flow::spawn(app.handle(), |app| flow::open(app, Target::Window));
             Ok(())
         })
         .on_window_event(|window, event| {

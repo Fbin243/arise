@@ -72,6 +72,10 @@ function Stat({ name, value }: { name: string; value: string }) {
   );
 }
 
+function analyticsText(row: { key: string; runs: number; tokens: number; usd: number }): string {
+  return `${row.key}\n${row.runs}\n${row.tokens.toLocaleString()}\n$${row.usd.toFixed(3)}`;
+}
+
 export function AnalyticsPage() {
   const { scope } = useScope();
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
@@ -80,7 +84,7 @@ export function AnalyticsPage() {
     queryKey: ["analytics", groupBy, days, scope.repo],
     queryFn: () => api.analytics(groupBy, Number(days), scope.repo),
   });
-  const paging = usePaging(query.data?.rows ?? [], "Analytics", `${groupBy}|${days}|${scope.repo ?? ""}`);
+  const paging = usePaging(query.data?.rows ?? [], "Analytics", `${groupBy}|${days}|${scope.repo ?? ""}`, analyticsText);
   return (
     <PageLayout>
       <PageTitle
@@ -114,9 +118,9 @@ export function AnalyticsPage() {
                     <th className={`${th} text-right`}>Cost</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody ref={paging.findRef}>
                   {paging.rows.map((r) => (
-                    <tr key={r.key} className="hover:bg-panel-2">
+                    <tr key={r.key} {...paging.findProps(r)} className="hover:bg-panel-2">
                       <td className={`${td} font-mono wrap-anywhere`}>{r.key}</td>
                       <td className={`${td} text-right font-mono`}>{r.runs}</td>
                       <td className={`${td} text-right font-mono`}>{r.tokens.toLocaleString()}</td>

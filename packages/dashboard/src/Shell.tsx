@@ -22,6 +22,7 @@ import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
 import { IconTooltip } from "./components/IconTooltip";
+import { PageFindScope } from "./components/PageFind";
 import type { PaletteEntry } from "./palette";
 import { label, tab, tabOff, tabOn, tabs } from "./ui";
 
@@ -60,7 +61,7 @@ function Sidebar({ route }: { route: Route }) {
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
         }}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 py-5 max-md:flex-none max-md:flex-row max-md:gap-4 max-md:overflow-x-auto max-md:px-2 max-md:py-1.5 max-md:[scrollbar-width:none]"
       >
         {NAV.map((group) => (
           <div key={group.label} className="flex flex-col max-md:flex-row max-md:items-center max-md:gap-0.5">
@@ -190,6 +191,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   });
   const stopped = health.data?.stop === true;
   return (
+    <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}`}>
     <div
       className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
     >
@@ -217,7 +219,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       </aside>
       <div className="@container/page min-w-0">
         <RuntimeBanner />
-        <header className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
+        <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
           <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
@@ -246,5 +248,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       <Presence show={accountsOpen}><AccountsPanel onClose={() => setAccountsOpen(false)} /></Presence>
       <IconTooltip />
     </div>
+    </PageFindScope>
   );
 }

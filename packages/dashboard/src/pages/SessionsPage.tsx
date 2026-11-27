@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { SessionView } from "../api";
@@ -14,12 +14,15 @@ import { Drawer } from "../components/Drawer";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { CloseButton, PageLayout, PageTitle } from "../components/Page";
+import { useDebouncedValue } from "../use-debounced-value";
+import { transcriptReader } from "../transcript-query";
 
 function Viewer({ session, onClose }: { session: SessionView; onClose: () => void }) {
+  const read = useMemo(() => transcriptReader(session.questId), [session.questId]);
   const { data, error } = useQuery({
     queryKey: ["transcript", session.questId],
-    queryFn: () => api.transcript(session.questId),
-    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: read,
+    staleTime: 2000,
   });
   const match = data?.sessions.find((s) => s.sessionId === session.sessionId);
   return (
@@ -46,14 +49,21 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
   );
 }
 
+function sessionText(session: SessionView): string {
+  return [session.questTitle, session.pipeline, session.step, session.bot, session.model,
+    `${session.runs} runs`, `${session.tokens} tok`, `$${session.usd.toFixed(3)}`, formatDuration(session.lastAt - session.firstAt)].join("\n");
+}
+
 export function SessionsPage() {
   const { scope } = useScope();
   const [q, setQ] = useState("");
+  const [composing, setComposing] = useState(false);
+  const settled = useDebouncedValue(q, 180, !composing);
   const [open, setOpen] = useState<SessionView | null>(null);
   useDrawerFocus(open !== null);
-  const query = useQuery({ queryKey: ["sessions", q, scope.repo], queryFn: () => api.sessions(q, scope.repo) });
+  const query = useQuery({ queryKey: ["sessions", settled, scope.repo], queryFn: ({ signal }) => api.sessions(settled, scope.repo, signal) });
   const now = Date.now();
-  const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`);
+  const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`, sessionText);
   return (
     <PageLayout>
       <PageTitle title="Sessions" />
@@ -61,6 +71,8 @@ export function SessionsPage() {
         className={`${field} w-full max-w-md`}
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         placeholder="Search session, quest, bot, model…"
         aria-label="Search sessions"
       />
@@ -68,9 +80,9 @@ export function SessionsPage() {
       <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
       {query.data?.length === 0 && <EmptyState title="No sessions" />}
       {query.data && query.data.length > 0 && (
-        <ul className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
+        <ul ref={paging.findRef} className={`${surface} m-0 flex list-none flex-col divide-y divide-line p-0`}>
           {paging.rows.map((s) => (
-            <li key={s.sessionId}>
+            <li key={s.sessionId} {...paging.findProps(s)}>
               <button
                 type="button"
                 data-nav-item={s.sessionId}

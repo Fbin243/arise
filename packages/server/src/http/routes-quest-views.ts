@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { etag } from "hono/etag";
 import { z } from "zod";
 import type { RuntimeFormsPort, TranscriptPort } from "@arise/sdk/ports";
 import type { QuestService } from "../app/quest-service.js";
@@ -64,12 +65,13 @@ export function questViewRoutes(d: QuestViewDeps) {
   const { engine } = d;
   return new Hono()
     .route("/", formRoutes(d))
-    .get("/quests/:id/transcript", async (c) => {
+    .get("/quests/:id/transcript", etag(), async (c) => {
       const q = engine.store.quests.get(c.req.param("id"));
       if (!q) return c.json({ error: "not found" }, 404);
       if (d.transcript === undefined) return c.json({ error: "transcript unavailable" }, 503);
       const named = engine.store.stepState.sessions(q.id).map((s) => s.sessionId);
       const known = [q.session_id, ...named].filter((s): s is string => s !== null);
+      c.header("Cache-Control", "private, no-cache");
       try {
         return c.json({ sessions: await d.transcript.transcript(q.id, known) }, 200);
       } catch (e) {

@@ -1,0 +1,8 @@
+{
+  "productName": "Arise Dev",
+  "identifier": "dev.arise.desktop.dev",
+  "build": {
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeDevCommand": "bun run --filter @arise/dashboard dev"
+  }
+}

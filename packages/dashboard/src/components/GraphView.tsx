@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
   type SetStateAction,
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -14,6 +15,7 @@ import { type DagEdge, type DagLayout, type DagNode, NODE_H, NODE_W } from "../d
 import { fitView, pathOf, revealView, ZOOM_STEP, zoomAt, type View } from "../zoom";
 import { button } from "../ui";
 import { edgeColor, edgeDash } from "../graph-style";
+import { useFrameState } from "../use-frame-state";
 
 const KINDS: DagEdge["kind"][] = ["needs", "fail", "revise", "timeout"];
 
@@ -114,13 +116,10 @@ function useNodeInteraction({ box, moved, nodes, setView, setHot }: Interaction)
   }, [box, moved, nodes, setView, setHot]);
 }
 
-function Canvas({ layout, view, hot, render }: { layout: DagLayout; view: View; hot: string | null; render: Props["render"] }) {
+const CanvasContent = memo(function CanvasContent({ layout, hot, render }: { layout: DagLayout; hot: string | null; render: Props["render"] }) {
   const linked = (e: DagEdge) => hot === null || e.from === hot || e.to === hot;
   return (
-    <div
-      className="absolute top-0 left-0 origin-top-left"
-      style={{ width: layout.width, height: layout.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
-    >
+    <>
       <svg aria-hidden="true" width={layout.width} height={layout.height} className="pointer-events-none absolute inset-0 overflow-visible">
         <defs>
           {KINDS.map((k) => (
@@ -147,8 +146,15 @@ function Canvas({ layout, view, hot, render }: { layout: DagLayout; view: View; 
           {render(n)}
         </div>
       ))}
-    </div>
+    </>
   );
+});
+
+function Canvas({ layout, view, hot, render }: { layout: DagLayout; view: View; hot: string | null; render: Props["render"] }) {
+  return <div className="absolute top-0 left-0 origin-top-left"
+    style={{ width: layout.width, height: layout.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
+    <CanvasContent layout={layout} hot={hot} render={render} />
+  </div>;
 }
 
 function ZoomControls({
@@ -187,7 +193,7 @@ export function GraphView({ layout, label, render }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const moved = useRef(false);
-  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
+  const [view, setView] = useFrameState<View>({ k: 1, x: 0, y: 0 });
   const [hot, setHot] = useState<string | null>(null);
   const [panning, setPanning] = useState(false);
   const height = Math.min(Math.max(layout.height + 32, 240), 900);

@@ -4,6 +4,8 @@ import { act, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
+import type { Quest } from "../api";
+import { QuestsPage } from "../pages/QuestsPage";
 import { Dropdown } from "./Dropdown";
 import { CommandPalette } from "./CommandPalette";
 import { FilterBar } from "./FilterBar";
@@ -11,6 +13,7 @@ import { RegistryList } from "./RegistryList";
 import { AccountsPanel } from "../AccountsPanel";
 import { useShortcuts } from "../use-shortcuts";
 import { ModelSelect } from "./ModelSelect";
+import { SessionsPage } from "../pages/SessionsPage";
 
 const window = new Window({ url: "http://search.test/#/agents" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -44,11 +47,12 @@ function Shortcuts({ children }: { children: ReactNode }) {
   return children;
 }
 
-async function render(node: ReactNode) {
+async function render(node: ReactNode, quests?: Promise<Quest[]>) {
   document.documentElement.setAttribute("data-motion", "reduce");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   setHttpClient(createApiClient("http://search.test", async (input) => {
     const path = new URL(String(input)).pathname;
+    if (path === "/api/quests") return Response.json(await quests ?? []);
     if (path === "/api/providers") return Response.json([
       { id: "openai", name: "OpenAI", connected: false, methods: [] },
       { id: "anthropic", name: "Anthropic", connected: false, methods: [] },
@@ -128,6 +132,127 @@ test("searchable dropdown Enter exits edit mode, hjkl navigates filtered results
   await key(reopenedList, "h");
   await key(document.activeElement ?? trigger, "Escape");
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("ten thousand dropdown options stay bounded and expose logical keyboard positions", async () => {
+  const picked: string[] = [];
+  const options = Array.from({ length: 10_000 }, (_, index) => ({ value: String(index), label: `Choice ${index}`, group: `Models ${index % 20}` }));
+  const container = await render(<Dropdown label="Large models" value="0" options={options} onChange={(value) => picked.push(value)} />);
+  await act(async () => required<HTMLButtonElement>(container, "button").click());
+  const input = required<HTMLInputElement>(container, "input");
+  const list = required<HTMLElement>(container, "[role=listbox]");
+  expect(list.querySelectorAll("[role=option]").length).toBeLessThanOrEqual(60);
+  await key(input, "Enter");
+  await key(list, "End");
+  const last = document.getElementById(list.getAttribute("aria-activedescendant") ?? "");
+  expect(last?.textContent).toContain("Choice 9999");
+  expect(last?.getAttribute("aria-posinset")).toBe("10000");
+  expect(last?.getAttribute("aria-setsize")).toBe("10000");
+  expect(list.querySelectorAll("[role=option]").length).toBeLessThanOrEqual(60);
+  await key(list, "Home");
+  expect(list.getAttribute("aria-activedescendant")).toEndWith("-0");
+  await key(list, "h");
+  await type(input, "Choice 9999");
+  expect(list.querySelectorAll("[role=option]").length).toBe(1);
+  await key(input, "Enter");
+  await key(list, "l");
+  expect(picked).toEqual(["9999"]);
+});
+
+test("session search debounces requests, preserves composition and aborts obsolete reads", async () => {
+  const container = await render(<SessionsPage />);
+  const calls: { query: string; signal: AbortSignal | null | undefined }[] = [];
+  setHttpClient(createApiClient("http://search.test", async (input, init) => {
+    const url = new URL(String(input));
+    calls.push({ query: url.searchParams.get("q") ?? "", signal: init?.signal });
+    return new Promise<Response>((resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      if (url.searchParams.get("q") === "final") resolve(Response.json([]));
+    });
+  }));
+  const input = required<HTMLInputElement>(container, 'input[aria-label="Search sessions"]');
+  await type(input, "f");
+  await type(input, "fi");
+  expect(input.value).toBe("fi");
+  expect(calls).toHaveLength(0);
+  await act(async () => { await Bun.sleep(210); });
+  expect(calls.map((call) => call.query)).toEqual(["fi"]);
+  await act(async () => { input.dispatchEvent(new Event("compositionstart", { bubbles: true })); });
+  await type(input, "final");
+  await act(async () => { await Bun.sleep(210); });
+  expect(calls).toHaveLength(1);
+  await act(async () => { input.dispatchEvent(new Event("compositionend", { bubbles: true })); });
+  await act(async () => { await Bun.sleep(210); });
+  await act(async () => { await Bun.sleep(20); });
+  expect(calls.map((call) => call.query)).toEqual(["fi", "final"]);
+  expect(calls[0]?.signal?.aborted).toBe(true);
+  expect(input.value).toBe("final");
+});
+
+test("session viewers load only on demand and reuse the conditional transcript reader", async () => {
+  const container = await render(<SessionsPage />);
+  const transcriptCalls: string[] = [];
+  setHttpClient(createApiClient("http://search.test", async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.includes("/transcript")) {
+      transcriptCalls.push(new Headers(init?.headers).get("If-None-Match") ?? "");
+      return Response.json({ sessions: [{ sessionId: "session", agent: "builder", title: "History", created: 1, cost: 0, entries: [] }],
+        sessionIds: ["session"] }, { headers: { ETag: '"history"' } });
+    }
+    return Response.json([{ sessionId: "session", questId: "quest", questTitle: "Fixture session",
+      pipeline: "work", step: "build", bot: "builder", model: "provider/model", runs: 1, tokens: 2,
+      usd: 0, firstAt: 1, lastAt: 2 }]);
+  }));
+  await type(required<HTMLInputElement>(container, "input"), "fixture");
+  await act(async () => { await Bun.sleep(210); });
+  await act(async () => { await Bun.sleep(20); });
+  expect(transcriptCalls).toEqual([]);
+  await act(async () => required<HTMLButtonElement>(container, '[data-nav-item="session"]').click());
+  await act(async () => { await Bun.sleep(20); });
+  expect(transcriptCalls).toEqual([""]);
+  expect(container.querySelector('[aria-label="Transcript viewer"]')?.textContent).toContain("Fixture session");
+  expect(container.textContent).toContain("History");
+  await act(async () => required<HTMLButtonElement>(container, '[aria-label="Close transcript"]').click());
+  expect(container.querySelector('[aria-label="Transcript viewer"]')).toBeNull();
+});
+
+test("hjkl enters a cold kanban from the sidebar and always frames the focused card", async () => {
+  window.localStorage.removeItem("arise.preview");
+  window.location.hash = "#/quests";
+  const quest: Quest = {
+    id: "quest-a", repoId: "r", title: "First task", branch: null, slug: "test",
+    stage: "planning", activity: "active", status: "running", lane: "working",
+    needsHumanReason: null, worktree: null, pause: null, progress: [], labels: {}, facts: {},
+    plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
+  };
+  const loaded = Promise.withResolvers<Quest[]>();
+  const container = await render(
+    <>
+      <nav aria-label="Main"><a href="#/quests" aria-current="page">Quests</a></nav>
+      <main id="main" data-nav-page="quests" tabIndex={-1}>
+        <QuestsPage route={{ tab: "quests", id: null }} />
+      </main>
+    </>,
+    loaded.promise,
+  );
+  const link = required<HTMLAnchorElement>(container, "nav a");
+  link.focus();
+  await key(link, "l");
+  expect(document.activeElement).toBe(link);
+  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  await act(async () => loaded.resolve([quest, { ...quest, id: "quest-b" }]));
+  await act(async () => { await Bun.sleep(30); });
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("quest-a");
+  expect(document.activeElement?.hasAttribute("data-keyboard-focus")).toBe(true);
+  await key(document.activeElement ?? link, "j", { repeat: true });
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("quest-b");
+  expect(document.querySelectorAll("[data-keyboard-focus]")).toHaveLength(1);
+  await key(document.activeElement ?? link, "k", { repeat: true });
+  expect(document.activeElement?.getAttribute("data-nav-item")).toBe("quest-a");
+  await key(document.activeElement ?? link, "h");
+  expect(document.activeElement).toBe(link);
+  expect(link.hasAttribute("data-keyboard-focus")).toBe(true);
+  expect(window.location.hash).toBe("#/quests");
 });
 
 test("small dropdown supports j/k selection, h close and l commit while modified keys remain untouched", async () => {

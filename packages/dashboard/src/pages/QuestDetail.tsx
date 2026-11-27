@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { Swap } from "../components/Motion";
@@ -76,33 +76,19 @@ function flagsOf(data: QuestDetail): Flags {
   };
 }
 
-function useQuestActions(id: string, reset: { text: () => void; guidance: () => void; restart: () => void }) {
+function useQuestActions(id: string, onRestart: () => void) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries();
   const act = useMutation({ mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
-  const steer = useMutation({
-    mutationFn: (t: string) => api.steer(id, t),
-    onSuccess: () => {
-      reset.text();
-      refresh();
-    },
-  });
   const restart = useMutation({
     mutationFn: () => api.restartQuest(id),
     onSuccess: () => {
-      reset.restart();
+      onRestart();
       refresh();
     },
   });
   const pauseQuest = useMutation({ mutationFn: () => api.pause(id), onSuccess: refresh });
-  const resume = useMutation({
-    mutationFn: (t: string) => api.resumeQuest(id, t),
-    onSuccess: () => {
-      reset.guidance();
-      refresh();
-    },
-  });
-  return { act, steer, restart, pauseQuest, resume };
+  return { act, restart, pauseQuest };
 }
 
 type QuestActions = ReturnType<typeof useQuestActions>;
@@ -153,7 +139,17 @@ function ActionBar({
   );
 }
 
-function GuidanceForm({ value, onChange, resume }: { value: string; onChange: (v: string) => void; resume: QuestActions["resume"] }) {
+function GuidanceForm({ id }: { id: string }) {
+  const [value, onChange] = useState("");
+  const client = useQueryClient();
+  const resume = useMutation({
+    mutationFn: (text: string) => api.resumeQuest(id, text),
+    onSuccess: async () => {
+      onChange("");
+      await client.invalidateQueries({ queryKey: ["quest", id] });
+      await client.invalidateQueries({ queryKey: ["transcript", id] });
+    },
+  });
   return (
     <form
       className="my-3.5 flex flex-col gap-2"
@@ -178,7 +174,17 @@ function GuidanceForm({ value, onChange, resume }: { value: string; onChange: (v
   );
 }
 
-function SteerForm({ value, onChange, steer }: { value: string; onChange: (v: string) => void; steer: QuestActions["steer"] }) {
+function SteerForm({ id }: { id: string }) {
+  const [value, onChange] = useState("");
+  const client = useQueryClient();
+  const steer = useMutation({
+    mutationFn: (text: string) => api.steer(id, text),
+    onSuccess: async () => {
+      onChange("");
+      await client.invalidateQueries({ queryKey: ["quest", id] });
+      await client.invalidateQueries({ queryKey: ["transcript", id] });
+    },
+  });
   return (
     <form
       className="my-3 flex gap-2"
@@ -201,31 +207,51 @@ function SteerForm({ value, onChange, steer }: { value: string; onChange: (v: st
   );
 }
 
-function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] }) {
+function ProgressClock({ data }: { data: QuestDetail }) {
   const now = useNow();
-  const [text, setText] = useState("");
-  const [guidance, setGuidance] = useState("");
+  return <QuestProgress data={data} now={now} />;
+}
+
+function Elapsed({ data }: { data: QuestDetail }) {
+  const now = useNow();
+  if (data.startedAt === null) return null;
+  return <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>;
+}
+
+function TimelineClock({ id, live }: { id: string; live: boolean }) {
+  const now = useNow(live);
+  return <QuestTimeline questId={id} live={live} now={now} />;
+}
+
+function SessionIds({ data }: { data: QuestDetail }) {
+  const transcript = useQuery({
+    queryKey: ["transcript", data.id],
+    queryFn: () => api.transcript(data.id),
+    enabled: false,
+    select: (value) => value.sessions.map((session) => session.sessionId),
+  });
+  const sessions = useMemo(() => [...new Set([...data.sessions, ...(transcript.data ?? [])])], [data.sessions, transcript.data]);
+  return sessions.map((id) => <span key={id} className="select-all wrap-anywhere">session {id}</span>);
+}
+
+const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const [confirmRestart, setConfirmRestart] = useState(false);
-  const m = useQuestActions(data.id, { text: () => setText(""), guidance: () => setGuidance(""), restart: () => setConfirmRestart(false) });
+  const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
   return (
     <>
-      <QuestProgress data={data} now={now} />
+      <ProgressClock data={data} />
       <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
         <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
         <span>${data.costUsd.toFixed(2)}</span>
         <span className="select-all wrap-anywhere">quest {data.id}</span>
         {data.route !== null && <span>Routed by {routedBy(data.route)}</span>}
-        {sessions.map((sid) => (
-          <span key={sid} className="select-all wrap-anywhere">
-            session {sid}
-          </span>
-        ))}
-        {data.startedAt !== null && <span>{formatDuration(elapsedEnd(data, now) - data.startedAt)}</span>}
+        <SessionIds data={data} />
+        <Elapsed data={data} />
       </p>
       {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
       <ActionBar data={data} flags={flags} actions={m} onRestart={() => setConfirmRestart(true)} />
-      {flags.needsGuidance && <GuidanceForm value={guidance} onChange={setGuidance} resume={m.resume} />}
+      {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
         <div className="border border-line bg-bg px-4 py-3">
@@ -233,9 +259,9 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
         </div>
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeSessionId={data.sessionId} />
-      <SteerForm value={text} onChange={setText} steer={m.steer} />
+      <SteerForm id={data.id} />
       <PlanPanel data={data} />
-      <QuestTimeline questId={data.id} live={data.stage !== "done" && data.stage !== "failed"} now={now} />
+      <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
         <EventsTable events={data.events} />
@@ -254,17 +280,10 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
       </Presence>
     </>
   );
-}
+});
 
 export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, error } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
-  const transcript = useQuery({
-    queryKey: ["transcript", id],
-    queryFn: () => api.transcript(id),
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-  });
-  const sessions = [...new Set([...(data?.sessions ?? []), ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
   return (
     <section aria-label="Quest detail" className="min-w-0">
       <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
@@ -280,7 +299,7 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             </h2>
           </div>
         </header>
-        <DetailBody data={data} sessions={sessions} />
+        <DetailBody key={data.id} data={data} />
         </>}
         </Reveal>
       </div>

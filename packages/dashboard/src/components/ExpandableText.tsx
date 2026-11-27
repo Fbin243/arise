@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useFindReveal } from "../page-find-state";
 
 export function ExpandableText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
+  useFindReveal(text, () => setExpanded(true), !expanded && text.length > 600);
   if (expanded || text.length <= 600) return <>{text}</>;
   return (
     <>

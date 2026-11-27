@@ -671,6 +671,18 @@ export interface ModelEntry {
     ref: string;
     provider: string;
     name: string;
+    prices?: {
+        tier?: {
+            type: "context";
+            size: number;
+        };
+        input: number;
+        output: number;
+        cache: {
+            read: number;
+            write: number;
+        };
+    }[];
 }
 export interface LoginMethod {
     id: string;

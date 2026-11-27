@@ -7,6 +7,7 @@ import { createEventStream, FULL_RUNTIME_CAPS, type AgentStartRequest } from "@a
 import type { Host } from "../opencode-client.js";
 import { createOpenCodeRuntime } from "./runtime.js";
 import { ClaudeAccounts } from "../claude-accounts.js";
+import { UsageMessageSchema } from "../models-catalog.js";
 
 interface LiveEvent {
   type: string;
@@ -68,6 +69,7 @@ test("accounts for catalog-priced usage without charging resumed totals twice", 
     message: {
       list: async () => ({
         data: [
+          { type: "assistant", model: { providerID: "openai", id: "gpt-6.1-sol" }, content: [], finish: "error" },
           {
             type: "assistant",
             model: { providerID: "openai", id: "gpt-6.1-sol" },
@@ -79,7 +81,10 @@ test("accounts for catalog-priced usage without charging resumed totals twice", 
       }),
     },
   });
-  const runtime = await createOpenCodeRuntime({ host, priceMessage: async () => 0.0031 });
+  const runtime = await createOpenCodeRuntime({
+    host,
+    priceMessage: async (value) => (UsageMessageSchema.safeParse(value).success ? 0.0031 : undefined),
+  });
   try {
     expect((await collectAgentRun(runtime, req)).costUsd).toBeCloseTo(0.0031);
     expect((await collectAgentRun(runtime, { ...req, runId: "r2", sessionId: "ses-1" })).costUsd).toBe(0);
@@ -108,6 +113,28 @@ test("failed OpenCode sessions become error events", async () => {
   const runtime = await createOpenCodeRuntime({ host: fakeHost("failed") });
   await expect(collectAgentRun(runtime, req)).rejects.toThrow("writer failed");
   await runtime.close();
+});
+
+test("does not mask the original session failure with unavailable token pricing", async () => {
+  const host = fakeHost("failed");
+  const get = host.sessions.get;
+  host.sessions.get = async (input) => ({ ...(await get(input)), cost: 0 });
+  Object.assign(host.sessions, {
+    context: async () => [{ type: "assistant", content: [], error: { message: "provider usage limit reached" } }],
+  });
+  Object.assign(host, {
+    message: {
+      list: async () => {
+        throw new Error("token pricing must not replace the provider failure");
+      },
+    },
+  });
+  const runtime = await createOpenCodeRuntime({ host });
+  try {
+    await expect(collectAgentRun(runtime, req)).rejects.toThrow("writer failed: provider usage limit reached");
+  } finally {
+    await runtime.close();
+  }
 });
 
 test("yields live events before the run finishes", async () => {

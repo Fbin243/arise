@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { ExpandableText } from "./components/ExpandableText";
 import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
-import { api, type TranscriptEntry, type TranscriptSession } from "./api";
+import { type TranscriptEntry, type TranscriptSession } from "./api";
+import { transcriptReader } from "./transcript-query";
+import { transcriptDocuments } from "./transcript-documents";
+import { useFindDocuments } from "./page-find-index";
 import { Collapsible } from "./components/Collapsible";
+import { LoadingIndicator } from "./components/EmptyState";
 import { RuntimeQuestions } from "./RuntimeQuestions";
+import { DeferredDetails } from "./components/DeferredDetails";
 import { formatDateTime } from "./time";
-import { isTruncated, sessionLabel, statusMark, toolCategory } from "./transcript";
+import { isTruncated, sessionLabel, statusMark, toolCategory, transcriptTurns, type TranscriptTurn } from "./transcript";
 import {
   ghostButton,
   toolNameTone,
@@ -31,13 +36,41 @@ function Truncated({ entry }: { entry: TranscriptEntry }) {
   return <div className="text-3xs text-warn">truncated</div>;
 }
 
-function EntryContent({ entry }: { entry: TranscriptEntry }) {
+interface EntryProps {
+  entry: TranscriptEntry;
+  active: boolean;
+  index: number;
+  indexed: boolean;
+  selected: number;
+}
+
+function ToolContent({ entry, active, index, indexed, selected }: EntryProps & { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
+  const running = active && entry.status === "running";
+  const status = toolStatusTone[entry.status];
+  const category = toolCategory(entry.name);
+  return (
+    <DeferredDetails className={`${transcriptEntry} ${transcriptEntryTone.tool}`} active={running} busy={running} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
+        <span className={transcriptBadge[category]}>{category}</span>
+        <span data-find-document={`${index}:name`} className={entry.status === "error" ? status.name : toolNameTone[category]}>{entry.name}</span>
+        <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted"><ExpandableText text={entry.summary || "Processing ..."} /></span>
+        <span className={status.mark}>{statusMark(entry.status)}</span>
+      </summary>}>
+      <div className={transcriptIoLabel}>Input</div>
+      <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input.trim() ? entry.input : "Processing ..."} /></pre>
+      <div className={transcriptIoLabel}>Output</div>
+      <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output.trim() ? entry.output : "Processing ..."} /></pre>
+      <Truncated entry={entry} />
+    </DeferredDetails>
+  );
+}
+
+function EntryContent({ entry, ...props }: EntryProps) {
   const tone = `${transcriptEntry} ${transcriptEntryTone[entry.kind]}`;
   switch (entry.kind) {
     case "text":
       return (
         <div className={tone}>
-          <pre className={transcriptPre}><ExpandableText text={entry.text} /></pre>
+          <pre data-find-document={`${props.index}:text`} className={transcriptPre}><ExpandableText text={entry.text} /></pre>
           <Truncated entry={entry} />
         </div>
       );
@@ -45,96 +78,130 @@ function EntryContent({ entry }: { entry: TranscriptEntry }) {
       return null;
     case "prompt":
       return (
-        <details className={tone}>
-          <summary className={transcriptSummary}>
+        <DeferredDetails className={tone} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={transcriptSummary}>
             <span className={transcriptBadge.prompt}>prompt</span>
-          </summary>
-          <pre className={`${transcriptPre} text-muted`}><ExpandableText text={entry.text} /></pre>
+          </summary>}>
+          <pre data-find-document={`${props.index}:text`} className={`${transcriptPre} text-muted`}><ExpandableText text={entry.text} /></pre>
           <Truncated entry={entry} />
-        </details>
+        </DeferredDetails>
       );
-    case "tool": {
-      const status = toolStatusTone[entry.status];
-      const category = toolCategory(entry.name);
-      return (
-        <details className={tone}>
-          <summary className={`${transcriptSummary} flex items-baseline gap-2`}>
-            <span className={transcriptBadge[category]}>{category}</span>
-            <span className={entry.status === "error" ? status.name : toolNameTone[category]}>{entry.name}</span>
-            <span className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted"><ExpandableText text={entry.summary} /></span>
-            <span className={status.mark}>{statusMark(entry.status)}</span>
-          </summary>
-          <div className={transcriptIoLabel}>Input</div>
-          <pre className={transcriptToolPre}><ExpandableText text={entry.input} /></pre>
-          <div className={transcriptIoLabel}>Output</div>
-          <pre className={transcriptToolPre}><ExpandableText text={entry.output} /></pre>
-          <Truncated entry={entry} />
-        </details>
-      );
-    }
+    case "tool":
+      return <ToolContent entry={entry} {...props} />;
     case "error":
       return (
         <div className={tone}>
-          <pre className={transcriptPre}><ExpandableText text={entry.text} /></pre>
+          <pre data-find-document={`${props.index}:text`} className={transcriptPre}><ExpandableText text={entry.text} /></pre>
         </div>
       );
   }
 }
 
-function Entry({ entry }: { entry: TranscriptEntry }) {
+function Entry({ entry, ...props }: EntryProps) {
   if (entry.kind === "reasoning") return null;
   return (
-    <div className="mb-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-      <time dateTime={new Date(entry.ts).toISOString()} className="pt-1 font-mono text-3xs whitespace-nowrap text-dim">
+    <div data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
+      <time data-find-document={`${props.index}:time`} dateTime={new Date(entry.ts).toISOString()} className="pt-1 font-mono text-3xs whitespace-nowrap text-dim">
         {formatTime(entry.ts)}
       </time>
-      <EntryContent entry={entry} />
+      <EntryContent entry={entry} {...props} />
     </div>
   );
 }
 
-export function TranscriptSessionView({ session, active = false }: { session: TranscriptSession; active?: boolean }) {
-  const [open, setOpen] = useState(active);
-  useEffect(() => setOpen(active), [active]);
-  const entries = session.entries.filter((entry) => entry.kind !== "reasoning");
-  const recent = entries.slice(-3);
-  const older = entries.slice(0, -3);
-  return (
-    <details className="not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-1" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer truncate whitespace-nowrap py-1 text-accent" title={sessionLabel(session, formatTime)}>{sessionLabel(session, formatTime)}</summary>
-      <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>
-      {entries.length === 0 && <div className={transcriptEmpty}>No entries</div>}
-      {older.length > 0 && <details className="mb-2">
-        <summary className={transcriptSummary}>Earlier logs ({older.length})</summary>
-        {older.map((e, i) => <Entry key={`${String(e.ts)}-${String(i)}`} entry={e} />)}
-      </details>}
-      {recent.map((e, i) => <Entry key={`${String(e.ts)}-${String(older.length + i)}`} entry={e} />)}
-    </details>
-  );
+function entryText(entry: TranscriptEntry): string {
+  if (entry.kind === "reasoning") return "";
+  if (entry.kind === "tool") return `${entry.name}\n${entry.summary}\n${entry.input}\n${entry.output}`;
+  return entry.text;
 }
 
-function Body({ questId, sessions, activeSessionId }: { questId: string; sessions: TranscriptSession[]; activeSessionId?: string | null }) {
+function History({ entries, active, selected, indexed, revision }: { entries: TranscriptEntry[]; active: boolean; selected: number | null; indexed: boolean; revision: number }) {
+  const [limit, setLimit] = useState(25);
+  const start = selected === null ? Math.max(0, entries.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
+  const end = selected === null ? entries.length : Math.min(entries.length, selected + Math.floor(limit / 2) + 1);
+  const visible = entries.flatMap((entry, index) => {
+    const running = active && entry.kind === "tool" && entry.status === "running";
+    if (!running && (index < start || index >= end)) return [];
+    return [<Entry key={`${entry.ts}-${index}`} entry={entry} index={index} active={active} indexed={indexed} selected={selected === index ? revision : 0} />];
+  });
+  return <>{visible}{visible.length < entries.length && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more earlier logs ({entries.length - visible.length})</button>}</>;
+}
+
+interface SessionProps {
+  session: TranscriptSession;
+  active?: boolean;
+  turn?: TranscriptTurn & { order: number };
+}
+
+function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
+  const a = previous.turn?.entries ?? previous.session.entries;
+  const b = next.turn?.entries ?? next.session.entries;
+  return previous.active === next.active
+    && previous.session.sessionId === next.session.sessionId && previous.session.agent === next.session.agent
+    && previous.session.title === next.session.title && previous.session.created === next.session.created
+    && previous.turn?.order === next.turn?.order && previous.turn?.started === next.turn?.started
+    && previous.turn?.sessionNumber === next.turn?.sessionNumber && previous.turn?.turnNumber === next.turn?.turnNumber
+    && a.length === b.length && a.every((entry, index) => entry === b[index]);
+}
+
+export const TranscriptSessionView = memo(function TranscriptSessionView({ session, active = false, turn }: SessionProps) {
+  const root = useRef<HTMLDetailsElement>(null);
+  const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
+  const selected = selection?.index ?? null;
+  const revision = selection?.revision ?? 0;
+  const entries = useMemo(() => turn?.entries ?? session.entries.filter((entry) => entry.kind !== "reasoning"), [turn?.entries, session.entries]);
+  const recent = useMemo(() => entries.slice(-3), [entries]);
+  const older = useMemo(() => entries.slice(0, -3), [entries]);
+  const documents = useMemo(() => transcriptDocuments(entries), [entries]);
+  const indexed = useFindDocuments(root, documents, (key) => setSelection((previous) => ({ index: Number(key.split(":")[0]), revision: (previous?.revision ?? 0) + 1 })));
+  const text = useMemo(() => entries.map(entryText).join("\n"), [entries]);
+  const historyText = useMemo(() => older.map(entryText).join("\n"), [older]);
+  const label = sessionLabel({ ...session, created: turn?.started ?? session.created }, formatTime);
+  return (
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={label}>
+        {turn && <span className="shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
+      </summary>}>
+      {turn && <div className="mb-1 font-mono text-xs text-dim">{turn.turnNumber > 1 ? `Continued session ${turn.sessionNumber}` : `Session ${turn.sessionNumber}`} · Turn {turn.turnNumber}</div>}
+      <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>
+      {entries.length === 0 && <div className={transcriptEmpty}>{active ? "Processing ..." : "No entries"}</div>}
+      {older.length > 0 && <DeferredDetails className="mb-2" indexed={indexed} forceOpen={selected !== null && selected < older.length ? revision : 0} text={historyText} active={active && older.some((entry) => entry.kind === "tool" && entry.status === "running")} summary={<summary className={transcriptSummary}>Earlier logs ({older.length})</summary>}>
+        <History entries={older} active={active} selected={selected !== null && selected < older.length ? selected : null} indexed={indexed} revision={revision} />
+      </DeferredDetails>}
+      {recent.map((e, i) => <Entry key={`${String(e.ts)}-${String(older.length + i)}`} entry={e} index={older.length + i} active={active} indexed={indexed} selected={selected === older.length + i ? revision : 0} />)}
+    </DeferredDetails>
+  );
+}, sameSessionView);
+
+const Body = memo(function Body({ questId, sessions, activeSessionId }: { questId: string; sessions: TranscriptSession[]; activeSessionId?: string | null }) {
+  const turns = useMemo(() => transcriptTurns(sessions), [sessions]);
   if (sessions.length === 0) return <div className={transcriptEmpty}>Waiting for logs…</div>;
+  const active = turns.findLast((turn) => turn.session.sessionId === activeSessionId);
+  const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
   return (
     <div className={transcriptBox}>
-      {[...sessions].sort((a, b) => a.created - b.created).map((s) => (
-        <div key={s.sessionId}>
-          <RuntimeQuestions questId={questId} sessionId={s.sessionId} />
-          <TranscriptSessionView session={s} active={s.sessionId === activeSessionId} />
-        </div>
-      ))}
+      <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a new prompt starts a turn, not necessarily a retry.</p>
+      <ol aria-label="Log turn order" className="m-0 list-none divide-y divide-line border-l border-line p-0 pl-3">
+        {turns.map((turn, index) => (
+          <li key={turn.id} data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0 py-1">
+            {latest.get(turn.session.sessionId) === turn.id && <RuntimeQuestions questId={questId} sessionId={turn.session.sessionId} active={turn === active} />}
+            <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={turn === active} />
+          </li>
+        ))}
+      </ol>
     </div>
   );
-}
+});
 
-export function TranscriptPanel({ questId, running = false, activeSessionId }: { questId: string; running?: boolean; activeSessionId?: string | null }) {
+export const TranscriptPanel = memo(function TranscriptPanel({ questId, running = false, activeSessionId }: { questId: string; running?: boolean; activeSessionId?: string | null }) {
   const [open, setOpen] = useState(true);
+  const read = useMemo(() => transcriptReader(questId), [questId]);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["transcript", questId],
-    queryFn: () => api.transcript(questId),
+    queryFn: read,
     enabled: open,
     staleTime: 2000,
-    refetchInterval: open ? 2000 : false,
+    refetchInterval: open && running ? 2000 : false,
     refetchOnWindowFocus: true,
   });
   return (
@@ -155,4 +222,4 @@ export function TranscriptPanel({ questId, running = false, activeSessionId }: {
       {data && <Body questId={questId} sessions={data.sessions} activeSessionId={running ? activeSessionId : null} />}
     </Collapsible>
   );
-}
+});

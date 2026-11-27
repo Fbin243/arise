@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { catalogMessageCost, parseModelCatalog } from "./models-catalog.js";
+import { CatalogRatesSchema, catalogMessageBreakdown, catalogMessageCost, parseModelCatalog } from "./models-catalog.js";
 
 const cost = {
   input: 2,
@@ -24,6 +24,42 @@ test("normalizes provider/model prices and prices all token categories", () => {
   expect(catalogMessageCost({}, rates)).toBeUndefined();
 });
 
+test("itemizes unrounded token costs and sums each category exactly once", () => {
+  const detail = catalogMessageBreakdown(item, rates);
+  expect(detail).toEqual({
+    input: 0.002,
+    output: 0.001,
+    reasoning: 0.0002,
+    cacheRead: 0.0002,
+    cacheWrite: 0.00025,
+    total: 0.002 + 0.001 + 0.0002 + 0.0002 + 0.00025,
+  });
+  expect(catalogMessageCost(item, rates)).toBe(detail?.total);
+  const above = { ...item, tokens: { ...item.tokens, input: 272000, cache: { read: 1, write: 100 } } };
+  expect(catalogMessageBreakdown(above, rates)).toEqual({
+    input: 1.088,
+    output: 0.0015,
+    reasoning: 0.0003,
+    cacheRead: 0.2 / 1_000_000,
+    cacheWrite: 0.0005,
+    total: 1.088 + 0.0015 + 0.0003 + 0.0000002 + 0.0005,
+  });
+  expect(catalogMessageBreakdown({}, rates)).toBeUndefined();
+  expect(catalogMessageBreakdown(item, [])).toBeUndefined();
+  const partial = parseModelCatalog({ openai: { models: { m: { cost: { input: 2, output: 10 } } } } });
+  expect(catalogMessageBreakdown(item, partial)).toBeUndefined();
+  const noWrite = parseModelCatalog({ openai: { models: { m: { cost: { input: 2, output: 10, cache_read: 0.1 } } } } });
+  expect(catalogMessageBreakdown(item, noWrite)).toBeUndefined();
+  expect(catalogMessageBreakdown({ ...item, tokens: { ...item.tokens, cache: { read: 0, write: 0 } } }, partial)).toEqual({
+    input: 0.002,
+    output: 0.001,
+    reasoning: 0.0002,
+    cacheRead: 0,
+    cacheWrite: 0,
+    total: 0.0032,
+  });
+});
+
 test("uses explicit context tiers per message including cached context", () => {
   expect(catalogMessageCost({ ...item, tokens: { ...item.tokens, input: 272000, cache: { read: 0, write: 0 } } }, rates)).toBeCloseTo(
     0.5452,
@@ -42,4 +78,41 @@ test("rejects empty, negative, malformed and unsupported tier catalogs", () => {
   expect(() =>
     parseModelCatalog({ p: { models: { m: { cost: { ...cost, tiers: [{ tier: { type: "unknown", size: 1 } }] } } } } }),
   ).toThrow();
+});
+
+test("prices native Claude messages against the same Anthropic model without crossing unrelated providers", () => {
+  const catalog = parseModelCatalog({ anthropic: { models: { "claude-opus-4-6": { cost } } } });
+  const native = { ...item, model: { providerID: "claude-agent", id: "claude-opus-4-6#high" } };
+  expect(catalogMessageCost(native, catalog)).toBeCloseTo(0.00365);
+  expect(catalogMessageCost({ ...native, model: { providerID: "other", id: "claude-opus-4-6" } }, catalog)).toBeUndefined();
+  expect(catalogMessageCost({ ...native, model: { providerID: "claude-agent", id: "claude-opus-5" } }, catalog)).toBeUndefined();
+  const explicit = parseModelCatalog({ "claude-agent": { models: { "claude-opus-4-6": { cost: { ...cost, input: 0 } } } } });
+  expect(catalogMessageCost(native, [...catalog, ...explicit])).toBeCloseTo(0.00165);
+});
+
+test("uses positive native costs without requiring optional token usage or model metadata", () => {
+  expect(catalogMessageCost({ type: "assistant", cost: 0.7 }, [])).toBe(0.7);
+  expect(catalogMessageCost({ type: "assistant", cost: 0.7, tokens: null }, [])).toBe(0.7);
+  expect(catalogMessageCost({ type: "user", cost: 0.7 }, [])).toBeUndefined();
+  expect(catalogMessageCost({ type: "assistant", cost: 0 }, [])).toBeUndefined();
+  expect(catalogMessageCost({ type: "assistant", cost: Number.POSITIVE_INFINITY }, [])).toBeUndefined();
+});
+
+test("keeps reported release dates while supporting legacy and malformed date metadata", () => {
+  const dated = parseModelCatalog({
+    p: {
+      models: {
+        current: { release_date: "2026-11-20", cost },
+        leap: { release_date: "2024-02-29", cost },
+        unknown: { cost },
+        invalid: { release_date: "2026-02-30", cost },
+        empty: { release_date: "", cost },
+        malformed: { release_date: 2026, cost },
+      },
+    },
+  });
+  expect(dated.map((row) => row.release_date)).toEqual(["2026-11-20", "2024-02-29", undefined, undefined, undefined, undefined]);
+  expect(CatalogRatesSchema.parse(dated).map((row) => row.release_date)).toEqual(dated.map((row) => row.release_date));
+  expect(CatalogRatesSchema.parse(rates)).toEqual(rates);
+  expect(catalogMessageCost(item, rates)).toBeCloseTo(0.00365);
 });

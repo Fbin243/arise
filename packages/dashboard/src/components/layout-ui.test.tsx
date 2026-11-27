@@ -74,6 +74,9 @@ test("kanban lanes size to available space and toggles keep stable geometry", ()
   expect(html).not.toContain("--lane-min");
   expect(html).not.toContain("overflow-x-auto");
   expect(html.match(/aria-label="/g)).toHaveLength(6);
+  const pending = renderToStaticMarkup(<Board quests={[]} open={null} busy onOpen={() => undefined} />);
+  expect(pending).toContain('aria-busy="true"');
+  expect(html).not.toContain('aria-busy="true"');
   const layout = renderToStaticMarkup(<LayoutSection />);
   expect(layout).toContain("five equal lanes");
   expect(layout).not.toContain("Lane width");

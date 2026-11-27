@@ -3,6 +3,14 @@ use url::Url;
 
 pub const MAIN_LABEL: &str = "main";
 
+pub fn startup_path(development: bool) -> &'static str {
+    if development {
+        "desktop-startup.html"
+    } else {
+        "index.html"
+    }
+}
+
 pub fn is_local_page(url: &Url) -> bool {
     (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
         || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost"))
@@ -67,6 +75,12 @@ mod tests {
         assert!(on("http://tauri.localhost/", is_local_page));
         assert!(!on("http://localhost:7777/", is_local_page));
         assert!(!on("tauri://evil/", is_local_page));
+    }
+
+    #[test]
+    fn startup_uses_the_loader_in_development_and_production() {
+        assert_eq!(startup_path(true), "desktop-startup.html");
+        assert_eq!(startup_path(false), "index.html");
     }
 
     #[test]

@@ -47,6 +47,28 @@ function setup(response: unknown, native?: ClaudeLogin) {
   };
 }
 
+test("lists enabled current models with all runtime price tiers and deduplicates references", async () => {
+  const prices = [
+    { input: 0, output: 10, cache: { read: 0.25, write: 2 } },
+    { tier: { type: "context" as const, size: 200_000 }, input: 4, output: 20, cache: { read: 0.5, write: 4 } },
+  ];
+  const model = { providerID: "p", modelID: "m", name: "Model", enabled: true, status: "active", cost: prices };
+  const { accounts, calls } = setup([
+    model,
+    model,
+    { ...model, modelID: "disabled", enabled: false },
+    { ...model, modelID: "old", status: "deprecated" },
+    { ...model, modelID: "unknown", cost: undefined },
+    { ...model, modelID: "empty", cost: [] },
+  ]);
+  expect(await accounts.models()).toEqual([
+    { ref: "p/m", provider: "p", name: "Model", prices },
+    { ref: "p/unknown", provider: "p", name: "Model" },
+    { ref: "p/empty", provider: "p", name: "Model", prices: [] },
+  ]);
+  expect(calls[0]?.path).toBe("/api/model");
+});
+
 test("preserves every method, every OAuth ID, forms and environment names", async () => {
   const { accounts } = setup([
     {

@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ActionLabel } from "./Icon";
 import type { EntryView } from "../api";
-import { field, primaryButton } from "../ui";
+import { field } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
@@ -42,15 +42,15 @@ export interface Facet {
 function RegistrySearch({ noun, query, onQuery, onNew }: {
   noun: string; query: string; onQuery: (value: string) => void; onNew: () => void;
 }) {
-  return <div className="flex gap-2">
-    <input type="search" className={`${field} min-w-0 flex-1`} value={query}
+  return <div className="flex flex-wrap gap-2">
+    <input type="search" className={`${field} min-w-0 flex-[1_1_9rem]`} value={query}
       onChange={(e) => onQuery(e.target.value)} onKeyDown={(e) => {
         if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
         e.preventDefault();
         focusSearchResults(e.currentTarget);
       }} placeholder={`Search ${noun}s`} aria-label={`Search ${noun}s`} autoComplete="off" spellCheck={false} />
-    <button type="button" className={`${primaryButton} shrink-0`} onClick={onNew}>
-      <ActionLabel icon="plus" label={`New ${noun}`} />
+    <button type="button" className="icon-action text-accent enabled:hover:text-accent-hi" onClick={onNew}>
+      <ActionLabel icon="filePlus" label={`New ${noun}`} />
     </button>
   </div>;
 }
@@ -64,7 +64,8 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
     (e) => entryStates[state](e) && (group === "all" || facet?.of(e) === group) && matchesQuery(query, e.id, describe?.(e), e.source),
   );
   const unfiltered = query.trim() === "" && state === "all" && group === "all";
-  const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`);
+  const findText = useCallback((entry: EntryView) => [entry.id, describe?.(entry), entry.source, entry.enabled ? "" : "Disabled", ...entry.problems].join("\n"), [describe]);
+  const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`, findText);
   return (
     <section data-search-scope className="flex min-h-0 min-w-0 flex-col gap-3" aria-label={`${title} list`}>
       <RegistrySearch noun={noun} query={query} onQuery={setQuery} onNew={onNew} />
@@ -88,11 +89,11 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
       <Reveal loading={loading} fallback={<Skeleton />}>
       {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
       {shown.length > 0 && (
-        <ul className="m-0 flex list-none flex-col border-t border-line p-0">
+        <ul ref={paging.findRef} className="m-0 flex list-none flex-col border-t border-line p-0">
           {paging.rows.map((e) => {
             const active = e.id === selected;
             return (
-              <li key={e.id}>
+              <li key={e.id} {...paging.findProps(e)}>
                 <button
                   type="button"
                   data-nav-item={e.id}

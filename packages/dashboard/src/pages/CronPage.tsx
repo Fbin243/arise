@@ -195,12 +195,12 @@ function JobSummary({ job, now }: { job: CronView; now: number }) {
   );
 }
 
-function JobCard({ job }: { job: CronView }) {
+function JobCard({ job, find }: { job: CronView; find: Record<string, string | undefined> }) {
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const actions = useJobActions(job);
   return (
-    <li data-nav-item={job.id} className={`${surface} flex flex-col gap-2 p-4`}>
+    <li {...find} data-nav-item={job.id} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <JobBadges job={job} />
         <JobButtons job={job} actions={actions} state={{ open, starting, setOpen, setStarting }} />
@@ -216,9 +216,11 @@ function JobCard({ job }: { job: CronView }) {
           {p}
         </p>
       ))}
-      {open && <History job={job} />}
-      {starting && <WatchStartForm watcherId={job.id} onDone={() => setStarting(false)} />}
-      {job.template && <TemplateInstances watcherId={job.id} />}
+      <div data-page-find-native="">
+        {open && <History job={job} />}
+        {starting && <WatchStartForm watcherId={job.id} onDone={() => setStarting(false)} />}
+        {job.template && <TemplateInstances watcherId={job.id} />}
+      </div>
     </li>
   );
 }
@@ -238,6 +240,11 @@ const jobStates: Record<JobFilter, (j: CronView) => boolean> = {
   templates: (j) => j.template,
 };
 
+function jobText(job: CronView): string {
+  return [job.id, job.enabled ? "enabled" : "paused", job.schedule ?? "manual / webhook only", job.timezone,
+    actionLabel(job), job.deliver.join(", "), job.lastRun?.status, ...job.problems, ...job.warnings].join("\n");
+}
+
 function Jobs() {
   const query = useQuery({ queryKey: ["cron"], queryFn: api.cron, refetchInterval: 15000 });
   const [text, setText] = useState("");
@@ -248,7 +255,7 @@ function Jobs() {
       jobStates[state](j) &&
       matchesQuery(text, j.id, j.then.uses, actionLabel(j), j.schedule, j.repoName, j.deliver.join(" "), j.problems.join(" ")),
   );
-  const paging = usePaging(shown, "Jobs", `${text}|${state}`);
+  const paging = usePaging(shown, "Jobs", `${text}|${state}`, jobText);
   return (
     <div className="flex flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
@@ -267,9 +274,9 @@ function Jobs() {
       )}
       {query.data && items.length === 0 && <EmptyState title="No cron jobs" hint="Create one with New job." />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching jobs" hint="Change the search or the state filter." />}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((j) => (
-          <JobCard key={j.key} job={j} />
+          <JobCard key={j.key} job={j} find={paging.findProps(j)} />
         ))}
       </ul>
       <Pager {...paging.pager} />

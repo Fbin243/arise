@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useQuery } from "@tanstack/react-query";
-import { api, type Lane } from "../api";
+import { api, type Lane, type Quest } from "../api";
 import { matchesQuery } from "../filter";
 import { LANES } from "../lanes";
 import { navigate, type Route } from "../router";
@@ -37,21 +37,23 @@ function Stat({ name, value, alert = false }: { name: string; value: string; ale
   );
 }
 
-export function QuestsPage({ route }: { route: Route }) {
+const openQuest = (id: string) => navigate("quests", id);
+const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, `$${quest.costUsd.toFixed(2)}`].join("\n");
+
+function QuestList() {
   const { scope } = useScope();
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
   const [query, setQuery] = useState("");
   const [lane, setLane] = useState<LaneFilter>("all");
   const all = quests.data ?? [];
-  const scoped = scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo);
-  const list = scoped.filter(
+  const scoped = useMemo(() => scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo), [all, scope.repo]);
+  const list = useMemo(() => scoped.filter(
     (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason),
-  );
-  const paging = usePaging(list, "Quests", `${query}|${lane}|${scope.repo ?? ""}`);
+  ), [scoped, lane, query]);
+  const paging = usePaging(list, "Quests", `${query}|${lane}|${scope.repo ?? ""}`, questText);
   const total = list.reduce((s, q) => s + q.costUsd, 0);
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
-  if (route.id !== null) return <PageLayout><Detail key={route.id} id={route.id} onClose={() => navigate("quests")} /></PageLayout>;
   return (
     <PageLayout>
       <PageTitle
@@ -96,8 +98,13 @@ export function QuestsPage({ route }: { route: Route }) {
           }
         />
       )}
-      <Board quests={paging.rows} onOpen={(id) => navigate("quests", id)} open={route.id} />
+      <div ref={paging.findRef}><Board quests={paging.rows} onOpen={openQuest} open={null} findProps={paging.findProps} busy={quests.isPending} /></div>
       <Pager {...paging.pager} />
     </PageLayout>
   );
+}
+
+export function QuestsPage({ route }: { route: Route }) {
+  if (route.id !== null) return <PageLayout><Detail key={route.id} id={route.id} onClose={() => navigate("quests")} /></PageLayout>;
+  return <QuestList />;
 }

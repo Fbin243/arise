@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ActionLabel } from "./Icon";
 import { findStep } from "../yaml-steps";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { schemaFields } from "../schema-form";
 import { useScope } from "../scope";
-import { button, dangerButton, field, fieldLabel, ghostButton, meta, primaryButton, sysWindow } from "../ui";
+import { button, dangerButton, field, fieldLabel, ghostButton, meta, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Presence } from "./Presence";
@@ -82,17 +82,18 @@ function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
   return { save, problems, setProblems };
 }
 
+const EditorField = memo(function EditorField({ spec, value, onChange }: {
+  spec: FieldSpec; value: unknown; onChange: (key: string, value: unknown) => void;
+}) {
+  const change = useCallback((next: unknown) => onChange(spec.key, next), [onChange, spec.key]);
+  const wide = spec.wide === true || ["textarea", "refs", "json", "map"].includes(spec.kind);
+  return <div className={wide ? "md:col-span-2" : ""}><FieldInput spec={spec} value={value} onChange={change} /></div>;
+});
+
 function Body({ spec, draft, onChange }: { spec: FieldSpec[]; draft: Json; onChange: (key: string, value: unknown) => void }) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {spec.map((f) => {
-        const wide = f.wide === true || f.kind === "textarea" || f.kind === "refs" || f.kind === "json" || f.kind === "map";
-        return (
-          <div key={f.key} className={wide ? "md:col-span-2" : ""}>
-            <FieldInput spec={f} value={getPath(draft, f.key)} onChange={(v) => onChange(f.key, v)} />
-          </div>
-        );
-      })}
+      {spec.map((field) => <EditorField key={field.key} spec={field} value={getPath(draft, field.key)} onChange={onChange} />)}
     </div>
   );
 }
@@ -111,10 +112,10 @@ function useRevealStep(area: RefObject<HTMLTextAreaElement | null>, raw: string,
     el.setSelectionRange(found.start, found.end);
     el.scrollTop = Math.max(0, found.line * lineHeight - lineHeight * 2);
   }, [area, pending, mode, raw]);
-  return (stepId: string) => {
+  return useCallback((stepId: string) => {
     setMode("raw");
     setPending(stepId);
-  };
+  }, [setMode]);
 }
 
 interface ActionDeps {
@@ -179,9 +180,10 @@ interface HeaderProps {
   onMode: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  saveAction: ReactNode;
 }
 
-function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate, onDelete }: HeaderProps) {
+function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate, onDelete, saveAction }: HeaderProps) {
   const builtin = entry?.source === "builtin";
   return (
     <header className="flex flex-wrap items-center gap-2">
@@ -219,6 +221,7 @@ function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate
             </button>
           </>
         )}
+        {saveAction}
       </span>
     </header>
   );
@@ -276,17 +279,19 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
     queryFn: () => api.registrySchema(conceptOf(kind)),
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const spec = fields ?? (schema.data === undefined ? null : schemaFields(schema.data));
+  const spec = useMemo(() => fields ?? (schema.data === undefined ? null : schemaFields(schema.data)), [fields, schema.data]);
   const [newId, setNewId] = useState("");
   const [mode, setMode] = useState<Mode>(fields === null ? "raw" : "form");
-  const [draft, setDraft] = useState<Json>(draftOf(entry, template));
-  const [raw, setRaw] = useState(rawOf(entry, template));
+  const [draft, setDraft] = useState<Json>(() => draftOf(entry, template));
+  const [raw, setRaw] = useState(() => rawOf(entry, template));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [copyId, setCopyId] = useState("");
   const { save, problems, setProblems } = useSave(kind, onSaved);
   const area = useRef<HTMLTextAreaElement>(null);
   const revealStep = useRevealStep(area, raw, mode, setMode);
+  const before = useMemo(() => entry && above?.(entry, { revealStep }), [entry, above, revealStep]);
+  const after = useMemo(() => entry && below?.(entry), [entry, below]);
   const id = entry ? entry.id : newId.trim();
   const actions = useEntryActions({
     kind,
@@ -299,7 +304,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
     closeDelete: () => setConfirmDelete(false),
     closeCopy: () => setDuplicating(false),
   });
-  const change = (key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value)));
+  const change = useCallback((key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value))), []);
   const submit = () => {
     if (id === "") {
       setProblems([`Enter an id for the new ${noun}`]);
@@ -308,6 +313,11 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
     const system = kind === "agents" ? asString(draft["system"]) : undefined;
     save.mutate({ id, body: mode === "raw" ? { raw, system: system === "" ? undefined : system } : { value: draft } });
   };
+  const saveAction = (
+    <button type="button" className="icon-action text-ok" disabled={save.isPending} onClick={submit}>
+      <ActionLabel icon={save.isPending ? "loader" : "saveAll"} label={save.isPending ? "Saving…" : "Save"} busy={save.isPending} />
+    </button>
+  );
   return (
     <section className={`${sysWindow} flex min-w-0 flex-col gap-4 p-5 max-sm:px-3.5`} aria-label={`${noun} editor`}>
       <EditorHeader
@@ -319,6 +329,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
         onMode={() => setMode(mode === "form" ? "raw" : "form")}
         onDuplicate={() => setDuplicating(true)}
         onDelete={() => setConfirmDelete(true)}
+        saveAction={saveAction}
       />
       {entry && <p className={`${meta} -mt-2 break-all`}>{entry.path}</p>}
       {!entry && (
@@ -334,7 +345,7 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       )}
       {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
       {entry && <WarningList warnings={entry.warnings} />}
-      {entry && above?.(entry, { revealStep })}
+      {before}
       {mode === "form" && spec !== null && <Body spec={spec} draft={draft} onChange={change} />}
       {mode === "raw" && (
         <label className="flex flex-col gap-1.5">
@@ -351,11 +362,9 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
       )}
       <ProblemList problems={problems} />
       <div className="-mx-5 flex flex-wrap items-center gap-3 border-t border-line px-5 pt-4 max-sm:-mx-3.5 max-sm:px-3.5">
-        <button type="button" className={primaryButton} disabled={save.isPending} onClick={submit}>
-          <ActionLabel icon={save.isPending ? "loader" : "save"} label={save.isPending ? "Saving…" : "Save"} />
-        </button>
+        {saveAction}
       </div>
-      {entry && below?.(entry)}
+      {after}
       <EditorDialogs
         id={id}
         noun={noun}

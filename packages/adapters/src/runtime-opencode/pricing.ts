@@ -1,25 +1,5 @@
 import { z } from "zod";
-
-const usage = z.object({
-  input: z.number().nonnegative(),
-  output: z.number().nonnegative(),
-  reasoning: z.number().nonnegative(),
-  cache: z.object({ read: z.number().nonnegative(), write: z.number().nonnegative() }),
-});
-const message = z.object({
-  type: z.literal("assistant"),
-  model: z.object({ providerID: z.string(), id: z.string() }),
-  cost: z.number().nonnegative().optional(),
-  tokens: usage,
-});
-function nativeMessageCost(value: unknown): number | undefined {
-  const parsed = message.safeParse(value);
-  if (!parsed.success) return undefined;
-  const item = parsed.data;
-  if (item.cost !== undefined && item.cost > 0) return item.cost;
-  const { input, output, reasoning, cache } = item.tokens;
-  return input + output + reasoning + cache.read + cache.write === 0 ? 0 : undefined;
-}
+import { UsageMessageSchema, nativeMessageCost } from "../models-catalog.js";
 
 interface PricingHost {
   message: {
@@ -30,11 +10,24 @@ interface PricingHost {
   };
 }
 
+function unavailableCost(value: unknown): Error {
+  const identity = z.object({ model: z.object({ providerID: z.string(), id: z.string() }) }).safeParse(value);
+  const label = identity.success ? `${identity.data.model.providerID}/${identity.data.model.id}` : "unknown model";
+  const parsed = UsageMessageSchema.safeParse(value);
+  const reason = parsed.success
+    ? "missing models.dev rates for the model or its token categories"
+    : `unsupported usage (${[...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))].join(", ")})`;
+  return new Error(`Token cost unavailable for ${label}: ${reason}`);
+}
+
 async function messageCost(value: unknown, price: PriceMessage): Promise<number> {
-  const kind = z.object({ type: z.string() }).safeParse(value);
+  const kind = z.object({ type: z.string(), tokens: z.unknown().optional() }).safeParse(value);
   if (!kind.success || kind.data.type !== "assistant") return 0;
-  const cost = nativeMessageCost(value) ?? (await price(value));
-  if (cost === undefined) throw new Error("Token cost unavailable: unsupported usage or missing models.dev model rates");
+  const native = nativeMessageCost(value);
+  if (native !== undefined) return native;
+  if (kind.data.tokens === undefined || kind.data.tokens === null) return 0;
+  const cost = await price(value);
+  if (cost === undefined) throw unavailableCost(value);
   return cost;
 }
 

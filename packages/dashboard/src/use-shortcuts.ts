@@ -17,6 +17,7 @@ import {
   pageStep,
 } from "./list-nav";
 import { closeTopmost } from "./dismissal";
+import { requestPageFind } from "./page-find-state";
 import type { PaletteCommand } from "./palette";
 import { startHints } from "./hints";
 import { navigate, parseHash, type Tab } from "./router";
@@ -106,6 +107,10 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       return;
     case "search":
       focusSearch();
+      return;
+    case "page.find":
+    case "page.find.cmd":
+      requestPageFind();
       return;
     case "list.next":
       moveVertical(1);
@@ -219,6 +224,8 @@ const MODAL_ACTIONS: readonly ActionId[] = [
   "scroll.down",
   "scroll.up",
   "search",
+  "page.find",
+  "page.find.cmd",
   "page.next",
   "page.prev",
 ];

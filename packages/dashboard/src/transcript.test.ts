@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry, TranscriptSession } from "./api";
-import { formatCost, isTruncated, sessionLabel, statusMark } from "./transcript";
+import { isTruncated, sessionLabel, statusMark, transcriptTurns } from "./transcript";
 
 const session: TranscriptSession = {
   sessionId: "s1",
@@ -18,14 +18,53 @@ describe("transcript helpers", () => {
     expect(statusMark("running")).toBe("…");
   });
 
-  it("formats cost to cents", () => {
-    expect(formatCost(0.456)).toBe("$0.46");
-    expect(formatCost(0)).toBe("$0.00");
+  it("builds a session label and skips empty parts", () => {
+    expect(sessionLabel(session, () => "t")).toBe("builder · builder: do it · t");
+    expect(sessionLabel({ ...session, title: "" }, () => "t")).toBe("builder · t");
+    expect(sessionLabel(session, () => "t")).not.toContain("$");
   });
 
-  it("builds a session label and skips empty parts", () => {
-    expect(sessionLabel(session, () => "t")).toBe("builder · builder: do it · t · $0.46");
-    expect(sessionLabel({ ...session, title: "" }, () => "t")).toBe("builder · t · $0.46");
+  it("orders conversation turns across reused sessions without changing the source", () => {
+    const builder: TranscriptSession = {
+      ...session,
+      entries: [
+        { kind: "prompt", ts: 1000, text: "Build", truncated: false },
+        { kind: "text", ts: 1100, text: "Built", truncated: false },
+        { kind: "prompt", ts: 3000, text: "Repair", truncated: false },
+        { kind: "text", ts: 3100, text: "Repaired", truncated: false },
+      ],
+    };
+    const reviewer: TranscriptSession = {
+      ...session, sessionId: "s2", agent: "reviewer", created: 2000,
+      entries: [{ kind: "prompt", ts: 2000, text: "Review", truncated: false }],
+    };
+    const turns = transcriptTurns([reviewer, builder]);
+    expect(turns.map((turn) => [turn.session.sessionId, turn.sessionNumber, turn.turnNumber, turn.started])).toEqual([
+      ["s1", 1, 1, 1000], ["s2", 2, 1, 2000], ["s1", 1, 2, 3000],
+    ]);
+    expect(turns.map((turn) => turn.entries.map((entry) => entry.kind))).toEqual([
+      ["prompt", "text"], ["prompt"], ["prompt", "text"],
+    ]);
+    expect(builder.entries).toHaveLength(4);
+    expect(transcriptTurns([reviewer, builder]).map((turn) => turn.id)).toEqual(turns.map((turn) => turn.id));
+  });
+
+  it("keeps empty sessions, unprompted output and equal timestamps deterministic while hiding reasoning", () => {
+    const source: TranscriptSession = {
+      ...session, entries: [
+        { kind: "text", ts: 1300, text: "Later", truncated: false },
+        { kind: "reasoning", ts: 1100, text: "Private", truncated: false },
+        { kind: "text", ts: 1200, text: "Earlier", truncated: false },
+      ],
+    };
+    const turns = transcriptTurns([{ ...session, sessionId: "z", created: 2000 }, source]);
+    expect(turns.map((turn) => turn.session.sessionId)).toEqual(["s1", "z"]);
+    expect(turns[0]?.entries.map((entry) => entry.ts)).toEqual([1200, 1300]);
+    expect(turns[1]?.entries).toEqual([]);
+    expect(turns[1]?.started).toBe(2000);
+    expect(transcriptTurns([{ ...session, sessionId: "z" }, session]).map((turn) => turn.session.sessionId)).toEqual(["s1", "z"]);
+    expect(transcriptTurns([])).toEqual([]);
+    expect(transcriptTurns([{ ...source, entries: [source.entries[1]].filter((entry) => entry !== undefined) }])[0]?.entries).toEqual([]);
   });
 
   it("detects truncation", () => {

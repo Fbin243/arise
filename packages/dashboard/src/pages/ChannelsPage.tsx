@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../api";
 import type { EntryView } from "../api";
 import { Badge, EnabledBadge } from "../components/Badge";
@@ -28,7 +28,12 @@ function Channels() {
   const items = list.data?.items ?? [];
   const shown = items.filter((e) => matchesQuery(text, e.id, describe(e), e.source));
   const now = Date.now();
-  const paging = usePaging(shown, "Channels", text);
+  const channelText = useCallback((entry: EntryView) => {
+    const delivery = results.data?.[entry.id];
+    return [entry.id, describe(entry), entry.enabled ? "Enabled" : "Disabled", ...entry.problems,
+      delivery ? (delivery.ok ? "delivered" : `failed ${delivery.detail}`) : "Last delivery never"].join("\n");
+  }, [results.data]);
+  const paging = usePaging(shown, "Channels", text, channelText);
   return (
     <section className="flex flex-col gap-3" aria-label="Channels">
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
@@ -45,11 +50,11 @@ function Channels() {
       )}
       {list.data && items.length === 0 && <EmptyState title="No channels" hint="Create one with New channel." />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching channels" hint="Change the search." />}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((e) => {
           const r = results.data?.[e.id];
           return (
-            <li key={e.id} data-nav-item={e.id} className={`${surface} flex flex-col gap-2 p-4`}>
+            <li key={e.id} {...paging.findProps(e)} data-nav-item={e.id} className={`${surface} flex flex-col gap-2 p-4`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{e.id}</span>
                 <EnabledBadge enabled={e.enabled} />

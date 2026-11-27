@@ -22,13 +22,43 @@ export function toolCategory(name: string): ToolCategory {
   return "tool";
 }
 
-export function formatCost(cost: number): string {
-  return `$${cost.toFixed(2)}`;
+export function sessionLabel(s: TranscriptSession, formatTime: (ms: number) => string): string {
+  const parts = [s.agent, s.title, formatTime(s.created)];
+  return parts.filter((p) => p.length > 0).join(" · ");
 }
 
-export function sessionLabel(s: TranscriptSession, formatTime: (ms: number) => string): string {
-  const parts = [s.agent, s.title, formatTime(s.created), formatCost(s.cost)];
-  return parts.filter((p) => p.length > 0).join(" · ");
+export interface TranscriptTurn {
+  id: string;
+  session: TranscriptSession;
+  sessionNumber: number;
+  turnNumber: number;
+  started: number;
+  entries: TranscriptEntry[];
+}
+
+function sessionTurns(session: TranscriptSession, sessionNumber: number): TranscriptTurn[] {
+  const entries = session.entries.filter((entry) => entry.kind !== "reasoning").sort((a, b) => a.ts - b.ts);
+  const groups: TranscriptEntry[][] = [[]];
+  for (const entry of entries) {
+    const current = groups[groups.length - 1];
+    if (entry.kind === "prompt" && current && current.length > 0) groups.push([entry]);
+    else current?.push(entry);
+  }
+  return groups.map((group, index) => ({
+    id: `${session.sessionId}:${index}`,
+    session,
+    sessionNumber,
+    turnNumber: index + 1,
+    started: group[0]?.ts ?? session.created,
+    entries: group,
+  }));
+}
+
+export function transcriptTurns(sessions: readonly TranscriptSession[]): TranscriptTurn[] {
+  return [...sessions]
+    .sort((a, b) => a.created - b.created || a.sessionId.localeCompare(b.sessionId))
+    .flatMap((session, index) => sessionTurns(session, index + 1))
+    .sort((a, b) => a.started - b.started || a.sessionNumber - b.sessionNumber || a.turnNumber - b.turnNumber);
 }
 
 export function isTruncated(entry: TranscriptEntry): boolean {

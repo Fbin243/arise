@@ -114,10 +114,10 @@ function details(hook: WebhookView): string {
   return parts.join(" · ");
 }
 
-function HookCard({ hook }: { hook: WebhookView }) {
+function HookCard({ hook, find }: { hook: WebhookView; find: Record<string, string | undefined> }) {
   const [open, setOpen] = useState(false);
   return (
-    <li data-nav-item={hook.id} className={`${surface} flex flex-col gap-2 p-4`}>
+    <li {...find} data-nav-item={hook.id} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 font-mono text-lg font-medium wrap-anywhere">{hook.id}</span>
         <Badge tone={hook.enabled ? "ok" : "neutral"}>{hook.enabled ? "enabled" : "disabled"}</Badge>
@@ -150,10 +150,10 @@ function HookCard({ hook }: { hook: WebhookView }) {
         </p>
       ))}
       {open && (
-        <>
+        <div data-page-find-native="">
           <Deliveries id={hook.id} />
           <SendTest id={hook.id} />
-        </>
+        </div>
       )}
     </li>
   );
@@ -168,6 +168,11 @@ const hookStates: Record<HookFilter, (h: WebhookView) => boolean> = {
   disabled: (h) => !h.enabled,
 };
 
+function hookText(hook: WebhookView): string {
+  return [hook.id, hook.enabled ? "enabled" : "disabled", hook.verify, hook.url ?? hook.route,
+    hook.description, details(hook), hook.lastDelivery?.status, ...hook.problems, ...hook.warnings].join("\n");
+}
+
 function Hooks() {
   const query = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks, refetchInterval: 15000 });
   const [text, setText] = useState("");
@@ -177,7 +182,7 @@ function Hooks() {
     (h) =>
       hookStates[state](h) && matchesQuery(text, h.id, h.url, h.route, h.description, h.verify, h.deliver.join(" "), h.problems.join(" ")),
   );
-  const paging = usePaging(shown, "Webhook routes", `${text}|${state}`);
+  const paging = usePaging(shown, "Webhook routes", `${text}|${state}`, hookText);
   return (
     <section className="flex flex-col gap-3" aria-label="Webhook routes">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
@@ -196,9 +201,9 @@ function Hooks() {
       )}
       {query.data && items.length === 0 && <EmptyState title="No webhooks" />}
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching routes" hint="Change the search or the state filter." />}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((h) => (
-          <HookCard key={h.id} hook={h} />
+          <HookCard key={h.id} hook={h} find={paging.findProps(h)} />
         ))}
       </ul>
       <Pager {...paging.pager} />

@@ -159,6 +159,26 @@ describe("transcript api", () => {
     expect(fake.calls[0]?.known).toEqual([]);
   });
 
+  it("revalidates unchanged transcript bodies and sends a full snapshot when content changes", async () => {
+    const sessions = [session];
+    const ctx = setup({}, { transcript: () => Promise.resolve(sessions) });
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
+    const first = await ctx.app.request(`/api/quests/${id}/transcript`);
+    const tag = first.headers.get("etag");
+    expect(tag).toBeTruthy();
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    const unauthenticated = await ctx.rawApp.request(`/api/quests/${id}/transcript`, { headers: { "If-None-Match": tag ?? "" } });
+    expect(unauthenticated.status).toBe(401);
+    const same = await ctx.app.request(`/api/quests/${id}/transcript`, { headers: { "If-None-Match": tag ?? "" } });
+    expect(same.status).toBe(304);
+    expect(await same.text()).toBe("");
+    sessions[0] = { ...session, entries: [] };
+    const changed = await ctx.app.request(`/api/quests/${id}/transcript`, { headers: { "If-None-Match": tag ?? "" } });
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("etag")).not.toBe(tag);
+    expect(await changed.json()).toEqual({ sessions });
+  });
+
   it("returns 404 for an unknown quest", async () => {
     const ctx = setup({}, createFakeTranscript().port);
     expect((await ctx.app.request("/api/quests/nope/transcript")).status).toBe(404);

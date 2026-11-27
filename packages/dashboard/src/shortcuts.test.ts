@@ -163,6 +163,8 @@ describe("typing guard", () => {
     expect(closesHelp("toggleSidebar")).toBe(true);
     expect(closesHelp("help")).toBe(false);
     expect(closesHelp("close")).toBe(false);
+    expect(closesHelp("page.find")).toBe(false);
+    expect(closesHelp("page.find.cmd")).toBe(false);
   });
 
   it("ignores repeats, composition, modals and bare modifiers", () => {
@@ -180,6 +182,11 @@ describe("typing guard", () => {
     expect(shouldHandle({ ...base, repeatable: true, composing: true })).toBe(false);
     expect(isRepeatableChord("ctrl+d", effectiveBindings({}))).toBe(true);
     expect(isRepeatableChord("ctrl+u", effectiveBindings({}))).toBe(true);
+    expect(isRepeatableChord("j", effectiveBindings({}))).toBe(true);
+    expect(isRepeatableChord("k", effectiveBindings({}))).toBe(true);
+    expect(isRepeatableChord("x", effectiveBindings({ "list.next": "x" }))).toBe(true);
+    expect(isRepeatableChord("j", effectiveBindings({ "list.next": "x" }))).toBe(false);
+    expect(isRepeatableChord("d", effectiveBindings({}))).toBe(false);
     expect(isRepeatableChord("n", effectiveBindings({}))).toBe(false);
     expect(isRepeatableChord(null, effectiveBindings({}))).toBe(false);
   });

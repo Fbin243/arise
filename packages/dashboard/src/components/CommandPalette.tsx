@@ -31,16 +31,21 @@ function useItems(): PaletteItem[] {
       queryKey: ["registry", "list", k.kind, scope.repo],
       queryFn: () => api.registryList(k.kind, scope.repo),
     })),
+    combine: combineLists,
   });
   return useMemo(() => {
     const all = quests.data ?? [];
     const scoped = scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo);
     const questItems = scoped.map((q): PaletteItem => ({ tab: "quests", id: q.id, label: q.title, hint: `Quest ${q.stage} ${q.status}` }));
     const registry = KINDS.flatMap((k, i) =>
-      (lists[i]?.data?.items ?? []).map((e): PaletteItem => ({ tab: k.tab, id: e.id, label: e.id, hint: k.noun })),
+      (lists[i]?.items ?? []).map((e): PaletteItem => ({ tab: k.tab, id: e.id, label: e.id, hint: k.noun })),
     );
     return [...questItems, ...registry];
   }, [quests.data, lists, scope.repo]);
+}
+
+function combineLists(results: readonly { data: Awaited<ReturnType<typeof api.registryList>> | undefined }[]) {
+  return results.map((result) => result.data);
 }
 
 interface ResultsProps {
