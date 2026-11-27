@@ -33,17 +33,9 @@ test("classifies the pinned V2 documented tools and utilities", () => {
   expect(agentName("reader")).toBe("arise-reader");
 });
 
-test("denies everything before baseline discovery and explicit capability grants", () => {
+test("leaves undeclared permissions to the runtime", () => {
   const rules = permissions(profile);
-  expect(rules[0]).toEqual({ action: "*", resource: "*", effect: "deny" });
-  expect(rules).toContainEqual({ action: "read", resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "edit", resource: "*", effect: "deny" });
-  expect(rules.filter((rule) => rule.effect === "allow").every((rule) => TOOL_CLASSES[rule.action] === "safe")).toBe(true);
-  expect(rules).toContainEqual({ action: "question", resource: "*", effect: "deny" });
-  expect(rules).toContainEqual({ action: "subagent", resource: "*", effect: "deny" });
-  expect(rules).toContainEqual({ action: "execute", resource: "*", effect: "deny" });
-  expect(rules).toContainEqual({ action: "browser", resource: "*", effect: "deny" });
-  expect(rules.at(-1)).toEqual({ action: "external_directory", resource: "*", effect: "deny" });
+  expect(rules).toEqual([]);
 });
 
 test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP tools/resources", () => {
@@ -58,7 +50,7 @@ test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP too
       tools: [{ id: "test", description: "", command: "bun", args: ["test"], env: {} }],
       mcps: [mcp],
     },
-    tools: { webfetch: true, websearch: true, shell: true, question: true, execute: true },
+    tools: { edit: true, webfetch: true, websearch: true, shell: false, external_directory: false },
   });
   expect(rules).toContainEqual({ action: "edit", resource: "*", effect: "allow" });
   expect(rules).toContainEqual({ action: "shell", resource: "bun test *", effect: "allow" });
@@ -71,6 +63,43 @@ test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP too
   expect(rules).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
   expect(skillName({ ...skill, body: "other" })).not.toBe(skillName(skill));
   expect(serverName({ ...mcp, headers: { token: "different" } })).not.toBe(serverName(mcp));
+});
+
+test("opts into unrestricted shell for one profile without changing other restrictions", () => {
+  const granted = permissions({ ...profile, tools: { shell: true } });
+  expect(granted).toContainEqual({ action: "shell", resource: "*", effect: "allow" });
+  expect(granted).toEqual([{ action: "shell", resource: "*", effect: "allow" }]);
+  expect(permissions(profile)).not.toContainEqual({ action: "shell", resource: "*", effect: "allow" });
+  expect(permissions({ ...profile, tools: { shell: false } })).not.toContainEqual({
+    action: "shell",
+    resource: "*",
+    effect: "allow",
+  });
+});
+
+test("applies arbitrary agent permission overrides last, including disabled baseline tools", () => {
+  const rules = permissions({
+    ...profile,
+    tools: { external_directory: true, subagent: true, execute: true, question: true, read: false, custom_tool: true },
+  });
+  expect(rules.slice(-6)).toEqual([
+    { action: "external_directory", resource: "*", effect: "allow" },
+    { action: "subagent", resource: "*", effect: "allow" },
+    { action: "execute", resource: "*", effect: "allow" },
+    { action: "question", resource: "*", effect: "allow" },
+    { action: "read", resource: "*", effect: "deny" },
+    { action: "custom_tool", resource: "*", effect: "allow" },
+  ]);
+  expect(permissions(profile)).toEqual([]);
+});
+
+test("supports explicit deny defaults before declared capabilities and individual overrides", () => {
+  const rules = permissions({ ...profile, tools: { "*": false, read: true, edit: false } });
+  expect(rules).toEqual([
+    { action: "*", resource: "*", effect: "deny" },
+    { action: "read", resource: "*", effect: "allow" },
+    { action: "edit", resource: "*", effect: "deny" },
+  ]);
 });
 
 test("warns once for unknown names without treating configured MCP tools as unknown", () => {

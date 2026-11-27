@@ -62,16 +62,11 @@ export function serverName(mcp: BoundMcp): string {
 }
 
 export function permissions(profile: Profile): Rule[] {
-  const rules: Rule[] = [{ action: "*", resource: "*", effect: "deny" }];
-  for (const [action, category] of Object.entries(TOOL_CLASSES)) {
-    if (category === "safe") rules.push({ action, resource: "*", effect: "allow" });
-  }
-  rules.push({ action: "edit", resource: "*", effect: profile.binding.permissions.workspace === "write" ? "allow" : "deny" });
+  const rules: Rule[] = [];
+  const all = profile.tools?.["*"];
+  if (all !== undefined) rules.push({ action: "*", resource: "*", effect: all ? "allow" : "deny" });
   for (const tool of profile.binding.tools) {
     rules.push({ action: "shell", resource: [tool.command, ...tool.args, "*"].join(" "), effect: "allow" });
-  }
-  for (const action of ["webfetch", "websearch"]) {
-    if (profile.tools?.[action] === true) rules.push({ action, resource: "*", effect: "allow" });
   }
   for (const skill of profile.binding.skills) rules.push({ action: "skill", resource: skillName(skill), effect: "allow" });
   for (const mcp of profile.binding.mcps) {
@@ -82,10 +77,9 @@ export function permissions(profile: Profile): Rule[] {
       { action: "opencode_read_mcp_resource", resource: `${name}:*`, effect: "allow" },
     );
   }
-  for (const [action, category] of Object.entries(TOOL_CLASSES)) {
-    if (category === "denied") rules.push({ action, resource: "*", effect: "deny" });
+  for (const [action, enabled] of Object.entries(profile.tools ?? {})) {
+    if (action !== "*") rules.push({ action, resource: "*", effect: enabled ? "allow" : "deny" });
   }
-  rules.push({ action: "external_directory", resource: "*", effect: "deny" });
   return rules;
 }
 

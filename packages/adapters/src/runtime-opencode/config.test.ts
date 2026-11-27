@@ -20,17 +20,15 @@ test("renders locked defaults, disabled built-ins and explicit profiles", () => 
   expect(config["plugins"]).toEqual(["@tarquinen/opencode-dcp@3.2.1"]);
   expect(config["instructions"]).toBeUndefined();
   expect(config["policies"]).toEqual([
-    { action: "tool.use", resource: "external_directory:*", effect: "deny" },
     { action: "plugin.use", resource: "*", effect: "deny" },
     { action: "plugin.use", resource: "@tarquinen/opencode-dcp", effect: "allow" },
   ]);
   expect(config["skills"]).toEqual(["/skills"]);
   expect(config["agents"]).toMatchObject({
-    build: { disabled: true },
-    compaction: { disabled: true },
     "arise-locked": { permissions: [{ action: "*", resource: "*", effect: "deny" }] },
     "arise-reader": { model: "test/model", mode: "primary" },
   });
+  expect(config["permissions"]).toBeUndefined();
   expect(config["mcp"]).toEqual({ servers: { [serverName(mcp)]: { type: "remote", url: mcp.url, headers: {} } } });
 });
 
@@ -108,7 +106,7 @@ test("defaults DCP to a private 100K context threshold and grants compression to
     });
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(render({ profiles: [profile], skills: [], mcps: [] }, "/skills", () => undefined).config["agents"]).toMatchObject({
-      "arise-reader": { permissions: expect.arrayContaining([{ action: "compress", resource: "*", effect: "allow" }]) },
+      "arise-reader": { permissions: [] },
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

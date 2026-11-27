@@ -4,10 +4,8 @@ import type { BoundMcp, BoundSkill } from "@arise/sdk/ports";
 import { mcpConfig, type EnvLookup } from "../mcp-attach.js";
 import { agentName, permissions, serverName, skillName, type Profile } from "./policy.js";
 
-const DISABLED_AGENTS = ["build", "plan", "general", "explore", "compaction", "title", "summary"];
 const LOCKED = [{ action: "*", resource: "*", effect: "deny" }];
 const POLICIES = [
-  { action: "tool.use", resource: "external_directory:*", effect: "deny" },
   { action: "plugin.use", resource: "*", effect: "deny" },
   { action: "plugin.use", resource: "@tarquinen/opencode-dcp", effect: "allow" },
 ];
@@ -26,7 +24,6 @@ export interface Rendered {
 
 export function render(catalog: Catalog, skillsDirectory: string, lookup: EnvLookup): Rendered {
   const agents: Record<string, object> = {};
-  for (const id of DISABLED_AGENTS) agents[id] = { disabled: true };
   agents["arise-locked"] = { mode: "primary", permissions: LOCKED };
   agents["arise-complete"] = { mode: "primary", permissions: LOCKED };
   const skills = new Map<string, BoundSkill>();
@@ -53,7 +50,6 @@ export function render(catalog: Catalog, skillsDirectory: string, lookup: EnvLoo
     $schema: "https://opencode.ai/config.json",
     update: "disable",
     default_agent: "arise-locked",
-    permissions: LOCKED,
     agents,
     mcp: { servers },
     skills: [skillsDirectory],

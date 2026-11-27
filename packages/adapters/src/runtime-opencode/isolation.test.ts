@@ -145,15 +145,18 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   const skill = { id: "style", description: "Style guide", body: "SKILL_BODY_SENTINEL", path: "/source" };
   const mcp = { id: "private", description: "", url: privateMcp.url, args: [], env: {}, headers: {} };
   const base: AgentBinding = { system: "", permissions: { workspace: "read" }, skills: [], tools: [], mcps: [] };
-  const reader: Profile = { id: "reader", model: "fixture/fixture", binding: base };
+  const restricted = { "*": false, read: true, glob: true, grep: true, compress: true, execute: false };
+  const reader: Profile = { id: "reader", model: "fixture/fixture", binding: base, tools: restricted };
   const writer: Profile = {
     id: "writer",
     model: "fixture/fixture",
+    tools: { ...restricted, edit: true },
     binding: { ...base, permissions: { workspace: "write" }, skills: [skill], mcps: [mcp] },
   };
   const runner: Profile = {
     id: "runner",
     model: "fixture/fixture",
+    tools: restricted,
     binding: { ...base, tools: [{ id: "mark", description: "", command: "touch", args: [join(directory, "allowed.marker")], env: {} }] },
   };
   let host: Host;
@@ -171,6 +174,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
       model: profile.model ?? "fixture/fixture",
       prompt,
       binding: profile.binding,
+      ...(profile.tools === undefined ? {} : { runtimeOptions: { tools: profile.tools } }),
       ...(sessionId === undefined ? {} : { sessionId }),
     });
     return { ...parseRequest(model.requests.find((entry) => entry.includes(prompt))), sessionId: result.sessionId };
@@ -243,7 +247,8 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(skills).toContain(skillName(skill));
     const agents = (await host.agent.list({ location: { directory } })).data.map((agent) => agent.id);
     expect(agents).toContain(agentName("writer"));
-    for (const hidden of ["foreign", "build", "plan", "general", "explore"]) expect(agents).not.toContain(hidden);
+    expect(agents).not.toContain("foreign");
+    for (const builtin of ["build", "plan", "general", "explore"]) expect(agents).toContain(builtin);
     for (const name of ["usercfgskill", "agentsskill", "claudeskill", "INVISIBLE_SKILL_SENTINEL"]) {
       expect(skills).not.toContain(name);
     }
@@ -281,7 +286,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(agents).toContain("repoagent");
   }, 30000);
 
-  test("keeps repository plugins and external directories blocked by the generated policies", async () => {
+  test("keeps repository plugins blocked without overriding explicit session permissions", async () => {
     await host.agent.list({ location: { directory } });
     await Bun.sleep(1000);
     await userService.client.agent.list({ location: { directory: controlDirectory } });
@@ -308,9 +313,9 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
       return JSON.stringify(await host.sessions.context({ sessionID: session.id }));
     };
     const outside = join(root, "policy-outside.txt");
-    const blocked = await run("go outside", outside);
-    expect(existsSync(outside)).toBe(false);
-    expect(blocked).toContain("Blocked by configuration policy");
+    const outsideResult = await run("go outside", outside);
+    expect(existsSync(outside)).toBe(true);
+    expect(outsideResult).not.toContain("Blocked by configuration policy");
     const inside = join(directory, "policy-inside.txt");
     const allowed = await run("go inside", inside);
     expect(existsSync(inside)).toBe(true);
@@ -328,6 +333,18 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     const inside = join(directory, "writer.txt");
     await attempt(writer, "write", { path: inside, content: "x" });
     expect(existsSync(inside)).toBe(true);
+    const explicitlyAllowed = join(root, "explicit-outside.txt");
+    await attempt({ ...writer, tools: { ...writer.tools, external_directory: true } }, "write", {
+      path: explicitlyAllowed,
+      content: "x",
+    });
+    expect(existsSync(explicitlyAllowed)).toBe(true);
+  }, 60000);
+
+  test("inherits runtime write permissions when no Arise access rules are declared", async () => {
+    const path = join(root, "runtime-default-write.txt");
+    await attempt({ ...reader, id: "runtime-default", tools: { execute: false } }, "write", { path, content: "x" });
+    expect(readFileSync(path, "utf8")).toBe("x");
   }, 60000);
 
   test("blocks undeclared skills and exposes declared ones only to their agent", async () => {

@@ -149,7 +149,7 @@ test("creates sessions on the arise agent with its permissions and sends only th
     prompt: "task",
     binding: { ...binding, system: "  be careful  ", skills: [{ id: "s", description: "", body: "SKILL BODY", path: "/s" }] },
   });
-  expect(calls).toEqual(["create:arise-writer:*"]);
+  expect(calls).toEqual(["create:arise-writer:skill"]);
   expect(prompts).toEqual(["be careful\n\ntask"]);
   await runtime.close();
 });
@@ -158,7 +158,7 @@ test("switches agent and permissions when a session is reused by another agent",
   const calls: string[] = [];
   const runtime = await createOpenCodeRuntime({ host: recordingHost(calls) });
   await collectAgentRun(runtime, { ...req, sessionId: "ses-1", agent: "reviewer" });
-  expect(calls).toEqual(["switchAgent:arise-reviewer", "update:true", "switchModel"]);
+  expect(calls).toEqual(["switchAgent:arise-reviewer", "update:false", "switchModel"]);
   await runtime.close();
 });
 
@@ -240,7 +240,7 @@ test("passes declared web tools and drains runs before reloading configuration",
   const runtime = await createOpenCodeRuntime({ host });
   await collectAgentRun(runtime, { ...req, runtimeOptions: { tools: { webfetch: true, lint: false, bad: "x" } } });
   expect(profiles[0]).toBe('{"webfetch":true,"lint":false}');
-  expect(calls).toEqual(["apply", "create:arise-writer:*"]);
+  expect(calls).toEqual(["apply", "create:arise-writer:webfetch"]);
   await runtime.close();
 });
 
