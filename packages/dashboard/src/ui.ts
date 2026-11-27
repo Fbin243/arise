@@ -31,7 +31,6 @@ export const actions = "my-3 flex flex-wrap items-center gap-2";
 export const backdrop = "fixed inset-0 z-9 cursor-default bg-bg/75 motion-fade";
 export const panel =
   "fixed inset-y-0 right-0 z-10 flex w-[min(37.5rem,100%)] motion-drawer flex-col overflow-x-hidden overflow-y-auto border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 *:shrink-0";
-export const panelFull = "fixed inset-0 z-10 motion-drawer overflow-x-hidden overflow-y-auto bg-bg-2";
 export const panelBody = "mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 pb-5 *:shrink-0";
 export const panelHeader = "sticky top-0 z-1 -mx-5 mb-1 flex items-start justify-between gap-3 border-b border-line bg-bg-2 px-5 pt-4 pb-3";
 export const panelTitle = "mt-1.5 font-display text-2xl leading-tight font-semibold wrap-anywhere";
@@ -99,20 +98,6 @@ export function pill(status: string): string {
 }
 
 export const errorText = "min-w-0 max-h-64 overflow-y-auto overscroll-contain text-md whitespace-pre-wrap wrap-anywhere text-bad";
-
-export const livePanel = "border border-line bg-bg px-3 py-2 font-mono text-xs";
-export const liveLine = "flex items-baseline gap-3 py-0.5";
-export const liveAgent = "w-24 shrink-0 text-right wrap-anywhere text-accent";
-export const liveText = "min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap";
-
-export const liveTone: Record<"tool" | "text" | "reasoning" | "result" | "step" | "error", string> = {
-  tool: "text-ok",
-  text: "",
-  reasoning: "text-muted italic",
-  result: "text-code",
-  step: "text-dim",
-  error: "text-bad",
-};
 
 export const transcriptBox = "border border-line bg-bg px-3 py-2 font-mono text-xs";
 export const transcriptEntry = "py-0.75";

@@ -6,13 +6,11 @@ import { matchesQuery } from "../filter";
 import { LANES } from "../lanes";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
-import { useDrawerFocus } from "../use-drawer-focus";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { ghostButton, label } from "../ui";
-import { Presence } from "../components/Presence";
 import { Board } from "./QuestBoard";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
@@ -40,7 +38,6 @@ function Stat({ name, value, alert = false }: { name: string; value: string; ale
 }
 
 export function QuestsPage({ route }: { route: Route }) {
-  useDrawerFocus(route.id !== null);
   const { scope } = useScope();
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
   const [query, setQuery] = useState("");
@@ -54,6 +51,7 @@ export function QuestsPage({ route }: { route: Route }) {
   const total = list.reduce((s, q) => s + q.costUsd, 0);
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
+  if (route.id !== null) return <PageLayout><Detail key={route.id} id={route.id} onClose={() => navigate("quests")} /></PageLayout>;
   return (
     <PageLayout>
       <PageTitle
@@ -100,7 +98,6 @@ export function QuestsPage({ route }: { route: Route }) {
       )}
       <Board quests={paging.rows} onOpen={(id) => navigate("quests", id)} open={route.id} />
       <Pager {...paging.pager} />
-      <Presence show={route.id !== null}>{route.id && <Detail key={route.id} id={route.id} onClose={() => navigate("quests")} />}</Presence>
     </PageLayout>
   );
 }

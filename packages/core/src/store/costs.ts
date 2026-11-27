@@ -73,11 +73,13 @@ export class CostsRepo {
     );
   }
 
-  list(questId: string): { agent: string; model: string | null; step: string | null; session_id: string | null }[] {
+  list(
+    questId: string,
+  ): { agent: string; model: string | null; step: string | null; session_id: string | null; usd: number; tokens: number }[] {
     return this.db.all(
       this.db.qb
         .selectFrom("costs")
-        .select(["agent", "model", "step", "session_id"])
+        .select(["agent", "model", "step", "session_id", "usd", "tokens"])
         .where("quest_id", "=", questId)
         .orderBy("created_at")
         .orderBy(sql`rowid`),

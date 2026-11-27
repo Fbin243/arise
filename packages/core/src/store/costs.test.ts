@@ -27,6 +27,10 @@ test("groups cost by agent and lists sessions", () => {
   expect(store.costs.byAgent("q1")).toEqual([{ agent: "w", usd: 3, tokens: 30, runs: 2 }]);
   expect(store.costs.sessionIds("q1")).toEqual(["x1"]);
   expect(store.costs.list("q1")).toHaveLength(2);
+  expect(store.costs.list("q1")).toMatchObject([
+    { step: "s1", usd: 1, tokens: 10 },
+    { step: "s1", usd: 2, tokens: 20 },
+  ]);
   const range = { from: 0, to: Date.now() + 10_000 };
   expect(store.costs.grouped({ ...range, groupBy: "pipeline", repoId: null }).map((r) => [r.key, r.usd])).toEqual([
     ["pb", 4],

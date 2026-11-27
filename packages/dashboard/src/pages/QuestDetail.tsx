@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Drawer } from "../components/Drawer";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { Swap } from "../components/Motion";
@@ -8,10 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
-import { LivePanel } from "../LivePanel";
 import { TranscriptPanel } from "../TranscriptPanel";
 import { PlanPanel } from "../PlanPanel";
-import { CloseButton } from "../components/Page";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FactsPanel } from "../components/FactsPanel";
@@ -22,7 +19,6 @@ import { QuestTimeline } from "../components/QuestTimeline";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
 import { routedBy } from "../routes-text";
-import { useLockPageScroll } from "../use-lock-page-scroll";
 import {
   actions,
   button,
@@ -31,17 +27,12 @@ import {
   ghostButton,
   muted,
   panelBody,
-  panelFull,
   panelHeader,
   panelTitle,
   pill,
   primaryButton,
   reason,
   statusLabel,
-  td,
-  th,
-  table,
-  tableBox,
 } from "../ui";
 
 function PauseButton({ pending, onPause }: { pending: boolean; onPause: () => void }) {
@@ -241,12 +232,10 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <LivePanel key={`live-${data.id}`} questId={data.id} running={data.activity === "active"} />
-      <TranscriptPanel key={`transcript-${data.id}`} questId={data.id} />
+      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} />
       <SteerForm value={text} onChange={setText} steer={m.steer} />
       <PlanPanel data={data} />
       <QuestTimeline questId={data.id} live={data.stage !== "done" && data.stage !== "failed"} now={now} />
-      <Costs data={data} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
         <EventsTable events={data.events} />
@@ -268,8 +257,7 @@ function DetailBody({ data, sessions }: { data: QuestDetail; sessions: string[] 
 }
 
 export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
-  useLockPageScroll();
-  const { data } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
+  const { data, error } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
   const transcript = useQuery({
     queryKey: ["transcript", id],
     queryFn: () => api.transcript(id),
@@ -278,9 +266,11 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   });
   const sessions = [...new Set([...(data?.sessions ?? []), ...(transcript.data?.sessions.map((s) => s.sessionId) ?? [])])];
   return (
-    <Drawer className={panelFull} label="Quest" onClose={onClose}>
+    <section aria-label="Quest detail" className="min-w-0">
+      <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
       <div className={panelBody}>
-        <Reveal loading={!data} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
+        {error && <p role="alert" className={reason}>{error.message}</p>}
+        <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
         {data && <>
         <header className={panelHeader}>
           <div className="min-w-0">
@@ -289,13 +279,12 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               {shortTitle(data.title)}
             </h2>
           </div>
-          <CloseButton label="Close quest" onClick={onClose} />
         </header>
         <DetailBody data={data} sessions={sessions} />
         </>}
         </Reveal>
       </div>
-    </Drawer>
+    </section>
   );
 }
 
@@ -320,35 +309,5 @@ function DetailLinks({ facts }: { facts: Record<string, unknown> }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Costs({ data }: { data: QuestDetail }) {
-  if (!data.costs.length) return null;
-  return (
-    <Collapsible title="Costs">
-      <div className={tableBox}>
-        <table className={table}>
-          <thead>
-            <tr>
-              <th className={th}>Agent</th>
-              <th className={`${th} text-right`}>Runs</th>
-              <th className={`${th} text-right`}>Tokens</th>
-              <th className={`${th} text-right`}>Cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.costs.map((c) => (
-              <tr key={c.agent}>
-                <td className={td}>{c.agent}</td>
-                <td className={`${td} text-right font-mono`}>{c.runs}</td>
-                <td className={`${td} text-right font-mono`}>{c.tokens}</td>
-                <td className={`${td} text-right font-mono`}>${c.usd.toFixed(3)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Collapsible>
   );
 }

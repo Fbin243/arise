@@ -30,7 +30,7 @@ function Truncated({ entry }: { entry: TranscriptEntry }) {
   return <div className="text-3xs text-warn">truncated</div>;
 }
 
-function Entry({ entry }: { entry: TranscriptEntry }) {
+function Entry({ entry, expanded = false }: { entry: TranscriptEntry; expanded?: boolean }) {
   const tone = `${transcriptEntry} ${transcriptEntryTone[entry.kind]}`;
   switch (entry.kind) {
     case "text":
@@ -41,18 +41,10 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
         </div>
       );
     case "reasoning":
-      return (
-        <details className={tone} open>
-          <summary className={transcriptSummary}>
-            <span className={transcriptBadge.thought}>thought</span>
-          </summary>
-          <pre className={transcriptPre}>{entry.text}</pre>
-          <Truncated entry={entry} />
-        </details>
-      );
+      return null;
     case "prompt":
       return (
-        <details className={tone}>
+        <details className={tone} open={expanded}>
           <summary className={transcriptSummary}>
             <span className={transcriptBadge.prompt}>prompt</span>
           </summary>
@@ -64,11 +56,11 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
       const status = toolStatusTone[entry.status];
       const category = toolCategory(entry.name);
       return (
-        <details className={tone}>
+        <details className={tone} open={expanded}>
           <summary className={`${transcriptSummary} flex items-baseline gap-2`}>
             <span className={transcriptBadge[category]}>{category}</span>
             <span className={entry.status === "error" ? status.name : toolNameTone[category]}>{entry.name}</span>
-            <span className="min-w-0 flex-1 truncate text-muted">{entry.summary}</span>
+            <span className="min-w-0 flex-1 whitespace-pre-wrap line-clamp-3 wrap-anywhere text-muted">{entry.summary}</span>
             <span className={status.mark}>{statusMark(entry.status)}</span>
           </summary>
           <div className={transcriptIoLabel}>Input</div>
@@ -89,23 +81,28 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
 }
 
 export function TranscriptSessionView({ session }: { session: TranscriptSession }) {
+  const entries = session.entries.filter((entry) => entry.kind !== "reasoning");
+  const recent = entries.slice(-3);
+  const older = entries.slice(0, -3);
   return (
     <details className="not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-1" open>
-      <summary className="cursor-pointer py-1 text-accent">{sessionLabel(session, formatTime)}</summary>
+      <summary className="cursor-pointer truncate whitespace-nowrap py-1 text-accent" title={sessionLabel(session, formatTime)}>{sessionLabel(session, formatTime)}</summary>
       <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>
-      {session.entries.length === 0 && <div className={transcriptEmpty}>No entries</div>}
-      {session.entries.map((e, i) => (
-        <Entry key={`${session.sessionId}-${String(e.ts)}-${String(i)}`} entry={e} />
-      ))}
+      {entries.length === 0 && <div className={transcriptEmpty}>No entries</div>}
+      {older.length > 0 && <details className="mb-2">
+        <summary className={transcriptSummary}>Earlier logs ({older.length})</summary>
+        {older.map((e, i) => <Entry key={`${String(e.ts)}-${String(i)}`} entry={e} />)}
+      </details>}
+      {recent.map((e, i) => <Entry key={`${String(e.ts)}-${String(older.length + i)}`} entry={e} expanded />)}
     </details>
   );
 }
 
 function Body({ questId, sessions }: { questId: string; sessions: TranscriptSession[] }) {
-  if (sessions.length === 0) return <div className={transcriptEmpty}>No transcript recorded</div>;
+  if (sessions.length === 0) return <div className={transcriptEmpty}>Waiting for logs…</div>;
   return (
     <div className={transcriptBox}>
-      {sessions.map((s) => (
+      {[...sessions].sort((a, b) => a.created - b.created).map((s) => (
         <div key={s.sessionId}>
           <RuntimeQuestions questId={questId} sessionId={s.sessionId} />
           <TranscriptSessionView session={s} />
@@ -115,18 +112,19 @@ function Body({ questId, sessions }: { questId: string; sessions: TranscriptSess
   );
 }
 
-export function TranscriptPanel({ questId }: { questId: string }) {
+export function TranscriptPanel({ questId, running = false }: { questId: string; running?: boolean }) {
   const [open, setOpen] = useState(true);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["transcript", questId],
     queryFn: () => api.transcript(questId),
     enabled: open,
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
+    staleTime: 2000,
+    refetchInterval: open ? 2000 : false,
+    refetchOnWindowFocus: true,
   });
   return (
     <Collapsible
-      title="Transcript"
+      title={running ? "Logs · live" : "Logs"}
       open={open}
       onToggle={setOpen}
       actions={
@@ -138,8 +136,8 @@ export function TranscriptPanel({ questId }: { questId: string }) {
       }
     >
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
-      {!error && !data && <div className={transcriptEmpty}>Loading transcript...</div>}
-      {!error && data && <Body questId={questId} sessions={data.sessions} />}
+      {!data && !error && <div className={transcriptEmpty}>Loading logs…</div>}
+      {data && <Body questId={questId} sessions={data.sessions} />}
     </Collapsible>
   );
 }

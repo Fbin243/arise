@@ -91,7 +91,7 @@ export function questViewRoutes(d: QuestViewDeps) {
     })
     .get("/quests/:id/timeline", (c) => {
       if (!engine.store.quests.get(c.req.param("id"))) throw new HttpError(404, "not found");
-      return c.json({ transitions: engine.queries.timeline(c.req.param("id")) });
+      return c.json({ transitions: engine.queries.timeline(c.req.param("id")), costs: engine.store.costs.list(c.req.param("id")) });
     })
     .get("/quests/:id/steps", (c) => {
       if (!engine.store.quests.get(c.req.param("id"))) throw new HttpError(404, "not found");

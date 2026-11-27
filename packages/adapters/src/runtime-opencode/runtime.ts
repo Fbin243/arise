@@ -19,6 +19,7 @@ import { watchPermissions } from "./guard.js";
 import { agentName, permissions, type Profile } from "./policy.js";
 import { createOpenCodeTranscript } from "./transcript.js";
 import { contextMessages } from "../context-messages.js";
+import { officialSessionCost } from "./pricing.js";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -251,10 +252,15 @@ class OpenCodeSessions implements OpenCodeRuntime {
 
   private async resultOf(a: AgentRunArgs, sessionID: string): Promise<AgentRunResult> {
     const info = await this.host.sessions.get({ sessionID });
-    const totalTokens = info.tokens.input + info.tokens.output + info.tokens.reasoning;
-    const costDelta = info.cost - (this.lastCost.get(sessionID) ?? 0);
+    const totalTokens =
+      info.tokens.input + info.tokens.output + info.tokens.reasoning + (info.tokens.cache?.read ?? 0) + (info.tokens.cache?.write ?? 0);
+    const cost = info.cost > 0 ? info.cost : await officialSessionCost(this.host, sessionID);
+    if (info.cost === 0 && cost > 0) {
+      this.warn(`Session ${sessionID}: cost estimated from official OpenAI Standard API token rates, not a subscription invoice`);
+    }
+    const costDelta = cost - (this.lastCost.get(sessionID) ?? 0);
     const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
-    this.lastCost.set(sessionID, info.cost);
+    this.lastCost.set(sessionID, cost);
     this.lastTokens.set(sessionID, totalTokens);
     const messages = contextMessages(await this.host.sessions.context({ sessionID }));
     const assistants = messages.filter((m) => m.type === "assistant");

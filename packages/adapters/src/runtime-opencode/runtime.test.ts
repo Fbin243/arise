@@ -59,6 +59,35 @@ test("maps a fake OpenCode session onto AgentEvent", async () => {
   await runtime.close();
 });
 
+test("accounts for zero-cost OpenCode usage using official model prices without charging resumed totals twice", async () => {
+  const host = fakeHost();
+  Object.assign(host.sessions, { switchAgent: async () => undefined, update: async () => undefined });
+  const get = host.sessions.get;
+  host.sessions.get = async (input) => ({ ...(await get(input)), cost: 0 });
+  Object.assign(host, {
+    message: {
+      list: async () => ({
+        data: [
+          {
+            type: "assistant",
+            model: { providerID: "openai", id: "gpt-6.1-sol" },
+            cost: 0,
+            tokens: { input: 1000, output: 100, reasoning: 0, cache: { read: 1000, write: 0 } },
+          },
+        ],
+        cursor: {},
+      }),
+    },
+  });
+  const runtime = await createOpenCodeRuntime({ host });
+  try {
+    expect((await collectAgentRun(runtime, req)).costUsd).toBeCloseTo(0.0031);
+    expect((await collectAgentRun(runtime, { ...req, runId: "r2", sessionId: "ses-1" })).costUsd).toBe(0);
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("warns once per file about OpenCode guidance above the worktree and still runs", async () => {
   const base = mkdtempSync(join(tmpdir(), "arise-runtime-above-"));
   const worktree = join(base, "worktrees", "q1");
