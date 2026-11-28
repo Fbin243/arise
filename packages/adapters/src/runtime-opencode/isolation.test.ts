@@ -7,6 +7,7 @@ import type { AgentBinding } from "@arise/sdk/ports";
 import { OpenCode } from "@opencode/client";
 import { connectService, type Host } from "../opencode-client.js";
 import { mcpFixture, modelFixture } from "./model-fixture.js";
+import { seedDcp } from "./plugin-fixture.js";
 import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type Profile } from "./policy.js";
 import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
 
@@ -193,6 +194,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     seedRepository(directory, markers);
     userService = await startUserService(root, userHome);
     const runtimeRoot = join(root, "runtime");
+    seedDcp(runtimeRoot);
     mkdirSync(join(runtimeRoot, "config"), { recursive: true });
     writeFileSync(join(runtimeRoot, "config", "opencode.jsonc"), JSON.stringify({ providers: { fixture: model.provider } }));
     host = await connectService({

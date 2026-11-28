@@ -36,6 +36,23 @@ export interface TranscriptTurn {
   entries: TranscriptEntry[];
 }
 
+export interface RunningTranscriptAgent {
+  agent: string;
+  startedAt: number | null;
+}
+
+export function activeTranscriptTurns(turns: readonly TranscriptTurn[], agents: readonly RunningTranscriptAgent[] | undefined, sessionId?: string | null): Set<string> {
+  if (agents === undefined) {
+    const turn = turns.findLast((item) => item.session.sessionId === sessionId);
+    return new Set(turn ? [turn.id] : []);
+  }
+  return new Set(agents.flatMap(({ agent, startedAt }) => {
+    if (startedAt === null) return [];
+    const turn = turns.findLast((item) => item.session.agent === agent && item.started >= startedAt);
+    return turn ? [turn.id] : [];
+  }));
+}
+
 function sessionTurns(session: TranscriptSession, sessionNumber: number): TranscriptTurn[] {
   const entries = session.entries.filter((entry) => entry.kind !== "reasoning").sort((a, b) => a.ts - b.ts);
   const groups: TranscriptEntry[][] = [[]];

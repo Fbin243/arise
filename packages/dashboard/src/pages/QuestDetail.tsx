@@ -238,6 +238,10 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
+  const activeAgents = useMemo(() => data.steps.flatMap((step) =>
+    step.kind === "agent" && step.status === "running" && step.bot !== null
+      ? [{ agent: step.bot, startedAt: step.enteredAt }]
+      : []), [data.steps]);
   return (
     <>
       <ProgressClock data={data} />
@@ -258,7 +262,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
           <Markdown text={data.prompt} />
         </div>
       </Collapsible>
-      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeSessionId={data.sessionId} />
+      <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
       <SteerForm id={data.id} />
       <PlanPanel data={data} />
       <TimelineClock id={data.id} live={data.activity === "active"} />

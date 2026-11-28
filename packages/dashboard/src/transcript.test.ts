@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry, TranscriptSession } from "./api";
-import { isTruncated, sessionLabel, statusMark, transcriptTurns } from "./transcript";
+import { activeTranscriptTurns, isTruncated, sessionLabel, statusMark, transcriptTurns } from "./transcript";
 
 const session: TranscriptSession = {
   sessionId: "s1",
@@ -72,5 +72,18 @@ describe("transcript helpers", () => {
     const err: TranscriptEntry = { kind: "error", ts: 1, text: "x" };
     expect(isTruncated(text)).toBe(true);
     expect(isTruncated(err)).toBe(false);
+  });
+
+  it("marks only current turns for running agents and never substitutes an older conversation", () => {
+    const turns = transcriptTurns([
+      { ...session, entries: [{ kind: "prompt", ts: 1000, text: "Old", truncated: false }, { kind: "prompt", ts: 3000, text: "Current", truncated: false }] },
+      { ...session, sessionId: "review", agent: "reviewer", created: 2000 },
+    ]);
+    expect([...activeTranscriptTurns(turns, undefined, "s1")]).toEqual(["s1:1"]);
+    expect([...activeTranscriptTurns(turns, [], "s1")]).toEqual([]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 2500 }], "s1")]).toEqual([]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "builder", startedAt: null }], "s1")]).toEqual([]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "builder", startedAt: 2900 }, { agent: "reviewer", startedAt: 2000 }])]).toEqual(["s1:1", "review:0"]);
+    expect([...activeTranscriptTurns([], undefined)]).toEqual([]);
   });
 });

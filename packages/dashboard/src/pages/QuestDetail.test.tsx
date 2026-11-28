@@ -12,6 +12,7 @@ const saved = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window, document: window.document, navigator: window.navigator, HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement, HTMLTextAreaElement: window.HTMLTextAreaElement,
+  ResizeObserver: window.ResizeObserver,
   Event: window.Event, IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -98,6 +99,63 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     expect(messages).toEqual([{ text: "keep draft" }, { text: "keep draft" }, { text: "independent draft" }]);
   } finally {
     turns.mockRestore();
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  }
+});
+
+function runningStep(bot: string, enteredAt: number): QuestDetail["steps"][number] {
+  return {
+    id: "review", kind: "agent", stage: "review", bot, status: "running", enteredAt,
+    needs: [], on: {}, attempts: 2, detail: null, updatedAt: enteredAt,
+    loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
+  };
+}
+
+function logSession(id: string, agent: string, started: number): TranscriptSession {
+  return {
+    sessionId: id, agent, title: agent, created: started, cost: 0,
+    entries: [{ kind: "prompt", ts: started, text: "Work", truncated: false }],
+  };
+}
+
+test("running logs follow the current agent step rather than the persistent implementer conversation", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const builder = logSession("builder-session", "qa-implementer", 10);
+  const oldReview = logSession("old-review", "qa-reviewer", 20);
+  const currentReview = logSession("current-review", "qa-reviewer", 110);
+  const active: QuestDetail = {
+    ...quest, sessionId: builder.sessionId, activity: "active", status: "working",
+    stage: "review", needsHumanReason: null, steps: [runningStep("qa-reviewer", 100)],
+  };
+  client.setQueryData(["quest", "q"], active);
+  client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview] });
+  client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
+  setHttpClient(createApiClient("http://quest.test", async () => Response.json({ forms: [] })));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><Detail id="q" onClose={() => undefined} /></QueryClientProvider>));
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
+    await act(async () => { client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview, currentReview] }); await Bun.sleep(10); });
+    expect(host.querySelectorAll('[data-log-session="current-review"] [data-log-running]')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-log-session="builder-session"] [data-log-running]')).toHaveLength(0);
+    expect(host.querySelectorAll('[data-log-session="old-review"] [data-log-running]')).toHaveLength(0);
+    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [runningStep("qa-reviewer", 200)] }); await Bun.sleep(10); });
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
+    const resumedReview = { ...currentReview, entries: [...currentReview.entries, { kind: "prompt", ts: 210, text: "Continue", truncated: false }] };
+    await act(async () => { client.setQueryData(["transcript", "q"], { sessions: [builder, oldReview, resumedReview] }); await Bun.sleep(10); });
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(1);
+    expect(host.querySelector('[data-log-session="current-review"]:last-child [data-log-running]')).not.toBeNull();
+    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [{ ...runningStep("qa-reviewer", 100), kind: "tool" }] }); await Bun.sleep(10); });
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
+    await act(async () => { client.setQueryData(["quest", "q"], { ...active, steps: [{ ...runningStep("qa-reviewer", 100), status: "success" }] }); await Bun.sleep(10); });
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
+    await act(async () => { client.setQueryData(["quest", "q"], { ...active, activity: "blocked" }); await Bun.sleep(10); });
+    expect(host.querySelectorAll("[data-log-running]")).toHaveLength(0);
+  } finally {
     await act(async () => root.unmount());
     client.clear();
     host.remove();
