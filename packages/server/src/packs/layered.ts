@@ -216,7 +216,6 @@ export function loadLayered(input: LayerInput): Layered {
     cron: combine(ctx, "cron", "cron"),
     webhooks: combine(ctx, "webhooks", "webhook"),
     channels: combine(ctx, "channels", "channel"),
-    runtimes: combine(ctx, "runtimes", "runtime"),
     triggers: combine(ctx, "triggers", "trigger"),
     watchers: combine(ctx, "watchers", "watcher"),
   };
@@ -229,7 +228,6 @@ export function loadLayered(input: LayerInput): Layered {
     cron: folded.cron.registry,
     webhooks: folded.webhooks.registry,
     channels: folded.channels.registry,
-    runtimes: folded.runtimes.registry,
     triggers: folded.triggers.registry,
     watchers: folded.watchers.registry,
   };

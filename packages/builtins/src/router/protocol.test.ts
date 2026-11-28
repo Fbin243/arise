@@ -26,6 +26,10 @@ describe("router protocol", () => {
       'ROUTE: {"pipeline":"feature","prompt":"p","confidence":2}',
       'ROUTE: {"prompt":"p","confidence":1}',
       'ROUTE: {"pipeline":"feature","confidence":1}',
+      'I am checking.\nROUTE: {"pipeline":"feature","prompt":"p","confidence":1}',
+      'ROUTE: prefix {"pipeline":"feature","prompt":"p","confidence":1}',
+      'ROUTE: {"pipeline":"feature","prompt":"p","confidence":1} trailing',
+      'ROUTE: ```json\n{"pipeline":"feature","prompt":"p","confidence":1}\n```',
     ])
       expect(parseRouterReply(text).kind).toBe("invalid");
     expect(retryPrompt("bad")).toContain("bad");

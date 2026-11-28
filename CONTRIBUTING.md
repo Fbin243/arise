@@ -4,7 +4,7 @@ Arise is a Bun monorepo written in TypeScript. Use this guide to set up a checko
 
 ## Setup
 
-Use [Bun](https://bun.sh) 1.4+ and `git`. OpenCode-runtime execution also requires the [OpenCode](https://opencode.ai) CLI; the adapter targets version 2.3.0. The `llm` runtime and declared ACP runtimes have their own provider or executable requirements; see [Configuration](docs/config.md).
+Use [Bun](https://bun.sh) 1.4+ and `git`. Agent execution also requires the [OpenCode](https://opencode.ai) CLI; the adapter targets version 2.3.0. Configure its model providers as described in [Setup](docs/setup.md#opencode-runtime).
 
 ```bash
 git clone https://github.com/Fbin243/arise.git

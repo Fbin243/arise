@@ -37,7 +37,6 @@ const LABELS: Record<RegistryKind, string> = {
   cron: "cron",
   webhooks: "webhook",
   channels: "channel",
-  runtimes: "runtime",
   triggers: "trigger",
   watchers: "watcher",
 };

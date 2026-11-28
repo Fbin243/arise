@@ -15,16 +15,16 @@ function runtime(id: string): AgentRuntime {
 }
 
 test("registers, looks up and lists runtimes", () => {
-  const registry = new RuntimeRegistry().register(runtime("opencode")).register(runtime("llm"));
+  const registry = new RuntimeRegistry().register(runtime("opencode")).register(runtime("custom"));
   expect(registry.has("opencode")).toBe(true);
-  expect(registry.get("llm")?.id).toBe("llm");
+  expect(registry.get("custom")?.id).toBe("custom");
   expect(registry.must("opencode").id).toBe("opencode");
   expect(
     registry
       .list()
       .map((r) => r.id)
       .sort(),
-  ).toEqual(["llm", "opencode"]);
+  ).toEqual(["custom", "opencode"]);
   expect(registry.get("missing")).toBeUndefined();
   expect(() => registry.must("missing")).toThrow(ConfigError);
 });

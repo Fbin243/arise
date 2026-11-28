@@ -7,12 +7,11 @@ test("defaults keep a main base, discard scratch dirs and have no label limits",
   expect(config.workspace).toEqual({ base: "main", keep: false });
   expect(config.limits.byLabel).toEqual({});
   expect(config.modules).toEqual({});
-  expect(config.llm.providers).toEqual({});
+  expect(config.model).toBeUndefined();
 });
 
-test("reads openai-compatible llm providers by env name, not secret value", () => {
-  const config = parseConfig("llm:\n  providers:\n    openai:\n      baseURL: http://127.0.0.1:4000/v1\n      apiKey: OPENAI_API_KEY\n");
-  expect(config.llm.providers["openai"]).toEqual({ baseURL: "http://127.0.0.1:4000/v1", apiKey: "OPENAI_API_KEY" });
+test("rejects removed runtime configuration instead of silently accepting unused providers", () => {
+  expect(() => parseConfig("llm:\n  providers: {}\n")).toThrow("unsupported key");
 });
 
 test("reads label limits for concurrency and daily cost", () => {

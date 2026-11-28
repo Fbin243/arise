@@ -46,12 +46,11 @@ describe("step timeout", () => {
   it("aborts a hung agent on the runtime that owns its session, not on the default one", async () => {
     const t = setup({
       pipelineYaml: "steps:\n  - id: build\n    uses: agent\n    with:\n      prompt: build\n      agent: remote\n    timeout: 30ms\n",
-      agents: { "agents/remote.yaml": "id: remote\nmodel: test/work\nruntime: remote\npermissions:\n  workspace: write\n" },
-      files: { "runtimes/remote.yaml": "id: remote\ncommand: remote-agent\n" },
+      agents: { "agents/remote.yaml": "id: remote\nmodel: test/work\nruntime: opencode\npermissions:\n  workspace: write\n" },
     });
     const aborted: string[] = [];
     const remote: AgentRuntime = {
-      id: "remote",
+      id: "opencode",
       capabilities: FULL_RUNTIME_CAPS,
       async *start(req) {
         req.onSession?.("remote-1");

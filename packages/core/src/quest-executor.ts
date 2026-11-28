@@ -107,8 +107,8 @@ export class QuestExecutor {
   }
 
   get registries(): Registries {
-    const { agents, skills, tools, mcps, pipelines, cron, webhooks, channels, runtimes, triggers, watchers } = this.d;
-    return { agents, skills, tools, mcps, pipelines, cron, webhooks, channels, runtimes, triggers, watchers };
+    const { agents, skills, tools, mcps, pipelines, cron, webhooks, channels, triggers, watchers } = this.d;
+    return { agents, skills, tools, mcps, pipelines, cron, webhooks, channels, triggers, watchers };
   }
 
   async run(questId: string, mode: "fresh" | "continue" = "fresh", opts: ContinueOpts = {}): Promise<void> {

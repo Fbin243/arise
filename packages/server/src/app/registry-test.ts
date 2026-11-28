@@ -10,7 +10,6 @@ import {
   type CronJob,
   type Channel,
   type Webhook,
-  type RuntimeFile,
   ActionRegistry,
   paramEnv,
   resolveParams,
@@ -272,18 +271,6 @@ export async function testChannel(c: TestContext<Channel>) {
     c.repo?.id,
   );
   return { ok: failed === null, problems: failed === null ? [] : [failed] };
-}
-
-export function testRuntime(c: TestContext<RuntimeFile>) {
-  const runtime = c.value;
-  return {
-    ok: runtime.command.trim() !== "",
-    id: runtime.id,
-    command: runtime.command,
-    protocol: runtime.protocol,
-    capabilities: runtime.capabilities,
-    problems: c.problems,
-  };
 }
 
 export function testPlain(c: TestContext<unknown>) {

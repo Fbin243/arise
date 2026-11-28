@@ -54,9 +54,9 @@ test("honors global, label, agent, model and runtime semaphores and releases on 
   const b = enterQuest(store, config, "b", 10);
   expect(b).toBeDefined();
   leaveQuest(store, "b");
-  const limits = parseConfig("limits:\n  semaphores:\n    agent: { worker: 1 }\n    model: { m: 1 }\n    runtime: { llm: 1 }\n").limits
+  const limits = parseConfig("limits:\n  semaphores:\n    agent: { worker: 1 }\n    model: { m: 1 }\n    runtime: { custom: 1 }\n").limits
     .semaphores;
-  const named = enterNamed({ store, holder: "a", now: 10, agent: "worker", model: "m", runtime: "llm", limits });
+  const named = enterNamed({ store, holder: "a", now: 10, agent: "worker", model: "m", runtime: "custom", limits });
   expect("hold" in named && named.hold.tokens).toHaveLength(3);
   expect(enterNamed({ store, holder: "b", now: 10, agent: "worker", limits })).toEqual({ blocked: "agent:worker" });
   expect(enterNamed({ store, holder: "b", now: 10, model: "m", agent: "other", limits })).toEqual({ blocked: "model:m" });

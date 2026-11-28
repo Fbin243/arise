@@ -21,7 +21,6 @@ export const EXPORT_KINDS = [
   "watchers",
   "webhooks",
   "channels",
-  "runtimes",
   "guardrails",
   "skills",
   "mcps",

@@ -16,7 +16,7 @@ Teams message -> Workflow HTTP action -> POST /hooks/teams (webhook listener)
 ## Prerequisites
 
 - A running [daemon and CLI](../setup.md#start-the-daemon-and-open-the-dashboard), with access to its home (`$ARISE_HOME`, default `~/.arise/`).
-- An installed, enabled target pipeline and its runtime, model, credentials and services. The `ticket-triage` and `docs-review` names below are examples, not bundled defaults. If using [support-triage](../../examples/packs/support-triage/README.md), configure its LLM provider and Slack delivery dependencies first, or substitute your own enabled pipeline.
+- An installed, enabled target pipeline and its model, credentials and services. The `ticket-triage` and `docs-review` names below are examples, not bundled defaults. If using [support-triage](../../examples/packs/support-triage/README.md), configure its OpenCode model and Slack delivery dependencies first, or substitute your own enabled pipeline.
 - Permission to create a Teams-triggered Power Automate Workflow and use an HTTP action in your tenant.
 - A public HTTPS proxy for the **webhook listener only**, or `cloudflared` on the daemon's `PATH` for a quick tunnel.
 - Python 3 only if using the optional local test below. Any target pipeline scripts need their own interpreters.

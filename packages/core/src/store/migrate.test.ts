@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MIGRATIONS } from "../migrations.js";
 import { migrate } from "./migrate.js";
+import { CATALOGS_SQL } from "./migrations/m24-catalogs.js";
 
 const directories: string[] = [];
 
@@ -19,10 +20,18 @@ function fixture(): { raw: Database; file: string; directory: string } {
   return { raw: new Database(file), file, directory };
 }
 
-function pending(raw: Database): void {
+const previousVersion = MIGRATIONS.indexOf(CATALOGS_SQL) - 1;
+
+function previousDatabase(raw: Database): void {
+  raw.run("CREATE TABLE _migrations (idx INTEGER PRIMARY KEY)");
+  for (const [idx, migration] of MIGRATIONS.entries()) {
+    if (migration === CATALOGS_SQL) break;
+    if (typeof migration === "string") raw.run(migration);
+    else if ("run" in migration) migration.run(raw);
+    else raw.run(migration.sql);
+    raw.query("INSERT INTO _migrations VALUES (?)").run(idx);
+  }
   raw.run("CREATE TABLE messages (id TEXT PRIMARY KEY)");
-  raw.run("DROP TABLE catalogs");
-  raw.query("DELETE FROM _migrations WHERE idx = ?").run(MIGRATIONS.length - 1);
 }
 
 test("applies every migration once and is idempotent", () => {
@@ -48,18 +57,17 @@ test("refuses a newer schema without modifying it or creating backups", () => {
 
 test("backs up committed WAL data and the old schema before migrating, then skips current databases", () => {
   const { raw, file, directory } = fixture();
-  migrate(raw);
+  previousDatabase(raw);
   raw.run("PRAGMA journal_mode = WAL");
   raw.run("PRAGMA wal_autocheckpoint = 0");
   raw.run("INSERT INTO repos(id, path, name, created_at) VALUES ('r', '/r', 'retained', 1)");
-  pending(raw);
   const paths: string[] = [];
   migrate(raw, (path) => paths.push(path));
   expect(paths).toHaveLength(1);
-  expect(paths[0]?.startsWith(`${realpathSync(file)}.bak-${String(MIGRATIONS.length - 2)}-`)).toBe(true);
+  expect(paths[0]?.startsWith(`${realpathSync(file)}.bak-${String(previousVersion)}-`)).toBe(true);
   const saved = new Database(paths[0] ?? "", { readonly: true });
   expect(saved.query<{ name: string }, []>("SELECT name FROM repos").get()?.name).toBe("retained");
-  expect(saved.query<{ n: number }, []>("SELECT MAX(idx) AS n FROM _migrations").get()?.n).toBe(MIGRATIONS.length - 2);
+  expect(saved.query<{ n: number }, []>("SELECT MAX(idx) AS n FROM _migrations").get()?.n).toBe(previousVersion);
   expect(saved.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
   expect(saved.query("SELECT name FROM sqlite_master WHERE name = 'messages'").get()).not.toBeNull();
   expect(saved.query("SELECT name FROM sqlite_master WHERE name = 'catalogs'").get()).toBeNull();
@@ -95,11 +103,10 @@ test("backs up non-empty databases without migration history and bounds retentio
 
 test("does not apply pending migrations if a consistent backup cannot be created", () => {
   const { raw } = fixture();
-  migrate(raw);
-  pending(raw);
+  previousDatabase(raw);
   raw.run("BEGIN");
   expect(() => migrate(raw)).toThrow();
-  expect(raw.query<{ n: number }, []>("SELECT MAX(idx) AS n FROM _migrations").get()?.n).toBe(MIGRATIONS.length - 2);
+  expect(raw.query<{ n: number }, []>("SELECT MAX(idx) AS n FROM _migrations").get()?.n).toBe(previousVersion);
   raw.run("ROLLBACK");
   raw.close();
 });

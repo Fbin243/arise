@@ -119,7 +119,7 @@ Manifest reference:
 - Required `id` is lowercase `owner/name`; `version` is exact semver and `arise` is a compatibility range.
 - `description` defaults to empty; `requires.packs`, `requires.sources` and `conflicts` default to `{}`; `requires.env` and `requires.bins` default to `[]`.
 - `permissions.network` and `permissions.secrets` default to `[]`, workspace to `none` (`none|read|write`), repo to `false`. These are declarations, not restrictions.
-- Optional `config` is an object JSON Schema. `exports` lists existing entry names for agents, pipelines, triggers, cron, actions, watchers, webhooks, channels, runtimes, guardrails, skills, mcps and events; lists default to empty.
+- Optional `config` is an object JSON Schema. `exports` lists existing entry names for agents, pipelines, triggers, cron, actions, watchers, webhooks, channels, guardrails, skills, mcps and events; lists default to empty.
 
 `tests/*.yaml` holds declarative scenarios, fixtures and expected outcomes. Fake agent responses run through the real executor without contacting a provider; local HTTP stand-ins replace remote services. Scripts still execute unsandboxed, so test only trusted code.
 

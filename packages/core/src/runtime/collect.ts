@@ -1,4 +1,6 @@
 import type { AgentRunArgs, AgentRunResult, AgentRuntime, AgentStartRequest } from "@arise/sdk/ports";
+import type { AgentEvent } from "@arise/sdk/ports";
+import { AgentResultError, finalOutput, outputValidator } from "./result.js";
 
 export function startRequestOf(args: AgentRunArgs, runId: string): AgentStartRequest {
   return {
@@ -17,17 +19,27 @@ export function startRequestOf(args: AgentRunArgs, runId: string): AgentStartReq
   };
 }
 
+function checkResult(event: Extract<AgentEvent, { type: "result" }>, req: AgentStartRequest, duplicate: boolean): void {
+  if (duplicate || event.runId !== req.runId || event.sessionId === "") throw new Error("invalid terminal agent result");
+  if (req.sessionId !== undefined && event.sessionId !== req.sessionId) throw new Error("runtime returned a different session");
+}
+
 export async function collectAgentRun(runtime: AgentRuntime, req: AgentStartRequest): Promise<AgentRunResult> {
-  let text = "";
+  outputValidator(req.outputSchema);
+  let result: Extract<AgentEvent, { type: "result" }> | undefined;
   let costUsd = 0;
   let tokens = 0;
   let needsInput = false;
-  let runId = req.runId;
+  let done = false;
   let error: string | undefined;
   for await (const event of runtime.start(req)) {
+    if (done) throw new Error("runtime emitted an event after completion");
     switch (event.type) {
       case "text":
-        text += event.text;
+        break;
+      case "result":
+        checkResult(event, req, result !== undefined);
+        result = event;
         break;
       case "tool_call":
       case "tool_result":
@@ -38,23 +50,30 @@ export async function collectAgentRun(runtime: AgentRuntime, req: AgentStartRequ
         break;
       case "needs_input":
         needsInput = true;
-        if (event.question !== "") text = text === "" ? event.question : text;
         break;
       case "error":
         error = event.message;
         break;
       case "done":
-        runId = event.runId === "" ? runId : event.runId;
+        if (event.runId !== req.runId) throw new Error("runtime completed a different run");
+        done = true;
         break;
     }
   }
   if (error !== undefined) throw new Error(error);
-  return {
-    sessionId: req.sessionId ?? runId,
-    text,
+  if (!done || result === undefined) throw new Error("runtime ended without a completed terminal result");
+  needsInput ||= result.status === "needs_input";
+  const completed: AgentRunResult = {
+    sessionId: result.sessionId,
+    text: result.text,
     costUsd,
     tokens,
     needsInput,
     model: req.model,
   };
+  try {
+    return { ...completed, ...finalOutput(result.text, req.outputSchema, needsInput) };
+  } catch (cause) {
+    throw new AgentResultError(cause instanceof Error ? cause.message : String(cause), completed);
+  }
 }

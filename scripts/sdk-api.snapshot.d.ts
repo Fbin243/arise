@@ -129,6 +129,7 @@ export interface AgentRunRequest {
 }
 export interface AgentRunOutput {
     text: string;
+    output?: Record<string, unknown>;
 }
 export interface AgentsCap {
     info(ref: string): AgentInfo | undefined;
@@ -516,6 +517,7 @@ export interface AgentRunResult {
     tokens: number;
     needsInput?: boolean;
     model?: string;
+    output?: Record<string, unknown>;
 }
 export interface ActivityLine {
     questId: string;
@@ -827,6 +829,13 @@ export type AgentEvent = {
     type: "text";
     text: string;
 } | {
+    type: "result";
+    runId: string;
+    sessionId: string;
+    text: string;
+    status: "completed" | "needs_input";
+    messageId?: string;
+} | {
     type: "tool_call";
     id: string;
     name: string;
@@ -872,7 +881,6 @@ export interface AgentRuntime {
     abort(runId: string): Promise<void>;
 }
 export declare const FULL_RUNTIME_CAPS: RuntimeCapabilities;
-export declare const LLM_RUNTIME_CAPS: RuntimeCapabilities;
 // ---- script.d.ts ----
 export declare const SCRIPT_PROTOCOL = 1;
 export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail", "route"];

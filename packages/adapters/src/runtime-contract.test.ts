@@ -3,9 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
-import { FULL_RUNTIME_CAPS, LLM_RUNTIME_CAPS, type AgentRuntime, type AgentStartRequest, type RuntimeCapabilities } from "@arise/sdk/ports";
-import { createAcpRuntime } from "./runtime-acp.js";
-import { createLlmRuntime } from "./runtime-llm.js";
+import { FULL_RUNTIME_CAPS, type AgentRuntime, type AgentStartRequest, type RuntimeCapabilities } from "@arise/sdk/ports";
 
 const binding = { system: "", permissions: { workspace: "read" as const }, skills: [], tools: [], mcps: [] };
 
@@ -33,6 +31,7 @@ function memoryRuntime(): AgentRuntime {
       }
       yield { type: "text", text: "ok" };
       yield { type: "cost", usd: 0, tokens: 1 };
+      yield { type: "result", runId: request.runId, sessionId: "session", text: "ok", status: "completed" };
       yield { type: "done", runId: request.runId };
     },
     async abort() {},
@@ -57,13 +56,3 @@ function contract(name: string, create: () => AgentRuntime): void {
 }
 
 contract("memory runtime", memoryRuntime);
-contract("llm runtime", () => createLlmRuntime({ complete: async () => "ok" }));
-contract("acp runtime", () =>
-  createAcpRuntime({
-    id: "echo",
-    command: process.execPath,
-    args: [join(import.meta.dir, "acp-fake-server.ts")],
-    env: {},
-    capabilities: { ...LLM_RUNTIME_CAPS, structuredOutput: false },
-  }),
-);

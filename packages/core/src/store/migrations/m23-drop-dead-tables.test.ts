@@ -7,7 +7,8 @@ import { DROP_DEAD_TABLES_SQL } from "./m23-drop-dead-tables.js";
 function previousDatabase(): Database {
   const db = new Database(":memory:");
   db.run("CREATE TABLE _migrations (idx INTEGER PRIMARY KEY)");
-  for (const [idx, migration] of MIGRATIONS.slice(0, -1).entries()) {
+  for (const [idx, migration] of MIGRATIONS.entries()) {
+    if (migration === DROP_DEAD_TABLES_SQL) break;
     if (typeof migration === "string") db.run(migration);
     else if ("run" in migration) migration.run(db);
     else db.run(migration.sql);

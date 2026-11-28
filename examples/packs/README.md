@@ -4,7 +4,7 @@ Four local sample packs demonstrate different extension surfaces. Each directory
 
 - [general](general/README.md), id `arise-examples/general`: one OpenCode agent for general work.
 - [data-report](data-report/README.md), id `arise-examples/data-report`: cron, mapped file actions, an LLM summary and HTTP email delivery.
-- [research](research/README.md), id `arise-examples/research`: feed watcher, external ACP agent, child quests and synthesis.
+- [research](research/README.md), id `arise-examples/research`: feed watcher, OpenCode agents, child quests and synthesis.
 - [support-triage](support-triage/README.md), id `arise-examples/support-triage`: signed webhook, prompt guardrail, classification, approval and Slack delivery.
 
 All four manifests are version `1.0.2`, compatible with `arise: ">=1.0 <2"`. The commands below use the copies in this checkout; they do not require or assert an externally published sample repository.
@@ -27,7 +27,7 @@ Substitute `data-report`, `research` or `support-triage` for general to test ano
 
 Before a live install, complete that pack's prerequisites; installation activates its enabled cron, hooks and triggers. `pack add` shows scripts, permissions, secrets and binaries and asks for confirmation. Noninteractive `--yes` explicitly approves that trust request.
 
-For general and builtin agents, configure an available default `model`. Config `agents.<id>.model` overrides an agent's file model, which overrides the global model. The other three samples have file models using `openai/...` and need [LLM provider configuration](../../docs/setup.md#llm-providers), not just an API key. Research also needs its ACP executable.
+Configure an available model in OpenCode for every sample agent. Config `agents.<id>.model` overrides an agent's file model, which overrides the global model. Replace sample provider/model names with models available to your account; see [OpenCode runtime](../../docs/setup.md#opencode-runtime).
 
 Installed entries are reachable by full `owner/pack:entry` ids, or short name when unambiguous. Install/verify success does not prove registry or runtime readiness: inspect reload warnings and fix missing models or integration credentials before running the affected workflow. See [Packs](../../docs/packs.md) for scope, locks and trust.
 

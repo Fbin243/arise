@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { createLlmRuntime } from "@arise/adapters";
-import { ACP_RESEARCH_AGENT } from "./fixtures/acp-research-agent.js";
-import { type Rig, E2E_TIMEOUT_MS, PYTHON, bootExample, readEnv, skewedClock, startApi, stepStates } from "./examples-support.js";
+import { scriptedRuntime } from "./fixtures/scripted-runtime.js";
+import { type Rig, E2E_TIMEOUT_MS, PYTHON, bootExample, sleep, skewedClock, startApi, stepStates } from "./examples-support.js";
 
 interface Turn {
   event: string;
@@ -25,26 +23,6 @@ const CONFIG = [
 ].join("\n");
 const synthesisPrompts: string[] = [];
 
-function shim(): { bin: string; log: string } {
-  const bin = mkdtempSync(join(tmpdir(), "arise-research-bin-"));
-  const log = join(bin, "agent.log");
-  writeFileSync(log, "");
-  const path = join(bin, "research-agent");
-  writeFileSync(
-    path,
-    `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fixtures/acp-research-agent.ts")}" --log "${log}" "$@"\n`,
-  );
-  chmodSync(path, 0o755);
-  return { bin, log };
-}
-
-function turns(log: string): Turn[] {
-  return readFileSync(log, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as Turn);
-}
-
 function peak(all: Turn[]): number {
   let now = 0;
   let most = 0;
@@ -62,7 +40,7 @@ function nextWatchRun(rig: Rig): number {
   return first;
 }
 
-describe.skipIf(PYTHON === null)("multi-agent research installed from the sample pack (watcher, trigger, pipeline.call, map, acp)", () => {
+describe.skipIf(PYTHON === null)("multi-agent research installed from the sample pack (watcher, trigger, pipeline.call, map)", () => {
   const cleanup: (() => void)[] = [];
   afterEach(() => {
     for (const stop of cleanup.splice(0)) stop();
@@ -71,9 +49,8 @@ describe.skipIf(PYTHON === null)("multi-agent research installed from the sample
   test(
     "a feed watch drives bounded research quests and a trigger chains the synthesis on quest.completed",
     async () => {
-      expect(ACP_RESEARCH_AGENT).toBe(true);
       synthesisPrompts.length = 0;
-      const agent = shim();
+      const turns: Turn[] = [];
       const items = [
         { id: "a", title: "pricing" },
         { id: "b", title: "support" },
@@ -81,22 +58,26 @@ describe.skipIf(PYTHON === null)("multi-agent research installed from the sample
         { id: "d", title: "roadmap" },
       ];
       const feed = startApi(() => ({ items }));
-      const llm = createLlmRuntime({
-        complete: async (prompt) => {
+      const runtime = scriptedRuntime(async ({ prompt, agent, directory, outputSchema }) => {
+        const topic = /^Topic: (.*)$/m.exec(prompt)?.[1] ?? "";
+        if (agent.endsWith(":researcher")) {
+          turns.push({ event: "start", topic, cwd: realpathSync(directory) });
+          await sleep(150);
+          turns.push({ event: "end", topic });
+          return `Research of ${topic}`;
+        }
+        if (outputSchema === undefined) {
           synthesisPrompts.push(prompt);
           return `Briefing ${String(synthesisPrompts.length)}`;
-        },
-        completeObject: async (prompt) => {
-          const topic = /^Topic: (.*)$/m.exec(prompt)?.[1] ?? "";
-          return { topic, summary: `Summary of ${topic}` };
-        },
+        }
+        return { topic, summary: `Summary of ${topic}` };
       });
       const rig = await bootExample({
         example: "research",
         packs: ["research"],
         config: CONFIG,
-        runtimes: [llm],
-        env: { PATH: `${agent.bin}:${readEnv("PATH")}`, RESEARCH_AGENT_KEY: "agent-key" },
+        runtimes: [runtime],
+        env: {},
       });
       const clock = skewedClock();
       cleanup.push(clock.restore, () => rig.close(), feed.stop);
@@ -136,7 +117,7 @@ describe.skipIf(PYTHON === null)("multi-agent research installed from the sample
       expect(timelines).not.toContain("retry");
       expect(timelines).not.toContain("resumed");
 
-      const first = turns(agent.log);
+      const first = turns;
       expect(
         first
           .filter((t) => t.event === "start")

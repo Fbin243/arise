@@ -50,7 +50,7 @@ const SCENARIO_PACK = {
   "pipelines/p.yaml":
     "steps:\n  - id: a\n    uses: scn.echo\n    with: { n: 1 }\n  - id: ask\n    uses: approval\n    needs: [a]\n    with: { message: ok? }\n",
   "triggers/t.yaml": "when: [custom.scn.go]\nthen:\n  uses: pipeline.start\n  with: { pipeline: p, prompt: go }\n",
-  "agents/helper.yaml": "name: H\nruntime: llm\nmodel: m\npermissions: { workspace: read }\n",
+  "agents/helper.yaml": "name: H\nruntime: opencode\nmodel: m\npermissions: { workspace: read }\n",
 };
 
 async function runScenario(text: string) {

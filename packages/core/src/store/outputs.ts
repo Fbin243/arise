@@ -9,7 +9,7 @@ export class OutputsRepo {
       this.db.qb.selectFrom("step_outputs").selectAll().where("quest_id", "=", questId).orderBy("step_id").orderBy("attempt"),
     );
     const out: Record<string, Record<string, unknown>> = {};
-    for (const r of rows) out[r.step_id] = { ...out[r.step_id], ...recordFromText(r.json) };
+    for (const r of rows) out[r.step_id] = { ...(r.snapshot === 1 ? {} : out[r.step_id]), ...recordFromText(r.json) };
     return out;
   }
 
@@ -41,6 +41,16 @@ export class OutputsRepo {
 
   setAll(questId: string, stepId: string, attempt: number, values: Record<string, unknown>): void {
     for (const [field, value] of Object.entries(values)) this.set(questId, stepId, { attempt, field, value });
+  }
+
+  snapshot(questId: string, stepId: string, attempt: number, values: Record<string, unknown>): void {
+    const json = JSON.stringify(values);
+    this.db.run(
+      this.db.qb
+        .insertInto("step_outputs")
+        .values({ quest_id: questId, step_id: stepId, attempt, json, snapshot: 1 })
+        .onConflict((oc) => oc.columns(["quest_id", "step_id", "attempt"]).doUpdateSet({ json, snapshot: 1 })),
+    );
   }
 
   unset(questId: string, stepId: string, field: string): void {

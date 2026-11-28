@@ -38,6 +38,7 @@ export interface AgentRunRequest {
 
 export interface AgentRunOutput {
   text: string;
+  output?: Record<string, unknown>;
 }
 
 export interface AgentsCap {

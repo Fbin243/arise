@@ -17,21 +17,30 @@ interface LiveEvent {
 
 const binding = { system: "", permissions: { workspace: "read" as const }, skills: [], tools: [], mcps: [] };
 
-function fakeHost(outcome: string | (() => string) = "success"): Host {
+function fakeHost(outcome: string | (() => string) = "succeeded"): Host {
   const empty = { async *[Symbol.asyncIterator]() {} };
   return {
     event: { subscribe: () => empty },
     sessions: {
       create: async () => ({ id: "ses-1" }),
       switchModel: async () => undefined,
-      prompt: async () => undefined,
+      prompt: async () => ({ id: "prompt-current" }),
       wait: async () => undefined,
       get: async () => ({
         tokens: { input: 2, output: 3, reasoning: 0 },
         cost: 0.5,
         outcome: typeof outcome === "string" ? outcome : outcome(),
       }),
-      context: async () => [{ type: "assistant", content: [{ type: "text", text: "hello from oc" }] }],
+      context: async () => [
+        { id: "prompt-current", type: "user", content: [] },
+        {
+          id: "answer-current",
+          type: "assistant",
+          finish: "stop",
+          time: { created: 1, completed: 2 },
+          content: [{ type: "text", text: "hello from oc" }],
+        },
+      ],
       list: async () => ({ data: [] }),
       interrupt: async () => undefined,
     },
@@ -198,7 +207,11 @@ test("creates sessions on the arise agent with its permissions and sends only th
   const calls: string[] = [];
   const prompts: string[] = [];
   const host = recordingHost(calls, {});
-  host.sessions.prompt = (async (input: { text: string }) => void prompts.push(input.text)) as unknown as Host["sessions"]["prompt"];
+  const originalPrompt = host.sessions.prompt;
+  host.sessions.prompt = async (input) => {
+    prompts.push(input.text);
+    return originalPrompt(input);
+  };
   const runtime = await createOpenCodeRuntime({ host });
   await collectAgentRun(runtime, {
     ...req,
@@ -389,7 +402,7 @@ async function quotaRun(scenario: QuotaScenario) {
   const prompts: string[] = [];
   let signal = Promise.withResolvers<void>();
   let round = 0;
-  const host = fakeHost(() => (round <= scenario.failed ? "failed" : "success"));
+  const host = fakeHost(() => (round <= scenario.failed ? "failed" : "succeeded"));
   host.event.subscribe = (() => {
     const stream = createEventStream<RemoteEvent>();
     subscribers.push(stream);

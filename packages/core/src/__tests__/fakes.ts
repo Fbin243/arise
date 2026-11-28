@@ -122,7 +122,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
       prompts.push({ agent: a.agent, prompt: a.prompt });
       if (opts.throwOnAgent === a.agent) throw new Error(`${a.agent} crashed`);
       const text = scripted(a.agent);
-      return { sessionId: `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
+      return { sessionId: a.sessionId ?? `s-${a.questId}`, text, costUsd: 0.1, tokens: 100, needsInput: needsInput.has(a.agent) };
     },
     async *start(req) {
       try {
@@ -130,7 +130,14 @@ export function makeFakePorts(opts: FakeOptions = {}) {
         if (result.text !== "") yield { type: "text", text: result.text };
         yield { type: "cost", usd: result.costUsd, tokens: result.tokens };
         if (result.needsInput === true) yield { type: "needs_input", question: result.text };
-        yield { type: "done", runId: result.sessionId };
+        yield {
+          type: "result",
+          runId: req.runId,
+          sessionId: result.sessionId,
+          text: result.text,
+          status: result.needsInput ? "needs_input" : "completed",
+        };
+        yield { type: "done", runId: req.runId };
       } catch (error) {
         yield { type: "error", message: error instanceof Error ? error.message : String(error) };
         yield { type: "done", runId: req.runId };

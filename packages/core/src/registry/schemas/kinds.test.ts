@@ -3,7 +3,7 @@ import { AgentSchema } from "./agent.js";
 import { CONCEPTS, REGISTRY_KINDS, lowerEntry } from "./kinds.js";
 
 test("concepts include the six extension points and not a pack kind", () => {
-  const extensionPoints = ["watchers", "webhooks", "actions", "runtimes", "guardrails", "channels"] as const;
+  const extensionPoints = ["watchers", "webhooks", "actions", "guardrails", "channels"] as const;
   for (const name of extensionPoints) {
     expect(CONCEPTS).toContain(name);
   }

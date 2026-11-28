@@ -15,6 +15,7 @@ import { guardBudget } from "./budget-guard.js";
 import { recordAgentCost } from "./cost-recorder.js";
 import { beginAgentActivity, finishAgentActivity } from "./activity-tap.js";
 import { z } from "zod";
+import { finalOutput, outputValidator } from "../runtime/result.js";
 
 const RequestSchema = z.strictObject({
   agent: z.string(),
@@ -53,6 +54,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
     guardrails: agent.guardrails,
   });
   const parsed = RequestSchema.parse(guarded.input);
+  outputValidator(parsed.outputSchema);
   if (parsed.agent !== req.agent) throw new ConfigError("guardrails cannot select another agent");
   beginAgentActivity(d, questId);
   const sessionId = conversationSession(d, questId, agent, req.session);
@@ -90,7 +92,8 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       continue;
     }
     await afterAgent(d, agentCall(agent, { questId, stepId: s.stepId, directory: questDir(d, questId), checkpoint: parsed.checkpoint }));
-    return z.strictObject({ text: z.string() }).parse(after.input);
+    const output = z.strictObject({ text: z.string() }).parse(after.input);
+    return finalOutput(output.text, parsed.outputSchema, res.needsInput);
   }
   throw new PolicyError("agent output rejected by guardrails after 3 attempts", false);
 }

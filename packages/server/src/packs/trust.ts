@@ -6,7 +6,7 @@ import { EXPORT_KINDS, type Manifest, readManifest } from "./manifest.js";
 import { type TreeFile, listTree } from "./tree.js";
 
 export const UNSANDBOXED =
-  "Pack scripts, commands and runtimes run as processes with your own user permissions. arise does not sandbox them; the permissions below are what the pack declares, not a limit that arise enforces.";
+  "Pack scripts and commands run as processes with your own user permissions. arise does not sandbox them; the permissions below are what the pack declares, not a limit that arise enforces.";
 
 const INTERPRETERS: Record<string, string> = { ".py": "python3", ".sh": "bash", ".js": "bun", ".ts": "bun", ".mjs": "bun", ".rb": "ruby" };
 const PATH_KEYS = new Set(["run", "parser", "filter", "send", "receive"]);
@@ -115,7 +115,7 @@ function noteString(refs: ScriptRefs, doc: YamlDoc, key: string, text: string): 
     refs.paths.set(path, [...(refs.paths.get(path) ?? []), doc.path]);
   };
   if (PATH_KEYS.has(key) && !/\s/.test(text)) add(text.replace(/^\.\//, ""));
-  if (!COMMAND_KEYS.has(key) || (doc.kind !== "runtimes" && doc.kind !== "mcps")) return;
+  if (!COMMAND_KEYS.has(key) || doc.kind !== "mcps") return;
   if (text.includes("/") && !text.startsWith("/")) add(text.replace(/^\.\//, ""));
   else refs.commands.push({ file: doc.path, command: text });
 }

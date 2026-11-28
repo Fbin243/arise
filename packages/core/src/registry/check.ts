@@ -34,7 +34,6 @@ const CHECKERS: {
   cron: through(SCHEMAS.cron, (doc, id) => lowerEntry("cron", doc, id)),
   webhooks: through(SCHEMAS.webhooks, (doc, id) => lowerEntry("webhooks", doc, id)),
   channels: through(SCHEMAS.channels, (doc, id) => lowerEntry("channels", doc, id)),
-  runtimes: through(SCHEMAS.runtimes, (doc, id) => lowerEntry("runtimes", doc, id)),
   triggers: through(SCHEMAS.triggers, (doc, id) => lowerEntry("triggers", doc, id)),
   watchers: through(SCHEMAS.watchers, (doc, id) => lowerEntry("watchers", doc, id)),
 };

@@ -293,7 +293,6 @@ describe("examples", () => {
     expect([...r.channels.keys()].sort()).toEqual(["log", "teams"]);
     expect([...r.watchers.keys()].sort()).toEqual(["acme.http-status", "k8s-pods"]);
     expect([...r.triggers.keys()]).toEqual(["vip-ticket"]);
-    expect([...r.runtimes.keys()]).toEqual(["echo"]);
     expect([...r.agents.keys()].sort()).toEqual(["ci-fixer", "implementer", "planner", "researcher", "reviewer", "scribe"]);
     expect(r.agents.get("scribe")?.value.system).toContain("short, factual summaries");
     expect([...r.skills.keys()]).toEqual(["house-style"]);

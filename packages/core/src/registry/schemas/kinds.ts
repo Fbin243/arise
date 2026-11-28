@@ -8,7 +8,6 @@ import { EventSchemaFile } from "./event.js";
 import { GuardrailSchema } from "./guardrail.js";
 import { type Mcp, McpSchema } from "./mcp.js";
 import { type PipelineDef, PipelineDocSchema, lowerPipeline } from "./pipeline.js";
-import { type RuntimeFile, RuntimeFileSchema } from "./runtime.js";
 import { type Skill, SkillSchema } from "./skill.js";
 import { type Tool, ToolSchema } from "./tool.js";
 import { type TriggerDef, TriggerSchema } from "./trigger.js";
@@ -24,7 +23,6 @@ export const REGISTRY_KINDS = [
   "cron",
   "webhooks",
   "channels",
-  "runtimes",
   "triggers",
   "watchers",
 ] as const;
@@ -39,7 +37,6 @@ export interface RegistryValues {
   cron: CronJob;
   webhooks: Webhook;
   channels: Channel;
-  runtimes: RuntimeFile;
   triggers: TriggerDef;
   watchers: WatcherFile;
 }
@@ -53,7 +50,6 @@ export const SCHEMAS = {
   cron: CronSchema,
   webhooks: WebhookSchema,
   channels: ChannelSchema,
-  runtimes: RuntimeFileSchema,
   triggers: TriggerSchema,
   watchers: WatcherFileSchema,
 } as const;
@@ -77,7 +73,6 @@ const LOWER: { [K in RegistryKind]: (doc: Doc<K>, id: string) => RegistryValues[
   skills: (doc, id) => ({ ...doc, id }),
   tools: (doc, id) => ({ ...doc, id }),
   mcps: (doc, id) => ({ ...doc, id }),
-  runtimes: (doc, id) => ({ ...doc, id }),
   triggers: (doc, id) => ({ ...doc, id }),
   pipelines: lowerPipeline,
   cron: lowerCron,

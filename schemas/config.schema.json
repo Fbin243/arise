@@ -441,47 +441,6 @@
         "additionalProperties": {}
       }
     },
-    "llm": {
-      "default": {},
-      "type": "object",
-      "properties": {
-        "providers": {
-          "default": {},
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "baseURL": {
-                "type": "string"
-              },
-              "apiKey": {
-                "type": "string"
-              },
-              "pricing": {
-                "type": "object",
-                "properties": {
-                  "input": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "output": {
-                    "type": "number",
-                    "minimum": 0
-                  }
-                },
-                "required": ["input", "output"],
-                "additionalProperties": false
-              }
-            },
-            "additionalProperties": false
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "packs": {
       "type": "object",
       "description": "Per pack settings, keyed by pack id (owner/name). config is validated by the schema in the pack's arise-pack.yaml.",

@@ -21,7 +21,7 @@ const REPORT = {
   arise: ">=2",
   compatible: true,
   scripts: [{ path: "scripts/a.py", executable: true, size: 3, interpreter: "python3", referencedBy: ["actions/a.yaml"] }],
-  commands: [{ file: "runtimes/r.yaml", command: "my-agent" }],
+  commands: [{ file: "mcps/r.yaml", command: "my-agent" }],
   permissions: { network: ["a.example"], workspace: "write", repo: false, secrets: ["TOK"] },
   secrets: ["TOK"],
   env: ["URL"],

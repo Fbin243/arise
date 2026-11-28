@@ -11,7 +11,6 @@ import { QuestService, type ServiceOptions } from "../app/quest-service.js";
 import { addWatch } from "../app/watch-ops.js";
 import { handleHook } from "../app/webhook-router.js";
 import { readProcessEnv } from "../boot/env.js";
-import { shortOf } from "./layered.js";
 import { type FakeRuntime, type Service, expand, fakeRuntime, startService } from "./scenario-fake.js";
 import { type Expectation, check } from "./scenario-expect.js";
 import type { Scenario, ScenarioAction } from "./scenario.js";
@@ -123,8 +122,8 @@ async function perform(p: Performer, action: ScenarioAction): Promise<void> {
 }
 
 function registerFakes(engine: QuestService, registry: RuntimeRegistry, fake: FakeRuntime): void {
-  const { agents, runtimes } = engine.config.base.pipeline.registries;
-  const ids = [...[...agents.values()].map((a) => a.value.runtime), ...[...runtimes.values()].flatMap((r) => [r.id, shortOf(r.id)])];
+  const { agents } = engine.config.base.pipeline.registries;
+  const ids = [...agents.values()].map((a) => a.value.runtime);
   for (const id of ids) if (!registry.has(id)) registry.register(fake.runtime(id));
 }
 
@@ -145,7 +144,7 @@ function boot({ scenario, ctx, dir, env, stops }: BootInput): Boot {
   const ports = makeFakePorts();
   const registry = new RuntimeRegistry();
   const fake = fakeRuntime(scenario.agents);
-  for (const id of ["opencode", "llm"]) registry.register(fake.runtime(id));
+  registry.register(fake.runtime("opencode"));
   const engine = new QuestService({
     dbPath: ":memory:",
     ports: { ...ports.ports, script: createScriptRunner(() => env.inherited()) },

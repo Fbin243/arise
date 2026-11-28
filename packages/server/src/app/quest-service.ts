@@ -63,7 +63,7 @@ export class QuestService {
       cwd: options.home ?? process.cwd(),
     });
     this.config = new ConfigRuntime(options);
-    this.kernel = createKernel(options, () => this.config.baseConfig.llm.providers);
+    this.kernel = createKernel(options);
     this.config.attach(this.kernel);
     this.automation = new AutomationService(this.kernel, this.config);
     this.commands = new QuestCommands(this.kernel, this.config, this.automation);

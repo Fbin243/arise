@@ -42,10 +42,10 @@ test("a runtime that is reachable is ok and any other probe failure still fails 
   expect((await runtimeCheck([pingable("opencode", () => Promise.reject(new Error("refused")))]))?.status).toBe("fail");
   const mixed = await runtimeCheck([
     pingable("opencode", () => Promise.reject(new Error(OPENCODE_UNAVAILABLE))),
-    pingable("acp", () => Promise.reject(new Error("refused"))),
+    pingable("custom", () => Promise.reject(new Error("refused"))),
   ]);
   expect(mixed?.status).toBe("fail");
-  expect(mixed?.detail).toContain("acp: refused");
+  expect(mixed?.detail).toContain("custom: refused");
   expect((await runtimeCheck([]))?.status).toBe("ok");
 });
 

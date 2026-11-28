@@ -34,7 +34,7 @@ test("publishes only enabled OpenCode agents with their resolved bindings and de
     "agents/writer.yaml":
       "model: test/work\nskills: [style]\nmcps: [docs]\nruntimeOptions:\n  opencode:\n    tools:\n      lint: true\n      webfetch: true\npermissions:\n  workspace: write\n",
     "agents/reader.yaml": "model: test/read\n",
-    "agents/other.yaml": "model: test/read\nruntime: acp\n",
+    "agents/other.yaml": "model: test/read\nruntime: unavailable\n",
     "agents/off.yaml": "model: test/read\nenabled: false\n",
   });
   const { profiles, warnings } = publish(root);

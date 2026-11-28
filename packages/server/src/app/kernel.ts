@@ -13,7 +13,7 @@ import {
 } from "@arise/core";
 import { localChannel } from "./channels.js";
 import { createJobs } from "./jobs.js";
-import type { LlmProviders, ServiceOptions } from "./options.js";
+import type { ServiceOptions } from "./options.js";
 
 export interface Kernel {
   readonly options: ServiceOptions;
@@ -33,7 +33,7 @@ export function runtimeScopeOf(kernel: Kernel): RuntimeScope {
   return { store: kernel.store, registry: kernel.runtimes };
 }
 
-export function createKernel(options: ServiceOptions, providers: LlmProviders): Kernel {
+export function createKernel(options: ServiceOptions): Kernel {
   const store = new Store(options.dbPath, { outputKeys: options.modules?.outputKeys() ?? [], onBackup: options.onDatabaseBackup });
   const bus = new EventBus(store);
   const channels = new ChannelRegistry();
@@ -51,7 +51,7 @@ export function createKernel(options: ServiceOptions, providers: LlmProviders): 
     worker: jobs.worker,
     outbox: jobs.outbox,
     triggers: jobs.triggers,
-    runtimes: options.runtimes(providers),
+    runtimes: options.runtimes(),
     telemetry,
   };
 }

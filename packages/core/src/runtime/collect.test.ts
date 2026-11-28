@@ -26,7 +26,8 @@ test("folds text, cost, needs_input and done into a run result", async () => {
     yield { type: "tool_result" as const, id: "1", name: "x", output: "ok", ok: true };
     yield { type: "cost" as const, usd: 0.2, tokens: 9 };
     yield { type: "needs_input" as const, question: "what?" };
-    yield { type: "done" as const, runId: "ses" };
+    yield { type: "result", runId: "r1", sessionId: "ses", text: "ask me", status: "needs_input" };
+    yield { type: "done" as const, runId: "r1" };
   });
   await expect(collectAgentRun(rt, base)).resolves.toEqual({
     sessionId: "ses",

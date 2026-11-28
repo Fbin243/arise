@@ -5,16 +5,11 @@ import { join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
 import { RuntimeRegistry, makeFakePorts } from "@arise/core";
 import { ApiAuth, QuestService, createApp, createEnv, createWebhookApp, readProcessEnv } from "@arise/server";
-import { registerDeclaredRuntimes } from "../packages/server/src/boot/runtime-setup.js";
 import { ActivityHub } from "../packages/server/src/infra/activity.js";
 import { ChangeBroadcaster } from "../packages/server/src/infra/cdc.js";
 
 export const ROOT = join(import.meta.dir, "..");
 export const PYTHON = Bun.which("python3");
-
-export function readEnv(name: string): string {
-  return readProcessEnv()[name] ?? "";
-}
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -160,14 +155,6 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
   engine.config.loadRepos();
   const problems = engine.reloadAll();
   if (problems.length > 0) throw new Error(problems.join("\n"));
-  const declare = () =>
-    registerDeclaredRuntimes(
-      engine.agentRuntimes(),
-      engine.config.baseRegistries,
-      (name) => engine.env(name),
-      () => env.inherited(),
-    );
-  declare();
   await engine.reconcileIntegrations();
   await engine.recover();
   const app = createApp({
@@ -185,7 +172,6 @@ export async function bootExample(options: RigOptions): Promise<Rig> {
     activity: new ActivityHub(),
     allowedOrigins: [],
     stopFile: join(dir, "STOP"),
-    onRegistryChange: declare,
   });
   const server = Bun.serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
   const webhooks = Bun.serve({ fetch: createWebhookApp(engine).fetch, port: 0, hostname: "127.0.0.1" });

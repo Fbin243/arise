@@ -10,8 +10,6 @@ const LAZY: Record<string, string[]> = {
     "@opentelemetry/resources",
     "@opentelemetry/sdk-trace",
   ],
-  "packages/adapters/src/runtime-llm.ts": ["ai"],
-  "packages/adapters/src/llm-model.ts": ["@ai-sdk/openai"],
 };
 
 function staticValueImports(source: string): string[] {

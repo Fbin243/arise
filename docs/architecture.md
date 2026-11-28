@@ -8,7 +8,7 @@ The SDK `API_VERSION` is 1. Configuration accepts `configVersion: 1` and default
 
 - `packages/sdk`: contracts, capabilities, runtime/script ports, signals and protocol constants; imports no arise package.
 - `packages/core`: generic execution, registries, events, jobs, recovery and SQLite repositories; imports only SDK.
-- `packages/adapters`: runtime and process implementations, including OpenCode, LLM/ACP support, scripts, shell and scratch directories; imports core and SDK.
+- `packages/adapters`: OpenCode runtime, scripts, shell and scratch directories; imports core and SDK. The SDK runtime interface and core runtime registry remain independent of the installed adapter.
 - `packages/builtins`: statically registered domain integrations and bundled assets; imports SDK and the HTTP client.
 - `packages/server`: composition root, application services, HTTP routes and infrastructure; wires core, adapters and built-ins.
 - `packages/client`: typed Hono client and stream transport; imports SDK and only the `AppType` type from the server.
@@ -65,6 +65,8 @@ Child calls persist quest links and wait for child completion. Restart adopts ex
 ## Ports and scripts
 
 Runtime ports own agent sessions and support execution/abort. Session records retain runtime ownership so continuation and watcher delivery reach the correct runtime. Repository operations are behind an internal port implemented by the repository built-in; core does not contain repository-specific logic.
+
+Progress events are separate from the correlated terminal response. Structured agent values are schema-validated before becoming action outputs and replace that step's visible output snapshot. See [terminal agent results](insights/terminal-agent-results.md) for the transport contract, guardrail boundaries and upgrade constraints.
 
 The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 

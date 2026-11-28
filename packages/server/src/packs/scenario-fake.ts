@@ -64,7 +64,16 @@ export function fakeRuntime(scripts: Scripts): FakeRuntime {
           const reply = pick(script, at, req.prompt);
           if (reply === null)
             return fromEvents([{ type: "error", message: `no scripted reply of agent ${req.agent} matches the prompt` }, done]);
-          return fromEvents([{ type: "text", text: reply === undefined ? "" : replyText(reply) }, done]);
+          return fromEvents([
+            {
+              type: "result",
+              runId: req.runId,
+              sessionId: `scenario-${req.runId}`,
+              text: reply === undefined ? "" : replyText(reply),
+              status: "completed",
+            },
+            done,
+          ]);
         },
         abort: () => Promise.resolve(),
       };

@@ -15,4 +15,3 @@ exports:
   pipelines: [research, research-topic, synthesis]
   triggers: [synthesize]
   watchers: [research.feed]
-  runtimes: [research-agent]

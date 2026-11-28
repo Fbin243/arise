@@ -198,7 +198,6 @@ export function loadRegistriesUnchecked(layers: Layer[]): Loaded {
     cron: build("cron", layers, notes),
     webhooks: build("webhooks", layers, notes),
     channels: build("channels", layers, notes),
-    runtimes: build("runtimes", layers, notes),
     triggers: build("triggers", layers, notes),
     watchers: build("watchers", layers, notes),
   };

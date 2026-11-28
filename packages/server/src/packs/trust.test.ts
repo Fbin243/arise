@@ -39,12 +39,12 @@ describe("trust inspection", () => {
     expect(report?.unsandboxed).toBe(UNSANDBOXED);
   });
 
-  test("reports shebang interpreters and commands of declared runtimes", () => {
+  test("reports shebang interpreters and declared MCP commands", () => {
     const { report } = inspect(
       {
         ...helloFiles(),
         "scripts/tool": "#!/usr/bin/env ruby\nputs 1\n",
-        "runtimes/agent.yaml": "command: my-agent\nargs: [--acp]\n",
+        "mcps/agent.yaml": "command: my-agent\n",
         "mcps/m.yaml": "command: scripts/tool\n",
       },
       ["scripts/tool"],
@@ -54,7 +54,7 @@ describe("trust inspection", () => {
       executable: true,
       referencedBy: ["mcps/m.yaml"],
     });
-    expect(report?.commands).toEqual([{ file: "runtimes/agent.yaml", command: "my-agent" }]);
+    expect(report?.commands).toEqual([{ file: "mcps/agent.yaml", command: "my-agent" }]);
   });
 
   test("blocks embedded secrets without echoing them", () => {

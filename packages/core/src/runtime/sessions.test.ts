@@ -32,23 +32,23 @@ function fakeRuntime(id: string, extra: Extras = {}): Probe {
 function rig() {
   const store = new Store();
   const opencode = fakeRuntime("opencode", { activityAt: () => 111 });
-  const llm = fakeRuntime("llm");
-  const acp = fakeRuntime("acp", { activityAt: () => 333 });
-  const registry = new RuntimeRegistry().register(opencode).register(llm).register(acp);
+  const custom = fakeRuntime("custom");
+  const other = fakeRuntime("other", { activityAt: () => 333 });
+  const registry = new RuntimeRegistry().register(opencode).register(custom).register(other);
   const scope = runtimeScope({ store, runtimeRegistry: registry });
-  return { store, scope, opencode, llm, acp, registry };
+  return { store, scope, opencode, custom, other, registry };
 }
 
 test("abort goes to the runtime that owns the session, not the default one", async () => {
-  const { store, scope, opencode, llm, acp } = rig();
-  store.agentSessions.bind("s-llm", "llm", "q");
-  store.agentSessions.bind("s-acp", "acp", "q");
-  await abortSession(scope, "s-llm");
-  await abortSession(scope, "s-acp");
-  expect({ opencode: opencode.aborted, llm: llm.aborted, acp: acp.aborted }).toEqual({
+  const { store, scope, opencode, custom, other } = rig();
+  store.agentSessions.bind("s-custom", "custom", "q");
+  store.agentSessions.bind("s-other", "other", "q");
+  await abortSession(scope, "s-custom");
+  await abortSession(scope, "s-other");
+  expect({ opencode: opencode.aborted, custom: custom.aborted, other: other.aborted }).toEqual({
     opencode: [],
-    llm: ["s-llm"],
-    acp: ["s-acp"],
+    custom: ["s-custom"],
+    other: ["s-other"],
   });
 });
 
@@ -60,8 +60,8 @@ test("a session nobody recorded does not reach an unrelated runtime", async () =
 
 test("activity is read from the owner and is unknown for a runtime that cannot report it", () => {
   const { store, scope } = rig();
-  store.agentSessions.bind("a", "acp", "q");
-  store.agentSessions.bind("b", "llm", "q");
+  store.agentSessions.bind("a", "other", "q");
+  store.agentSessions.bind("b", "custom", "q");
   expect(sessionActivityAt(scope, "a")).toBe(333);
   expect(sessionActivityAt(scope, "b")).toBeUndefined();
   expect(sessionActivityAt(scope, "unknown")).toBeUndefined();

@@ -223,7 +223,7 @@ function checkAgents(r: Registries, problems: string[], requireModel: boolean): 
     const rep = new Report(`agent ${e.id}`, problems);
     checkRefs(rep, "skill", e.value.skills, r.skills);
     checkRefs(rep, "mcp", e.value.mcps, r.mcps);
-    problems.push(...runtimeProblems(e.value, capsOfRuntime(r, e.value.runtime)));
+    problems.push(...runtimeProblems(e.value, capsOfRuntime(e.value.runtime)));
   }
 }
 
@@ -234,7 +234,7 @@ function checkStructuredOutput(p: PipelineDef, r: Registries, problems: string[]
     if (typeof ref !== "string") continue;
     const agent = agentOf(r.agents, ref);
     if (agent === undefined) continue;
-    const caps = capsOfRuntime(r, agent.runtime);
+    const caps = capsOfRuntime(agent.runtime);
     if (caps !== undefined && !caps.structuredOutput) {
       problems.push(`pipeline ${p.id} step ${s.id}: runtime ${agent.runtime} does not support structuredOutput`);
     }

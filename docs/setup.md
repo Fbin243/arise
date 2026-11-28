@@ -8,7 +8,7 @@ Install arise, open its dashboard and run a first quest. Choose the CLI, desktop
 - **Desktop app:** macOS 13+ (Apple silicon or Intel), or Linux x64 with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). See [Desktop app](desktop.md) for system packages and unsigned-build warnings.
 - **Source:** Git and [Bun](https://bun.sh) 1.4+; `package.json` pins Bun 1.4.4 for development and CI.
 - **Repository workflows:** Git on the daemon's `PATH`. The bundled `code-quest` also needs a GitHub repository, push credentials and `GITHUB_TOKEN` or an authenticated `gh` CLI for its GitHub steps.
-- **Agent runtimes:** the bundled agents use [OpenCode](https://opencode.ai) 2.3.0 on the daemon's `PATH` and a model provider configured separately for arise. `runtime: llm` instead needs an OpenAI-compatible provider; declared ACP runtimes need their configured executable. See [OpenCode runtime](#opencode-runtime) and [LLM providers](#llm-providers).
+- **Agent execution:** [OpenCode](https://opencode.ai) 2.3.0 on the daemon's `PATH` and a model provider configured separately for arise. See [OpenCode runtime](#opencode-runtime).
 - **Scripts:** install the interpreters your scripts need. Non-executable `.js`, `.mjs` and `.ts` files use Bun; `.py` uses Python 3, `.sh` uses Bash and `.rb` uses Ruby. Executable scripts use their own interpreter.
 - **Optional webhook tunnel:** `cloudflared` for `ARISE_TUNNEL=quick`.
 
@@ -183,7 +183,7 @@ The router allowlist above contains only `code-quest`; add other pipelines when 
 
 The compiled executable embeds defaults, built-in assets and the dashboard. At daemon start it extracts them to `$ARISE_HOME/runtime/assets/<hash>/`; the hash covers the content and older extractions are removed. Do not edit extracted assets. `ARISE_DASHBOARD_DIR` overrides the dashboard directory. `arise version` works without a running daemon.
 
-If OpenCode is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent banner and OpenCode agent steps fail with `opencode runtime unavailable: opencode not found on PATH`. Other runtimes and pipelines without agent steps remain available.
+If OpenCode is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent banner and agent steps fail with `opencode runtime unavailable: opencode not found on PATH`. Pipelines without agent steps remain available.
 
 An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id. The daemon checks every two seconds that the parent exists (`kill -0`) and shuts down gracefully when it disappears. A restart (`SIGUSR2` or `POST /api/restart`) keeps the variable.
 
@@ -240,7 +240,7 @@ The home is `~/.arise/`, overridden with `ARISE_HOME`. It contains:
 
 - `config.yaml`: settings and pack declarations.
 - `.env`: secrets; process variables take precedence. Keep mode `0600`.
-- `agents/`, `skills/`, `tools/`, `mcps/`, `pipelines/`, `cron/`, `webhooks/`, `channels/`, `watchers/`, `triggers/`, `actions/`, `events/`, `guardrails/`, `runtimes/`: registry files.
+- `agents/`, `skills/`, `tools/`, `mcps/`, `pipelines/`, `cron/`, `webhooks/`, `channels/`, `watchers/`, `triggers/`, `actions/`, `events/`, `guardrails/`: registry files.
 - `scripts/`: your executables; `schemas/`: editor schemas written by init.
 - `arise.db`: orchestration state; `state/`: generated API/webhook credentials and `daemon.pid`.
 - `runtime/opencode/`: private OpenCode server state, see above.
@@ -264,32 +264,11 @@ The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Overr
 
 For Telegram, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in the home `.env`; it only accepts that chat. It is a channel and authenticated HTTP client. To run separately, set `modules.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts`, with matching API credentials and `ARISE_API_URL` or `ARISE_PORT`. Locale is selected by `ARISE_LOCALE` or `notify.locale`.
 
-### LLM providers
+### Runtime configuration changes
 
-For agents using `runtime: llm`, configure an OpenAI-compatible provider in `config.yaml`:
+OpenCode is the only shipped agent runtime. Remove obsolete provider blocks from the application configuration and select `runtime: opencode` in agent definitions. Provider authentication and model availability are managed through OpenCode. User-defined runtime registry files are no longer loaded; keep any old files backed up outside the active configuration while migrating.
 
-```yaml
-llm:
-  providers:
-    openai:
-      baseURL: https://api.openai.com/v1
-      apiKey: OPENAI_API_KEY
-```
-
-An agent can use `runtime: llm` with a provider/model name. `apiKey` names a secret variable, not its value. Set that variable in the daemon environment or home `.env`. This does not change the runtime of bundled OpenCode agents; define or override the appropriate agent files when choosing another runtime.
-
-Add `pricing` so the `llm` runtime reports real cost. Prices are USD per 1M tokens:
-
-```yaml
-llm:
-  providers:
-    openai:
-      pricing:
-        input: 2.5
-        output: 10
-```
-
-Cost of a run is `(inputTokens * input + outputTokens * output) / 1,000,000` and counts toward `limits.maxCostPerQuestUsd`, `limits.maxCostPerDayUsd` and `limits.byLabel`. A provider without `pricing` reports `$0`, so those limits never trigger for its runs; the daemon logs a warning the first time such a provider is used.
+Token costs use positive reported costs or models.dev rates for supported usage. Messages without usage or a reported cost are excluded. Estimated usage costs are not subscription invoices; monetary limits cannot account for excluded usage.
 
 ## MCP and packs
 

@@ -7,6 +7,8 @@ import type { EngineDeps } from "./deps.js";
 import { agentCall, aroundAgent } from "./agent-links.js";
 import { questDir } from "./quest-dir.js";
 import { type StepRun, StepCancelled } from "./step-runs.js";
+import { AgentResultError } from "../runtime/result.js";
+import { recordAgentCost } from "./cost-recorder.js";
 
 export interface AgentJob {
   questId: string;
@@ -49,7 +51,7 @@ interface ModelRun {
 }
 
 function runOnModel(d: EngineDeps, agent: Agent, job: AgentJob, m: ModelRun): Promise<AgentRunResult> {
-  const runId = job.sessionId ?? `${job.questId}:${job.stepId}:${m.model}`;
+  const runId = `${job.questId}:${job.stepId}:${crypto.randomUUID()}`;
   const args = {
     questId: job.questId,
     directory: m.directory,
@@ -101,6 +103,10 @@ export async function attemptModels(d: EngineDeps, agent: Agent, job: AgentJob):
       track(d, agent, job, res.sessionId);
       return { res, used: model };
     } catch (e) {
+      if (e instanceof AgentResultError) {
+        recordAgentCost(d, job.questId, job.stepId, { agent: agent.id, result: { res: e.result, used: model } });
+        throw e;
+      }
       if (job.run.cancelled) throw new StepCancelled(job.run.owner);
       const next = models[i + 1];
       if (next === undefined || classifyStepError(messageOf(e)).kind !== "quota") throw e;

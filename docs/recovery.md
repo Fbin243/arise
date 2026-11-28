@@ -72,7 +72,7 @@ Semaphore contention is queued with a durable short timer and does not consume r
 
 Generic file script steps may request retry directly with `{"outcome":"retry","detail":"queue full"}`. This is not a universal result for every executable surface. See [Scripts](scripts.md).
 
-Monetary caps depend on reported cost. An `llm` provider without configured pricing reports zero cost, so its runs cannot trigger those caps. See [LLM providers](setup.md#llm-providers).
+Monetary caps depend on reported or estimated costs. Messages without usage and without a reported cost are excluded, so caps do not account for that missing usage. See [Setup](setup.md#runtime-configuration-changes).
 
 ## Durable children and waits
 

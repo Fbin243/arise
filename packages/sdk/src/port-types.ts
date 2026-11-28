@@ -53,6 +53,7 @@ export interface AgentRunResult {
   tokens: number;
   needsInput?: boolean;
   model?: string;
+  output?: Record<string, unknown>;
 }
 
 export interface ActivityLine {

@@ -14,7 +14,6 @@ import {
   testChannel,
   testPipeline,
   testPlain,
-  testRuntime,
   testWebhookEntry,
   testSkill,
   testTool,
@@ -170,9 +169,6 @@ export function registryRoutes(d: RegistryRouteDeps) {
     .route("/", kindListRoute(d, "channels", "channels"))
     .route("/", kindRoutes(d, "channels", "channels"))
     .route("/", kindTestRoute(d, "channels", "channels", testChannel))
-    .route("/", kindListRoute(d, "runtimes", "runtimes"))
-    .route("/", kindRoutes(d, "runtimes", "runtimes"))
-    .route("/", kindTestRoute(d, "runtimes", "runtimes", testRuntime))
     .route("/", kindListRoute(d, "triggers", "triggers"))
     .route("/", kindRoutes(d, "triggers", "triggers"))
     .route("/", kindTestRoute(d, "triggers", "triggers", testPlain));

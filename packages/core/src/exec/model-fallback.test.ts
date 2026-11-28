@@ -44,7 +44,8 @@ test("falls back to the next model after a quota error", async () => {
         return;
       }
       yield { type: "text", text: "ok" };
-      yield { type: "done", runId: "s" };
+      yield { type: "result", runId: req.runId, sessionId: "s", text: "ok", status: "completed" };
+      yield { type: "done", runId: req.runId };
     },
     async abort() {},
   };

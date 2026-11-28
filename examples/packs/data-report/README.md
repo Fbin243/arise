@@ -5,7 +5,7 @@ A cron job starts a repository-free pipeline at **07:30 UTC** each day. A Python
 ## Prerequisites
 
 - A running [daemon and CLI](../../../docs/setup.md#start-the-daemon-and-open-the-dashboard), with Python 3 on the daemon's `PATH`.
-- [LLM provider setup](../../../docs/setup.md#llm-providers) for `openai/...`, including `llm.providers.openai.apiKey: OPENAI_API_KEY`. Set actual pricing if monetary caps must account for these runs.
+- [OpenCode setup](../../../docs/setup.md#opencode-runtime) with access to the configured `openai/...` model.
 - `REPORT_API_URL`: a service implementing `GET /orders?region=<region>&days=<days>` and returning `{"rows":[{"amount":10.5}]}`.
 - `EMAIL_API_URL`: a service implementing `POST /send` with bearer authentication and JSON `{to, subject, text, kind}`. This is a sample API contract, not an adapter for every email provider.
 
@@ -49,7 +49,7 @@ arise pack config arise-examples/data-report --json '{"subjectPrefix":"[Reports]
 | `cron/daily-report.yaml`                        | `daily at 07:30` in UTC; `then: pipeline.start` with regions as facts.                                 |
 | `actions/report.fetch.yaml` + `report-fetch.py` | A file action: JSON Schema for `with` and `outputs`, `parallelSafe`.                                   |
 | `pipelines/sales-report.yaml`                   | `map` runs the action once per region, at most two at a time; then `agent` summarises; `channel.send`. |
-| `agents/analyst.yaml`                           | `runtime: llm`.                                                                                        |
+| `agents/analyst.yaml`                           | `runtime: opencode`.                                                                                   |
 | `channels/email.yaml` + `email-send.py`         | Sends the message through an HTTP mail API.                                                            |
 
 The fetch action reads its `with` options under stdin `params`, not the generic script step's `input`. See [file-declared actions](../../../docs/scripts.md#file-declared-actions). Contributor regression coverage is in `tests/packs-data-report.test.ts` at the arise repository root.

@@ -12,7 +12,7 @@ Definitions resolve by id across bundled defaults, installed packs, user configu
 
 Global `config.yaml` settings merge recursively by object key, with project values overriding user values; ordinary arrays replace rather than append. Each layer is validated before merging. Routes have a separate [merge rule](#routes).
 
-Concept directories include `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `watchers`, `triggers`, `actions`, `events`, `guardrails` and `runtimes`. Most entries are `<id>.yaml`; skills use `<id>/SKILL.md`. Agent system prompts can be stored in `<id>.md` beside the YAML. Scripts live in `scripts/`.
+Concept directories include `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `watchers`, `triggers`, `actions`, `events` and `guardrails`. Most entries are `<id>.yaml`; skills use `<id>/SKILL.md`. Agent system prompts can be stored in `<id>.md` beside the YAML. Scripts live in `scripts/`.
 
 ## Global settings
 
@@ -58,10 +58,9 @@ Additional top-level keys:
 - `limits.semaphores`: optional positive `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency. Maps default to `{}`; no global semaphore limit is set by default.
 - `recovery`: retry, restart and watchdog settings; see [Recovery](recovery.md).
 - `observability.otlp`: `enabled` (default `false`), optional `endpoint`, `serviceName` (default `arise`), `headerEnv` (HTTP header to secret-variable name, default `{}`). Restart after exporter changes.
-- `llm.providers.<id>`: optional `baseURL`, `apiKey` (environment variable name) and `pricing` (`input`, `output`: nonnegative USD per 1M tokens) for the `llm` runtime. Providers default to `{}`. See [LLM providers](setup.md#llm-providers).
 - `modules.<id>`: built-in integration settings, default `{}`. `GET /api/integrations` reports state, contributions and problems, not configuration schemas. Bundled pack details expose their `configSchema` through `GET /api/packs/:owner/:name`.
 
-`agents` defaults to `{}`; `summarizer.model` is unset. Cost limits depend on reported cost: an `llm` provider without `pricing` reports zero cost, so its runs cannot trigger monetary caps. Configure actual provider prices rather than treating the limits as a provider-side spending restriction.
+`agents` defaults to `{}`; `summarizer.model` is unset. Cost limits depend on reported or estimated usage costs, not provider-side spending restrictions. Messages without usage and without a reported cost are excluded.
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md). Use pack settings commands or endpoints for API edits to `packs`, not the general config PUT endpoint.
 
@@ -145,7 +144,7 @@ Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `to
 
 Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
 
-ACP runtime files use `protocol: acp`, `command`, `args`, `env`, `capabilities`, `description`, `enabled`. Select the file's id with agent `runtime: <id>`; `acp` is a protocol, not a pre-registered runtime id. Capabilities default to `structuredOutput: false`, `tools: false`, `mcp: false`, `conversation: true`, `abort: true`. The `llm` runtime supports structured output but not tools or MCPs.
+OpenCode is the only installed runtime. Other runtime ids fail registry validation. The generic SDK runtime interface remains available for future adapter implementations; there is no executable-runtime registry.
 
 ### OpenCode permissions
 

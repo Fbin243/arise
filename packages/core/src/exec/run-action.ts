@@ -12,6 +12,7 @@ import { applyGuardrails } from "./guardrails.js";
 import { z } from "zod";
 import { WaitOptionsSchema } from "../registry/action-options.js";
 import type { ActionStepResult } from "../fsm/types.js";
+import { jsonSchema } from "../actions/json-schema.js";
 
 const OutputsSchema = z.record(z.string(), z.unknown());
 
@@ -49,10 +50,12 @@ function scopeOf(a: ActionRun, entry: ActionEntry, slot?: Slot): StepScope {
   };
 }
 
-function record(a: ActionRun, outputs: Record<string, unknown> | undefined): void {
+function record(a: ActionRun, outputs: Record<string, unknown> | undefined, snapshot = false): void {
   if (outputs === undefined) return;
   const { store } = a.d;
-  store.outputs.setAll(a.questId, a.step.id, store.steps.attempts(a.questId, a.step.id), outputs);
+  const attempt = store.steps.attempts(a.questId, a.step.id);
+  if (snapshot) store.outputs.snapshot(a.questId, a.step.id, attempt, outputs);
+  else store.outputs.setAll(a.questId, a.step.id, attempt, outputs);
 }
 
 function stepHolder(a: ActionRun, slot?: Slot): string {
@@ -90,7 +93,10 @@ async function runOne(a: ActionRun, slot?: Slot): Promise<ActionStepResult> {
       ...(checked.outputs === undefined ? {} : { outputs: OutputsSchema.parse(entry.def.outputs.parse(checked.outputs)) }),
       ...(checked.needsHuman === undefined ? {} : { needsHuman: checked.needsHuman }),
     };
-    if (slot === undefined) record(a, final.outputs);
+    if (a.step.uses === "agent" && final.kind === "success" && before.input["outputs"] !== undefined) {
+      jsonSchema(OutputsSchema.parse(before.input["outputs"])).parse(final.outputs);
+    }
+    if (slot === undefined) record(a, final.outputs, a.step.uses === "agent" && before.input["outputs"] !== undefined);
     if (a.step.uses === "wait" && final.kind === "wait") return { ...final, waitBinding: WaitOptionsSchema.parse(before.input) };
     return scope.run.needsHuman && final.kind === "wait" ? { ...final, needsHuman: true } : final;
   } finally {

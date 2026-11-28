@@ -62,24 +62,23 @@ test("webhooks need a prompt and targets for delivery-only mode", () => {
   expect(validateWebhook(hook({ deliverOnly: true }), r).join()).toContain("deliverOnly needs a prompt");
 });
 
-test("pipelines reject structured output when the runtime cannot produce it", () => {
+test("pipelines reject an unavailable runtime before requesting structured output", () => {
   const home = tree({
     "config.yaml": "configVersion: 1\n",
     "agents/a.yaml": "model: p/m\n",
-    "runtimes/plain.yaml": "command: plain\ncapabilities: { structuredOutput: false, conversation: true }\n",
     "agents/b.yaml": "model: p/m\nruntime: plain\n",
     "pipelines/p.yaml": "steps:\n  - { id: s, uses: agent, with: { agent: b, outputs: { type: object } } }\n",
   });
-  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow("structuredOutput");
+  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow('unknown runtime "plain"');
 });
 
 test("agents cannot ask a runtime for capabilities it does not have", () => {
   const home = tree({
     "config.yaml": "configVersion: 1\n",
-    "agents/a.yaml": "model: p/m\nruntime: llm\nmcps: [docs]\n",
+    "agents/a.yaml": "model: p/m\nruntime: unavailable\nmcps: [docs]\n",
     "mcps/docs.yaml": "command: docs-mcp\n",
   });
-  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow("does not support mcp");
+  expect(() => loadRegistries(standardLayers(home, null, "/nonexistent"))).toThrow('unknown runtime "unavailable"');
   const unknown = tree({ "config.yaml": "configVersion: 1\n", "agents/a.yaml": "model: p/m\nruntime: ghost\n" });
   expect(() => loadRegistries(standardLayers(unknown, null, "/nonexistent"))).toThrow('unknown runtime "ghost"');
 });

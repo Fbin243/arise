@@ -8,7 +8,7 @@ import {
   runScript,
   scriptDirs,
 } from "@arise/core";
-import type { RepoCap } from "@arise/sdk/plugin";
+import type { AgentRunRequest, RepoCap } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
 import { runAgentTask } from "./agent-task.js";
 import { cronJobs } from "./cron-jobs.js";
@@ -99,7 +99,7 @@ export function agentCap(run: ThenRun, options: Record<string, unknown>) {
         ? undefined
         : { id: hit.id, name: hit.value.aliases[0], model: hit.value.model, permissions: hit.value.permissions };
     },
-    run: async (request: { agent: string; prompt: string; skills?: string[] }) => {
+    run: async (request: AgentRunRequest) => {
       const res = await runAgentTask(run.engine, {
         id: run.source,
         bot: request.agent,
@@ -108,8 +108,9 @@ export function agentCap(run: ThenRun, options: Record<string, unknown>) {
         model: textOf(options, "model"),
         workdir: textOf(options, "workdir"),
         repo: run.repo,
+        request,
       });
-      return { text: res.text };
+      return { text: res.text, ...(res.output === undefined ? {} : { output: res.output }) };
     },
   };
 }

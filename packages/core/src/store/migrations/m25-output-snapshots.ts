@@ -1,0 +1,1 @@
+export const OUTPUT_SNAPSHOTS_SQL = "ALTER TABLE step_outputs ADD COLUMN snapshot INTEGER NOT NULL DEFAULT 0;";

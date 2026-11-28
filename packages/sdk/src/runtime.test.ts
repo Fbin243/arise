@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { FULL_RUNTIME_CAPS, LLM_RUNTIME_CAPS, type AgentEvent, type AgentRuntime } from "./runtime.js";
+import { FULL_RUNTIME_CAPS, type AgentEvent, type AgentRuntime } from "./runtime.js";
 
 const binding = { system: "", permissions: { workspace: "read" as const }, skills: [], tools: [], mcps: [] };
 
@@ -12,6 +12,7 @@ function fakeRuntime(): AgentRuntime {
       runs.set(req.runId, true);
       yield { type: "text", text: "hello" };
       yield { type: "cost", usd: 0.01, tokens: 4 };
+      yield { type: "result", runId: req.runId, sessionId: "session", text: "final", status: "completed" };
       yield { type: "done", runId: req.runId };
     },
     async abort(runId) {
@@ -37,17 +38,18 @@ test("a runtime yields text, cost and done", async () => {
   expect(events).toEqual([
     { type: "text", text: "hello" },
     { type: "cost", usd: 0.01, tokens: 4 },
+    { type: "result", runId: "r1", sessionId: "session", text: "final", status: "completed" },
     { type: "done", runId: "r1" },
   ]);
   expect(runtime.capabilities.abort).toBe(true);
   await runtime.abort("r1");
 });
 
-test("llm capabilities exclude tools and mcp", () => {
-  expect(LLM_RUNTIME_CAPS).toEqual({
+test("full capabilities describe the supported runtime contract", () => {
+  expect(FULL_RUNTIME_CAPS).toEqual({
     structuredOutput: true,
-    tools: false,
-    mcp: false,
+    tools: true,
+    mcp: true,
     conversation: true,
     abort: true,
   });

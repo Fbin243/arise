@@ -39,7 +39,7 @@ import { Watchdog } from "../infra/watchdog.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { removePidFile, writePidFile } from "./pidfile.js";
-import { createRuntimeRegistry, registerDeclaredRuntimes } from "./runtime-setup.js";
+import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 import { configureOpenCode } from "./opencode-config.js";
@@ -169,8 +169,7 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
       defaultsDir: infra.roots.defaults,
       ...(cfg.workspace === undefined ? {} : { workspace: cfg.workspace }),
       env,
-      runtimes: (providers) =>
-        createRuntimeRegistry(runtime, { providers, env: (name) => env.get(name), warn: (message) => log.warn(message) }),
+      runtimes: () => createRuntimeRegistry(runtime),
       modules: moduleHost,
       channels: [createLogChannel((line) => log.info(line), infra.locale)],
       namer: async (prompt) => {
@@ -194,12 +193,6 @@ function prepare(service: QuestService, infra: Infrastructure): void {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
   for (const problem of service.reloadAll()) log.warn({ problem }, "registry problem");
-  registerDeclaredRuntimes(
-    service.agentRuntimes(),
-    service.config.baseRegistries,
-    (name) => service.env(name),
-    () => infra.env.inherited(),
-  );
   for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
@@ -223,12 +216,6 @@ function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: Cha
     forms: runtime.forms,
     log: fileLog,
     onRegistryChange: () => {
-      registerDeclaredRuntimes(
-        service.agentRuntimes(),
-        service.config.baseRegistries,
-        (name) => service.env(name),
-        () => infra.env.inherited(),
-      );
       log.info("registries reloaded");
     },
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,

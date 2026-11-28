@@ -13,10 +13,9 @@ export type RouterReply = { kind: "questions"; body: string } | { kind: "route";
 
 function after(text: string, marker: string): string | undefined {
   const lines = text.split("\n");
-  const idx = lines.findIndex((l) => l.trim().toUpperCase().startsWith(marker));
-  if (idx < 0) return undefined;
-  const first = (lines[idx] ?? "").trim().slice(marker.length).trim();
-  return [first, ...lines.slice(idx + 1)].join("\n").trim();
+  const first = (lines[0] ?? "").trim();
+  if (!first.toUpperCase().startsWith(marker)) return undefined;
+  return [first.slice(marker.length).trim(), ...lines.slice(1)].join("\n").trim();
 }
 
 function str(v: unknown): string {
@@ -24,11 +23,8 @@ function str(v: unknown): string {
 }
 
 function jsonOf(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return undefined;
   try {
-    return JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(text);
   } catch {
     return undefined;
   }

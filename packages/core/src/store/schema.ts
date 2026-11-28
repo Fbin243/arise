@@ -121,6 +121,7 @@ export interface StepTransitionsTable {
 }
 
 export interface StepOutputsTable {
+  snapshot: Generated<number>;
   quest_id: string;
   step_id: string;
   attempt: number;

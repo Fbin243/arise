@@ -3,6 +3,8 @@ import { kernel } from "../exec/kernel-cap.js";
 import { ConfigError, PolicyError } from "../fsm/errors.js";
 import { AgentOptionsSchema, AgentOutputsSchema } from "../registry/action-options.js";
 import { jsonSchema } from "./json-schema.js";
+import { outputValidator } from "../runtime/result.js";
+import type { AgentRunOutput } from "@arise/sdk/plugin";
 
 const OUTPUT_LIMIT = 2000;
 
@@ -15,11 +17,12 @@ function promptOf(
   return write && ctx.quest.sessionId !== null ? ctx.input.prompt : `${base}\n\n${ctx.input.prompt}`;
 }
 
-function finishAgent(ctx: { with: { outputs?: Record<string, unknown> | undefined } }, text: string) {
+function finishAgent(ctx: { with: { outputs?: Record<string, unknown> | undefined } }, result: AgentRunOutput) {
+  const { text, output } = result;
   if (ctx.with.outputs === undefined) return outcome("success", text.slice(0, OUTPUT_LIMIT), { text });
   try {
-    const outputs: unknown = JSON.parse(text);
-    return outcome("success", text.slice(0, OUTPUT_LIMIT), jsonSchema(ctx.with.outputs).parse(outputs));
+    if (output === undefined) throw new Error("runtime did not return a validated structured value");
+    return outcome("success", text.slice(0, OUTPUT_LIMIT), jsonSchema(ctx.with.outputs).parse(output));
   } catch (error) {
     throw new PolicyError(`invalid structured agent output: ${error instanceof Error ? error.message : String(error)}`, false);
   }
@@ -32,6 +35,7 @@ export const agentAction = defineAction({
   requires: [caps.agents, caps.human, kernel],
   parallelSafe: (options, view) => view.agent(options.agent)?.permissions.workspace === "read",
   async run(ctx) {
+    outputValidator(ctx.with.outputs);
     const agents = ctx.use(caps.agents);
     const info = agents.info(ctx.with.agent);
     if (info === undefined) throw new ConfigError(`unknown agent ${ctx.with.agent}`);
@@ -42,7 +46,7 @@ export const agentAction = defineAction({
     const override = ctx.input?.checkpoint;
     const message = override === undefined ? fallback : await ctx.use(kernel).render(override);
     const checkpoint = write ? message : undefined;
-    const { text } = await agents.run({
+    const result = await agents.run({
       agent: info.id,
       prompt,
       skills,
@@ -52,6 +56,6 @@ export const agentAction = defineAction({
       ...(ctx.with.outputs === undefined ? {} : { outputSchema: ctx.with.outputs }),
     });
     if (await ctx.use(caps.human).bail()) return outcome("halt");
-    return finishAgent(ctx, text);
+    return finishAgent(ctx, result);
   },
 });

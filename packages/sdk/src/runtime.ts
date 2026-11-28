@@ -10,6 +10,7 @@ export interface RuntimeCapabilities {
 
 export type AgentEvent =
   | { type: "text"; text: string }
+  | { type: "result"; runId: string; sessionId: string; text: string; status: "completed" | "needs_input"; messageId?: string }
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool_result"; id: string; name: string; output: string; ok: boolean }
   | { type: "cost"; usd: number; tokens: number }
@@ -43,14 +44,6 @@ export const FULL_RUNTIME_CAPS: RuntimeCapabilities = {
   structuredOutput: true,
   tools: true,
   mcp: true,
-  conversation: true,
-  abort: true,
-};
-
-export const LLM_RUNTIME_CAPS: RuntimeCapabilities = {
-  structuredOutput: true,
-  tools: false,
-  mcp: false,
   conversation: true,
   abort: true,
 };

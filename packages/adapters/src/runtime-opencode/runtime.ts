@@ -26,6 +26,8 @@ import { join } from "node:path";
 import { isQuotaError } from "../provider-profiles.js";
 import { claudeQuota } from "../claude-quota.js";
 import { createRuntimeForms } from "./forms.js";
+import { readResult } from "./read-result.js";
+import { responsePrompt } from "./result.js";
 
 export interface OpenCodeRuntimeOptions {
   priceMessage?: PriceMessage;
@@ -98,14 +100,14 @@ interface Watch {
   emit: ((line: ActivityLine) => void) | undefined;
 }
 
-function noteActivity(event: ActivityEvent, id: string | undefined, watch: Watch, continuing: boolean): void {
+function noteActivity(event: ActivityEvent, id: string | undefined, watch: Watch): void {
   const mapped = toActivity(event, watch.activityState);
   if (mapped !== null && watch.emit !== undefined) {
     const owner = watch.owners.get(mapped.sessionID);
     if (owner !== undefined && mapped.text.trim() !== "") watch.emit({ ...owner, kind: mapped.kind, text: mapped.text, ts: mapped.ts });
   }
   const agentEvent = toAgentEvent(event, watch.agentState);
-  if (agentEvent !== null && id !== undefined && !(continuing && agentEvent.type === "error")) watch.buffers.get(id)?.push(agentEvent);
+  if (agentEvent !== null && id !== undefined && agentEvent.type !== "error") watch.buffers.get(id)?.push(agentEvent);
 }
 
 async function noteQuota(host: Host, event: ActivityEvent, watch: Watch): Promise<boolean> {
@@ -134,7 +136,8 @@ function watchActivity(host: Host, watch: Watch): void {
       const id = sessionOf(event);
       if (id !== undefined) watch.touched.set(id, Date.now());
       if (isActivityEvent(event)) {
-        noteActivity(event, id, watch, await noteQuota(host, event, watch));
+        await noteQuota(host, event, watch);
+        noteActivity(event, id, watch);
       }
     }
   })().then(undefined, (err: unknown) => {
@@ -178,13 +181,6 @@ async function waitPatiently(host: Host, sessionID: string): Promise<void> {
   }
 }
 
-function textOf(content: { type: string; text?: string | undefined }[] | undefined): string {
-  return (content ?? [])
-    .filter((c) => c.type === "text")
-    .map((c) => c.text ?? "")
-    .join("\n");
-}
-
 class OpenCodeSessions implements OpenCodeRuntime {
   readonly forms: ReturnType<typeof createRuntimeForms>;
   readonly id = "opencode";
@@ -194,6 +190,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly owners = new Map<string, Owner>();
   private readonly touched = new Map<string, number>();
   private readonly sessions = new Map<string, string>();
+  private readonly activeSessions = new Set<string>();
   private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
   private readonly stopGuard: () => void;
@@ -253,10 +250,10 @@ class OpenCodeSessions implements OpenCodeRuntime {
     return created.id;
   }
 
-  private async resultOf(a: AgentRunArgs, sessionID: string): Promise<AgentRunResult> {
+  private async resultOf(a: AgentRunArgs, sessionID: string, promptId: string): Promise<AgentRunResult> {
     const info = await this.host.sessions.get({ sessionID });
     const messages = contextMessages(await this.host.sessions.context({ sessionID }));
-    if (info.outcome === "failed") {
+    if (info.outcome !== "succeeded") {
       const failure = [...messages].reverse().find((m) => m.error !== undefined)?.error;
       throw new Error(`agent ${a.agent} failed${failure ? `: ${failure}` : ""}`);
     }
@@ -270,8 +267,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     const tokenDelta = totalTokens - (this.lastTokens.get(sessionID) ?? 0);
     this.lastCost.set(sessionID, cost);
     this.lastTokens.set(sessionID, totalTokens);
-    const assistants = messages.filter((m) => m.type === "assistant");
-    const text = textOf(assistants[assistants.length - 1]?.content);
+    const { text } = await readResult(this.host, sessionID, promptId);
     return {
       sessionId: sessionID,
       text,
@@ -289,7 +285,13 @@ class OpenCodeSessions implements OpenCodeRuntime {
       () => this.host.needsReload?.(profile) ?? false,
       () => this.host.apply?.(profile) ?? Promise.resolve(),
     );
+    let reserved = false;
     try {
+      if (a.sessionId !== undefined) {
+        if (this.activeSessions.has(a.sessionId)) throw new Error("OpenCode session already has an active run");
+        this.activeSessions.add(a.sessionId);
+        reserved = true;
+      }
       const pinned = a.sessionId === undefined ? undefined : this.host.nativeAccounts?.credential(a.sessionId);
       const model = splitModel(a.model);
       const shared = model.providerID === "claude-agent" && a.sessionId !== undefined && pinned === undefined;
@@ -304,6 +306,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
       if (this.host.withProvider) await this.host.withProvider(model.providerID, credential, execute);
       else await execute();
     } finally {
+      if (reserved && a.sessionId !== undefined) this.activeSessions.delete(a.sessionId);
       release();
     }
   }
@@ -315,38 +318,43 @@ class OpenCodeSessions implements OpenCodeRuntime {
     stream: { emit(item: AgentEvent): void },
   ): Promise<void> {
     this.checkAncestors(a.directory);
+    if (a.sessionId !== undefined && this.buffers.has(a.sessionId)) throw new Error("OpenCode session already has an active run");
     const sessionID = await this.sessionFor(a, profile);
     this.sessions.set(req.runId, sessionID);
     this.owners.set(sessionID, req.owner);
     this.touched.set(sessionID, Date.now());
-    let sawText = false;
-    this.buffers.set(sessionID, {
-      push(item: AgentEvent) {
-        if (item.type === "text") sawText = true;
-        stream.emit(item);
-      },
-    });
-    a.onSession?.(sessionID);
-    const system = a.binding.system.trim();
-    await this.converse(a, req.owner, sessionID, system === "" ? a.prompt : `${system}\n\n${a.prompt}`);
-    const result = await this.resultOf(a, sessionID);
-    this.buffers.delete(sessionID);
-    if (!sawText && result.text !== "") stream.emit({ type: "text", text: result.text });
-    stream.emit({ type: "cost", usd: result.costUsd, tokens: result.tokens });
-    if (result.needsInput === true) stream.emit({ type: "needs_input", question: result.text });
-    stream.emit({ type: "done", runId: result.sessionId });
+    this.buffers.set(sessionID, { push: (item) => stream.emit(item) });
+    try {
+      a.onSession?.(sessionID);
+      const system = a.binding.system.trim();
+      const prompt = responsePrompt(system === "" ? a.prompt : `${system}\n\n${a.prompt}`, a.outputSchema);
+      const promptId = await this.converse(a, req.owner, sessionID, prompt);
+      const result = await this.resultOf(a, sessionID, promptId);
+      stream.emit({ type: "cost", usd: result.costUsd, tokens: result.tokens });
+      stream.emit({
+        type: "result",
+        runId: req.runId,
+        sessionId: sessionID,
+        text: result.text,
+        status: result.needsInput === true ? "needs_input" : "completed",
+      });
+      stream.emit({ type: "done", runId: req.runId });
+    } finally {
+      this.buffers.delete(sessionID);
+      this.sessions.delete(req.runId);
+    }
   }
 
-  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string, first: string): Promise<void> {
+  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string, first: string): Promise<string> {
     let text = first;
     for (let switches = 0; ; switches += 1) {
       delete owner.rotation;
-      await this.host.sessions.prompt({ sessionID, text });
+      const prompt = await this.host.sessions.prompt({ sessionID, text });
       await waitPatiently(this.host, sessionID);
       const next = await owner.rotation;
-      if (owner.provider === "claude-agent") return;
-      if (next === undefined || next === owner.credential || switches >= MAX_SWITCHES) return;
-      if ((await this.host.sessions.get({ sessionID })).outcome !== "failed") return;
+      if (owner.provider === "claude-agent") return prompt.id;
+      if (next === undefined || next === owner.credential || switches >= MAX_SWITCHES) return prompt.id;
+      if ((await this.host.sessions.get({ sessionID })).outcome !== "failed") return prompt.id;
       owner.credential = next;
       this.onActivity?.({
         questId: a.questId,
@@ -393,11 +401,11 @@ class OpenCodeSessions implements OpenCodeRuntime {
       provider: splitModel(modelRef).providerID,
       ...(credential === undefined ? {} : { credential }),
     });
-    await this.host.sessions.prompt({ sessionID, text: prompt });
+    const inbox = await this.host.sessions.prompt({ sessionID, text: prompt });
     await this.host.sessions.wait({ sessionID });
-    const messages = contextMessages(await this.host.sessions.context({ sessionID }));
-    const last = messages.filter((m) => m.type === "assistant").pop();
-    return textOf(last?.content);
+    const info = await this.host.sessions.get({ sessionID });
+    if (info.outcome !== "succeeded") throw new Error("OpenCode completion did not succeed");
+    return (await readResult(this.host, sessionID, inbox.id)).text;
   }
 
   start(req: AgentStartRequest) {

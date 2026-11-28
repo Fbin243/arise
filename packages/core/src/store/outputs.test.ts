@@ -24,3 +24,15 @@ test("unsets a field in every attempt and stores undefined as null", () => {
   store.outputs.unset(questId, "s", "a");
   expect(store.outputs.all(questId)).toEqual({ s: { b: 2, c: null } });
 });
+
+test("a complete output snapshot replaces prior fields without changing incremental outputs", () => {
+  const { store, questId } = rig();
+  store.outputs.setAll(questId, "review", 1, { approved: true, obsolete: "old" });
+  store.outputs.setAll(questId, "other", 1, { keep: 1 });
+  store.outputs.snapshot(questId, "review", 2, { approved: false });
+  expect(store.outputs.all(questId)).toEqual({ review: { approved: false }, other: { keep: 1 } });
+  store.outputs.set(questId, "review", { attempt: 3, field: "feedback", value: "fix" });
+  expect(store.outputs.all(questId)["review"]).toEqual({ approved: false, feedback: "fix" });
+  store.outputs.snapshot(questId, "review", 4, {});
+  expect(store.outputs.all(questId)["review"]).toEqual({});
+});

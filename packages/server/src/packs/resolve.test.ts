@@ -216,7 +216,7 @@ function pack(id: string, entries: Record<string, string>, version = "1.0.0"): R
   return { "arise-pack.yaml": manifestText({ id, version }), ...entries };
 }
 
-const AGENT = "name: Helper\nruntime: llm\nmodel: test/m\npermissions: { workspace: read }\n";
+const AGENT = "name: Helper\nruntime: opencode\nmodel: test/m\npermissions: { workspace: read }\n";
 const PIPE = "steps:\n  - id: s\n    uses: script\n    with: { shell: echo }\n";
 
 describe("precedence and ambiguity", () => {

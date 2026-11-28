@@ -11,13 +11,12 @@ const LABELS: Record<string, RegistryKind> = {
   trigger: "triggers",
   watcher: "watchers",
   channel: "channels",
-  runtime: "runtimes",
   skill: "skills",
   mcp: "mcps",
   tool: "tools",
 };
 
-const SHAPE = /^(pipeline|cron|webhook|agent|trigger|watcher|channel|runtime|skill|mcp|tool) (\S+?)(?: step (\S+?))?: ([\s\S]*)$/;
+const SHAPE = /^(pipeline|cron|webhook|agent|trigger|watcher|channel|skill|mcp|tool) (\S+?)(?: step (\S+?))?: ([\s\S]*)$/;
 
 function pathOf(kind: RegistryKind, stepId: string | undefined, message: string): { path: PathKey[]; message: string } {
   const base = kind === "pipelines" && stepId !== undefined ? ["steps", stepId] : [];

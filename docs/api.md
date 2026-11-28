@@ -116,19 +116,19 @@ Preview creates no quest or routing events, increments no route-resolution metri
 
 ## Registry
 
-The following operations exist for each of `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `runtimes`, `triggers`:
+The following operations exist for each of `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `webhooks`, `channels`, `triggers`:
 
 - `GET /api/<kind>/:id?repo=...`: resolved `value`, authoring `doc`, source `files`, origin, problems and warnings.
 - `PUT /api/<kind>/:id?scope=user|project&repo=...`: save `{ raw }` (YAML, or SKILL.md for skills), or `{ value }` with a structured entry object; agents also accept `system` alongside `raw`.
 - `PATCH /api/<kind>/:id?scope=user|project&repo=...`: `{ enabled }`.
 - `DELETE /api/<kind>/:id?scope=user|project&repo=...`: remove a writable override.
 
-`GET /api/<kind>?repo=...` lists entries for `agents`, `skills`, `tools`, `mcps`, `pipelines`, `channels`, `runtimes`, `triggers`. Cron and webhook lists are operational views:
+`GET /api/<kind>?repo=...` lists entries for `agents`, `skills`, `tools`, `mcps`, `pipelines`, `channels`, `triggers`. Cron and webhook lists are operational views:
 
 - `GET /api/cron`; `GET /api/webhooks`.
 - `GET /api/registry/entries/cron?repo=...`; `GET /api/registry/entries/webhooks?repo=...`: registry views.
 
-`POST /api/<kind>/:id/test?repo=...` accepts a JSON object for `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `channels`, `runtimes`, `triggers`. Tests can execute trusted scripts or probe external services. Webhook testing is separate below.
+`POST /api/<kind>/:id/test?repo=...` accepts a JSON object for `agents`, `skills`, `tools`, `mcps`, `pipelines`, `cron`, `channels`, `triggers`. Tests can execute trusted scripts or probe external services. Webhook testing is separate below.
 
 - `POST /api/pipelines/:id/run`: `{ repo, prompt, facts? }`; returns `{ id }`.
 - `POST /api/registry/validate`: `{ path?, scope?, repo? }`; returns validation results and problems.

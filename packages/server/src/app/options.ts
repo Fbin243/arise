@@ -1,4 +1,3 @@
-import type { LlmProviderConfig } from "@arise/adapters";
 import type { EnginePorts, Registries, RuntimeRegistry, Telemetry } from "@arise/core";
 import type { Channel } from "@arise/sdk/plugin";
 import type { AppEnv } from "./env.js";
@@ -11,8 +10,6 @@ export interface PackOptions {
   fetch?: (url: string) => Promise<Response>;
   indexes?: string[];
 }
-
-export type LlmProviders = () => Record<string, LlmProviderConfig>;
 
 export interface ServiceOptions {
   dbPath: string;
@@ -28,7 +25,7 @@ export interface ServiceOptions {
   namer?: (prompt: string) => Promise<string | null>;
   tickMs?: number;
   random?: () => number;
-  runtimes: (providers: LlmProviders) => RuntimeRegistry;
+  runtimes: () => RuntimeRegistry;
   telemetry?: Telemetry;
   packs?: PackOptions;
   onRegistriesReload?: (registries: Registries[]) => void;

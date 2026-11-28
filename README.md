@@ -8,7 +8,7 @@ Use the web dashboard, CLI, HTTP API, MCP server or chat channels. Extend arise 
 
 macOS or Linux; Windows is not supported. Prebuilt CLI and desktop bundles need neither Bun nor a source checkout. Source installs need [Bun](https://bun.sh) 1.4+; repository workflows need Git.
 
-The bundled agents use [OpenCode](https://opencode.ai) 2.3.0 and a configured model provider. The daemon and dashboard start without OpenCode. Other agent runtimes and script interpreters have their own [requirements](docs/setup.md#requirements).
+Agents use [OpenCode](https://opencode.ai) 2.3.0 and a configured model provider. The daemon and dashboard start without OpenCode. Script interpreters have their own [requirements](docs/setup.md#requirements).
 
 ## Install
 

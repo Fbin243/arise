@@ -1,21 +1,15 @@
 import type { RuntimeCapabilities } from "@arise/sdk/ports";
-import { FULL_RUNTIME_CAPS, LLM_RUNTIME_CAPS } from "@arise/sdk/ports";
+import { FULL_RUNTIME_CAPS } from "@arise/sdk/ports";
 import type { Agent } from "../registry/schemas/agent.js";
-import type { Registries } from "../registry/load.js";
 
 export const BUILTIN_RUNTIME_CAPS: Record<string, RuntimeCapabilities> = {
   opencode: FULL_RUNTIME_CAPS,
-  llm: LLM_RUNTIME_CAPS,
 };
 
 export type RuntimeNeed = keyof RuntimeCapabilities;
 
-export function capsOfRuntime(r: Registries, runtimeId: string): RuntimeCapabilities | undefined {
-  const builtin = BUILTIN_RUNTIME_CAPS[runtimeId];
-  if (builtin !== undefined) return builtin;
-  const entry = r.runtimes.get(runtimeId);
-  if (entry === undefined || !entry.enabled) return undefined;
-  return entry.value.capabilities;
+export function capsOfRuntime(runtimeId: string): RuntimeCapabilities | undefined {
+  return BUILTIN_RUNTIME_CAPS[runtimeId];
 }
 
 export function needsOfAgent(agent: Agent): RuntimeNeed[] {

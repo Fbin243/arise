@@ -5,7 +5,7 @@ A signed helpdesk webhook starts a repository-free pipeline that classifies a ti
 ## Prerequisites
 
 - A running [daemon and CLI](../../../docs/setup.md#start-the-daemon-and-open-the-dashboard), plus Python 3 on the daemon's `PATH`.
-- [LLM provider setup](../../../docs/setup.md#llm-providers) for `openai/...`, including the API-key variable and actual pricing if you rely on cost caps.
+- [OpenCode setup](../../../docs/setup.md#opencode-runtime) with access to the configured `openai/...` model.
 - A helpdesk sender using the sample [payload and HMAC format](tests/routine-ticket.yaml).
 - Slack bot/channel access and a `SLACK_API_URL` that supports `/chat.postMessage` with bearer authentication.
 
@@ -38,7 +38,7 @@ Pack config `mention` prefixes approval requests. The exported mask-pii guardrai
 | `webhooks/helpdesk.yaml` + `helpdesk-parser.py` | Verifies the HMAC signature and turns a `ticket.created` payload into `custom.helpdesk.ticket.created`.                 |
 | `triggers/ticket-created.yaml`                  | `if` skips spam, `dedupeKey` starts one quest per ticket, `then` runs `pipeline.start`.                                 |
 | `guardrails/mask-pii.yaml` + `mask-pii.py`      | `beforeAgent` modifies the prompt to mask email addresses and phone numbers, attached to `triager` by its full pack id. |
-| `agents/triager.yaml`                           | `runtime: llm`; the `classify` step declares `outputs`, so the answer is a typed object.                                |
+| `agents/triager.yaml`                           | `runtime: opencode`; the `classify` step declares `outputs`, so the answer is a validated object.                       |
 | `pipelines/ticket-triage.yaml`                  | `when` branches on `steps.classify.outputs.priority`; `approval` waits for a human.                                     |
 | `channels/slack.yaml` + `slack-send.py`         | Posts the message. Approval requests carry Approve and Reject buttons.                                                  |
 
