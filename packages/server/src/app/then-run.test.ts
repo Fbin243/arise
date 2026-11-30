@@ -352,3 +352,45 @@ test("wait.resolve refuses free synthetic then contexts and arbitrary targets", 
   expect(action.requires.map((cap) => cap.id)).toEqual(["kernel"]);
   await expect(runThen(runOf(actions, "wait.resolve", engineOf(), { options: { outcome: "success" } }))).rejects.toThrow("attempt-bound");
 });
+
+test("then scripts send the requested protocol and default to 1", async () => {
+  const sent: Array<{ protocol: number; kind: string; env: string | undefined }> = [];
+  const engine = engineOf(new ChannelRegistry(), {
+    ports: {
+      script: {
+        run: async (call: { input: string; env: Record<string, string> }) => {
+          const body = JSON.parse(call.input) as { protocol: number; kind: string };
+          sent.push({ protocol: body.protocol, kind: body.kind, env: call.env["ARISE_PROTOCOL"] });
+          return { exitCode: 0, stdout: "{}", stderr: "", timedOut: false, truncated: false };
+        },
+      },
+    },
+  });
+  const actions = new ActionRegistry();
+  const make = (id: string, protocol: 1 | 2 | undefined) =>
+    defineAction({
+      id,
+      options: z.object({}),
+      requires: [caps.scripts],
+      run: async (ctx) => {
+        await ctx.use(caps.scripts).run({
+          run: "x.ts",
+          args: [],
+          env: {},
+          timeoutSec: 5,
+          cwd: "/tmp",
+          ...(protocol === undefined ? {} : { protocol }),
+          input: { params: {} },
+        });
+        return outcome("success");
+      },
+    });
+  actions.register(make("demo.v2", 2));
+  actions.register(make("demo.v1", undefined));
+  await runThen(runOf(actions, "demo.v2", engine));
+  await runThen(runOf(actions, "demo.v1", engine, { area: "hooks" }));
+  expect(sent).toEqual([
+    { protocol: 2, kind: "cron", env: "2" },
+    { protocol: 1, kind: "webhook", env: "1" },
+  ]);
+});
