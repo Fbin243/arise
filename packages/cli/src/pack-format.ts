@@ -78,7 +78,8 @@ export function formatInspection(view: InspectionView): string[] {
 export function formatPack(pack: PackView): string {
   const where = pack.tier === "builtin" ? "builtin" : pack.tier;
   const state = pack.status === "active" ? "" : `  [${pack.status}]`;
-  return `${pack.id}@${pack.version}  ${where}${state}  ${pack.description}`;
+  const warned = pack.warnings.length === 0 ? "" : `  [${pack.warnings.join("; ")}]`;
+  return `${pack.id}@${pack.version}  ${where}${state}  ${pack.description}${warned}`;
 }
 
 export function formatOutdated(report: PackOutdatedReport): string[] {
@@ -91,7 +92,7 @@ export function formatOutdated(report: PackOutdatedReport): string[] {
 
 export function formatVerify(report: PackVerifyReport): string[] {
   if (report.results.length === 0) return ["no packs installed"];
-  return report.results.map((r) => (r.ok ? `ok       ${r.id}@${r.version}` : `MODIFIED ${r.id}@${r.version}: ${r.problems.join("; ")}`));
+  return report.results.map((r) => (r.ok ? `ok       ${r.id}@${r.version}` : `FAILED   ${r.id}@${r.version}: ${r.problems.join("; ")}`));
 }
 
 export function formatValidation(report: PackToolReport): string[] {

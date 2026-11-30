@@ -54,6 +54,7 @@ export function packView(engine: QuestService, repo: RepoRuntime | undefined, pa
     enabled: pack.enabled,
     status,
     problems: pack.problems,
+    warnings: pack.warnings,
     description: pack.manifest.description,
     arise: pack.manifest.arise,
     permissions: pack.manifest.permissions,

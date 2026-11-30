@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Layer } from "@arise/core";
 import { satisfies } from "semver";
 import { z } from "zod";
+import { type IntegrationStates, integrationIssues } from "./integration-check.js";
 import { type Manifest, PACK_ID, readManifest, resolveConfig } from "./manifest.js";
 import { type PackScope, installedPacks } from "./store.js";
 import { PackError, hashTree } from "./tree.js";
@@ -29,6 +30,7 @@ export interface LoadedPack {
   enabled: boolean;
   config: Record<string, unknown>;
   problems: string[];
+  warnings: string[];
 }
 
 export interface DiscoverInput {
@@ -38,6 +40,7 @@ export interface DiscoverInput {
   settings: PackSettings;
   apiVersion: number;
   moduleStates?: ReadonlyMap<string, { enabled: boolean; problems: string[] }>;
+  integrations?: IntegrationStates;
 }
 
 const TIER_ORDER: Record<PackTier, number> = { builtin: 0, user: 1, project: 2 };
@@ -60,7 +63,7 @@ function integrity(dir: string, hash: string): string | null {
 }
 
 function settle(
-  pack: Omit<LoadedPack, "enabled" | "config" | "problems">,
+  pack: Omit<LoadedPack, "enabled" | "config" | "problems" | "warnings">,
   settings: PackSettings,
   apiVersion: number,
   extra: string[],
@@ -71,7 +74,7 @@ function settle(
   if (!satisfies(`${String(apiVersion)}.0.0`, pack.manifest.arise)) {
     problems.push(`pack ${pack.id}@${pack.version} needs arise ${pack.manifest.arise}, this daemon implements API ${String(apiVersion)}`);
   }
-  return { ...pack, enabled: setting?.enabled !== false && problems.length === 0, config: resolved.value, problems };
+  return { ...pack, enabled: setting?.enabled !== false && problems.length === 0, config: resolved.value, problems, warnings: [] };
 }
 
 function builtinPacks(
@@ -126,6 +129,16 @@ function installed(scope: PackScope, tier: PackTier, settings: PackSettings, api
   return out;
 }
 
+function checked(packs: LoadedPack[], states: IntegrationStates | undefined): LoadedPack[] {
+  if (states === undefined) return packs;
+  return packs.map((pack) => {
+    const issues = integrationIssues(pack.id, pack.manifest.requires.integrations, states);
+    if (issues.problems.length === 0 && issues.warnings.length === 0) return pack;
+    const problems = [...pack.problems, ...issues.problems];
+    return { ...pack, problems, warnings: issues.warnings, enabled: pack.enabled && issues.problems.length === 0 };
+  });
+}
+
 export function discoverPacks(input: DiscoverInput): LoadedPack[] {
   const { settings, apiVersion } = input;
   const project =
@@ -140,5 +153,5 @@ export function discoverPacks(input: DiscoverInput): LoadedPack[] {
   const builtin = builtinPacks(input.moduleLayers, settings, apiVersion, input.moduleStates).filter(
     (pack) => !projectIds.has(pack.id) && !user.some((other) => other.id === pack.id),
   );
-  return [...builtin, ...user, ...project];
+  return checked([...builtin, ...user, ...project], input.integrations);
 }

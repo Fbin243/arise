@@ -79,7 +79,7 @@ describe("immutability, verify and replay", () => {
     const f = fixture();
     remote(f, "acme/one", [{ files: pack(), tag: "v1.0.0" }]);
     await install(f, "github:acme/one@v1.0.0");
-    expect(f.manager.verify(f.user)).toEqual([{ id: "acme/one", version: "1.0.0", ok: true, problems: [] }]);
+    expect(f.manager.verify(f.user)).toEqual([{ id: "acme/one", version: "1.0.0", ok: true, problems: [], integrations: [] }]);
     const dir = installDir(f.user, "acme/one", "1.0.0");
     expect(() => writeFileSync(join(dir, "pipelines", "p.yaml"), "x")).toThrow();
     chmodSync(join(dir, "pipelines", "p.yaml"), 0o644);
