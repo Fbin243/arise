@@ -70,3 +70,23 @@ test("manifest run maps script results to outcomes", async () => {
   ).toThrow("unknown capability");
   expect(loadActionManifests([{ dir: tree({ "config.yaml": "configVersion: 1\n" }), source: "user" }])).toEqual([]);
 });
+
+test("loads a protocol 2 manifest that declares kernel and keeps v1 as the default", () => {
+  const dir = tree({
+    "config.yaml": "configVersion: 1\n",
+    "actions/demo.v2.yaml": [
+      "id: demo.v2",
+      "protocol: 2",
+      "requires: [facts, kernel]",
+      "with: { type: object }",
+      "outputs: { type: object }",
+      "run: echo.py",
+    ].join("\n"),
+    "scripts/echo.py": "print('ok')\n",
+  });
+  const [action] = loadActionManifests([{ dir, source: "user" }]);
+  expect(action?.requires.map((c) => c.id)).toEqual(["facts", "kernel", "scripts"]);
+  expect(() =>
+    manifestAction({ id: "demo.v3", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py", protocol: 3 as 2 }),
+  ).toThrow();
+});

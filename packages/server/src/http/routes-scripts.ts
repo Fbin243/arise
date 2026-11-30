@@ -2,13 +2,14 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { z } from "zod";
 import { DEFAULT_TIMEOUT_SEC, runScript } from "@arise/core";
-import { SCRIPT_KINDS } from "@arise/sdk/protocol";
+import { SCRIPT_KINDS, SCRIPT_PROTOCOLS } from "@arise/sdk/protocol";
 import type { QuestService } from "../app/quest-service.js";
 import { record, requiredText, valid } from "./validate.js";
 
 const testBody = z.object({
   run: requiredText("run"),
   kind: z.enum(SCRIPT_KINDS, { error: () => `kind must be one of ${SCRIPT_KINDS.join(", ")}` }),
+  protocol: z.literal([...SCRIPT_PROTOCOLS]).optional(),
   repo: z.string().optional(),
   args: z.array(z.unknown()).optional(),
   env: record.optional(),
@@ -37,7 +38,14 @@ export function scriptRoutes(engine: QuestService) {
           env: stringMap(body.env),
           timeoutSec: body.timeoutSec ?? DEFAULT_TIMEOUT_SEC,
         },
-        { kind: body.kind, dirs, cwd: repo?.path ?? engine.home ?? process.cwd(), home: engine.home, key: (name) => engine.env(name) },
+        {
+          kind: body.kind,
+          ...(body.protocol === undefined ? {} : { protocol: body.protocol }),
+          dirs,
+          cwd: repo?.path ?? engine.home ?? process.cwd(),
+          home: engine.home,
+          key: (name) => engine.env(name),
+        },
         body.input ?? {},
       );
       return c.json({ ok: out.kind !== "failed", result: out });

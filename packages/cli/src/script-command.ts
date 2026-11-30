@@ -15,6 +15,47 @@ export function formatScriptResult(r: ScriptTestResult): string {
   }
 }
 
+const OUTCOMES_V2 = ["success", "fail", "revise", "wait", "retry", "halt"];
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function present(v: unknown): v is string {
+  return typeof v === "string" && v.trim() !== "";
+}
+
+export function describeStepResult(r: ScriptTestResult): string[] {
+  if (r.result.kind !== "json") return [];
+  const value: Record<string, unknown> = r.result.value;
+  const raw = typeof value["outcome"] === "string" ? value["outcome"] : "success";
+  const lines = [
+    OUTCOMES_V2.includes(raw) ? `outcome: ${raw}` : `outcome: ${raw} (unknown: the step would fail; use ${OUTCOMES_V2.join(", ")})`,
+  ];
+  if (typeof value["detail"] === "string" && value["detail"] !== "") lines.push(`detail: ${value["detail"]}`);
+  if (isRecord(value["outputs"]) && Object.keys(value["outputs"]).length > 0)
+    lines.push(`outputs: ${Object.keys(value["outputs"]).join(", ")}`);
+  if (isRecord(value["facts"]) && Object.keys(value["facts"]).length > 0) {
+    lines.push(
+      `facts: ${Object.entries(value["facts"])
+        .map(([k, v]) => (v === null ? `-${k}` : k))
+        .join(", ")} (needs requires: facts)`,
+    );
+  }
+  if (Array.isArray(value["events"]) && value["events"].length > 0)
+    lines.push(`events: ${value["events"].length} (needs requires: events)`);
+  if (present(value["notify"])) lines.push("notify: yes (needs requires: channels)");
+  if (present(value["repo"])) lines.push(`repo: ${value["repo"]} (needs requires: kernel)`);
+  return lines;
+}
+
+function protocolOf(value: unknown): 1 | 2 | undefined {
+  if (value === undefined) return undefined;
+  if (value === "1") return 1;
+  if (value === "2") return 2;
+  throw new Error("--protocol must be 1 or 2");
+}
+
 const KINDS = ["step", "cron", "webhook", "notify", "guardrail", "watch", "route"] as const satisfies readonly ScriptTestBody["kind"][];
 
 function kindOf(value: unknown): ScriptTestBody["kind"] {
@@ -38,6 +79,24 @@ export function parseEnvFlags(values: string[]): Record<string, string> {
   return env;
 }
 
+function inputOf(file: unknown): Record<string, unknown> {
+  const parsed: unknown = typeof file === "string" ? JSON.parse(readFileSync(file, "utf8")) : {};
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+}
+
+function bodyOf(args: Record<string, unknown>): ScriptTestBody {
+  const protocol = protocolOf(args["protocol"]);
+  return {
+    run: String(args["path"]),
+    kind: kindOf(args["kind"]),
+    ...(protocol === undefined ? {} : { protocol }),
+    input: inputOf(args["input"]),
+    args: flagValues(args["arg"]),
+    env: parseEnvFlags(flagValues(args["env"])),
+    ...(typeof args["repo"] === "string" ? { repo: args["repo"] } : {}),
+  };
+}
+
 export function scriptCommand(client: AriseApi) {
   const test = defineCommand({
     meta: { name: "test", description: "Run a script the way arise would and show how its output is read" },
@@ -51,19 +110,16 @@ export function scriptCommand(client: AriseApi) {
       },
       env: { type: "string", description: "KEY=VALUE environment entry for the script; repeatable" },
       repo: { type: "string", description: "repository name or path; also searches its .arise/scripts" },
+      protocol: {
+        type: "string",
+        description: "script protocol version, 1 (default) or 2; with 2 and --kind step the parsed outcome is shown",
+      },
     },
     async run({ args }) {
-      const parsed: unknown = typeof args.input === "string" ? JSON.parse(readFileSync(args.input, "utf8")) : {};
-      const input = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-      const r = await client.testScript({
-        run: String(args.path),
-        kind: kindOf(args.kind),
-        input,
-        args: flagValues(args.arg),
-        env: parseEnvFlags(flagValues(args.env)),
-        ...(typeof args.repo === "string" ? { repo: args.repo } : {}),
-      });
+      const body = bodyOf(args);
+      const r = await client.testScript(body);
       console.log(formatScriptResult(r));
+      if (body.kind === "step" && body.protocol === 2) for (const line of describeStepResult(r)) console.log(line);
       if (!r.ok) process.exitCode = 1;
     },
   });

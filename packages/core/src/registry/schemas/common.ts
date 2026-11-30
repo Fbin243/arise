@@ -4,6 +4,8 @@ import { exprProblem } from "../../expr/expr.js";
 
 export const ARISE_KIND = "x-arise";
 
+export const ScriptProtocolSchema = z.literal([1, 2]).meta({ description: "Script protocol version: 1 (default) or 2." });
+
 export function expr(): z.ZodString {
   return z
     .string()

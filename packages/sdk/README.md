@@ -35,10 +35,10 @@ There is no separate Integration lifecycle. `Module` groups first-party `define*
 
 Native actions return `ActionResult` with `kind`, `detail` and optional `outputs`/`needsHuman`. Kinds are `success`, `fail`, `revise`, `wait`, `halt`, `timeout`, `retry`, `pause`.
 
-Do not copy this list into a file script's JSON `outcome`. The process runner uses protocol `1`, kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`, and parsed outputs `silent`, `text`, `json`, `failed`. Each caller interprets that output:
+Do not copy this list into a file script's JSON `outcome`. The process runner uses protocol `1` by default, or `2` when a script step or file-declared action asks for it (`SCRIPT_PROTOCOLS`, `SCRIPT_OUTCOMES_V2`, `ScriptCall.protocol`), kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`, and parsed outputs `silent`, `text`, `json`, `failed`. Each caller interprets that output:
 
-- Generic script file steps accept success/fail/revise/wait/retry and receive the generic quest/step envelope.
-- File-declared actions receive options under `params`, require JSON and accept success/fail/revise/wait/halt.
+- Generic script file steps accept success/fail/revise/wait/retry and receive the generic quest/step envelope; with protocol 2 they also accept halt and receive `params`.
+- File-declared actions receive options under `params`, require JSON and accept success/fail/revise/wait/halt; with protocol 2 they share the file step's envelope and outcomes, accept silent/text output and apply `facts`, `events`, `notify` and `repo` for the capabilities they list in `requires`.
 - Shell steps do not use JSON stdin/stdout protocol.
 
 See [Scripts](../../docs/scripts.md) for exact fields, silence semantics, timeouts and side effects.

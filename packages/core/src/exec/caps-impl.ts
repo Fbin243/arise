@@ -83,6 +83,7 @@ export function scriptsCap(s: StepScope): ScriptsCap {
         { run: call.run, args: call.args, env: call.env, timeoutSec: call.timeoutSec },
         {
           kind: call.kind ?? "step",
+          ...(call.protocol === undefined ? {} : { protocol: call.protocol }),
           dirs: scriptDirs(d.pipelines.get(d.store.quests.must(questId).pipeline)?.path, d.home),
           cwd: call.cwd,
           home: d.home,
