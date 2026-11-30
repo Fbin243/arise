@@ -262,7 +262,7 @@ Configure built-ins under `modules.<id>`, or use the Integrations page and `aris
 
 The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Override per quest with `--grill` or `--direct`. Answer with `arise answer <id> "..."`, approve with `arise approve <id>`, request revisions with `arise feedback <id> "..."`.
 
-For Telegram, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in the home `.env`; it only accepts that chat. It is a channel and authenticated HTTP client. To run separately, set `modules.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts`, with matching API credentials and `ARISE_API_URL` or `ARISE_PORT`. Locale is selected by `ARISE_LOCALE` or `notify.locale`.
+For Telegram, set `ARISE_TELEGRAM_TOKEN` and `ARISE_TELEGRAM_CHAT_ID` in the home `.env`; it only accepts that chat. Telegram is an integration that contributes a send-only channel named `telegram`; inbound commands go through its authenticated HTTP API client. See the [glossary](glossary.md). To run separately, set `modules.telegram.enabled: false` and run `bun packages/server/src/boot/telegram-main.ts`, with matching API credentials and `ARISE_API_URL` or `ARISE_PORT`. Locale is selected by `ARISE_LOCALE` or `notify.locale`.
 
 ### Runtime configuration changes
 
