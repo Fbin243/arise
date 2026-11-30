@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { cronJob, triggerDef, watcherDef, webhookDef } from "../__tests__/automation.js";
-import { triggerFromCron, triggerFromDef, triggerFromWatcher, triggersFromWebhook } from "./compile.js";
+import { triggerFromCron, triggerFromDef, triggerFromWatcher, triggerOrigin, triggersFromWebhook } from "./compile.js";
 
 test("compiles yaml, webhook, cron and watcher then: into trigger rows", () => {
   const def = triggerDef({
@@ -61,4 +61,13 @@ test("compiles yaml, webhook, cron and watcher then: into trigger rows", () => {
     then: { uses: "event.emit", with: { event: "custom.a" } },
   });
   expect(triggerFromWatcher(watcher)?.id).toBe("watcher:tickets");
+});
+
+test("classifies trigger sources into origins and owners", () => {
+  expect(triggerOrigin("yaml")).toEqual({ origin: "managed", owner: null });
+  expect(triggerOrigin("cron:nightly")).toEqual({ origin: "cron", owner: "nightly" });
+  expect(triggerOrigin("webhook:gh")).toEqual({ origin: "webhook", owner: "gh" });
+  expect(triggerOrigin("watcher:ci")).toEqual({ origin: "watcher", owner: "ci" });
+  expect(triggerOrigin("wait:tok")).toEqual({ origin: "wait", owner: "tok" });
+  expect(triggerOrigin("mystery")).toEqual({ origin: "other", owner: null });
 });
