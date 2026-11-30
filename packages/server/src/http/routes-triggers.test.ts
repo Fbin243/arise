@@ -39,3 +39,15 @@ test("lists compiled triggers with origin and owner and hides waits", async () =
     engine.close();
   }
 });
+
+test("serves channel targets with the local channel first", async () => {
+  const { engine, app } = setup();
+  try {
+    const res = await app.request("/api/channel-targets");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { items: { id: string; kind: string }[] };
+    expect(body.items[0]).toMatchObject({ id: "local", kind: "local" });
+  } finally {
+    engine.close();
+  }
+});

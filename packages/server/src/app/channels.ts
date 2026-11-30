@@ -64,6 +64,35 @@ function liveChannels(engine: QuestService): ChannelEntry[] {
   return live;
 }
 
+export interface ChannelTarget {
+  id: string;
+  kind: "local" | "extra" | "integration";
+  owner: string | null;
+  running: boolean;
+  receives: boolean;
+  broadcast: boolean;
+}
+
+export function channelTargets(engine: QuestService): ChannelTarget[] {
+  const targets: ChannelTarget[] = [{ id: "local", kind: "local", owner: null, running: true, receives: false, broadcast: false }];
+  for (const channel of engine.extraChannels) {
+    targets.push({ id: channel.id, kind: "extra", owner: null, running: true, receives: channel.receive !== undefined, broadcast: true });
+  }
+  const owners = engine.modules?.channelOwners() ?? new Map<string, { owner: string; running: boolean }>();
+  for (const channel of engine.modules?.channels() ?? []) {
+    const found = owners.get(channel.id);
+    targets.push({
+      id: channel.id,
+      kind: "integration",
+      owner: found?.owner ?? null,
+      running: found?.running ?? false,
+      receives: channel.receive !== undefined,
+      broadcast: true,
+    });
+  }
+  return targets;
+}
+
 export function rebuildChannels(engine: QuestService, session: ChannelConsume): void {
   session.abort.abort();
   session.abort = new AbortController();

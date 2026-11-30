@@ -75,6 +75,18 @@ export class ModuleHost {
     return [...new Map(all.map((ch) => [ch.id, ch])).values()];
   }
 
+  channelOwners(): Map<string, { owner: string; running: boolean }> {
+    const owners = new Map<string, { owner: string; running: boolean }>();
+    for (const candidate of this.candidates) {
+      for (const channel of candidate.def?.channels ?? [])
+        owners.set(channel.id, { owner: candidate.id, running: this.running.has(candidate.id) });
+    }
+    for (const [key, handle] of this.running) {
+      for (const channel of handle.channels ?? []) owners.set(channel.id, { owner: key, running: true });
+    }
+    return owners;
+  }
+
   outputKeys(): string[] {
     return [...new Set(this.candidates.flatMap((c) => c.def?.outputs ?? []))];
   }
