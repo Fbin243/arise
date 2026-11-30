@@ -20,7 +20,7 @@ describe("router", () => {
     expect(buildHash("routes")).toBe("#/routes");
   });
 
-  it("routes settings", () => {
+  it("keeps the settings hash for the Preferences page", () => {
     expect(parseHash("#/settings")).toEqual({ tab: "settings", id: null });
     expect(buildHash("settings")).toBe("#/settings");
   });

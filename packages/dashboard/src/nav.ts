@@ -48,7 +48,7 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "config", label: "Config", icon: "braces" },
       { tab: "keys", label: "Keys", icon: "key" },
-      { tab: "settings", label: "Settings", icon: "settings" },
+      { tab: "settings", label: "Preferences", icon: "settings" },
     ],
   },
 ];

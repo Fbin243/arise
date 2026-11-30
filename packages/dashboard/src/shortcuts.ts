@@ -29,7 +29,7 @@ const defs = [
   { id: "go.logs", label: "Go to Logs", group: "Navigate", binding: "g l", tab: "logs" },
   { id: "go.config", label: "Go to Config", group: "Navigate", binding: "g c", tab: "config" },
   { id: "go.keys", label: "Go to Keys", group: "Navigate", binding: "g k", tab: "keys" },
-  { id: "go.settings", label: "Go to Settings", group: "Navigate", binding: "g o", tab: "settings" },
+  { id: "go.settings", label: "Go to Preferences", group: "Navigate", binding: "g o", tab: "settings" },
   { id: "palette", label: "Open command palette", group: "Interface", binding: "ctrl+k", tab: null, global: true },
   { id: "palette.cmd", label: "Open command palette (Cmd)", group: "Interface", binding: "meta+k", tab: null, global: true },
   { id: "page.find", label: "Find in page", group: "Interface", binding: "ctrl+f", tab: null, global: true },
