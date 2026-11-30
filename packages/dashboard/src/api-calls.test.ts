@@ -107,6 +107,7 @@ const CALLS: [string, () => Promise<unknown>, string][] = [
   ["cancelPack", () => api.cancelPack("t"), "POST /api/packs/cancel"],
   ["removePack", () => api.removePack("o/r", user), "DELETE /api/packs/o/r?scope=user"],
   ["savePackSettings", () => api.savePackSettings("o/r", user, { enabled: false }), "PUT /api/packs/o/r/settings?scope=user"],
+  ["verifyPacks", () => api.verifyPacks(user), "GET /api/packs/verify?scope=user"],
   ["outdatedPacks", () => api.outdatedPacks(user), "GET /api/packs/outdated?scope=user"],
   ["configSchema", () => api.configSchema(), "GET /api/config/schema"],
   ["registrySchemas", () => api.registrySchemas(), "GET /api/registry/schemas"],

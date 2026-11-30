@@ -299,4 +299,9 @@ describe("examples", () => {
     expect([...r.mcps.keys()]).toEqual(["github"]);
     expect([...r.tools.keys()]).toEqual(["lint"]);
   });
+
+  it("rejects placeholders in tool args", () => {
+    const home = tree({ "config.yaml": "configVersion: 1\n", "tools/echo.yaml": "command: echo\nargs: ['{{text}}']\n" });
+    expect(() => loadRegistries(standardLayers(home, null))).toThrow("templates are only allowed");
+  });
 });

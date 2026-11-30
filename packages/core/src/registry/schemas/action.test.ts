@@ -12,3 +12,9 @@ test("file-declared actions require object JSON Schemas and a namespaced id", ()
   ).toBe("scripts/echo.py");
   expect(schemaProblem({ type: "string" })).toContain("type: object");
 });
+
+test("an action file rejects a protocol key", () => {
+  const base = { run: "scripts/echo.py", with: { type: "object" }, outputs: { type: "object" } };
+  expect(ActionFileSchema.safeParse(base).success).toBe(true);
+  expect(ActionFileSchema.safeParse({ ...base, protocol: 2 }).success).toBe(false);
+});

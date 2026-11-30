@@ -51,7 +51,14 @@ function stringsOf(v: unknown): string[] {
 export async function runThenScript(
   run: ThenRun,
   bag: ThenBag,
-  call: { run: string; args: string[]; env: Record<string, string>; timeoutSec: number; cwd: string; input: Record<string, unknown> },
+  call: {
+    run: string;
+    args: string[];
+    env: Record<string, string>;
+    timeoutSec: number;
+    cwd: string;
+    input: Record<string, unknown>;
+  },
 ) {
   const out = await runScript(
     run.engine.ports.script,

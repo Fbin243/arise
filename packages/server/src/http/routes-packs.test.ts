@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { createScriptRunner } from "@arise/adapters";
 import { makeFakePorts } from "@arise/core";
+import { API_VERSION } from "@arise/sdk";
+import { ModuleHost } from "../app/module-host.js";
 import { createEnv } from "../app/env.js";
 import { QuestService } from "../app/quest-service.js";
 import { readProcessEnv } from "../boot/env.js";
@@ -23,7 +25,7 @@ interface Ctx {
   call(method: string, path: string, body?: unknown): Promise<{ status: number; data: Record<string, unknown> }>;
 }
 
-function setup(indexes: string[] = []): Ctx {
+function setup(indexes: string[] = [], modules?: ModuleHost): Ctx {
   const f = fixture();
   const fake = makeFakePorts();
   const env = createEnv(readProcessEnv());
@@ -32,6 +34,7 @@ function setup(indexes: string[] = []): Ctx {
     ports: { ...fake.ports, script: createScriptRunner(() => env.inherited()) },
     stopFile: join(f.root, "STOP"),
     home: f.home,
+    ...(modules === undefined ? {} : { modules }),
     env,
     runtimes: () => fake.runtimeRegistry,
     packs: { githubBase: `file://${f.base}`, indexes },
@@ -68,6 +71,10 @@ function setup(indexes: string[] = []): Ctx {
       return { status: res.status, data: (await res.json()) as Record<string, unknown> };
     },
   };
+}
+
+function demoModules(): ModuleHost {
+  return new ModuleHost({ builtins: [{ def: { id: "demo", apiVersion: API_VERSION }, assets: "" }], env: () => undefined });
 }
 
 async function addHello(ctx: Ctx, scope = "") {
@@ -202,5 +209,41 @@ describe("packs api", () => {
     expect(found.data["results"]).toMatchObject([{ id: "acme/hello" }]);
     const extra = await ctx.call("GET", `/packs/search?github=false&index=${encodeURIComponent(join(dir, "missing.json"))}`);
     expect(extra.data["problems"]).toHaveLength(1);
+  });
+
+  async function installNeeding(ctx: Ctx, integration: string) {
+    remote(ctx.f, "acme/needs", [
+      { files: { "arise-pack.yaml": manifestText({ id: "acme/needs", requires: { integrations: [integration] } }) }, tag: "v1.0.0" },
+    ]);
+    const inspected = await ctx.call("POST", "/packs/inspect", { source: "github:acme/needs@v1.0.0" });
+    return { inspected, token: String(inspected.data["token"]) };
+  }
+
+  test("a pack that requires an unknown integration cannot be installed", async () => {
+    const ctx = setup();
+    const { inspected, token } = await installNeeding(ctx, "ghost");
+    const [planned] = inspected.data["packs"] as Array<{ report: { integrations: string[]; problems: string[] } }>;
+    expect(planned?.report.integrations).toEqual(["ghost"]);
+    expect(planned?.report.problems.join("\n")).toContain("requires integration ghost, which does not exist");
+    expect((await ctx.call("POST", "/packs/install", { token, confirm: token })).status).not.toBe(200);
+  });
+
+  test("a pack that requires a disabled integration gets a warning and fails verify", async () => {
+    const ctx = setup([], demoModules());
+    const { inspected, token } = await installNeeding(ctx, "demo");
+    const [planned] = inspected.data["packs"] as Array<{ report: { warnings: string[] } }>;
+    expect(planned?.report.warnings).toEqual([]);
+    const installed = await ctx.call("POST", "/packs/install", { token, confirm: token });
+    expect(installed.status).toBe(200);
+    expect((await ctx.call("GET", "/packs/verify?scope=user")).data["results"]).toMatchObject([
+      { id: "acme/needs", ok: true, integrations: [{ id: "demo", state: "ok" }] },
+    ]);
+    writeTree(ctx.f.home, { "config.yaml": "configVersion: 1\nmodules:\n  demo: { enabled: false }\n" });
+    ctx.engine.reloadAll();
+    const pack = (await ctx.call("GET", "/packs/acme/needs")).data;
+    expect(pack).toMatchObject({ status: "active", problems: [] });
+    expect((pack["warnings"] as string[]).join("\n")).toContain("requires integration demo, which is not active");
+    const verified = (await ctx.call("GET", "/packs/verify?scope=user")).data["results"];
+    expect(verified).toMatchObject([{ id: "acme/needs", ok: false, integrations: [{ id: "demo", state: "disabled" }] }]);
   });
 });

@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../../schemas/actions.schema.json
-description: Echo a text back, a minimal file-declared action.
+description: Echo a text back and record it as a fact, a minimal file-declared action.
 run: scripts/echo.py
+requires: [facts]
 with:
   type: object
   required: [text]

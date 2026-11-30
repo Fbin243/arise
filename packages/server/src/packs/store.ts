@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { type Lock, type LockEntry, readLock, writeLock } from "./lock.js";
 import { type Manifest, readManifest } from "./manifest.js";
 import { PackError, hashTree, listTree } from "./tree.js";
+import { type IntegrationRequirement, type IntegrationStates, requirementsOf } from "./integration-check.js";
 
 export type ScopeKind = "user" | "project";
 
@@ -170,9 +171,10 @@ export interface VerifyResult {
   version: string;
   ok: boolean;
   problems: string[];
+  integrations: IntegrationRequirement[];
 }
 
-export function verifyScope(scope: PackScope): VerifyResult[] {
+export function verifyScope(scope: PackScope, states: IntegrationStates = new Map()): VerifyResult[] {
   const results: VerifyResult[] = [];
   for (const pack of installedPacks(scope)) {
     const problems: string[] = [];
@@ -181,7 +183,11 @@ export function verifyScope(scope: PackScope): VerifyResult[] {
       const actual = hashTree(pack.dir);
       if (actual !== pack.entry.hash) problems.push(`content hash ${actual} differs from the locked ${pack.entry.hash}`);
     }
-    results.push({ id: pack.id, version: pack.version, ok: problems.length === 0, problems });
+    const integrations = requirementsOf(pack.manifest?.requires.integrations ?? [], states);
+    for (const { id, state } of integrations) {
+      if (state !== "ok") problems.push(`requires integration ${id}, which is ${state === "missing" ? "missing" : "disabled"}`);
+    }
+    results.push({ id: pack.id, version: pack.version, ok: problems.length === 0, problems, integrations });
   }
   return results;
 }

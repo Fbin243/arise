@@ -52,7 +52,7 @@ Additional top-level keys:
 
 - `agents`: per-id overrides for `name`, `role`, `model`, `description`, `permissions.workspace`, `system`, `enabled`.
 - `model`: default model for agents without a file model. Builtin agents do not hardcode a provider or model.
-- `guardrails`: default guardrail ids; defaults to `[]`.
+- `guardrails`: default guardrail ids; defaults to `[]`. Unknown ids are reported when the registry loads.
 - `summarizer.model`: model used for summaries and branch naming, falling back to `model`. Without either, logs are truncated without an LLM and branch naming uses its non-LLM fallback.
 - `limits.byLabel.<key>.<value>`: optional positive `maxConcurrent` and `maxCostPerDayUsd`; no label limits by default.
 - `limits.semaphores`: optional positive `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency. Maps default to `{}`; no global semaphore limit is set by default.
@@ -69,7 +69,7 @@ Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md)
 New work from the CLI, MCP, dashboard, a chat integration or a module passes through request ingress. The daemon resolves it to one pipeline or rejects it, recording `request.received` and the decision. Order of precedence:
 
 1. An explicit pipeline (`arise quest --pipeline x`, a request `pipeline`, `/pipelines/:id/run`, a `then` that names one).
-2. A channel shorthand: `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel.
+2. A channel shorthand (deprecated): `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel. Use a route at the top of `routes` instead: `{ id: <channel>, match: { channel: <channel> }, pipeline: <id> }`. The recorded `by` becomes `static` instead of `channel`.
 3. The first matching entry of `routes:`.
 
 This example requires the named pipelines to be enabled and the named scripts to exist:
@@ -138,11 +138,11 @@ mcps: []
 system: "Summarize the evidence without editing files."
 ```
 
-An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Runtime defaults to `opencode`; workspace access defaults to `read` and may be `write`.
+An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Runtime defaults to `opencode`; workspace access defaults to `read` and may be `write`; `permissions.shell` is a list of allowed shell command patterns and defaults to `[]`.
 
-Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
+Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. Unknown ids, and ids of disabled tools, are reported as warnings. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
 
-Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
+Tools (`tools/`) are deprecated in favour of `permissions.shell`; each enabled tool produces one registry warning with the equivalent pattern and keeps working. A tool whose `args` contain `{{...}}` placeholders has no literal equivalent, so drop the placeholder when migrating. Tools use `command`, `args`, `env`, `description`, `enabled`. Args are literal and placeholders are rejected; the rule is `command args *`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
 
 OpenCode is the only installed runtime. Other runtime ids fail registry validation. The generic SDK runtime interface remains available for future adapter implementations; there is no executable-runtime registry.
 
@@ -154,6 +154,7 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `permissions.workspace: read` (default)                | `edit`, `write`, `patch` denied                                                                                                       |
 | `permissions.workspace: write`                         | `edit`, `write`, `patch` allowed inside the workspace; `external_directory` stays denied                                              |
+| `permissions.shell: ["<prefix> *", ...]`               | `shell` allowed for exactly those patterns; a pattern is used as written, no `*` is added                                             |
 | `runtimeOptions.opencode.tools.<id>: true`             | Binds a tool from `tools/`; `shell` allowed only for its `command args *` prefix                                                      |
 | `skills`                                               | `skill` allowed for those skills only                                                                                                 |
 | `mcps`                                                 | each MCP runs as an OpenCode server named `arise-<id>-<digest>`; only agents that bind it may call `<server>_*` or read its resources |
@@ -161,6 +162,8 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
 
 Generated policy also denies session rename/move and worktree create/list/remove by action name. In supported OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents.
+
+`permissions.shell` replaces `tools/` for allowlisting commands. A tool `{command: bun, args: [run, lint]}` becomes `permissions.shell: ["bun run lint *"]`. Patterns are OpenCode prefix patterns, not a sandbox: the allowed command can still write files, use the network and read the environment, and arguments after `*` are not checked. How OpenCode treats chained commands (`;`, `&&`, `|`, `$(...)`) under a prefix pattern is unverified, so registry warnings flag patterns containing them. Avoid broad patterns such as `bash *`, `sh *`, `python *` or `node *`, which run arbitrary code. `runtimeOptions.opencode.tools.shell: false` still denies all shell, and `true` makes every pattern redundant.
 
 These are OpenCode tool permissions, **not an OS sandbox**: a declared shell command or MCP process can write files or access the network even when workspace access is `read`. Denying `external_directory` does not confine every subprocess to the worktree.
 
@@ -236,7 +239,7 @@ Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempt
 
 Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Omitted timezone uses daemon-local time for wall-clock schedules; set an explicit IANA zone such as `UTC` for predictable scheduling. Defaults are `catchUp: false`, `concurrency: skip`, `deliver: [local]`, `enabled: true`. Omit schedule for manual-only jobs. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template.
 
-Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests with that channel go to its enabled pipeline before routes. Channel timeout defaults to `30s`; empty events accepts all notification kinds.
+Channels use `send`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and the deprecated `pipeline` shorthand: requests with that channel go to its enabled pipeline before routes. Prefer a `match: { channel }` route. Channel timeout defaults to `30s`; empty events accepts all notification kinds. `receive` is deprecated and ignored; it is reported as a warning. Receive requests with a webhook and routes instead.
 
 Triggers require `when` (event name or list) and `then`. Optional fields: `match` or `if` (mutually exclusive), `filter` (script), `dedupeKey`, `debounce`, `rateLimit`, `concurrency`, `description`, `enabled`.
 

@@ -4,6 +4,7 @@ import { satisfies } from "semver";
 import { type EntryNames, type YamlDoc, entryNames, isRecord, walkStrings, yamlDocs } from "./entries.js";
 import { EXPORT_KINDS, type Manifest, readManifest } from "./manifest.js";
 import { type TreeFile, listTree } from "./tree.js";
+import { type IntegrationStates, integrationIssues } from "./integration-check.js";
 
 export const UNSANDBOXED =
   "Pack scripts and commands run as processes with your own user permissions. arise does not sandbox them; the permissions below are what the pack declares, not a limit that arise enforces.";
@@ -51,6 +52,7 @@ export interface TrustReport {
   env: string[];
   bins: Array<{ name: string; found: boolean }>;
   requires: Record<string, string>;
+  integrations: string[];
   conflicts: Record<string, string>;
   provides: EntryNames;
   problems: string[];
@@ -61,6 +63,7 @@ export interface TrustReport {
 export interface InspectContext {
   apiVersion: number;
   which: (bin: string) => string | null;
+  integrations?: () => IntegrationStates;
 }
 
 function interpreterOf(file: TreeFile, dir: string): string | null {
@@ -193,6 +196,8 @@ export function inspectDir(dir: string, context: InspectContext): Inspected {
   const scripts = scriptsOf(dir, files, paths);
   const compatible = satisfies(`${String(context.apiVersion)}.0.0`, manifest.arise);
   const problems = [...exportProblems(manifest, names), ...undeclared(docs, manifest), ...embeddedSecrets(dir, files, docs)];
+  const integrations = integrationIssues(manifest.id, manifest.requires.integrations, context.integrations?.());
+  problems.push(...integrations.problems);
   if (!compatible) problems.push(`pack requires arise ${manifest.arise} but this daemon implements API ${String(context.apiVersion)}`);
   for (const [path, by] of paths) {
     if (!files.some((file) => file.path === path)) problems.push(`${by.join(", ")}: references ${path} which is not in the pack`);
@@ -200,6 +205,7 @@ export function inspectDir(dir: string, context: InspectContext): Inspected {
   const wantedBins = new Set([...manifest.requires.bins, ...scripts.flatMap((s) => (s.interpreter === null ? [] : [s.interpreter]))]);
   const bins = [...wantedBins].sort().map((name) => ({ name, found: context.which(name) !== null }));
   const warnings = bins.filter((bin) => !bin.found).map((bin) => `binary ${bin.name} was not found on PATH`);
+  warnings.push(...integrations.warnings);
   if (manifest.permissions.workspace === "write") warnings.push("the pack asks to write to the quest workspace");
   const report: TrustReport = {
     id: manifest.id,
@@ -214,6 +220,7 @@ export function inspectDir(dir: string, context: InspectContext): Inspected {
     env: manifest.requires.env,
     bins,
     requires: manifest.requires.packs,
+    integrations: manifest.requires.integrations,
     conflicts: manifest.conflicts,
     provides: names,
     problems,

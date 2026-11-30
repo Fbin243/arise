@@ -99,7 +99,7 @@ This is a body-shape example; `daily-report` must name an installed, enabled pip
 - Optional `mode`: `interactive` or `autonomous`. Omitted mode is autonomous for source prefixes `webhook:`, `cron:`, `watch:`, and interactive otherwise. Explicit mode overrides that default.
 - Optional `key`: redelivery key. Reusing an accepted key returns the original quest; reusing a rejected key returns its rejection.
 
-Resolution is explicit pipeline → channel shorthand → first matching route. The daemon records `request.received`, creates the quest and records `quest.routed` in one transaction after resolution.
+Resolution is explicit pipeline → channel shorthand (deprecated) → first matching route. The daemon records `request.received`, creates the quest and records `quest.routed` in one transaction after resolution.
 
 Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key replay returns `200` with the same shape. No matching route returns `422 { error, suggestions, problems }`, with enabled pipelines in suggestions. Invalid bodies return `400`; an unknown managed repo fails rather than registering a path implicitly. See [Routes](config.md#routes) for selection and enrichment.
 
@@ -138,7 +138,17 @@ The following operations exist for each of `agents`, `skills`, `tools`, `mcps`, 
 
 Reads may select project resolution with `repo`; writes default to user scope. Project writes require a managed repository. Writes inside the arise source tree are refused. Bundled entries cannot be deleted; disable or override them instead. Installed pack entries cannot be toggled or deleted through individual registry routes: configure/remove the pack, or create your own short-id override.
 
-These CRUD routes do not extend to every schema concept. Watchers have the operational endpoints below; actions, event schemas and guardrails remain file-defined. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+These CRUD routes do not extend to every schema concept. Watchers have the operational endpoints below; actions and event schemas remain file-defined; guardrails have their own endpoints below. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+
+## Guardrails
+
+Guardrails are not registry kinds. Ids are plain (`id`) for project and user files, or `<owner>/<name>:<id>` for pack files (URL-encode them).
+
+- `GET /api/guardrails?repo=...`: `{ items, problems }`. Each item has `id`, `origin` (`project`, `user` or a pack origin), `path`, `shadowedBy` (`project`, `user` or null when a higher tier overrides it), `enabled`, `on`, `run`, `description` and `problems`. Lookup order is project, user, then packs. An ambiguous pack id is reported in `problems`.
+- `GET /api/guardrails/:id?repo=...`: the effective item plus `raw` file text; 404 if unknown.
+- `PUT /api/guardrails/:id?scope=user|project&repo=...`: body `{ raw }` or `{ value }`, validated against the guardrail schema (422 with `problems`). Pack ids return 409; writes inside the arise source tree are refused. Returns `shadows`, the pack guardrails this file overrides.
+- `PATCH /api/guardrails/:id?scope=...`: `{ enabled }`. `DELETE /api/guardrails/:id?scope=...` removes the scope's file (404 if none).
+- `POST /api/guardrails/:id/test?repo=...`: `{ point?, input?, labels? }`; runs the trusted script with the runtime stdin shape and returns `{ ok, applies, point, decision?, problems }`. `applies` is false when `point` is not in `on` or `appliesTo.labels` do not match.
 
 ## Automation
 
@@ -148,6 +158,8 @@ These CRUD routes do not extend to every schema concept. Watchers have the opera
 - `POST /api/webhooks/:id/validate?repo=...`: validate an entry without sending a delivery.
 - `POST /api/webhooks/:id/test`: `{ payload?, headers? }`; bypasses signature verification, admission rate limits and delivery-id dedupe, waits for processing and returns `{ ok, status, body, outcome, events, actions }`. It does not verify production ingress authentication.
 - `POST /api/scripts/test`: `{ run, kind, repo?, args?, env?, timeoutSec?, input? }`; returns `{ ok, result }`. Kinds: `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Result is parsed `silent`, `text`, `json` or `failed`, not a full surface-specific execution; see [script testing](scripts.md#try-a-file-script).
+- `GET /api/compiled-triggers`: every trigger the engine holds as `{ items, waits }`. `GET /api/triggers` lists only files in `triggers/`; this endpoint adds the triggers compiled from cron jobs, webhooks and watchers. Each item has `id`, `source`, `origin` (`managed`, `cron`, `webhook`, `watcher` or `other`), `owner` (the cron, webhook or watcher id, else null), `when`, `ifExpr`, `filterScript`, `dedupeKey`, `debounceMs`, `maxWaitMs`, `rateLimit`, `concurrency` and `action` (the compiled `then`). Temporary triggers of `wait` steps are not listed; `waits` counts them. The list covers all repositories and is read only: compiled triggers cannot be edited through `/api/triggers/:id`.
+- `GET /api/channel-targets`: `{ items }` of the built-in, extra and integration channels that can receive deliveries, as `{ id, kind, owner, running, receives, broadcast }`. `kind` is `local`, `extra` or `integration`; `owner` is the integration id; `running` is false for an integration whose service is not started. Channels defined in `channels/` are listed by `GET /api/channels`.
 - `GET /api/channel-results`: in-memory latest delivery results keyed by channel id.
 
 Core events that triggers can subscribe to with `when`:
@@ -172,9 +184,9 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 
 ## Integrations and accounts
 
-- `GET /api/integrations`: built-in integration state, contributions, configuration and problems; does not return schemas.
+- `GET /api/integrations`: built-in integration state, contributions, configuration and problems; does not return schemas. Each item also carries `pack` (the bundled pack `{ id, enabled, status }`, or `null`), `enabledBy` (`module`, or `pack` when a deprecated `packs.<id>.enabled` decides), `conflicts` (strings describing a `packs.<id>.enabled` override or its deprecation) and `dependents` (ids of installed packs that list the integration under `requires.integrations`).
 - `GET /api/integrations/:id`: one integration.
-- `PATCH /api/integrations/:id`: `{ enabled }`.
+- `PATCH /api/integrations/:id`: `{ enabled }`; also removes a stale `enabled` from the bundled pack entry under `packs` in the same file. Response: `{ ok, reloadProblems, integration }`.
 - `PUT /api/integrations/:id/config`: `{ value }` (configuration object).
 - `GET /api/models`: `{ available }`.
 - `GET /api/providers`: provider authentication state.
@@ -204,14 +216,14 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 
 - `GET /api/packs?repo=...`; `GET /api/packs/:owner/:name?repo=...`: pack state, source, commit/hash, permissions, dependencies, config and `configSchema`.
 - `GET /api/packs/outdated?scope=user|project&repo=...`.
-- `GET /api/packs/verify?scope=user|project&repo=...`.
+- `GET /api/packs/verify?scope=user|project&repo=...`: `{ results }` with `{ id, version, ok, problems, integrations: [{ id, state: ok|disabled|missing }] }`; a required integration that is disabled or missing makes the result not ok.
 - `GET /api/packs/search?q=...&index=...&github=false`.
 - `POST /api/packs/inspect`: `{ source, scope?, repo? }`.
 - `POST /api/packs/update`: `{ id, scope?, repo? }`.
 - `POST /api/packs/restore`: `{ scope?, repo? }`.
 - `POST /api/packs/install`: `{ token, confirm }`; confirmation must match the inspection token.
 - `POST /api/packs/cancel`: `{ token }`.
-- `PUT /api/packs/:owner/:name/settings?scope=user|project&repo=...`: `{ enabled?, config? }`.
+- `PUT /api/packs/:owner/:name/settings?scope=user|project&repo=...`: `{ enabled?, config? }`. For a bundled pack, `enabled` is owned by its integration and returns `409` pointing at `PATCH /api/integrations/:id`; `config` is accepted. Pack views include `warnings` (for example a required integration that is not active).
 - `DELETE /api/packs/:owner/:name?scope=user|project&repo=...&force=true`.
 - `POST /api/packs/validate`, `POST /api/packs/test`, `POST /api/packs/publish`: `{ path, tag?, dryRun? }`.
 

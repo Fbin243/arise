@@ -14,6 +14,7 @@ import {
   type QuestRow,
   type Registries,
   eventPayloadProblem,
+  guardrailRefReport,
   moduleSettings,
   needsRepo,
   routeTable,
@@ -25,11 +26,13 @@ import { sourceRoots } from "../boot/assets.js";
 import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
 import type { LoadedPack } from "../packs/discover.js";
 import { type Resolved, resolveRegistries } from "../packs/resolve.js";
+import { guardrailEntry } from "../packs/guardrails.js";
 import { readPackSettings } from "../packs/settings.js";
 import type { Kernel } from "./kernel.js";
 import { reloadTriggers } from "./jobs.js";
 import type { ServiceOptions } from "./options.js";
 import { defaultRepo } from "./workspace-repo.js";
+import { statesOf } from "../packs/integration-check.js";
 
 type Declared = { decl: EventDecl } | { problem: string };
 
@@ -103,7 +106,7 @@ export class ConfigRuntime {
   resolveFor(
     projectDir: string | null,
     set: ModuleSet,
-    config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes" | "model">>,
+    config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes" | "model" | "guardrails">>,
     extraLayers: Layer[] = [],
   ): Resolved {
     const resolved = resolveRegistries({
@@ -111,6 +114,7 @@ export class ConfigRuntime {
       projectDir,
       defaultsDir: this.defaultsDir,
       moduleLayers: set.list.filter((entry) => entry.dir !== "").map((entry) => ({ dir: entry.dir, source: entry.source })),
+      integrations: statesOf(set.list),
       moduleStates: new Map(set.list.map((entry) => [entry.dir, { enabled: entry.status === "active", problems: entry.problems }])),
       set,
       agentOverrides: config.agents,
@@ -119,10 +123,14 @@ export class ConfigRuntime {
       extraLayers,
     });
     const table = routeTable({ routes: config.routes ?? [] }, resolved.registries);
+    const refs = guardrailRefReport(
+      { configIds: config.guardrails ?? [], softConfig: projectDir === null, r: resolved.registries },
+      (id) => guardrailEntry(resolved.packs, this.home, projectDir, id)?.path,
+    );
     return {
       ...resolved,
-      problems: [...resolved.problems, ...routeTableProblems(table)],
-      warnings: [...resolved.warnings, ...routeTableWarnings(table)],
+      problems: [...resolved.problems, ...routeTableProblems(table), ...refs.problems],
+      warnings: [...resolved.warnings, ...routeTableWarnings(table), ...refs.warnings],
     };
   }
 

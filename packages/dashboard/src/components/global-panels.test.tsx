@@ -120,11 +120,11 @@ test("Usage remains open across sidebar navigation and route changes, displays O
 test("Doctor stays open through navigation and closes by Close, outside click, Escape or Ctrl+C", async () => {
   const draw = await render();
   await click('[aria-label="System Online"]');
-  const link = required<HTMLAnchorElement>('nav a[href="#/tools"]');
+  const link = required<HTMLAnchorElement>('nav a[href="#/skills"]');
   await pointer(link);
   await act(async () => link.click());
   await draw();
-  expect(required("#main").textContent).toContain("#/tools");
+  expect(required("#main").textContent).toContain("#/skills");
   expect(document.querySelector('[aria-label="Health checks"]')).not.toBeNull();
   await act(async () => { window.location.hash = "#/settings"; });
   await draw();

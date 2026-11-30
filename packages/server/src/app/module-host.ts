@@ -75,6 +75,18 @@ export class ModuleHost {
     return [...new Map(all.map((ch) => [ch.id, ch])).values()];
   }
 
+  channelOwners(): Map<string, { owner: string; running: boolean }> {
+    const owners = new Map<string, { owner: string; running: boolean }>();
+    for (const candidate of this.candidates) {
+      for (const channel of candidate.def?.channels ?? [])
+        owners.set(channel.id, { owner: candidate.id, running: this.running.has(candidate.id) });
+    }
+    for (const [key, handle] of this.running) {
+      for (const channel of handle.channels ?? []) owners.set(channel.id, { owner: key, running: true });
+    }
+    return owners;
+  }
+
   outputKeys(): string[] {
     return [...new Set(this.candidates.flatMap((c) => c.def?.outputs ?? []))];
   }
@@ -105,7 +117,9 @@ export class ModuleHost {
       if (!existsSync(join(candidate.dir, "arise-pack.yaml"))) continue;
       const manifest = readManifest(candidate.dir).manifest;
       const setting = manifest === undefined ? undefined : settings[manifest.id];
-      if (setting !== undefined) combined[candidate.id] = { ...config[candidate.id], ...setting.config, enabled: setting.enabled };
+      if (setting === undefined) continue;
+      const merged = { ...config[candidate.id], ...setting.config };
+      combined[candidate.id] = setting.enabled === undefined ? merged : { ...merged, enabled: setting.enabled };
     }
     return buildSet(this.candidates, combined, this.env);
   }

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Builtin, builtinModules } from "@arise/builtins";
 import { API_VERSION, type ClientContext, type ClientParts } from "@arise/sdk";
+import { PackSettingSchema } from "../packs/discover.js";
 import { ModuleHost } from "./module-host.js";
 
 const stubParts: ClientParts = {
@@ -81,6 +82,8 @@ test("starts the services of active modules once and stops them when the module 
       .sort(),
   ).toEqual(["live", "static"]);
   expect(host.channelOf("live")?.id).toBe("live");
+  expect(host.channelOwners().get("live")).toEqual({ owner: "svc", running: true });
+  expect(host.channelOwners().get("static")).toEqual({ owner: "svc", running: true });
   expect(host.outputKeys()).toEqual(["svc.out"]);
   const view = host.view(
     set.get("svc") ??
@@ -92,6 +95,8 @@ test("starts the services of active modules once and stops them when the module 
   await host.reconcile([host.setFor({ svc: { enabled: false } })]);
   expect(log).toContain("stop");
   expect(host.channels().map((c) => c.id)).toEqual(["static"]);
+  expect(host.channelOwners().get("static")).toEqual({ owner: "svc", running: false });
+  expect(host.channelOwners().has("live")).toBe(false);
 });
 
 test("a failing service is reported on the module view and does not block the others", async () => {
@@ -145,4 +150,12 @@ test("a service only reaches the client parts it declared", async () => {
   await host.reconcile([host.setFor({})]);
   expect(seen[0]).toBe("repos:0");
   expect(seen[1]).toContain("module narrow did not declare client part control");
+});
+
+test("a pack entry carrying only config does not re-enable a disabled module", () => {
+  const host = new ModuleHost({ builtins: builtinModules(), env: () => undefined });
+  const set = host.setFor({ code: { enabled: false } }, { "arise/code": PackSettingSchema.parse({ config: {} }) });
+  expect(set.get("code")?.enabled).toBe(false);
+  const forced = host.setFor({ code: { enabled: false } }, { "arise/code": { enabled: true, config: {} } });
+  expect(forced.get("code")?.enabled).toBe(true);
 });

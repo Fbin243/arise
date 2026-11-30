@@ -89,12 +89,12 @@ describe("runScript", () => {
     expect(call).toMatchObject({ path: "x.sh", args: ["a"], cwd: "/w", timeoutSec: 5 });
     expect(call?.env).toMatchObject({
       TOKEN: "secret",
-      ARISE_PROTOCOL: "1",
+      ARISE_PROTOCOL: "2",
       ARISE_KIND: "cron",
       ARISE_HOME: "/h",
       ARISE_FEATURES: "retry",
     });
-    expect(JSON.parse(call?.input ?? "")).toEqual({ protocol: 1, kind: "cron", job: { id: "j" }, state: { n: 1 } });
+    expect(JSON.parse(call?.input ?? "")).toEqual({ protocol: 2, kind: "cron", job: { id: "j" }, state: { n: 1 } });
   });
 
   it("fails without running when a referenced key is missing or the runner throws", async () => {

@@ -30,6 +30,7 @@ import { RecoveryService } from "./recovery-service.js";
 export type { RepoRuntime } from "./config-runtime.js";
 export type { ServiceOptions } from "./options.js";
 
+import { statesOf } from "../packs/integration-check.js";
 export const SHUTDOWN_GRACE_MS = 10_000;
 
 export class QuestService {
@@ -59,7 +60,7 @@ export class QuestService {
     const fetcher = options.packs?.fetch ?? ((url: string) => fetch(url));
     this.packs = new PackManager({
       source: { githubBase: options.packs?.githubBase ?? "https://github.com", git: options.packs?.git ?? "git", fetch: fetcher },
-      inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin) },
+      inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin), integrations: () => statesOf(this.config.baseSet.list) },
       cwd: options.home ?? process.cwd(),
     });
     this.config = new ConfigRuntime(options);

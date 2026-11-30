@@ -491,6 +491,7 @@ export interface AgentBinding {
     system: string;
     permissions: {
         workspace: "read" | "write";
+        shell?: string[];
     };
     skills: BoundSkill[];
     tools: BoundTool[];
@@ -882,7 +883,9 @@ export interface AgentRuntime {
 }
 export declare const FULL_RUNTIME_CAPS: RuntimeCapabilities;
 // ---- script.d.ts ----
-export declare const SCRIPT_PROTOCOL = 1;
+export declare const SCRIPT_PROTOCOL = 2;
+export declare const SCRIPT_OUTCOMES: readonly ["success", "fail", "revise", "wait", "retry", "halt"];
+export type ScriptOutcome = (typeof SCRIPT_OUTCOMES)[number];
 export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail", "route"];
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 export type ScriptOutput = {

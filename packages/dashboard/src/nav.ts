@@ -18,6 +18,7 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "quests", label: "Quests", icon: "list" },
       { tab: "pipelines", label: "Pipelines", icon: "branch" },
+      { tab: "triggers", label: "Triggers", icon: "activity" },
       { tab: "cron", label: "Cron", icon: "calendar" },
       { tab: "webhooks", label: "Webhooks", icon: "webhook" },
       { tab: "channels", label: "Channels", icon: "message" },
@@ -30,15 +31,13 @@ export const NAV: NavGroup[] = [
       { tab: "agents", label: "Agents", icon: "bot" },
       { tab: "skills", label: "Skills", icon: "book" },
       { tab: "mcps", label: "MCP", icon: "blocks" },
-      { tab: "tools", label: "Tools", icon: "wrench" },
-      { tab: "integrations", label: "Integrations", icon: "code" },
-      { tab: "packs", label: "Packs", icon: "package" },
+      { tab: "guardrails", label: "Guardrails", icon: "approve" },
+      { tab: "extensions", label: "Extensions", icon: "package" },
     ],
   },
   {
     label: "Observe",
     items: [
-      { tab: "sessions", label: "Sessions", icon: "terminal" },
       { tab: "analytics", label: "Analytics", icon: "chart" },
       { tab: "logs", label: "Logs", icon: "file" },
     ],
@@ -48,11 +47,11 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "config", label: "Config", icon: "braces" },
       { tab: "keys", label: "Keys", icon: "key" },
-      { tab: "settings", label: "Settings", icon: "settings" },
+      { tab: "settings", label: "Preferences", icon: "settings" },
     ],
   },
 ];
 
 export function navTabOf(tab: Tab): Tab {
-  return tab;
+  return tab === "tools" ? "agents" : tab;
 }

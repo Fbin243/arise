@@ -343,9 +343,13 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(existsSync(explicitlyAllowed)).toBe(true);
   }, 60000);
 
-  test("inherits runtime write permissions when no Arise access rules are declared", async () => {
-    const path = join(root, "runtime-default-write.txt");
-    await attempt({ ...reader, id: "runtime-default", tools: { execute: false } }, "write", { path, content: "x" });
+  test("workspace access alone decides edit when no tool toggles are declared", async () => {
+    const denied = join(root, "runtime-default-read.txt");
+    await attempt({ ...reader, id: "runtime-default-read", tools: { execute: false } }, "write", { path: denied, content: "x" });
+    expect(existsSync(denied)).toBe(false);
+    const path = join(directory, "runtime-default-write.txt");
+    const open = { ...writer, id: "runtime-default-write", tools: { execute: false } };
+    await attempt(open, "write", { path, content: "x" });
     expect(readFileSync(path, "utf8")).toBe("x");
   }, 60000);
 

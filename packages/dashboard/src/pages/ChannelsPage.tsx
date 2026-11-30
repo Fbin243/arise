@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api } from "../api";
 import type { EntryView } from "../api";
+import { ChannelTargets } from "../components/ChannelTargets";
 import { Badge, EnabledBadge } from "../components/Badge";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
@@ -85,6 +86,7 @@ function Channels() {
         })}
       </ul>
       <Pager {...paging.pager} />
+      <ChannelTargets query={text} />
       </Reveal>
     </section>
   );

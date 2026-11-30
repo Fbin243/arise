@@ -109,3 +109,15 @@ export function triggerFromWatcher(file: WatcherFile): NewTrigger | undefined {
     then: file.then,
   };
 }
+
+export type TriggerOrigin = "managed" | "cron" | "webhook" | "watcher" | "wait" | "other";
+
+const DERIVED_PREFIXES = ["cron", "webhook", "watcher", "wait"] as const;
+
+export function triggerOrigin(source: string): { origin: TriggerOrigin; owner: string | null } {
+  if (source === "yaml") return { origin: "managed", owner: null };
+  for (const prefix of DERIVED_PREFIXES) {
+    if (source.startsWith(`${prefix}:`)) return { origin: prefix, owner: source.slice(prefix.length + 1) };
+  }
+  return { origin: "other", owner: null };
+}

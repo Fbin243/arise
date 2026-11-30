@@ -12,6 +12,7 @@ import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { ghostButton, label } from "../ui";
 import { Board } from "./QuestBoard";
+import { SessionList } from "./SessionsPage";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
 
@@ -37,10 +38,54 @@ function Stat({ name, value, alert = false }: { name: string; value: string; ale
   );
 }
 
+type QuestView = "board" | "sessions";
+interface ViewProps {
+  view: QuestView;
+  onView: (view: QuestView) => void;
+}
+
+const VIEWS: readonly { id: QuestView; label: string }[] = [
+  { id: "board", label: "Board" },
+  { id: "sessions", label: "Sessions" },
+];
+
+function ViewToggle({ view, onView }: ViewProps) {
+  return (
+    <div className="flex gap-1" role="group" aria-label="Quests view">
+      {VIEWS.map((item) => (
+        <button key={item.id} type="button" className={ghostButton} aria-pressed={view === item.id} onClick={() => onView(item.id)}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SessionsView({ view, onView }: ViewProps) {
+  return (
+    <PageLayout>
+      <PageTitle title="Quests" />
+      <ViewToggle view={view} onView={onView} />
+      <SessionList />
+    </PageLayout>
+  );
+}
+
+let rememberedView: QuestView = "board";
+
+function QuestsHome() {
+  const [view, setView] = useState<QuestView>(rememberedView);
+  const change = (next: QuestView) => {
+    rememberedView = next;
+    setView(next);
+  };
+  return view === "sessions" ? <SessionsView view={view} onView={change} /> : <QuestList view={view} onView={change} />;
+}
+
 const openQuest = (id: string) => navigate("quests", id);
 const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, `$${quest.costUsd.toFixed(2)}`].join("\n");
 
-function QuestList() {
+function QuestList({ view, onView }: ViewProps) {
   const { scope } = useScope();
   const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
   const [query, setQuery] = useState("");
@@ -67,6 +112,7 @@ function QuestList() {
         }
       />
       <NewQuest />
+      <ViewToggle view={view} onView={onView} />
       {quests.error && <ErrorState message={quests.error.message} onRetry={() => void quests.refetch()} />}
       {scoped.length > 0 && (
         <FilterBar
@@ -106,5 +152,5 @@ function QuestList() {
 
 export function QuestsPage({ route }: { route: Route }) {
   if (route.id !== null) return <PageLayout><Detail key={route.id} id={route.id} onClose={() => navigate("quests")} /></PageLayout>;
-  return <QuestList />;
+  return <QuestsHome />;
 }

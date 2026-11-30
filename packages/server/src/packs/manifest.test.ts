@@ -21,12 +21,24 @@ describe("manifest", () => {
     ["a bad id", { id: "NoSlash" }],
     ["a non-exact version", { version: "^1.0.0" }],
     ["a bad arise range", { arise: "not a range" }],
+    ["an integration id with a slash", { requires: { integrations: ["arise/github"] } }],
+    ["an uppercase integration id", { requires: { integrations: ["GitHub"] } }],
     ["a lowercase env name", { requires: { env: ["token"] } }],
     ["an unknown key", { surprise: true }],
     ["a config that is not an object schema", { config: { type: "string" } }],
     ["an invalid config schema", { config: { type: "object", properties: { a: { type: "nope" } } } }],
   ])("rejects %s", (_label, over) => {
     expect(parseManifest(manifestText(over)).problems.length).toBeGreaterThan(0);
+  });
+
+  test("requires.integrations lists integration ids and defaults to empty", () => {
+    expect(parseManifest(manifestText({ requires: { integrations: ["github", "code"] } })).manifest?.requires.integrations).toEqual([
+      "github",
+      "code",
+    ]);
+    const bare = parseManifest(manifestText());
+    expect(bare.problems).toEqual([]);
+    expect(bare.manifest?.requires.integrations).toEqual([]);
   });
 
   test("reports yaml errors and missing files", () => {

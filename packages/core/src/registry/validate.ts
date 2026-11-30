@@ -7,6 +7,7 @@ import { agentOf, applyAgentOverrides } from "./agents.js";
 import type { CronJob } from "./schemas/cron.js";
 import type { Webhook } from "./schemas/webhook.js";
 import { type Layer, type Registries, RegistryError, loadRegistriesUnchecked } from "./load.js";
+import { shellPermissionWarnings } from "./shell-permissions.js";
 import { Report } from "./report.js";
 import type { PipelineDef } from "./schemas/pipeline.js";
 import { capsOfRuntime, runtimeProblems } from "../runtime/capabilities.js";
@@ -15,6 +16,7 @@ import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
 import { optionProblems } from "./options-validation.js";
 import { templated } from "./validate-steps.js";
 import { locateProblems } from "./semantic.js";
+import { agentToolWarnings, deprecatedChannelWarnings } from "./warnings.js";
 import { callCycles, checkFlow } from "./validate-flow.js";
 
 function hasCycle(p: PipelineDef): boolean {
@@ -91,10 +93,13 @@ function disabledTargets(where: string, targets: string[], r: Registries): strin
     .map((t) => `${where}: channel "${t}" is disabled, deliveries to it are skipped`);
 }
 
-export function warnRegistries(r: Registries): string[] {
+export function warnRegistries(r: Registries, extra: { runtimeToggles?: ReadonlySet<string> } = {}): string[] {
   const out: string[] = [];
   for (const e of r.cron.values()) if (e.enabled) out.push(...disabledTargets(`cron ${e.id}`, e.value.deliver, r));
   for (const e of r.webhooks.values()) if (e.enabled) out.push(...disabledTargets(`webhook ${e.id}`, e.value.deliver, r));
+  out.push(...deprecatedChannelWarnings(r));
+  if (extra.runtimeToggles !== undefined) out.push(...agentToolWarnings(r, extra.runtimeToggles));
+  out.push(...shellPermissionWarnings(r));
   return out;
 }
 

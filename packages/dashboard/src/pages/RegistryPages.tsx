@@ -1,4 +1,5 @@
 import { RankBadge } from "../components/Badge";
+import { LegacyTools } from "../components/LegacyTools";
 import type { Facet } from "../components/RegistryList";
 import { RegistryPage } from "../components/RegistryPage";
 import { rankOf } from "../rank";
@@ -20,7 +21,12 @@ const agents: RegistryConfig = {
   ...agentsConfig,
   mark: (e) => <RankBadge model={asString(e.value["model"])} />,
   facet: rankFacet,
-  below: (e) => <AgentTestPanel entry={e} />,
+  below: (e) => (
+    <>
+      <AgentTestPanel entry={e} />
+      <LegacyTools entry={e} />
+    </>
+  ),
 };
 const skills: RegistryConfig = { ...skillsConfig, below: (e) => <SkillTestPanel entry={e} /> };
 const mcps: RegistryConfig = { ...mcpsConfig, below: (e) => <McpTestPanel entry={e} /> };

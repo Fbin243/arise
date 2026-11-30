@@ -1,12 +1,15 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, parseSchedule, warnRegistries } from "@arise/core";
+import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, parseSchedule } from "@arise/core";
+import { registryWarnings } from "../app/registry-warnings.js";
 import type { QuestService } from "../app/quest-service.js";
 import { cronEntries, findCron } from "../app/cron-jobs.js";
 import type { ModuleHost } from "../app/module-host.js";
+import { integrationView } from "../app/integration-view.js";
 import { HttpError, listEntries, repoOf, targetOf } from "../app/registry-store.js";
-import { updateIntegrationConfig } from "../app/settings.js";
+import { dropPackEnabled, updateIntegrationConfig } from "../app/settings.js";
 import { deliveries, handleHook, resolveWebhook } from "../app/webhook-router.js";
+import { triggerRoutes } from "./routes-triggers.js";
 import { record, valid } from "./validate.js";
 
 export interface ExtRouteDeps {
@@ -46,25 +49,30 @@ async function applyChange(d: ExtRouteDeps): Promise<string[]> {
 }
 
 function integrationRoutes(d: ExtRouteDeps) {
+  const viewIn = (repo: string | undefined, ext: Parameters<ModuleHost["view"]>[0]) =>
+    integrationView(d.engine, repo === undefined || repo === "" ? undefined : d.engine.config.repoByRef(repo), hostOf(d).view(ext));
   const view = (id: string, repo: string | undefined) => {
     const ext = setOf(d, repo).get(id);
-    return ext === undefined ? null : hostOf(d).view(ext);
+    return ext === undefined ? null : viewIn(repo, ext);
   };
   return new Hono()
     .get("/integrations", valid("query", repoQuery), (c) => {
-      const host = hostOf(d);
-      return c.json({ items: setOf(d, c.req.valid("query").repo).list.map((e) => host.view(e)) });
+      const repo = c.req.valid("query").repo;
+      return c.json({ items: setOf(d, repo).list.map((e) => viewIn(repo, e)) });
     })
     .get("/integrations/:id", valid("query", repoQuery), (c) => {
       const ext = setOf(d, c.req.valid("query").repo).get(c.req.param("id"));
       if (ext === undefined) throw new HttpError(404, `unknown integration ${c.req.param("id")}`);
-      return c.json(hostOf(d).view(ext));
+      return c.json(viewIn(c.req.valid("query").repo, ext));
     })
     .patch("/integrations/:id", valid("query", targetQuery), valid("json", toggleBody), async (c) => {
       const q = c.req.valid("query");
       const { enabled } = c.req.valid("json");
       const id = c.req.param("id");
-      updateIntegrationConfig(targetOf(d.engine, q.scope, q.repo), id, (cur) => ({ ...cur, enabled }));
+      const target = targetOf(d.engine, q.scope, q.repo);
+      updateIntegrationConfig(target, id, (cur) => ({ ...cur, enabled }));
+      const owned = d.engine.config.basePacks.find((pack) => pack.tier === "builtin" && pack.dir === setOf(d, q.repo).get(id)?.dir);
+      if (owned !== undefined) dropPackEnabled(target, owned.id);
       const reloadProblems = await applyChange(d);
       return c.json({ ok: true, reloadProblems, integration: view(id, q.repo) });
     })
@@ -202,12 +210,12 @@ function webhookViews(d: ExtRouteDeps): WebhookRow[] {
       e,
       repo: null as string | null,
       problems: d.engine.config.baseProblems,
-      warnings: warnRegistries(d.engine.config.baseRegistries),
+      warnings: registryWarnings(d.engine.config.baseRegistries),
     })),
     ...[...d.engine.config.repos.values()].flatMap((rt) =>
       [...rt.pipeline.registries.webhooks.values()]
         .filter((e) => e.source === "project")
-        .map((e) => ({ e, repo: rt.name, problems: rt.problems, warnings: warnRegistries(rt.pipeline.registries) })),
+        .map((e) => ({ e, repo: rt.name, problems: rt.problems, warnings: registryWarnings(rt.pipeline.registries) })),
     ),
   ];
   for (const { e, repo, problems, warnings } of entries) {
@@ -296,5 +304,9 @@ function webhookRoutes(d: ExtRouteDeps) {
 }
 
 export function automationRoutes(d: ExtRouteDeps) {
-  return new Hono().route("/", integrationRoutes(d)).route("/", cronRoutes(d)).route("/", webhookRoutes(d));
+  return new Hono()
+    .route("/", integrationRoutes(d))
+    .route("/", cronRoutes(d))
+    .route("/", webhookRoutes(d))
+    .route("/", triggerRoutes(d.engine));
 }

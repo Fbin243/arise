@@ -15,7 +15,7 @@ const writer: Agent = {
   guardrails: [],
   deliver: [],
   description: "",
-  permissions: { workspace: "write" },
+  permissions: { workspace: "write", shell: [] },
   system: "",
   aliases: [],
   fallbackModels: [],

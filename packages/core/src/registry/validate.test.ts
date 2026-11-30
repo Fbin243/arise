@@ -123,3 +123,24 @@ test("the production loader rejects static option errors beside templates with f
   expect(caught.message).toContain("p.yaml:7:7");
   expect(caught.diagnostics).toMatchObject([{ path: "steps.s.with.typo", line: 7, col: 7 }]);
 });
+
+test("warnRegistries reports risky permissions.shell patterns for enabled agents", () => {
+  const r = registries({
+    "agents/b.yaml": 'model: p/m\npermissions: { shell: ["*", "git diff; rm x"] }\n',
+    "agents/c.yaml": 'model: p/m\nenabled: false\npermissions: { shell: ["*"] }\n',
+  });
+  const warnings = warnRegistries(r);
+  expect(warnings).toHaveLength(2);
+  expect(warnings.join()).toContain("agent b");
+});
+
+test("warnRegistries reports one deprecation per enabled tool and keeps it loadable", () => {
+  const r = registries({
+    "tools/lint.yaml": "command: bun\nargs: [run, lint]\n",
+    "tools/off.yaml": "command: bun\nenabled: false\n",
+    "agents/b.yaml": "model: p/m\nruntimeOptions: { opencode: { tools: { lint: true } } }\n",
+    "agents/c.yaml": "model: p/m\nruntimeOptions: { opencode: { tools: { lint: true } } }\n",
+  });
+  expect(warnRegistries(r)).toEqual(['tool lint is deprecated; use agent permissions.shell: ["bun run lint *"]']);
+  expect(validateRegistries(r)).toEqual([]);
+});

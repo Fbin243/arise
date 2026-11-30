@@ -24,7 +24,7 @@ Layering and core vocabulary restrictions are enforced by `scripts/rules.ts`. Do
 
 `QuestService` composes commands, queries, configuration, automation and recovery. Integration modules are registered statically; users cannot add application modules loaded into the daemon. They add registry declarations and executables instead.
 
-Built-in settings live under `modules.<id>`. Invalid modules are disabled with problems; pipelines referencing unavailable contributions are rejected. Global settings and registry entries resolve across bundled assets, packs, user and project layers. Writes through the API reload affected configuration. See [Configuration](config.md) and [Packs](packs.md).
+Built-in settings live under `modules.<id>`, and the same key decides whether the bundled pack of that integration is enabled (see [Packs](packs.md#resolution-and-configuration)); installed packs are enabled through `packs.<id>`. Invalid modules are disabled with problems; pipelines referencing unavailable contributions are rejected. Global settings and registry entries resolve across bundled assets, packs, user and project layers. Writes through the API reload affected configuration. See [Configuration](config.md) and [Packs](packs.md).
 
 ## Execution and state
 
@@ -44,7 +44,7 @@ Facts (`quest_facts`) hold quest data, not retry/pause counters. Step outputs ar
 
 Every start of work enters through `RequestService.submit`, behind `POST /api/requests`. The CLI, MCP, dashboard, chat integrations, webhooks, cron, watchers and modules use this service. An explicit pipeline start (`--pipeline`, `/pipelines/:id/run`) names the pipeline but still goes through `submit`.
 
-The service builds a `request.received` event and uses the resolver in core (`routing/`): explicit pipeline first, then channel `pipeline:` shorthand, then the first matching `routes:` entry. Rules use static `match`/`if` conditions or a script of kind `route`. There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
+The service builds a `request.received` event and uses the resolver in core (`routing/`): explicit pipeline first, then the deprecated channel `pipeline:` shorthand, then the first matching `routes:` entry. Rules use static `match`/`if` conditions or a script of kind `route`. There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
 
 An accepted request records `request.received`, creates the quest and records `quest.routed` in one transaction. Its decision (`by`, `rule`, `request`) is also stored as the quest fact `route`. A rejection records `request.rejected`. A repeated idempotency key returns the original outcome and creates nothing. Only the daemon's ingress may emit `request.*` and `quest.routed`.
 
@@ -68,7 +68,7 @@ Runtime ports own agent sessions and support execution/abort. Session records re
 
 Progress events are separate from the correlated terminal response. Structured agent values are schema-validated before becoming action outputs and replace that step's visible output snapshot. See [terminal agent results](insights/terminal-agent-results.md) for the transport contract, guardrail boundaries and upgrade constraints.
 
-The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
+The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 2, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 
 With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
 

@@ -78,7 +78,16 @@ arise pack config arise-examples/data-report --disable
 arise pack config arise-examples/data-report --enable
 ```
 
-`arise/code`, `arise/github` and `arise/router` are bundled packs. Their TypeScript contributions remain individual builtin definitions. Existing `modules` config remains supported; `packs` settings take precedence for bundled pack config and enabled state. Telegram remains a Channel and daemon client. General-purpose work is available separately in `examples/packs/general`.
+`arise/code`, `arise/github` and `arise/router` are bundled packs. Their TypeScript contributions remain individual builtin definitions. The integration owns whether a bundled pack runs; the pack owns its schema config.
+
+| What                                                                                                               | Owner       | Written to               |
+| ------------------------------------------------------------------------------------------------------------------ | ----------- | ------------------------ |
+| Whether the code runs (steps, probes, webhook providers, services, channels) and whether a bundled pack is enabled | Integration | `modules.<id>.enabled`   |
+| Integration options such as tokens                                                                                 | Integration | `modules.<id>.*`         |
+| Bundled pack config validated by the pack schema                                                                   | Pack        | `packs.<packId>.config`  |
+| Enable state of an installed (user or project) pack                                                                | Pack        | `packs.<packId>.enabled` |
+
+`PUT /api/packs/:owner/:name/settings` and `arise pack config --enable/--disable` reject `enabled` for a bundled pack with `409`; use `arise integration enable <id>` or `arise integration disable <id>` or `PATCH /api/integrations/:id`, which also removes a stale `packs.<packId>.enabled` from the same file. A pack entry that sets only `config` never changes whether the integration is enabled. A legacy `packs.<packId>.enabled` on a bundled pack is still honoured for one release and reported as a conflict (`GET /api/integrations`, `arise integration list`) and as deprecated. An installed pack never enables an integration; `requires.integrations` only declares a dependency: an unknown integration makes the pack invalid and blocks installation, an inactive one adds a warning to `pack list` and the dashboard, and `pack verify` reports it as a failure. Telegram remains a Channel and daemon client. General-purpose work is available separately in `examples/packs/general`.
 
 ## Build, test and publish
 
@@ -101,6 +110,7 @@ arise: ">=1.0 <2"
 description: A reusable workflow
 requires:
   packs: {}
+  integrations: []
   env: []
   bins: [python3]
 permissions:
@@ -117,9 +127,10 @@ Dependencies are semver ranges under `requires.packs`. Optionally set `requires.
 Manifest reference:
 
 - Required `id` is lowercase `owner/name`; `version` is exact semver and `arise` is a compatibility range.
-- `description` defaults to empty; `requires.packs`, `requires.sources` and `conflicts` default to `{}`; `requires.env` and `requires.bins` default to `[]`.
+- `description` defaults to empty; `requires.packs`, `requires.sources` and `conflicts` default to `{}`; `requires.integrations`, `requires.env` and `requires.bins` default to `[]`. `requires.integrations` lists built-in integration ids such as `github` (no `owner/`); it declares a dependency and never enables the integration.
 - `permissions.network` and `permissions.secrets` default to `[]`, workspace to `none` (`none|read|write`), repo to `false`. These are declarations, not restrictions.
 - Optional `config` is an object JSON Schema. `exports` lists existing entry names for agents, pipelines, triggers, cron, actions, watchers, webhooks, channels, guardrails, skills, mcps and events; lists default to empty.
+- A file-declared action's `requires` list is the gate for which script result fields (`facts`, `events`, `notify`, `repo`) arrive; it is not a sandbox. See [Step contract](scripts.md#step-contract).
 
 `tests/*.yaml` holds declarative scenarios, fixtures and expected outcomes. Fake agent responses run through the real executor without contacting a provider; local HTTP stand-ins replace remote services. Scripts still execute unsandboxed, so test only trusted code.
 
@@ -161,4 +172,4 @@ Replace the example index URL with your own. Discovery combines GitHub's `arise-
 }
 ```
 
-Dashboard **Packs** (`g u`) lists versions, origins, permissions, configuration and enable state, with inspect/confirm installation and update review. Updates require explicit confirmation just like CLI installation.
+Dashboard **Extensions** (`g x`; the old `#/integrations` and `#/packs` links redirect there) shows each built-in integration with its bundled pack, plus the installed packs with versions, origins, permissions, configuration and enable state, inspect/confirm installation, update review and verification. Updates require explicit confirmation just like CLI installation.

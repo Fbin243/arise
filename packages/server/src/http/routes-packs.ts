@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError, repoOf, targetOf } from "../app/registry-store.js";
 import { type PackToolsInput, publishPack, runPackTests, validatePackPath } from "../packs/tools.js";
+import { statesOf } from "../packs/integration-check.js";
 import type { ServeApi } from "../packs/scenario-run.js";
 import { searchPacks } from "../packs/search.js";
 import { applyInspection, describeFailure, findPack, listPacks, otherScopes, scopeOf, writePackSettings } from "../packs/service.js";
@@ -52,7 +53,9 @@ export function packRoutes(d: PackRouteDeps) {
     })
     .get("/packs/verify", valid("query", scopeQuery), (c) => {
       const q = c.req.valid("query");
-      return c.json({ results: engine.packs.verify(scopeOf(targetOf(engine, q.scope, q.repo))) });
+      const target = targetOf(engine, q.scope, q.repo);
+      const set = target.repo === undefined ? engine.config.baseSet : target.repo.set;
+      return c.json({ results: engine.packs.verify(scopeOf(target), statesOf(set.list)) });
     })
     .get("/packs/search", valid("query", searchQuery), async (c) => {
       const q = c.req.valid("query");

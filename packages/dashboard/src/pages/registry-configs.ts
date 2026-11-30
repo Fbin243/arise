@@ -1,5 +1,6 @@
 import type { RegistryConfig } from "../components/RegistryPage";
 import { asString, asStrings } from "../json";
+import { thenUses } from "../triggers-model";
 
 const access = ["read", "write"];
 
@@ -15,14 +16,21 @@ export const agentsConfig: RegistryConfig = {
     { key: "model", label: "model", kind: "model", placeholder: "provider/model" },
     { key: "runtime", label: "runtime", kind: "text", placeholder: "opencode" },
     { key: "permissions.workspace", label: "workspace", kind: "select", options: access },
+    {
+      key: "permissions.shell",
+      label: "shell commands allowed",
+      kind: "list",
+      mono: true,
+      hint: "Prefix patterns such as bun run lint *. Not a sandbox.",
+    },
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "system", label: "system prompt", kind: "textarea", rows: 10, mono: true },
     { key: "skills", label: "default skills", kind: "refs", refKind: "skills" },
     { key: "mcps", label: "default mcps", kind: "refs", refKind: "mcps" },
   ],
   template: {
-    value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read" }, description: "", system: "" },
-    raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read }\ndescription: What this agent does\nskills: []\nmcps: []\n",
+    value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read", shell: [] }, description: "", system: "" },
+    raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read, shell: [] }\ndescription: What this agent does\nskills: []\nmcps: []\n",
   },
 };
 
@@ -72,12 +80,36 @@ export const toolsConfig: RegistryConfig = {
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "command", label: "command", kind: "text", mono: true },
-    { key: "args", label: "args", kind: "list", hint: "Use {{name}} placeholders" },
+    { key: "args", label: "args", kind: "list", hint: "Fixed leading arguments; the agent may append more. Matched as a command prefix, not a sandbox" },
     { key: "env", label: "env refs", kind: "map", hint: "VAR=DAEMON_ENV_NAME" },
   ],
   template: {
-    value: { description: "", command: "echo", args: ["{{text}}"] },
-    raw: "description: Echo text\ncommand: echo\nargs: ['{{text}}']\n",
+    value: { description: "", command: "echo", args: [] },
+    raw: "description: Echo text\ncommand: echo\nargs: []\n",
+  },
+};
+
+export const triggersConfig: RegistryConfig = {
+  tab: "triggers",
+  kind: "triggers",
+  title: "Triggers",
+  noun: "trigger",
+  describe: (e) => `${asStrings(e.value["when"]).join(", ") || asString(e.value["when"])} → ${thenUses(e.value["then"])}`,
+  fields: [
+    { key: "description", label: "description", kind: "text", wide: true },
+    { key: "when", label: "when (events)", kind: "list", hint: "Event names, for example quest.completed" },
+    { key: "match", label: "match (equality)", kind: "json", rows: 3, hint: "Use either match or if" },
+    { key: "if", label: "if (expression)", kind: "text", mono: true, wide: true },
+    { key: "filter", label: "filter script", kind: "text", mono: true, placeholder: "scripts/filter.py" },
+    { key: "dedupeKey", label: "dedupe key", kind: "text", mono: true },
+    { key: "debounce", label: "debounce", kind: "text", placeholder: "30s" },
+    { key: "rateLimit", label: "rate limit", kind: "text", placeholder: "20/min" },
+    { key: "concurrency", label: "concurrency", kind: "number" },
+    { key: "then", label: "then", kind: "json", rows: 8, hint: "{ uses, with } or a list of them" },
+  ],
+  template: {
+    value: { description: "", when: ["custom.example"], ["then"]: { uses: "event.emit", with: { event: "custom.seen" } } },
+    raw: "description: React to an event\nwhen: custom.example\nthen:\n  uses: event.emit\n  with: { event: custom.seen }\n",
   },
 };
 
@@ -159,7 +191,6 @@ export const channelsConfig: RegistryConfig = {
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "send", label: "send script", kind: "text", mono: true, placeholder: "scripts/notify.py" },
-    { key: "receive", label: "receive webhook id", kind: "text" },
     { key: "args", label: "args", kind: "list" },
     { key: "env", label: "env names", kind: "list", hint: "environment variable names, never values" },
     { key: "timeout", label: "timeout", kind: "text", placeholder: "30s" },

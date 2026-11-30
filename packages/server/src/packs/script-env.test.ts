@@ -18,6 +18,7 @@ function loaded(dir: string): LoadedPack {
     origin: "pack:acme/hello@1.0.0",
     manifest,
     enabled: true,
+    warnings: [],
     config: { queue: "vip" },
     problems: [],
   };

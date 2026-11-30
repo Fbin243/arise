@@ -28,11 +28,14 @@ test("route tables expose enabled targets and validate static references", () =>
   expect(routeTableProblems({ ...table, channels: new Map(), routes: [{ pipeline: "missing", with: {} }] })).toEqual([
     'route 0: unknown or disabled pipeline "missing"',
   ]);
-  expect(routeTableWarnings(table)).toEqual([]);
-  expect(routeTableWarnings({ ...table, routes: [{ if: "true ".repeat(30), pipeline: "p", with: {} }] })).toHaveLength(1);
-  expect(routeTableWarnings({ ...table, routes: [{ id: "long", if: "true ".repeat(30), pipeline: "p", with: {} }] }).join()).toContain(
-    "long",
+  expect(routeTableWarnings(table).filter((w) => w.includes("long if"))).toEqual([]);
+  expect(routeTableWarnings({ ...table, routes: [] })).toHaveLength(2);
+  expect(routeTableWarnings({ ...table, channels: new Map(), routes: [{ if: "true ".repeat(30), pipeline: "p", with: {} }] })).toHaveLength(
+    1,
   );
+  expect(
+    routeTableWarnings({ ...table, channels: new Map(), routes: [{ id: "long", if: "true ".repeat(30), pipeline: "p", with: {} }] }).join(),
+  ).toContain("long");
 });
 
 test("route tables accept the short alias of a namespaced pipeline but suggest only its full id", () => {
@@ -52,4 +55,17 @@ test("route tables accept the short alias of a namespaced pipeline but suggest o
   expect(table.pipelines.has("acme/pack:p")).toBe(true);
   expect(table.pipelines.has("q")).toBe(false);
   expect(table.choices).toEqual(["acme/pack:p"]);
+});
+
+test("only channels that set pipeline get a deprecation warning", () => {
+  const home = tree({
+    "pipelines/p.yaml": "steps: [{id: s, uses: script, with: {shell: ok}}]",
+    "channels/c.yaml": "send: c.py\npipeline: p",
+    "channels/no.yaml": "send: c.py",
+  });
+  const registries = loadRegistries(standardLayers(home, null, "/nonexistent"));
+  const warnings = routeTableWarnings(routeTable(ConfigSchema.parse({}), registries));
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("channel c:");
+  expect(warnings[0]).toContain("deprecated");
 });

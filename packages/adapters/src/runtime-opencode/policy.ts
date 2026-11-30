@@ -61,13 +61,25 @@ export function serverName(mcp: BoundMcp): string {
   return `arise-${mcp.id.replace(/[^a-zA-Z0-9_-]/g, "_")}-${digest(mcp)}`;
 }
 
+function shellRules(binding: AgentBinding): Rule[] {
+  const rules: Rule[] = binding.tools.map((tool) => ({
+    action: "shell",
+    resource: [tool.command, ...tool.args, "*"].join(" "),
+    effect: "allow",
+  }));
+  for (const pattern of new Set(binding.permissions.shell ?? [])) rules.push({ action: "shell", resource: pattern, effect: "allow" });
+  return rules;
+}
+
+function editRule(binding: AgentBinding): Rule {
+  return { action: "edit", resource: "*", effect: binding.permissions.workspace === "write" ? "allow" : "deny" };
+}
+
 export function permissions(profile: Profile): Rule[] {
   const rules: Rule[] = [];
   const all = profile.tools?.["*"];
   if (all !== undefined) rules.push({ action: "*", resource: "*", effect: all ? "allow" : "deny" });
-  for (const tool of profile.binding.tools) {
-    rules.push({ action: "shell", resource: [tool.command, ...tool.args, "*"].join(" "), effect: "allow" });
-  }
+  rules.push(...shellRules(profile.binding), editRule(profile.binding));
   for (const skill of profile.binding.skills) rules.push({ action: "skill", resource: skillName(skill), effect: "allow" });
   for (const mcp of profile.binding.mcps) {
     const name = serverName(mcp);

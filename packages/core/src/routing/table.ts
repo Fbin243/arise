@@ -35,9 +35,14 @@ export function routeTableProblems(table: RouteTable): string[] {
 }
 
 export function routeTableWarnings(table: RouteTable): string[] {
-  return table.routes.flatMap((route, index) =>
+  const shorthand = [...table.channels.keys()].map(
+    (channel) =>
+      `channel ${channel}: "pipeline" shorthand is deprecated; add a route { id: ${channel}, match: { channel: ${channel} }, pipeline: <pipeline> } at the top of routes`,
+  );
+  const long = table.routes.flatMap((route, index) =>
     "if" in route && route.if !== undefined && route.if.length > 120
       ? [`route ${route.id ?? index}: long if expression; use a script`]
       : [],
   );
+  return [...shorthand, ...long];
 }

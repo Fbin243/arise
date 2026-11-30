@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { RoutePreview } from "../api";
 import { Badge } from "../components/Badge";
+import { ChannelPipelines } from "../components/ChannelPipelines";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
 import { PageLayout, PageTitle } from "../components/Page";
@@ -137,13 +138,7 @@ export function RoutesPage() {
       {rows.length > 0 && <RouteTable rows={rows} />}
       {channels.length > 0 && (
         <Panel title="Channel pipelines">
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 font-mono text-md">
-            {channels.map((c) => (
-              <li key={c.id}>
-                {c.id} → {c.pipeline}
-              </li>
-            ))}
-          </ul>
+          <ChannelPipelines channels={channels} />
         </Panel>
       )}
       <TestRoute pipelines={query.data?.pipelines ?? []} />

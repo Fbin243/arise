@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ChannelRegistry } from "@arise/core";
-import { rebuildChannels, routeChannelSignal } from "./channels.js";
+import { channelTargets, rebuildChannels, routeChannelSignal } from "./channels.js";
 import type { QuestService } from "./quest-service.js";
 
 function engineOf(extra: Record<string, unknown> = {}): QuestService {
@@ -200,4 +200,28 @@ test("script channels and engine channels broadcast, direct channels do not", as
     void error;
   }
   expect(sent.sort()).toEqual(["chat", "log"]);
+});
+
+test("lists the built in, extra and integration channels with their owner and run state", () => {
+  const engine = engineOf({
+    extraChannels: [{ id: "extra", send: async () => undefined }],
+    modules: {
+      channels: () => [
+        { id: "chat", send: async () => undefined },
+        { id: "orphan", send: async () => undefined, receive: async function* () {} },
+      ],
+      channelOwners: () => new Map([["chat", { owner: "chat-mod", running: false }]]),
+    },
+  });
+  expect(channelTargets(engine)).toEqual([
+    { id: "local", kind: "local", owner: null, running: true, receives: false, broadcast: false },
+    { id: "extra", kind: "extra", owner: null, running: true, receives: false, broadcast: true },
+    { id: "chat", kind: "integration", owner: "chat-mod", running: false, receives: false, broadcast: true },
+    { id: "orphan", kind: "integration", owner: null, running: false, receives: true, broadcast: true },
+  ]);
+});
+
+test("channel targets work without an integration host", () => {
+  const engine = engineOf({ modules: undefined });
+  expect(channelTargets(engine).map((target) => target.id)).toEqual(["local"]);
 });

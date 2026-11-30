@@ -106,7 +106,7 @@ test("defaults DCP to a private 100K context threshold and grants compression to
     });
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(render({ profiles: [profile], skills: [], mcps: [] }, "/skills", () => undefined).config["agents"]).toMatchObject({
-      "arise-reader": { permissions: [] },
+      "arise-reader": { permissions: [{ action: "edit", resource: "*", effect: "deny" }] },
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

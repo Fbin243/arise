@@ -8,7 +8,7 @@ describe("palette", () => {
   test("lists every page and action without a query", () => {
     const labels = visibleEntries("", fixed, []).map((e) => e.label);
     expect(labels).toContain("Quests");
-    expect(labels).toContain("Settings");
+    expect(labels).toContain("Preferences");
     expect(labels).toContain("New quest");
   });
 

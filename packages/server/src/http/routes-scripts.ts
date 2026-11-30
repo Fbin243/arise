@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { DEFAULT_TIMEOUT_SEC, runScript } from "@arise/core";
 import { SCRIPT_KINDS } from "@arise/sdk/protocol";
+import { channelTargets } from "../app/channels.js";
 import type { QuestService } from "../app/quest-service.js";
 import { record, requiredText, valid } from "./validate.js";
 
@@ -37,10 +38,17 @@ export function scriptRoutes(engine: QuestService) {
           env: stringMap(body.env),
           timeoutSec: body.timeoutSec ?? DEFAULT_TIMEOUT_SEC,
         },
-        { kind: body.kind, dirs, cwd: repo?.path ?? engine.home ?? process.cwd(), home: engine.home, key: (name) => engine.env(name) },
+        {
+          kind: body.kind,
+          dirs,
+          cwd: repo?.path ?? engine.home ?? process.cwd(),
+          home: engine.home,
+          key: (name) => engine.env(name),
+        },
         body.input ?? {},
       );
       return c.json({ ok: out.kind !== "failed", result: out });
     })
+    .get("/channel-targets", (c) => c.json({ items: channelTargets(engine) }))
     .get("/channel-results", (c) => c.json(Object.fromEntries(engine.automation.notifierResults)));
 }
