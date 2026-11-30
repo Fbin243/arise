@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, parseSchedule, warnRegistries } from "@arise/core";
+import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, parseSchedule } from "@arise/core";
+import { registryWarnings } from "../app/registry-warnings.js";
 import type { QuestService } from "../app/quest-service.js";
 import { cronEntries, findCron } from "../app/cron-jobs.js";
 import type { ModuleHost } from "../app/module-host.js";
@@ -202,12 +203,12 @@ function webhookViews(d: ExtRouteDeps): WebhookRow[] {
       e,
       repo: null as string | null,
       problems: d.engine.config.baseProblems,
-      warnings: warnRegistries(d.engine.config.baseRegistries),
+      warnings: registryWarnings(d.engine.config.baseRegistries),
     })),
     ...[...d.engine.config.repos.values()].flatMap((rt) =>
       [...rt.pipeline.registries.webhooks.values()]
         .filter((e) => e.source === "project")
-        .map((e) => ({ e, repo: rt.name, problems: rt.problems, warnings: warnRegistries(rt.pipeline.registries) })),
+        .map((e) => ({ e, repo: rt.name, problems: rt.problems, warnings: registryWarnings(rt.pipeline.registries) })),
     ),
   ];
   for (const { e, repo, problems, warnings } of entries) {

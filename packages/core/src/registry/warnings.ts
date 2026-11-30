@@ -9,3 +9,19 @@ export function deprecatedChannelWarnings(r: Registries): string[] {
   }
   return out;
 }
+
+export function agentToolWarnings(r: Registries, runtimeToggles: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  for (const e of r.agents.values()) {
+    if (!e.enabled) continue;
+    for (const key of Object.keys(e.value.runtimeOptions.opencode.tools)) {
+      const tool = r.tools.get(key);
+      if (tool === undefined && !runtimeToggles.has(key)) {
+        out.push(`agent ${e.id}: unknown tool "${key}" in runtimeOptions.opencode.tools (not in tools/ and not an OpenCode toggle)`);
+      } else if (tool !== undefined && !tool.enabled) {
+        out.push(`agent ${e.id}: tool "${key}" in runtimeOptions.opencode.tools is disabled`);
+      }
+    }
+  }
+  return out;
+}

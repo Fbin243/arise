@@ -5,8 +5,8 @@ import {
   type Registries,
   applyAgentOverrides,
   validateRegistries,
-  warnRegistries,
 } from "@arise/core";
+import { registryWarnings } from "../app/registry-warnings.js";
 import { PackActions, loadContributions } from "./actions.js";
 import type { LoadedPack } from "./discover.js";
 import { type Ambiguity, type LayerInput, loadLayered } from "./layered.js";
@@ -72,7 +72,7 @@ export function resolveRegistries(input: ResolveInput): Resolved {
     semantic,
     actions,
     problems: [...loadProblems, ...semantic],
-    warnings: warnRegistries(registries),
+    warnings: registryWarnings(registries),
     packs: layered.packs,
     ambiguous,
     loadProblems,

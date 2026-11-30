@@ -140,7 +140,7 @@ system: "Summarize the evidence without editing files."
 
 An agent's `model` is optional in the file. Resolution order is config `agents.<id>.model`, agent file `model`, then config `model`. An enabled agent with none fails validation with `agent X needs a model: set model in config.yaml`; doctor reports the same error. Other fields are `id`, `name`, `role`, `description`, `runtimeOptions`, `fallbackModels`, `guardrails`, `deliver`, `aliases` and `enabled`. Runtime defaults to `opencode`; workspace access defaults to `read` and may be `write`.
 
-Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
+Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. Unknown ids, and ids of disabled tools, are reported as warnings. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
 
 Tools use `command`, `args`, `env`, `description`, `enabled`. Args are literal and placeholders are rejected; the rule is `command args *`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
 
