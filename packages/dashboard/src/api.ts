@@ -22,7 +22,7 @@ export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
 export type ProviderConnect = Parameters<R["providers"][":id"]["connect"]["$post"]>[0]["json"];
 export type ConnectionAttempt = NonNullable<Data<R["providers"][":id"]["connect"]["$post"]>["attempt"]>;
 
-export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels";
+export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels" | "triggers";
 export type ScopeName = "user" | "project";
 export type Source = "builtin" | "user" | "project";
 
@@ -35,6 +35,11 @@ export type RegistryListView = Data<R["agents"]["$get"]>;
 export type EntryView = RegistryListView["items"][number];
 export type EntryDetail = Data<R["agents"][":id"]["$get"]>;
 export type SaveBody = Parameters<R["agents"][":id"]["$put"]>[0]["json"];
+export type GuardrailsView = Data<R["guardrails"]["$get"]>;
+export type GuardrailItem = GuardrailsView["items"][number];
+export type CompiledTriggersView = Data<R["compiled-triggers"]["$get"]>;
+export type CompiledTrigger = CompiledTriggersView["items"][number];
+export type ChannelTarget = Data<R["channel-targets"]["$get"]>["items"][number];
 export type CronView = Data<R["cron"]["$get"]>["items"][number];
 export type CronRun = Data<R["cron"][":id"]["runs"]["$get"]>["runs"][number];
 export type WatcherDefView = Data<R["watchers"]["$get"]>["items"][number];
@@ -180,6 +185,17 @@ export const api = {
   stopAll: () => unwrap(http().api.stop.$post()),
   restartServer: () => unwrap(http().api.restart.$post()),
   resume: () => unwrap(http().api.resume.$post()),
+  guardrails: (repo: string | null) => unwrap(http().api.guardrails.$get({ query: repoQuery(repo) })),
+  guardrail: (id: string, repo: string | null) => unwrap(http().api.guardrails[":id"].$get({ param: { id }, query: repoQuery(repo) })),
+  saveGuardrail: (id: string, scope: Scope, raw: string) =>
+    unwrap(http().api.guardrails[":id"].$put({ param: { id }, query: scopeQuery(scope), json: { raw } })),
+  toggleGuardrail: (id: string, scope: Scope, enabled: boolean) =>
+    unwrap(http().api.guardrails[":id"].$patch({ param: { id }, query: scopeQuery(scope), json: { enabled } })),
+  deleteGuardrail: (id: string, scope: Scope) =>
+    unwrap(http().api.guardrails[":id"].$delete({ param: { id }, query: scopeQuery(scope) })),
+  testGuardrail: (id: string, repo: string | null, body: { point: string; input: Record<string, unknown>; labels: Record<string, string> }) =>
+    unwrap(http().api.guardrails[":id"].test.$post({ param: { id }, query: repoQuery(repo), json: body })),
+  compiledTriggers: () => unwrap(http().api["compiled-triggers"].$get()),
   registryList: (kind: RegistryKind, repo: string | null) => {
     const query = repoQuery(repo);
     if (kind === "cron") return unwrap(http().api.registry.entries.cron.$get({ query }));
@@ -226,6 +242,7 @@ export const api = {
   webhooks: () => unwrap(http().api.webhooks.$get()),
   deliveries: (id: string) => unwrap(http().api.webhooks[":id"].deliveries.$get({ param: { id }, query: { limit: "20" } })),
   testWebhook: (id: string, payload: unknown) => unwrap(http().api.webhooks[":id"].test.$post({ param: { id }, json: { payload } })),
+  channelTargets: () => unwrap(http().api["channel-targets"].$get()),
   channelResults: () => unwrap(http().api["channel-results"].$get()),
   integrations: (repo: string | null) => unwrap(http().api.integrations.$get({ query: repoQuery(repo) })),
   setIntegrationEnabled: (id: string, scope: Scope, enabled: boolean) =>

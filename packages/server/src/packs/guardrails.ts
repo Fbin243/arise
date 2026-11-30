@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type LoadedPack, tierRank } from "./discover.js";
 import { PackError } from "./tree.js";
@@ -47,4 +47,58 @@ export function guardrailEntry(
     );
   }
   return best[0];
+}
+
+export interface GuardrailListing {
+  id: string;
+  short: string;
+  path: string;
+  origin: string;
+  shadowedBy: string | null;
+}
+
+const FILE = /^([A-Za-z0-9][A-Za-z0-9._-]*)\.ya?ml$/;
+
+function shortNames(root: string): { short: string; path: string }[] {
+  const dir = join(root, "guardrails");
+  if (!existsSync(dir)) return [];
+  const seen = new Set<string>();
+  const out: { short: string; path: string }[] = [];
+  for (const file of readdirSync(dir).sort()) {
+    const short = FILE.exec(file)?.[1];
+    if (short === undefined || seen.has(short)) continue;
+    seen.add(short);
+    const path = fileAt(root, short);
+    if (path !== undefined) out.push({ short, path });
+  }
+  return out;
+}
+
+function ownListings(home: string | null, project: string | null): GuardrailListing[] {
+  const items: GuardrailListing[] = [];
+  const own = new Map<string, string>();
+  for (const [root, origin] of [
+    [project === null ? null : join(project, ".arise"), "project"],
+    [home, "user"],
+  ] as const) {
+    if (root === null) continue;
+    for (const { short, path } of shortNames(root)) {
+      items.push({ id: short, short, path, origin, shadowedBy: own.get(short) ?? null });
+      if (!own.has(short)) own.set(short, origin);
+    }
+  }
+  return items;
+}
+
+export function listGuardrails(packs: readonly LoadedPack[], home: string | null, project: string | null): GuardrailListing[] {
+  const items = ownListings(home, project);
+  const own = new Map<string, string>();
+  for (const item of items) if (!own.has(item.short)) own.set(item.short, item.origin);
+  for (const pack of packs) {
+    if (!pack.enabled) continue;
+    for (const { short, path } of shortNames(pack.dir)) {
+      items.push({ id: `${pack.id}:${short}`, short, path, origin: pack.origin, shadowedBy: own.get(short) ?? null });
+    }
+  }
+  return items;
 }

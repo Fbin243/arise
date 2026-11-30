@@ -2,7 +2,7 @@ import { API_VERSION } from "@arise/sdk/plugin";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { discoverPacks } from "./discover.js";
-import { guardrailEntry } from "./guardrails.js";
+import { guardrailEntry, listGuardrails } from "./guardrails.js";
 import { fixture, install, manifestText, remote, writeTree } from "./test-support.js";
 
 test("discovery disables packs that require a different API major", () => {
@@ -68,4 +68,41 @@ test("guardrail lookup handles namespace, ambiguity, precedence, disabled entrie
   writeTree(join(f.project, ".arise"), { "guardrails/check.yaml": "run: project.py\non:\n  - beforeStep\n" });
   expect(guardrailEntry(packs, f.home, f.project, "check")?.origin).toBe("project");
   expect(guardrailEntry(packs, null, null, "a/one:check")?.origin).toBe("pack:a/one@1.0.0");
+});
+
+test("lists guardrails from project, user and packs and marks shadowed ones", () => {
+  const f = fixture();
+  const dir = join(f.root, "pack-a");
+  writeTree(dir, {
+    "arise-pack.yaml": manifestText({ id: "a/one" }),
+    "guardrails/check.yaml": "run: scripts/check.py\non:\n  - beforeStep\n",
+    "guardrails/only-pack.yml": "run: scripts/p.py\non:\n  - afterStep\n",
+    "guardrails/notes.txt": "ignored",
+    "guardrails/bad name.yaml": "ignored",
+  });
+  const packs = discoverPacks({
+    home: null,
+    projectDir: null,
+    moduleLayers: [{ dir, source: "builtin" }],
+    settings: {},
+    apiVersion: API_VERSION,
+  });
+  writeTree(f.home, { "guardrails/check.yaml": "run: u.py\non: [beforeStep]\n", "guardrails/mine.yml": "run: m.py\non: [afterAgent]\n" });
+  writeTree(join(f.project, ".arise"), { "guardrails/check.yaml": "run: p.py\non: [beforeStep]\n" });
+  const rows = listGuardrails(packs, f.home, f.project).map((row) => `${row.id}|${row.origin.split(":")[0]}|${row.shadowedBy ?? "-"}`);
+  expect(rows).toEqual(["check|project|-", "check|user|project", "mine|user|-", "a/one:check|pack|project", "a/one:only-pack|pack|-"]);
+  expect(listGuardrails([], null, null)).toEqual([]);
+  expect(
+    listGuardrails(
+      discoverPacks({
+        home: null,
+        projectDir: null,
+        moduleLayers: [{ dir, source: "builtin" }],
+        settings: { "a/one": { enabled: false, config: {} } },
+        apiVersion: API_VERSION,
+      }),
+      null,
+      null,
+    ),
+  ).toEqual([]);
 });

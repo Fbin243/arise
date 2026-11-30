@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { tree } from "../test-support.js";
-import { ConceptFileError, readActionFile, readEventSchema, readGuardrail } from "./concept-file.js";
+import { ConceptFileError, parseGuardrail, readActionFile, readEventSchema, readGuardrail } from "./concept-file.js";
 
 test("reads action, event and guardrail files against their schemas", () => {
   const dir = tree({
@@ -36,4 +36,13 @@ test("rejects an invalid JSON Schema in with", () => {
   expect(readActionFile(join(v1, "actions/demo.echo.yaml")).ok).toBe(true);
   const err = new ConceptFileError([{ file: "a.yaml", line: 1, col: 1, path: "", message: "nope" }]);
   expect(err.message).toContain("a.yaml:1:1");
+});
+
+test("parses guardrail text without touching the filesystem and reports positioned problems", () => {
+  const good = parseGuardrail("guardrails/g.yaml", "on: [afterAgent]\nrun: scripts/g.py\n");
+  expect(good.ok).toBe(true);
+  const bad = parseGuardrail("guardrails/g.yaml", "on: []\nrun: scripts/g.py\n");
+  expect(bad.ok).toBe(false);
+  expect(parseGuardrail("guardrails/g.yaml", "- a\n").ok).toBe(false);
+  expect(parseGuardrail("guardrails/g.yaml", "on: [\n").ok).toBe(false);
 });

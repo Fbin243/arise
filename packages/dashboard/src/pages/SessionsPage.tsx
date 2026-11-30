@@ -13,7 +13,7 @@ import { field, panel, panelHeader, panelTitle, surface } from "../ui";
 import { Drawer } from "../components/Drawer";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
-import { CloseButton, PageLayout, PageTitle } from "../components/Page";
+import { CloseButton } from "../components/Page";
 import { useDebouncedValue } from "../use-debounced-value";
 import { transcriptReader } from "../transcript-query";
 
@@ -54,7 +54,7 @@ function sessionText(session: SessionView): string {
     `${session.runs} runs`, `${session.tokens} tok`, `$${session.usd.toFixed(3)}`, formatDuration(session.lastAt - session.firstAt)].join("\n");
 }
 
-export function SessionsPage() {
+export function SessionList() {
   const { scope } = useScope();
   const [q, setQ] = useState("");
   const [composing, setComposing] = useState(false);
@@ -65,8 +65,7 @@ export function SessionsPage() {
   const now = Date.now();
   const paging = usePaging(query.data ?? [], "Sessions", `${q}|${scope.repo ?? ""}`, sessionText);
   return (
-    <PageLayout>
-      <PageTitle title="Sessions" />
+    <>
       <input
         className={`${field} w-full max-w-md`}
         value={q}
@@ -110,6 +109,6 @@ export function SessionsPage() {
       </Reveal>
       <Pager {...paging.pager} />
       <Presence show={open !== null}>{open && <Viewer session={open} onClose={() => setOpen(null)} />}</Presence>
-    </PageLayout>
+    </>
   );
 }

@@ -9,7 +9,7 @@ import { TypographySection } from "../components/settings/TypographySection";
 export function SettingsPage() {
   return (
     <PageLayout>
-      <PageTitle title="Settings" />
+      <PageTitle title="Preferences" />
       <div className="flex flex-col gap-6">
         <PreviewPanel />
         <AppearanceSection />

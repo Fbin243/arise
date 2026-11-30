@@ -82,6 +82,8 @@ test("starts the services of active modules once and stops them when the module 
       .sort(),
   ).toEqual(["live", "static"]);
   expect(host.channelOf("live")?.id).toBe("live");
+  expect(host.channelOwners().get("live")).toEqual({ owner: "svc", running: true });
+  expect(host.channelOwners().get("static")).toEqual({ owner: "svc", running: true });
   expect(host.outputKeys()).toEqual(["svc.out"]);
   const view = host.view(
     set.get("svc") ??
@@ -93,6 +95,8 @@ test("starts the services of active modules once and stops them when the module 
   await host.reconcile([host.setFor({ svc: { enabled: false } })]);
   expect(log).toContain("stop");
   expect(host.channels().map((c) => c.id)).toEqual(["static"]);
+  expect(host.channelOwners().get("static")).toEqual({ owner: "svc", running: false });
+  expect(host.channelOwners().has("live")).toBe(false);
 });
 
 test("a failing service is reported on the module view and does not block the others", async () => {

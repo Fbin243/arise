@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { NAV } from "./nav";
+import { NAV, navTabOf } from "./nav";
 import { ToastProvider } from "./components/Toast";
 import { useLiveUpdates } from "./live";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -12,11 +12,12 @@ import { ChannelsPage } from "./pages/ChannelsPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
-import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./use-route";
+import { GuardrailsPage } from "./pages/GuardrailsPage";
+import { TriggersPage } from "./pages/TriggersPage";
 import { WebhooksPage } from "./pages/WebhooksPage";
 import { RoutesPage } from "./pages/RoutesPage";
 import { ExtensionsPage } from "./pages/ExtensionsPage";
@@ -38,6 +39,10 @@ function Page({ route }: { route: Route }) {
       return <McpPage route={route} />;
     case "tools":
       return <ToolsPage route={route} />;
+    case "triggers":
+      return <TriggersPage route={route} />;
+    case "guardrails":
+      return <GuardrailsPage route={route} />;
     case "cron":
       return <CronPage route={route} />;
     case "webhooks":
@@ -48,8 +53,6 @@ function Page({ route }: { route: Route }) {
       return <ChannelsPage route={route} />;
     case "extensions":
       return <ExtensionsPage route={route} />;
-    case "sessions":
-      return <SessionsPage />;
     case "analytics":
       return <AnalyticsPage />;
     case "logs":
@@ -66,7 +69,8 @@ function Page({ route }: { route: Route }) {
 }
 
 function titleOf(route: Route): string {
-  const item = NAV.flatMap((g) => g.items).find((i) => i.tab === route.tab);
+  const tab = navTabOf(route.tab);
+  const item = NAV.flatMap((g) => g.items).find((i) => i.tab === tab);
   return item ? `${item.label} · Arise` : "Arise";
 }
 

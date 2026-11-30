@@ -9,6 +9,7 @@ import { integrationView } from "../app/integration-view.js";
 import { HttpError, listEntries, repoOf, targetOf } from "../app/registry-store.js";
 import { dropPackEnabled, updateIntegrationConfig } from "../app/settings.js";
 import { deliveries, handleHook, resolveWebhook } from "../app/webhook-router.js";
+import { triggerRoutes } from "./routes-triggers.js";
 import { record, valid } from "./validate.js";
 
 export interface ExtRouteDeps {
@@ -303,5 +304,9 @@ function webhookRoutes(d: ExtRouteDeps) {
 }
 
 export function automationRoutes(d: ExtRouteDeps) {
-  return new Hono().route("/", integrationRoutes(d)).route("/", cronRoutes(d)).route("/", webhookRoutes(d));
+  return new Hono()
+    .route("/", integrationRoutes(d))
+    .route("/", cronRoutes(d))
+    .route("/", webhookRoutes(d))
+    .route("/", triggerRoutes(d.engine));
 }

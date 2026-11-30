@@ -13,7 +13,7 @@ import { RegistryList } from "./RegistryList";
 import { AccountsPanel } from "../AccountsPanel";
 import { useShortcuts } from "../use-shortcuts";
 import { ModelSelect } from "./ModelSelect";
-import { SessionsPage } from "../pages/SessionsPage";
+import { SessionList } from "../pages/SessionsPage";
 
 const window = new Window({ url: "http://search.test/#/agents" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -160,7 +160,7 @@ test("ten thousand dropdown options stay bounded and expose logical keyboard pos
 });
 
 test("session search debounces requests, preserves composition and aborts obsolete reads", async () => {
-  const container = await render(<SessionsPage />);
+  const container = await render(<SessionList />);
   const calls: { query: string; signal: AbortSignal | null | undefined }[] = [];
   setHttpClient(createApiClient("http://search.test", async (input, init) => {
     const url = new URL(String(input));
@@ -190,7 +190,7 @@ test("session search debounces requests, preserves composition and aborts obsole
 });
 
 test("session viewers load only on demand and reuse the conditional transcript reader", async () => {
-  const container = await render(<SessionsPage />);
+  const container = await render(<SessionList />);
   const transcriptCalls: string[] = [];
   setHttpClient(createApiClient("http://search.test", async (input, init) => {
     const path = new URL(String(input)).pathname;

@@ -82,3 +82,7 @@ export function routeTestInput(form: RouteTestForm): RouteTestInput {
     ...(Object.keys(labels).length === 0 ? {} : { labels }),
   };
 }
+
+export function channelRouteSnippet(channel: { id: string; pipeline: string }): string {
+  return `- id: ${channel.id}\n  match: { channel: ${channel.id} }\n  pipeline: ${channel.pipeline}\n`;
+}

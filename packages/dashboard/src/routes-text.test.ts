@@ -45,3 +45,12 @@ describe("routes text", () => {
     });
   });
 });
+
+describe("channel route snippet", () => {
+  it("writes a route equal to the channel shorthand", async () => {
+    const { channelRouteSnippet } = await import("./routes-text");
+    expect(channelRouteSnippet({ id: "telegram", pipeline: "triage" })).toBe(
+      "- id: telegram\n  match: { channel: telegram }\n  pipeline: triage\n",
+    );
+  });
+});

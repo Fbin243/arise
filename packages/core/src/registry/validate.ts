@@ -7,6 +7,7 @@ import { agentOf, applyAgentOverrides } from "./agents.js";
 import type { CronJob } from "./schemas/cron.js";
 import type { Webhook } from "./schemas/webhook.js";
 import { type Layer, type Registries, RegistryError, loadRegistriesUnchecked } from "./load.js";
+import { shellPermissionWarnings } from "./shell-permissions.js";
 import { Report } from "./report.js";
 import type { PipelineDef } from "./schemas/pipeline.js";
 import { capsOfRuntime, runtimeProblems } from "../runtime/capabilities.js";
@@ -98,6 +99,7 @@ export function warnRegistries(r: Registries, extra: { runtimeToggles?: Readonly
   for (const e of r.webhooks.values()) if (e.enabled) out.push(...disabledTargets(`webhook ${e.id}`, e.value.deliver, r));
   out.push(...deprecatedChannelWarnings(r));
   if (extra.runtimeToggles !== undefined) out.push(...agentToolWarnings(r, extra.runtimeToggles));
+  out.push(...shellPermissionWarnings(r));
   return out;
 }
 

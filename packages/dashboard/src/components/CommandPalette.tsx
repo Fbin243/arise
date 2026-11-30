@@ -18,6 +18,7 @@ const KINDS: { kind: RegistryKind; tab: Tab; noun: string }[] = [
   { kind: "skills", tab: "skills", noun: "Skill" },
   { kind: "mcps", tab: "mcps", noun: "MCP" },
   { kind: "tools", tab: "tools", noun: "Tool" },
+  { kind: "triggers", tab: "triggers", noun: "Trigger" },
   { kind: "cron", tab: "cron", noun: "Cron job" },
   { kind: "webhooks", tab: "webhooks", noun: "Webhook" },
   { kind: "channels", tab: "channels", noun: "Channel" },

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { CronRun, CronView } from "../api";
 import { Badge } from "../components/Badge";
+import { CardTriggers, useTriggerIndex } from "../components/CardTriggers";
+import type { TriggerIndex } from "../triggers-model";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
 import { useToast } from "../components/Toast";
@@ -195,7 +197,7 @@ function JobSummary({ job, now }: { job: CronView; now: number }) {
   );
 }
 
-function JobCard({ job, find }: { job: CronView; find: Record<string, string | undefined> }) {
+function JobCard({ job, find, triggers }: { job: CronView; find: Record<string, string | undefined>; triggers: TriggerIndex | undefined }) {
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const actions = useJobActions(job);
@@ -206,6 +208,7 @@ function JobCard({ job, find }: { job: CronView; find: Record<string, string | u
         <JobButtons job={job} actions={actions} state={{ open, starting, setOpen, setStarting }} />
       </div>
       <JobSummary job={job} now={Date.now()} />
+      <CardTriggers index={triggers} origin="cron" id={job.id} />
       {job.problems.map((p) => (
         <p key={p} className="text-xs text-bad">
           {p}
@@ -247,6 +250,7 @@ function jobText(job: CronView): string {
 
 function Jobs() {
   const query = useQuery({ queryKey: ["cron"], queryFn: api.cron, refetchInterval: 15000 });
+  const triggers = useTriggerIndex();
   const [text, setText] = useState("");
   const [state, setState] = useState<JobFilter>("all");
   const items = query.data?.items ?? [];
@@ -276,7 +280,7 @@ function Jobs() {
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching jobs" hint="Change the search or the state filter." />}
       <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((j) => (
-          <JobCard key={j.key} job={j} find={paging.findProps(j)} />
+          <JobCard key={j.key} job={j} find={paging.findProps(j)} triggers={triggers} />
         ))}
       </ul>
       <Pager {...paging.pager} />
