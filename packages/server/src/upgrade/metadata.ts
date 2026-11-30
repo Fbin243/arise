@@ -33,6 +33,7 @@ export const ManifestSchema = z.strictObject({
   assets: z.array(AssetSchema).min(1),
 });
 
+export type Channel = "stable" | "prerelease";
 export type Manifest = z.infer<typeof ManifestSchema>;
 export type ManifestAsset = z.infer<typeof AssetSchema>;
 
@@ -56,14 +57,14 @@ export type Verified = { ok: true; manifest: Manifest } | { ok: false; code: Ver
 
 export interface Expectation {
   version?: string;
-  channel?: Manifest["channel"];
+  channel?: Channel;
 }
 
 function fail(code: VerifyFailure, message: string): Verified {
   return { ok: false, code, message };
 }
 
-export function manifestChannel(version: string): Manifest["channel"] {
+export function manifestChannel(version: string): Channel {
   return semver.prerelease(version) === null ? "stable" : "prerelease";
 }
 

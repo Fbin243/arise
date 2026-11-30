@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ProviderAuthPort as AccountsHost, RuntimeFormsPort, TranscriptPort } from "@arise/sdk/ports";
@@ -11,6 +12,7 @@ import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
 import type { Identity } from "../upgrade/identity.js";
 import { processIdentity } from "../upgrade/runtime.js";
+import { UpgradeService } from "../upgrade/service.js";
 import { accountRoutes } from "./accounts-routes.js";
 import { modelPricesRoutes } from "./model-prices-routes.js";
 import { automationRoutes } from "./routes-automation.js";
@@ -24,6 +26,7 @@ import { registryRoutes } from "./routes-registry.js";
 import { guardrailRoutes } from "./routes-guardrails.js";
 import { scriptRoutes } from "./routes-scripts.js";
 import { systemRoutes } from "./routes-system.js";
+import { upgradeRoutes } from "./routes-upgrade.js";
 import { watchRoutes } from "./routes-watch.js";
 
 export interface HttpDeps {
@@ -44,6 +47,7 @@ export interface HttpDeps {
   onRegistryChange?: (() => void) | undefined;
   restart?: (() => void) | undefined;
   identity?: (() => Identity) | undefined;
+  upgrade?: UpgradeService | undefined;
 }
 
 const unavailable = () => Promise.reject(new Error("not available in pack tests"));
@@ -70,7 +74,19 @@ export function scenarioApi(engine: QuestService, dir: string): (request: Reques
   return (request) => app.fetch(request);
 }
 
+function defaultUpgrade(d: HttpDeps): UpgradeService {
+  return new UpgradeService({
+    engine: d.engine,
+    home: dirname(d.stopFile),
+    identity: d.identity ?? (() => processIdentity()),
+    enabled: false,
+    drainMs: 300_000,
+    activity: () => ({ running: 0, queued: 0, jobs: 0 }),
+  });
+}
+
 export function createApi(d: HttpDeps) {
+  const upgrade = d.upgrade ?? defaultUpgrade(d);
   const guard = new Hono().use("*", apiAccess(d)).use("*", async (c, next) => {
     const origin = c.req.header("origin");
     if (origin) {
@@ -107,6 +123,7 @@ export function createApi(d: HttpDeps) {
         identity: d.identity ?? (() => processIdentity()),
       }),
     )
+    .route("/", upgradeRoutes(upgrade))
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
     .route("/", accountRoutes(d.accounts))

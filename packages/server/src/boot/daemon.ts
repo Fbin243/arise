@@ -29,6 +29,7 @@ import { createWebhookApp } from "../http/webhooks.js";
 import { defaultOrigins } from "../http/origin.js";
 import { createStaticHandler } from "../http/static.js";
 import { processIdentity } from "../upgrade/runtime.js";
+import { UpgradeService } from "../upgrade/service.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import { loadConfigFile, userConfigPath } from "../infra/config-files.js";
@@ -39,7 +40,7 @@ import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
-import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
+import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath, upgradeConfig } from "./env.js";
 import { removePidFile, writePidFile } from "./pidfile.js";
 import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
@@ -198,12 +199,25 @@ function prepare(service: QuestService, infra: Infrastructure): void {
   for (const warning of registryWarnings(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
-function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist }) {
+function httpApp(
+  infra: Infrastructure,
+  parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist; vars: Vars },
+) {
   const { service, cdc, url, hosts } = parts;
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
   const dashboardDir = cfg.dashboardDir ?? infra.roots.dashboard;
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
+  const policy = upgradeConfig(parts.vars);
+  const upgrade = new UpgradeService({
+    engine: service,
+    home: cfg.home,
+    identity: () => processIdentity(cfg.parentPid),
+    enabled: policy.enabled,
+    drainMs: policy.drainMs,
+    activity: () => ({ running: 0, queued: 0, jobs: 0 }),
+  });
   const app = createApp({
+    upgrade,
     auth,
     engine: service,
     accounts,
@@ -262,7 +276,7 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
   }));
   const hosts = new HostAllowlist(cfg.allowedHosts);
   const webhookHosts = new HostAllowlist(cfg.allowedHosts);
-  const { app, auth } = httpApp(infra, { service, cdc, url, hosts });
+  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, vars });
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
   const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
