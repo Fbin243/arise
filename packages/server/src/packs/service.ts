@@ -105,11 +105,24 @@ export interface SettingsPatch {
   config?: Record<string, unknown> | undefined;
 }
 
-function manifestOf(engine: QuestService, target: Target, id: string): LoadedPack["manifest"] {
+function packOf(engine: QuestService, target: Target, id: string): LoadedPack {
   const packs = target.repo === undefined ? engine.config.basePacks : target.repo.packs;
   const found = packs.find((pack) => pack.id === id);
   if (found === undefined) throw new HttpError(404, `unknown pack ${id}`);
-  return found.manifest;
+  return found;
+}
+
+export function integrationOf(engine: QuestService, pack: LoadedPack): string | null {
+  if (pack.tier !== "builtin") return null;
+  return engine.config.baseSet.list.find((entry) => entry.dir === pack.dir)?.id ?? null;
+}
+
+function assertEnabledWritable(engine: QuestService, pack: LoadedPack, patch: SettingsPatch): void {
+  if (patch.enabled === undefined || pack.tier !== "builtin") return;
+  const owner = integrationOf(engine, pack);
+  const target = owner === null ? "the owning integration" : `integration ${owner}`;
+  const route = owner === null ? "/api/integrations/<id>" : `/api/integrations/${owner}`;
+  throw new HttpError(409, `enabled of ${pack.id} is owned by ${target}; use PATCH ${route}`);
 }
 
 export function writePackSettings(
@@ -118,7 +131,8 @@ export function writePackSettings(
   id: string,
   patch: SettingsPatch,
 ): { path: string; reloadProblems: string[] } {
-  const manifest = manifestOf(engine, target, id);
+  const pack = packOf(engine, target, id);
+  assertEnabledWritable(engine, pack, patch);
   const path = configPathOf(target);
   assertWritable(path);
   const doc = readYamlFile(path);
@@ -127,8 +141,9 @@ export function writePackSettings(
     target.scope === "project" ? (target.repo?.path ?? null) : null,
   );
   const existing = current.settings[id];
-  const next = { enabled: patch.enabled ?? existing?.enabled ?? true, config: patch.config ?? existing?.config ?? {} };
-  const checked = resolveConfig(manifest, next.config);
+  const enabled = patch.enabled ?? existing?.enabled;
+  const next = { ...(enabled === undefined ? {} : { enabled }), config: patch.config ?? existing?.config ?? {} };
+  const checked = resolveConfig(pack.manifest, next.config);
   if (checked.problems.length > 0) throw new HttpError(422, "pack config validation failed", checked.problems);
   const packs = isRecord(doc[PACKS_KEY]) ? { ...doc[PACKS_KEY] } : {};
   packs[id] = next;

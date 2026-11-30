@@ -5,7 +5,7 @@ import type { QuestService } from "../app/quest-service.js";
 import { cronEntries, findCron } from "../app/cron-jobs.js";
 import type { ModuleHost } from "../app/module-host.js";
 import { HttpError, listEntries, repoOf, targetOf } from "../app/registry-store.js";
-import { updateIntegrationConfig } from "../app/settings.js";
+import { dropPackEnabled, updateIntegrationConfig } from "../app/settings.js";
 import { deliveries, handleHook, resolveWebhook } from "../app/webhook-router.js";
 import { record, valid } from "./validate.js";
 
@@ -64,7 +64,10 @@ function integrationRoutes(d: ExtRouteDeps) {
       const q = c.req.valid("query");
       const { enabled } = c.req.valid("json");
       const id = c.req.param("id");
-      updateIntegrationConfig(targetOf(d.engine, q.scope, q.repo), id, (cur) => ({ ...cur, enabled }));
+      const target = targetOf(d.engine, q.scope, q.repo);
+      updateIntegrationConfig(target, id, (cur) => ({ ...cur, enabled }));
+      const owned = d.engine.config.basePacks.find((pack) => pack.tier === "builtin" && pack.dir === setOf(d, q.repo).get(id)?.dir);
+      if (owned !== undefined) dropPackEnabled(target, owned.id);
       const reloadProblems = await applyChange(d);
       return c.json({ ok: true, reloadProblems, integration: view(id, q.repo) });
     })
