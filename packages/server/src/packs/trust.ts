@@ -51,6 +51,7 @@ export interface TrustReport {
   env: string[];
   bins: Array<{ name: string; found: boolean }>;
   requires: Record<string, string>;
+  integrations: string[];
   conflicts: Record<string, string>;
   provides: EntryNames;
   problems: string[];
@@ -214,6 +215,7 @@ export function inspectDir(dir: string, context: InspectContext): Inspected {
     env: manifest.requires.env,
     bins,
     requires: manifest.requires.packs,
+    integrations: manifest.requires.integrations,
     conflicts: manifest.conflicts,
     provides: names,
     problems,

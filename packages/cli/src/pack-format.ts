@@ -58,6 +58,7 @@ export function formatPlanned(pack: Planned): string[] {
     `  environment: ${list(report.env)}`,
     `  binaries:    ${list(report.bins.map((bin) => `${bin.name}${bin.found ? "" : " (not found)"}`))}`,
     `  requires:    ${list(Object.entries(report.requires).map(([id, range]) => `${id} ${range}`))}`,
+    ...(report.integrations.length > 0 ? [`  integrations: ${report.integrations.join(", ")}`] : []),
     ...(conflicts.length > 0 ? [`  conflicts:   ${conflicts.join(", ")}`] : []),
     ...scriptLines(pack),
     ...report.warnings.map((warning) => `  warning: ${warning}`),

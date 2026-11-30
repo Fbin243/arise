@@ -101,6 +101,7 @@ arise: ">=1.0 <2"
 description: A reusable workflow
 requires:
   packs: {}
+  integrations: []
   env: []
   bins: [python3]
 permissions:
@@ -117,7 +118,7 @@ Dependencies are semver ranges under `requires.packs`. Optionally set `requires.
 Manifest reference:
 
 - Required `id` is lowercase `owner/name`; `version` is exact semver and `arise` is a compatibility range.
-- `description` defaults to empty; `requires.packs`, `requires.sources` and `conflicts` default to `{}`; `requires.env` and `requires.bins` default to `[]`.
+- `description` defaults to empty; `requires.packs`, `requires.sources` and `conflicts` default to `{}`; `requires.integrations`, `requires.env` and `requires.bins` default to `[]`. `requires.integrations` lists built-in integration ids such as `github` (no `owner/`); it declares a dependency and never enables the integration.
 - `permissions.network` and `permissions.secrets` default to `[]`, workspace to `none` (`none|read|write`), repo to `false`. These are declarations, not restrictions.
 - Optional `config` is an object JSON Schema. `exports` lists existing entry names for agents, pipelines, triggers, cron, actions, watchers, webhooks, channels, guardrails, skills, mcps and events; lists default to empty.
 
