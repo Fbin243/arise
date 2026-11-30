@@ -52,7 +52,7 @@ Additional top-level keys:
 
 - `agents`: per-id overrides for `name`, `role`, `model`, `description`, `permissions.workspace`, `system`, `enabled`.
 - `model`: default model for agents without a file model. Builtin agents do not hardcode a provider or model.
-- `guardrails`: default guardrail ids; defaults to `[]`.
+- `guardrails`: default guardrail ids; defaults to `[]`. Unknown ids are reported when the registry loads.
 - `summarizer.model`: model used for summaries and branch naming, falling back to `model`. Without either, logs are truncated without an LLM and branch naming uses its non-LLM fallback.
 - `limits.byLabel.<key>.<value>`: optional positive `maxConcurrent` and `maxCostPerDayUsd`; no label limits by default.
 - `limits.semaphores`: optional positive `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency. Maps default to `{}`; no global semaphore limit is set by default.

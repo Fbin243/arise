@@ -43,6 +43,7 @@ export { manifestSchemas } from "./actions/manifests.js";
 export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
 export { ConceptFileError } from "./registry/concept-file.js";
+export { guardrailRefReport, type GuardrailLookup, type GuardrailRefReport } from "./registry/guardrail-refs.js";
 export { locateProblems } from "./registry/semantic.js";
 export { configJsonSchemas, conceptSchema, schemaViolations, type SchemaSources, type SchemaViolation } from "./registry/json-schemas.js";
 export { type Checked, checkDoc, checkEntry } from "./registry/check.js";
