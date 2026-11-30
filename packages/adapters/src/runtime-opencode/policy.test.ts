@@ -112,3 +112,12 @@ test("warns once for unknown names without treating configured MCP tools as unkn
   expect(warnings).toHaveLength(2);
   expect(warnings[0]).toContain("new_tool");
 });
+
+test("emits tool args verbatim so a placeholder never matches a real command", () => {
+  const rules = permissions({
+    ...profile,
+    binding: { ...profile.binding, tools: [{ id: "echo", description: "", command: "echo", args: ["{{text}}"], env: {} }] },
+  });
+  expect(rules).toContainEqual({ action: "shell", resource: "echo {{text}} *", effect: "allow" });
+  expect(rules.some((rule) => rule.resource === "echo hello *")).toBe(false);
+});
