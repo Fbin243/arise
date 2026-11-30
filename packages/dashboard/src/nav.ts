@@ -31,7 +31,6 @@ export const NAV: NavGroup[] = [
       { tab: "agents", label: "Agents", icon: "bot" },
       { tab: "skills", label: "Skills", icon: "book" },
       { tab: "mcps", label: "MCP", icon: "blocks" },
-      { tab: "tools", label: "Tools", icon: "wrench" },
       { tab: "integrations", label: "Integrations", icon: "code" },
       { tab: "packs", label: "Packs", icon: "package" },
     ],
@@ -54,5 +53,5 @@ export const NAV: NavGroup[] = [
 ];
 
 export function navTabOf(tab: Tab): Tab {
-  return tab;
+  return tab === "tools" ? "agents" : tab;
 }

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { NAV } from "./nav";
+import { NAV, navTabOf } from "./nav";
 import { ToastProvider } from "./components/Toast";
 import { useLiveUpdates } from "./live";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -69,7 +69,8 @@ function Page({ route }: { route: Route }) {
 }
 
 function titleOf(route: Route): string {
-  const item = NAV.flatMap((g) => g.items).find((i) => i.tab === route.tab);
+  const tab = navTabOf(route.tab);
+  const item = NAV.flatMap((g) => g.items).find((i) => i.tab === tab);
   return item ? `${item.label} · Arise` : "Arise";
 }
 

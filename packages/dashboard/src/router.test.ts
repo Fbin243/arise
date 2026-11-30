@@ -60,3 +60,9 @@ describe("retired tabs", () => {
     expect(parseHash("#/sessions/abc")).toEqual({ tab: "quests", id: null });
   });
 });
+
+describe("hidden tools route", () => {
+  it("keeps #/tools reachable for legacy tool files", () => {
+    expect(parseHash("#/tools/lint")).toEqual({ tab: "tools", id: "lint" });
+  });
+});

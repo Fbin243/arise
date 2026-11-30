@@ -18,3 +18,10 @@ test("Sessions is no longer a navigation entry or shortcut", async () => {
   expect(NAV.flatMap((group) => group.items).some((item) => item.label === "Sessions")).toBe(false);
   expect(ACTION_IDS.map(String)).not.toContain("go.sessions");
 });
+
+test("Tools is hidden from the navigation but highlights Agents", async () => {
+  const { navTabOf } = await import("./nav");
+  expect(NAV.flatMap((group) => group.items).some((item) => item.tab === "tools")).toBe(false);
+  expect(navTabOf("tools")).toBe("agents");
+  expect(navTabOf("cron")).toBe("cron");
+});

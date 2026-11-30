@@ -16,14 +16,21 @@ export const agentsConfig: RegistryConfig = {
     { key: "model", label: "model", kind: "model", placeholder: "provider/model" },
     { key: "runtime", label: "runtime", kind: "text", placeholder: "opencode" },
     { key: "permissions.workspace", label: "workspace", kind: "select", options: access },
+    {
+      key: "permissions.shell",
+      label: "shell commands allowed",
+      kind: "list",
+      mono: true,
+      hint: "Prefix patterns such as bun run lint *. Not a sandbox.",
+    },
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "system", label: "system prompt", kind: "textarea", rows: 10, mono: true },
     { key: "skills", label: "default skills", kind: "refs", refKind: "skills" },
     { key: "mcps", label: "default mcps", kind: "refs", refKind: "mcps" },
   ],
   template: {
-    value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read" }, description: "", system: "" },
-    raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read }\ndescription: What this agent does\nskills: []\nmcps: []\n",
+    value: { role: "", model: "", runtime: "opencode", permissions: { workspace: "read", shell: [] }, description: "", system: "" },
+    raw: "role: helper\nmodel: provider/model\nruntime: opencode\npermissions: { workspace: read, shell: [] }\ndescription: What this agent does\nskills: []\nmcps: []\n",
   },
 };
 
