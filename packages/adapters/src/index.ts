@@ -10,3 +10,4 @@ export { OPENCODE_UNAVAILABLE } from "./runtime-opencode/unavailable.js";
 export { createOpenCodeRuntime, type Completer, type OpenCodeRuntime, type OpenCodeRuntimeOptions } from "./runtime-opencode/runtime.js";
 export { commandFor, createScriptRunner, type InheritedEnv } from "./script-runner.js";
 export { completionSummarizer, createShellRunner, type Summarizer } from "./shell-runner.js";
+export { OPENCODE_TOOL_IDS } from "./runtime-opencode/tool-ids.js";

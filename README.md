@@ -82,7 +82,7 @@ arise sends no usage telemetry to its authors. Configured model providers, integ
 
 ## Documentation
 
-[Setup](docs/setup.md) · [Desktop app](docs/desktop.md) · [Configuration](docs/config.md) · [Scripts](docs/scripts.md) · [HTTP API](docs/api.md) · [Recovery](docs/recovery.md) · [Architecture](docs/architecture.md) · [Packs](docs/packs.md) · [Recipe: Microsoft Teams](docs/recipes/teams.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Setup](docs/setup.md) · [Desktop app](docs/desktop.md) · [Configuration](docs/config.md) · [Glossary](docs/glossary.md) · [Scripts](docs/scripts.md) · [HTTP API](docs/api.md) · [Recovery](docs/recovery.md) · [Architecture](docs/architecture.md) · [Packs](docs/packs.md) · [Recipe: Microsoft Teams](docs/recipes/teams.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 Examples live in `examples/arise/` and `examples/packs/`.
 

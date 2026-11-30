@@ -13,13 +13,14 @@ import {
   type OpenCodeRuntime,
 } from "@arise/adapters";
 import { createGitRepo, resolveGithubToken } from "@arise/builtins";
-import { type EnginePorts, Telemetry, instrumentScripts, warnRegistries } from "@arise/core";
+import { type EnginePorts, Telemetry, instrumentScripts } from "@arise/core";
 import type { ProviderAuthPort } from "@arise/sdk/ports";
 import { announceUrl, createClientParts, createPublicUrl, type PublicUrl } from "../app/client-parts.js";
 import { defaultDoctorContext } from "../app/doctor.js";
 import type { AppEnv } from "../app/env.js";
 import { ModuleHost } from "../app/module-host.js";
 import { QuestService } from "../app/quest-service.js";
+import { registryWarnings } from "../app/registry-warnings.js";
 import { ensureWorkspace, workspacePath } from "../app/workspace-repo.js";
 import { createApp } from "../http/app.js";
 import { ApiAuth } from "../http/auth.js";
@@ -193,7 +194,7 @@ function prepare(service: QuestService, infra: Infrastructure): void {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
   for (const problem of service.reloadAll()) log.warn({ problem }, "registry problem");
-  for (const warning of warnRegistries(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
+  for (const warning of registryWarnings(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
 function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist }) {

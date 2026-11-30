@@ -295,7 +295,7 @@ events: [quest.completed, quest.blocked]
 enabled: true
 ```
 
-An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `receive`, `args`, `defaults`, `description`, and optional request-routing `pipeline`. Channel timeout defaults to `30s`.
+An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `args`, `defaults`, `description`, and the deprecated request-routing `pipeline` shorthand (use a route with `match: { channel }`; it is reported as a warning). Channel timeout defaults to `30s`. The `receive` field is deprecated and ignored; it is reported as a warning.
 
 Input is `{ protocol: 1, kind: "notify", event: { kind, text, title, actions, questId, quest } }`. `quest` is null when absent; otherwise it includes `title`, `ref`, `repo`. Exit zero means delivered; nonzero exit is recorded as failure. Latest results are in `GET /api/channel-results`.
 
@@ -339,6 +339,6 @@ Then use `arise route test "printer is down" --source webhook:teams` to check re
 
 ## Guardrails
 
-`guardrails/<id>.yaml` declares `on` points (`beforeAgent`, `afterAgent`, `beforeStep`, `afterStep`), `run`, optional `args`, `env`, `timeout`, `appliesTo.labels`, `enabled`, `description`. Attach ids through global, pipeline or agent `guardrails`.
+`guardrails/<id>.yaml` declares `on` points (`beforeAgent`, `afterAgent`, `beforeStep`, `afterStep`), `run`, optional `args`, `env`, `timeout`, `appliesTo.labels`, `enabled`, `description`. Attach ids through global, pipeline or agent `guardrails`. Unknown or invalid ids in a pipeline or agent are reported as problems when the registry loads, and a global id that cannot be found is a warning at the home level and a problem for a project. A disabled guardrail is a warning. The script path is not checked until it runs.
 
 Input includes `point`, `input`, `quest: { id }`, `step: { id }`. Output must be a JSON decision object: `{ decision: "allow" }`, `{ decision: "block", reason, needsHuman? }`, `{ decision: "modify", input }` or `{ decision: "retry", reason }`. Retry is only valid at `afterAgent`. Silent/text output is a configuration error, not implicit approval.

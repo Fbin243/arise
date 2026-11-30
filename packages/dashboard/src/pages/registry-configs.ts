@@ -72,12 +72,12 @@ export const toolsConfig: RegistryConfig = {
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "command", label: "command", kind: "text", mono: true },
-    { key: "args", label: "args", kind: "list", hint: "Use {{name}} placeholders" },
+    { key: "args", label: "args", kind: "list", hint: "Fixed leading arguments; the agent may append more. Matched as a command prefix, not a sandbox" },
     { key: "env", label: "env refs", kind: "map", hint: "VAR=DAEMON_ENV_NAME" },
   ],
   template: {
-    value: { description: "", command: "echo", args: ["{{text}}"] },
-    raw: "description: Echo text\ncommand: echo\nargs: ['{{text}}']\n",
+    value: { description: "", command: "echo", args: [] },
+    raw: "description: Echo text\ncommand: echo\nargs: []\n",
   },
 };
 
@@ -159,7 +159,6 @@ export const channelsConfig: RegistryConfig = {
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "send", label: "send script", kind: "text", mono: true, placeholder: "scripts/notify.py" },
-    { key: "receive", label: "receive webhook id", kind: "text" },
     { key: "args", label: "args", kind: "list" },
     { key: "env", label: "env names", kind: "list", hint: "environment variable names, never values" },
     { key: "timeout", label: "timeout", kind: "text", placeholder: "30s" },

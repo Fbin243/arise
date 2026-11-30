@@ -99,7 +99,7 @@ This is a body-shape example; `daily-report` must name an installed, enabled pip
 - Optional `mode`: `interactive` or `autonomous`. Omitted mode is autonomous for source prefixes `webhook:`, `cron:`, `watch:`, and interactive otherwise. Explicit mode overrides that default.
 - Optional `key`: redelivery key. Reusing an accepted key returns the original quest; reusing a rejected key returns its rejection.
 
-Resolution is explicit pipeline → channel shorthand → first matching route. The daemon records `request.received`, creates the quest and records `quest.routed` in one transaction after resolution.
+Resolution is explicit pipeline → channel shorthand (deprecated) → first matching route. The daemon records `request.received`, creates the quest and records `quest.routed` in one transaction after resolution.
 
 Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key replay returns `200` with the same shape. No matching route returns `422 { error, suggestions, problems }`, with enabled pipelines in suggestions. Invalid bodies return `400`; an unknown managed repo fails rather than registering a path implicitly. See [Routes](config.md#routes) for selection and enrichment.
 

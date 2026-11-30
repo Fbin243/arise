@@ -1,4 +1,5 @@
-import { type CronJob, isTemplate, type Entry, type JobSpec, warnRegistries } from "@arise/core";
+import { type CronJob, isTemplate, type Entry, type JobSpec } from "@arise/core";
+import { registryWarnings } from "./registry-warnings.js";
 import type { ConfigRuntime } from "./config-runtime.js";
 
 export interface CronEntry {
@@ -27,7 +28,7 @@ export function cronEntries(config: ConfigRuntime): CronEntry[] {
     template: isTemplate(e.value),
   });
   const about = (e: Entry<CronJob>, problems: string[]) => problems.filter((p) => p.startsWith(`cron ${e.id}:`));
-  const baseWarnings = warnRegistries(config.baseRegistries);
+  const baseWarnings = registryWarnings(config.baseRegistries);
   for (const e of config.baseRegistries.cron.values()) {
     out.push({
       job: spec(e, undefined),
@@ -39,7 +40,7 @@ export function cronEntries(config: ConfigRuntime): CronEntry[] {
     });
   }
   for (const rt of config.repos.values()) {
-    const warnings = warnRegistries(rt.pipeline.registries);
+    const warnings = registryWarnings(rt.pipeline.registries);
     for (const e of rt.pipeline.registries.cron.values()) {
       if (e.source === "project")
         out.push({

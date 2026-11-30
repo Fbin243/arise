@@ -186,6 +186,19 @@ describe("namespaced registry from an installed pack", () => {
   );
 
   test(
+    "unknown guardrail references are reported when the registry loads",
+    () =>
+      tasks.run(async () => {
+        const f = fixture("guarded");
+        await install(f, "github:acme/guarded@v1");
+        const engine = boot(f);
+        writeTree(f.home, { "pipelines/bad.yaml": `guardrails: [acme/guarded:missing]\n${PIPE}` });
+        expect(engine.reloadAll().join("\n")).toContain('pipeline bad: unknown guardrail "acme/guarded:missing"');
+      }),
+    E2E_TIMEOUT_MS,
+  );
+
+  test(
     "full and short guardrails execute from the installed pack and honor user overrides",
     () =>
       tasks.run(async () => {

@@ -44,7 +44,7 @@ Facts (`quest_facts`) hold quest data, not retry/pause counters. Step outputs ar
 
 Every start of work enters through `RequestService.submit`, behind `POST /api/requests`. The CLI, MCP, dashboard, chat integrations, webhooks, cron, watchers and modules use this service. An explicit pipeline start (`--pipeline`, `/pipelines/:id/run`) names the pipeline but still goes through `submit`.
 
-The service builds a `request.received` event and uses the resolver in core (`routing/`): explicit pipeline first, then channel `pipeline:` shorthand, then the first matching `routes:` entry. Rules use static `match`/`if` conditions or a script of kind `route`. There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
+The service builds a `request.received` event and uses the resolver in core (`routing/`): explicit pipeline first, then the deprecated channel `pipeline:` shorthand, then the first matching `routes:` entry. Rules use static `match`/`if` conditions or a script of kind `route`. There is no default pipeline; an unmatched request is rejected with the list of enabled pipelines.
 
 An accepted request records `request.received`, creates the quest and records `quest.routed` in one transaction. Its decision (`by`, `rule`, `request`) is also stored as the quest fact `route`. A rejection records `request.rejected`. A repeated idempotency key returns the original outcome and creates nothing. Only the daemon's ingress may emit `request.*` and `quest.routed`.
 
