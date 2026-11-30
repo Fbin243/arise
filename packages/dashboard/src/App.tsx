@@ -17,6 +17,7 @@ import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./use-route";
+import { GuardrailsPage } from "./pages/GuardrailsPage";
 import { TriggersPage } from "./pages/TriggersPage";
 import { WebhooksPage } from "./pages/WebhooksPage";
 import { RoutesPage } from "./pages/RoutesPage";
@@ -41,6 +42,8 @@ function Page({ route }: { route: Route }) {
       return <ToolsPage route={route} />;
     case "triggers":
       return <TriggersPage route={route} />;
+    case "guardrails":
+      return <GuardrailsPage route={route} />;
     case "cron":
       return <CronPage route={route} />;
     case "webhooks":

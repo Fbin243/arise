@@ -25,3 +25,9 @@ test("Tools is hidden from the navigation but highlights Agents", async () => {
   expect(navTabOf("tools")).toBe("agents");
   expect(navTabOf("cron")).toBe("cron");
 });
+
+test("Guardrails sits in Build with a go shortcut", async () => {
+  const { ACTIONS } = await import("./shortcuts");
+  expect(NAV.find((group) => group.label === "Build")?.items.map((item) => item.tab)).toContain("guardrails");
+  expect(ACTIONS.find((action) => action.id === "go.guardrails")?.binding).toBe("g d");
+});

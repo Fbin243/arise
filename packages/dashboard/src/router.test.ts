@@ -66,3 +66,10 @@ describe("hidden tools route", () => {
     expect(parseHash("#/tools/lint")).toEqual({ tab: "tools", id: "lint" });
   });
 });
+
+describe("guardrails route", () => {
+  it("routes the guardrails page and keeps pack ids", () => {
+    expect(parseHash("#/guardrails")).toEqual({ tab: "guardrails", id: null });
+    expect(parseHash("#/guardrails/a%2Fb%3Ag")).toEqual({ tab: "guardrails", id: "a/b:g" });
+  });
+});

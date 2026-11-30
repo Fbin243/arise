@@ -17,6 +17,7 @@ const defs = [
   { id: "go.agents", label: "Go to Agents", group: "Navigate", binding: "g b", tab: "agents" },
   { id: "go.skills", label: "Go to Skills", group: "Navigate", binding: "g s", tab: "skills" },
   { id: "go.triggers", label: "Go to Triggers", group: "Navigate", binding: "g t", tab: "triggers" },
+  { id: "go.guardrails", label: "Go to Guardrails", group: "Navigate", binding: "g d", tab: "guardrails" },
   { id: "go.mcps", label: "Go to MCP", group: "Navigate", binding: "g m", tab: "mcps" },
   { id: "go.integrations", label: "Go to Integrations", group: "Navigate", binding: "g i", tab: "integrations" },
   { id: "go.packs", label: "Go to Packs", group: "Navigate", binding: "g u", tab: "packs" },

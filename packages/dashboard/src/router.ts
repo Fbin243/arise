@@ -5,6 +5,7 @@ export type Tab =
   | "skills"
   | "mcps"
   | "tools"
+  | "guardrails"
   | "triggers"
   | "analytics"
   | "logs"
@@ -31,6 +32,7 @@ export const TABS: Tab[] = [
   "skills",
   "mcps",
   "tools",
+  "guardrails",
   "triggers",
   "analytics",
   "logs",
