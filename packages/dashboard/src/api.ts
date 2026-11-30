@@ -16,6 +16,7 @@ export type TranscriptSession = Data<R["quests"][":id"]["transcript"]["$get"]>["
 export type TranscriptEntry = TranscriptSession["entries"][number];
 export type RuntimeForm = Data<R["quests"][":id"]["sessions"][":session"]["forms"]["$get"]>["forms"][number];
 export type Provider = Data<R["providers"]["$get"]>[number];
+export type VersionView = Data<R["version"]["$get"]>;
 export type Model = Data<R["models"]["$get"]>["available"][number];
 export type ModelPricesView = Data<R["model-prices"]["$get"]>;
 export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
@@ -141,6 +142,7 @@ export const api = {
   quest: (id: string) => unwrap(http().api.quests[":id"].$get({ param: { id } })),
   repos: () => unwrap(http().api.repos.$get()),
   health: () => unwrap(http().api.status.$get()),
+  version: () => unwrap(http().api.version.$get()),
   start: (
     repo: string | undefined,
     prompt: string,

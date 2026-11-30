@@ -18,6 +18,7 @@ import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
+import { VersionBadge } from "./components/VersionBadge";
 import { Icon } from "./components/Icon";
 import { Presence } from "./components/Presence";
 import { IconButton } from "./components/IconButton";
@@ -216,6 +217,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <SidebarToggle collapsed={false} />
         </div>
         <Sidebar route={route} />
+        <div className="shrink-0 border-t border-line px-5 py-2.5 max-md:hidden">
+          <VersionBadge />
+        </div>
       </aside>
       <div className="@container/page min-w-0">
         <RuntimeBanner />
@@ -223,6 +227,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
           <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
+            <span className={sidebarCollapsed ? "" : "md:hidden"}>
+              <VersionBadge />
+            </span>
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />
             <IconButton
               icon="search"

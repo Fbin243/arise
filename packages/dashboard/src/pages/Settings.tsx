@@ -1,4 +1,5 @@
 import { PageLayout, PageTitle } from "../components/Page";
+import { AriseSection } from "../components/settings/AriseSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { DataSection } from "../components/settings/DataSection";
 import { LayoutSection } from "../components/settings/LayoutSection";
@@ -11,6 +12,7 @@ export function SettingsPage() {
     <PageLayout>
       <PageTitle title="Preferences" />
       <div className="flex flex-col gap-6">
+        <AriseSection />
         <PreviewPanel />
         <AppearanceSection />
         <TypographySection />
