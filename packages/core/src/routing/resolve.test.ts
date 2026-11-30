@@ -55,6 +55,16 @@ test("precedence is explicit then channel then first matching rule, never defaul
   expect(await resolveRoute(event(), table())).toMatchObject({ ok: false, error: "no matching route", action: "reject" });
 });
 
+test("a leading match.channel route selects the same pipeline as the channel shorthand", async () => {
+  const shorthand = table();
+  const route = { ...table([{ id: "support", match: { channel: "support" }, pipeline: "channel" }]), channels: new Map<string, string>() };
+  const request = event({ channel: "support" });
+  const a = await resolveRoute(request, shorthand);
+  const b = await resolveRoute(request, route);
+  expect(a).toMatchObject({ ok: true, pipeline: "channel", route: { by: "channel", rule: "support" } });
+  expect(b).toMatchObject({ ok: true, pipeline: "channel", route: { by: "static", rule: "support" } });
+});
+
 test("static routes share trigger match expressions, metadata and typed templates", async () => {
   const t = table([
     { match: { source: "cli" }, pipeline: "explicit" },

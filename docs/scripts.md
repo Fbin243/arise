@@ -295,7 +295,7 @@ events: [quest.completed, quest.blocked]
 enabled: true
 ```
 
-An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `args`, `defaults`, `description`, and optional request-routing `pipeline`. Channel timeout defaults to `30s`. The `receive` field is deprecated and ignored; it is reported as a warning.
+An empty `events` list accepts every notification kind. Project channels only receive notifications in their project scope. Additional fields are `args`, `defaults`, `description`, and the deprecated request-routing `pipeline` shorthand (use a route with `match: { channel }`; it is reported as a warning). Channel timeout defaults to `30s`. The `receive` field is deprecated and ignored; it is reported as a warning.
 
 Input is `{ protocol: 1, kind: "notify", event: { kind, text, title, actions, questId, quest } }`. `quest` is null when absent; otherwise it includes `title`, `ref`, `repo`. Exit zero means delivered; nonzero exit is recorded as failure. Latest results are in `GET /api/channel-results`.
 

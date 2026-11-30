@@ -69,7 +69,7 @@ Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md)
 New work from the CLI, MCP, dashboard, a chat integration or a module passes through request ingress. The daemon resolves it to one pipeline or rejects it, recording `request.received` and the decision. Order of precedence:
 
 1. An explicit pipeline (`arise quest --pipeline x`, a request `pipeline`, `/pipelines/:id/run`, a `then` that names one).
-2. A channel shorthand: `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel.
+2. A channel shorthand (deprecated): `pipeline: <id>` in `channels/<channel>.yaml` serves requests whose `channel` is that channel. Use a route at the top of `routes` instead: `{ id: <channel>, match: { channel: <channel> }, pipeline: <id> }`. The recorded `by` becomes `static` instead of `channel`.
 3. The first matching entry of `routes:`.
 
 This example requires the named pipelines to be enabled and the named scripts to exist:
@@ -236,7 +236,7 @@ Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempt
 
 Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Omitted timezone uses daemon-local time for wall-clock schedules; set an explicit IANA zone such as `UTC` for predictable scheduling. Defaults are `catchUp: false`, `concurrency: skip`, `deliver: [local]`, `enabled: true`. Omit schedule for manual-only jobs. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template.
 
-Channels use `send`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests with that channel go to its enabled pipeline before routes. Channel timeout defaults to `30s`; empty events accepts all notification kinds. `receive` is deprecated and ignored; it is reported as a warning. Receive requests with a webhook and routes instead.
+Channels use `send`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and the deprecated `pipeline` shorthand: requests with that channel go to its enabled pipeline before routes. Prefer a `match: { channel }` route. Channel timeout defaults to `30s`; empty events accepts all notification kinds. `receive` is deprecated and ignored; it is reported as a warning. Receive requests with a webhook and routes instead.
 
 Triggers require `when` (event name or list) and `then`. Optional fields: `match` or `if` (mutually exclusive), `filter` (script), `dedupeKey`, `debounce`, `rateLimit`, `concurrency`, `description`, `enabled`.
 
