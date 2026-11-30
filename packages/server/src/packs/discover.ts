@@ -8,7 +8,7 @@ import { type PackScope, installedPacks } from "./store.js";
 import { PackError, hashTree } from "./tree.js";
 
 export const PackSettingSchema = z.strictObject({
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().optional(),
   config: z.record(z.string(), z.unknown()).default({}),
 });
 

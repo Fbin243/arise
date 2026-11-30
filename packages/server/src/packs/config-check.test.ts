@@ -45,7 +45,7 @@ describe("the packs key in config.yaml", () => {
     writeTree(project, { ".arise/config.yaml": "configVersion: 1\npacks:\n  a/one: { enabled: true }\n" });
     const read = readPackSettings(home, project);
     expect(read.problems).toEqual([]);
-    expect(read.settings).toEqual({ "a/one": { enabled: true, config: {} }, "a/two": { enabled: true, config: { k: 1 } } });
+    expect(read.settings).toEqual({ "a/one": { enabled: true, config: {} }, "a/two": { config: { k: 1 } } });
     writeTree(home, { "config.yaml": "configVersion: 1\npacks: 5\n" });
     expect(readPackSettings(home, null).problems[0]).toContain("packs");
     writeTree(home, { "config.yaml": "configVersion: 1\na: [" });

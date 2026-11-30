@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Builtin, builtinModules } from "@arise/builtins";
 import { API_VERSION, type ClientContext, type ClientParts } from "@arise/sdk";
+import { PackSettingSchema } from "../packs/discover.js";
 import { ModuleHost } from "./module-host.js";
 
 const stubParts: ClientParts = {
@@ -145,4 +146,12 @@ test("a service only reaches the client parts it declared", async () => {
   await host.reconcile([host.setFor({})]);
   expect(seen[0]).toBe("repos:0");
   expect(seen[1]).toContain("module narrow did not declare client part control");
+});
+
+test("a pack entry carrying only config does not re-enable a disabled module", () => {
+  const host = new ModuleHost({ builtins: builtinModules(), env: () => undefined });
+  const set = host.setFor({ code: { enabled: false } }, { "arise/code": PackSettingSchema.parse({ config: {} }) });
+  expect(set.get("code")?.enabled).toBe(false);
+  const forced = host.setFor({ code: { enabled: false } }, { "arise/code": { enabled: true, config: {} } });
+  expect(forced.get("code")?.enabled).toBe(true);
 });
