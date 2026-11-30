@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- **BREAKING:** script protocol 1 is removed. `uses: script` steps and file-declared actions always use the unified envelope, outcomes (including `halt`) and result fields, gated by `requires`; `with.protocol` and the manifest `protocol` key are now validation errors, and `arise script test --protocol`, `SCRIPT_PROTOCOLS`, `ScriptProtocol` and `ScriptCall.protocol` are gone. `SCRIPT_OUTCOMES_V2` is renamed `SCRIPT_OUTCOMES`. Every script kind (cron, webhook, notify, watch, guardrail, route too) now receives `protocol: 2` on stdin and `ARISE_PROTOCOL=2`. Scripts that relied on the old step envelope, on text output failing a named action or on `halt` being rejected must be updated.
 - The integration owns the enabled state of its bundled pack. `PUT /api/packs/:owner/:name/settings` returns `409` for `enabled` on a bundled pack, and `PATCH /api/integrations/:id` removes a stale `packs.<id>.enabled`. A deprecated pack-level override is still honoured and reported as a conflict.
 - `arise pack verify` prints `FAILED` instead of `MODIFIED` for failing packs, because integration problems are reported too.
 

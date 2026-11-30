@@ -68,7 +68,7 @@ Runtime ports own agent sessions and support execution/abort. Session records re
 
 Progress events are separate from the correlated terminal response. Structured agent values are schema-validated before becoming action outputs and replace that step's visible output snapshot. See [terminal agent results](insights/terminal-agent-results.md) for the transport contract, guardrail boundaries and upgrade constraints.
 
-The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 1, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
+The script port executes a file with JSON stdin and captures bounded stdout/stderr. Every surface uses protocol 2, with kinds `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`. Surface code interprets the result rather than loading user source. See [Scripts](scripts.md).
 
 With a repository, a quest uses a repository workdir. Without one, agent work can use a plain scratch directory under `workspaces/`, removed at completion unless retained. Actions requiring repository capabilities reject repository-free execution.
 

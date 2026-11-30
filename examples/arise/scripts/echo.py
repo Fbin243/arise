@@ -2,5 +2,5 @@
 import json
 import sys
 
-request = json.load(sys.stdin)
-print(json.dumps({"outcome": "success", "detail": "echoed", "outputs": {"text": request["params"]["text"]}}))
+text = json.load(sys.stdin)["params"]["text"]
+print(json.dumps({"outcome": "success", "detail": "echoed", "outputs": {"text": text}, "facts": {"echo.last": text}}))
