@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { DeliveryView, WebhookView } from "../api";
 import { Badge } from "../components/Badge";
+import { CardTriggers, useTriggerIndex } from "../components/CardTriggers";
+import type { TriggerIndex } from "../triggers-model";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
 import { FilterBar } from "../components/FilterBar";
@@ -114,7 +116,7 @@ function details(hook: WebhookView): string {
   return parts.join(" · ");
 }
 
-function HookCard({ hook, find }: { hook: WebhookView; find: Record<string, string | undefined> }) {
+function HookCard({ hook, find, triggers }: { hook: WebhookView; find: Record<string, string | undefined>; triggers: TriggerIndex | undefined }) {
   const [open, setOpen] = useState(false);
   return (
     <li {...find} data-nav-item={hook.id} className={`${surface} flex flex-col gap-2 p-4`}>
@@ -135,6 +137,12 @@ function HookCard({ hook, find }: { hook: WebhookView; find: Record<string, stri
       <p className="font-mono text-sm wrap-anywhere text-muted">POST {hook.url ?? hook.route}</p>
       {hook.description !== "" && <p className="text-sm text-muted">{hook.description}</p>}
       <p className="font-mono text-xs text-muted">{details(hook)}</p>
+      <CardTriggers
+        index={triggers}
+        origin="webhook"
+        id={hook.id}
+        empty={hook.deliverOnly || hook.then.length === 0 ? "No trigger is generated (deliver only)" : undefined}
+      />
       <p className="font-mono text-xs text-dim">
         Last delivery{" "}
         {hook.lastDelivery === null ? "never" : `${hook.lastDelivery.status} ${formatSchedule(hook.lastDelivery.received_at)}`}
@@ -175,6 +183,7 @@ function hookText(hook: WebhookView): string {
 
 function Hooks() {
   const query = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks, refetchInterval: 15000 });
+  const triggers = useTriggerIndex();
   const [text, setText] = useState("");
   const [state, setState] = useState<HookFilter>("all");
   const items = query.data?.items ?? [];
@@ -203,7 +212,7 @@ function Hooks() {
       {items.length > 0 && shown.length === 0 && <EmptyState title="No matching routes" hint="Change the search or the state filter." />}
       <ul ref={paging.findRef} className="m-0 flex list-none flex-col gap-3 p-0">
         {paging.rows.map((h) => (
-          <HookCard key={h.id} hook={h} find={paging.findProps(h)} />
+          <HookCard key={h.id} hook={h} find={paging.findProps(h)} triggers={triggers} />
         ))}
       </ul>
       <Pager {...paging.pager} />

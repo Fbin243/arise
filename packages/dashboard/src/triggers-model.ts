@@ -55,3 +55,38 @@ export function editTarget(row: CompiledTrigger): EditTarget | null {
   if (row.origin === "watcher") return { tab: "cron", id: row.owner, label: `Watchers › ${row.owner}` };
   return null;
 }
+
+export interface TriggerIndex {
+  generated: ReadonlyMap<string, CompiledTrigger[]>;
+  listening: ReadonlyMap<string, CompiledTrigger[]>;
+}
+
+function push(map: Map<string, CompiledTrigger[]>, key: string, row: CompiledTrigger): void {
+  const list = map.get(key);
+  if (list === undefined) map.set(key, [row]);
+  else list.push(row);
+}
+
+export function buildTriggerIndex(rows: readonly CompiledTrigger[]): TriggerIndex {
+  const generated = new Map<string, CompiledTrigger[]>();
+  const listening = new Map<string, CompiledTrigger[]>();
+  for (const row of rows) {
+    if (row.owner !== null && isDerived(row)) push(generated, `${row.origin}:${row.owner}`, row);
+    if (row.origin === "managed") for (const event of row.when) push(listening, event, row);
+  }
+  return { generated, listening };
+}
+
+export interface CardTriggers {
+  generated: CompiledTrigger[];
+  yours: CompiledTrigger[];
+}
+
+const NONE: CompiledTrigger[] = [];
+
+export function triggersOf(index: TriggerIndex, origin: "cron" | "webhook", id: string): CardTriggers {
+  const events = origin === "cron" ? [`cron.${id}`] : [`hook.${id}`, `hook.${id}.ready`];
+  const yours = new Set<CompiledTrigger>();
+  for (const event of events) for (const row of index.listening.get(event) ?? NONE) yours.add(row);
+  return { generated: index.generated.get(`${origin}:${id}`) ?? NONE, yours: [...yours] };
+}
