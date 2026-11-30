@@ -55,6 +55,7 @@ Patch được tạo từ toàn bộ thay đổi tracked và untracked dưới `
 
 ## Phần còn lại cần hoàn thiện
 
+- Sửa các blocker của bản nháp được ghi ở mục dưới trước khi phát triển tiếp; không bypass lint/typecheck/knip để commit bản nháp.
 - Review archive/staging/readiness và coordinator, kiểm lỗi/race/cancel/idempotency, bổ sung test coordinator.
 - Hoàn thiện server boot/internal worker dispatch, handoff/ACK, maintenance trước recovery, restart qua executable mới và recovery khi crash; đối chiếu cả code đã commit, không coi worker unit tests là end-to-end.
 - Wire apply/cancel/operation/progress API, schema/types, quyền và concurrency; `routes-upgrade.ts` hiện chưa có các endpoint này.
@@ -62,6 +63,17 @@ Patch được tạo từ toàn bộ thay đổi tracked và untracked dưới `
 - Hoàn thiện dashboard Check for updates/Upgrade, review/confirm/progress/reload và manual guidance cho installation không hỗ trợ.
 - Release workflow/script tạo và ký manifest, pin public key, bootstrap release/rotation runbook, installer provenance và docs. `TRUSTED_RELEASE_KEYS` hiện là mảng rỗng: chưa có release key thật được pin, không được bỏ kiểm chữ ký để né blocker.
 - Đối chiếu toàn bộ acceptance/fault-injection/recovery/bounded-work/coverage trong kế hoạch, sau đó full CI trên đúng revision trước merge.
+
+## Blocker do subagent bàn giao sau checkpoint
+
+Subagent đã xác nhận dừng, giữ HEAD `233f380` và toàn bộ WIP, không để lại tiến trình đang chạy có chủ đích. Các kết quả dưới đây là báo cáo của subagent trên worktree có WIP, không phải kết quả parent đã chạy lại trên nhánh checkpoint:
+
+- Full `bun run check` gần nhất dừng ở lint: `packages/server/src/upgrade/archive.ts:47`, hàm `extractMembers` có cognitive complexity 41, giới hạn 15. Các stage sau lint chưa chạy.
+- Type error gần nhất chưa xử lý: `packages/server/src/upgrade/coordinator.ts:141`, nhánh bắt lỗi staging để `staged` có type `unknown` nhưng truyền vào chỗ cần `string`.
+- Một lần knip trước đó báo `VersionView` không được dùng trong dashboard `api.ts`. Cần tái kiểm trên source hiện hành; smoke typecheck không thay thế knip.
+- Các test riêng do subagent báo pass: archive 6, staging 8, readiness 3. Chúng không làm cho bản nháp pass toàn bộ gate.
+
+Log local của full check: `/private/var/folders/t3/_qgkw0ln1vl8_rrgh96799fm0000gn/T/opencode/upgrade-check.log`. Log không được đưa lên Git; agent khác không được mặc định path này tồn tại trên máy mới. Parent đã giữ code gây lỗi trong patch để bảo toàn tiến độ, không đưa nó vào product source của checkpoint và không tuyên bố full suite pass.
 
 ## Quyết định không được thay đổi ngầm
 
