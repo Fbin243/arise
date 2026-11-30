@@ -8,7 +8,6 @@ import { ConfigPage } from "./pages/ConfigPage";
 import { KeysPage } from "./pages/KeysPage";
 import { LogsPage } from "./pages/LogsPage";
 import { CronPage } from "./pages/CronPage";
-import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { ChannelsPage } from "./pages/ChannelsPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
@@ -20,7 +19,7 @@ import { Shell } from "./Shell";
 import { useRoute } from "./use-route";
 import { WebhooksPage } from "./pages/WebhooksPage";
 import { RoutesPage } from "./pages/RoutesPage";
-import { PacksPage } from "./pages/PacksPage";
+import { ExtensionsPage } from "./pages/ExtensionsPage";
 import { SessionGate } from "./components/SessionGate";
 import { ErrorPage } from "./pages/ErrorPage";
 import { startDismissals } from "./dismissal";
@@ -47,10 +46,8 @@ function Page({ route }: { route: Route }) {
       return <RoutesPage />;
     case "channels":
       return <ChannelsPage route={route} />;
-    case "integrations":
-      return <IntegrationsPage />;
-    case "packs":
-      return <PacksPage />;
+    case "extensions":
+      return <ExtensionsPage route={route} />;
     case "sessions":
       return <SessionsPage />;
     case "analytics":
