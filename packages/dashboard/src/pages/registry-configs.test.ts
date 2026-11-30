@@ -15,3 +15,7 @@ test("the tool template does not use unsubstituted placeholders", () => {
   expect(JSON.stringify(toolsConfig.template.value)).not.toContain("{{");
   expect(toolsConfig.template.raw).not.toContain("{{");
 });
+
+test("the channel form no longer offers the ignored receive field", () => {
+  expect((channelsConfig.fields ?? []).map((field) => field.key)).not.toContain("receive");
+});

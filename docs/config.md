@@ -236,7 +236,7 @@ Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempt
 
 Cron uses `schedule`, `timezone`, `catchUp`, `concurrency: skip|parallel`, `then: { uses, with }`, `deliver`, `enabled`. Omitted timezone uses daemon-local time for wall-clock schedules; set an explicit IANA zone such as `UTC` for predictable scheduling. Defaults are `catchUp: false`, `concurrency: skip`, `deliver: [local]`, `enabled: true`. Omit schedule for manual-only jobs. Optional `params`, `instances`, `expires` turn a script cron entry into a watch template.
 
-Channels use `send`, optional `receive`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests with that channel go to its enabled pipeline before routes. Channel timeout defaults to `30s`; empty events accepts all notification kinds.
+Channels use `send`, `args`, `env`, `defaults`, `timeout`, `events`, `enabled`, and optional `pipeline`: requests with that channel go to its enabled pipeline before routes. Channel timeout defaults to `30s`; empty events accepts all notification kinds. `receive` is deprecated and ignored; it is reported as a warning. Receive requests with a webhook and routes instead.
 
 Triggers require `when` (event name or list) and `then`. Optional fields: `match` or `if` (mutually exclusive), `filter` (script), `dedupeKey`, `debounce`, `rateLimit`, `concurrency`, `description`, `enabled`.
 

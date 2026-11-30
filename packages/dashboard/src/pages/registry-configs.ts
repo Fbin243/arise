@@ -159,7 +159,6 @@ export const channelsConfig: RegistryConfig = {
   fields: [
     { key: "description", label: "description", kind: "text", wide: true },
     { key: "send", label: "send script", kind: "text", mono: true, placeholder: "scripts/notify.py" },
-    { key: "receive", label: "receive webhook id", kind: "text" },
     { key: "args", label: "args", kind: "list" },
     { key: "env", label: "env names", kind: "list", hint: "environment variable names, never values" },
     { key: "timeout", label: "timeout", kind: "text", placeholder: "30s" },

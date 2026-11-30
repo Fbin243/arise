@@ -15,6 +15,7 @@ import { CORE_OPTIONS, WaitOptionsSchema } from "./action-options.js";
 import { optionProblems } from "./options-validation.js";
 import { templated } from "./validate-steps.js";
 import { locateProblems } from "./semantic.js";
+import { deprecatedChannelWarnings } from "./warnings.js";
 import { callCycles, checkFlow } from "./validate-flow.js";
 
 function hasCycle(p: PipelineDef): boolean {
@@ -95,6 +96,7 @@ export function warnRegistries(r: Registries): string[] {
   const out: string[] = [];
   for (const e of r.cron.values()) if (e.enabled) out.push(...disabledTargets(`cron ${e.id}`, e.value.deliver, r));
   for (const e of r.webhooks.values()) if (e.enabled) out.push(...disabledTargets(`webhook ${e.id}`, e.value.deliver, r));
+  out.push(...deprecatedChannelWarnings(r));
   return out;
 }
 
