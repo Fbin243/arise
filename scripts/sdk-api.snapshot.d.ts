@@ -491,6 +491,7 @@ export interface AgentBinding {
     system: string;
     permissions: {
         workspace: "read" | "write";
+        shell?: string[];
     };
     skills: BoundSkill[];
     tools: BoundTool[];

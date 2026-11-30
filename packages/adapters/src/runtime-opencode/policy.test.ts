@@ -132,3 +132,21 @@ test("warns once for unknown names without treating configured MCP tools as unkn
   expect(warnings).toHaveLength(2);
   expect(warnings[0]).toContain("new_tool");
 });
+
+test("emits one allow rule per permissions.shell pattern without a wildcard rule", () => {
+  const withShell = (shell: string[]) => ({
+    ...profile,
+    binding: { ...profile.binding, permissions: { workspace: "read" as const, shell } },
+  });
+  const rules = permissions(withShell(["bun run lint *", "git diff *", "git diff *"]));
+  expect(rules.filter((rule) => rule.action === "shell")).toEqual([
+    { action: "shell", resource: "bun run lint *", effect: "allow" },
+    { action: "shell", resource: "git diff *", effect: "allow" },
+  ]);
+  expect(permissions(withShell([])).some((rule) => rule.action === "shell")).toBe(false);
+  const denied = permissions({ ...withShell(["git *"]), tools: { shell: false } });
+  expect(denied.at(-1)).toEqual({ action: "shell", resource: "*", effect: "deny" });
+  const tool = { id: "t", description: "", command: "bun", args: ["test"], env: {} };
+  const both = permissions({ ...withShell(["git *"]), binding: { ...withShell(["git *"]).binding, tools: [tool] } });
+  expect(both.filter((rule) => rule.action === "shell").map((rule) => rule.resource)).toEqual(["bun test *", "git *"]);
+});

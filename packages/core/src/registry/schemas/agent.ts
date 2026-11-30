@@ -17,7 +17,12 @@ export const AgentSchema = z.strictObject({
     .catchall(z.record(z.string(), z.unknown()))
     .prefault({}),
   fallbackModels: z.array(z.string()).default([]),
-  permissions: z.strictObject({ workspace: z.enum(WORKSPACE_ACCESS).default("read") }).prefault({}),
+  permissions: z
+    .strictObject({
+      workspace: z.enum(WORKSPACE_ACCESS).default("read"),
+      shell: z.array(z.string().trim().min(1)).default([]),
+    })
+    .prefault({}),
   skills: z.array(z.string()).default([]),
   mcps: z.array(z.string()).default([]),
   guardrails: z.array(z.string()).default([]),

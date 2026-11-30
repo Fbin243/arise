@@ -25,7 +25,7 @@ test("falls back to the next model after a quota error", async () => {
     guardrails: [],
     deliver: [],
     description: "",
-    permissions: { workspace: "read" },
+    permissions: { workspace: "read", shell: [] },
     system: "",
     aliases: [],
     fallbackModels: ["second"],
