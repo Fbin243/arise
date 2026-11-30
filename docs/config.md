@@ -142,7 +142,7 @@ An agent's `model` is optional in the file. Resolution order is config `agents.<
 
 Agent `runtimeOptions.opencode.tools` maps names to booleans: a tool id from `tools/` enables that tool, and `webfetch` or `websearch` enables the corresponding OpenCode action. There is no top-level agent `tools` list. A pipeline's agent action instead uses `with.tools: [id]`, `with.skills` and `with.mcps` to extend bindings for one step.
 
-Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
+Tools (`tools/`) are deprecated in favour of `permissions.shell`; each enabled tool produces one registry warning with the equivalent pattern and keeps working. A tool whose `args` contain `{{...}}` placeholders has no literal equivalent, so drop the placeholder when migrating. Tools use `command`, `args`, `env`, `description`, `enabled`. MCP entries use `command`/`args` for a local server or `url` for a remote one, with `env`, `headers`, `description`, `enabled`.
 
 OpenCode is the only installed runtime. Other runtime ids fail registry validation. The generic SDK runtime interface remains available for future adapter implementations; there is no executable-runtime registry.
 

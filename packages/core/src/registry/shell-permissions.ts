@@ -18,11 +18,21 @@ export function shellPatternWarnings(agent: string, patterns: readonly string[],
 }
 
 export function shellPermissionWarnings(r: Registries): string[] {
-  const out: string[] = [];
+  const out: string[] = toolDeprecationWarnings(r);
   for (const entry of r.agents.values()) {
     if (!entry.enabled) continue;
     const unrestricted = entry.value.runtimeOptions.opencode.tools["shell"] === true;
     out.push(...shellPatternWarnings(entry.id, entry.value.permissions.shell, unrestricted));
+  }
+  return out;
+}
+
+export function toolDeprecationWarnings(r: Registries): string[] {
+  const out: string[] = [];
+  for (const entry of r.tools.values()) {
+    if (!entry.enabled) continue;
+    const pattern = [entry.value.command, ...entry.value.args, "*"].join(" ");
+    out.push(`tool ${entry.id} is deprecated; use agent permissions.shell: ["${pattern}"]`);
   }
   return out;
 }
