@@ -13,6 +13,7 @@ test("script action accepts run or shell but not both", () => {
 
 function scriptCtx(out: ScriptOutput, options: Record<string, unknown> = { run: "a.py" }) {
   const inputs: Array<Record<string, unknown>> = [];
+  const calls: Array<{ protocol?: number }> = [];
   const watches: string[] = [];
   const facts: string[] = [];
   const ctx: StepContext = {
@@ -41,7 +42,8 @@ function scriptCtx(out: ScriptOutput, options: Record<string, unknown> = { run: 
     use: <I>(cap: { id: string }): I => {
       if (cap.id === caps.scripts.id) {
         return {
-          run: async (call: { input: Record<string, unknown> }) => {
+          run: async (call: { input: Record<string, unknown>; protocol?: number }) => {
+            calls.push(call);
             inputs.push(call.input);
             return out;
           },
@@ -58,7 +60,7 @@ function scriptCtx(out: ScriptOutput, options: Record<string, unknown> = { run: 
       throw new Error(cap.id);
     },
   };
-  return { ctx, inputs, watches, facts };
+  return { ctx, inputs, calls, watches, facts };
 }
 
 test("v1 script action rejects unknown outcomes and halt, and treats text as success", async () => {
@@ -82,4 +84,26 @@ test("v1 script action sends the legacy envelope and manages the watch", async (
   const done = scriptCtx({ kind: "json", value: { outcome: "success" } });
   await scriptAction.run(done.ctx);
   expect(done.watches).toEqual(["drop"]);
+});
+
+test("protocol 2 script action sends the shared envelope, params and the protocol", async () => {
+  const h = scriptCtx({ kind: "json", value: { outcome: "halt", detail: "stop" } }, { run: "a.py", protocol: 2, args: [] });
+  expect(await scriptAction.run(h.ctx)).toEqual({ kind: "halt", detail: "stop" });
+  expect(h.calls[0]).toMatchObject({ protocol: 2 });
+  const input = h.inputs[0] ?? {};
+  expect(Object.keys(input).sort()).toEqual(["dir", "entering", "facts", "input", "params", "quest", "step", "steps"]);
+  expect(input["params"]).toEqual({ run: "a.py", protocol: 2, args: [] });
+  expect(input["steps"]).toEqual({ prev: { n: 1 } });
+  expect(h.watches).toEqual(["drop"]);
+});
+
+test("a script action without protocol keeps sending no protocol", async () => {
+  const h = scriptCtx({ kind: "silent" });
+  await scriptAction.run(h.ctx);
+  expect(Object.keys(h.inputs[0] ?? {})).not.toContain("params");
+});
+
+test("script action options accept protocol 1 or 2 only", () => {
+  expect(scriptAction.options.parse({ run: "a.py", protocol: 2 })).toHaveProperty("protocol", 2);
+  expect(scriptAction.options.safeParse({ run: "a.py", protocol: 3 }).success).toBe(false);
 });

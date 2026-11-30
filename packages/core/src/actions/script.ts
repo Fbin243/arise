@@ -1,16 +1,17 @@
 import { type ActionResult, type StepContext, type OutcomeKind, caps, defineAction, outcome } from "@arise/sdk/plugin";
-import type { ScriptOutput } from "@arise/sdk/protocol";
-import { kernel } from "../exec/kernel-cap.js";
+import { SCRIPT_OUTCOMES_V2, type ScriptOutput } from "@arise/sdk/protocol";
+import { type KernelCap, kernel } from "../exec/kernel-cap.js";
 import { ScriptOptionsSchema, ScriptOutputsSchema, type ScriptOptions } from "../registry/action-options.js";
 import { durationMs } from "../registry/schemas/common.js";
 import { DEFAULT_TIMEOUT_SEC, recordOf } from "../script/protocol.js";
+import { cwdOf, stepEnvelope } from "../script/envelope.js";
 import { applyScriptResult, failedOutcome } from "../script/result.js";
 
 type Ctx = StepContext<ScriptOptions>;
 const V1_KINDS: readonly OutcomeKind[] = ["success", "fail", "revise", "wait", "retry"];
 
 function fromJson(ctx: Ctx, value: Record<string, unknown>): Promise<ActionResult> {
-  return applyScriptResult(ctx, value, { kinds: V1_KINDS });
+  return applyScriptResult(ctx, value, { kinds: ctx.with.protocol === 2 ? SCRIPT_OUTCOMES_V2 : V1_KINDS });
 }
 
 async function toOutcome(ctx: Ctx, out: ScriptOutput): Promise<ActionResult> {
@@ -38,31 +39,37 @@ function timeoutOf(ctx: Ctx): number {
   return minutes !== undefined && minutes > 0 ? minutes * 60 : DEFAULT_TIMEOUT_SEC;
 }
 
+function legacyInput(ctx: Ctx, k: KernelCap, cwd: string): Record<string, unknown> {
+  const { quest } = ctx;
+  return {
+    quest: {
+      ...k.questFields(),
+      id: quest.id,
+      title: quest.title,
+      prompt: quest.prompt,
+      ref: quest.ref,
+      plan: ctx.facts.get("plan.text") ?? null,
+    },
+    step: { id: ctx.step.id },
+    dir: cwd,
+    facts: ctx.facts.all(),
+    entering: ctx.entering,
+    input: ctx.input ?? null,
+  };
+}
+
 async function runFile(ctx: Ctx, file: string): Promise<ActionResult> {
   const k = ctx.use(kernel);
-  const { quest } = ctx;
-  const cwd = quest.workdir ?? quest.repoPath ?? process.cwd();
+  const cwd = cwdOf(ctx);
+  const v2 = ctx.with.protocol === 2;
   const out = await ctx.use(caps.scripts).run({
     run: file,
     args: ctx.with.args,
     env: recordOfStrings(ctx.with.env),
     timeoutSec: timeoutOf(ctx),
     cwd,
-    input: {
-      quest: {
-        ...k.questFields(),
-        id: quest.id,
-        title: quest.title,
-        prompt: quest.prompt,
-        ref: quest.ref,
-        plan: ctx.facts.get("plan.text") ?? null,
-      },
-      step: { id: ctx.step.id },
-      dir: cwd,
-      facts: ctx.facts.all(),
-      entering: ctx.entering,
-      input: ctx.input ?? null,
-    },
+    ...(v2 ? { protocol: 2 as const } : {}),
+    input: v2 ? stepEnvelope(ctx, k.questFields()) : legacyInput(ctx, k, cwd),
   });
   const result = await toOutcome(ctx, out);
   const kind: OutcomeKind = result.kind;

@@ -97,6 +97,20 @@ describe("runScript", () => {
     expect(JSON.parse(call?.input ?? "")).toEqual({ protocol: 1, kind: "cron", job: { id: "j" }, state: { n: 1 } });
   });
 
+  it("sends protocol 2 in the envelope and environment when the scope asks for it", async () => {
+    const calls: ScriptRunArgs[] = [];
+    const port = {
+      async run(a: ScriptRunArgs) {
+        calls.push(a);
+        return ok("done");
+      },
+    };
+    const scope = { kind: "step" as const, protocol: 2 as const, dirs: [], cwd: "/w", home: null, key: () => undefined };
+    await runScript(port, { run: "x.sh", args: [], env: {}, timeoutSec: 5 }, scope, { params: { a: 1 } });
+    expect(calls[0]?.env).toMatchObject({ ARISE_PROTOCOL: "2", ARISE_KIND: "step" });
+    expect(JSON.parse(calls[0]?.input ?? "")).toEqual({ protocol: 2, kind: "step", params: { a: 1 } });
+  });
+
   it("fails without running when a referenced key is missing or the runner throws", async () => {
     let ran = false;
     const port = {
