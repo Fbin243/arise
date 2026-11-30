@@ -68,6 +68,11 @@ describe("install.sh", () => {
         .stdout.toString()
         .trim(),
     ).toBe("arise fake");
+    expect(JSON.parse(readFileSync(join(dir, ".arise-install.json"), "utf8"))).toEqual({
+      schema: 1,
+      source: "install.sh",
+      version: "1.2.3",
+    });
   });
 
   it("refuses a tarball that is missing from SHA256SUMS", () => {

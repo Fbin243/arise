@@ -34,6 +34,10 @@ export function registerEmbeddedAssets(assets: EmbeddedAssets): void {
   embedded = assets;
 }
 
+export function embeddedAssetsHash(): string | undefined {
+  return embedded?.hash;
+}
+
 export function sourceRoot(kind: RuntimeKind = runtimeKind()): string | null {
   return kind === "source" ? resolve(import.meta.dir, "../../../..") : null;
 }

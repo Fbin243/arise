@@ -74,6 +74,8 @@ mkdir -p "$dir"
 cp "$tmp/arise" "$dir/arise.new"
 chmod 755 "$dir/arise.new"
 mv -f "$dir/arise.new" "$dir/arise"
+printf '{"schema":1,"source":"install.sh","version":"%s"}\n' "$version" > "$dir/.arise-install.json.new"
+mv -f "$dir/.arise-install.json.new" "$dir/.arise-install.json"
 
 echo "install: installed $("$dir/arise" version) to $dir/arise"
 case ":$PATH:" in

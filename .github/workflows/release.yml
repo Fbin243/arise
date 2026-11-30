@@ -108,7 +108,7 @@ jobs:
             stem="arise-$VERSION-$target"
             mkdir -p "pkg/$stem"
             cp "dist/arise-$target" "pkg/$stem/arise"
-            cp LICENSE NOTICE README.md "pkg/$stem/"
+            cp LICENSE NOTICE README.md dist/build-info.json "pkg/$stem/"
             tar -czf "release/$stem.tar.gz" -C pkg "$stem"
           done
           ls -l release
@@ -245,6 +245,12 @@ jobs:
         env:
           EXPECTED_ASSETS: ${{ needs.verify.outputs.expected_assets }}
         run: bun scripts/release-config.ts validate-assets
+      - name: signed upgrade manifest
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          ARISE_RELEASE_SIGNING_KEY: ${{ secrets.ARISE_RELEASE_SIGNING_KEY }}
+          ARISE_RELEASE_KEY_ID: ${{ vars.ARISE_RELEASE_KEY_ID }}
+        run: bun scripts/upgrade-manifest.ts release release "$TAG"
       - name: checksums
         run: |
           ls -l release

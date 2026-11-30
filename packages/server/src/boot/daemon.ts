@@ -28,6 +28,7 @@ import { HostAllowlist } from "../http/host-guard.js";
 import { createWebhookApp } from "../http/webhooks.js";
 import { defaultOrigins } from "../http/origin.js";
 import { createStaticHandler } from "../http/static.js";
+import { processIdentity } from "../upgrade/runtime.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import { loadConfigFile, userConfigPath } from "../infra/config-files.js";
@@ -220,6 +221,7 @@ function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: Cha
       log.info("registries reloaded");
     },
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
+    identity: () => processIdentity(cfg.parentPid),
     restart: () => {
       setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
     },
