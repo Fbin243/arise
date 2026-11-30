@@ -19,6 +19,7 @@ import { questViewRoutes } from "./routes-quest-views.js";
 import { questRoutes } from "./routes-quests.js";
 import { recoveryRoutes } from "./routes-recovery.js";
 import { registryRoutes } from "./routes-registry.js";
+import { guardrailRoutes } from "./routes-guardrails.js";
 import { scriptRoutes } from "./routes-scripts.js";
 import { systemRoutes } from "./routes-system.js";
 import { watchRoutes } from "./routes-watch.js";
@@ -111,6 +112,7 @@ export function createApi(d: HttpDeps) {
     .route("/", packRoutes({ engine: d.engine, onChange: d.onRegistryChange, scenarioApi }))
     .route("/", recoveryRoutes({ engine: d.engine }))
     .route("/", scriptRoutes(d.engine))
+    .route("/", guardrailRoutes(d.engine))
     .route("/", watchRoutes(d.engine))
     .route("/", opsRoutes({ engine: d.engine, log: d.log, onChange: d.onRegistryChange }))
     .route("/", metricsRoutes(d.engine));

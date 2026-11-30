@@ -138,7 +138,17 @@ The following operations exist for each of `agents`, `skills`, `tools`, `mcps`, 
 
 Reads may select project resolution with `repo`; writes default to user scope. Project writes require a managed repository. Writes inside the arise source tree are refused. Bundled entries cannot be deleted; disable or override them instead. Installed pack entries cannot be toggled or deleted through individual registry routes: configure/remove the pack, or create your own short-id override.
 
-These CRUD routes do not extend to every schema concept. Watchers have the operational endpoints below; actions, event schemas and guardrails remain file-defined. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+These CRUD routes do not extend to every schema concept. Watchers have the operational endpoints below; actions and event schemas remain file-defined; guardrails have their own endpoints below. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+
+## Guardrails
+
+Guardrails are not registry kinds. Ids are plain (`id`) for project and user files, or `<owner>/<name>:<id>` for pack files (URL-encode them).
+
+- `GET /api/guardrails?repo=...`: `{ items, problems }`. Each item has `id`, `origin` (`project`, `user` or a pack origin), `path`, `shadowedBy` (`project`, `user` or null when a higher tier overrides it), `enabled`, `on`, `run`, `description` and `problems`. Lookup order is project, user, then packs. An ambiguous pack id is reported in `problems`.
+- `GET /api/guardrails/:id?repo=...`: the effective item plus `raw` file text; 404 if unknown.
+- `PUT /api/guardrails/:id?scope=user|project&repo=...`: body `{ raw }` or `{ value }`, validated against the guardrail schema (422 with `problems`). Pack ids return 409; writes inside the arise source tree are refused. Returns `shadows`, the pack guardrails this file overrides.
+- `PATCH /api/guardrails/:id?scope=...`: `{ enabled }`. `DELETE /api/guardrails/:id?scope=...` removes the scope's file (404 if none).
+- `POST /api/guardrails/:id/test?repo=...`: `{ point?, input?, labels? }`; runs the trusted script with the runtime stdin shape and returns `{ ok, applies, point, decision?, problems }`. `applies` is false when `point` is not in `on` or `appliesTo.labels` do not match.
 
 ## Automation
 

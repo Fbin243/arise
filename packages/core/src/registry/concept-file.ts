@@ -12,13 +12,21 @@ export class ConceptFileError extends Error {
   }
 }
 
-function readDoc<S extends z.ZodType>(schema: S, path: string): Checked<z.output<S>> {
-  const { source, problems } = parseSource(path, readFileSync(path, "utf8"));
+function checkText<S extends z.ZodType>(schema: S, path: string, text: string): Checked<z.output<S>> {
+  const { source, problems } = parseSource(path, text);
   const value = source.value;
   if (problems.length > 0 || typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, problems: problems.length > 0 ? problems : [problemAt(source, [], "expected a mapping")] };
   }
   return checkDoc(schema, value, { source });
+}
+
+function readDoc<S extends z.ZodType>(schema: S, path: string): Checked<z.output<S>> {
+  return checkText(schema, path, readFileSync(path, "utf8"));
+}
+
+export function parseGuardrail(path: string, text: string): Checked<z.output<typeof GuardrailSchema>> {
+  return checkText(GuardrailSchema, path, text);
 }
 
 export function readGuardrail(path: string): Checked<z.output<typeof GuardrailSchema>> {
