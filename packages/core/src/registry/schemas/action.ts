@@ -1,6 +1,6 @@
 import Ajv from "ajv";
 import { z } from "zod";
-import { DESCRIPTION, ScriptProtocolSchema, duration, scriptPath } from "./common.js";
+import { DESCRIPTION, duration, scriptPath } from "./common.js";
 import { envNames } from "./script.js";
 
 export const ACTION_ID = /^[a-z][a-z0-9-]*[./][a-z0-9.-]+$/;
@@ -30,7 +30,6 @@ export const ActionFileSchema = z.strictObject({
   run: scriptPath(),
   with: jsonSchemaObject(),
   outputs: jsonSchemaObject(),
-  protocol: ScriptProtocolSchema.default(1),
   requires: z.array(z.string()).default([]),
   args: z.array(z.string()).default([]),
   env: envNames().optional(),

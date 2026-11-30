@@ -130,7 +130,7 @@ describe("watch execution", () => {
     const call = s.calls[1];
     const input = JSON.parse(call?.input ?? "{}");
     expect(input).toMatchObject({
-      protocol: 1,
+      protocol: 2,
       kind: "watch",
       watcher: "pods",
       params: { ns: "dev", level: "error" },

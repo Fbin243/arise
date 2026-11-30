@@ -353,7 +353,7 @@ test("wait.resolve refuses free synthetic then contexts and arbitrary targets", 
   await expect(runThen(runOf(actions, "wait.resolve", engineOf(), { options: { outcome: "success" } }))).rejects.toThrow("attempt-bound");
 });
 
-test("then scripts send the requested protocol and default to 1", async () => {
+test("then scripts send the single protocol version", async () => {
   const sent: Array<{ protocol: number; kind: string; env: string | undefined }> = [];
   const engine = engineOf(new ChannelRegistry(), {
     ports: {
@@ -367,7 +367,7 @@ test("then scripts send the requested protocol and default to 1", async () => {
     },
   });
   const actions = new ActionRegistry();
-  const make = (id: string, protocol: 1 | 2 | undefined) =>
+  const make = (id: string) =>
     defineAction({
       id,
       options: z.object({}),
@@ -379,18 +379,17 @@ test("then scripts send the requested protocol and default to 1", async () => {
           env: {},
           timeoutSec: 5,
           cwd: "/tmp",
-          ...(protocol === undefined ? {} : { protocol }),
           input: { params: {} },
         });
         return outcome("success");
       },
     });
-  actions.register(make("demo.v2", 2));
-  actions.register(make("demo.v1", undefined));
+  actions.register(make("demo.v2"));
+  actions.register(make("demo.v1"));
   await runThen(runOf(actions, "demo.v2", engine));
   await runThen(runOf(actions, "demo.v1", engine, { area: "hooks" }));
   expect(sent).toEqual([
     { protocol: 2, kind: "cron", env: "2" },
-    { protocol: 1, kind: "webhook", env: "1" },
+    { protocol: 2, kind: "webhook", env: "2" },
   ]);
 });

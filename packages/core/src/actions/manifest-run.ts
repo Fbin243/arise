@@ -1,5 +1,5 @@
 import { type ActionResult, type StepContext, caps, outcome } from "@arise/sdk/plugin";
-import { SCRIPT_OUTCOMES_V2, type ScriptOutput } from "@arise/sdk/protocol";
+import { SCRIPT_OUTCOMES, type ScriptOutput } from "@arise/sdk/protocol";
 import { type KernelCap, kernel } from "../exec/kernel-cap.js";
 import { durationMs } from "../registry/schemas/common.js";
 import { cwdOf, stepEnvelope } from "../script/envelope.js";
@@ -29,7 +29,7 @@ function waitProblem(value: Record<string, unknown>, k: KernelCap | undefined): 
 async function fromJson(ctx: StepContext, value: Record<string, unknown>, granted: ReadonlySet<string>, k: KernelCap | undefined) {
   const problem = waitProblem(value, k);
   if (problem !== undefined) return outcome("fail", problem);
-  return await applyScriptResult(ctx, value, { kinds: SCRIPT_OUTCOMES_V2, granted });
+  return await applyScriptResult(ctx, value, { kinds: SCRIPT_OUTCOMES, granted });
 }
 
 function settleWatch(ctx: StepContext, k: KernelCap | undefined, out: ScriptOutput, result: ActionResult): void {
@@ -55,12 +55,11 @@ async function resolve(ctx: StepContext, out: ScriptOutput, granted: ReadonlySet
   }
 }
 
-export async function runManifestV2(ctx: StepContext, script: ManifestScript, granted: ReadonlySet<string>): Promise<ActionResult> {
+export async function runManifest(ctx: StepContext, script: ManifestScript, granted: ReadonlySet<string>): Promise<ActionResult> {
   const k = granted.has(kernel.id) ? ctx.use(kernel) : undefined;
   const out = await ctx.use(caps.scripts).run({
     ...script,
     cwd: cwdOf(ctx),
-    protocol: 2,
     input: stepEnvelope(ctx, k?.questFields() ?? {}),
   });
   const result = await resolve(ctx, out, granted, k);

@@ -49,13 +49,6 @@ export function describeStepResult(r: ScriptTestResult): string[] {
   return lines;
 }
 
-function protocolOf(value: unknown): 1 | 2 | undefined {
-  if (value === undefined) return undefined;
-  if (value === "1") return 1;
-  if (value === "2") return 2;
-  throw new Error("--protocol must be 1 or 2");
-}
-
 const KINDS = ["step", "cron", "webhook", "notify", "guardrail", "watch", "route"] as const satisfies readonly ScriptTestBody["kind"][];
 
 function kindOf(value: unknown): ScriptTestBody["kind"] {
@@ -85,11 +78,9 @@ function inputOf(file: unknown): Record<string, unknown> {
 }
 
 function bodyOf(args: Record<string, unknown>): ScriptTestBody {
-  const protocol = protocolOf(args["protocol"]);
   return {
     run: String(args["path"]),
     kind: kindOf(args["kind"]),
-    ...(protocol === undefined ? {} : { protocol }),
     input: inputOf(args["input"]),
     args: flagValues(args["arg"]),
     env: parseEnvFlags(flagValues(args["env"])),
@@ -110,16 +101,12 @@ export function scriptCommand(client: AriseApi) {
       },
       env: { type: "string", description: "KEY=VALUE environment entry for the script; repeatable" },
       repo: { type: "string", description: "repository name or path; also searches its .arise/scripts" },
-      protocol: {
-        type: "string",
-        description: "script protocol version, 1 (default) or 2; with 2 and --kind step the parsed outcome is shown",
-      },
     },
     async run({ args }) {
       const body = bodyOf(args);
       const r = await client.testScript(body);
       console.log(formatScriptResult(r));
-      if (body.kind === "step" && body.protocol === 2) for (const line of describeStepResult(r)) console.log(line);
+      if (body.kind === "step") for (const line of describeStepResult(r)) console.log(line);
       if (!r.ok) process.exitCode = 1;
     },
   });

@@ -32,12 +32,6 @@
       },
       "additionalProperties": {}
     },
-    "protocol": {
-      "default": 1,
-      "type": "number",
-      "enum": [1, 2],
-      "description": "Script protocol version: 1 (default) or 2."
-    },
     "requires": {
       "default": [],
       "type": "array",

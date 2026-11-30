@@ -98,7 +98,7 @@ export declare function defineAction<O, Out = Record<string, unknown>, S extends
 // ---- caps.d.ts ----
 import type { BusEvent, EmitOptions } from "./client.js";
 import type { NotifyEvent, ShellCommand, ShellResult } from "./port-types.js";
-import type { ScriptKind, ScriptOutput, ScriptProtocol } from "./script.js";
+import type { ScriptKind, ScriptOutput } from "./script.js";
 export interface Capability<I> {
     readonly id: string;
     readonly impl?: I;
@@ -160,7 +160,6 @@ export interface ScriptCall {
     timeoutSec: number;
     cwd: string;
     kind?: ScriptKind;
-    protocol?: ScriptProtocol;
     input: Record<string, unknown>;
 }
 export interface ScriptsCap {
@@ -884,11 +883,9 @@ export interface AgentRuntime {
 }
 export declare const FULL_RUNTIME_CAPS: RuntimeCapabilities;
 // ---- script.d.ts ----
-export declare const SCRIPT_PROTOCOL = 1;
-export declare const SCRIPT_PROTOCOLS: readonly [1, 2];
-export type ScriptProtocol = (typeof SCRIPT_PROTOCOLS)[number];
-export declare const SCRIPT_OUTCOMES_V2: readonly ["success", "fail", "revise", "wait", "retry", "halt"];
-export type ScriptOutcome = (typeof SCRIPT_OUTCOMES_V2)[number];
+export declare const SCRIPT_PROTOCOL = 2;
+export declare const SCRIPT_OUTCOMES: readonly ["success", "fail", "revise", "wait", "retry", "halt"];
+export type ScriptOutcome = (typeof SCRIPT_OUTCOMES)[number];
 export declare const SCRIPT_KINDS: readonly ["step", "cron", "webhook", "notify", "watch", "guardrail", "route"];
 export type ScriptKind = (typeof SCRIPT_KINDS)[number];
 export type ScriptOutput = {

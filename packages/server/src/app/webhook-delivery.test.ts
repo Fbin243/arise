@@ -74,7 +74,7 @@ then:
     const r = await handleHook(engine, "t", { headers: { "x-h": "hv" }, raw: '{"t":"abc"}', wait: true });
     expect(r).toMatchObject({ outcome: "ok", events: 1 });
     expect(engine.store.events.bus(["custom.t"], 0).map((e) => e.payload)).toEqual([
-      { title: "ABC", hdr: "hv", proto: 1, kind: "webhook" },
+      { title: "ABC", hdr: "hv", proto: 2, kind: "webhook" },
     ]);
   });
 

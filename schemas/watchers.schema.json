@@ -659,11 +659,6 @@
                   },
                   "every": {
                     "type": "string"
-                  },
-                  "protocol": {
-                    "type": "number",
-                    "enum": [1, 2],
-                    "description": "Script protocol version: 1 (default) or 2."
                   }
                 },
                 "additionalProperties": false
@@ -1372,11 +1367,6 @@
                                       },
                                       "every": {
                                         "type": "string"
-                                      },
-                                      "protocol": {
-                                        "type": "number",
-                                        "enum": [1, 2],
-                                        "description": "Script protocol version: 1 (default) or 2."
                                       }
                                     },
                                     "additionalProperties": false

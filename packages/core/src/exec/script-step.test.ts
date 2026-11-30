@@ -98,9 +98,9 @@ describe("script step", () => {
     expect(call?.path).toBe("build.sh");
     expect(call?.cwd).toBe("/tmp/fake-worktree");
     expect(call?.args).toEqual([expect.any(String), "fixed"]);
-    expect(call?.env).toMatchObject({ TOKEN: "tok", ARISE_KIND: "step", ARISE_PROTOCOL: "1", ARISE_STEP_ID: "build" });
+    expect(call?.env).toMatchObject({ TOKEN: "tok", ARISE_KIND: "step", ARISE_PROTOCOL: "2", ARISE_STEP_ID: "build" });
     const input = JSON.parse(call?.input ?? "{}");
-    expect(input).toMatchObject({ protocol: 1, kind: "step", step: { id: "build" }, entering: true, input: null });
+    expect(input).toMatchObject({ protocol: 2, kind: "step", step: { id: "build" }, entering: true, input: null });
     expect(input.quest).toMatchObject({ id: t.questId, prompt: "ship it", plan: "the plan" });
     expect(input.facts["plan.text"]).toBe("the plan");
     expect(t.store.quests.must(t.questId).completed).toBe(1);
@@ -167,7 +167,7 @@ describe("script step", () => {
     expect(slow.detail("build")).toBe("timed out after 300s");
     const odd = setup([{ stdout: '{"outcome":"maybe"}' }]);
     await odd.pipeline.run(odd.questId);
-    expect(odd.detail("build")).toContain('unknown outcome "maybe" (use success, fail, revise, wait or retry)');
+    expect(odd.detail("build")).toContain('unknown outcome "maybe" (use success, fail, revise, wait, retry or halt)');
   });
 
   it("loops on revise with the detail as input", async () => {
@@ -184,7 +184,7 @@ describe("script step", () => {
     const t = setup([{ stdout: '{"outcome":"changes","detail":"lint failed"}' }, { stdout: "ok" }]);
     await t.pipeline.run(t.questId);
     expect(t.status()).toEqual({ build: "fail", after: "pending" });
-    expect(t.detail("build")).toContain('unknown outcome "changes" (use success, fail, revise, wait or retry)');
+    expect(t.detail("build")).toContain('unknown outcome "changes" (use success, fail, revise, wait, retry or halt)');
     expect(t.calls).toHaveLength(1);
     expect(t.store.quests.must(t.questId).fix_loops).toBe(0);
   });

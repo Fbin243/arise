@@ -1,6 +1,6 @@
 import type { BusEvent, EmitOptions } from "./client.js";
 import type { NotifyEvent, ShellCommand, ShellResult } from "./port-types.js";
-import type { ScriptKind, ScriptOutput, ScriptProtocol } from "./script.js";
+import type { ScriptKind, ScriptOutput } from "./script.js";
 
 export interface Capability<I> {
   readonly id: string;
@@ -74,7 +74,6 @@ export interface ScriptCall {
   timeoutSec: number;
   cwd: string;
   kind?: ScriptKind;
-  protocol?: ScriptProtocol;
   input: Record<string, unknown>;
 }
 

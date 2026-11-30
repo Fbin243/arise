@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import type { ScriptPort, ScriptRunResult } from "@arise/sdk/ports";
-import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptOutput, type ScriptProtocol } from "@arise/sdk/protocol";
+import { SCRIPT_PROTOCOL, type ScriptKind, type ScriptOutput } from "@arise/sdk/protocol";
 
 export const SILENT = "[SILENT]";
 export const MAX_OUTPUT_BYTES = 1_000_000;
@@ -18,7 +18,6 @@ export interface ScriptSpec {
 
 export interface ScriptScope {
   kind: ScriptKind;
-  protocol?: ScriptProtocol;
   dirs: string[];
   cwd: string;
   home: string | null;
@@ -115,7 +114,6 @@ export async function runScript(
     return { kind: "failed", detail: e instanceof Error ? e.message : String(e) };
   }
   const path = resolveRun(spec.run, scope.dirs);
-  const protocol = scope.protocol ?? SCRIPT_PROTOCOL;
   const result = await port
     .run({
       path,
@@ -124,12 +122,12 @@ export async function runScript(
       env: {
         ...env,
         ...scope.extraEnv,
-        ARISE_PROTOCOL: String(protocol),
+        ARISE_PROTOCOL: String(SCRIPT_PROTOCOL),
         ARISE_KIND: scope.kind,
         ARISE_FEATURES: SCRIPT_FEATURES,
         ARISE_HOME: scope.home ?? "",
       },
-      input: JSON.stringify({ protocol, kind: scope.kind, ...fields }),
+      input: JSON.stringify({ protocol: SCRIPT_PROTOCOL, kind: scope.kind, ...fields }),
       timeoutSec: spec.timeoutSec,
       maxOutputBytes: MAX_OUTPUT_BYTES,
       ...(scope.signal === undefined ? {} : { signal: scope.signal }),

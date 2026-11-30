@@ -359,7 +359,7 @@ describe("notifier scripts", () => {
       .split("\n")
       .map((l) => JSON.parse(l));
     expect(lines.map((l) => l.event.kind)).toEqual(["info", "failed", "failed"]);
-    expect(lines[1]).toMatchObject({ protocol: 1, kind: "notify", event: { text: "boom", actions: ["retry"], questId: "q1" } });
+    expect(lines[1]).toMatchObject({ protocol: 2, kind: "notify", event: { text: "boom", actions: ["retry"], questId: "q1" } });
     expect(engine.automation.notifierResults.get("all")?.ok).toBe(true);
     expect(engine.automation.notifierResults.has("off")).toBe(false);
   });

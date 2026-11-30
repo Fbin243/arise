@@ -41,7 +41,7 @@ describe("script test kinds", () => {
 
 type JsonValue = Extract<ScriptTestResult["result"], { kind: "json" }>["value"];
 
-describe("script test protocol 2", () => {
+describe("script test", () => {
   const clientOf = (bodies: unknown[], result: unknown) =>
     new AriseApi({
       baseUrl: "http://x",
@@ -51,18 +51,10 @@ describe("script test protocol 2", () => {
       }) as never,
     });
 
-  it("sends the protocol and rejects values other than 1 or 2", async () => {
+  it("sends no protocol field", async () => {
     const bodies: unknown[] = [];
-    const client = clientOf(bodies, { kind: "silent" });
-    await runCommand(scriptCommand(client), { rawArgs: ["test", "a.py", "--protocol", "2"] });
-    await runCommand(scriptCommand(client), { rawArgs: ["test", "a.py", "--protocol", "1"] });
-    expect(bodies).toEqual([
-      { run: "a.py", kind: "step", protocol: 2, input: {}, args: [], env: {} },
-      { run: "a.py", kind: "step", protocol: 1, input: {}, args: [], env: {} },
-    ]);
-    await expect(runCommand(scriptCommand(client), { rawArgs: ["test", "a.py", "--protocol", "3"] })).rejects.toThrow(
-      "--protocol must be 1 or 2",
-    );
+    await runCommand(scriptCommand(clientOf(bodies, { kind: "silent" })), { rawArgs: ["test", "a.py"] });
+    expect(bodies).toEqual([{ run: "a.py", kind: "step", input: {}, args: [], env: {} }]);
   });
 
   it("describes a parsed step result without applying it", () => {

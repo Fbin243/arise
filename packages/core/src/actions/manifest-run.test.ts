@@ -10,7 +10,6 @@ function manifest(requires: string[] = [], required: string[] = []): ActionDefin
     with: { type: "object" },
     outputs: { type: "object", required, properties: { text: { type: "string" } } },
     run: "echo.py",
-    protocol: 2,
     requires,
   });
 }
@@ -71,10 +70,10 @@ function harness(out: ScriptOutput, entering = true) {
 
 const json = (value: Record<string, unknown>): ScriptOutput => ({ kind: "json", value });
 
-test("v2 manifest sends the shared envelope with params and the protocol", async () => {
+test("manifest sends the shared envelope with params and the protocol", async () => {
   const h = harness(json({ outcome: "success", outputs: { text: "x" } }));
   expect(await manifest().run(h.ctx)).toEqual({ kind: "success", detail: "", outputs: { text: "x" } });
-  expect(h.calls[0]).toMatchObject({ protocol: 2, run: "echo.py", cwd: "/repo" });
+  expect(h.calls[0]).toMatchObject({ run: "echo.py", cwd: "/repo" });
   const input = h.calls[0]?.["input"] as Record<string, unknown>;
   expect(Object.keys(input).sort()).toEqual(["dir", "entering", "facts", "input", "params", "quest", "step", "steps"]);
   expect(input["params"]).toEqual({ text: "hi" });

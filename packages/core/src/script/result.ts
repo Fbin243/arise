@@ -44,6 +44,7 @@ export function missingGrants(value: Record<string, unknown>, granted: ReadonlyS
 }
 
 function applyFacts(ctx: ResultCtx, facts: Record<string, unknown>): void {
+  if (Object.keys(facts).length === 0) return;
   const api = ctx.use(caps.facts);
   for (const [key, value] of Object.entries(facts)) {
     if (value === null) api.remove(key);
@@ -53,8 +54,10 @@ function applyFacts(ctx: ResultCtx, facts: Record<string, unknown>): void {
 
 function emitEvents(ctx: ResultCtx, raw: unknown): string[] {
   const problems: string[] = [];
+  const list = eventsOf(raw);
+  if (list.length === 0) return problems;
   const events = ctx.use(caps.events);
-  for (const ev of eventsOf(raw)) {
+  for (const ev of list) {
     try {
       events.emit(ev.name, ev.payload, ev.key === undefined ? {} : { key: ev.key });
     } catch (e) {

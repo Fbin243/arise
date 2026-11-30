@@ -7,7 +7,7 @@ import { scriptAction } from "./script.js";
 
 function run(action: ActionDefinition, options: Record<string, unknown>, out: ScriptOutput) {
   const effects: string[] = [];
-  const calls: Array<{ protocol?: number; input: Record<string, unknown> }> = [];
+  const calls: Array<{ input: Record<string, unknown> }> = [];
   const ctx: StepContext = {
     with: options,
     config: {},
@@ -34,7 +34,7 @@ function run(action: ActionDefinition, options: Record<string, unknown>, out: Sc
     use: <I>(cap: { id: string }): I => {
       if (cap.id === caps.scripts.id) {
         return {
-          run: async (call: { protocol?: number; input: Record<string, unknown> }) => {
+          run: async (call: { input: Record<string, unknown> }) => {
             calls.push(call);
             return out;
           },
@@ -62,7 +62,6 @@ const manifest = manifestAction({
   with: { type: "object" },
   outputs: { type: "object" },
   run: "echo.py",
-  protocol: 2,
   requires: ["facts", "events", "channels", "kernel"],
 });
 
@@ -91,16 +90,14 @@ const outputs: ScriptOutput[] = [
   { kind: "silent" },
 ];
 
-test("the script action and a manifest on protocol 2 agree on results, effects and envelope", async () => {
+test("the script action and a manifest agree on results, effects and envelope", async () => {
   for (const out of outputs) {
-    const viaScript = run(scriptAction, { run: "echo.py", protocol: 2, args: [], every: "30s" }, out);
+    const viaScript = run(scriptAction, { run: "echo.py", args: [], every: "30s" }, out);
     const viaManifest = run(manifest, { text: "hi" }, out);
     const a = await viaScript.result;
     const b = await viaManifest.result;
     expect(b).toEqual(a.kind === "success" && a.outputs === undefined ? { ...a, outputs: {} } : a);
     expect(viaManifest.effects).toEqual(viaScript.effects);
-    expect(viaManifest.calls[0]?.protocol).toBe(2);
-    expect(viaScript.calls[0]?.protocol).toBe(2);
     const { params: scriptParams, ...scriptEnvelope } = viaScript.calls[0]?.input ?? {};
     const { params: manifestParams, ...manifestEnvelope } = viaManifest.calls[0]?.input ?? {};
     expect(manifestEnvelope).toEqual(scriptEnvelope);

@@ -10,7 +10,6 @@ import {
 } from "@arise/core";
 import type { AgentRunRequest, RepoCap } from "@arise/sdk/plugin";
 import type { NotifyEvent } from "@arise/sdk/ports";
-import type { ScriptProtocol } from "@arise/sdk/protocol";
 import { runAgentTask } from "./agent-task.js";
 import { cronJobs } from "./cron-jobs.js";
 import { deliver } from "../infra/deliver.js";
@@ -58,7 +57,6 @@ export async function runThenScript(
     env: Record<string, string>;
     timeoutSec: number;
     cwd: string;
-    protocol?: ScriptProtocol;
     input: Record<string, unknown>;
   },
 ) {
@@ -67,7 +65,6 @@ export async function runThenScript(
     { run: call.run, args: call.args, env: call.env, timeoutSec: call.timeoutSec },
     {
       kind: run.area === "cron" ? "cron" : "webhook",
-      ...(call.protocol === undefined ? {} : { protocol: call.protocol }),
       dirs: scriptDirs(run.path, run.engine.home),
       cwd: call.cwd || run.repo?.path || run.engine.home || process.cwd(),
       home: run.engine.home,

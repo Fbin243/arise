@@ -29,18 +29,9 @@ function post(app: Hono, body: Record<string, unknown>) {
   });
 }
 
-test("script test defaults to protocol 1 and honours protocol 2", async () => {
+test("script test sends the single protocol version", async () => {
   const seen: Array<{ protocol: number; env: string | undefined }> = [];
   const app = appOf(seen);
   expect(await (await post(app, {})).json()).toMatchObject({ ok: true, result: { kind: "json" } });
-  expect((await post(app, { protocol: 2 })).status).toBe(200);
-  expect(seen).toEqual([
-    { protocol: 1, env: "1" },
-    { protocol: 2, env: "2" },
-  ]);
-});
-
-test("script test rejects an unknown protocol", async () => {
-  const app = appOf([]);
-  expect((await post(app, { protocol: 3 })).status).toBe(400);
+  expect(seen).toEqual([{ protocol: 2, env: "2" }]);
 });

@@ -123,3 +123,12 @@ test("failedOutcome maps timeout, transient, quota and plain failures", () => {
   expect(failedOutcome({ kind: "failed", detail: "t", transient: true }).kind).toBe("retry");
   expect(failedOutcome({ kind: "failed", detail: "exit 1: boom" }).kind).toBe("fail");
 });
+
+test("a result without facts or events needs neither capability", async () => {
+  const ctx = {
+    use: <I>(cap: { id: string }): I => {
+      throw new Error(cap.id);
+    },
+  };
+  expect(await applyScriptResult(ctx, { outcome: "success", detail: "ok" }, { kinds: KINDS })).toEqual({ kind: "success", detail: "ok" });
+});

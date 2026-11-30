@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseDuration } from "../cron/schedule.js";
-import { ScriptProtocolSchema, durationMs, pathProblem } from "./schemas/common.js";
+import { durationMs, pathProblem } from "./schemas/common.js";
 import { TriggerDeclarationSchema } from "./schemas/trigger.js";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -36,7 +36,6 @@ export const ScriptOptionsSchema = z
     env: EnvSchema.optional(),
     timeout: z.string().optional(),
     every: z.string().optional(),
-    protocol: ScriptProtocolSchema.optional(),
   })
   .superRefine((v, ctx) => {
     if (nonEmpty(v.run) === nonEmpty(v.shell)) {

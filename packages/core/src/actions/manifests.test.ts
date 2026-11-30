@@ -63,20 +63,19 @@ test("manifest run maps script results to outcomes", async () => {
     detail: "ok",
     outputs: { text: "hi" },
   });
-  await expect(run({ kind: "text", text: "nope" })).rejects.toThrow("structured");
-  await expect(run({ kind: "json", value: { outcome: "nope" } })).rejects.toThrow("invalid outcome");
+  expect(await run({ kind: "text", text: "plain" })).toEqual({ kind: "success", detail: "plain", outputs: {} });
+  expect((await run({ kind: "json", value: { outcome: "nope" } })).kind).toBe("fail");
   expect(() =>
     manifestAction({ id: "demo.echo", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py", requires: ["missing"] }),
   ).toThrow("unknown capability");
   expect(loadActionManifests([{ dir: tree({ "config.yaml": "configVersion: 1\n" }), source: "user" }])).toEqual([]);
 });
 
-test("loads a protocol 2 manifest that declares kernel and keeps v1 as the default", () => {
+test("loads a manifest that declares kernel", () => {
   const dir = tree({
     "config.yaml": "configVersion: 1\n",
     "actions/demo.v2.yaml": [
       "id: demo.v2",
-      "protocol: 2",
       "requires: [facts, kernel]",
       "with: { type: object }",
       "outputs: { type: object }",
@@ -86,7 +85,15 @@ test("loads a protocol 2 manifest that declares kernel and keeps v1 as the defau
   });
   const [action] = loadActionManifests([{ dir, source: "user" }]);
   expect(action?.requires.map((c) => c.id)).toEqual(["facts", "kernel", "scripts"]);
-  expect(() =>
-    manifestAction({ id: "demo.v3", with: { type: "object" }, outputs: { type: "object" }, run: "echo.py", protocol: 3 as 2 }),
-  ).toThrow();
+});
+
+test("a manifest file with a protocol key is rejected", () => {
+  const dir = tree({
+    "config.yaml": "configVersion: 1\n",
+    "actions/demo.old.yaml": ["id: demo.old", "protocol: 2", "with: { type: object }", "outputs: { type: object }", "run: echo.py"].join(
+      "\n",
+    ),
+    "scripts/echo.py": "print('ok')\n",
+  });
+  expect(() => loadActionManifests([{ dir, source: "user" }])).toThrow();
 });
