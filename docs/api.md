@@ -172,9 +172,9 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 
 ## Integrations and accounts
 
-- `GET /api/integrations`: built-in integration state, contributions, configuration and problems; does not return schemas.
+- `GET /api/integrations`: built-in integration state, contributions, configuration and problems; does not return schemas. Each item also carries `pack` (the bundled pack `{ id, enabled, status }`, or `null`), `enabledBy` (`module`, or `pack` when a deprecated `packs.<id>.enabled` decides), `conflicts` (strings describing a `packs.<id>.enabled` override or its deprecation) and `dependents` (ids of installed packs that list the integration under `requires.integrations`).
 - `GET /api/integrations/:id`: one integration.
-- `PATCH /api/integrations/:id`: `{ enabled }`.
+- `PATCH /api/integrations/:id`: `{ enabled }`; also removes a stale `enabled` from the bundled pack entry under `packs` in the same file. Response: `{ ok, reloadProblems, integration }`.
 - `PUT /api/integrations/:id/config`: `{ value }` (configuration object).
 - `GET /api/models`: `{ available }`.
 - `GET /api/providers`: provider authentication state.
@@ -204,14 +204,14 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 
 - `GET /api/packs?repo=...`; `GET /api/packs/:owner/:name?repo=...`: pack state, source, commit/hash, permissions, dependencies, config and `configSchema`.
 - `GET /api/packs/outdated?scope=user|project&repo=...`.
-- `GET /api/packs/verify?scope=user|project&repo=...`.
+- `GET /api/packs/verify?scope=user|project&repo=...`: `{ results }` with `{ id, version, ok, problems, integrations: [{ id, state: ok|disabled|missing }] }`; a required integration that is disabled or missing makes the result not ok.
 - `GET /api/packs/search?q=...&index=...&github=false`.
 - `POST /api/packs/inspect`: `{ source, scope?, repo? }`.
 - `POST /api/packs/update`: `{ id, scope?, repo? }`.
 - `POST /api/packs/restore`: `{ scope?, repo? }`.
 - `POST /api/packs/install`: `{ token, confirm }`; confirmation must match the inspection token.
 - `POST /api/packs/cancel`: `{ token }`.
-- `PUT /api/packs/:owner/:name/settings?scope=user|project&repo=...`: `{ enabled?, config? }`.
+- `PUT /api/packs/:owner/:name/settings?scope=user|project&repo=...`: `{ enabled?, config? }`. For a bundled pack, `enabled` is owned by its integration and returns `409` pointing at `PATCH /api/integrations/:id`; `config` is accepted. Pack views include `warnings` (for example a required integration that is not active).
 - `DELETE /api/packs/:owner/:name?scope=user|project&repo=...&force=true`.
 - `POST /api/packs/validate`, `POST /api/packs/test`, `POST /api/packs/publish`: `{ path, tag?, dryRun? }`.
 

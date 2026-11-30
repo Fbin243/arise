@@ -4,6 +4,7 @@ import { type RunRecord, type Webhook, expandSecret, isScriptRef, nextRuns, pars
 import type { QuestService } from "../app/quest-service.js";
 import { cronEntries, findCron } from "../app/cron-jobs.js";
 import type { ModuleHost } from "../app/module-host.js";
+import { integrationView } from "../app/integration-view.js";
 import { HttpError, listEntries, repoOf, targetOf } from "../app/registry-store.js";
 import { dropPackEnabled, updateIntegrationConfig } from "../app/settings.js";
 import { deliveries, handleHook, resolveWebhook } from "../app/webhook-router.js";
@@ -46,19 +47,21 @@ async function applyChange(d: ExtRouteDeps): Promise<string[]> {
 }
 
 function integrationRoutes(d: ExtRouteDeps) {
+  const viewIn = (repo: string | undefined, ext: Parameters<ModuleHost["view"]>[0]) =>
+    integrationView(d.engine, repo === undefined || repo === "" ? undefined : d.engine.config.repoByRef(repo), hostOf(d).view(ext));
   const view = (id: string, repo: string | undefined) => {
     const ext = setOf(d, repo).get(id);
-    return ext === undefined ? null : hostOf(d).view(ext);
+    return ext === undefined ? null : viewIn(repo, ext);
   };
   return new Hono()
     .get("/integrations", valid("query", repoQuery), (c) => {
-      const host = hostOf(d);
-      return c.json({ items: setOf(d, c.req.valid("query").repo).list.map((e) => host.view(e)) });
+      const repo = c.req.valid("query").repo;
+      return c.json({ items: setOf(d, repo).list.map((e) => viewIn(repo, e)) });
     })
     .get("/integrations/:id", valid("query", repoQuery), (c) => {
       const ext = setOf(d, c.req.valid("query").repo).get(c.req.param("id"));
       if (ext === undefined) throw new HttpError(404, `unknown integration ${c.req.param("id")}`);
-      return c.json(hostOf(d).view(ext));
+      return c.json(viewIn(c.req.valid("query").repo, ext));
     })
     .patch("/integrations/:id", valid("query", targetQuery), valid("json", toggleBody), async (c) => {
       const q = c.req.valid("query");

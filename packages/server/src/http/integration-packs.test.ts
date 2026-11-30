@@ -115,4 +115,24 @@ describe("bundled packs follow their integration", () => {
     await ctx.call("PATCH", "/integrations/github?scope=user", { enabled: true });
     expect(packsKey(ctx.home)).toEqual({ "arise/code": { config: {} } });
   });
+
+  it("exposes the bundled pack, conflicts and dependents on the integration view", async () => {
+    const ctx = setup(
+      "configVersion: 1\nmodel: test/default\nmodules:\n  code: { enabled: true }\npacks:\n  arise/code: { enabled: false }\n",
+    );
+    const code = (await ctx.call("GET", "/integrations/code")).data;
+    expect(code).toMatchObject({
+      enabled: false,
+      enabledBy: "pack",
+      pack: { id: "arise/code", enabled: false, status: "disabled" },
+      dependents: [],
+    });
+    expect((code["conflicts"] as string[])[0]).toBe("packs.arise/code.enabled=false overrides modules.code.enabled=true");
+    const github = (await ctx.call("GET", "/integrations/github")).data;
+    expect(github).toMatchObject({ enabledBy: "module", conflicts: [], pack: { id: "arise/github" } });
+    await ctx.call("PATCH", "/integrations/code?scope=user", { enabled: true });
+    expect((await ctx.call("GET", "/integrations/code")).data).toMatchObject({ enabledBy: "module", conflicts: [], enabled: true });
+    const list = (await ctx.call("GET", "/integrations")).data["items"] as Array<{ id: string; pack: unknown }>;
+    expect(list.find((item) => item.id === "telegram")?.pack).toBeNull();
+  });
 });

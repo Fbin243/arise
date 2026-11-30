@@ -40,7 +40,11 @@ export function formatQuestLine(
 export function formatIntegration(e: ModuleView): string {
   const state = e.running ? "running" : e.status;
   const issues = e.problems.length > 0 ? `  ${e.problems.join("; ")}` : "";
-  return `${e.id.padEnd(12)} ${state}${issues}`;
+  const head = `${e.id.padEnd(12)} ${state}${issues}`;
+  const pack = e.pack === null ? [] : [`  pack ${e.pack.id} [${e.pack.status}]`];
+  const dependents = e.dependents.length === 0 ? [] : [`  used by ${e.dependents.join(", ")}`];
+  const conflicts = e.conflicts.map((conflict) => `  conflict: ${conflict}`);
+  return [head, ...pack, ...dependents, ...conflicts].join("\n");
 }
 
 export function formatCron(j: CronView): string {
