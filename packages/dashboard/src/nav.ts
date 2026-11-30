@@ -39,7 +39,6 @@ export const NAV: NavGroup[] = [
   {
     label: "Observe",
     items: [
-      { tab: "sessions", label: "Sessions", icon: "terminal" },
       { tab: "analytics", label: "Analytics", icon: "chart" },
       { tab: "logs", label: "Logs", icon: "file" },
     ],

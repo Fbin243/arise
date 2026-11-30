@@ -6,7 +6,6 @@ export type Tab =
   | "mcps"
   | "tools"
   | "triggers"
-  | "sessions"
   | "analytics"
   | "logs"
   | "cron"
@@ -33,7 +32,6 @@ export const TABS: Tab[] = [
   "mcps",
   "tools",
   "triggers",
-  "sessions",
   "analytics",
   "logs",
   "cron",
@@ -66,6 +64,7 @@ function decode(value: string): string | null {
 export function parseHash(hash: string): Route {
   const trimmed = hash.replace(/^#\/?/, "").split("?")[0] ?? "";
   const [head = "", ...rest] = trimmed.split("/");
+  if (head === "sessions") return { tab: "quests", id: null };
   if (head === "watchers") return { tab: "cron", id: decode(rest.join("/")) };
   if (head === "") return DEFAULT_ROUTE;
   if (!isTab(head)) return { tab: "error", id: trimmed };

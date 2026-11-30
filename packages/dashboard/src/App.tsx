@@ -13,7 +13,6 @@ import { ChannelsPage } from "./pages/ChannelsPage";
 import { QuestsPage } from "./pages/QuestsPage";
 import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
-import { SessionsPage } from "./pages/SessionsPage";
 import type { Route } from "./router";
 import { ScopeProvider } from "./scope";
 import { Shell } from "./Shell";
@@ -54,8 +53,6 @@ function Page({ route }: { route: Route }) {
       return <IntegrationsPage />;
     case "packs":
       return <PacksPage />;
-    case "sessions":
-      return <SessionsPage />;
     case "analytics":
       return <AnalyticsPage />;
     case "logs":

@@ -12,3 +12,9 @@ test("Triggers sits in Work and the go shortcut targets it", async () => {
   expect(work?.items.map((item) => item.tab)).toContain("triggers");
   expect(ACTIONS.find((action) => action.id === "go.triggers")?.tab).toBe("triggers");
 });
+
+test("Sessions is no longer a navigation entry or shortcut", async () => {
+  const { ACTION_IDS } = await import("./shortcuts");
+  expect(NAV.flatMap((group) => group.items).some((item) => item.label === "Sessions")).toBe(false);
+  expect(ACTION_IDS.map(String)).not.toContain("go.sessions");
+});

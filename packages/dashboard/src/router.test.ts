@@ -53,3 +53,10 @@ describe("triggers route", () => {
     expect(buildHash("triggers", "a b")).toBe("#/triggers/a%20b");
   });
 });
+
+describe("retired tabs", () => {
+  it("sends the old sessions hash to quests", () => {
+    expect(parseHash("#/sessions")).toEqual({ tab: "quests", id: null });
+    expect(parseHash("#/sessions/abc")).toEqual({ tab: "quests", id: null });
+  });
+});
