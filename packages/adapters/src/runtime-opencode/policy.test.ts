@@ -34,8 +34,24 @@ test("classifies the pinned V2 documented tools and utilities", () => {
 });
 
 test("leaves undeclared permissions to the runtime", () => {
-  const rules = permissions(profile);
-  expect(rules).toEqual([]);
+  expect(permissions(profile)).toEqual([{ action: "edit", resource: "*", effect: "deny" }]);
+});
+
+test("derives edit access from workspace permission so read never grants edit", () => {
+  const read = permissions({ ...profile, binding: { ...profile.binding, permissions: { workspace: "read" } } });
+  const write = permissions({ ...profile, binding: { ...profile.binding, permissions: { workspace: "write" } } });
+  expect(read).toContainEqual({ action: "edit", resource: "*", effect: "deny" });
+  expect(read).not.toContainEqual({ action: "edit", resource: "*", effect: "allow" });
+  expect(write).toContainEqual({ action: "edit", resource: "*", effect: "allow" });
+  expect(write).not.toContainEqual({ action: "edit", resource: "*", effect: "deny" });
+});
+
+test("an explicit edit toggle still overrides the workspace default", () => {
+  const rules = permissions({ ...profile, tools: { edit: true } });
+  expect(rules.slice(-2)).toEqual([
+    { action: "edit", resource: "*", effect: "deny" },
+    { action: "edit", resource: "*", effect: "allow" },
+  ]);
 });
 
 test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP tools/resources", () => {
@@ -68,7 +84,10 @@ test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP too
 test("opts into unrestricted shell for one profile without changing other restrictions", () => {
   const granted = permissions({ ...profile, tools: { shell: true } });
   expect(granted).toContainEqual({ action: "shell", resource: "*", effect: "allow" });
-  expect(granted).toEqual([{ action: "shell", resource: "*", effect: "allow" }]);
+  expect(granted).toEqual([
+    { action: "edit", resource: "*", effect: "deny" },
+    { action: "shell", resource: "*", effect: "allow" },
+  ]);
   expect(permissions(profile)).not.toContainEqual({ action: "shell", resource: "*", effect: "allow" });
   expect(permissions({ ...profile, tools: { shell: false } })).not.toContainEqual({
     action: "shell",
@@ -90,13 +109,14 @@ test("applies arbitrary agent permission overrides last, including disabled base
     { action: "read", resource: "*", effect: "deny" },
     { action: "custom_tool", resource: "*", effect: "allow" },
   ]);
-  expect(permissions(profile)).toEqual([]);
+  expect(permissions(profile)).toEqual([{ action: "edit", resource: "*", effect: "deny" }]);
 });
 
 test("supports explicit deny defaults before declared capabilities and individual overrides", () => {
   const rules = permissions({ ...profile, tools: { "*": false, read: true, edit: false } });
   expect(rules).toEqual([
     { action: "*", resource: "*", effect: "deny" },
+    { action: "edit", resource: "*", effect: "deny" },
     { action: "read", resource: "*", effect: "allow" },
     { action: "edit", resource: "*", effect: "deny" },
   ]);

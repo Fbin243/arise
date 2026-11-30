@@ -68,6 +68,8 @@ export function permissions(profile: Profile): Rule[] {
   for (const tool of profile.binding.tools) {
     rules.push({ action: "shell", resource: [tool.command, ...tool.args, "*"].join(" "), effect: "allow" });
   }
+  const edit = profile.binding.permissions.workspace === "write" ? "allow" : "deny";
+  rules.push({ action: "edit", resource: "*", effect: edit });
   for (const skill of profile.binding.skills) rules.push({ action: "skill", resource: skillName(skill), effect: "allow" });
   for (const mcp of profile.binding.mcps) {
     const name = serverName(mcp);
