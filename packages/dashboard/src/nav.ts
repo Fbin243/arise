@@ -31,8 +31,7 @@ export const NAV: NavGroup[] = [
       { tab: "skills", label: "Skills", icon: "book" },
       { tab: "mcps", label: "MCP", icon: "blocks" },
       { tab: "tools", label: "Tools", icon: "wrench" },
-      { tab: "integrations", label: "Integrations", icon: "code" },
-      { tab: "packs", label: "Packs", icon: "package" },
+      { tab: "extensions", label: "Extensions", icon: "package" },
     ],
   },
   {

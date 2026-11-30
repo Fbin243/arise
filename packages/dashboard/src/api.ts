@@ -245,6 +245,7 @@ export const api = {
     const [owner = "", name = ""] = id.split("/");
     return unwrap(http().api.packs[":owner"][":name"].settings.$put({ param: { owner, name }, query: scopeQuery(scope), json: body }));
   },
+  verifyPacks: (scope: Scope) => unwrap(http().api.packs.verify.$get({ query: scopeQuery(scope) })),
   outdatedPacks: (scope: Scope) => unwrap(http().api.packs.outdated.$get({ query: scopeQuery(scope) })),
   configSchema: () => unwrap(http().api.config.schema.$get()),
   registrySchemas: () => unwrap(http().api.registry.schemas.$get()),

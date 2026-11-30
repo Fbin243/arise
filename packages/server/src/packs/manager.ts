@@ -5,6 +5,7 @@ import type { LockEntry } from "./lock.js";
 import { parseSpec } from "./spec.js";
 import { type PlannedPack, type StageContext, discardPlanned, stagePack, tokenOf } from "./stage.js";
 import { type PackScope, activate, installDir, installedPacks, readScopeLock, removePack, stagingDir, verifyScope } from "./store.js";
+import type { IntegrationStates } from "./integration-check.js";
 import type { SourceOptions } from "./source.js";
 import type { InspectContext } from "./trust.js";
 import { PackError, hashTree } from "./tree.js";
@@ -225,8 +226,8 @@ export class PackManager {
     return removePack(scope, id, { force });
   }
 
-  verify(scope: PackScope) {
-    return verifyScope(scope);
+  verify(scope: PackScope, states?: IntegrationStates) {
+    return verifyScope(scope, states);
   }
 
   list(scope: PackScope) {

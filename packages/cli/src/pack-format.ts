@@ -58,6 +58,7 @@ export function formatPlanned(pack: Planned): string[] {
     `  environment: ${list(report.env)}`,
     `  binaries:    ${list(report.bins.map((bin) => `${bin.name}${bin.found ? "" : " (not found)"}`))}`,
     `  requires:    ${list(Object.entries(report.requires).map(([id, range]) => `${id} ${range}`))}`,
+    ...(report.integrations.length > 0 ? [`  integrations: ${report.integrations.join(", ")}`] : []),
     ...(conflicts.length > 0 ? [`  conflicts:   ${conflicts.join(", ")}`] : []),
     ...scriptLines(pack),
     ...report.warnings.map((warning) => `  warning: ${warning}`),
@@ -77,7 +78,8 @@ export function formatInspection(view: InspectionView): string[] {
 export function formatPack(pack: PackView): string {
   const where = pack.tier === "builtin" ? "builtin" : pack.tier;
   const state = pack.status === "active" ? "" : `  [${pack.status}]`;
-  return `${pack.id}@${pack.version}  ${where}${state}  ${pack.description}`;
+  const warned = pack.warnings.length === 0 ? "" : `  [${pack.warnings.join("; ")}]`;
+  return `${pack.id}@${pack.version}  ${where}${state}  ${pack.description}${warned}`;
 }
 
 export function formatOutdated(report: PackOutdatedReport): string[] {
@@ -90,7 +92,7 @@ export function formatOutdated(report: PackOutdatedReport): string[] {
 
 export function formatVerify(report: PackVerifyReport): string[] {
   if (report.results.length === 0) return ["no packs installed"];
-  return report.results.map((r) => (r.ok ? `ok       ${r.id}@${r.version}` : `MODIFIED ${r.id}@${r.version}: ${r.problems.join("; ")}`));
+  return report.results.map((r) => (r.ok ? `ok       ${r.id}@${r.version}` : `FAILED   ${r.id}@${r.version}: ${r.problems.join("; ")}`));
 }
 
 export function formatValidation(report: PackToolReport): string[] {

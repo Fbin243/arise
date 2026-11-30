@@ -24,7 +24,7 @@ Layering and core vocabulary restrictions are enforced by `scripts/rules.ts`. Do
 
 `QuestService` composes commands, queries, configuration, automation and recovery. Integration modules are registered statically; users cannot add application modules loaded into the daemon. They add registry declarations and executables instead.
 
-Built-in settings live under `modules.<id>`. Invalid modules are disabled with problems; pipelines referencing unavailable contributions are rejected. Global settings and registry entries resolve across bundled assets, packs, user and project layers. Writes through the API reload affected configuration. See [Configuration](config.md) and [Packs](packs.md).
+Built-in settings live under `modules.<id>`, and the same key decides whether the bundled pack of that integration is enabled (see [Packs](packs.md#resolution-and-configuration)); installed packs are enabled through `packs.<id>`. Invalid modules are disabled with problems; pipelines referencing unavailable contributions are rejected. Global settings and registry entries resolve across bundled assets, packs, user and project layers. Writes through the API reload affected configuration. See [Configuration](config.md) and [Packs](packs.md).
 
 ## Execution and state
 

@@ -8,6 +8,7 @@ import { z } from "zod";
 export const MANIFEST_FILE = "arise-pack.yaml";
 
 export const PACK_ID = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/;
+const INTEGRATION_ID = /^[a-z0-9][a-z0-9._-]*$/;
 const ENTRY_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 const BIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
@@ -30,6 +31,7 @@ export type ExportKind = (typeof EXPORT_KINDS)[number];
 
 const packId = z.string().regex(PACK_ID, "a pack id looks like owner/name (lowercase letters, digits, . _ -)");
 const range = z.string().refine((value) => validRange(value) !== null, "not a valid semver range");
+const integrationId = z.string().regex(INTEGRATION_ID, "an integration id such as github (lowercase letters, digits, . _ -, no slash)");
 const envName = z.string().regex(ENV_NAME, "an environment variable name such as ZENDESK_TOKEN");
 const entryList = z.array(z.string().regex(ENTRY_NAME)).default([]);
 
@@ -54,6 +56,7 @@ export const ManifestSchema = z.strictObject({
     .strictObject({
       packs: z.record(packId, range).default({}),
       sources: z.record(packId, z.string().min(1)).default({}),
+      integrations: z.array(integrationId).default([]),
       env: z.array(envName).default([]),
       bins: z.array(z.string().regex(BIN_NAME)).default([]),
     })

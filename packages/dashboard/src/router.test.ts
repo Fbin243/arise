@@ -15,6 +15,15 @@ describe("router", () => {
     expect(parseHash("#/cron/nightly")).toEqual({ tab: "cron", id: "nightly" });
   });
 
+  it("redirects the old integrations and packs tabs to extensions", () => {
+    expect(parseHash("#/integrations")).toEqual({ tab: "extensions", id: null });
+    expect(parseHash("#/integrations/code")).toEqual({ tab: "extensions", id: "code" });
+    expect(parseHash("#/packs")).toEqual({ tab: "extensions", id: null });
+    expect(parseHash("#/packs/acme%2Fhello")).toEqual({ tab: "extensions", id: "acme/hello" });
+    expect(parseHash("#/extensions/acme%2Fhello")).toEqual({ tab: "extensions", id: "acme/hello" });
+    expect(buildHash("extensions", "acme/hello")).toBe("#/extensions/acme%2Fhello");
+  });
+
   it("routes the routes page", () => {
     expect(parseHash("#/routes")).toEqual({ tab: "routes", id: null });
     expect(buildHash("routes")).toBe("#/routes");

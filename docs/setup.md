@@ -258,7 +258,7 @@ Secrets are loaded at startup from the environment and home `.env`. `GITHUB_TOKE
 
 ## Built-in integrations
 
-Configure built-ins under `modules.<id>`, or use the Integrations page and `arise integration list`, `arise integration enable <id>`, `arise integration disable <id>`. Invalid integration settings disable that integration with reported problems; dependent pipelines cannot run.
+Configure built-ins under `modules.<id>`, or use the Extensions page and `arise integration list`, `arise integration enable <id>`, `arise integration disable <id>`. Invalid integration settings disable that integration with reported problems; dependent pipelines cannot run.
 
 The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Override per quest with `--grill` or `--direct`. Answer with `arise answer <id> "..."`, approve with `arise approve <id>`, request revisions with `arise feedback <id> "..."`.
 

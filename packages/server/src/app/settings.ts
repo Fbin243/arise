@@ -98,6 +98,19 @@ function recordOf(v: unknown): Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
+export function dropPackEnabled(t: Target, packId: string): void {
+  const path = configPathOf(t);
+  const doc = readYamlFile(path);
+  const packs = recordOf(doc[PACKS_KEY]);
+  const entry = recordOf(packs[packId]);
+  if (!("enabled" in entry)) return;
+  assertWritable(path);
+  const rest = Object.fromEntries(Object.entries(entry).filter(([key]) => key !== "enabled"));
+  const kept = Object.fromEntries(Object.entries(packs).filter(([key]) => key !== packId));
+  const nextPacks = Object.keys(rest).length === 0 ? kept : { ...kept, [packId]: rest };
+  writeFileSync(path, stringify({ ...withoutPacks(doc), [PACKS_KEY]: nextPacks }));
+}
+
 export function updateIntegrationConfig(
   t: Target,
   id: string,

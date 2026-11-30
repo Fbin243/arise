@@ -12,8 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
 import { FactsPanel } from "./FactsPanel";
-import { IntegrationsPage } from "../pages/IntegrationsPage";
-import { PacksPage } from "../pages/PacksPage";
+import { ExtensionsPage } from "../pages/ExtensionsPage";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import type { TranscriptSession } from "../api";
 import { EventsTable } from "./EventsTable";
@@ -399,17 +398,17 @@ test("find reveals loaded facts, pack settings and integration settings without 
     const path = new URL(String(request)).pathname;
     if (path === "/api/packs") return Response.json({ packs: [{
       id: "fixture-pack", version: "1", status: "active", tier: "builtin", enabled: true, description: "",
-      config: { marker: "package config needle" }, configSchema: null, provides: {}, requires: { env: [] }, problems: [],
+      config: { marker: "package config needle" }, configSchema: null, provides: {}, requires: { env: [], integrations: [] }, problems: [], warnings: [],
       permissions: { network: [], workspace: "none", repo: false, secrets: [] },
     }] });
     if (path === "/api/integrations") return Response.json({ items: [{
       id: "fixture-integration", status: "active", enabled: true, running: false, runtimeError: null, description: "",
       rawConfig: { marker: "integration config needle" }, requiredEnv: [], missingEnv: [], problems: [],
-      steps: [], probes: [], events: [], webhooks: [],
+      steps: [], probes: [], events: [], webhooks: [], pack: null, enabledBy: "module", conflicts: [], dependents: [],
     }] });
     return Response.json({ items: [] });
   }));
-  await render(<main id="main"><FactsPanel questId="fixture" facts={{ marker: "facts config needle" }} /><PacksPage /><IntegrationsPage /></main>);
+  await render(<main id="main"><FactsPanel questId="fixture" facts={{ marker: "facts config needle" }} /><ExtensionsPage route={{ tab: "extensions", id: null }} /></main>);
   await act(async () => { await Bun.sleep(30); });
   expect(document.querySelectorAll("#main textarea").length).toBe(0);
   await key(required("#main"), "f", { metaKey: true });

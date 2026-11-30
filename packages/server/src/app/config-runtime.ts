@@ -32,6 +32,7 @@ import type { Kernel } from "./kernel.js";
 import { reloadTriggers } from "./jobs.js";
 import type { ServiceOptions } from "./options.js";
 import { defaultRepo } from "./workspace-repo.js";
+import { statesOf } from "../packs/integration-check.js";
 
 type Declared = { decl: EventDecl } | { problem: string };
 
@@ -113,6 +114,7 @@ export class ConfigRuntime {
       projectDir,
       defaultsDir: this.defaultsDir,
       moduleLayers: set.list.filter((entry) => entry.dir !== "").map((entry) => ({ dir: entry.dir, source: entry.source })),
+      integrations: statesOf(set.list),
       moduleStates: new Map(set.list.map((entry) => [entry.dir, { enabled: entry.status === "active", problems: entry.problems }])),
       set,
       agentOverrides: config.agents,

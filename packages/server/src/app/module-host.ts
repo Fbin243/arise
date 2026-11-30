@@ -105,7 +105,9 @@ export class ModuleHost {
       if (!existsSync(join(candidate.dir, "arise-pack.yaml"))) continue;
       const manifest = readManifest(candidate.dir).manifest;
       const setting = manifest === undefined ? undefined : settings[manifest.id];
-      if (setting !== undefined) combined[candidate.id] = { ...config[candidate.id], ...setting.config, enabled: setting.enabled };
+      if (setting === undefined) continue;
+      const merged = { ...config[candidate.id], ...setting.config };
+      combined[candidate.id] = setting.enabled === undefined ? merged : { ...merged, enabled: setting.enabled };
     }
     return buildSet(this.candidates, combined, this.env);
   }

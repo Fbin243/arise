@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `requires.integrations` in pack manifests. An unknown integration blocks installation, an inactive one warns, and `pack verify` reports it.
+- `GET /api/integrations` returns the bundled `pack`, `enabledBy`, `conflicts` and `dependents`; pack views carry `warnings`.
+- Dashboard Extensions tab replacing Integrations and Packs, with `g x`; old `#/integrations` and `#/packs` links redirect.
+
+### Changed
+
+- The integration owns the enabled state of its bundled pack. `PUT /api/packs/:owner/:name/settings` returns `409` for `enabled` on a bundled pack, and `PATCH /api/integrations/:id` removes a stale `packs.<id>.enabled`. A deprecated pack-level override is still honoured and reported as a conflict.
+- `arise pack verify` prints `FAILED` instead of `MODIFIED` for failing packs, because integration problems are reported too.
+
+### Fixed
+
+- A `packs.<id>` entry that only sets `config` no longer re-enables a disabled integration.
+
 ## [1.0.0] - 2026-11-27
 
 First non-prerelease version, distributed through the private repository. Default assets are Darwin arm64 and x64 CLI archives, the Apple silicon macOS DMG and `SHA256SUMS`. Linux artifacts remain opt-in; no Intel DMG is produced.

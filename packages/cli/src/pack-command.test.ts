@@ -30,6 +30,7 @@ const REPORT = {
     { name: "ghost", found: false },
   ],
   requires: { "acme/lib": "^1" },
+  integrations: ["github"],
   conflicts: { "acme/old": "*" },
   provides: { pipelines: ["p"], agents: [] },
   problems: [],
@@ -102,6 +103,7 @@ describe("pack formatting", () => {
       "ghost (not found)",
       "secrets:     TOK",
       "conflicts:   acme/old *",
+      "integrations: github",
       "modified scripts/a.py (script)",
       "+b",
       "no sandbox",
@@ -112,14 +114,19 @@ describe("pack formatting", () => {
   });
 
   it("formats lists and reports", () => {
-    expect(formatPack({ id: "a/b", version: "1.0.0", tier: "builtin", status: "invalid", description: "x" } as never)).toBe(
+    expect(formatPack({ id: "a/b", version: "1.0.0", tier: "builtin", status: "invalid", description: "x", warnings: [] } as never)).toBe(
       "a/b@1.0.0  builtin  [invalid]  x",
     );
+    expect(
+      formatPack({ id: "a/b", version: "1.0.0", tier: "user", status: "active", description: "x", warnings: ["needs github"] } as never),
+    ).toBe("a/b@1.0.0  user  x  [needs github]");
     expect(formatOutdated({ items: [] })).toEqual(["no packs installed"]);
     expect(formatOutdated({ items: [{ id: "a/b", current: "1.0.0", latest: "1.1.0", newer: true, note: "n" }] } as never)).toEqual([
       "a/b  1.0.0  -> 1.1.0  (n)",
     ]);
-    expect(formatVerify({ results: [{ id: "a/b", version: "1", ok: false, problems: ["p"] }] })).toEqual(["MODIFIED a/b@1: p"]);
+    expect(formatVerify({ results: [{ id: "a/b", version: "1", ok: false, problems: ["p"], integrations: [] }] })).toEqual([
+      "FAILED   a/b@1: p",
+    ]);
     expect(formatVerify({ results: [] })).toEqual(["no packs installed"]);
     expect(formatValidation({ ok: false, files: 2, problems: ["p"], warnings: ["w"], report: undefined } as never)).toEqual([
       "warning: w",
@@ -213,7 +220,10 @@ describe("pack commands", () => {
         "POST /api/packs/restore": { upToDate: true },
         "GET /api/packs/outdated": { items: [{ id: "a/b", scope: "user", current: "1.0.0", latest: null, newer: false }] },
         "GET /api/packs/verify": { results: [{ id: "a/b", version: "1.0.0", ok: false, problems: ["x"] }] },
-        "GET /api/packs": { packs: [{ id: "a/b", version: "1.0.0", tier: "user", status: "active", description: "d" }], problems: ["pw"] },
+        "GET /api/packs": {
+          packs: [{ id: "a/b", version: "1.0.0", tier: "user", status: "active", description: "d", warnings: [] }],
+          problems: ["pw"],
+        },
         "DELETE /api/packs/a/b": { ok: true, removed: ["a/b"], reloadProblems: [] },
         "PUT /api/packs/a/b/settings": { ok: true, path: "/home/config.yaml", reloadProblems: [] },
         "GET /api/packs/search": { results: [{ id: "a/b", source: "github:a/b", description: "d" }], problems: ["idx"] },
@@ -233,7 +243,7 @@ describe("pack commands", () => {
       expect.arrayContaining([
         "everything in packs.lock is already installed",
         "a/b  1.0.0  up to date",
-        "MODIFIED a/b@1.0.0: x",
+        "FAILED   a/b@1.0.0: x",
         "a/b@1.0.0  user  d",
         "warning: pw",
         "removed a/b",

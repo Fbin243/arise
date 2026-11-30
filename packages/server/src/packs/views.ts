@@ -34,6 +34,7 @@ export interface PackView {
   enabled: boolean;
   status: "active" | "disabled" | "invalid";
   problems: string[];
+  warnings: string[];
   description: string;
   arise: string;
   permissions: LoadedPack["manifest"]["permissions"];
