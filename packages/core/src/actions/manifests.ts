@@ -1,6 +1,16 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { caps, defineAction, outcome, type ActionDefinition, type Capability } from "@arise/sdk/plugin";
+import {
+  caps,
+  defineAction,
+  outcome,
+  type ActionDefinition,
+  type ActionResult,
+  type Capability,
+  type StepContext,
+} from "@arise/sdk/plugin";
+import { kernel } from "../exec/kernel-cap.js";
+import { type ManifestScript, runManifestV2 } from "./manifest-run.js";
 import type { Layer } from "../registry/load.js";
 import { ConceptFileError, readActionFile } from "../registry/concept-file.js";
 import type { z } from "zod";
@@ -11,7 +21,7 @@ import { jsonSchema } from "./json-schema.js";
 import { parseSource, problemAt } from "../registry/yaml-source.js";
 import { readFileSync } from "node:fs";
 
-const CAPABILITIES: ReadonlyMap<string, Capability<unknown>> = new Map(Object.values(caps).map((cap) => [cap.id, cap]));
+const CAPABILITIES: ReadonlyMap<string, Capability<unknown>> = new Map([...Object.values(caps), kernel].map((cap) => [cap.id, cap]));
 
 export type ActionManifest = z.input<typeof ActionFileSchema> & { id: string };
 
@@ -24,6 +34,7 @@ export function manifestAction(input: ActionManifest): ActionDefinition {
     if (cap === undefined) throw new Error(`action ${manifest.id}: unknown capability ${id}`);
     return cap;
   });
+  const granted = new Set([...requires.map((cap) => cap.id), caps.scripts.id]);
   return defineAction({
     id: manifest.id,
     options: jsonSchema(manifest.with),
@@ -31,24 +42,29 @@ export function manifestAction(input: ActionManifest): ActionDefinition {
     requires: [...requires, caps.scripts],
     parallelSafe: manifest.parallelSafe,
     async run(ctx) {
-      const result = await ctx.use(caps.scripts).run({
-        run: script.run,
-        args: script.args,
-        env: script.env,
-        timeoutSec: script.timeoutSec,
-        cwd: ctx.quest.workdir ?? ctx.quest.repoPath ?? process.cwd(),
-        input: { params: ctx.with, quest: ctx.quest, facts: ctx.facts.all(), steps: ctx.steps },
-      });
-      if (result.kind === "failed") return outcome("fail", result.detail);
-      if (result.kind !== "json") throw new Error(`action ${manifest.id}: expected structured script output`);
-      const value = result.value;
-      const kind = value["outcome"] ?? "success";
-      if (kind !== "success" && kind !== "fail" && kind !== "revise" && kind !== "wait" && kind !== "halt") {
-        throw new Error(`action ${manifest.id}: invalid outcome ${String(kind)}`);
-      }
-      return outcome(kind, typeof value["detail"] === "string" ? value["detail"] : "", recordOf(value["outputs"]));
+      if (manifest.protocol === 2) return await runManifestV2(ctx, script, granted);
+      return await runLegacy(ctx, manifest.id, script);
     },
   });
+}
+
+async function runLegacy(ctx: StepContext, id: string, script: ManifestScript): Promise<ActionResult> {
+  const result = await ctx.use(caps.scripts).run({
+    run: script.run,
+    args: script.args,
+    env: script.env,
+    timeoutSec: script.timeoutSec,
+    cwd: ctx.quest.workdir ?? ctx.quest.repoPath ?? process.cwd(),
+    input: { params: ctx.with, quest: ctx.quest, facts: ctx.facts.all(), steps: ctx.steps },
+  });
+  if (result.kind === "failed") return outcome("fail", result.detail);
+  if (result.kind !== "json") throw new Error(`action ${id}: expected structured script output`);
+  const value = result.value;
+  const kind = value["outcome"] ?? "success";
+  if (kind !== "success" && kind !== "fail" && kind !== "revise" && kind !== "wait" && kind !== "halt") {
+    throw new Error(`action ${id}: invalid outcome ${String(kind)}`);
+  }
+  return outcome(kind, typeof value["detail"] === "string" ? value["detail"] : "", recordOf(value["outputs"]));
 }
 
 function actionFromFile(path: string, root: string): ActionDefinition {
