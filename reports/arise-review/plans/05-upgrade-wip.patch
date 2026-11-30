@@ -1,0 +1,896 @@
+diff --git a/packages/core/src/store/file-check.test.ts b/packages/core/src/store/file-check.test.ts
+index 8bd2d38..ebcdf5a 100644
+--- a/packages/core/src/store/file-check.test.ts
++++ b/packages/core/src/store/file-check.test.ts
+@@ -67,3 +67,9 @@ test("consolidating folds the write-ahead log into a single file", () => {
+   expect(again.query("SELECT a FROM t").get()).toEqual({ a: "x" });
+   again.close();
+ });
++
++test("a quick check reports the same state for a healthy file", () => {
++  const file = join(tmp(), "arise.db");
++  new Store(file).close();
++  expect(checkDatabaseFile(file, "quick")).toEqual({ integrity: "ok", schemaIndex: SCHEMA_INDEX });
++});
+diff --git a/packages/core/src/store/file-check.ts b/packages/core/src/store/file-check.ts
+index afcce8e..5266605 100644
+--- a/packages/core/src/store/file-check.ts
++++ b/packages/core/src/store/file-check.ts
+@@ -5,10 +5,10 @@ export interface FileCheck {
+   schemaIndex: number;
+ }
+ 
+-export function checkDatabaseFile(path: string): FileCheck {
++export function checkDatabaseFile(path: string, mode: "full" | "quick" = "full"): FileCheck {
+   const raw = new Database(path, { readwrite: true });
+   try {
+-    const rows = raw.query<Record<string, string>, []>("PRAGMA integrity_check").all();
++    const rows = raw.query<Record<string, string>, []>(mode === "quick" ? "PRAGMA quick_check" : "PRAGMA integrity_check").all();
+     const integrity = rows.map((row) => Object.values(row).join(" ")).join("; ");
+     const tables = raw.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_migrations'").all();
+     if (tables.length === 0) return { integrity, schemaIndex: 0 };
+diff --git a/packages/server/src/upgrade/service.ts b/packages/server/src/upgrade/service.ts
+index accfb4f..cfb8ba5 100644
+--- a/packages/server/src/upgrade/service.ts
++++ b/packages/server/src/upgrade/service.ts
+@@ -81,8 +81,8 @@ export class UpgradeService {
+     return runCheck({ identity: this.options.identity, catalog: this.catalog, platform: this.platform, arch: this.arch }, channel, force);
+   }
+ 
+-  async inspect(target: string | undefined, channel: Channel, preview: boolean): Promise<InspectionView> {
+-    const result = await inspect(
++  resolve(target: string | undefined, channel: Channel): ReturnType<typeof inspect> {
++    return inspect(
+       {
+         identity: this.options.identity,
+         catalog: this.catalog,
+@@ -98,8 +98,12 @@ export class UpgradeService {
+         enabled: this.options.enabled,
+         drainMs: this.options.drainMs,
+       },
+-      { target, channel, preview },
++      { target, channel, preview: true },
+     );
++  }
++
++  async inspect(target: string | undefined, channel: Channel, preview: boolean): Promise<InspectionView> {
++    const result = await this.resolve(target, channel);
+     if (preview || result.pinned === undefined || !result.view.canApply) return result.view;
+     return this.inspections.put(result.pinned);
+   }
+diff --git a/packages/server/src/upgrade/worker.ts b/packages/server/src/upgrade/worker.ts
+index 982830f..aa2cca8 100644
+--- a/packages/server/src/upgrade/worker.ts
++++ b/packages/server/src/upgrade/worker.ts
+@@ -3,7 +3,8 @@ import { Journal, type Outcome, type Projection, journalDir } from "./journal.js
+ import { SwapError, restoreBinary, swapIn } from "./swap.js";
+ import { awaitReady } from "./worker-validate.js";
+ import { type Child, type Failure, type Plan, type WorkerFs, type WorkerPorts, failure, proofOf } from "./worker-types.js";
+-import { join } from "node:path";
++import { rmSync } from "node:fs";
++import { dirname, join } from "node:path";
+ 
+ export const defaultFs: WorkerFs = {
+   snapshot: (plan) => createSnapshot(plan.home, plan.id).dir,
+@@ -13,7 +14,10 @@ export const defaultFs: WorkerFs = {
+     restoreSnapshot(plan.home, dir, failed);
+     return failed;
+   },
+-  swap: (plan) => swapIn(plan.dest, plan.candidate, plan.stamp),
++  swap: (plan) => {
++    swapIn(plan.dest, plan.candidate, plan.stamp);
++    rmSync(dirname(plan.candidate), { recursive: true, force: true });
++  },
+   restoreBinary: (plan) => restoreBinary(plan.dest, plan.oldCopy, plan.id),
+   prune: (plan) => {
+     pruneSnapshots(plan.home, 2, [plan.id]);
+diff --git a/packages/server/src/upgrade/archive.test.ts b/packages/server/src/upgrade/archive.test.ts
+new file mode 100644
+index 0000000..6e33b2f
+--- /dev/null
++++ b/packages/server/src/upgrade/archive.test.ts
+@@ -0,0 +1,88 @@
++import { describe, expect, test } from "bun:test";
++import { gzipSync } from "node:zlib";
++import { ArchiveError, extractMembers } from "./archive.js";
++
++function header(name: string, size: number, type: string, linkname = ""): Uint8Array {
++  const block = new Uint8Array(512);
++  const put = (value: string, at: number) => block.set(new TextEncoder().encode(value), at);
++  put(name, 0);
++  put("0000755\0", 100);
++  put("0000000\0", 108);
++  put("0000000\0", 116);
++  put(`${size.toString(8).padStart(11, "0")}\0`, 124);
++  put("00000000000\0", 136);
++  put("        ", 148);
++  put(type, 156);
++  put(linkname, 157);
++  put("ustar\0", 257);
++  put("00", 263);
++  const sum = block.reduce((a, b) => a + b, 0);
++  put(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
++  return block;
++}
++
++function entry(name: string, body: string, type = "0", linkname = ""): Uint8Array {
++  const data = new TextEncoder().encode(body);
++  const padded = new Uint8Array(Math.ceil(data.length / 512) * 512);
++  padded.set(data);
++  return new Uint8Array([...header(name, data.length, type, linkname), ...padded]);
++}
++
++function tarball(...entries: Uint8Array[]): Uint8Array {
++  return gzipSync(new Uint8Array([...entries.flatMap((e) => [...e]), ...new Uint8Array(1024)]));
++}
++
++function code(work: () => unknown): string {
++  try {
++    work();
++    return "none";
++  } catch (error) {
++    return error instanceof ArchiveError ? error.code : "other";
++  }
++}
++
++describe("extractMembers", () => {
++  test("extracts only the wanted regular members", () => {
++    const archive = tarball(entry("stem/", "", "5"), entry("stem/arise", "BINARY"), entry("stem/README.md", "doc"), entry("stem/build-info.json", "{}"));
++    const found = extractMembers(archive, ["stem/arise", "stem/build-info.json"], 1_000_000);
++    expect(new TextDecoder().decode(found.get("stem/arise"))).toBe("BINARY");
++    expect([...found.keys()].sort()).toEqual(["stem/arise", "stem/build-info.json"]);
++  });
++
++  test("rejects symlinks, hardlinks, devices, traversal and absolute paths", () => {
++    expect(code(() => extractMembers(tarball(entry("stem/arise", "", "2", "/etc/passwd")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("stem/arise", "", "1", "other")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("stem/dev", "", "3")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("../arise", "x")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("stem/../../arise", "x")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("/abs/arise", "x")), ["stem/arise"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("stem\\arise", "x")), ["stem/arise"], 1e6))).toBe("bad-archive");
++  });
++
++  test("rejects duplicates and missing members", () => {
++    expect(code(() => extractMembers(tarball(entry("stem/arise", "a"), entry("stem/arise", "b")), ["stem/arise"], 1e6))).toBe("duplicate-member");
++    expect(code(() => extractMembers(tarball(entry("stem/other", "a")), ["stem/arise"], 1e6))).toBe("missing-member");
++  });
++
++  test("rejects invalid or oversized archives", () => {
++    expect(code(() => extractMembers(new Uint8Array([1, 2, 3]), ["x"], 1e6))).toBe("bad-archive");
++    expect(code(() => extractMembers(tarball(entry("stem/arise", "x".repeat(5000))), ["stem/arise"], 1000))).toBe("too-large");
++    const truncated = gzipSync(entry("stem/arise", "x".repeat(1000)).slice(0, 700));
++    expect(code(() => extractMembers(truncated, ["stem/arise"], 1e6))).toBe("bad-archive");
++  });
++
++  test("honours pax and GNU long names", () => {
++    const long = `stem/${"d/".repeat(60)}arise`;
++    const pax = entry("PaxHeader", `${String(`${"path=".length + long.length + 4} path=${long}\n`.length)} path=${long}\n`, "x");
++    const named = tarball(pax, entry("short", "VIA-PAX"));
++    expect(code(() => extractMembers(named, [long], 1e6))).toBe("none");
++    const gnu = tarball(entry("././@LongLink", long, "L"), entry("short", "VIA-GNU"));
++    expect(new TextDecoder().decode(extractMembers(gnu, [long], 1e6).get(long))).toBe("VIA-GNU");
++  });
++
++  test("a numeric field that is not octal is rejected", () => {
++    const bad = header("stem/arise", 0, "0");
++    bad.set(new TextEncoder().encode("zzzzzzzzzzz\0"), 124);
++    expect(code(() => extractMembers(gzipSync(new Uint8Array([...bad, ...new Uint8Array(1024)])), ["stem/arise"], 1e6))).toBe("bad-archive");
++  });
++});
+diff --git a/packages/server/src/upgrade/archive.ts b/packages/server/src/upgrade/archive.ts
+new file mode 100644
+index 0000000..2ce371d
+--- /dev/null
++++ b/packages/server/src/upgrade/archive.ts
+@@ -0,0 +1,83 @@
++import { gunzipSync } from "node:zlib";
++
++const BLOCK = 512;
++const MAX_MEMBERS = 64;
++
++export class ArchiveError extends Error {
++  constructor(
++    readonly code: "bad-archive" | "missing-member" | "duplicate-member" | "too-large",
++    message: string,
++  ) {
++    super(message);
++    this.name = "ArchiveError";
++  }
++}
++
++function text(block: Uint8Array, from: number, length: number): string {
++  const slice = block.subarray(from, from + length);
++  const end = slice.indexOf(0);
++  return new TextDecoder().decode(end < 0 ? slice : slice.subarray(0, end));
++}
++
++function octal(block: Uint8Array, from: number, length: number): number {
++  const value = text(block, from, length).trim();
++  if (value === "") return 0;
++  if (!/^[0-7]+$/.test(value)) throw new ArchiveError("bad-archive", "unsupported numeric field");
++  return Number.parseInt(value, 8);
++}
++
++function safeName(raw: string): string {
++  const name = raw.replace(/\/+$/, "");
++  if (name === "" || name.startsWith("/") || name.includes("\0") || name.includes("\\") || /^[A-Za-z]:/.test(name)) {
++    throw new ArchiveError("bad-archive", `unsafe member path ${JSON.stringify(raw)}`);
++  }
++  if (name.split("/").some((part) => part === "..")) throw new ArchiveError("bad-archive", `member escapes the archive: ${JSON.stringify(raw)}`);
++  return name.split("/").filter((part) => part !== "" && part !== ".").join("/");
++}
++
++function paxPath(data: Uint8Array): string | undefined {
++  const body = Buffer.from(data).toString("utf8");
++  for (const record of body.split("\n")) {
++    const match = /^\d+ path=(.*)$/.exec(record);
++    if (match?.[1] !== undefined) return match[1];
++  }
++  return undefined;
++}
++
++export function extractMembers(archive: Uint8Array, wanted: readonly string[], maxBytes: number): Map<string, Uint8Array> {
++  let bytes: Uint8Array;
++  try {
++    bytes = gunzipSync(archive, { maxOutputLength: maxBytes });
++  } catch (error) {
++    const tooLarge = error instanceof RangeError || (error instanceof Error && "code" in error && error.code === "ERR_BUFFER_TOO_LARGE");
++    throw new ArchiveError(tooLarge ? "too-large" : "bad-archive", tooLarge ? "the archive expands beyond the allowed size" : "the archive is not valid gzip");
++  }
++  const found = new Map<string, Uint8Array>();
++  let pending: string | undefined;
++  let at = 0;
++  let members = 0;
++  while (at + BLOCK <= bytes.length && !bytes.subarray(at, at + BLOCK).every((b) => b === 0)) {
++    const block = bytes.subarray(at, at + BLOCK);
++    const size = octal(block, 124, 12);
++    const data = bytes.subarray(at + BLOCK, at + BLOCK + size);
++    if (data.length !== size) throw new ArchiveError("bad-archive", "truncated archive");
++    at += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
++    const kind = String.fromCharCode(block[156] ?? 0);
++    if (kind === "x") pending = paxPath(data);
++    else if (kind === "L") pending = text(data, 0, data.length);
++    else if (kind !== "g") {
++      members += 1;
++      if (members > MAX_MEMBERS) throw new ArchiveError("bad-archive", "too many members");
++      const prefix = text(block, 345, 155);
++      const name = safeName(pending ?? `${prefix === "" ? "" : `${prefix}/`}${text(block, 0, 100)}`);
++      pending = undefined;
++      if (kind === "5") continue;
++      if (kind !== "0" && kind !== "\0" && kind !== "7") throw new ArchiveError("bad-archive", `member ${name} is a link or special file`);
++      if (!wanted.includes(name)) continue;
++      if (found.has(name)) throw new ArchiveError("duplicate-member", `${name} appears twice`);
++      found.set(name, data.slice());
++    }
++  }
++  for (const name of wanted) if (!found.has(name)) throw new ArchiveError("missing-member", `${name} is not in the archive`);
++  return found;
++}
+diff --git a/packages/server/src/upgrade/coordinator.ts b/packages/server/src/upgrade/coordinator.ts
+new file mode 100644
+index 0000000..6f0af61
+--- /dev/null
++++ b/packages/server/src/upgrade/coordinator.ts
+@@ -0,0 +1,273 @@
++import { randomBytes, randomUUID } from "node:crypto";
++import { rmSync } from "node:fs";
++import { dirname } from "node:path";
++import type { MaintenanceGate } from "../app/maintenance.js";
++import { Journal, type JournalEvent, type Projection, journalDir, listOperations, project, readEvents, unfinishedOperation } from "./journal.js";
++import type { Pinned } from "./inspection.js";
++import { writePlan } from "./plan.js";
++import { registryProblems } from "./readiness.js";
++import type { UpgradeService } from "./service.js";
++import { runSmoke, stageCandidate, StageError } from "./stage.js";
++import { binaryStamp, keepOldCopy } from "./swap.js";
++import type { Plan } from "./worker-types.js";
++import type { QuestService } from "../app/quest-service.js";
++import { join } from "node:path";
++
++export interface ApplyRequest {
++  inspectionToken: string;
++  confirm: string;
++  idempotencyKey: string;
++}
++
++export type ApplyResult = { ok: true; operationId: string; reused: boolean } | { ok: false; status: 403 | 409 | 422 | 502 | 503; code: string; message: string };
++
++export interface CoordinatorDeps {
++  home: string;
++  apiBase: string;
++  service: UpgradeService;
++  engine: QuestService;
++  gate: MaintenanceGate;
++  enabled: boolean;
++  drainMs: number;
++  readinessMs: number;
++  windowMs: number;
++  stopWaitMs: number;
++  spawnWorker: (oldCopy: string, planFile: string) => void;
++  handoff: () => void;
++  report: (error: unknown) => void;
++  smoke?: typeof runSmoke;
++  now?: () => number;
++  keepOperations?: number;
++  workerWaitMs?: number;
++}
++
++const PRE_DRAIN: readonly string[] = ["inspected", "staged", "worker-ready", "draining"];
++
++const LABELS: Record<string, string> = {
++  empty: "preparing",
++  inspected: "preparing",
++  staged: "preparing",
++  "worker-ready": "preparing",
++  draining: "draining",
++  drained: "stopping",
++  stopped: "backing-up",
++  "backed-up": "installing",
++  swapped: "starting",
++  "candidate-started": "validating",
++  validating: "validating",
++  committing: "committing",
++  committed: "done",
++  aborted: "cancelled",
++  "rolling-back": "rolling-back",
++  "data-restored": "rolling-back",
++  "binary-restored": "rolling-back",
++  "rolled-back": "rolled-back",
++  "recovery-required": "recovery-required",
++};
++
++export interface OperationView {
++  id: string;
++  display: string;
++  state: string;
++  outcome: Projection["outcome"];
++  error: Projection["error"];
++  warnings: string[];
++  seq: number;
++  target: Record<string, unknown> | null;
++  guidance: string | null;
++}
++
++function refuse(status: 403 | 409 | 422 | 502 | 503, code: string, message: string): ApplyResult {
++  return { ok: false, status, code, message };
++}
++
++export class UpgradeCoordinator {
++  constructor(private readonly d: CoordinatorDeps) {}
++
++  private journal(id: string): Journal {
++    return new Journal(journalDir(this.d.home, id), this.d.now);
++  }
++
++  findByKey(key: string): string | undefined {
++    for (const id of listOperations(this.d.home)) {
++      const first = readEvents(journalDir(this.d.home, id))[0];
++      if (first?.type === "inspected" && first.data["key"] === key) return id;
++    }
++    return undefined;
++  }
++
++  private blocked(): ApplyResult | undefined {
++    if (!this.d.enabled) return refuse(403, "upgrade-disabled", "upgrades are disabled by server policy for this host");
++    const open = unfinishedOperation(this.d.home);
++    if (open?.projection.outcome === "recovery-required") {
++      return refuse(409, "recovery-required", `operation ${open.id} needs recovery before another upgrade can start`);
++    }
++    if (open !== undefined || this.d.gate.active) return refuse(409, "busy", "another upgrade is in progress");
++    return undefined;
++  }
++
++  async apply(request: ApplyRequest): Promise<ApplyResult> {
++    const earlier = this.findByKey(request.idempotencyKey);
++    if (earlier !== undefined) return { ok: true, operationId: earlier, reused: true };
++    const blocked = this.blocked();
++    if (blocked !== undefined) return blocked;
++    const pinned = this.d.service.inspections.take(request.inspectionToken);
++    if (pinned === undefined) return refuse(409, "stale-inspection", "this review has expired or was already used; inspect again");
++    if (request.confirm !== pinned.view.digest) return refuse(409, "confirm-mismatch", "the confirmation does not match the reviewed digest");
++    const stale = await this.revalidate(pinned);
++    if (stale !== undefined) return stale;
++    return await this.launch(pinned, request.idempotencyKey);
++  }
++
++  private async revalidate(pinned: Pinned): Promise<ApplyResult | undefined> {
++    const fresh = await this.d.service.resolve(pinned.view.target?.version, pinned.view.channel);
++    if (fresh.pinned === undefined || fresh.view.digest !== pinned.view.digest || !fresh.view.canApply) {
++      return refuse(409, "stale-inspection", "release, installation or configuration changed since the review; inspect again");
++    }
++    return undefined;
++  }
++
++  private async launch(pinned: Pinned, key: string): Promise<ApplyResult> {
++    const id = randomUUID();
++    const journal = this.journal(id);
++    journal.append("inspected", { key, target: pinned.view.target?.version ?? "", digest: pinned.view.digest });
++    const dest = this.d.service.options.identity().installation.destination;
++    if (dest === null) return this.fail(journal, "unsupported-installation", "no destination", 422);
++    const staged = await this.stage(pinned, dest, id).then(
++      (value) => value,
++      (error: unknown) => error,
++    );
++    if (staged instanceof Error) return this.fail(journal, staged instanceof StageError ? staged.code : "stage-failed", staged.message, 422);
++    const plan = this.plan(pinned, id, dest, staged);
++    journal.append("staged", { candidate: staged });
++    return await this.handoff(journal, plan);
++  }
++
++  private async stage(pinned: Pinned, dest: string, id: string): Promise<string> {
++    const stagedFile = await stageCandidate({
++      source: this.d.service.source,
++      assets: pinned.release.assets,
++      asset: pinned.asset,
++      version: pinned.release.version,
++      dest,
++      id,
++      smoke: this.d.smoke ?? runSmoke,
++    });
++    return stagedFile.candidate;
++  }
++
++  private plan(pinned: Pinned, id: string, dest: string, candidate: string): Plan {
++    const identity = this.d.service.options.identity();
++    const oldCopy = join(journalDir(this.d.home, id), "arise.old");
++    keepOldCopy(dest, oldCopy);
++    return {
++      id,
++      home: this.d.home,
++      dest,
++      candidate,
++      oldCopy,
++      stamp: binaryStamp(dest),
++      target: { version: pinned.release.version, buildId: pinned.asset.buildId, schemaIndex: pinned.manifest.schemaIndex },
++      current: { version: identity.productVersion, buildId: identity.buildId, schemaIndex: identity.schemaIndex },
++      baseline: registryProblems(this.d.engine),
++      nonce: randomBytes(24).toString("hex"),
++      apiBase: this.d.apiBase,
++      handoffMs: this.d.drainMs + 60_000,
++      stopWaitMs: this.d.stopWaitMs,
++      readinessMs: this.d.readinessMs,
++      windowMs: this.d.windowMs,
++    };
++  }
++
++  private async handoff(journal: Journal, plan: Plan): Promise<ApplyResult> {
++    const file = writePlan(plan);
++    this.d.spawnWorker(plan.oldCopy, file);
++    const ready = await this.waitFor(journal, "worker-ready", this.d.workerWaitMs ?? 10_000);
++    if (!ready) {
++      rmSync(dirname(plan.candidate), { recursive: true, force: true });
++      return this.fail(journal, "worker-unavailable", "the upgrade worker did not start", 502);
++    }
++    if (!this.d.gate.begin(plan.id)) return this.fail(journal, "busy", "the daemon is already in maintenance", 409);
++    journal.append("draining", { drainMs: this.d.drainMs });
++    this.pruneOld(plan.id);
++    this.drain(journal, plan);
++    return { ok: true, operationId: plan.id, reused: false };
++  }
++
++  private fail(journal: Journal, code: string, message: string, status: 409 | 422 | 502): ApplyResult {
++    journal.append("aborted", { code, message });
++    return refuse(status, code, message);
++  }
++
++  private async waitFor(journal: Journal, type: JournalEvent["type"], within: number): Promise<boolean> {
++    const deadline = Date.now() + within;
++    while (Date.now() < deadline) {
++      if (journal.projection().has(type)) return true;
++      await new Promise<void>((resolve) => setTimeout(resolve, 50));
++    }
++    return journal.projection().has(type);
++  }
++
++  private drain(journal: Journal, plan: Plan): void {
++    this.d.gate
++      .drain(plan.id, this.d.drainMs)
++      .then((result) => {
++        if (this.d.gate.operation !== plan.id || journal.projection().has("aborted")) return;
++        if (!result.drained) {
++          journal.append("aborted", { code: "drain-timeout", message: "running work did not finish in time", activity: result.activity });
++          this.d.gate.release(plan.id);
++          rmSync(dirname(plan.candidate), { recursive: true, force: true });
++          return;
++        }
++        journal.append("drained");
++        this.d.handoff();
++      })
++      .catch((error: unknown) => this.d.report(error));
++  }
++
++  cancel(id: string): { ok: true } | { ok: false; status: 404 | 409; message: string } {
++    const events = readEvents(journalDir(this.d.home, id));
++    if (events.length === 0) return { ok: false, status: 404, message: "unknown operation" };
++    const p = project(events);
++    if (p.outcome !== null || !PRE_DRAIN.includes(p.state) || p.has("drained")) {
++      return { ok: false, status: 409, message: "this upgrade is past the point where it can be cancelled; wait for it to finish or roll back" };
++    }
++    this.journal(id).append("aborted", { code: "cancelled", message: "cancelled by the operator" });
++    this.d.gate.release(id);
++    return { ok: true };
++  }
++
++  operation(id: string): OperationView | undefined {
++    const events = readEvents(journalDir(this.d.home, id));
++    if (events.length === 0) return undefined;
++    const p = project(events);
++    const guidance = p.outcome === "recovery-required" ? String(p.last("recovery-required")?.["guidance"] ?? "") : null;
++    return {
++      id,
++      display: LABELS[p.state] ?? p.state,
++      state: p.state,
++      outcome: p.outcome,
++      error: p.error,
++      warnings: p.warnings,
++      seq: p.seq,
++      target: { version: String(events[0]?.data["target"] ?? "") },
++      guidance: guidance === "" ? null : guidance,
++    };
++  }
++
++  events(id: string, after: number, limit = 500): { events: JournalEvent[]; gap: boolean } | undefined {
++    const all = readEvents(journalDir(this.d.home, id));
++    if (all.length === 0) return undefined;
++    const rest = all.filter((event) => event.seq > after);
++    const gap = rest.length > limit;
++    return { events: gap ? rest.slice(-limit) : rest, gap };
++  }
++
++  private pruneOld(current: string): void {
++    const keep = this.d.keepOperations ?? 20;
++    const ids = listOperations(this.d.home).filter((id) => id !== current);
++    for (const id of ids.slice(0, Math.max(0, ids.length - keep))) {
++      if (project(readEvents(journalDir(this.d.home, id))).outcome !== null) rmSync(journalDir(this.d.home, id), { recursive: true, force: true });
++    }
++  }
++}
+diff --git a/packages/server/src/upgrade/readiness.test.ts b/packages/server/src/upgrade/readiness.test.ts
+new file mode 100644
+index 0000000..c54b271
+--- /dev/null
++++ b/packages/server/src/upgrade/readiness.test.ts
+@@ -0,0 +1,50 @@
++import { afterEach, expect, test } from "bun:test";
++import { join } from "node:path";
++import { SCHEMA_INDEX, Store } from "@arise/core";
++import { setup } from "../app/test-support.js";
++import { createIdentity } from "./identity.js";
++import { buildReadiness, registryProblems } from "./readiness.js";
++import { proofOf } from "./worker-types.js";
++
++const closers: (() => void)[] = [];
++afterEach(() => {
++  for (const close of closers.splice(0)) close();
++});
++
++const installation = { kind: "source", canApply: false, reason: "source-checkout", destination: null, manual: null } as const;
++
++test("readiness reports phase, build, schema, integrity and proof for the booted operation", () => {
++  const ctx = setup();
++  closers.push(() => ctx.engine.close());
++  const dbPath = join(ctx.dir, "arise.db");
++  new Store(dbPath).close();
++  const identity = createIdentity("hash", installation, "boot-9");
++  ctx.engine.maintenance.holdAtBoot("op1");
++  const report = buildReadiness({ engine: ctx.engine, gate: ctx.engine.maintenance, identity, boot: { operation: "op1", nonce: "nonce-secret" }, dbPath, assetsOk: () => true });
++  expect(report).toMatchObject({
++    phase: "maintenance",
++    operation: "op1",
++    proof: proofOf("nonce-secret", "boot-9"),
++    bootId: "boot-9",
++    schemaIndex: SCHEMA_INDEX,
++    integrity: "ok",
++    assetsOk: true,
++  });
++  expect(JSON.stringify(report)).not.toContain("nonce-secret");
++});
++
++test("a normal boot has no proof and an unreadable database is reported, not thrown", () => {
++  const ctx = setup();
++  closers.push(() => ctx.engine.close());
++  const identity = createIdentity("hash", installation, "b");
++  const report = buildReadiness({ engine: ctx.engine, gate: ctx.engine.maintenance, identity, boot: undefined, dbPath: join(ctx.dir, "missing.db"), assetsOk: () => false });
++  expect(report).toMatchObject({ phase: "running", operation: null, proof: null, schemaIndex: 0, assetsOk: false });
++  expect(report.integrity).not.toBe("ok");
++});
++
++test("registry problems are deduplicated and sorted", () => {
++  const ctx = setup();
++  closers.push(() => ctx.engine.close());
++  ctx.engine.config.baseProblems = ["b problem", "a problem", "b problem"];
++  expect(registryProblems(ctx.engine)).toEqual(["a problem", "b problem"]);
++});
+diff --git a/packages/server/src/upgrade/readiness.ts b/packages/server/src/upgrade/readiness.ts
+new file mode 100644
+index 0000000..08da8b9
+--- /dev/null
++++ b/packages/server/src/upgrade/readiness.ts
+@@ -0,0 +1,50 @@
++import { checkDatabaseFile } from "@arise/core";
++import type { MaintenanceGate } from "../app/maintenance.js";
++import type { QuestService } from "../app/quest-service.js";
++import type { Identity } from "./identity.js";
++import { type Readiness, proofOf } from "./worker-types.js";
++
++export interface BootUpgrade {
++  operation: string;
++  nonce: string;
++}
++
++export function registryProblems(engine: QuestService): string[] {
++  const problems = [...engine.config.baseProblems, ...engine.config.basePacks.flatMap((pack) => pack.problems)];
++  for (const repo of engine.config.repos.values()) problems.push(...repo.problems, ...repo.packs.flatMap((pack) => pack.problems));
++  return [...new Set(problems)].sort();
++}
++
++export interface ReadinessInput {
++  engine: QuestService;
++  gate: MaintenanceGate;
++  identity: Identity;
++  boot: BootUpgrade | undefined;
++  dbPath: string;
++  assetsOk: () => boolean;
++}
++
++function integrity(path: string): { integrity: string; schemaIndex: number } {
++  try {
++    return checkDatabaseFile(path, "quick");
++  } catch (error) {
++    return { integrity: error instanceof Error ? error.message : String(error), schemaIndex: 0 };
++  }
++}
++
++export function buildReadiness(input: ReadinessInput): Readiness {
++  const { identity, boot, gate } = input;
++  const db = integrity(input.dbPath);
++  return {
++    phase: gate.phase,
++    operation: boot?.operation ?? null,
++    proof: boot === undefined ? null : proofOf(boot.nonce, identity.bootId),
++    bootId: identity.bootId,
++    productVersion: identity.productVersion,
++    buildId: identity.buildId,
++    schemaIndex: db.schemaIndex,
++    integrity: db.integrity,
++    problems: registryProblems(input.engine),
++    assetsOk: input.assetsOk(),
++  };
++}
+diff --git a/packages/server/src/upgrade/stage.test.ts b/packages/server/src/upgrade/stage.test.ts
+new file mode 100644
+index 0000000..28f0a7b
+--- /dev/null
++++ b/packages/server/src/upgrade/stage.test.ts
+@@ -0,0 +1,125 @@
++import { afterEach, describe, expect, test } from "bun:test";
++import { createHash } from "node:crypto";
++import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { StageError, runSmoke, stageCandidate } from "./stage.js";
++import type { ManifestAsset } from "./metadata.js";
++import type { ReleaseSource } from "./releases.js";
++import { computeBuildId } from "./build-id.js";
++
++const dirs: string[] = [];
++afterEach(() => {
++  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
++});
++
++const buildInfoJson = (version: string, assetsHash: string) => JSON.stringify({ version, assetsHash, buildId: computeBuildId(version, assetsHash) });
++const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
++
++function fixture(over: { corrupt?: boolean; badInfo?: boolean } = {}) {
++  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-stage-")));
++  dirs.push(root);
++  const stem = "arise-1.1.0-darwin-arm64";
++  const staging = join(root, "pkg", stem);
++  mkdirSync(staging, { recursive: true });
++  writeFileSync(join(staging, "arise"), "#!/bin/sh\necho 'arise 1.1.0 (api 1, config 1)'\n", { mode: 0o755 });
++  const info = over.badInfo === true ? buildInfoJson("9.9.9", "assets") : buildInfoJson("1.1.0", "assets");
++  writeFileSync(join(staging, "build-info.json"), info);
++  const packed = Bun.spawnSync(["tar", "-czf", join(root, `${stem}.tar.gz`), "-C", join(root, "pkg"), stem]);
++  expect(packed.exitCode).toBe(0);
++  const bytes = new Uint8Array(readFileSync(join(root, `${stem}.tar.gz`)));
++  const asset: ManifestAsset = {
++    name: `${stem}.tar.gz`,
++    platform: "darwin",
++    arch: "arm64",
++    size: bytes.byteLength,
++    sha256: sha(bytes),
++    binarySha256: sha(readFileSync(join(staging, "arise"))),
++    buildId: JSON.parse(info).buildId,
++    assetsHash: "assets",
++  };
++  const served = over.corrupt === true ? Uint8Array.from(bytes, (byte, i) => (i === 20 ? byte ^ 0xff : byte)) : bytes;
++  const source: ReleaseSource = { list: () => Promise.reject(new Error("unused")), download: () => Promise.resolve(served) };
++  const dest = join(root, "bin", "arise");
++  mkdirSync(join(root, "bin"));
++  writeFileSync(dest, "old", { mode: 0o755 });
++  return { root, asset, source, dest, assets: [{ name: asset.name, size: asset.size, url: "https://api.github.com/a" }] };
++}
++
++function input(f: ReturnType<typeof fixture>, smoke = runSmoke) {
++  return { source: f.source, assets: f.assets, asset: f.asset, version: "1.1.0", dest: f.dest, id: "op1", smoke };
++}
++
++async function failure(work: Promise<unknown>): Promise<string> {
++  try {
++    await work;
++    return "none";
++  } catch (error) {
++    return error instanceof StageError ? error.code : "other";
++  }
++}
++
++describe("stageCandidate", () => {
++  test("verifies, unpacks and stages an executable next to the destination", async () => {
++    const f = fixture();
++    const staged = await stageCandidate(input(f));
++    expect(staged.candidate).toBe(join(f.root, "bin", ".arise-upgrade-op1", "arise"));
++    expect(statSync(staged.candidate).mode & 0o111).not.toBe(0);
++    expect(readFileSync(f.dest, "utf8")).toBe("old");
++  });
++
++  test("a corrupted download is rejected before anything is staged", async () => {
++    const f = fixture({ corrupt: true });
++    expect(await failure(stageCandidate(input(f)))).toBe("digest-mismatch");
++    expect(existsSync(join(f.root, "bin", ".arise-upgrade-op1"))).toBe(false);
++  });
++
++  test("size drift between the release and the signed manifest is rejected", async () => {
++    const f = fixture();
++    expect(await failure(stageCandidate({ ...input(f), assets: [{ ...f.assets[0]!, size: 1 }] }))).toBe("size-mismatch");
++    expect(await failure(stageCandidate({ ...input(f), assets: [] }))).toBe("asset-missing");
++    const short: ReleaseSource = { ...f.source, download: () => Promise.resolve(new Uint8Array(3)) };
++    expect(await failure(stageCandidate({ ...input(f), source: short }))).toBe("size-mismatch");
++  });
++
++  test("a binary or build info that disagrees with the signed manifest is rejected", async () => {
++    const f = fixture();
++    expect(await failure(stageCandidate({ ...input(f), asset: { ...f.asset, binarySha256: "0".repeat(64) } }))).toBe("binary-mismatch");
++    const g = fixture({ badInfo: true });
++    expect(await failure(stageCandidate(input(g)))).toBe("build-mismatch");
++  });
++
++  test("a candidate that does not report the expected version is removed", async () => {
++    const f = fixture();
++    expect(await failure(stageCandidate(input(f, () => Promise.resolve(false))))).toBe("smoke-failed");
++    expect(existsSync(join(f.root, "bin", ".arise-upgrade-op1"))).toBe(false);
++  });
++
++  test("download failures keep their typed code", async () => {
++    const f = fixture();
++    const { SourceError } = await import("./source.js");
++    const failing: ReleaseSource = { ...f.source, download: () => Promise.reject(new SourceError("offline", "down")) };
++    expect(await failure(stageCandidate({ ...input(f), source: failing }))).toBe("download-offline");
++  });
++
++  test("a non-archive payload is a bad archive", async () => {
++    const f = fixture();
++    const junk = new Uint8Array(f.asset.size);
++    const source: ReleaseSource = { ...f.source, download: () => Promise.resolve(junk) };
++    expect(await failure(stageCandidate({ ...input(f), source, asset: { ...f.asset, sha256: sha(junk) } }))).toBe("bad-archive");
++  });
++});
++
++describe("runSmoke", () => {
++  test("accepts a binary that prints the version and rejects others", async () => {
++    const f = fixture();
++    const good = join(f.root, "good");
++    writeFileSync(good, "#!/bin/sh\necho 'arise 1.1.0 (api 1)'\n", { mode: 0o755 });
++    const bad = join(f.root, "bad");
++    writeFileSync(bad, "#!/bin/sh\nexit 3\n", { mode: 0o755 });
++    expect(await runSmoke(good, "1.1.0")).toBe(true);
++    expect(await runSmoke(good, "1.2.0")).toBe(false);
++    expect(await runSmoke(bad, "1.1.0")).toBe(false);
++    expect(await runSmoke(join(f.root, "missing"), "1.1.0")).toBe(false);
++  });
++});
+diff --git a/packages/server/src/upgrade/stage.ts b/packages/server/src/upgrade/stage.ts
+new file mode 100644
+index 0000000..04f20b4
+--- /dev/null
++++ b/packages/server/src/upgrade/stage.ts
+@@ -0,0 +1,99 @@
++import { createHash } from "node:crypto";
++import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
++import { ArchiveError, extractMembers } from "./archive.js";
++import type { ManifestAsset } from "./metadata.js";
++import type { ReleaseAsset, ReleaseSource } from "./releases.js";
++import { SourceError } from "./source.js";
++import { stagingPaths } from "./swap.js";
++
++const MAX_EXPANDED = 800 * 1024 * 1024;
++
++export class StageError extends Error {
++  constructor(
++    readonly code: string,
++    message: string,
++  ) {
++    super(message);
++    this.name = "StageError";
++  }
++}
++
++export interface StageInput {
++  source: ReleaseSource;
++  assets: readonly ReleaseAsset[];
++  asset: ManifestAsset;
++  version: string;
++  dest: string;
++  id: string;
++  smoke: (binary: string, version: string) => Promise<boolean>;
++}
++
++function sha256(bytes: Uint8Array): string {
++  return createHash("sha256").update(bytes).digest("hex");
++}
++
++function field(text: string, name: string): string | undefined {
++  const raw: unknown = JSON.parse(text);
++  if (typeof raw !== "object" || raw === null) return undefined;
++  const value = Object.entries(raw).find(([key]) => key === name)?.[1];
++  return typeof value === "string" ? value : undefined;
++}
++
++async function download(input: StageInput): Promise<Uint8Array> {
++  const listed = input.assets.find((candidate) => candidate.name === input.asset.name);
++  if (listed === undefined) throw new StageError("asset-missing", `release has no ${input.asset.name}`);
++  if (listed.size !== input.asset.size) throw new StageError("size-mismatch", "the release asset size differs from the signed manifest");
++  try {
++    const bytes = await input.source.download(listed, input.asset.size);
++    if (bytes.byteLength !== input.asset.size) throw new StageError("size-mismatch", "the downloaded size differs from the signed manifest");
++    if (sha256(bytes) !== input.asset.sha256) throw new StageError("digest-mismatch", "the downloaded archive does not match the signed digest");
++    return bytes;
++  } catch (error) {
++    if (error instanceof SourceError) throw new StageError(`download-${error.code}`, error.message);
++    throw error;
++  }
++}
++
++function unpack(archive: Uint8Array, asset: ManifestAsset, version: string): Uint8Array {
++  const stem = asset.name.slice(0, -".tar.gz".length);
++  try {
++    const members = extractMembers(archive, [`${stem}/arise`, `${stem}/build-info.json`], MAX_EXPANDED);
++    const binary = members.get(`${stem}/arise`);
++    const info = members.get(`${stem}/build-info.json`);
++    if (binary === undefined || info === undefined) throw new StageError("bad-archive", "archive members are missing");
++    if (sha256(binary) !== asset.binarySha256) throw new StageError("binary-mismatch", "the binary does not match the signed digest");
++    const text = new TextDecoder().decode(info);
++    if (field(text, "buildId") !== asset.buildId || field(text, "version") !== version) {
++      throw new StageError("build-mismatch", "the archive build info does not match the signed manifest");
++    }
++    return binary;
++  } catch (error) {
++    if (error instanceof ArchiveError) throw new StageError(error.code, error.message);
++    throw error;
++  }
++}
++
++export async function stageCandidate(input: StageInput): Promise<{ candidate: string; dir: string }> {
++  const { dir, candidate } = stagingPaths(input.dest, input.id);
++  try {
++    const binary = unpack(await download(input), input.asset, input.version);
++    mkdirSync(dir, { recursive: true, mode: 0o700 });
++    writeFileSync(candidate, binary, { mode: 0o755 });
++    chmodSync(candidate, 0o755);
++    if (!(await input.smoke(candidate, input.version))) throw new StageError("smoke-failed", "the candidate did not report the expected version");
++    return { candidate, dir };
++  } catch (error) {
++    rmSync(dir, { recursive: true, force: true });
++    throw error;
++  }
++}
++
++export async function runSmoke(binary: string, version: string): Promise<boolean> {
++  try {
++    const proc = Bun.spawn([binary, "version"], { stdout: "pipe", stderr: "ignore", env: { PATH: "/usr/bin:/bin" }, timeout: 15_000 });
++    const out = await new Response(proc.stdout).text();
++    return (await proc.exited) === 0 && out.includes(`arise ${version}`);
++  } catch {
++    return false;
++  }
++}
