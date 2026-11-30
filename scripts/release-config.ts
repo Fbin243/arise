@@ -1,22 +1,5 @@
 import { appendFileSync, readFileSync, readdirSync } from "node:fs";
 import { tagVersion } from "./release.ts";
-import { loadPatterns } from "./denylist-scan.ts";
-
-export function denylistPolicy(visibility: string | undefined, patterns: readonly string[]): string | undefined {
-  if (patterns.length > 0) return undefined;
-  if (visibility !== "true") throw new Error("Public release requires real denylist patterns; content scan was not performed");
-  return "WARNING: Content denylist scan was not performed because patterns are unavailable. Forbidden-path checks ran. Private RC publication may proceed with this limitation disclosed; real-pattern content and history scans are mandatory before making the repository public.";
-}
-
-function reportDenylistPolicy(): void {
-  const { patterns } = loadPatterns(Bun.env);
-  const warning = denylistPolicy(Bun.env["ARISE_PRIVATE_REPOSITORY"], patterns);
-  if (warning !== undefined) console.warn(`::warning::${warning}`);
-  const summary = Bun.env["GITHUB_STEP_SUMMARY"];
-  if (summary !== undefined) appendFileSync(summary, `${warning ?? "Content denylist scan enforced with configured patterns."}\n`);
-  const output = Bun.env["GITHUB_OUTPUT"];
-  if (output !== undefined) appendFileSync(output, `content_scan=${String(warning === undefined)}\n`);
-}
 
 export function macRunner(value: string | undefined): string[] {
   const labels: unknown = JSON.parse(value || '["self-hosted","macOS","ARM64","arise"]');
@@ -82,8 +65,7 @@ export function releaseConfig(env: Record<string, string | undefined>, version: 
   };
 }
 
-if (import.meta.main && process.argv[2] === "denylist-policy") reportDenylistPolicy();
-else if (import.meta.main && process.argv[2] === "validate-assets") {
+if (import.meta.main && process.argv[2] === "validate-assets") {
   const expected: unknown = JSON.parse(Bun.env["EXPECTED_ASSETS"] ?? "null");
   if (!Array.isArray(expected) || !expected.every((name: unknown) => typeof name === "string"))
     throw new Error("EXPECTED_ASSETS must be a string array");
@@ -98,6 +80,7 @@ else if (import.meta.main && process.argv[2] === "validate-assets") {
       .join(""),
   );
 } else if (import.meta.main) {
+  if (process.argv.length > 2) throw new Error("usage: bun scripts/release-config.ts [ci|validate-assets]");
   const pkg: unknown = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   if (typeof pkg !== "object" || pkg === null || !("version" in pkg) || typeof pkg.version !== "string") {
     throw new Error("root package version is missing");

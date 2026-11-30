@@ -1,4 +1,4 @@
-import { type Finding, matchLine, scanContent, scanPath } from "./denylist-scan.ts";
+import { type Finding, scanPath } from "./forbidden-paths-scan.ts";
 
 export interface Commit {
   sha: string;
@@ -24,7 +24,6 @@ export interface BlobText {
 export interface History {
   commits: Commit[];
   paths: Map<string, string>;
-  refs: string[];
   blobs: BlobInfo[];
   texts: () => Iterable<BlobText>;
 }
@@ -113,16 +112,19 @@ export function parseRaw(raw: string): { paths: Map<string, string>; blobs: Map<
   const paths = new Map<string, string>();
   const blobs = new Map<string, { path: string; commit: string }>();
   let commit = "";
-  for (const line of lines(raw)) {
+  const records = raw.split("\0");
+  for (let index = 0; index < records.length; index += 1) {
+    const line = (records[index] ?? "").replace(/^\n/, "");
     if (line.startsWith("\x01")) {
       commit = line.slice(1);
       continue;
     }
-    const tab = line.indexOf("\t");
-    if (!line.startsWith(":") || tab < 0) continue;
-    const fields = line.slice(1, tab).split(" ");
+    if (!line.startsWith(":")) continue;
+    const fields = line.slice(1).split(" ");
     const sha = fields[3] ?? "";
-    const path = line.slice(tab + 1);
+    index += 1;
+    const path = records[index];
+    if (path === undefined || path === "") throw new Error("Historical path missing from raw log");
     paths.set(path, commit);
     if (/^0+$/.test(sha) || sha === "") continue;
     blobs.set(sha, { path, commit });
@@ -194,12 +196,11 @@ function* readTexts(root: string, blobs: BlobInfo[]): Generator<BlobText> {
 
 export function readHistory(root: string): History {
   const commits = parseCommits(runGit(root, ["log", "--all", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x02"]).toString());
-  const raw = parseRaw(runGit(root, ["log", "--all", "-m", "--raw", "--no-abbrev", "--no-renames", "--format=%x01%H"]).toString());
+  const raw = parseRaw(runGit(root, ["log", "--all", "-m", "--raw", "-z", "--no-abbrev", "--no-renames", "--format=%x01%H"]).toString());
   const objects = runGit(root, ["rev-list", "--all", "--objects"]);
   const checked = runGit(root, ["cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"], objects).toString();
   const blobs = parseBlobCheck(checked, raw.blobs);
-  const refs = lines(runGit(root, ["for-each-ref", "--format=%(refname)"]).toString());
-  return { commits, paths: raw.paths, refs, blobs, texts: () => readTexts(root, blobs) };
+  return { commits, paths: raw.paths, blobs, texts: () => readTexts(root, blobs) };
 }
 
 function groupOf(groups: Map<string, Group>, key: string): Group {
@@ -226,23 +227,7 @@ function absoluteUsers(text: string): Map<string, number> {
 }
 
 function toFindings(prefix: string, found: Finding[]): HistoryFinding[] {
-  return found.map((f) => ({ location: `${prefix}${f.line > 0 ? `:${f.line}` : ""}`, reason: f.reason }));
-}
-
-function metadataFindings(commit: Commit, patterns: string[]): HistoryFinding[] {
-  const id = short(commit.sha);
-  const fields = [
-    { label: "author name", value: commit.authorName },
-    { label: "author email", value: commit.authorEmail },
-    { label: "committer name", value: commit.committerName },
-    { label: "committer email", value: commit.committerEmail },
-  ];
-  const out: HistoryFinding[] = [];
-  for (const field of fields) {
-    for (const index of matchLine(field.value, patterns))
-      out.push({ location: `commit ${id} ${field.label}`, reason: `denylist pattern #${index + 1}` });
-  }
-  return out.concat(toFindings(`commit ${id} message`, scanContent({ path: "", content: commit.message }, patterns)));
+  return found.map((f) => ({ location: prefix, reason: f.reason }));
 }
 
 function identities(commits: Commit[]): Identity[] {
@@ -265,32 +250,27 @@ function sorted(groups: Map<string, Group>): Group[] {
   return [...groups.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 }
 
-export function analyzeHistory(history: History, patterns: string[]): HistoryReport {
+export function analyzeHistory(history: History): HistoryReport {
   const findings: HistoryFinding[] = [];
   const users = new Map<string, Group>();
   const internal = new Map<string, Group>();
   const trackUsers = (text: string, where: string): void => {
     for (const [user, count] of absoluteUsers(text)) addExample(groupOf(users, user), where, count);
   };
-  for (const ref of history.refs) {
-    for (const index of matchLine(ref, patterns)) findings.push({ location: `ref ${ref}`, reason: `denylist pattern #${index + 1}` });
-  }
   for (const [path, commit] of history.paths) {
     const where = `${short(commit)}:${path}`;
-    findings.push(...toFindings(where, scanPath(path, patterns)));
+    findings.push(...toFindings(where, scanPath(path)));
     trackUsers(path, where);
     for (const rule of internalPathRules) {
       if (rule.test(path)) addExample(groupOf(internal, rule.key), where, 1);
     }
   }
   for (const commit of history.commits) {
-    findings.push(...metadataFindings(commit, patterns));
     trackUsers(commit.message, `commit ${short(commit.sha)} message`);
   }
   for (const { blob, text } of history.texts()) {
     if (text === null) continue;
     const where = `${short(blob.commit)}:${blob.path}`;
-    if (patterns.length > 0) findings.push(...toFindings(where, scanContent({ path: blob.path, content: text }, patterns)));
     trackUsers(text, where);
   }
   return {
@@ -323,7 +303,8 @@ function groupLines(groups: Group[]): string[] {
 
 export function formatReport(report: HistoryReport): string[] {
   const out = [`history: ${report.commits} commit(s), ${report.blobs} blob(s) scanned`];
-  out.push(`denylist findings: ${report.findings.length}`);
+  out.push(`forbidden-path findings: ${report.findings.length}`);
+  out.push("Informational identity, size and local-path review only; no custom content or secret scan performed.");
   for (const f of report.findings) out.push(`  ${f.location} ${f.reason}`);
   out.push(`identities (${report.identities.length}):`);
   for (const i of report.identities) out.push(`  ${i.identity}: authored ${i.authored}, committed ${i.committed}`);

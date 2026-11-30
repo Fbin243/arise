@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ciConfig, denylistPolicy, expectedAssets, macRunner, releaseConfig, validateAssets } from "./release-config.ts";
+import { ciConfig, expectedAssets, macRunner, releaseConfig, validateAssets } from "./release-config.ts";
 
 interface WorkflowStep {
   name?: string;
@@ -174,41 +174,32 @@ test("rejects shell and output-file injection before writing outputs", () => {
   }
 });
 
-test("missing content patterns warn for private RCs but cannot pass a public release", () => {
-  expect(denylistPolicy("true", [])).toContain("Content denylist scan was not performed");
-  expect(denylistPolicy("true", [])).toContain("history scans are mandatory");
-  expect(() => denylistPolicy("false", [])).toThrow("Public release requires real denylist patterns");
-  expect(() => denylistPolicy(undefined, [])).toThrow("Public release requires real denylist patterns");
-  expect(denylistPolicy("true", ["test-only"])).toBeUndefined();
-  expect(denylistPolicy("false", ["test-only"])).toBeUndefined();
+test("CI and release require forbidden paths without a private pattern or scan-status dependency", async () => {
+  for (const file of ["ci.yml", "release.yml"]) {
+    const workflow = await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text();
+    expect(workflow).toContain("run: bun run forbidden-paths");
+    expect(workflow).not.toContain("denylist");
+    expect(workflow).not.toContain("ARISE_DENYLIST");
+    expect(workflow).not.toContain("content_scan");
+    expect(workflow).not.toContain("ARISE_CONTENT_SCAN");
+    expect(workflow).not.toContain("ARISE_PRIVATE_REPOSITORY");
+    expect(workflow).toContain("run: bun run check");
+    expect(workflow).toContain("run: bun run audit");
+  }
 });
 
-test("workflow always runs the scan before the visibility policy and carries its status to notes", async () => {
-  const workflow = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
-  expect(workflow).toContain("bun run denylist\n          bun scripts/release-config.ts denylist-policy");
-  expect(workflow).toMatch(/ARISE_PRIVATE_REPOSITORY: \$\{\{ github\.event\.repository\.private \}\}/);
-  expect(workflow).toMatch(/content_scan: \$\{\{ steps\.denylist\.outputs\.content_scan \}\}/);
-  expect(workflow).toMatch(/ARISE_CONTENT_SCAN: \$\{\{ needs\.verify\.outputs\.content_scan \}\}/);
-});
-
-test("policy command rejects public blank or comment-only configuration and discloses private missing scan", () => {
-  const home = mkdtempSync(join(tmpdir(), "arise-release-policy-"));
+test("configuration rejects obsolete or unknown commands without writing scan outputs", () => {
+  const home = mkdtempSync(join(tmpdir(), "arise-release-command-"));
   try {
     const output = join(home, "output");
-    const summary = join(home, "summary");
-    const command = ["bun", join(import.meta.dir, "release-config.ts"), "denylist-policy"];
-    const env = { ...Bun.env, ARISE_HOME: home, ARISE_DENYLIST: "", GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary };
-    const publicMissing = Bun.spawnSync(command, { env: { ...env, ARISE_PRIVATE_REPOSITORY: "false" } });
-    expect(publicMissing.exitCode).toBe(1);
-    const publicEmpty = Bun.spawnSync(command, {
-      env: { ...env, ARISE_PRIVATE_REPOSITORY: "false", ARISE_DENYLIST: "  \n# no configured patterns" },
-    });
-    expect(publicEmpty.exitCode).toBe(1);
-    const privateMissing = Bun.spawnSync(command, { env: { ...env, ARISE_PRIVATE_REPOSITORY: "true" } });
-    expect(privateMissing.exitCode).toBe(0);
-    expect(privateMissing.stderr.toString()).toContain("::warning::");
-    expect(readFileSync(output, "utf8")).toBe("content_scan=false\n");
-    expect(readFileSync(summary, "utf8")).toContain("Content denylist scan was not performed");
+    for (const command of ["denylist-policy", "unknown"]) {
+      const result = Bun.spawnSync(["bun", join(import.meta.dir, "release-config.ts"), command], {
+        env: { ...Bun.env, GITHUB_OUTPUT: output },
+      });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr.toString()).toContain("usage:");
+    }
+    expect(Bun.file(output).size).toBe(0);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

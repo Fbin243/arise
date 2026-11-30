@@ -26,8 +26,8 @@
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run knip && bun run sdk:api && bun run desktop:version && bun scripts/config-schema.ts --check && bun run test:coverage && bun run coverage && bun run coverage:diff && bun run build",
     "desktop:check": "bun run desktop:version && bun run --filter @arise/desktop typecheck && bun test packages/desktop && bun run --filter @arise/desktop check:rust",
     "docs:check": "bun scripts/docs-check.ts",
-    "denylist": "bun scripts/denylist.ts",
-    "denylist:history": "bun scripts/denylist.ts --history",
+    "forbidden-paths": "bun scripts/forbidden-paths.ts",
+    "forbidden-paths:history": "bun scripts/forbidden-paths.ts --history",
     "audit": "bun audit --audit-level=high --prod",
     "config:schema": "bun scripts/config-schema.ts",
     "build:binary": "bun scripts/build-binary.ts",
@@ -45,7 +45,7 @@
     "typescript": "^7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "bun scripts/denylist.ts --staged && bun run check:fast",
+    "pre-commit": "bun run forbidden-paths && bun run check:fast",
     "commit-msg": "bun scripts/commit-msg.ts $1"
   }
 }

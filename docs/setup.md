@@ -300,4 +300,4 @@ Report vulnerabilities as described in [SECURITY.md](../SECURITY.md). Developmen
 
 ### Pre-public history gate
 
-The required visibility-change checks moved to [Pre-public history gate](release-checklist.md#pre-public-history-gate). A current-tree denylist pass is not a history scan.
+The required visibility-change checks moved to [Pre-public history gate](release-checklist.md#pre-public-history-gate). `bun run forbidden-paths` checks tracked index paths only, not history, content or secrets. No private pattern file or environment variable is required.

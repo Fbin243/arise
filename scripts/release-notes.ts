@@ -20,7 +20,7 @@ export function extractSection(changelog: string, version: string): string {
   return section;
 }
 
-export function renderNotes(changelog: string, tag: string, provenance = false, contentScan = false): string {
+export function renderNotes(changelog: string, tag: string, provenance = false): string {
   const version = tagVersion(tag);
   const desktop = `${REPO_URL}/blob/${tag}/docs/desktop.md`;
   const note = `Desktop bundles are unsigned by a publisher; macOS artifacts use ad-hoc signing and are not notarized. Verify the release checksum before following the [Desktop app](${desktop}) installation instructions. Checksums provide integrity, not publisher authentication.`;
@@ -28,9 +28,7 @@ export function renderNotes(changelog: string, tag: string, provenance = false, 
   const supply = provenance
     ? "Build provenance was generated: verify downloaded assets with `gh attestation verify <file> --repo Fbin243/arise`."
     : "Build provenance attestations are not available for this private-repository release. SHA256SUMS checks integrity, not publisher identity.";
-  const scan = contentScan
-    ? "Content denylist scan enforced with configured patterns."
-    : "**WARNING: Content denylist scan was not performed because patterns are unavailable.** Forbidden-path checks ran; real-pattern content and history scans are mandatory before making the repository public.";
+  const scan = "Forbidden-path checks ran. These checks are not a content or secret scan; no such scan is claimed.";
   const pending =
     "Cosign signatures, CycloneDX SBOMs, GUI cold-start latency, dashboard-size budget and clean-machine interaction remain pending, not verified. Mandatory builds, checksums and extracted-sidecar smoke are required before publication; headless smoke does not verify GUI installation. Public stable-release requirements are not waived.";
   return `${status}${extractSection(changelog, version)}\n\n---\n\n${scan}\n\n${note}\n\n${supply} No cosign signatures or SBOM are provided.\n\n${pending}\n`;
@@ -41,9 +39,7 @@ if (import.meta.main) {
     const [tag, file] = process.argv.slice(2);
     if (tag === undefined) throw new Error("usage: bun scripts/release-notes.ts <tag> [changelog]");
     const path = resolve(file ?? `${import.meta.dir}/../CHANGELOG.md`);
-    process.stdout.write(
-      renderNotes(readFileSync(path, "utf8"), tag, Bun.env["ARISE_PROVENANCE"] === "true", Bun.env["ARISE_CONTENT_SCAN"] === "true"),
-    );
+    process.stdout.write(renderNotes(readFileSync(path, "utf8"), tag, Bun.env["ARISE_PROVENANCE"] === "true"));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

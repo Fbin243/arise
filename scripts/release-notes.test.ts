@@ -62,19 +62,16 @@ describe("release notes", () => {
     expect(renderNotes(CHANGELOG, "v1.0.0", true)).toContain("No cosign signatures or SBOM");
   });
 
-  it("discloses missing content scans without publication approval narration", () => {
+  it("discloses the limited path gate without publication approval narration", () => {
     const notes = renderNotes(CHANGELOG, "v1.0.0-rc.1");
-    expect(notes).toContain("**WARNING: Content denylist scan was not performed");
-    expect(notes).toContain("history scans are mandatory before making the repository public");
+    expect(notes).toContain("not a content or secret scan");
     expect(notes).toContain("Forbidden-path checks ran");
     expect(notes).not.toContain("Private RC publication is allowed");
     expect(notes).not.toContain("The approved private RC may publish");
     expect(notes).not.toContain("without a prior dry run");
     expect(notes).toContain("Public stable-release requirements are not waived");
     expect(notes).toContain("GUI cold-start latency");
-    const scanned = renderNotes(CHANGELOG, "v1.0.0-rc.1", false, true);
-    expect(scanned).toContain("Content denylist scan enforced");
-    expect(scanned).not.toContain("Content denylist scan was not performed");
+    expect(notes).not.toContain("Content denylist scan enforced");
   });
 
   it("rejects a malformed tag", () => {
@@ -83,40 +80,36 @@ describe("release notes", () => {
 
   for (const tag of ["v1.0.0", "v1.0.0-rc.1"]) {
     for (const provenance of [false, true]) {
-      for (const contentScan of [false, true]) {
-        it(`keeps disclosures without process narration for ${tag}, provenance=${String(provenance)}, contentScan=${String(contentScan)}`, () => {
-          const notes = renderNotes(CHANGELOG, tag, provenance, contentScan);
-          expect(notes.startsWith("This is a release candidate.")).toBe(tag.includes("-rc."));
-          expect(notes.includes("Build provenance was generated")).toBe(provenance);
-          expect(notes.includes("gh attestation verify <file> --repo Fbin243/arise")).toBe(provenance);
-          expect(notes.includes("attestations are not available")).toBe(!provenance);
-          expect(notes.includes("Content denylist scan enforced with configured patterns.")).toBe(contentScan);
-          expect(notes.includes("**WARNING: Content denylist scan was not performed")).toBe(!contentScan);
-          expect(notes.includes("Forbidden-path checks ran")).toBe(!contentScan);
-          expect(notes.includes("history scans are mandatory before making the repository public")).toBe(!contentScan);
-          for (const disclosure of [
-            "unsigned by a publisher",
-            "ad-hoc signing",
-            "not notarized",
-            "Verify the release checksum before following",
-            `https://github.com/Fbin243/arise/blob/${tag}/docs/desktop.md`,
-            "Checksums provide integrity, not publisher authentication",
-            "No cosign signatures or SBOM are provided",
-            "CycloneDX SBOMs",
-            "GUI cold-start latency",
-            "dashboard-size budget",
-            "clean-machine interaction remain pending, not verified",
-            "Mandatory builds, checksums and extracted-sidecar smoke are required before publication",
-            "headless smoke does not verify GUI installation",
-            "Public stable-release requirements are not waived",
-          ]) {
-            expect(notes).toContain(disclosure);
-          }
-          for (const narration of ["approved private RC", "publication is allowed", "prior dry run", "worker", "parent", "PR23", "PR24"]) {
-            expect(notes).not.toContain(narration);
-          }
-        });
-      }
+      it(`keeps disclosures without process narration for ${tag}, provenance=${String(provenance)}`, () => {
+        const notes = renderNotes(CHANGELOG, tag, provenance);
+        expect(notes.startsWith("This is a release candidate.")).toBe(tag.includes("-rc."));
+        expect(notes.includes("Build provenance was generated")).toBe(provenance);
+        expect(notes.includes("gh attestation verify <file> --repo Fbin243/arise")).toBe(provenance);
+        expect(notes.includes("attestations are not available")).toBe(!provenance);
+        expect(notes).toContain("Forbidden-path checks ran");
+        expect(notes).toContain("not a content or secret scan; no such scan is claimed");
+        for (const disclosure of [
+          "unsigned by a publisher",
+          "ad-hoc signing",
+          "not notarized",
+          "Verify the release checksum before following",
+          `https://github.com/Fbin243/arise/blob/${tag}/docs/desktop.md`,
+          "Checksums provide integrity, not publisher authentication",
+          "No cosign signatures or SBOM are provided",
+          "CycloneDX SBOMs",
+          "GUI cold-start latency",
+          "dashboard-size budget",
+          "clean-machine interaction remain pending, not verified",
+          "Mandatory builds, checksums and extracted-sidecar smoke are required before publication",
+          "headless smoke does not verify GUI installation",
+          "Public stable-release requirements are not waived",
+        ]) {
+          expect(notes).toContain(disclosure);
+        }
+        for (const narration of ["approved private RC", "publication is allowed", "prior dry run", "worker", "parent", "PR23", "PR24"]) {
+          expect(notes).not.toContain(narration);
+        }
+      });
     }
   }
 

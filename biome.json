@@ -106,7 +106,7 @@
       "linter": { "rules": { "performance": { "noBarrelFile": "off" } } }
     },
     {
-      "includes": ["packages/server/src/boot/env.ts", "packages/cli/src/env.ts", "packages/client/src/auth.ts", "scripts/denylist.ts"],
+      "includes": ["packages/server/src/boot/env.ts", "packages/cli/src/env.ts", "packages/client/src/auth.ts"],
       "linter": { "rules": { "style": { "noProcessEnv": "off" } } }
     },
     {

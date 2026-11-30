@@ -20,14 +20,14 @@ The daemon and CLI workspace packages run from source. `bun run build` builds th
 
 ```bash
 bun run check
-bun run denylist
+bun run forbidden-paths
 ```
 
 `bun run check` runs lint, format check, typecheck, unused-code analysis, SDK API, desktop-version and config-schema checks, tests with coverage, per-package and diff-coverage gates, and the dashboard build.
 
 `bun test` runs tests without the other quality gates. Its documentation test checks recognized CLI command/subcommand names in selected Markdown files; it does not validate every flag, argument, link or example. Run `bun run docs:check` for that command-name check alone. `bun run format` fixes formatting.
 
-`bun run denylist` checks tracked paths and, when private patterns are available through `~/.arise/denylist.txt` or `ARISE_DENYLIST`, tracked content. A forbidden-path-only pass is not a content-scan pass.
+`bun run forbidden-paths` checks all tracked index paths, including staged additions and files missing from the working tree. Built-in rules reject `shadows/`, `local/`, `*.local.yaml` and non-config `.arise/` entries. No private file or environment configuration is required. It does not scan content or secrets. The former `denylist` commands have been replaced, without compatibility aliases; use `bun run forbidden-paths:history` for historical paths and informational review.
 
 Git hooks (installed by `bun install`) check staged content, lint, format and types, and enforce commit messages.
 

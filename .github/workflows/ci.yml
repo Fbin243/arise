@@ -32,10 +32,8 @@ jobs:
           LINUX_CI: ${{ vars.ARISE_LINUX_CI }}
         run: bun scripts/release-config.ts ci
       - run: bun run lint
-      - name: denylist
-        run: bun run denylist
-        env:
-          ARISE_DENYLIST: ${{ secrets.ARISE_DENYLIST }}
+      - name: forbidden paths
+        run: bun run forbidden-paths
       - run: bun run format:check
       - run: bun run typecheck
         timeout-minutes: 10

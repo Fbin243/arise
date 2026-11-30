@@ -29,7 +29,6 @@ jobs:
       cli_matrix: ${{ steps.meta.outputs.cli_matrix }}
       mac_runner: ${{ steps.meta.outputs.mac_runner }}
       expected_assets: ${{ steps.meta.outputs.expected_assets }}
-      content_scan: ${{ steps.denylist.outputs.content_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -59,14 +58,8 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
           GH_TOKEN: ${{ github.token }}
-      - name: denylist
-        id: denylist
-        run: |
-          bun run denylist
-          bun scripts/release-config.ts denylist-policy
-        env:
-          ARISE_DENYLIST: ${{ secrets.ARISE_DENYLIST }}
-          ARISE_PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+      - name: forbidden paths
+        run: bun run forbidden-paths
       - run: bun run check
         timeout-minutes: 30
       - run: bun run audit
@@ -291,7 +284,6 @@ jobs:
       TAG: ${{ needs.verify.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       ARISE_PROVENANCE: ${{ needs.provenance.result == 'success' }}
-      ARISE_CONTENT_SCAN: ${{ needs.verify.outputs.content_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

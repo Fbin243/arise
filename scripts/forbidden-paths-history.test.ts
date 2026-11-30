@@ -14,7 +14,7 @@ import {
   parseCommits,
   parseRaw,
   readHistory,
-} from "./denylist-history.ts";
+} from "./forbidden-paths-history.ts";
 
 const roots: string[] = [];
 const usersDir = ["", "Users"].join("/");
@@ -46,7 +46,7 @@ function commit(root: string, message: string, who: { name: string; email: strin
 }
 
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), "denylist-history-"));
+  const root = mkdtempSync(join(tmpdir(), "forbidden-paths-history-"));
   roots.push(root);
   git(root, ["init", "-q", "-b", "main"]);
   git(root, ["config", "commit.gpgsign", "false"]);
@@ -72,33 +72,17 @@ afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-describe("denylist history scan", () => {
+describe("forbidden paths history check", () => {
   const root = fixture();
 
-  it("finds content, path, identity and message hits in deleted history without printing patterns", () => {
-    const report = analyzeHistory(readHistory(root), ["zebrafish", "corp.example", "widget"]);
-    const output = [...formatReport(report), ...report.findings.map((f) => `${f.location} ${f.reason}`)].join("\n");
-    const reasons = report.findings.map((f) => f.reason);
-    expect(reasons).toContain("denylist pattern #1");
-    expect(reasons).toContain("denylist pattern #2");
-    expect(reasons).toContain("path matches denylist pattern #3");
-    expect(report.findings.some((f) => f.location.endsWith("docs/refactor/plan.md:1"))).toBe(true);
-    expect(report.findings.some((f) => f.location.includes("author email"))).toBe(true);
-    expect(report.findings.some((f) => f.location.includes("message:3"))).toBe(true);
-    expect(report.findings.some((f) => f.location.endsWith("side.txt:1"))).toBe(true);
-    expect(report.findings.some((f) => f.location.endsWith("bin.dat:1"))).toBe(false);
-    expect(output).not.toContain("zebrafish");
-    expect(historyExitCode(report, false)).toBe(1);
-  });
-
-  it("flags forbidden paths that existed in history even without patterns", () => {
-    const report = analyzeHistory(readHistory(root), []);
+  it("flags forbidden paths that existed in deleted history", () => {
+    const report = analyzeHistory(readHistory(root));
     expect(report.findings.map((f) => f.reason)).toEqual(["shadows/ must never be tracked"]);
     expect(historyExitCode(report, false)).toBe(1);
   });
 
   it("reports identities, big blobs, absolute paths and internal paths", () => {
-    const report = analyzeHistory(readHistory(root), []);
+    const report = analyzeHistory(readHistory(root));
     expect(report.commits).toBe(4);
     expect(report.identities.map((i) => i.identity).sort()).toEqual(["Jane Roe <jane@corp.example>", "bot <bot@localhost>"]);
     expect(report.identities.find((i) => i.identity.startsWith("bot"))).toMatchObject({ authored: 3, committed: 3 });
@@ -113,13 +97,15 @@ describe("denylist history scan", () => {
     expect(text).toContain("1.0 MB");
   });
 
-  it("flags refs that match patterns", () => {
-    const report = analyzeHistory(readHistory(root), ["side"]);
-    expect(report.findings.some((f) => f.location === "ref refs/heads/side")).toBe(true);
+  it("does not treat content, identities or messages as forbidden-path findings", () => {
+    const history = readHistory(root);
+    const report = analyzeHistory({ ...history, paths: new Map() });
+    expect(report.findings).toEqual([]);
+    expect(formatReport(report).join("\n")).toContain("no custom content or secret scan performed");
   });
 
   it("fails on informational sections only in strict mode", () => {
-    const clean = analyzeHistory({ commits: [], paths: new Map(), refs: [], blobs: [], texts: () => [] }, ["x"]);
+    const clean = analyzeHistory({ commits: [], paths: new Map(), blobs: [], texts: () => [] });
     expect(historyExitCode(clean, true)).toBe(0);
     const noisy = { ...clean, bigBlobs: [{ sha: "a", size: bigBlobBytes + 1, path: "p", commit: "c" }] };
     expect(historyExitCode(noisy, false)).toBe(0);
@@ -130,7 +116,6 @@ describe("denylist history scan", () => {
     const history = {
       commits: [],
       paths: new Map<string, string>(),
-      refs: [],
       blobs: [],
       texts: () => [
         {
@@ -139,11 +124,11 @@ describe("denylist history scan", () => {
         },
       ],
     };
-    expect(analyzeHistory(history, []).absolutePaths.map((g) => g.key)).toEqual(["real.name"]);
+    expect(analyzeHistory(history).absolutePaths.map((g) => g.key)).toEqual(["real.name"]);
   });
 });
 
-describe("denylist history parsers", () => {
+describe("forbidden paths history parsers", () => {
   it("parses commit records", () => {
     const raw = "aaa\0An\0a@x\0Cn\0c@x\0subject\n\nbody\n\x02\nbbb\0An\0a@x\0Cn\0c@x\0second\n\x02";
     const commits = parseCommits(raw);
@@ -154,7 +139,7 @@ describe("denylist history parsers", () => {
 
   it("parses raw log paths and blob origins, skipping deletions", () => {
     const zero = "0".repeat(40);
-    const raw = `\x01c1\n\n:000000 100644 ${zero} s1 A\ta.txt\n:100644 000000 s1 ${zero} D\tb.txt\n\x01c0\n\n:000000 100644 ${zero} s0 A\ta.txt\n`;
+    const raw = `\x01c1\0\n:000000 100644 ${zero} s1 A\0a.txt\0:100644 000000 s1 ${zero} D\0b.txt\0\x01c0\0\n:000000 100644 ${zero} s0 A\0a.txt\0`;
     const parsed = parseRaw(raw);
     expect([...parsed.paths.entries()]).toEqual([
       ["a.txt", "c0"],
@@ -164,6 +149,14 @@ describe("denylist history parsers", () => {
     expect(parsed.blobs.has(zero)).toBe(false);
   });
 
+  it("preserves quoted, tab and newline historical paths and rejects missing path records", () => {
+    const path = 'nested\n"quoted"/local/private\tfile';
+    const raw = `\x01c1\0\n:000000 100644 ${"0".repeat(40)} s1 A\0${path}\0`;
+    const parsed = parseRaw(raw);
+    expect([...parsed.paths.keys()]).toEqual([path]);
+    expect(analyzeHistory({ commits: [], paths: parsed.paths, blobs: [], texts: () => [] }).findings).toHaveLength(1);
+    expect(() => parseRaw(`\x01c1\0:000000 100644 ${"0".repeat(40)} s1 A\0`)).toThrow("Historical path missing");
+  });
   it("keeps blobs only and falls back to the rev-list path", () => {
     const origins = new Map([["s1", { path: "a.txt", commit: "c1" }]]);
     const raw = "commit c1 200 \ntree t1 30 \nblob s1 12 \nblob s2 5 dir/file name.txt\n";

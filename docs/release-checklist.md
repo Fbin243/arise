@@ -30,7 +30,7 @@ RC1's [release workflow](https://github.com/Fbin243/arise/actions/runs/457444184
 `.github/workflows/release.yml` accepts tags `v<major>.<minor>.<patch>` and `v<major>.<minor>.<patch>-rc.<n>`.
 
 1. Choose a new, unused version and run `bun scripts/release.ts bump <version>`. This updates the root and workspace package versions, desktop Tauri/Cargo versions and `Cargo.lock`, then runs `bun install --lockfile-only --ignore-scripts` to synchronize `bun.lock`.
-2. Review the version and lockfile diff. Run `bun install --frozen-lockfile`, `bun run check` and `bun run denylist`. Add the release's user-facing changes to `CHANGELOG.md`. Release notes use its exact version section, falling back to the base version for an RC.
+2. Review the version and lockfile diff. Run `bun install --frozen-lockfile`, `bun run check` and `bun run forbidden-paths`. Add the release's user-facing changes to `CHANGELOG.md`. Release notes use its exact version section, falling back to the base version for an RC.
 3. Open a pull request and merge it into `main`. Tag the merged release commit with the matching `v<version>` and push that tag to trigger publication. Do not reuse or move a published tag.
 4. Check the release workflow and published asset inventory, including the validation limits below.
 
@@ -46,7 +46,7 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 ### Workflow gates
 
-- **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs the denylist policy, `bun run check` and dependency audit.
+- **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs built-in forbidden-path checks, `bun run check` and dependency audit.
 - **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive. Darwin x64 is cross-compiled, not natively smoke-tested.
 - **desktop:** builds a target-specific sidecar and an Apple silicon DMG. Linux x64 AppImage/deb rows remain defined but disabled by default; Intel DMGs remain omitted. Enabled Linux bundles retain Debian control-version normalization. Every enabled bundle must pass the 150 MiB file budget and extracted-sidecar smoke; the DMG is mounted without opening a GUI.
 - **checksums:** requires the exact enabled CLI/desktop asset inventory, then creates `SHA256SUMS`.
@@ -98,24 +98,24 @@ For desktop builds, see [Building from source](desktop.md#building-from-source).
 
 ## Pre-public history gate
 
-`bun run denylist` checks the current tree only. Before changing visibility, use a full clone on a machine with the private `~/.arise/denylist.txt` or `ARISE_DENYLIST`:
+The custom private-pattern policy and its file/environment dependency have been removed. No configured-pattern content, metadata or ref-name matching is performed or required by the release workflow. This does not approve public distribution or waive security review. Before changing visibility, use a full clone with all relevant refs fetched:
 
 ```bash
-bun run denylist
-bun run denylist:history
+bun run forbidden-paths
+bun run forbidden-paths:history
 ```
 
-The history command (`bun scripts/denylist.ts --history`) is separate from `bun run check`. It scans every blob reachable from `git rev-list --all`, historical paths, ref names and commit metadata (author/committer names and emails, messages and trailers).
+The history command (`bun scripts/forbidden-paths.ts --history`) is separate from `bun run check`. It checks historical paths reachable from local refs against the same built-in forbidden-path rules. Any forbidden historical path, including a deleted `shadows/` entry, exits nonzero.
 
-Findings report `<commit>:<path>:<line>` or `commit <sha> <field>` plus the pattern number, never pattern text. Any finding, including a forbidden historical path such as `shadows/`, exits nonzero.
+Findings report `<commit>:<path>` and the built-in rule. Neither command is a content or secret scanner; a pass must not be presented as secret-scan evidence.
 
 It also reports distinct author/committer identities, blobs larger than 1 MB, internal paths (`docs/refactor/**`, `unit-test-review.md`, `skills/**`) and absolute local paths such as `/Users/<name>/` or `/home/<name>/`. Generic names such as `runner` are ignored. These informational findings do not fail by default; `--strict` makes large blobs, internal paths and absolute paths fail. Identity listings remain informational.
 
-Refs under `refs/pull/*` are scanned only if present locally. Review findings before changing visibility; do not rewrite history without an explicit decision.
+History reachable through `refs/pull/*` is checked only if those refs are present locally. Review current content (including new files), history, identities and other potentially private material as part of the existing pre-public security review; the automated path gate does not replace that review. Review findings before changing visibility; do not rewrite history without an explicit decision.
 
 ## Private release-candidate policy
 
-**Approved private RC policy:** publish the real private release candidate from `main` without waiting for a nonpublishing dry run, clean-machine testing or the pre-public history gate. Mandatory builds, checksums and extracted-sidecar smoke must succeed during that first real RC workflow before publication. Missing content denylist patterns are disclosed, not a private-RC blocker; real-pattern content/history scans remain mandatory before making the repository public. This exception does not approve or waive public stable-release requirements.
+**Approved private RC policy:** publish the real private release candidate from `main` without waiting for a nonpublishing dry run, clean-machine testing or the pre-public history gate. Mandatory builds, checksums and extracted-sidecar smoke must succeed during that first real RC workflow before publication. Release notes disclose that forbidden-path checks are not content or secret scans; private-pattern configuration is no longer a release prerequisite. This exception does not approve or waive public stable-release requirements.
 
 ## Remaining validation
 
@@ -126,7 +126,7 @@ RC1 publication, its nine-asset inventory and eight artifact checksums are confi
 - [ ] Subsequently measure dashboard bundle size and approve a numeric budget; none is currently asserted.
 - [ ] Subsequently test clean macOS arm64 and Ubuntu machines: unsigned-app installation, cold GUI startup under 5 seconds, login, tray, quit, attach, and operation without OpenCode except agent execution. Native Intel CLI testing remains unverified; an Intel DMG is not part of the future release matrix.
 - [ ] Resolve pending cosign signatures and CycloneDX SBOMs; neither is produced or claimed. These and GUI/dashboard validation do not block the approved private RC, but no public stable-release approval is implied.
-- [ ] Before making the repository public, configure real denylist patterns, scan current content including new files and full history, and complete the existing pre-public security/release gates. Findings require an explicit decision; do not invent patterns or rewrite history.
+- [ ] Before making the repository public, check current and historical forbidden paths and complete the existing pre-public security/release review of current content (including new files) and full history. Custom private-pattern configuration is no longer required; no content or secret scan is claimed by the path gate. Findings require an explicit decision; do not rewrite history without approval.
 - [ ] Public builds require provenance to succeed; verify with `gh attestation verify <file> --repo Fbin243/arise`.
 
 ## Supply-chain limitations
