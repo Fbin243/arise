@@ -45,3 +45,11 @@ describe("router", () => {
     expect(routeEquals({ tab: "agents", id: "a" }, { tab: "agents", id: null })).toBe(false);
   });
 });
+
+describe("triggers route", () => {
+  it("routes the triggers page with and without an id", () => {
+    expect(parseHash("#/triggers")).toEqual({ tab: "triggers", id: null });
+    expect(parseHash("#/triggers/notify")).toEqual({ tab: "triggers", id: "notify" });
+    expect(buildHash("triggers", "a b")).toBe("#/triggers/a%20b");
+  });
+});

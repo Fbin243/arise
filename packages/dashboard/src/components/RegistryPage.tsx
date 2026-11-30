@@ -50,7 +50,17 @@ export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConf
   );
 }
 
-export function RegistryPage({ config, selected, actions }: { config: RegistryConfig; selected: string | null; actions?: ReactNode }) {
+export function RegistryPage({
+  config,
+  selected,
+  actions,
+  footer,
+}: {
+  config: RegistryConfig;
+  selected: string | null;
+  actions?: ReactNode;
+  footer?: ReactNode;
+}) {
   const { scope } = useScope();
   const [creating, setCreating] = useState(false);
   const list = useQuery({
@@ -106,6 +116,7 @@ export function RegistryPage({ config, selected, actions }: { config: RegistryCo
           {!showNew && selected === null && (list.data?.items.length ?? 0) > 0 && <EmptyState title={`No ${config.noun} selected`} />}
         </div>
       </div>
+      {footer}
     </PageLayout>
   );
 }

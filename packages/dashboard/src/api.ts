@@ -22,7 +22,7 @@ export type ProviderProfile = Data<R["provider-profiles"]["$get"]>[number];
 export type ProviderConnect = Parameters<R["providers"][":id"]["connect"]["$post"]>[0]["json"];
 export type ConnectionAttempt = NonNullable<Data<R["providers"][":id"]["connect"]["$post"]>["attempt"]>;
 
-export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels";
+export type RegistryKind = "agents" | "skills" | "tools" | "mcps" | "pipelines" | "cron" | "webhooks" | "channels" | "triggers";
 export type ScopeName = "user" | "project";
 export type Source = "builtin" | "user" | "project";
 
@@ -35,6 +35,8 @@ export type RegistryListView = Data<R["agents"]["$get"]>;
 export type EntryView = RegistryListView["items"][number];
 export type EntryDetail = Data<R["agents"][":id"]["$get"]>;
 export type SaveBody = Parameters<R["agents"][":id"]["$put"]>[0]["json"];
+export type CompiledTriggersView = Data<R["compiled-triggers"]["$get"]>;
+export type CompiledTrigger = CompiledTriggersView["items"][number];
 export type CronView = Data<R["cron"]["$get"]>["items"][number];
 export type CronRun = Data<R["cron"][":id"]["runs"]["$get"]>["runs"][number];
 export type WatcherDefView = Data<R["watchers"]["$get"]>["items"][number];
@@ -180,6 +182,7 @@ export const api = {
   stopAll: () => unwrap(http().api.stop.$post()),
   restartServer: () => unwrap(http().api.restart.$post()),
   resume: () => unwrap(http().api.resume.$post()),
+  compiledTriggers: () => unwrap(http().api["compiled-triggers"].$get()),
   registryList: (kind: RegistryKind, repo: string | null) => {
     const query = repoQuery(repo);
     if (kind === "cron") return unwrap(http().api.registry.entries.cron.$get({ query }));

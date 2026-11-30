@@ -1,5 +1,6 @@
 import type { RegistryConfig } from "../components/RegistryPage";
 import { asString, asStrings } from "../json";
+import { thenUses } from "../triggers-model";
 
 const access = ["read", "write"];
 
@@ -78,6 +79,30 @@ export const toolsConfig: RegistryConfig = {
   template: {
     value: { description: "", command: "echo", args: ["{{text}}"] },
     raw: "description: Echo text\ncommand: echo\nargs: ['{{text}}']\n",
+  },
+};
+
+export const triggersConfig: RegistryConfig = {
+  tab: "triggers",
+  kind: "triggers",
+  title: "Triggers",
+  noun: "trigger",
+  describe: (e) => `${asStrings(e.value["when"]).join(", ") || asString(e.value["when"])} → ${thenUses(e.value["then"])}`,
+  fields: [
+    { key: "description", label: "description", kind: "text", wide: true },
+    { key: "when", label: "when (events)", kind: "list", hint: "Event names, for example quest.completed" },
+    { key: "match", label: "match (equality)", kind: "json", rows: 3, hint: "Use either match or if" },
+    { key: "if", label: "if (expression)", kind: "text", mono: true, wide: true },
+    { key: "filter", label: "filter script", kind: "text", mono: true, placeholder: "scripts/filter.py" },
+    { key: "dedupeKey", label: "dedupe key", kind: "text", mono: true },
+    { key: "debounce", label: "debounce", kind: "text", placeholder: "30s" },
+    { key: "rateLimit", label: "rate limit", kind: "text", placeholder: "20/min" },
+    { key: "concurrency", label: "concurrency", kind: "number" },
+    { key: "then", label: "then", kind: "json", rows: 8, hint: "{ uses, with } or a list of them" },
+  ],
+  template: {
+    value: { description: "", when: ["custom.example"], ["then"]: { uses: "event.emit", with: { event: "custom.seen" } } },
+    raw: "description: React to an event\nwhen: custom.example\nthen:\n  uses: event.emit\n  with: { event: custom.seen }\n",
   },
 };
 

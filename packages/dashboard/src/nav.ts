@@ -18,6 +18,7 @@ export const NAV: NavGroup[] = [
     items: [
       { tab: "quests", label: "Quests", icon: "list" },
       { tab: "pipelines", label: "Pipelines", icon: "branch" },
+      { tab: "triggers", label: "Triggers", icon: "activity" },
       { tab: "cron", label: "Cron", icon: "calendar" },
       { tab: "webhooks", label: "Webhooks", icon: "webhook" },
       { tab: "channels", label: "Channels", icon: "message" },
