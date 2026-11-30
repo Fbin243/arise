@@ -41,6 +41,7 @@ import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath, upgradeConfig } from "./env.js";
+import { type Acquired, acquireHomeLockWithin } from "./home-lock.js";
 import { removePidFile, writePidFile } from "./pidfile.js";
 import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
@@ -214,7 +215,7 @@ function httpApp(
     identity: () => processIdentity(cfg.parentPid),
     enabled: policy.enabled,
     drainMs: policy.drainMs,
-    activity: () => ({ running: 0, queued: 0, jobs: 0 }),
+    activity: () => service.maintenance.activity(),
   });
   const app = createApp({
     upgrade,
@@ -244,6 +245,19 @@ function httpApp(
 }
 
 export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
+  const { home } = bootConfig(vars);
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const lock = await acquireHomeLockWithin(home, process.pid, 5000);
+  if (!lock.ok) throw new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
+  try {
+    return await startOwned(vars, lock);
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+}
+
+async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
   const { cfg, log, activity, accounts, runtime, moduleHost, otlp } = infra;
   let service: QuestService;
@@ -317,8 +331,10 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
       await webhooks.stop(true);
       const drained = await service.quiesce();
       await runtime.close();
-      if (drained) service.close();
-      else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
+      if (drained) {
+        service.close();
+        lock.release();
+      } else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
       await otlp?.shutdown();
     },
   };

@@ -9,6 +9,10 @@ export function createWebhookApp(engine: QuestService, hosts: HostAllowlist = ne
     .use("*", hostGuard(hosts))
     .get("/health", (c) => c.json({ ok: true }))
     .post("/hooks/:id", async (c) => {
+      if (engine.maintenance.active) {
+        c.header("retry-after", "5");
+        return c.text("maintenance", 503);
+      }
       const raw = await c.req.text();
       const headers = Object.fromEntries(c.req.raw.headers.entries());
       const result = await handleHook(engine, c.req.param("id"), { headers, raw, query: c.req.query() });

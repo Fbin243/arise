@@ -29,6 +29,7 @@ export class AutomationService {
   private watchService: WatchService | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private closing = false;
+  private paused = false;
   private readonly ticks = new Set<Promise<void>>();
   private readonly consume: ChannelConsume = { abort: new AbortController(), ids: new Set() };
 
@@ -54,7 +55,7 @@ export class AutomationService {
   }
 
   pump(): void {
-    if (this.closing) return;
+    if (this.closing || this.paused) return;
     const run = pumpEngine(this.context()).then(
       () => undefined,
       (e: unknown) => {
@@ -66,13 +67,13 @@ export class AutomationService {
   }
 
   arm(at?: number): void {
-    if (this.closing) return;
+    if (this.closing || this.paused) return;
     armScheduled(this.context(), at);
   }
 
   startTimers(): void {
     this.stopTimers();
-    if (this.closing) return;
+    if (this.closing || this.paused) return;
     this.arm();
     this.timer = setInterval(() => this.pump(), PUMP_MS);
   }
@@ -80,6 +81,53 @@ export class AutomationService {
   stopTimers(): void {
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  pause(): void {
+    this.paused = true;
+    this.stopTimers();
+    this.watches.stopTimer();
+    this.consume.abort.abort();
+    this.k.worker.pause();
+    for (const rt of this.config.runtimes()) rt.dispatcher.suspendStarts();
+  }
+
+  resume(app: QuestService): void {
+    if (this.closing) return;
+    this.paused = false;
+    this.k.worker.resume();
+    for (const rt of this.config.runtimes()) rt.dispatcher.resumeStarts();
+    this.startTimers();
+    this.reconcile(app);
+  }
+
+  activity(): { running: number; queued: number; jobs: number } {
+    const counts = this.config.runtimes().map((rt) => rt.dispatcher.activity());
+    return {
+      running: counts.reduce((sum, c) => sum + c.running, 0),
+      queued: counts.reduce((sum, c) => sum + c.queued, 0),
+      jobs: this.k.worker.inflight + this.ticks.size,
+    };
+  }
+
+  async quiet(graceMs: number): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), graceMs);
+    });
+    const settle = async (): Promise<true> => {
+      for (let round = 0; round < DRAIN_ROUNDS; round++) {
+        await Promise.allSettled([...this.ticks]);
+        await Promise.allSettled([this.hooks.idle(), this.k.worker.idle(), this.cron.idle(), this.watches.idle()]);
+        await Promise.allSettled(this.config.runtimes().map((rt) => rt.dispatcher.quiet()));
+      }
+      return true;
+    };
+    try {
+      return await Promise.race([settle(), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   reconcile(app: QuestService): void {

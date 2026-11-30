@@ -25,6 +25,7 @@ import type { ServiceOptions } from "./options.js";
 import { QuestCommands } from "./quest-commands.js";
 import { QuestQueries } from "./quest-queries.js";
 import { RequestService } from "./requests.js";
+import { MaintenanceGate } from "./maintenance.js";
 import { RecoveryService } from "./recovery-service.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
@@ -41,6 +42,7 @@ export class QuestService {
   readonly queries: QuestQueries;
   readonly recovery: RecoveryService;
   readonly packs: PackManager;
+  readonly maintenance: MaintenanceGate;
   private readonly kernel: Kernel;
   private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
   private closed = false;
@@ -74,6 +76,12 @@ export class QuestService {
     this.queries = new QuestQueries(this.kernel, this.config);
     this.recovery = new RecoveryService(this.kernel, this.config, this.automation, doctor);
     this.automation.wire(this);
+    this.maintenance = new MaintenanceGate({
+      pause: () => this.automation.pause(),
+      resume: () => this.automation.resume(this),
+      activity: () => this.automation.activity(),
+      quiet: (graceMs) => this.automation.quiet(graceMs),
+    });
     this.config.boot({
       factory: runtimeFactory({
         kernel: this.kernel,

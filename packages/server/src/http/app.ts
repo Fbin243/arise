@@ -25,6 +25,7 @@ import { recoveryRoutes } from "./routes-recovery.js";
 import { registryRoutes } from "./routes-registry.js";
 import { guardrailRoutes } from "./routes-guardrails.js";
 import { scriptRoutes } from "./routes-scripts.js";
+import { maintenanceGuard } from "./maintenance.js";
 import { systemRoutes } from "./routes-system.js";
 import { upgradeRoutes } from "./routes-upgrade.js";
 import { watchRoutes } from "./routes-watch.js";
@@ -103,6 +104,10 @@ export function createApi(d: HttpDeps) {
     return await next();
   });
   return guard
+    .use(
+      "*",
+      maintenanceGuard(() => d.engine.maintenance),
+    )
     .post("/dashboard/login", (c) => {
       if (!d.auth.bearer(c.req.header("authorization"))) return c.json({ error: "API authentication required" }, 401);
       c.header("cache-control", "no-store");
