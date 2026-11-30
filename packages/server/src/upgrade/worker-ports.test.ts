@@ -1,0 +1,154 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { acquireHomeLock } from "../boot/home-lock.js";
+import { Journal, journalDir } from "./journal.js";
+import { createSim } from "./test-support.js";
+import { writePlan } from "./plan.js";
+import { workerMain } from "./worker-main.js";
+import { NONCE_ENV, OPERATION_ENV, realPorts } from "./worker-ports.js";
+import { proofOf } from "./worker-types.js";
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const clean of cleanups.splice(0)) clean();
+});
+
+function fixture(handler: (req: Request) => Response | Promise<Response>) {
+  const sim = createSim();
+  cleanups.push(() => rmSync(sim.root, { recursive: true, force: true }));
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handler });
+  cleanups.push(() => void server.stop(true));
+  const plan = { ...sim.plan, apiBase: `http://127.0.0.1:${String(server.port)}` };
+  return { sim, plan };
+}
+
+const body = (over: Record<string, unknown> = {}) => ({
+  phase: "maintenance",
+  operation: "op1",
+  proof: proofOf("nonce-1", "boot-1"),
+  bootId: "boot-1",
+  productVersion: "1.1.0",
+  buildId: "build-new",
+  schemaIndex: 20,
+  integrity: "ok",
+  problems: [],
+  assetsOk: true,
+  ...over,
+});
+
+describe("realPorts over HTTP", () => {
+  test("reads readiness with the stored API token and parses it strictly", async () => {
+    const seen: string[] = [];
+    const { plan } = fixture((req) => {
+      seen.push(`${req.method} ${new URL(req.url).pathname} ${req.headers.get("authorization") ?? ""}`);
+      return Response.json(body());
+    });
+    const ports = realPorts(plan, {});
+    expect((await ports.readiness())?.buildId).toBe("build-new");
+    expect(seen).toEqual(["GET /api/upgrade/readiness Bearer tok"]);
+  });
+
+  test("prefers an explicit token from the environment", async () => {
+    const seen: string[] = [];
+    const { plan } = fixture((req) => {
+      seen.push(req.headers.get("authorization") ?? "");
+      return Response.json(body());
+    });
+    await realPorts(plan, { ARISE_API_TOKEN: "env-token" }).readiness();
+    expect(seen).toEqual(["Bearer env-token"]);
+  });
+
+  test("anything but a valid ready answer is undefined", async () => {
+    const bad = fixture(() => Response.json({ nope: true }));
+    expect(await realPorts(bad.plan, {}).readiness()).toBeUndefined();
+    const err = fixture(() => new Response("x", { status: 503 }));
+    expect(await realPorts(err.plan, {}).readiness()).toBeUndefined();
+    const down = fixture(() => Response.json(body()));
+    expect(await realPorts({ ...down.plan, apiBase: "http://127.0.0.1:1" }, {}).readiness()).toBeUndefined();
+  });
+
+  test("commit and hold post the operation and nonce", async () => {
+    const calls: string[] = [];
+    const { plan } = fixture(async (req) => {
+      calls.push(`${new URL(req.url).pathname} ${await req.text()}`);
+      return Response.json({ ok: true });
+    });
+    const ports = realPorts(plan, {});
+    expect(await ports.commit()).toBe(true);
+    await ports.hold();
+    expect(calls).toEqual([
+      `/api/upgrade/commit ${JSON.stringify({ operation: "op1", nonce: "nonce-1" })}`,
+      `/api/upgrade/hold ${JSON.stringify({ operation: "op1", nonce: "nonce-1" })}`,
+    ]);
+    const refused = fixture(() => new Response("no", { status: 409 }));
+    expect(await realPorts(refused.plan, {}).commit()).toBe(false);
+    expect(await realPorts({ ...refused.plan, apiBase: "http://127.0.0.1:1" }, {}).commit()).toBe(false);
+  });
+});
+
+describe("realPorts processes", () => {
+  function script(sim: ReturnType<typeof createSim>, text: string): string {
+    const file = join(sim.root, "fake-daemon");
+    writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+    chmodSync(file, 0o755);
+    return file;
+  }
+
+  async function until(check: () => boolean): Promise<void> {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  }
+
+  test("a maintenance daemon gets the operation and nonce, never the desktop parent, and runs detached with its own log", async () => {
+    const { sim, plan } = fixture(() => Response.json(body()));
+    const out = join(sim.root, "env.txt");
+    const file = script(sim, `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nsleep 5`);
+    const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
+    const child = ports.spawn(file, "op1");
+    cleanups.push(() => child.kill("SIGKILL"));
+    await until(() => existsSync(out));
+    expect(readFileSync(out, "utf8").trim()).toBe(`${sim.home}|op1|nonce-1||daemon`);
+    expect(child.alive()).toBe(true);
+    expect(ports.adopt(child.pid)?.pid).toBe(child.pid);
+    child.kill("SIGTERM");
+    await until(() => !child.alive());
+    expect(existsSync(join(sim.home, "logs", "upgrade-op1.log"))).toBe(true);
+    expect(ports.adopt(2 ** 22 + 999)).toBeUndefined();
+    child.kill("SIGTERM");
+  });
+
+  test("a normal start carries no operation variables", async () => {
+    const { sim, plan } = fixture(() => Response.json(body()));
+    const out = join(sim.root, "env2.txt");
+    const file = script(sim, `echo "[$${OPERATION_ENV}][$${NONCE_ENV}]" > "${out}"`);
+    realPorts(plan, { [OPERATION_ENV]: "stale", [NONCE_ENV]: "stale" }).spawn(file, null);
+    await until(() => existsSync(out));
+    expect(readFileSync(out, "utf8").trim()).toBe("[][]");
+  });
+
+  test("lock state follows the live daemon holder", () => {
+    const { sim, plan } = fixture(() => Response.json(body()));
+    const ports = realPorts(plan, {});
+    expect(ports.lockHeld()).toBe(false);
+    const lock = acquireHomeLock(sim.home, process.pid);
+    expect(ports.lockHeld()).toBe(true);
+    if (lock.ok) lock.release();
+    expect(ports.sleep(1)).resolves.toBeUndefined();
+    expect(ports.now()).toBeGreaterThan(0);
+  });
+});
+
+describe("workerMain", () => {
+  test("a finished journal is reported without side effects, and a missing plan is a usage error", async () => {
+    const sim = createSim();
+    cleanups.push(() => rmSync(sim.root, { recursive: true, force: true }));
+    expect(await workerMain([])).toBe(2);
+    new Journal(journalDir(sim.home, sim.plan.id)).append("committed");
+    const path = writePlan(sim.plan);
+    expect(await workerMain([path])).toBe(0);
+    expect(JSON.parse(readFileSync(join(journalDir(sim.home, sim.plan.id), "result.json"), "utf8"))).toEqual({ outcome: "committed" });
+    rmSync(join(journalDir(sim.home, sim.plan.id), "journal.jsonl"));
+    new Journal(journalDir(sim.home, sim.plan.id)).append("aborted", { code: "x", message: "y" });
+    expect(await workerMain([path])).toBe(1);
+  });
+});

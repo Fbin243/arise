@@ -67,6 +67,7 @@ export {
   parseConfigObject,
 } from "./config.js";
 export { SCHEMA_INDEX } from "./schema-version.js";
+export { checkDatabaseFile, consolidateDatabaseFile, type FileCheck } from "./store/file-check.js";
 export {
   AgentOverrideSchema,
   CONFIG_VERSION,

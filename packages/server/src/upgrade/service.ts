@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, statfsSync } from "node:fs";
+import { readFileSync, statfsSync } from "node:fs";
 import type { QuestService } from "../app/quest-service.js";
 import { userConfigPath } from "../infra/config-files.js";
 import { inventoryHome } from "./backup-scope.js";
@@ -10,6 +10,7 @@ import { type Activity, InspectionStore, type InspectionView, inspect } from "./
 import type { Channel } from "./metadata.js";
 import { ReleaseCatalog, type ReleaseSource, createGithubSource } from "./releases.js";
 import { type Fetch, TOKEN_ENV } from "./source.js";
+import { binaryStamp } from "./swap.js";
 import { TRUSTED_RELEASE_KEYS, type TrustedKey } from "./trust.js";
 
 export interface UpgradeOptions {
@@ -31,16 +32,6 @@ function fileText(path: string): string {
     return readFileSync(path, "utf8");
   } catch {
     return "";
-  }
-}
-
-function binaryStamp(path: string | null): string {
-  if (path === null) return "none";
-  try {
-    const stat = statSync(path);
-    return `${String(stat.size)}:${String(stat.mtimeMs)}:${String(stat.ino)}`;
-  } catch {
-    return "missing";
   }
 }
 
