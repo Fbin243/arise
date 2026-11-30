@@ -43,11 +43,15 @@ The result starts with `json:` and includes `outputs.summary: "3 findings"`. The
 
 `script test` uses the real process runner but only parses stdout. It does not apply facts, emit returned events, start quests or validate every surface-specific response. Test the script in its intended pipeline or automation after this first check.
 
+Add `--protocol 2` to send protocol 2 instead of 1. With `--kind step` the command then also prints how a protocol 2 step would read the output (outcome, and which of `facts`, `events`, `notify` and `repo` it returned together with the capability each needs). It stays a dry run: nothing is applied.
+
 ## Shared protocol
 
-Arise sends one JSON object on stdin containing `protocol: 1`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`.
+Arise sends one JSON object on stdin containing `protocol`, a `kind` and surface-specific fields. Kinds are `step`, `cron`, `webhook`, `notify`, `watch`, `guardrail`, `route`.
 
-The runner sets `ARISE_PROTOCOL=1`, `ARISE_KIND`, `ARISE_HOME`, `ARISE_FEATURES=retry`. The adapter supplies the daemon's inherited environment; configured `env` entries additionally resolve secret references. Script/channel environment configuration accepts a list of names or a map of names to `${SECRET_NAME}` references, never literal secret values.
+`protocol` is `1` unless the declaration asks for `2`. Only two declarations choose it: `with.protocol` on a `uses: script` step and `protocol` in a file-declared action. Every other surface (cron, webhook, notify, watch, guardrail, route) always uses `1`. Protocol 2 unifies the step envelope, outcome set and result fields; see [Protocol 2](#protocol-2). Version 1 is the default and keeps working unchanged.
+
+The runner sets `ARISE_PROTOCOL` (the protocol in use), `ARISE_KIND`, `ARISE_HOME`, `ARISE_FEATURES=retry`. The adapter supplies the daemon's inherited environment; configured `env` entries additionally resolve secret references. Script/channel environment configuration accepts a list of names or a map of names to `${SECRET_NAME}` references, never literal secret values.
 
 Relative files are resolved using the declaring layer's `scripts/`, then the user's `scripts/`; `scripts/name.py` can be relative to the layer root. Absolute paths are also accepted. Executable files run directly. Non-executable `.py` files use Python 3, `.sh` Bash, `.js`/`.mjs`/`.ts` Bun and `.rb` Ruby; other non-executable files use `sh`. Install the required interpreter on the daemon machine. The working directory depends on the surface: quest workdir, repository or arise home.
 
@@ -68,6 +72,44 @@ arise script test report.py --kind step --repo /path/to/project --arg daily --en
 ```
 
 Replace the repository path with a managed repository and configure `REPORT_TOKEN` in the daemon's secrets first. `--arg` and `--env` are repeatable; use `--arg=-x` for an argument beginning with a dash. The single quotes preserve the secret reference instead of expanding it in your shell.
+
+## Protocol 2
+
+Protocol 2 makes the generic file step and the file-declared action behave the same way. Opt in with `with.protocol: 2` or `protocol: 2`; leave it out for protocol 1.
+
+|                       | Protocol 1                                                                                                         | Protocol 2                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Step envelope         | file step: `quest`, `step`, `dir`, `facts`, `entering`, `input`; named action: `params`, `quest`, `facts`, `steps` | one envelope for both: `quest`, `step`, `dir`, `entering`, `input`, `facts`, `steps`, `params` |
+| Outcomes              | file step: success, fail, revise, wait, retry; named action: success, fail, revise, wait, halt                     | success, fail, revise, wait, retry, halt for both                                              |
+| Unknown outcome       | file step fails; named action throws                                                                               | the step fails and the message lists the valid outcomes                                        |
+| Silent or text output | file step succeeds; named action throws                                                                            | succeeds for both; text becomes `detail`                                                       |
+| Process failure       | file step maps timeout, retry and pause; named action always fails                                                 | both map timeout, retry and pause                                                              |
+| Result fields         | file step applies `facts`, `events`, `notify`, `repo`; named action ignores them                                   | both apply them, a named action only for capabilities it lists in `requires`                   |
+
+`params` is the caller's `with`: for a file step it is the whole `with` block (`run`, `args`, `env` and so on), for a named action it is the validated options. A file step keeps `input` (the step's routed input) next to `params`; `params` is the field to read for configuration.
+
+A protocol 2 named action that returns a field without the matching capability in `requires` fails before anything is applied, and the message names the missing capability:
+
+| Result field | `requires` entry |
+| ------------ | ---------------- |
+| `facts`      | `facts`          |
+| `events`     | `events`         |
+| `notify`     | `channels`       |
+| `repo`       | `kernel`         |
+
+`outcome: wait` from a named action also needs `kernel`, because it keeps a watch alive that reruns the script: add `every` (for example `"30s"`, default `60s`) next to `outcome`. Returning a field or `wait` without declaring `kernel` fails the step. The `kernel` entry is only accepted in protocol 2 manifests and widens what the script can do (switching the quest's repository, keeping a watch), so review it like any other permission. When `kernel` is declared, `quest` also carries the repository integration fields, as it does for a file step.
+
+A named action is called from a `then` (cron or webhook) with the cron or webhook kind. There `facts` only update a local bag that is discarded, so returned facts do not reach any quest; `wait` and `repo` are unavailable there and raise an error. Missing required `outputs` are reported by the output schema for text, silent and JSON results alike.
+
+Scripts can check which protocol they run under:
+
+```python
+request = json.load(sys.stdin)
+if request["protocol"] == 2:
+    text = request["params"]["text"]
+```
+
+See [demo.echo-v2](../examples/arise/actions/demo.echo-v2.yaml) for a named action on protocol 2.
 
 ## Pipeline steps
 
@@ -98,11 +140,11 @@ Example output:
 }
 ```
 
-`outcome` defaults to `success`; allowed values are `success`, `fail`, `revise`, `wait`, `retry`. Unknown outcomes fail. `facts` merges into quest facts (`null` removes a key). `outputs` is read by downstream templates as `steps.report.outputs.summary`. Optional `repo` switches the quest's repository. Event names must satisfy the event bus's namespace/schema rules; use `custom.*` for unregistered custom events.
+`outcome` defaults to `success`; allowed values are `success`, `fail`, `revise`, `wait`, `retry`, plus `halt` with `protocol: 2`. Unknown outcomes fail. `facts` merges into quest facts (`null` removes a key). `outputs` is read by downstream templates as `steps.report.outputs.summary`. Optional `repo` switches the quest's repository. Event names must satisfy the event bus's namespace/schema rules; use `custom.*` for unregistered custom events.
 
 `wait` reruns the script at `with.every` (default `60s`) until another outcome is returned. `retry` uses infrastructure backoff. Silent/text output succeeds (text becomes detail). `with.timeout` overrides the process deadline; otherwise a positive step `timeout` supplies it, falling back to the shared default.
 
-Native SDK actions return `ActionResult.kind`, whose outcomes also include `halt`, `timeout` and `pause`. Those are not additional valid JSON `outcome` strings for this generic file step; process failures may be mapped internally to timeout, retry or pause. See [SDK contracts](../packages/sdk/README.md#results-and-script-protocol).
+Native SDK actions return `ActionResult.kind`, whose outcomes also include `halt`, `timeout` and `pause`. Of these only `halt` is a valid JSON `outcome` for this generic file step, and only with `protocol: 2`; `timeout` and `pause` are never valid; process failures may be mapped internally to timeout, retry or pause. See [SDK contracts](../packages/sdk/README.md#results-and-script-protocol).
 
 ### Shell commands
 
@@ -127,11 +169,11 @@ Shell execution has **no JSON stdin or stdout protocol**. Exit status determines
 
 Use `actions/<namespace.name>.yaml` for a reusable action with validated options. It requires `run`, `with` and `outputs` object JSON Schemas. Optional fields are `requires`, `args`, `env`, `timeout`, `parallelSafe`, `permissions.network`.
 
-In a pipeline, its process shares protocol 1 and kind `step`, but receives `{ params, quest, facts, steps }`: `params` contains the caller's `with` options. It does not receive the generic file step's `entering`, `dir` and `input` envelope. A `then` caller uses its own cron/webhook kind while preserving this named-action envelope.
+In a pipeline, its process uses kind `step`. Without `protocol` (protocol 1) it receives `{ params, quest, facts, steps }`: `params` contains the caller's `with` options. It does not receive the generic file step's `entering`, `dir` and `input` envelope. With `protocol: 2` it receives the unified envelope described in [Protocol 2](#protocol-2). A `then` caller uses its own cron/webhook kind while preserving the named-action envelope.
 
-Return a JSON object containing optional `outcome` (default `success`), `detail` and `outputs`. This wrapper accepts `success`, `fail`, `revise`, `wait`, `halt`; unlike the generic file step it does not accept `retry`. Outputs are validated against the declared schema. Silent/text output is an error, and process failures become `fail`.
+Return a JSON object containing optional `outcome` (default `success`), `detail` and `outputs`. Protocol 1 accepts `success`, `fail`, `revise`, `wait`, `halt`; unlike the generic file step it does not accept `retry`. Outputs are validated against the declared schema. In protocol 1, silent/text output is an error and process failures become `fail`.
 
-The wrapper does not apply generic script result fields such as `facts`, `events`, `notify` or `repo`. Declaring a capability or network permission does not turn JSON output into a capability call or sandbox the process. See [data-report](../examples/packs/data-report/README.md) for a named action reading `params`.
+Protocol 1 does not apply generic script result fields such as `facts`, `events`, `notify` or `repo`. Protocol 2 applies them when `requires` lists the matching capability (see the table in [Protocol 2](#protocol-2)). Declaring a capability or network permission does not sandbox the process: `requires` only gates which result fields arrive. See [data-report](../examples/packs/data-report/README.md) for a named action reading `params`.
 
 ## Cron
 
