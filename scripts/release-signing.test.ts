@@ -97,10 +97,23 @@ test("signs actual packaged fixture bytes only after pin validation and refuses 
   }
 });
 
-test("release workflow requires protected environment and independently pinned public metadata", async () => {
+test("release workflow keeps environment-scoped signing and independently pinned public metadata", async () => {
   const workflow = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
   expect(workflow).toContain("environment: release-signing");
   expect(workflow).toMatch(/ARISE_RELEASE_PUBLIC_KEY: \$\{\{ vars\.ARISE_RELEASE_PUBLIC_KEY \}\}/);
   expect(workflow).toContain('run: bun scripts/release-signing.ts release "$TAG"');
   expect(workflow).not.toContain("run: bun scripts/upgrade-manifest.ts release");
+});
+
+test("signing runbook records tag-only approval risk and separates provisioning from signed execution", async () => {
+  const runbook = await Bun.file(new URL("../docs/release-signing.md", import.meta.url)).text();
+  expect(runbook).toContain("no required reviewers");
+  expect(runbook).toContain("signing can run automatically on eligible tags without human Environment approval");
+  expect(runbook).toContain("A branch dry run cannot enter the tag-only Environment");
+  expect(runbook).toContain("gh workflow run release.yml --ref v1.1.0 -f dry_run=true -f tag=v1.1.0");
+  expect(runbook).toContain("Creating/pushing a matching tag also triggers the publishing workflow");
+  expect(runbook).toContain("The signing-configuration blocker is removed");
+  expect(runbook).toContain("2026-12-01T06:09:55Z");
+  expect(runbook).toContain("No actual signing, signed dry run, tag, installation or publication has been performed");
+  expect(runbook).not.toContain("Signing and publication are blocked until the operator upgrades the plan");
 });

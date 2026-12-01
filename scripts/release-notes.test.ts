@@ -78,13 +78,18 @@ describe("release notes", () => {
     expect(() => renderNotes(CHANGELOG, "1.0.0")).toThrow("must look like");
   });
 
-  it("renders the prepared bootstrap with explicit protection and initial trust blockers", () => {
+  it("renders the prepared bootstrap with the approved no-reviewer risk and initial trust limits", () => {
     const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
     const notes = renderNotes(changelog, "v1.1.0");
     expect(notes).toContain(extractSection(changelog, "1.1.0"));
-    expect(notes).toContain("blocked, not released");
-    expect(notes).toContain("Wait for supported protection before secret upload, signing or publication");
-    expect(notes).toContain("no unprotected or manual-signing fallback is approved");
+    expect(notes).toContain("prepared, not released");
+    expect(notes).toContain("no required reviewers");
+    expect(notes).toContain("Eligible tags can sign automatically without human Environment approval");
+    expect(notes).toContain("Environment-scoped signing metadata and secret upload are operator-confirmed");
+    expect(notes).toContain("no signing, dry run, tag or publication has occurred");
+    expect(notes).toContain("Signed-manifest verification and compiled public-pin validation remain unchanged");
+    expect(notes).toContain("branch deployments and manual-signing bypasses are not approved");
+    expect(notes).not.toContain("Wait for supported protection before secret upload");
     expect(notes).toContain("independently authenticated channel");
     expect(notes).toContain("Older binaries with empty trust sets cannot authenticate this release automatically");
     expect(notes).toContain("arise-release-20261201T033543212Z");

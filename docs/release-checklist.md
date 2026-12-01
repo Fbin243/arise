@@ -6,7 +6,9 @@ Maintainer procedures for building and publishing arise. For end-user installati
 
 Latest published release: `v1.0.0`. `v1.1.0` is prepared, not tagged or released, as the first signed bootstrap with public pin `arise-release-20261201T033543212Z`. Older empty-trust binaries require explicit direct installation through an independently authenticated channel; they cannot automatically authenticate this bootstrap.
 
-**BLOCKED:** GitHub returned HTTP 422 when configuring required reviewer `Fbin243` and the custom release-tag policy for private Environment `release-signing`: the current billing plan does not support required reviewers. Keep the protected Environment requirement and wait for supported protection before secret upload, signing or publication. No weaker settings, unprotected/manual-signing fallback or checksum-only substitute is approved. See [release signing](release-signing.md).
+**Approved signing policy and provisioning:** after the earlier HTTP 422 required-reviewer rejection, the operator explicitly approved option 2: tag-scoped `release-signing` with no required reviewers or human Environment approval. The operator verified only deployment policy `v*`, type `tag`, ID `68992606`, with no branch allowances; only the deployment-policy Environment payload succeeded. Environment-scoped public variables and secret upload are confirmed, with secret metadata updated at `2026-12-01T06:09:55Z`. The signing-configuration blocker is removed. Eligible tags can sign automatically after other workflow gates pass; the loss of a human Environment gate is an accepted risk, not a security equivalence claim. Signed-manifest/public-pin verification remains unchanged. No signing, dry run, tag or publication has occurred. See [release signing](release-signing.md).
+
+Draft [PR #82](https://github.com/Fbin243/arise/pull/82) is pushed at `6ece0b5ccf22f15cefa92d3cd20f313162f36269`. The operator reports [CI run 46583540411](https://github.com/Fbin243/arise/actions/runs/46583540411) and required checks green for check, binary, desktop and GitGuardian; Linux was skipped, not passed. This documentation/test delta requires full CI again on its exact final revision before merge or tagging.
 
 The [v1.1.0 preparation handoff](release-1.1.0-handoff.md) records the unresolved worker-cleanup failure, bounded fixture evidence, test-owned primary-error preservation and exact validation limits. Passing retries are not a root-cause fix or release approval.
 
@@ -69,12 +71,12 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 ### Workflow gates
 
-Signed upgrade publication additionally requires the [protected signing and trusted bootstrap configuration](release-signing.md). The v1.1.0 source pins the approved production public key, but signing remains blocked on supported required-reviewer protection and protected provisioning. The public pin does not resolve the GitHub plan limitation or authorize a weaker fallback.
+Signed upgrade publication additionally requires the [tag-scoped signing and trusted bootstrap configuration](release-signing.md). The v1.1.0 source pins the approved production public key, and the operator confirmed environment-scoped provisioning under the explicitly approved no-reviewer policy. This removes the configuration blocker, not the remaining exact-revision CI, artifact, execution and bootstrap gates. No human Environment approval gates eligible tags.
 
 - **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs built-in forbidden-path checks, the required managed-runtime acceptance preflight, `bun run check` and dependency audit, in that order. Neither path checks nor runtime acceptance depend on private-pattern configuration.
 - **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE`, `README.md`, `build-info.json`, `opencode-version` and `install-runtime.sh`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive using a temporary home, including the verified runtime prerequisite. Darwin x64 is cross-compiled, not natively smoke-tested.
 - **desktop:** builds a target-specific sidecar and an Apple silicon DMG. Linux x64 AppImage/deb rows remain defined but disabled by default; Intel DMGs remain omitted. Enabled Linux bundles retain Debian control-version normalization. Every enabled bundle must pass the 150 MiB file budget and extracted-sidecar smoke; the DMG is mounted without opening a GUI.
-- **checksums:** requires the exact enabled CLI/desktop asset inventory and protected `release-signing` environment, installs frozen dependencies, signs the upgrade manifest against independently pinned public metadata, then creates `SHA256SUMS`. Only the signing step receives the private signing secret.
+- **checksums:** requires the exact enabled CLI/desktop asset inventory and tag-scoped `release-signing` environment, installs frozen dependencies, signs the upgrade manifest against independently pinned public metadata, then creates `SHA256SUMS`. The approved Environment has no reviewer approval step; only the signing step receives the private signing secret.
 - **provenance:** runs for public repositories only.
 - **release:** waits for mandatory artifacts/checksums and applicable provenance, then publishes changelog notes, limitations and unsigned-app instructions. RC tags are marked as prereleases.
 
@@ -96,13 +98,13 @@ Actions are pinned to full commit SHAs, Bun installs are frozen, and the release
 
 ### Nonpublishing workflow run
 
-From the Actions tab, select **release** with `dry_run=true`, or run:
+Only an existing, separately authorized eligible tag can enter the signing Environment, including for a nonpublishing dry run. From the Actions tab, select that tag and **release** with `dry_run=true`, or, after execution approval, run:
 
 ```bash
-gh workflow run release.yml --ref <branch> -f dry_run=true
+gh workflow run release.yml --ref v<version> -f dry_run=true -f tag=v<version>
 ```
 
-Optionally pass `-f tag=v<version>`, matching the checked-out versions. Without a tag input, a branch dry run uses its package version. After protected signing is provisioned, it skips publication and retains the `release-assets` workflow artifact for 14 days. Do not dispatch signing while the current protection blocker is unresolved; dry run does not bypass protection or generate fixture credentials. Neither dispatch mode creates a tag. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
+Use the actual existing tag as `--ref`, matching the checked-out versions. A branch dry run cannot enter the tag-only Environment; a tag input does not change a branch dispatch's ref. Do not allow branches, relocate the secret or bypass signing to make it proceed. A signed dry run uses the operator-provisioned credentials, skips GitHub release publication and retains the `release-assets` workflow artifact for 14 days. No such run has been performed yet. Neither dispatch mode creates a tag, but creating/pushing a matching tag separately triggers the publishing workflow through its push event; tag creation needs separate coordination and approval. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
 
 ## Build and smoke-test binaries
 

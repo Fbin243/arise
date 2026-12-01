@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [1.1.0] - 2026-12-01
 
-First signed bootstrap release, prepared for private distribution but **blocked, not released**. GitHub rejected required-reviewer protection for the private `release-signing` Environment under the current billing plan. Wait for supported protection before secret upload, signing or publication; no unprotected or manual-signing fallback is approved.
+First signed bootstrap release, **prepared, not released**, for private distribution. The operator approved a tag-only `release-signing` Environment with no required reviewers. Eligible tags can sign automatically without human Environment approval after other workflow gates pass; this risk is explicitly accepted. Environment-scoped signing metadata and secret upload are operator-confirmed, but no signing, dry run, tag or publication has occurred. Signed-manifest verification and compiled public-pin validation remain unchanged; branch deployments and manual-signing bypasses are not approved.
 
 After publication, install v1.1.0 directly through an independently authenticated channel as an explicit operator action. Older binaries with empty trust sets cannot authenticate this release automatically; downloading a target that contains a public pin does not establish trust in that target.
 
