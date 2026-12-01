@@ -125,6 +125,7 @@ export interface ShellCommand {
   name: string;
   run: string;
   serial: boolean;
+  timeoutMs?: number | undefined;
 }
 
 export interface ShellResult {

@@ -75,4 +75,5 @@ test("every configured repository verification command uses the Bun launcher", a
     "run: sh scripts/run-bun.sh run build",
     "run: sh scripts/run-bun.sh test",
   ]);
+  expect(config).toContain("run: sh scripts/run-bun.sh test\n          timeoutMs: 1800000\n          serial: true");
 });

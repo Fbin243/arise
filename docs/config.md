@@ -1,5 +1,7 @@
 # Configuration
 
+Verification commands under `modules.code.verify.commands` accept an optional positive integer `timeoutMs`. Omitted deadlines retain the 15-minute shell-runner default. Use a command-specific deadline for long full suites rather than dropping checks; timeout and signal failures remain explicit even when logs are summarized.
+
 Use this reference to configure settings, agents, pipelines and automation. Start with [Setup](setup.md) for installation and model selection, or [Scripts](scripts.md) to write an executable extension.
 
 Configuration is strict YAML: unknown keys are errors. Use scripts for computation, not inline code in YAML. `arise init` creates configuration folders and editor schemas; `arise config validate [path]` validates a file or tree. Restart the daemon after direct file edits; API edits reload configuration.

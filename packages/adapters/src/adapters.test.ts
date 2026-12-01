@@ -18,7 +18,7 @@ describe("shell runner", () => {
     ]);
     expect(r.ok).toBe(false);
     expect(r.results.map((x) => x.name)).toEqual(["ok", "bad"]);
-    expect(r.summary).toBe("S:true");
+    expect(r.summary).toBe("## bad (exit 3)\nS:true");
   });
 
   it("passes when everything passes", async () => {

@@ -312,6 +312,11 @@
                         "serial": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "timeoutMs": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": ["name", "run"],
@@ -1024,6 +1029,11 @@
                                             "serial": {
                                               "default": false,
                                               "type": "boolean"
+                                            },
+                                            "timeoutMs": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
                                             }
                                           },
                                           "required": ["name", "run"],

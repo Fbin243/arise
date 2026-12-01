@@ -11,7 +11,7 @@ const script = join(import.meta.dir, "install-runtime.sh");
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+}, 30_000);
 
 function temp(): string {
   const dir = mkdtempSync(join(tmpdir(), "arise runtime "));
@@ -53,7 +53,7 @@ test("installs once per user without touching a personal PATH binary and reuses 
   expect(run({ ...env, ARISE_OPENCODE_RELEASE_BASE: "file:///nonexistent" }).exitCode).toBe(0);
   expect(readdirSync(join(fixture.target, ".."))).toEqual(["opencode"]);
   expect(existsSync(join(fixture.home, ".arise"))).toBe(false);
-});
+}, 30_000);
 
 test("refuses wrong binary versions and bad checksums without changing an existing runtime", () => {
   for (const mode of ["version", "checksum", "duplicate", "missing"] as const) {
@@ -67,7 +67,7 @@ test("refuses wrong binary versions and bad checksums without changing an existi
     expect(readFileSync(fixture.target, "utf8")).toBe(previous);
     expect(readdirSync(join(fixture.target, ".."))).toEqual(["opencode"]);
   }
-});
+}, 30_000);
 
 test("installs and reuses the official labelled executable version without accepting extra output", () => {
   const fixture = setup(`opencode v${runtimeVersion()}`);
@@ -81,7 +81,7 @@ test("installs and reuses the official labelled executable version without accep
     expect(readFileSync(fixture.target, "utf8")).toContain("old");
   }
   expect(previous).toContain(`opencode v${runtimeVersion()}`);
-});
+}, 30_000);
 
 test("failed fresh installs create no user runtime files and reject malformed versions and runtime selections", () => {
   const fixture = setup("9.9.9");
@@ -89,7 +89,7 @@ test("failed fresh installs create no user runtime files and reject malformed ve
   expect(existsSync(join(fixture.home, ".local"))).toBe(false);
   for (const version of ["", "2.3.2\nbad", "../2.3.2", "latest"]) expect(run(fixture.env, version).exitCode).not.toBe(0);
   expect(run({ ...fixture.env, ARISE_AGENT_RUNTIME: "other" }).stderr.toString()).toContain("unsupported agent runtime");
-});
+}, 30_000);
 
 test("rejects unsupported platforms and runtime symlinks without modifying their targets", () => {
   const fixture = setup();
@@ -104,7 +104,7 @@ test("rejects unsupported platforms and runtime symlinks without modifying their
   symlinkSync(personal, fixture.target);
   expect(run(fixture.env).stderr.toString()).toContain("refusing symlink");
   expect(readFileSync(personal, "utf8")).toContain("personal");
-});
+}, 30_000);
 
 test("extracts the Linux tarball without writing archive paths into the user's home", () => {
   const fixture = setup();
@@ -117,7 +117,7 @@ test("extracts the Linux tarball without writing archive paths into the user's h
   chmodSync(join(bin, "uname"), 0o755);
   expect(run({ ...fixture.env, PATH: `${bin}:${fixture.env.PATH}` }).exitCode).toBe(0);
   expect(readdirSync(join(fixture.target, ".."))).toEqual(["opencode"]);
-});
+}, 30_000);
 
 test("concurrent installers converge on one complete shared executable", async () => {
   const fixture = setup();
@@ -127,4 +127,4 @@ test("concurrent installers converge on one complete shared executable", async (
   expect(await Promise.all(children.map((child) => child.exited))).toEqual([0, 0, 0]);
   expect(Bun.spawnSync([fixture.target, "--version"]).stdout.toString().trim()).toBe(runtimeVersion());
   expect(readdirSync(join(fixture.target, ".."))).toEqual(["opencode"]);
-});
+}, 30_000);

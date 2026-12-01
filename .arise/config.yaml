@@ -26,6 +26,8 @@ modules:
           serial: true
         - name: test
           run: sh scripts/run-bun.sh test
+          timeoutMs: 1800000
+          serial: true
   github:
     merge:
       auto: false

@@ -120,7 +120,7 @@ export class NativeFixtures {
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 25000,
+      timeout: fixture.plan.readinessMs * 2 + 15000,
       killSignal: "SIGKILL",
     });
     const identity = { pid: child.pid, startId: processLockDeps.startId(child.pid), role: "worker" };
