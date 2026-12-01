@@ -200,7 +200,9 @@ The compiled executable embeds defaults, built-in assets and the dashboard. At d
 
 If the managed OpenCode binary is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent setup banner and agent steps fail with `opencode runtime unavailable`. Pipelines without agent steps remain available. An installed incompatible runtime causes daemon startup to fail; reinstall the pinned version before restarting. A personal OpenCode on `PATH` is not used as a fallback.
 
-An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id. The daemon checks every two seconds that the parent exists (`kill -0`) and shuts down gracefully when it disappears. A restart (`SIGUSR2` or `POST /api/restart`) keeps the variable.
+An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id and `ARISE_PARENT_START_ID` to its start identity. The daemon validates the parent before initialization and checks every two seconds thereafter. It shuts down when the parent disappears or the PID belongs to a different start identity. Unknown identity data (including permission errors) is never proof of death. Without an explicit start identity, the first successful observation binds the identity; this cannot detect reuse before that observation. A restart (`SIGUSR2` or `POST /api/restart`) keeps both variables.
+
+Node/Bun consumers can use `probeProcess` from `@arise/sdk/process` to obtain `{ pid, startId, groupId }` from a targeted PID query. Linux start IDs use `/proc/<pid>/stat` start ticks; macOS uses the local `ps -o lstart=` format, preserving existing home-lock identities. Keep this Node-only subpath out of browser imports. Unsupported platforms and unavailable or malformed identity data return `unknown`. This probe does not supervise children or clean orphaned resources.
 
 While running, the daemon writes `$ARISE_HOME/state/daemon.pid` (mode `0600`): line 1 is the daemon pid, line 2 the `ARISE_PARENT_PID` when set. A graceful stop removes it; after a crash the file may be stale, so check that the pid is alive before trusting it.
 

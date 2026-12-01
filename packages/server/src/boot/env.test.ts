@@ -16,9 +16,17 @@ test("boot config reads only named variables and falls back to home-relative def
     workspace: undefined,
     locale: "en",
     parentPid: undefined,
+    parentStartId: undefined,
   });
   expect(bootConfig({}).port).toBe(7777);
   expect(stopFilePath("/h")).toBe("/h/STOP");
+});
+
+test("parent start identity is retained exactly when present and omitted when empty", () => {
+  const startId = "Wed Dec  2 09:00:00 2026";
+  expect(bootConfig({ ARISE_PARENT_START_ID: startId }).parentStartId).toBe(startId);
+  expect(bootConfig({ ARISE_PARENT_START_ID: "" }).parentStartId).toBeUndefined();
+  expect(bootConfig({ ARISE_PARENT_START_ID: "   " }).parentStartId).toBeUndefined();
 });
 
 test("boot config disables the tunnel by default and requires explicit quick opt-in", () => {

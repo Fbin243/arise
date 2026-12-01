@@ -8,12 +8,16 @@ import { watchParent } from "./parent-watch.js";
 
 process.title = procName("daemon");
 
+let shutdown = (): void => process.exit(0);
+const { parentPid, parentStartId } = bootConfig(readProcessEnv());
+if (parentPid !== undefined) watchParent(parentPid, () => shutdown(), { startId: parentStartId });
+
 const daemon = await startDaemon().catch((error: unknown) => {
   process.stderr.write(`arise: ${error instanceof Error ? error.message : String(error)}\n`);
   return process.exit(1);
 });
 const stopped = (): Promise<boolean> => stopWithin(() => daemon.stop());
-const shutdown = (): void => {
+shutdown = (): void => {
   void stopped().then(() => process.exit(0));
 };
 const restart = (): void => {
@@ -31,6 +35,3 @@ const restart = (): void => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 process.on("SIGUSR2", restart);
-
-const parentPid = bootConfig(readProcessEnv()).parentPid;
-if (parentPid !== undefined) watchParent(parentPid, shutdown);

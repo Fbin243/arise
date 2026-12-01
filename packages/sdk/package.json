@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./plugin": "./src/plugin.ts",
     "./ports": "./src/ports.ts",
+    "./process": "./src/process-identity.ts",
     "./protocol": "./src/protocol.ts"
   }
 }

@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { probeProcess } from "@arise/sdk/process";
 import { inspectGuard, type LockHolder, removeStaleGuard, sameInode } from "./home-guard.js";
 
 export interface LockDeps {
@@ -26,44 +27,19 @@ export function homeLockPath(home: string): string {
   return join(home, "state", "home.lock");
 }
 
-function processStartId(pid: number): string {
-  try {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
-    return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] ?? "";
-  } catch {
-    return psStartId(pid);
-  }
-}
-
-function psStartId(pid: number): string {
-  try {
-    const result = Bun.spawnSync(["/bin/ps", "-o", "lstart=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
-    return result.exitCode === 0 ? result.stdout.toString().trim() : "";
-  } catch {
-    return "";
-  }
-}
-
 export const processLockDeps: LockDeps = {
   alive(pid) {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return error instanceof Error && "code" in error && error.code === "EPERM";
-    }
+    return probeProcess(pid).status !== "dead";
   },
-  startId: processStartId,
+  startId(pid) {
+    const observed = probeProcess(pid);
+    return observed.status === "alive" ? observed.identity.startId : "";
+  },
   comparableGuardIds(recorded, current) {
     return process.platform === "linux" && /^\d+$/.test(recorded) && /^\d+$/.test(current);
   },
   gone(pid) {
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (error) {
-      return error instanceof Error && "code" in error && error.code === "ESRCH";
-    }
+    return probeProcess(pid).status === "dead";
   },
 };
 

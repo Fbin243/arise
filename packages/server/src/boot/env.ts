@@ -16,6 +16,7 @@ export interface BootConfig {
   workspace: string | undefined;
   locale: string | undefined;
   parentPid: number | undefined;
+  parentStartId: string | undefined;
 }
 
 export function readProcessEnv(): Vars {
@@ -46,6 +47,7 @@ export function bootConfig(vars: Vars): BootConfig {
     workspace: vars["ARISE_WORKSPACE"],
     locale: vars["ARISE_LOCALE"],
     parentPid: parsePid(vars["ARISE_PARENT_PID"]),
+    parentStartId: vars["ARISE_PARENT_START_ID"]?.trim() ? vars["ARISE_PARENT_START_ID"] : undefined,
   };
 }
 

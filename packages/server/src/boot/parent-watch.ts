@@ -1,6 +1,9 @@
+import { type ProcessObservation, probeProcess } from "@arise/sdk/process";
+
 export interface ParentWatchOptions {
   intervalMs?: number;
-  alive?: (pid: number) => boolean;
+  startId?: string | undefined;
+  probe?: (pid: number) => ProcessObservation;
 }
 
 export interface ParentWatch {
@@ -10,26 +13,36 @@ export interface ParentWatch {
 export const PARENT_POLL_MS = 2000;
 
 export function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error instanceof Error && Reflect.get(error, "code") === "EPERM";
-  }
+  if (!Number.isSafeInteger(pid) || pid < 1) return false;
+  return probeProcess(pid).status !== "dead";
 }
 
 export function watchParent(pid: number, onGone: () => void, options: ParentWatchOptions = {}): ParentWatch {
-  const alive = options.alive ?? processAlive;
-  let timer: ReturnType<typeof setInterval> | undefined = setInterval(() => {
-    if (alive(pid)) return;
+  const probe = options.probe ?? probeProcess;
+  let startId = options.startId;
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  function check(): void {
+    if (stopped) return;
+    const observed = probe(pid);
+    if (observed.status === "unknown") return;
+    if (observed.status === "alive") {
+      startId ??= observed.identity.startId;
+      if (observed.identity.startId === startId) return;
+    }
     stop();
     onGone();
-  }, options.intervalMs ?? PARENT_POLL_MS);
-  timer.unref();
+  }
   function stop(): void {
+    stopped = true;
     if (timer === undefined) return;
     clearInterval(timer);
     timer = undefined;
+  }
+  check();
+  if (!stopped) {
+    timer = setInterval(check, options.intervalMs ?? PARENT_POLL_MS);
+    timer.unref();
   }
   return { stop };
 }

@@ -673,6 +673,25 @@ export * from "./runtime.js";
 export * from "./event-stream.js";
 export * from "./ignore-failure.js";
 export type { TranscriptPageInput, TranscriptPageMessage, TranscriptPage, TranscriptPageErrorCode, TranscriptPageResult, TranscriptPagesPort, } from "./transcript-pages.js";
+// ---- process-identity.d.ts ----
+export interface ProcessIdentity {
+    pid: number;
+    startId: string;
+    groupId: number;
+}
+export type ProcessObservation = {
+    status: "alive";
+    identity: ProcessIdentity;
+} | {
+    status: "dead" | "unknown";
+};
+export interface ProcessProbeDeps {
+    platform: string;
+    signal(pid: number): void;
+    read(path: string): string;
+    query(pid: number): string;
+}
+export declare function probeProcess(pid: number, deps?: ProcessProbeDeps): ProcessObservation;
 // ---- protocol.d.ts ----
 export * from "./script.js";
 export * from "./signature.js";
