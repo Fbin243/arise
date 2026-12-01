@@ -142,3 +142,42 @@ test("worker setup errors are redacted and cleanup still closes the base runtime
     await rm(root, { recursive: true });
   }
 });
+
+test.each(["worker", "shared", "both"])("model discovery isolates %s failures and retries on the next read", async (failure) => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-host-"));
+  const calls: string[] = [];
+  let failed = true;
+  const base = fakeHost("base", calls, "a");
+  const sharedList = base.model.list;
+  base.model.list = (input, request) => {
+    if (failed && failure !== "worker") return Promise.reject(new Error("shared-sensitive-value"));
+    return sharedList(input, request);
+  };
+  const host = claudeHost(base, {
+    root,
+    env: {},
+    warn: (message) => calls.push(message),
+    create: async () => {
+      if (failed && failure !== "shared") throw new Error("worker-sensitive-value");
+      return fakeHost("worker", calls);
+    },
+  });
+  try {
+    const accounts = host.nativeAccounts;
+    if (accounts === undefined) throw new Error("Native routing missing");
+    accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
+    if (failure === "both") {
+      await expect(host.model.list()).rejects.toThrow("Model discovery is unavailable");
+    } else {
+      const result = await host.model.list();
+      expect(result.data.map((model) => model.providerID)).toEqual([failure === "worker" ? "other" : "claude-agent"]);
+      expect(calls.some((call) => call.includes("Model discovery"))).toBe(true);
+    }
+    expect(calls.join(" ")).not.toContain("sensitive-value");
+    failed = false;
+    expect((await host.model.list()).data.map((model) => model.modelID)).toEqual(["base", "worker"]);
+  } finally {
+    await host.close();
+    await rm(root, { recursive: true });
+  }
+});

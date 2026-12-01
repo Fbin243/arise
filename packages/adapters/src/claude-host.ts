@@ -50,7 +50,7 @@ export function claudeHost(base: Host, options: Options): Host {
     message: routed.message,
     permission: routed.permission,
     event: { subscribe: events.subscribe },
-    model: { ...base.model, list: nativeModels(base, workers) },
+    model: { ...base.model, list: nativeModels(base, workers, options.warn) },
     claudeLogin: login,
     nativeAccounts: accounts,
     claudeUsageSources: (credential) => {
@@ -90,22 +90,35 @@ async function authenticated(login: NonNullable<Host["claudeLogin"]>, directory:
   }
 }
 
-function nativeModels(base: Host, workers: ClaudeWorkers): Host["model"]["list"] {
+function nativeModels(base: Host, workers: ClaudeWorkers, warn: Options["warn"]): Host["model"]["list"] {
   return async (input, request) => {
     const credentials = await base.credential.list();
     const active = credentials.find((item) => item.integrationID === "claude-agent" && item.active);
     if (active === undefined || workers.accounts.directory(active.id) === undefined) return base.model.list(input, request);
-    const [shared, native] = await Promise.all([
-      base.model.list(input, request),
-      (await workers.worker(active.id)).model.list(input, request),
+    const [shared, native] = await Promise.allSettled([
+      Promise.resolve().then(() => base.model.list(input, request)),
+      workers.worker(active.id).then((worker) => worker.model.list(input, request)),
     ]);
-    return {
-      ...shared,
-      data: [
-        ...shared.data.filter((item) => item.providerID !== "claude-agent"),
-        ...native.data.filter((item) => item.providerID === "claude-agent"),
-      ],
-    };
+    return combineModels(shared, native, warn);
+  };
+}
+
+type Models = Awaited<ReturnType<Host["model"]["list"]>>;
+
+function combineModels(shared: PromiseSettledResult<Models>, native: PromiseSettledResult<Models>, warn: Options["warn"]): Models {
+  if (shared.status === "rejected") warn("Model discovery: shared providers are unavailable. Check the shared runtime and retry.");
+  if (native.status === "rejected")
+    warn("Model discovery: the isolated Claude provider is unavailable. Check the native account and retry.");
+  const result = shared.status === "fulfilled" ? shared.value : undefined;
+  const isolated = native.status === "fulfilled" ? native.value : undefined;
+  const response = result ?? isolated;
+  if (response === undefined) throw new Error("Model discovery is unavailable. Check provider runtimes and retry.");
+  return {
+    ...response,
+    data: [
+      ...(result?.data.filter((item) => item.providerID !== "claude-agent") ?? []),
+      ...(isolated?.data.filter((item) => item.providerID === "claude-agent") ?? []),
+    ],
   };
 }
 
