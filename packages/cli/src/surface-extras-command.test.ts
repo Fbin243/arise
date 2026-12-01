@@ -82,7 +82,7 @@ for (const kind of registryKinds) {
     registerLocalApproval(async (approval) => {
       await Promise.resolve();
       expect(calls).toHaveLength(0);
-      expect(approval.operation).toBe(`registry_${kind}_test`);
+      expect(approval.operation).toBe(kind === "triggers" ? "registry_test" : `registry_${kind}_test`);
       expect(approval.target).toEqual({ param: { id: "pack/name:entry%2F" }, query: { repo: "/exact/repo" }, json: body });
       return true;
     });
@@ -142,12 +142,8 @@ test("route test-input retains all ingress fields and exits nonzero on rejection
   };
   const path = await file(body);
   const rawArgs = ["route", "test-input", "--input", path];
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  expect(calls).toHaveLength(0);
-  registerLocalApproval(async (approval) => {
-    expect(approval.operation).toBe("route_test");
-    expect(approval.target).toEqual(body);
-    return true;
+  registerLocalApproval(async () => {
+    throw new Error("Read-only routing must not prompt");
   });
   response = { ok: false, rejected: "fixture", suggestions: ["other"], problems: ["details"] };
   await runCommand(command, { rawArgs });
@@ -180,8 +176,6 @@ test("explicit pipeline run sends complete repo prompt facts with exact encoded 
 for (const [rawArgs, operation, path, method] of [
   [["daemon", "restart"], "daemon_restart", "/restart", "POST"],
   [["doctor", "scan"], "doctor_scan", "/health/doctor/scan", "POST"],
-  [["doctor", "get"], "doctor_get", "/health/doctor", "GET"],
-  [["doctor", "get", "--cached"], "doctor_get", "/health/doctor?cached=1", "GET"],
 ] as const) {
   test(`${operation} ${rawArgs.join(" ")} gates network/restart before HTTP`, async () => {
     await expect(runCommand(command, { rawArgs: [...rawArgs] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
@@ -196,6 +190,22 @@ for (const [rawArgs, operation, path, method] of [
     expect(calls[0]).toEqual({ url: `${connection.baseUrl}/api${path}`, method, body: null });
   });
 }
+
+test("doctor reads bypass approval and preserve the cached selector", async () => {
+  registerLocalApproval(async () => {
+    throw new Error("Read-only diagnostics must not prompt");
+  });
+  for (const rawArgs of [
+    ["doctor", "get"],
+    ["doctor", "get", "--cached"],
+  ])
+    await runOutput(true, () => runCommand(command, { rawArgs }));
+  expect(calls).toEqual([
+    { url: `${connection.baseUrl}/api/health/doctor`, method: "GET", body: null },
+    { url: `${connection.baseUrl}/api/health/doctor?cached=1`, method: "GET", body: null },
+  ]);
+  expect(process.exitCode).toBe(0);
+});
 
 test("JSON mode never prompts or trusts an approval flag", async () => {
   let approvals = 0;
@@ -226,8 +236,7 @@ test("JSON reads preserve structured native result and HTTP failures without ret
   expect(calls).toHaveLength(2);
 });
 
-test("all execution, validation and discovery commands refuse JSON approval without prompting", async () => {
-  const routeInput = await file({ text: "repo-free preview" });
+test("execution commands refuse JSON approval without prompting or sending HTTP", async () => {
   const pipelineInput = await file({ repo: "/repo", prompt: "explicit run" });
   let approvals = 0;
   registerLocalApproval(async () => {
@@ -235,12 +244,9 @@ test("all execution, validation and discovery commands refuse JSON approval with
     return true;
   });
   for (const rawArgs of [
-    ["route", "test-input", "--input", routeInput],
     ["pipeline", "run", "id", "--input", pipelineInput],
     ["registry", "test", "agents", "id"],
-    ["registry", "test", "webhooks", "id"],
     ["doctor", "scan"],
-    ["doctor", "get", "--cached"],
   ]) {
     await runOutput(true, () => runCommand(command, { rawArgs }));
     expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });

@@ -10,6 +10,7 @@ const vars = readProcessEnv();
 const control = vars["NATIVE_CONTROL"] ?? "";
 const home = vars["ARISE_HOME"] ?? "";
 const mode = readFileSync(join(control, "mode"), "utf8");
+const readyAt = Date.now() + 3500;
 
 function record(role: string): void {
   appendFileSync(
@@ -86,7 +87,10 @@ function acceptWork(): void {
 }
 
 function unavailable(committed: boolean): boolean {
-  return (mode.startsWith("ambiguous") && committed) || (NATIVE_VERSION === "new" && mode === "readiness-timeout");
+  return (
+    (mode.startsWith("ambiguous") && committed) ||
+    (NATIVE_VERSION === "new" && (mode === "readiness-timeout" || (mode === "slow-readiness" && Date.now() < readyAt)))
+  );
 }
 
 function readiness(running: boolean): Readiness {

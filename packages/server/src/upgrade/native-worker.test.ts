@@ -27,6 +27,17 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(existsSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "COMPLETE"))).toBe(true);
   }, 60000);
 
+  test("reaches the durable validating crash point after a slow native startup instead of timing out into rollback", async () => {
+    const fixture = fixtures.create("slow-readiness");
+    const exit = await fixtures.run(fixture, "validating");
+    expect(exit, JSON.stringify(fixture.journal.events())).not.toBe(0);
+    expect(readFileSync(join(fixture.control, "killed-at"), "utf8")).toBe("validating");
+    expect(events(fixture)).toContain("validating");
+    expect(events(fixture)).not.toContain("rolling-back");
+    expect(await fixtures.run(fixture)).toBe(0);
+    expect(fixture.journal.projection().outcome).toBe("rolled-back");
+  }, 60000);
+
   for (const mode of [
     "migration-exit",
     "bad-readiness",
@@ -59,7 +70,8 @@ describe("native-host compiled fixtures using the production worker engine", () 
   for (const checkpoint of ["stopped", "backed-up", "swapped", "candidate-started", "validating", "committing", "committed"]) {
     test(`SIGKILLs the worker itself after durable ${checkpoint} and resumes from disk`, async () => {
       const fixture = fixtures.create();
-      expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
+      const exit = await fixtures.run(fixture, checkpoint);
+      expect(exit, JSON.stringify(fixture.journal.events())).not.toBe(0);
       expect(readFileSync(join(fixture.control, "killed-at"), "utf8")).toBe(checkpoint);
       expect(events(fixture)).toContain(checkpoint);
       expect(await fixtures.run(fixture)).toBe(0);

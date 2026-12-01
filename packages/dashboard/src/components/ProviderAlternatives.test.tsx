@@ -34,7 +34,9 @@ test("native external methods show official setup commands and credential owners
   if (!method) throw new Error("Missing method fixture");
   const html = renderToStaticMarkup(<ProviderConnectionHelp provider="claude-agent" method={method} />);
   expect(html).toContain("claude auth login");
-  expect(html).toContain("native login is shared");
+  expect(html).toContain("Each new account has isolated login, runtime and history directories");
+  expect(html).toContain("failed attempts leave other accounts unchanged");
+  expect(html).not.toContain("native login is shared");
   expect(html).toContain("claude-agent/");
   expect(html).toContain("https://code.claude.com/docs/en/authentication");
   expect(renderToStaticMarkup(<ProviderConnectionHelp provider="anthropic" method={{ kind: "key", id: "key", label: "API key" }} />)).toBe("");

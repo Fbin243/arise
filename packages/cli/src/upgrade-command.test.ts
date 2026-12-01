@@ -42,12 +42,11 @@ function fixture() {
   };
 }
 
-test("upgrade CLI discovery, inspection, apply and cancellation fail closed before HTTP, including JSON", async () => {
+test("upgrade CLI inspection, apply and cancellation fail closed before HTTP, including JSON", async () => {
   const f = fixture();
   try {
     const body = { inspectionToken: "token", confirm: "digest", idempotencyKey: "same-key" };
     for (const rawArgs of [
-      ["check"],
       ["inspect", "--input", f.input({ preview: true })],
       ["apply", "--input", f.input(body)],
       ["cancel", "op1"],
@@ -58,6 +57,23 @@ test("upgrade CLI discovery, inspection, apply and cancellation fail closed befo
     await runOutput(true, () => runCommand(f.command, { rawArgs: ["apply", "--input", f.input(body)] }));
     expect(process.exitCode).toBe(1);
     expect(f.calls).toEqual([]);
+  } finally {
+    f.close();
+  }
+});
+
+test("upgrade discovery is read-only and bypasses approval in JSON mode", async () => {
+  const f = fixture();
+  try {
+    registerLocalApproval(async () => {
+      throw new Error("Discovery must not prompt");
+    });
+    await runOutput(true, () => runCommand(f.command, { rawArgs: ["check"] }));
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(f.calls.map((call) => [call.method, call.path])).toEqual([
+      ["GET", "/api/version"],
+      ["GET", "/api/upgrade/check"],
+    ]);
   } finally {
     f.close();
   }

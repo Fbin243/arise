@@ -169,16 +169,16 @@ test("webhook reads preserve bounded delivery limits and exact namespaced IDs", 
 test("webhook validate selects repo and tests preserve arbitrary payload and header values", async () => {
   const body = { payload: [1, { nested: true }], headers: { "X-Fixture": ["one", "two"], count: 3 } };
   const path = await request(body);
-  const commands = [
-    ["webhook", "validate", "hook", "--repo", "/exact/repo"],
-    ["webhook", "test", "hook", "--input", path],
-  ];
-  for (const rawArgs of commands) {
-    registerLocalApproval();
-    await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async () => true);
-    await runCommand(command, { rawArgs });
-  }
+  registerLocalApproval(async () => {
+    throw new Error("Validation must not prompt");
+  });
+  await runCommand(command, { rawArgs: ["webhook", "validate", "hook", "--repo", "/exact/repo"] });
+  registerLocalApproval();
+  const rawArgs = ["webhook", "test", "hook", "--input", path];
+  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+  expect(calls).toHaveLength(1);
+  registerLocalApproval(async () => true);
+  await runCommand(command, { rawArgs });
   expect(calls[0]?.path).toContain("/webhooks/hook/validate?repo=%2Fexact%2Frepo");
   expect(calls[1]?.body).toEqual(body);
   expect(calls.map((call) => call.method)).toEqual(["POST", "POST"]);
@@ -200,6 +200,17 @@ test("webhook test validates object input and accepts empty or null payload with
   }
 });
 
+test("JSON webhook validation is routine but execution remains gated", async () => {
+  registerLocalApproval(async () => {
+    throw new Error("JSON must not prompt");
+  });
+  await runOutput(true, () => runCommand(command, { rawArgs: ["webhook", "validate", "hook", "--repo", "/exact/repo"] }));
+  expect(process.exitCode ?? 0).toBe(0);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.path).toContain("/webhooks/hook/validate?repo=%2Fexact%2Frepo");
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toHaveProperty("data");
+});
+
 test("all writes and tests refuse JSON approval without HTTP or prompting", async () => {
   const path = await request({});
   const save = await request({ raw: "fixture" });
@@ -209,7 +220,6 @@ test("all writes and tests refuse JSON approval without HTTP or prompting", asyn
     ["guardrail", "disable", "id", "--scope", "user"],
     ["guardrail", "delete", "id", "--scope", "user"],
     ["guardrail", "test", "id", "--input", path],
-    ["webhook", "validate", "id"],
     ["webhook", "test", "id", "--input", path],
   ];
   registerLocalApproval(async () => {

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const home = mkdtempSync(join(tmpdir(), "arise-json-cli-"));
 const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const calls: { method: string; path: string; body: unknown }[] = [];
+let policy: unknown = { allow: [] };
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
@@ -26,6 +27,10 @@ const server = Bun.serve({
     if (path === "/api/registry/entries/cron") return Response.json({ items: [{ id: "nightly" }] });
     if (path === "/api/packs/a/b/settings") return Response.json({ path: "/fixture/config.yaml", reloadProblems: ["warning"] });
     if (path === "/api/providers") return Response.json([]);
+    if (path === "/api/config/approval-policy") {
+      expect(request.headers.get("authorization")).toBe("Bearer fixture-local-token");
+      return Response.json(policy);
+    }
     return Response.json({ ok: true, id: "full-untruncated-quest-id", items: [] });
   },
 });
@@ -88,7 +93,7 @@ test("connection initialization errors produce one redacted JSON error before tr
 test("literal quest prompts can escape names reserved by the new read subcommands", async () => {
   const result = await run(["--json", "quest", "--", "steps"]);
   expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "start" } });
+  expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "request_submit" } });
 });
 
 test("new subcommands preserve their own read output and approval policy without running the parent", async () => {
@@ -98,9 +103,9 @@ test("new subcommands preserve their own read output and approval policy without
   expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/model-prices"]);
   const next = calls.length;
   const doctor = await run(["doctor", "get", "--cached", "--json"]);
-  expect(doctor.exitCode).toBe(1);
-  expect(JSON.parse(doctor.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "doctor_get" } });
-  expect(calls.slice(next)).toEqual([]);
+  expect(doctor.exitCode).toBe(0);
+  expect(JSON.parse(doctor.stdout)).toHaveProperty("data");
+  expect(calls.slice(next).map((call) => [call.method, call.path])).toEqual([["GET", "/api/health/doctor"]]);
 });
 
 test("manual agent connection exports the selected home and daemon origin without credentials", async () => {
@@ -174,7 +179,7 @@ test("JSON rejects risky operations and literal credentials before mutation or p
   const daemon = await run(["daemon", "--json"]);
   expect(daemon.exitCode).toBe(1);
   expect(JSON.parse(daemon.stdout).error.code).toBe("UNSUPPORTED_OUTPUT");
-  expect(calls.length).toBe(before);
+  expect(calls.slice(before).map((call) => [call.method, call.path])).toEqual([["GET", "/api/config/approval-policy"]]);
 });
 
 test("full request submission validates stdin and fails closed without trusted consent", async () => {
@@ -182,7 +187,33 @@ test("full request submission validates stdin and fails closed without trusted c
   const result = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","facts":{"x":1},"key":"stable"}');
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
-  expect(calls.length).toBe(before);
+  expect(calls.slice(before).map((call) => [call.method, call.path])).toEqual([["GET", "/api/config/approval-policy"]]);
   const invalid = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","unknown":true}');
   expect(JSON.parse(invalid.stdout).error.code).toBe("INVALID_INPUT");
+  expect(calls).toHaveLength(before + 1);
+});
+
+test("spawned JSON requests honor exact policy grants and stop before mutation after revocation or invalid policy", async () => {
+  const args = ["quest", "submit", "--input", "-", "--json"];
+  const body = { text: "preserve request", facts: { nested: [1, true] }, key: "stable" };
+  try {
+    policy = { allow: ["request_submit"] };
+    const before = calls.length;
+    const allowed = await run(args, JSON.stringify(body));
+    expect(allowed.exitCode).toBe(0);
+    expect(calls.slice(before)).toEqual([
+      { method: "GET", path: "/api/config/approval-policy", body: undefined },
+      { method: "POST", path: "/api/requests", body: { ...body, source: "cli" } },
+    ]);
+    for (const denied of [{ allow: [] }, { allow: ["request_*"] }, { allow: ["provider_connect"] }]) {
+      policy = denied;
+      const next = calls.length;
+      const result = await run(args, JSON.stringify(body));
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
+      expect(calls.slice(next)).toEqual([{ method: "GET", path: "/api/config/approval-policy", body: undefined }]);
+    }
+  } finally {
+    policy = { allow: [] };
+  }
 });
