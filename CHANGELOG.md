@@ -4,11 +4,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+First signed bootstrap release, prepared for private distribution but **blocked, not released**. GitHub rejected required-reviewer protection for the private `release-signing` Environment under the current billing plan. Wait for supported protection before secret upload, signing or publication; no unprotected or manual-signing fallback is approved.
+
+After publication, install v1.1.0 directly through an independently authenticated channel as an explicit operator action. Older binaries with empty trust sets cannot authenticate this release automatically; downloading a target that contains a public pin does not establish trust in that target.
+
 ### Added
 
 - `requires.integrations` in pack manifests. An unknown integration blocks installation, an inactive one warns, and `pack verify` reports it.
 - `GET /api/integrations` returns the bundled `pack`, `enabledBy`, `conflicts` and `dependents`; pack views carry `warnings`.
 - Dashboard Extensions tab replacing Integrations and Packs, with `g x`; old `#/integrations` and `#/packs` links redirect.
+- Reviewed daemon upgrade operations through the authenticated API, CLI, MCP and dashboard, with signed manifest inspection, exact-input consent, backup, maintenance and rollback boundaries.
+
+### Security
+
+- Compile the dedicated production Ed25519 public pin `arise-release-20261201T033543212Z`. Release signing requires matching protected environment metadata and the separately retained private key; fixture keys remain untrusted.
+- Signed releases include `upgrade-manifest.json` and its detached signature alongside checksums. Manifest signatures authenticate CLI archive and binary digests only when verified against an independently trusted pin; they do not replace initial bootstrap authentication or macOS publisher signing.
 
 ### Changed
 
@@ -20,6 +32,13 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - A `packs.<id>` entry that only sets `config` no longer re-enables a disabled integration.
+
+### Known limitations
+
+- v1.1.0 is the initial trust bootstrap, not evidence of a production old-to-new automatic upgrade. Source installs cannot apply upgrades. A subsequent signed target and isolated acceptance matrix require separate authorization.
+- Full exact-revision CI, desktop checks and mandatory release artifact gates must pass before merge/tag/publication. The public pin alone does not establish protected GitHub environment provisioning or successful artifact signing.
+- Default assets remain Darwin arm64 and x64 CLI archives and the Apple silicon DMG, plus signed upgrade metadata and `SHA256SUMS`. Linux artifacts remain opt-in; native Intel CLI, clean-machine GUI installation, old-database migration, live-agent recovery and real-work soak remain unverified.
+- macOS artifacts remain ad-hoc signed, not publisher-signed or notarized. Private builds have no provenance attestations, cosign signatures or SBOMs. Forbidden-path checks are not content or secret scans; public-release requirements remain unchanged.
 
 ## [1.0.0] - 2026-11-27
 

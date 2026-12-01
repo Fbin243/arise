@@ -43,7 +43,12 @@ test("wrong and malformed private secrets fail with a fixed diagnostic", () => {
       "release signing private key does not match the pinned public key",
     );
   }
-  expect(TRUSTED_RELEASE_KEYS).toEqual([]);
+  expect(() => validateReleaseSigner(env, TRUSTED_RELEASE_KEYS)).toThrow("active compiled trust pin");
+  for (const pin of TRUSTED_RELEASE_KEYS) {
+    expect(() => validateReleaseSigner({ ...env, keyId: pin.keyId, publicKey: pin.publicKey }, TRUSTED_RELEASE_KEYS)).toThrow(
+      "release signing private key does not match the pinned public key",
+    );
+  }
 });
 
 test("a matching public pin cannot authorize a non-Ed25519 signing algorithm", () => {

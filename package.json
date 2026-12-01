@@ -1,7 +1,7 @@
 {
   "name": "arise-monorepo",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "bun@1.4.4",
@@ -44,6 +44,9 @@
     "knip": "^6.48.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0"
   },
   "simple-git-hooks": {
     "pre-commit": "bun run forbidden-paths && bun run check:fast",

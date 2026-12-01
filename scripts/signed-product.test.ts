@@ -91,7 +91,7 @@ test("actual compiled daemon serves authenticated identity and embedded dashboar
     expect(existsSync(join(daemon.home, "arise.db"))).toBe(true);
     expect(readFileSync(join(root, "fixture-runtime-probed"), "utf8")).toBe("2.3.2");
     expect(existsSync(join(daemon.home, "state", "upgrades"))).toBe(false);
-    expect(TRUSTED_RELEASE_KEYS).toEqual([]);
+    expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("test-key");
   } finally {
     expect(await daemon.stop()).toBe(0);
   }
@@ -119,13 +119,21 @@ test("ephemeral signed release metadata stages and smokes the real compiled prod
   expect(await runSmoke(staged.candidate, product.version)).toBe(true);
 }, 60_000);
 
-test("empty production trust pins reject the signed product before archive download or staging", async () => {
+test("legacy empty trust pins reject the signed product before archive download or staging", async () => {
   const f = fixture();
-  expect(TRUSTED_RELEASE_KEYS).toEqual([]);
-  const result = await inspect({ ...f.deps, keys: TRUSTED_RELEASE_KEYS }, request);
+  const result = await inspect({ ...f.deps, keys: [] }, request);
   expect(result.view.canApply).toBe(false);
   expect(result.view.blockers.map((issue) => issue.code)).toContain("no-trusted-keys");
   expect(f.requests).toEqual([]);
+  expect(existsSync(join(root, "installation", ".arise-upgrade-production"))).toBe(false);
+});
+
+test("production trust rejects an ephemeral signed product before archive download or staging", async () => {
+  const f = fixture();
+  const result = await inspect({ ...f.deps, keys: TRUSTED_RELEASE_KEYS }, request);
+  expect(result.view.canApply).toBe(false);
+  expect(result.view.blockers.map((issue) => issue.code)).toContain("manifest-unknown-key");
+  expect(f.requests).toEqual([MANIFEST_FILE, SIGNATURE_FILE]);
   expect(existsSync(join(root, "installation", ".arise-upgrade-production"))).toBe(false);
 });
 

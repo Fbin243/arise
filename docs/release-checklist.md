@@ -4,6 +4,29 @@ Maintainer procedures for building and publishing arise. For end-user installati
 
 ## Current release
 
+Latest published release: `v1.0.0`. `v1.1.0` is prepared, not tagged or released, as the first signed bootstrap with public pin `arise-release-20261201T033543212Z`. Older empty-trust binaries require explicit direct installation through an independently authenticated channel; they cannot automatically authenticate this bootstrap.
+
+**BLOCKED:** GitHub returned HTTP 422 when configuring required reviewer `Fbin243` and the custom release-tag policy for private Environment `release-signing`: the current billing plan does not support required reviewers. Keep the protected Environment requirement and wait for supported protection before secret upload, signing or publication. No weaker settings, unprotected/manual-signing fallback or checksum-only substitute is approved. See [release signing](release-signing.md).
+
+The [v1.1.0 preparation handoff](release-1.1.0-handoff.md) records the unresolved worker-cleanup failure, bounded fixture evidence, test-owned primary-error preservation and exact validation limits. Passing retries are not a root-cause fix or release approval.
+
+Preparation checkpoint: the fixture-only barrier previously forced owned candidate cleanup before result publication without killing the detached worker. Artificial publication `EEXIST` proves a missing-result mechanism, not the historical root cause. A proven test-owned masking defect is addressed by retaining both primary and cleanup errors in product/schema tests; no production worker code or cleanup deadline changed. Historical cleanup failures remain unresolved.
+
+The three modified compiled suites subsequently ran once serially without heavy concurrency or retries: signed product 6 passed / 31 assertions, upgrade product 3 passed / 56 assertions, schema upgrade 4 passed / 102 assertions. All 38 checkpointed path hashes remained unchanged afterward. Fast smoke passed 253 tests; the integrated `cross-spawn@7.1.0` override passed production audit over 282 packages with no vulnerabilities.
+
+**Preserved failure and current status:** a combined relevant-test run had 104 passes and one failure at the ordering fixture's existing 3000 ms publication barrier, before shared candidate cleanup was invoked. Source review proved that the fixture ignored early exits during readiness, deferred identity/stage logging until after imports/acquisition and had an unbounded worker-side release poll. Test-owned correction now uses ready/release IPC, exit/error-aware startup with the same 3000 ms limit, a bounded release wait, and spawn/import/acquisition/exit evidence. The full relevant command then ran once: 108 passed, zero failed, 559 assertions. No compiled suite was rebuilt or timeout/ownership guard relaxed for that correction.
+
+The original failed artifacts are preserved. Their actual pre-readiness cause remains unproven and distinct from the historical worker-result failure; neither is closed by the later pass. See the handoff for commands, evidence and limitations. Any draft PR must remain explicitly blocked review material pending a parent readiness decision; full exact-revision CI, desktop, coverage, audit and release artifact gates remain required before merge/publication.
+
+```bash
+bun test --ci scripts/fixture-cleanup.test.ts scripts/upgrade-worker-ordering.test.ts scripts/upgrade-cleanup-diagnostics.test.ts
+bun run check:fast
+bun run docs:check
+bun run forbidden-paths
+```
+
+### Historical release-candidate evidence
+
 The private prerelease [`v1.0.0-rc.1`](https://github.com/Fbin243/arise/releases/tag/v1.0.0-rc.1) was published on 2026-11-26T03:09:53Z. Its nine assets are:
 
 - CLI archives: `arise-1.0.0-rc.1-<target>.tar.gz` for `darwin-arm64`, `darwin-x64`, `linux-x64` and `linux-arm64`.
@@ -46,7 +69,7 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 ### Workflow gates
 
-Signed upgrade publication additionally requires the separately authorized [protected signing and trusted bootstrap configuration](release-signing.md). Production trust is currently empty; signing is intentionally blocked pending provisioning, not silently downgraded to checksums.
+Signed upgrade publication additionally requires the [protected signing and trusted bootstrap configuration](release-signing.md). The v1.1.0 source pins the approved production public key, but signing remains blocked on supported required-reviewer protection and protected provisioning. The public pin does not resolve the GitHub plan limitation or authorize a weaker fallback.
 
 - **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs built-in forbidden-path checks, the required managed-runtime acceptance preflight, `bun run check` and dependency audit, in that order. Neither path checks nor runtime acceptance depend on private-pattern configuration.
 - **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE`, `README.md`, `build-info.json`, `opencode-version` and `install-runtime.sh`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive using a temporary home, including the verified runtime prerequisite. Darwin x64 is cross-compiled, not natively smoke-tested.
@@ -79,7 +102,7 @@ From the Actions tab, select **release** with `dry_run=true`, or run:
 gh workflow run release.yml --ref <branch> -f dry_run=true
 ```
 
-Optionally pass `-f tag=v<version>`, matching the checked-out versions. Without a tag input, a branch dry run uses its package version. After signing is provisioned, it skips publication and retains the `release-assets` workflow artifact for 14 days. Until then it intentionally stops at signing; dry run does not bypass protection or generate fixture credentials. Neither dispatch mode creates a tag. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
+Optionally pass `-f tag=v<version>`, matching the checked-out versions. Without a tag input, a branch dry run uses its package version. After protected signing is provisioned, it skips publication and retains the `release-assets` workflow artifact for 14 days. Do not dispatch signing while the current protection blocker is unresolved; dry run does not bypass protection or generate fixture credentials. Neither dispatch mode creates a tag. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
 
 ## Build and smoke-test binaries
 

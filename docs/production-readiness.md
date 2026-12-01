@@ -1,6 +1,6 @@
 # Production release readiness and acceptance boundaries
 
-This runbook prepares a release decision; it authorizes no provisioning, installation, publication or production mutation. It complements [release signing](release-signing.md), [the release checklist](release-checklist.md), [reviewed upgrades](upgrading.md) and [skill maintenance](agent-skill-maintenance.md). Keep production trust empty until a separately approved public-pin change. Fixture signatures, source compatibility and selected tests are not production approval.
+This runbook prepares a release decision; it authorizes no provisioning, installation, publication or production mutation. It complements [release signing](release-signing.md), [the release checklist](release-checklist.md), [reviewed upgrades](upgrading.md) and [skill maintenance](agent-skill-maintenance.md). The approved v1.1.0 public-pin change prepares the first trust bootstrap, but signing/publication remain blocked on supported required-reviewer protection for the private GitHub Environment. No secret upload or weaker fallback is approved while blocked. Fixture signatures, source compatibility and selected tests are not production approval.
 
 ## Required decisions and authority
 

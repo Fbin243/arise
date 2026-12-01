@@ -293,7 +293,7 @@ Install reviewed workflows with `arise pack add <source>`. See [Packs](packs.md)
 
 ## Upgrade and rollback
 
-The daemon now mounts a [reviewed upgrade contract](upgrading.md) with capability-gated CLI/MCP operations, content-bound inspection and explicit trusted consent. Availability is not apply readiness: source installs cannot apply and the shipped production signer trust set is empty. Do not bypass those blockers or confuse the shared managed runtime prerequisite with an Arise product upgrade.
+The daemon now mounts a [reviewed upgrade contract](upgrading.md) with capability-gated CLI/MCP operations, content-bound inspection and explicit trusted consent. Availability is not apply readiness: source installs cannot apply. v1.1.0 prepares the first production public pin, but signing/publication remain [blocked on protected environment provisioning](release-signing.md#current-release-blocker). Older empty-trust binaries need explicit direct installation through an independently authenticated channel, not an automatic trust upgrade. Do not bypass those blockers or confuse the shared managed runtime prerequisite with an Arise product upgrade.
 
 For binary upgrades, stop the daemon, back up the home, replace the executable with a verified release and restart. For desktop upgrades, quit Arise before replacing the app/package; it uses the same home on the next launch.
 
