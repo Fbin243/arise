@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "grants": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "daemon": {
+            "type": "string",
+            "format": "uri"
+          },
+          "operations": {
+            "maxItems": 18,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "start",
+                "request_submit",
+                "approve",
+                "resume",
+                "retry",
+                "restart",
+                "retryStep",
+                "skipStep",
+                "gotoStep",
+                "unpause",
+                "runCron",
+                "runWatch",
+                "resetWatch",
+                "ask",
+                "testScript",
+                "daemon_restart",
+                "pipeline_run",
+                "watch_resume"
+              ]
+            }
+          }
+        },
+        "required": ["daemon", "operations"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["version", "grants"],
+  "additionalProperties": false
+}

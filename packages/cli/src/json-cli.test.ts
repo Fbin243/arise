@@ -98,9 +98,9 @@ test("new subcommands preserve their own read output and approval policy without
   expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/model-prices"]);
   const next = calls.length;
   const doctor = await run(["doctor", "get", "--cached", "--json"]);
-  expect(doctor.exitCode).toBe(1);
-  expect(JSON.parse(doctor.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "doctor_get" } });
-  expect(calls.slice(next)).toEqual([]);
+  expect(doctor.exitCode).toBe(0);
+  expect(JSON.parse(doctor.stdout)).toHaveProperty("data");
+  expect(calls.slice(next).map((call) => call.path)).toEqual(["/api/health/doctor"]);
 });
 
 test("manual agent connection exports the selected home and daemon origin without credentials", async () => {

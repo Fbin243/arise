@@ -20,7 +20,18 @@ import { unwrap } from "@arise/client";
 import { readInput } from "./input.js";
 import { requestInput } from "./request-input.js";
 import { normalizeArguments } from "./arguments.js";
-import { CliError, jsonMode, outputClient, recordResult, registerLocalApproval, requirePrivateConfirmation, runOutput } from "./output.js";
+import {
+  CliError,
+  jsonMode,
+  outputClient,
+  recordResult,
+  registerLocalApproval,
+  registerOwnerPolicy,
+  requirePrivateConfirmation,
+  runOutput,
+} from "./output.js";
+import { OwnerPolicy } from "./owner-policy.js";
+import { permissionsCommand } from "./permissions-command.js";
 import { questDispatchCommands } from "./quest-surface-command.js";
 import { operationsCommands } from "./operations-command.js";
 import { registryCommand, schemaCommand } from "./registry-command.js";
@@ -49,6 +60,8 @@ const startup = initialClient();
 const client = outputClient(startup.client);
 const configuredHome = envVar("ARISE_HOME");
 registerLocalApproval(approveInTerminal, client.connectionOrigin);
+const ownerPolicy = new OwnerPolicy();
+registerOwnerPolicy((origin, operation) => ownerPolicy.allows(origin, operation));
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
@@ -389,6 +402,7 @@ export const main = defineCommand({
     version,
     init: initCommand(client),
     config: configCommand(client),
+    permissions: permissionsCommand(client.connectionOrigin, ownerPolicy),
     quest,
     status,
     show,

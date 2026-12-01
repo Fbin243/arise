@@ -2,11 +2,12 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { ApiError } from "@arise/client";
 import { createHash } from "node:crypto";
 import { AriseApi } from "./api.js";
-import { outputClient, recordResult, registerLocalApproval, requirePrivateConfirmation, runOutput } from "./output.js";
+import { outputClient, recordResult, registerLocalApproval, registerOwnerPolicy, requirePrivateConfirmation, runOutput } from "./output.js";
 
 afterEach(() => {
   process.exitCode = 0;
   registerLocalApproval();
+  registerOwnerPolicy();
 });
 
 test("JSON output records native data and suppresses human prose", async () => {
@@ -169,4 +170,85 @@ test("legacy private credential errors cannot reflect the submitted secret into 
   const failure: unknown = await client.connectKey("fixture-provider", secret).catch((error: unknown) => error);
   expect(failure).toMatchObject({ status: 422, message: "Private credential operation failed" });
   expect(JSON.stringify(failure)).not.toContain(secret);
+});
+
+const routineCalls: [string, (client: AriseApi) => Promise<unknown>][] = [
+  ["doctor", (client) => client.doctor()],
+  ["route preview", (client) => client.routeTest({ text: "fixture", source: "cli" })],
+  ["pack inspection", (client) => client.inspectPack("fixture/tool")],
+  ["pack update review", (client) => client.inspectPackUpdate("fixture/tool")],
+  ["pack restore review", (client) => client.inspectPackRestore()],
+  ["pack outdated", (client) => client.outdatedPacks()],
+  ["pack search", (client) => client.searchPacks("fixture", [], false)],
+  ["repository registration", (client) => client.addRepo("/fixture/repo")],
+  ["non-destructive initialization", (client) => client.initConfig()],
+  ["dashboard URL", (client) => client.dashboardUrl()],
+];
+
+for (const [name, run] of routineCalls) {
+  for (const json of [false, true]) {
+    test(`${name} runs unattended with json=${String(json)}`, async () => {
+      let calls = 0;
+      const client = outputClient(
+        new AriseApi({
+          fetchImpl: async () => {
+            calls++;
+            return Response.json({ path: "/dashboard", ok: true });
+          },
+        }),
+      );
+      const log = spyOn(console, "log").mockImplementation(() => undefined);
+      try {
+        await runOutput(json, () => run(client));
+        expect(calls).toBe(1);
+        expect(process.exitCode).not.toBe(1);
+      } finally {
+        log.mockRestore();
+      }
+    });
+  }
+}
+
+test("owner grants apply to proxy and direct operations in JSON mode but cannot authorize sensitive actions", async () => {
+  const daemon = "http://127.0.0.1:7777";
+  registerLocalApproval(undefined, daemon);
+  registerOwnerPolicy((origin) => origin === daemon);
+  let calls = 0;
+  const client = outputClient(
+    new AriseApi({
+      fetchImpl: async () => {
+        calls++;
+        return Response.json({ ok: true });
+      },
+    }),
+  );
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  try {
+    await runOutput(true, async () => {
+      await client.resume();
+      await requirePrivateConfirmation("request_submit", { text: "fixture" });
+      for (const operation of [
+        "connectKey",
+        "startOauth",
+        "completeOauth",
+        "installPack",
+        "removePack",
+        "publishPack",
+        "owner_policy_grant",
+        "unknown",
+      ]) {
+        await expect(requirePrivateConfirmation(operation, {})).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+      }
+    });
+    expect(calls).toBe(1);
+    expect(process.exitCode).not.toBe(1);
+    registerOwnerPolicy(() => false);
+    await expect(client.resume()).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+    registerLocalApproval(undefined, "http://127.0.0.1:8888");
+    registerOwnerPolicy((origin) => origin === daemon);
+    await expect(client.resume()).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+    expect(calls).toBe(1);
+  } finally {
+    log.mockRestore();
+  }
 });

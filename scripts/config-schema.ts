@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { builtinModules } from "../packages/builtins/src/index.ts";
 import { CONCEPTS, CORE_ACTIONS, configJsonSchemas, schemaViolations } from "../packages/core/src/index.ts";
+import { ownerPolicyJsonSchema } from "../packages/cli/src/owner-policy.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const dir = join(root, "schemas");
@@ -36,6 +37,7 @@ function render(): Map<string, string> {
   const actions = [...CORE_ACTIONS, ...modules.flatMap((m) => m.def.actions ?? [])];
   const schemas = configJsonSchemas({ actions });
   const out = new Map<string, string>();
+  out.set("cli-policy.schema.json", `${JSON.stringify(ownerPolicyJsonSchema(), null, 2)}\n`);
   for (const concept of CONCEPTS) {
     const schema = schemas[concept];
     if (schema === undefined) throw new Error(`no schema for ${concept}`);

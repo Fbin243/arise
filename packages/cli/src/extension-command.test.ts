@@ -82,11 +82,10 @@ test("pack get splits exact owner/name and scopes user/project views without lea
   expect(log.mock.calls[0]?.[0]).toContain("fixture warning");
 });
 
-test("review phases require separate approval and never automatically install", async () => {
+test("review phases run unattended and never automatically install", async () => {
   const approvals: unknown[] = [];
   registerLocalApproval(async (request) => {
     approvals.push(request);
-    expect(requests.length).toBe(approvals.length - 1);
     return true;
   });
   await runCommand(pack, { rawArgs: ["inspect", "github:fixture/tool@v1", ...project] });
@@ -101,11 +100,7 @@ test("review phases require separate approval and never automatically install", 
     { method: "POST", path: "/api/packs/update", body: { id: "fixture/tool", scope: "user" } },
     { method: "POST", path: "/api/packs/restore", body: { scope: "project", repo: "registered-fixture" } },
   ]);
-  expect(approvals).toMatchObject([
-    { operation: "pack_inspect" },
-    { operation: "pack_update_review" },
-    { operation: "pack_restore_review" },
-  ]);
+  expect(approvals).toEqual([]);
 });
 
 test("install and cancel preserve distinct content-bound token inputs and native warnings", async () => {
@@ -211,9 +206,8 @@ test("malformed, invalid UTF-8, unreadable and oversized input fail without HTTP
   expect(requests).toHaveLength(0);
 });
 
-test("no approval, denied approval and JSON mode cannot mutate or run network reviews", async () => {
+test("no approval, denied approval and JSON mode cannot mutate trusted packs or integrations", async () => {
   const commands = [
-    { command: pack, args: ["inspect", "https://fixture.invalid/tool", ...user] },
     { command: pack, args: ["install", "--input", await input({ token: "x", confirm: "x" })] },
     { command: integration, args: ["enable", "fixture", ...user] },
     { command: integration, args: ["disable", "fixture", ...user] },

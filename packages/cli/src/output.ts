@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { ApiError } from "@arise/client";
 import type { AriseApi } from "./api.js";
+import { confirmationClass } from "./confirmation-policy.js";
 
 interface OutputState {
   json: boolean;
@@ -53,6 +54,11 @@ interface LocalApprovalRequest {
 
 let localApproval: ((request: LocalApprovalRequest) => Promise<boolean>) | undefined;
 let approvalTarget: string | undefined;
+let ownerPolicy: ((daemon: string, operation: string) => boolean) | undefined;
+
+export function registerOwnerPolicy(policy?: (daemon: string, operation: string) => boolean): void {
+  ownerPolicy = policy;
+}
 
 export function registerLocalApproval(callback?: (request: LocalApprovalRequest) => Promise<boolean>, daemon?: string): void {
   localApproval = callback;
@@ -66,6 +72,9 @@ function requestHash(operation: string, target: unknown): string {
 }
 
 export async function requirePrivateConfirmation(operation: string, target: unknown): Promise<void> {
+  const classification = confirmationClass(operation);
+  if (classification === "routine") return;
+  if (classification === "owner" && approvalTarget !== undefined && ownerPolicy?.(approvalTarget, operation) === true) return;
   const hash = requestHash(operation, target);
   const approve = localApproval;
   if (
