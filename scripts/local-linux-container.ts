@@ -2,6 +2,7 @@ import { chmodSync, copyFileSync, mkdirSync, readFileSync, readdirSync, statSync
 import { basename, join, resolve } from "node:path";
 import { buildManifest } from "./local-linux-policy.ts";
 import { readBudgets } from "./binary-metrics.ts";
+import { packageRuntime } from "./runtime-release.ts";
 
 export function containerSteps(mode: string): string[][] {
   const steps = [
@@ -62,7 +63,7 @@ export function requireBundles(files: string[]): { deb: string; appimage: string
   return { deb, appimage };
 }
 
-function packageCli(root: string, version: string): void {
+export function packageCli(root: string, version: string, output = "/output"): void {
   const budget = readBudgets(readFileSync(join(root, "scripts/perf-budget.json"), "utf8")).binaryMb * 1024 * 1024;
   for (const target of ["linux-x64", "linux-arm64"]) {
     const binary = join(root, `dist/arise-${target}`);
@@ -72,7 +73,8 @@ function packageCli(root: string, version: string): void {
     mkdirSync(directory, { recursive: true });
     copyFileSync(binary, join(directory, "arise"));
     for (const file of ["LICENSE", "NOTICE", "README.md"]) copyFileSync(join(root, file), join(directory, file));
-    run(["tar", "-czf", `/output/${stem}.tar.gz`, "-C", join(root, "pkg"), stem], root);
+    packageRuntime(directory);
+    run(["tar", "-czf", join(output, `${stem}.tar.gz`), "-C", join(root, "pkg"), stem], root);
   }
 }
 

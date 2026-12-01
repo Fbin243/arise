@@ -16,6 +16,8 @@ import { go, runCommand, useShortcuts } from "./use-shortcuts";
 import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
+import { VersionBadge } from "./components/VersionBadge";
+import { UpgradeBanner } from "./components/upgrade/UpgradeBanner";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
 import { Icon } from "./components/Icon";
@@ -219,10 +221,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       </aside>
       <div className="@container/page min-w-0">
         <RuntimeBanner />
+        <UpgradeBanner />
         <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
           <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
+            <a href={buildHash("settings")} aria-label="Arise daemon version and upgrade"><VersionBadge /></a>
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />
             <IconButton
               icon="search"

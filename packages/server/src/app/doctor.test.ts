@@ -34,7 +34,7 @@ test("a missing opencode is a warning with an install hint, not a failure", asyn
   const found = await runtimeCheck([unavailable]);
   expect(found?.status).toBe("warn");
   expect(found?.detail).toContain(OPENCODE_HINT);
-  expect(OPENCODE_HINT).toBe("install opencode to run agent steps");
+  expect(OPENCODE_HINT).toBe("install the shared arise-managed OpenCode runtime to run agent steps");
 });
 
 test("a runtime that is reachable is ok and any other probe failure still fails the check", async () => {

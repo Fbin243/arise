@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { AgentBinding, BoundMcp, BoundSkill } from "@arise/sdk/ports";
+import adapters from "../../package.json";
 
-export const OPENCODE_VERSION = "2.3.0";
+export const OPENCODE_VERSION = adapters.dependencies["@opencode/client"];
 
 export const TOOL_CLASSES: Readonly<Record<string, "safe" | "edit" | "declared" | "denied">> = {
   read: "safe",

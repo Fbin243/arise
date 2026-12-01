@@ -115,14 +115,14 @@ You never need the app. With the daemon running (`arise daemon`), `arise dashboa
 
 ## OpenCode
 
-The app starts without OpenCode. When it is missing, the dashboard shows a banner with the install command, `arise doctor` warns, and OpenCode agent steps fail. Install the supported OpenCode 2.3.0 CLI from [opencode.ai](https://opencode.ai), then use **Restart daemon** from the tray. Its provider login is separate from your personal OpenCode login; see [Setup](setup.md#opencode-runtime).
+The desktop bundle does not download or install an agent runtime automatically. Before using agents, install the shared arise-managed OpenCode 2.3.2 runtime using `bun run runtime:install` from a source checkout, or the helper in a verified new CLI release archive; see [Setup](setup.md#opencode-runtime). The app can start without it for diagnosis: the dashboard shows a setup banner, `arise doctor` warns, and agent steps fail. A personal OpenCode on `PATH` is not a substitute. After installation use **Restart daemon** from the tray. Provider login remains separate from your personal OpenCode login.
 
 ## Troubleshooting
 
 - **"Port 7777 is used by another program."** Something other than arise listens on the port. Stop it, or quit Arise and launch it directly from a terminal with `ARISE_PORT=7790 /Applications/Arise.app/Contents/MacOS/arise-desktop` on macOS or `ARISE_PORT=7790 ./linux-x64-Arise_1.0.0-rc.1_amd64.AppImage` on Linux. Ensure the webhook port (by default `7791` in this example) is also free. The CLI needs the same `ARISE_PORT`.
 - **"The daemon did not start."** Open the logs (tray, or `$ARISE_HOME/logs/desktop-sidecar.log`). A common cause is another daemon using the same `ARISE_HOME`.
 - **"Could not sign in."** The app needs the API token of the daemon it attached to. If that daemon uses `ARISE_API_TOKEN` from its environment, start the app with the same variable, or use the home that holds `state/api-token`.
-- **The window is blank after the daemon restarted by itself.** Dashboard sessions end when the daemon restarts; choose **Open Dashboard** in the tray.
+- **The window is blank after the daemon restarted by itself.** Dashboard sessions survive restarts with the same API token, but expire after 12 hours or a token change. Choose **Open Dashboard** in the tray for a fresh login link.
 - **No tray icon on Linux.** Install the AppIndicator support for your desktop (`gnome-shell-extension-appindicator` on GNOME).
 - **Large sidecar log.** Quit the app before rotating or removing `$ARISE_HOME/logs/desktop-sidecar.log`. Your data lives in `$ARISE_HOME`; removing the application does not remove that home. See [Local data](setup.md#local-data) and [Upgrade and rollback](setup.md#upgrade-and-rollback) before changing or restoring it.
 

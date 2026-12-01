@@ -4,15 +4,16 @@ Arise is a Bun monorepo written in TypeScript. Use this guide to set up a checko
 
 ## Setup
 
-Use [Bun](https://bun.sh) 1.4+ and `git`. Agent execution also requires the [OpenCode](https://opencode.ai) CLI; the adapter targets version 2.3.0. Configure its model providers as described in [Setup](docs/setup.md#opencode-runtime).
+Use [Bun](https://bun.sh) 1.4+ and `git`. Install the shared managed OpenCode runtime, pinned to the exact `@opencode/client` dependency (currently 2.3.2). Configure its model providers as described in [Setup](docs/setup.md#opencode-runtime).
 
 ```bash
 git clone https://github.com/Fbin243/arise.git
 cd arise
 bun install --frozen-lockfile
+bun run runtime:install
 ```
 
-Run `bun install --frozen-lockfile` again after every `git pull` or branch switch. A stale `node_modules` shows up as errors such as `Cannot find module '@arise/sdk/plugin'`.
+Run `bun install --frozen-lockfile` and `bun run runtime:install` again after every `git pull` or branch switch. The runtime installer reuses an exact matching version without downloading. A stale `node_modules` shows up as errors such as `Cannot find module '@arise/sdk/plugin'`.
 
 The daemon and CLI workspace packages run from source. `bun run build` builds the dashboard; the desktop app has a separate build described below. To use your checkout as the `arise` command, run `bun link` in `packages/cli`.
 

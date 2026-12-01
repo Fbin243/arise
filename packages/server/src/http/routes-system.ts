@@ -3,17 +3,23 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ActivityHub } from "../infra/activity.js";
 import type { ChangeBroadcaster } from "../infra/cdc.js";
+import type { Identity } from "../upgrade/identity.js";
 
 export interface SystemRouteDeps {
   stopFile: string;
   cdc: ChangeBroadcaster;
   activity: ActivityHub;
   restart: () => void;
+  identity: () => Identity;
 }
 
 export function systemRoutes(d: SystemRouteDeps) {
   return new Hono()
     .get("/health", (c) => c.json({ ok: true }))
+    .get("/version", (c) => {
+      c.header("cache-control", "no-store");
+      return c.json(d.identity());
+    })
     .get("/status", (c) => c.json({ ok: true, stop: existsSync(d.stopFile) }))
     .post("/stop", (c) => {
       writeFileSync(d.stopFile, String(Date.now()));

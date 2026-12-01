@@ -67,4 +67,51 @@ describe("embed assets", () => {
     expect(text).toContain('const { main } = await import("/r/main.ts");');
     expect(text).toContain("await runMain(main);");
   });
+
+  it("embeds external skills and registers binary MCP without a CLI package dependency cycle", () => {
+    const text = renderEntry({
+      files: { "defaults/agent-skills/arise-setup/SKILL.md": "/r/SKILL.md" },
+      hash: "agent-assets",
+      assetsModule: "/r/assets.ts",
+      mainModule: "/r/main.ts",
+      runnerModule: "/r/citty.mjs",
+      agentAssetsModule: "/r/bundle-assets.ts",
+      mcpModule: "/r/mcp/index.ts",
+      mcpCommandModule: "/r/mcp-command.ts",
+      useCliRunner: true,
+    });
+    expect(text).toContain('import { registerAgentSkillFiles } from "/r/bundle-assets.ts";');
+    expect(text).toContain('"defaults/agent-skills/arise-setup/SKILL.md": file0,');
+    expect(text).toContain("registerAgentSkillFiles({");
+    expect(text).toContain('import { serveMcp } from "/r/mcp/index.ts";');
+    expect(text).toContain("registerMcpRuntime(serveMcp);");
+    expect(text.indexOf("registerMcpRuntime(serveMcp);")).toBeLessThan(text.indexOf("const { runCli }"));
+    expect(text).toContain("await runCli();");
+    expect(text).not.toContain("runMain");
+  });
+
+  it.each(["worker", "recover"] as const)("dispatches internal upgrade %s before the public CLI loads", (kind) => {
+    const root = tree({
+      "assets.ts": "export function registerEmbeddedAssets() {}",
+      "main.ts": 'throw new Error("Public CLI must not load");',
+      "internal.ts": `export async function ${kind === "worker" ? "workerMain" : "recoveryMain"}(args: string[]) { process.stdout.write(JSON.stringify(args)); return 0; }`,
+    });
+    writeFileSync(
+      join(root, "entry.ts"),
+      renderEntry({
+        files: {},
+        hash: "fixture",
+        assetsModule: join(root, "assets.ts"),
+        mainModule: join(root, "main.ts"),
+        runnerModule: "/must-not-load.ts",
+        useCliRunner: true,
+        workerModule: kind === "worker" ? join(root, "internal.ts") : undefined,
+        recoveryModule: kind === "recover" ? join(root, "internal.ts") : undefined,
+      }),
+    );
+    const result = Bun.spawnSync([process.execPath, join(root, "entry.ts"), `__arise-upgrade-${kind}`, "fixed-operation"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe('["fixed-operation"]');
+    expect(result.stderr.toString()).toBe("");
+  });
 });

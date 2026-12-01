@@ -7,6 +7,7 @@ import type {
   AgentStartRequest,
   RuntimePort,
   TranscriptPort,
+  TranscriptPagesPort,
 } from "@arise/sdk/ports";
 import { FULL_RUNTIME_CAPS, createEventStream } from "@arise/sdk/ports";
 import { ACTIVITY_EVENT_TYPES, createActivityState, toActivity, toAgentEvent, type ActivityEvent } from "./activity.js";
@@ -18,6 +19,7 @@ import { ReloadGate } from "./gate.js";
 import { watchPermissions } from "./guard.js";
 import { agentName, permissions, type Profile } from "./policy.js";
 import { createOpenCodeTranscript } from "./transcript.js";
+import { createOpenCodeTranscriptPages } from "./transcript-pages.js";
 import { contextMessages } from "../context-messages.js";
 import { sessionCost, type PriceMessage } from "./pricing.js";
 import { mkdir } from "node:fs/promises";
@@ -41,7 +43,7 @@ export interface OpenCodeRuntimeOptions {
 
 export type Completer = (model: string, prompt: string) => Promise<string>;
 
-export interface OpenCodeRuntime extends AgentRuntime, RuntimePort, TranscriptPort {
+export interface OpenCodeRuntime extends AgentRuntime, RuntimePort, TranscriptPagesPort, TranscriptPort {
   readonly forms: ReturnType<typeof createRuntimeForms>;
   complete: Completer;
   close(): Promise<void>;
@@ -193,6 +195,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly activeSessions = new Set<string>();
   private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
+  private readonly transcriptPages: TranscriptPagesPort;
   private readonly stopGuard: () => void;
   private readonly gate = new ReloadGate();
   private readonly warn: (message: string) => void;
@@ -209,6 +212,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     this.priceMessage = opts.priceMessage ?? (async () => undefined);
     this.completionDirectory = join(opts.home ?? join(homedir(), ".arise"), "runtime", "opencode", "completions");
     this.transcripts = createOpenCodeTranscript(host);
+    this.transcriptPages = createOpenCodeTranscriptPages(host.endpoint);
     this.warn = opts.warn ?? (() => undefined);
     this.onActivity = opts.onActivity;
     this.checkAncestors = ancestorWarner(this.warn);
@@ -424,6 +428,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   }
 
   transcript = (questId: string, known: string[]) => this.transcripts.transcript(questId, known);
+  transcriptPage: TranscriptPagesPort["transcriptPage"] = (input) => this.transcriptPages.transcriptPage(input);
 
   async send(sessionId: string, text: string): Promise<void> {
     await this.host.sessions.prompt({ sessionID: sessionId, text });

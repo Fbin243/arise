@@ -1,5 +1,7 @@
 # Setup
 
+For guided external-agent onboarding, read [Set up Arise with an external agent](agent-setup.md). Share a commit/release-pinned copy; a private raw URL alone is not usable without repository access. An authenticated checkout, existing `gh` session or attached copy is the fallback.
+
 Install arise, open its dashboard and run a first quest. Choose the CLI, desktop app or source checkout; they use the same daemon and local data.
 
 ## Requirements
@@ -8,11 +10,11 @@ Install arise, open its dashboard and run a first quest. Choose the CLI, desktop
 - **Desktop app:** macOS 13+ (Apple silicon or Intel), or Linux x64 with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). See [Desktop app](desktop.md) for system packages and unsigned-build warnings.
 - **Source:** Git and [Bun](https://bun.sh) 1.4+; `package.json` pins Bun 1.4.4 for development and CI.
 - **Repository workflows:** Git on the daemon's `PATH`. The bundled `code-quest` also needs a GitHub repository, push credentials and `GITHUB_TOKEN` or an authenticated `gh` CLI for its GitHub steps.
-- **Agent execution:** [OpenCode](https://opencode.ai) 2.3.0 on the daemon's `PATH` and a model provider configured separately for arise. See [OpenCode runtime](#opencode-runtime).
+- **Agent runtime prerequisite:** [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Install the arise-managed 2.3.2 binary, pinned to the SDK client, and configure a model provider separately. See [OpenCode runtime](#opencode-runtime).
 - **Scripts:** install the interpreters your scripts need. Non-executable `.js`, `.mjs` and `.ts` files use Bun; `.py` uses Python 3, `.sh` uses Bash and `.rb` uses Ruby. Executable scripts use their own interpreter.
 - **Optional webhook tunnel:** `cloudflared` for `ARISE_TUNNEL=quick`.
 
-The daemon and dashboard start without OpenCode; OpenCode agent steps cannot run until it is installed and the daemon restarted. Installing arise does not install agent runtimes or script interpreters. Windows is not supported.
+The release installer requires a verified agent runtime before replacing arise. Source and manual/desktop installations must perform the runtime prerequisite explicitly. The daemon and dashboard can still start with a missing runtime for diagnosis and script-only pipelines; agent steps require it and a daemon restart. An installed incompatible runtime is rejected at startup. Script interpreters are not installed. Windows is not supported.
 
 ## Install and run
 
@@ -26,12 +28,12 @@ After installing, continue with [Start the daemon and open the dashboard](#start
 
 ## Binary
 
-Each release CLI archive contains `arise`, `LICENSE`, `NOTICE` and `README.md`. Choose `darwin-arm64`, `darwin-x64`, `linux-x64` or `linux-arm64`.
+New release CLI archives contain `arise`, `LICENSE`, `NOTICE`, `README.md`, `opencode-version` and `install-runtime.sh`. Choose `darwin-arm64`, `darwin-x64`, `linux-x64` or `linux-arm64`. The previously published RC predates this managed-runtime contract and is not retrofitted by these changes. Use a current source checkout until a release containing runtime metadata is published.
 
-Authenticate with `gh auth login` if needed. In an empty download directory, this example selects Apple silicon macOS; change `target` for your machine:
+Authenticate with `gh auth login` if needed. Set `ARISE_VERSION` to a published release containing runtime metadata. In an empty download directory, this example selects Apple silicon macOS; change `target` for your machine:
 
 ```bash
-version=1.0.0-rc.1
+version="${ARISE_VERSION:?choose a release containing runtime metadata}"
 target=darwin-arm64
 archive="arise-${version}-${target}.tar.gz"
 gh release download "v${version}" --repo Fbin243/arise \
@@ -43,22 +45,26 @@ On Linux, use `sha256sum -c` instead of `shasum -a 256 -c`. Confirm that verific
 
 ```bash
 tar -xzf "$archive"
+release_dir="arise-${version}-${target}"
+sh "$release_dir/install-runtime.sh" "$(cat "$release_dir/opencode-version")"
 mkdir -p "$HOME/.local/bin"
 install "arise-${version}-${target}/arise" "$HOME/.local/bin/arise"
 export PATH="$HOME/.local/bin:$PATH"
 arise version
 ```
 
-Add that directory to `PATH` in your shell profile to keep it available in new terminals. The RC reports version `1.0.0-rc.1` plus API and config versions. Checksums detect corruption, not publisher identity. This private release has no provenance attestations, cosign signatures or SBOM.
+Add that directory to `PATH` in your shell profile to keep it available in new terminals. `arise version` reports CLI, API and config versions. Checksums detect corruption, not publisher identity. Published private releases have no provenance attestations, cosign signatures or SBOM.
 
 ### Install script and mirrors
 
-`scripts/install.sh` installs the CLI only. It checks the archive against `SHA256SUMS` and defaults to `~/.local/bin`. It does **not** implement GitHub authentication: anonymous raw installer URLs and release download URLs do not work while the repository is private. Use the authenticated manual download above.
+`scripts/install.sh` verifies the arise archive against `SHA256SUMS`, then installs or reuses its pinned runtime **before** replacing the CLI (default `~/.local/bin`). Missing/malformed runtime metadata, failed checksum verification or a runtime version mismatch aborts installation without replacing existing binaries. It does **not** implement GitHub authentication: anonymous raw installer URLs and release download URLs do not work while the repository is private. Use the authenticated manual download above. Historical releases without runtime metadata are rejected by the new installer.
+
+Successful scripted installs publish `.arise-install.json` beside the executable with schema `1`, source `install.sh` and the installed release version. The installer requires an owned destination directory and refuses symlink destinations, non-file binary/marker paths and foreign-owned existing files. It stages both files privately in that directory, checks the executable before replacement and restores the prior binary if marker publication fails. A verified runtime provisioned earlier can remain after a later CLI installation failure. This is not a crash-durable two-file transaction. Automatic upgrade eligibility still requires the detector's nonroot ownership, resolved executable, writable directory, user-home and platform checks; the marker alone is not authorization. Manual extraction does not create this marker.
 
 From an authenticated checkout, you can inspect and run the installer against a trusted mirror:
 
 ```bash
-ARISE_VERSION=1.0.0-rc.1 ARISE_RELEASE_BASE=https://mirror.example/arise \
+ARISE_VERSION="$version" ARISE_RELEASE_BASE=https://mirror.example/arise \
   sh scripts/install.sh
 ```
 
@@ -72,6 +78,7 @@ Clone with Git credentials that have repository access:
 git clone https://github.com/Fbin243/arise.git
 cd arise
 bun install --frozen-lockfile
+bun run runtime:install
 bun run build
 cd packages/cli
 bun link
@@ -81,7 +88,7 @@ arise version
 
 `bun link` registers the `arise` command in Bun's global bin directory; ensure that directory is on `PATH`. Alternatively, from the repository root run `bun packages/cli/src/main.ts <command>`. Keep the checkout: packages run from source, and `bun run build` produces the dashboard.
 
-After each `git pull`, run `bun install --frozen-lockfile` and `bun run build`, then restart the daemon.
+After each `git pull`, run `bun install --frozen-lockfile`, `bun run runtime:install` and `bun run build`, then restart the daemon.
 
 ## Start the daemon and open the dashboard
 
@@ -103,7 +110,7 @@ If a port is occupied, choose a free main port and webhook port with `ARISE_PORT
 
 ## Connect a provider and choose a model
 
-These steps use the bundled OpenCode agents. Install OpenCode 2.3.0 first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
+These steps use the bundled OpenCode agents. Install the shared managed OpenCode 2.3.2 runtime first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
 
 1. Run `arise login` to **list** providers and connection state.
 2. For a provider with OAuth, run `arise login <provider-id>` and follow the sign-in instructions. For an API key, choose **Models** in the dashboard to open the **Providers** panel and save the key there, or add the provider's environment variable (such as `OPENAI_API_KEY`) to `$ARISE_HOME/.env` and restart the daemon. Keep `.env` mode `0600`. Avoid putting keys in shell history; the CLI's `--key` option takes a literal key.
@@ -183,7 +190,7 @@ The router allowlist above contains only `code-quest`; add other pipelines when 
 
 The compiled executable embeds defaults, built-in assets and the dashboard. At daemon start it extracts them to `$ARISE_HOME/runtime/assets/<hash>/`; the hash covers the content and older extractions are removed. Do not edit extracted assets. `ARISE_DASHBOARD_DIR` overrides the dashboard directory. `arise version` works without a running daemon.
 
-If OpenCode is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent banner and agent steps fail with `opencode runtime unavailable: opencode not found on PATH`. Pipelines without agent steps remain available.
+If the managed OpenCode binary is missing, the daemon logs a warning. Doctor's `runtime` check warns, the dashboard shows a persistent setup banner and agent steps fail with `opencode runtime unavailable`. Pipelines without agent steps remain available. An installed incompatible runtime causes daemon startup to fail; reinstall the pinned version before restarting. A personal OpenCode on `PATH` is not used as a fallback.
 
 An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to its own process id. The daemon checks every two seconds that the parent exists (`kill -0`) and shuts down gracefully when it disappears. A restart (`SIGUSR2` or `POST /api/restart`) keeps the variable.
 
@@ -201,7 +208,9 @@ The API/dashboard binds `127.0.0.1:7777` (`ARISE_HOST`, `ARISE_PORT`). All `/api
 
 The daemon uses `ARISE_API_TOKEN` when set, otherwise creates `$ARISE_HOME/state/api-token` (mode `0600`). This credential grants full API access. CLI, MCP, Telegram and the default Node/Bun client transport read the environment variable, then the file; use the same home/environment as the daemon. Custom fetch transports must supply credentials themselves.
 
-`arise dashboard` prints a single-use login link valid for two minutes. Startup logs also contain one. Opening the link creates an HttpOnly, SameSite=Strict cookie for API requests and streams. Sessions end on daemon restart, after 12 hours, or on `POST /api/dashboard/logout`. Browser writes require an allowed Origin.
+CLI and its current MCP frontend resolve the daemon from an explicit local connection option, then `ARISE_API_URL`, then `http://127.0.0.1:$ARISE_PORT` (default `7777`). Use an origin only: no credentials, path, query or fragment. Environment settings alone cannot authorize sending credentials to a remote host. The shared resolver requires explicit local `trustRemote: true` and HTTPS for remote origins; this is a programmatic option, not a new CLI flag or MCP argument. Default Node/Bun authenticated fetch is loopback-only. Credential-bound fetches reject other origins and never follow redirects, including same-origin redirects. Custom transports remain responsible for their own trust and authentication policy.
+
+`arise dashboard` prints a single-use login link valid for two minutes. Startup logs also contain one. Opening the link creates an HttpOnly, SameSite=Strict cookie for API requests and streams. Sessions survive daemon restarts with the same API token and expire after 12 hours or a token change. `POST /api/dashboard/logout` clears the browser cookie and revokes it only in the running daemon; a copied cookie can become valid again after restart until expiry unless the API token changes. Browser writes require an allowed Origin.
 
 The main listener answers `403` to any request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` (any port), even with a valid token; this blocks DNS rebinding. Add names reached through a reverse proxy or LAN with `ARISE_ALLOWED_HOSTS`, a comma list of `host` (any port) or `host:port` entries. Each listed host is also accepted as a browser Origin (`http://` and `https://`).
 
@@ -232,7 +241,11 @@ Permissions are enforced by OpenCode; see [Configuration](config.md#opencode-per
 
 Provider credentials: the server inherits the daemon's environment, so provider variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `AWS_*` work as usual. Accounts connected with `arise login <provider-id>` or the dashboard are saved in the arise-owned database. Personal OpenCode logins are never read or copied; connect the provider separately for arise.
 
-arise supports OpenCode 2.3.0. The daemon logs a warning at startup if the binary reports another version; unknown tools stay denied. The OpenCode CLI must be on `PATH` of the daemon.
+The binary is shared at `$HOME/.local/share/arise/runtime/opencode`, independent of project paths, `ARISE_HOME` and CLI installation directories. No per-project binary is installed and personal `opencode` commands are not replaced. Each daemon still owns its own server process and private state.
+
+Run `bun run runtime:install` from a source checkout, or the helper from a verified release archive as shown above. The helper downloads official OpenCode release assets and verifies their `SHA256SUMS` entry and exact `--version` before an atomic replacement. An exact matching existing runtime is reused offline. x64 uses the baseline build; Linux selects musl when its loader is present, otherwise glibc. `ARISE_OPENCODE_RELEASE_BASE` can select a trusted mirror with the same release layout; checksum verification is not publisher authentication. Symlink runtime destinations are refused.
+
+The exact `@opencode/client` dependency in `packages/adapters/package.json` is the single version source (currently 2.3.2). The daemon rejects mismatches both before launching and through `/api/info` on every health check, including restarts; unknown tools stay denied. Different arise revisions requiring different runtime versions cannot use one shared binary concurrently without a version conflict: align their versions, reinstall the shared runtime and restart their daemons.
 
 ## Local data
 
@@ -279,6 +292,8 @@ Tools cover quest reads (`arise_status`, `arise_show`, `arise_logs`), start/cont
 Install reviewed workflows with `arise pack add <source>`. See [Packs](packs.md). Import skill folders with `arise skills import /path/to/skills --dry-run`, then repeat without `--dry-run`.
 
 ## Upgrade and rollback
+
+The daemon now mounts a [reviewed upgrade contract](upgrading.md) with capability-gated CLI/MCP operations, content-bound inspection and explicit trusted consent. Availability is not apply readiness: source installs cannot apply and the shipped production signer trust set is empty. Do not bypass those blockers or confuse the shared managed runtime prerequisite with an Arise product upgrade.
 
 For binary upgrades, stop the daemon, back up the home, replace the executable with a verified release and restart. For desktop upgrades, quit Arise before replacing the app/package; it uses the same home on the next launch.
 

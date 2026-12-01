@@ -4,19 +4,26 @@ import { abortSession, type WatchService } from "@arise/core";
 import type { ConfigRuntime } from "./config-runtime.js";
 import { type Kernel, runtimeScopeOf } from "./kernel.js";
 import { type QuestOptions, startQuest } from "./quest-create.js";
+import type { AutomationService } from "./automation-service.js";
 
 export class QuestCommands {
   constructor(
     private readonly k: Kernel,
     private readonly config: ConfigRuntime,
-    private readonly automation: { watches: Pick<WatchService, "stopQuest"> },
+    private readonly automation: Pick<AutomationService, "blocked" | "track"> & { watches: Pick<WatchService, "stopQuest"> },
   ) {}
 
   start(repoRef: string | null, prompt: string, opts: QuestOptions): Promise<string> {
-    return startQuest({ kernel: this.k, config: this.config }, repoRef, prompt, opts);
+    if (this.automation.blocked) return Promise.reject(new Error("starts are blocked during maintenance"));
+    return this.automation.track(startQuest({ kernel: this.k, config: this.config }, repoRef, prompt, opts));
   }
 
-  async signal(questId: string, signal: Signal): Promise<void> {
+  signal(questId: string, signal: Signal): Promise<void> {
+    if (this.automation.blocked && signal.kind !== "stop") return Promise.reject(new Error("signals are blocked during maintenance"));
+    return this.automation.track(this.signalNow(questId, signal));
+  }
+
+  private async signalNow(questId: string, signal: Signal): Promise<void> {
     switch (signal.kind) {
       case "decide":
       case "message":
@@ -35,7 +42,12 @@ export class QuestCommands {
     return this.signal(questId, { kind: "decide", choice, ...(note === undefined ? {} : { note }) });
   }
 
-  async message(questId: string, text: string): Promise<void> {
+  message(questId: string, text: string): Promise<void> {
+    if (this.automation.blocked) return Promise.reject(new Error("messages are blocked during maintenance"));
+    return this.automation.track(this.messageNow(questId, text));
+  }
+
+  private async messageNow(questId: string, text: string): Promise<void> {
     const row = this.k.store.quests.get(questId);
     if (row === undefined) throw new Error(`unknown quest ${questId}`);
     if (row.needs_human) {
@@ -52,10 +64,15 @@ export class QuestCommands {
   }
 
   resume(questId: string, text: string): void {
+    if (this.automation.blocked) throw new Error("resume is blocked during maintenance");
     this.config.runtimeOf(questId).dispatcher.resume(questId, text);
   }
 
-  async stop(questId: string, reason = "stopped by human"): Promise<void> {
+  stop(questId: string, reason = "stopped by human"): Promise<void> {
+    return this.automation.track(this.stopNow(questId, reason));
+  }
+
+  private async stopNow(questId: string, reason: string): Promise<void> {
     const { store, life } = this.k;
     const q = store.quests.get(questId);
     if (!q) throw new Error(`unknown quest ${questId}`);
@@ -71,6 +88,7 @@ export class QuestCommands {
   }
 
   restart(questId: string, opts: { fromStart?: boolean } = {}): void {
+    if (this.automation.blocked) throw new Error("restart is blocked during maintenance");
     this.config.runtimeOf(questId).dispatcher.reArise(questId, opts);
   }
 

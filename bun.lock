@@ -48,6 +48,7 @@
         "@arise/client": "workspace:*",
         "@arise/server": "workspace:*",
         "citty": "^0.2.2",
+        "zod": "^4.6.6",
       },
     },
     "packages/client": {
@@ -115,7 +116,6 @@
         "arise-mcp": "./src/main.ts",
       },
       "dependencies": {
-        "@arise/cli": "workspace:*",
         "@arise/client": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "zod": "^4.6.6",
@@ -167,6 +167,9 @@
         "@arise/core": "workspace:*",
         "@arise/sdk": "workspace:*",
         "@arise/server": "workspace:*",
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@opencode/client": "2.3.2",
+        "hono": "^4.13.20",
       },
     },
   },

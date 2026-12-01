@@ -60,3 +60,24 @@ export function stopFilePath(home: string): string {
 export function pidFilePath(home: string): string {
   return join(home, "state", "daemon.pid");
 }
+
+export interface UpgradeConfig {
+  enabled: boolean;
+  drainMs: number;
+  readinessMs: number;
+}
+
+function positive(raw: string | undefined, fallback: number): number {
+  const value = Number(raw);
+  return raw !== undefined && Number.isSafeInteger(value) && value >= 1000 ? value : fallback;
+}
+
+export function upgradeConfig(vars: Vars): UpgradeConfig {
+  const host = vars["ARISE_HOST"] ?? "127.0.0.1";
+  const flag = vars["ARISE_UPGRADE_ENABLED"];
+  return {
+    enabled: flag === undefined ? isLoopbackHost(host) : flag === "true",
+    drainMs: positive(vars["ARISE_UPGRADE_DRAIN_MS"], 300_000),
+    readinessMs: positive(vars["ARISE_UPGRADE_READINESS_MS"], 60_000),
+  };
+}

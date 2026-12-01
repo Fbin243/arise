@@ -8,7 +8,7 @@ Use the web dashboard, CLI, HTTP API, MCP server or chat channels. Extend arise 
 
 macOS or Linux; Windows is not supported. Prebuilt CLI and desktop bundles need neither Bun nor a source checkout. Source installs need [Bun](https://bun.sh) 1.4+; repository workflows need Git.
 
-Agents use [OpenCode](https://opencode.ai) 2.3.0 and a configured model provider. The daemon and dashboard start without OpenCode. Script interpreters have their own [requirements](docs/setup.md#requirements).
+An agent runtime is required for installation; [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Arise pins OpenCode 2.3.2 to the same version as its SDK client, in one user-level installation shared by all projects and instances, separate from your personal `opencode` on `PATH`. A model provider must be configured separately. Script interpreters have their own [requirements](docs/setup.md#requirements).
 
 ## Install
 
@@ -28,6 +28,7 @@ Install a macOS DMG or Linux x64 AppImage/deb from the release. The app starts o
 git clone https://github.com/Fbin243/arise.git
 cd arise
 bun install --frozen-lockfile
+bun run runtime:install
 bun run build
 cd packages/cli
 bun link
@@ -49,6 +50,8 @@ arise dashboard
 ```
 
 Try the [local first quest](docs/setup.md#first-local-quest) without an agent, or follow [model setup](docs/setup.md#connect-a-provider-and-choose-a-model) to authenticate and choose a model for agent work. `arise login` lists providers rather than connecting one by itself; `arise model` lists available models.
+
+For an external agent, start with the [single setup guide](docs/agent-setup.md), pinned to the same reviewed commit/release as the installation. Private raw links may return 404: use an already authenticated checkout or `gh api`, or attach a reviewed copy of the guide. Never share a credential-bearing URL. The guide distinguishes implemented source capabilities from unverified published binaries and client adapters.
 
 ## Using the dashboard
 

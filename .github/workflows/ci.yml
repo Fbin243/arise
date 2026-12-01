@@ -40,6 +40,9 @@ jobs:
       - run: bun run knip
       - run: bun run sdk:api
       - run: bun run desktop:version
+      - run: bun scripts/config-schema.ts --check
+      - name: require managed runtime acceptance prerequisite
+        run: bun scripts/runtime-release.ts --check
       - run: bun run test:coverage
         timeout-minutes: 15
       - run: bun run coverage
@@ -84,6 +87,8 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: require managed runtime acceptance prerequisite
+        run: bun scripts/runtime-release.ts --check
       - run: bun run check
         timeout-minutes: 25
   desktop-check:

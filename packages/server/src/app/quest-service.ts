@@ -25,6 +25,7 @@ import type { ServiceOptions } from "./options.js";
 import { QuestCommands } from "./quest-commands.js";
 import { QuestQueries } from "./quest-queries.js";
 import { RequestService } from "./requests.js";
+import { MaintenanceGate } from "./maintenance.js";
 import { RecoveryService } from "./recovery-service.js";
 
 export type { RepoRuntime } from "./config-runtime.js";
@@ -41,6 +42,7 @@ export class QuestService {
   readonly queries: QuestQueries;
   readonly recovery: RecoveryService;
   readonly packs: PackManager;
+  readonly maintenance: MaintenanceGate;
   private readonly kernel: Kernel;
   private readonly repoListeners = new Set<(path: string) => void | Promise<void>>();
   private closed = false;
@@ -68,12 +70,22 @@ export class QuestService {
     this.config.attach(this.kernel);
     this.automation = new AutomationService(this.kernel, this.config);
     this.commands = new QuestCommands(this.kernel, this.config, this.automation);
-    this.requests = new RequestService(this.kernel, this.config, (targets, text) =>
-      deliver(this, targets, { area: "hooks", source: "requests", title: "request rejected", text }),
+    this.requests = new RequestService(
+      this.kernel,
+      this.config,
+      (targets, text) => deliver(this, targets, { area: "hooks", source: "requests", title: "request rejected", text }),
+      this.automation,
     );
     this.queries = new QuestQueries(this.kernel, this.config);
     this.recovery = new RecoveryService(this.kernel, this.config, this.automation, doctor);
     this.automation.wire(this);
+    this.maintenance = new MaintenanceGate({
+      pause: () => this.automation.pause(),
+      resume: () => this.automation.resume(this),
+      resumeAsync: () => this.automation.resumeAsync(this),
+      activity: () => this.automation.activity(),
+      quiet: (graceMs) => this.automation.quiet(graceMs),
+    });
     this.config.boot({
       factory: runtimeFactory({
         kernel: this.kernel,
@@ -172,6 +184,7 @@ export class QuestService {
   }
 
   async recover(): Promise<void> {
+    if (this.maintenance.active) throw new Error("recovery is blocked during maintenance");
     await this.recovery.recover();
   }
 
@@ -196,7 +209,9 @@ export class QuestService {
   }
 
   addRepo(path: string): RepoRuntime {
-    return this.config.registerRepo(path);
+    const rt = this.config.registerRepo(path);
+    if (this.maintenance.active) rt.dispatcher.suspendStarts();
+    return rt;
   }
 
   quiesce(graceMs: number = SHUTDOWN_GRACE_MS): Promise<boolean> {

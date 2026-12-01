@@ -1,15 +1,8 @@
 import { defineCommand } from "citty";
-import { createInterface } from "node:readline/promises";
 import type { AriseApi } from "./api.js";
-
-async function ask(question: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return (await rl.question(question)).trim();
-  } finally {
-    rl.close();
-  }
-}
+import { CliError } from "./output.js";
+import { privateStdin } from "./input.js";
+import { modelPriceCommand } from "./provider-command.js";
 
 async function waitOauth(client: AriseApi, provider: string, attempt: string): Promise<string> {
   for (let i = 0; i < 100; i++) {
@@ -24,8 +17,7 @@ async function loginOauth(client: AriseApi, provider: string, methodId: string):
   const attempt = await client.startOauth(provider, methodId);
   console.log(`Open: ${attempt.url}\n${attempt.instructions}`);
   if (attempt.needsCode) {
-    await client.completeOauth(provider, attempt.attemptId, await ask("Code: "));
-    console.log("connected");
+    console.log(`Private code input required. Continue in the dashboard or use provider oauth complete for attempt ${attempt.attemptId}.`);
     return;
   }
   console.log(await waitOauth(client, provider, attempt.attemptId));
@@ -34,7 +26,9 @@ async function loginOauth(client: AriseApi, provider: string, methodId: string):
 export function modelCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "model", description: "List the models you can use" },
-    async run() {
+    subCommands: { prices: modelPriceCommand(client) },
+    async run({ rawArgs }) {
+      if (rawArgs[0] === "prices") return;
       const view = await client.models();
       view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
     },
@@ -47,10 +41,14 @@ export function loginCommand(client: AriseApi) {
     args: {
       provider: { type: "positional", required: false, description: "provider id" },
       key: { type: "string", description: "API key (otherwise OAuth is used)" },
+      "key-stdin": { type: "boolean", description: "Read API key from private redirected stdin" },
     },
     async run({ args }) {
       const providerArg = args.provider as string | undefined;
       const key = args.key as string | undefined;
+      if (key !== undefined) throw new CliError("PRIVATE_INPUT_REQUIRED", "Literal --key is unsafe; use --key-stdin");
+      if (args["key-stdin"] === true && providerArg === undefined)
+        throw new CliError("INVALID_ARGUMENT", "--key-stdin requires a provider");
       const providers = await client.providers();
       if (providerArg === undefined) {
         providers.forEach((p) => console.log(`${p.connected ? "connected " : "          "}${p.id}  ${p.name}`));
@@ -58,13 +56,13 @@ export function loginCommand(client: AriseApi) {
       }
       const provider = providers.find((p) => p.id === providerArg);
       if (provider === undefined) throw new Error(`unknown provider ${providerArg}`);
-      if (key !== undefined) {
-        await client.connectKey(provider.id, key);
+      if (args["key-stdin"] === true) {
+        await client.connectKey(provider.id, await privateStdin());
         console.log("connected");
         return;
       }
       const oauth = provider.methods.find((m) => m.kind === "oauth");
-      if (oauth === undefined) throw new Error("no OAuth method; pass --key");
+      if (oauth === undefined) throw new Error("no OAuth method; pass --key-stdin");
       await loginOauth(client, provider.id, oauth.id);
     },
   });

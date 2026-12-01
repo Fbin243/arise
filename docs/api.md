@@ -6,7 +6,7 @@ Use this reference to build a daemon client. The main listener is `http://127.0.
 
 All API routes and streams require `Authorization: Bearer <token>` or a dashboard session cookie, except minimal `GET /api/health`. The daemon uses `ARISE_API_TOKEN` or generates `$ARISE_HOME/state/api-token` with mode `0600`. This credential grants full API authority. CLI, MCP and the default Node/Bun client transport read it automatically; custom transports must supply authentication.
 
-`POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions end on daemon restart, after 12 hours, or on `POST /api/dashboard/logout`, which clears the cookie. Browser-session writes (including logout) require an allowed Origin. `arise dashboard` prints a fresh link.
+`POST /api/dashboard/login` requires bearer authentication and returns `{ path }`, a single-use `/auth?token=...` link valid for two minutes. Opening it sets an HttpOnly, SameSite=Strict cookie and redirects to `/`. Sessions survive daemon restarts with the same API token and expire after 12 hours or a token change. `POST /api/dashboard/logout` clears the browser cookie and revokes it in the running daemon; that in-memory revocation does not survive restart, so a copied cookie can remain valid until expiry unless the API token changes. Browser-session writes (including logout) require an allowed Origin. `arise dashboard` prints a fresh link.
 
 Every request, including `/api/health`, must carry an allowed `Host`: `127.0.0.1`, `localhost` or `[::1]` (any port), or an entry of the daemon process's `ARISE_ALLOWED_HOSTS`. Otherwise the response is `403 { "error": "host not allowed" }` regardless of credentials. On authenticated API routes, a supplied foreign Origin is rejected even with bearer authentication. The main listener also rejects Cloudflare forwarding headers.
 
@@ -22,12 +22,21 @@ import json
 import os
 from pathlib import Path
 import urllib.request
+from urllib.parse import urlsplit
 
 home = Path(os.environ.get("ARISE_HOME", str(Path.home() / ".arise")))
 token = os.environ.get("ARISE_API_TOKEN") or (home / "state" / "api-token").read_text().strip()
 base = os.environ.get("ARISE_API_URL") or "http://127.0.0.1:" + os.environ.get("ARISE_PORT", "7777")
+url = urlsplit(base)
+if url.scheme not in ("http", "https") or url.hostname not in ("127.0.0.1", "localhost", "::1"):
+    raise SystemExit("This example only forwards credentials to loopback")
+if url.username or url.password or url.path not in ("", "/") or url.query or url.fragment:
+    raise SystemExit("Use an origin without credentials, path, query or fragment")
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, file, code, message, headers, new_url):
+        return None
 request = urllib.request.Request(base + "/api/status", headers={"Authorization": "Bearer " + token})
-with urllib.request.urlopen(request, timeout=10) as response:
+with urllib.request.build_opener(NoRedirect).open(request, timeout=10) as response:
     print(json.dumps(json.load(response)))
 PY
 ```
@@ -38,6 +47,7 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 
 - `GET /api/health`: minimal `{ ok: true }`, unauthenticated.
 - `GET /api/status`: `{ ok: true, stop }`.
+- `GET /api/version`: authenticated daemon build, boot, schema and upgrade-protocol identity plus installation capability; not the local CLI version.
 - `POST /api/stop`: set global STOP.
 - `POST /api/resume`: clear global STOP.
 - `POST /api/restart`: request daemon restart.
@@ -45,6 +55,17 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 - `GET /api/health/doctor`: `{ status, at, checks }`; `?cached=1` prefers the latest report.
 - `POST /api/health/doctor/scan`: run watchdog checks now.
 - `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
+
+## Reviewed upgrades
+
+- `GET /api/upgrade/check`: optional `channel=stable|prerelease`, `refresh=true|false`; release discovery can access the network.
+- `POST /api/upgrade/inspect`: strict `{target?,channel?,preview?}`; preview does not issue an apply token. Preserve all native installation, trust, compatibility and backup blockers.
+- `POST /api/upgrade/apply`: strict `{inspectionToken,confirm,idempotencyKey}`; `confirm` is the reviewed content digest, not human authorization. Accepted/reused requests return 202 `{ok:true,operationId,reused}`.
+- `GET /api/upgrade/operations/:id`: exact native operation view.
+- `POST /api/upgrade/operations/:id/cancel`: strict empty object; refusal returns native `cancel-refused`.
+- `GET /api/upgrade/operations/:id/events`: authenticated SSE, optional safe nonnegative `after` cursor or Last-Event-ID fallback. `upgrade` carries journal events; `snapshot` carries an operation view when replay is unavailable or the cursor is ahead. Terminal outcomes close the stream.
+
+Errors preserve `{error,code}`. Maintenance can return 503 `maintenance` with Retry-After. Internal `/api/upgrade/readiness`, `/api/upgrade/commit` and `/api/upgrade/hold` are maintenance-worker controls and intentionally have no ordinary operator tool. The shipped trusted-key set remains empty; mounted routes do not mean production apply is ready. See [reviewed upgrade workflow](upgrading.md) for consent, backups, restart and rollback limits.
 
 Both `/api/events` and `/api/logs/stream` require authentication, send a `ready` event and heartbeat `ping` events every 15 seconds. Use a bearer-capable SSE client or a dashboard session cookie; there is no query-token authentication.
 
@@ -55,16 +76,23 @@ Create work with `POST /api/requests`, not `POST /api/quests`. The current ingre
 - `GET /api/repos`: registered repositories.
 - `POST /api/repos`: `{ path }`; returns `{ id, name }`.
 - `GET /api/quests`: quest summaries.
+- `GET /api/quest-summaries?limit=100&q=...&after=...&repo=...`: bounded candidate-window summaries. Limit is 1–200; SQL returns at most limit plus one lookahead. Response is `{items,next?,truncated,examined,scanLimit,searchMode:"candidate-window"}`. Counts include lookahead. Follow `next` even when filtered `items` is empty. Search is a literal case-insensitive id/title substring; repo is an exact stored repository ID. Cursor order is immutable ID ascending, not creation time; refresh to discover inserts behind it. Items declare `displayScope:"quest",displayComplete:false`: child-derived status detail is omitted, not known empty.
+- `GET /api/quest-identities/:prefix`: indexed exact-ID-first, otherwise literal case-sensitive prefix resolution. Returns `{id}`, `404` with `code:"QUEST_NOT_FOUND"`, or `409` with `code:"QUEST_AMBIGUOUS",matches:[first,second],truncated:true`. Matches are diagnostic examples, not the entire ambiguous set.
 - `POST /api/requests`: submit new work; [request contract](#request-body-and-routing) below.
 - `POST /api/routes/test`: preview routing using the same body, ignoring `key`; [preview responses](#route-preview) below.
 - `GET /api/routes?repo=...`: `{ routes, channels, pipelines }`: the effective `routes:` entries in order, the channels that have a `pipeline`, and the enabled pipeline ids.
 - `GET /api/quests/:id`: detail including facts, steps and timeline events, and `route`: `{ by, rule?, confidence? }` (the decision that started the quest; `by` is `explicit`, `channel`, `static`, `script` or `llm`) or `null` for quests without one.
 - `GET /api/quests/:id/activity?limit=100`: recent activity; limit is 1–200.
 - `GET /api/quests/:id/steps`: DAG and step progress.
-- `GET /api/quests/:id/timeline`: `{ transitions }`.
+- `GET /api/quests/:id/timeline`: `{ transitions, costs }`.
 - `GET /api/quests/:id/transcript`: `{ sessions }`; unavailable transcripts return `503`, upstream errors `502`.
+- `GET /api/quests/:id/transcript-page?sessionId=...`: one explicit authorized session, with optional `limit` (1–50, default 20), `maxBytes` (1024–262144, default 65536), `deadlineMs` (100–5000, default 3000) and opaque `cursor`. Primary-session or indexed stored ownership is required; no session enumeration. Page includes text-only redacted messages, `nextCursor`, `truncated`, `completeness`, `consistency:"live"` and explicit evidence limits. The installed client contract is 2.3.2; compatibility with runtime policy 2.3.0 is unverified, and upstream storage work remains unknown. Byte/count caps and cancellation do not prove upstream SQL boundedness. Errors preserve native codes: unsupported `501`, invalid cursor `400`, byte overflow `413`, deadline/cancellation `504`, upstream failure `502`; no fallback to the legacy transcript collection.
 - `GET /api/quests/:id/worktrees`: available worktrees.
 - `POST /api/quests/:id/worktree`: `{ target, confirm? }`; returns the selected worktree and branch. Confirmation required returns `409` with `needsConfirm` and `reasons`; refusal returns `422`.
+- `GET /api/quests/:id/sessions/:session/forms`: `{ forms }` from the runtime. Unknown quests return `404`; an unavailable forms runtime returns `503`.
+- `POST /api/quests/:id/sessions/:session/forms/:form/reply`: `{ answer }`, a JSON object, returns `{ ok: true }`. This answers a runtime form, not a quest decision. Approval-bearing replies require the user's authority.
+- `POST /api/agents/ask`: `{ quest, agent, message, key }`; message is 1–16000 trimmed characters, key 1–120. Returns `201` dialogue submission; may invoke a provider and incur cost.
+- `GET /api/agents/ask/:id`: read the bounded advice result. Use the returned dialogue ID, not a quest prefix.
 
 Quest controls:
 
@@ -138,7 +166,25 @@ The following operations exist for each of `agents`, `skills`, `tools`, `mcps`, 
 
 Reads may select project resolution with `repo`; writes default to user scope. Project writes require a managed repository. Writes inside the arise source tree are refused. Bundled entries cannot be deleted; disable or override them instead. Installed pack entries cannot be toggled or deleted through individual registry routes: configure/remove the pack, or create your own short-id override.
 
-These CRUD routes do not extend to every schema concept. Watchers have the operational endpoints below; actions and event schemas remain file-defined; guardrails have their own endpoints below. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+These registry CRUD routes do not extend to every schema concept. Actions, event schemas and watcher-template files use the constrained authoring API below; guardrails have their own endpoints. Use [Configuration](config.md) for document shapes. Resolved `value` may contain normalized numeric timing fields; it is not interchangeable with authoring `doc` or raw YAML.
+
+### Constrained definition and script authoring
+
+All these operations require query `scope=user|project`; project requires a registered `repo`, while user scope rejects `repo`. They address only writable user/project files, not resolved bundled/installed-pack assets:
+
+- `GET /api/definitions/:kind`: kind `actions`, `events` or `watchers`.
+- `GET /api/definitions/:kind/:id`: `{ id, kind, scope, raw, value, bytes }`.
+- `PUT /api/definitions/:kind/:id`: exactly `{ raw }` or `{ value }`; validates the authoring schema and rolls back a semantically invalid definition.
+- `DELETE /api/definitions/:kind/:id`: remove that exact scope's definition.
+- `GET /api/script-files`; `GET /api/script-files/:id`: script read returns `{ id, scope, content, bytes, executable }`.
+- `PUT /api/script-files/:id`: `{ content, executable }`; executable is explicitly required. Saving never executes the script.
+- `DELETE /api/script-files/:id`: remove that exact script file.
+
+Lists accept `limit=1..200` (default 100), return `{ items: [{ id, bytes, executable }], truncated }`, and stop after scanning at most 1000 directory entries. There is no pagination cursor; `truncated` means the result is incomplete. Read/save sizes are bounded to 64 KiB for definitions and 256 KiB for scripts; request bodies are limited to 1 MiB.
+
+IDs are single safe basenames: omit `.yaml`/`.yml` for definitions; include a script's extension. Dot-namespaced action IDs work; slash-containing IDs, nested paths, percent encodings, traversal, protected names, symlinks, hardlinks and source-tree paths are refused. Ambiguous simultaneous `.yaml` and `.yml` files return `409`. These restrictions deliberately do not provide arbitrary filesystem access or nested script authoring.
+
+Saves return `{ ok, id, scope, bytes, reloadProblems }`; deletions return `{ ok, id, scope, reloadProblems }`. Reload warnings are not silent success for unrelated configuration. Review and approve code/configuration effects before mutation; changing executable mode is an explicit privileged action.
 
 ## Guardrails
 
@@ -189,11 +235,15 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 - `PATCH /api/integrations/:id`: `{ enabled }`; also removes a stale `enabled` from the bundled pack entry under `packs` in the same file. Response: `{ ok, reloadProblems, integration }`.
 - `PUT /api/integrations/:id/config`: `{ value }` (configuration object).
 - `GET /api/models`: `{ available }`.
+- `GET /api/model-prices`: `{ source, fetchedAt, rates }` from the saved models.dev catalog, not a live refresh. No snapshot returns `fetchedAt: null` and empty rates; invalid saved data returns `503`. A timestamp is freshness evidence, not a guarantee prices remain current.
 - `GET /api/providers`: provider authentication state.
 - `POST /api/providers/:id/key`: `{ key }`.
 - `POST /api/providers/:id/oauth`: `{ methodId }`; starts an authentication attempt.
 - `GET /api/providers/:id/oauth/:attempt`: attempt status.
 - `POST /api/providers/:id/oauth/:attempt/complete`: `{ code? }`.
+- `POST /api/providers/:id/connect`: `{ kind, methodId, key?, label?, replaceProfile?, answer? }`; kind is `key`, `oauth`, `command` or `external`. Key connections require a nonblank key. `answer` maps strings to strings, numbers, booleans or string arrays. Returns `{ attempt }`. Supply secrets privately, never through ordinary agent chat, command arguments or retained diagnostics.
+- `GET /api/providers/:id/connection/:kind/:attempt`: status for kind `oauth` or `command`.
+- `DELETE /api/providers/:id/connection/:kind/:attempt`: cancel that attempt. These connection operations return `501` when the runtime does not implement the corresponding optional port; this is not an authentication failure.
 - `GET /api/provider-profiles`: every saved account with its provider, label, active flag and usage.
 - `POST /api/providers/:id/profiles/:profile/activate`, `PATCH /api/providers/:id/profiles/:profile` (`{ label }`), `DELETE /api/providers/:id/profiles/:profile`: manage one account of provider `:id`.
 - `GET /api/provider-profiles/settings`: `{ autoSwitch }`; off by default and stored in `state/profile-settings.json`.
@@ -202,8 +252,11 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 ## Settings and observability
 
 - `GET /api/config/schema`: global settings JSON Schema.
-- `GET /api/config?scope=user|project&repo=...`: `{ scope, repo, path, exists, value, effective }`; raw file settings and effective merged/defaulted settings.
-- `PUT /api/config?scope=user|project&repo=...`: `{ value }`; replaces general settings in the selected file, preserving existing `packs`. Use pack settings endpoints to change packs, not this body.
+- `GET /api/config?scope=user|project&repo=...`: `{ scope, repo, path, exists, raw, value, effective }`; original YAML bytes, parsed file settings and effective merged/defaulted settings.
+- `PUT /api/config?scope=user|project&repo=...`: `{ value }` replaces general settings in the selected file, preserving existing `packs`. Alternatively, `{ raw }` validates and replaces the complete YAML file while retaining its formatting; this full-file form includes any `packs` content, so preserve unrelated settings explicitly.
+
+The CLI `arise config set --scope user --input config.json` and MCP `arise_config_set` accept exactly one of `raw` or `value`, with separate trusted approval for the exact scoped change. CLI JSON mode refuses the mutation rather than prompting. Project scope requires a registered repository. Supplying both variants or embedding confirmation fields does not authorize a write. Prefer pack settings endpoints for a pack-only change. Pack configuration's CLI inline, file and stdin JSON inputs reject overflowing numbers rather than silently transporting them as `null`.
+
 - `GET /api/keys`: key metadata, not full secret values.
 - `PUT /api/keys/:name`: `{ value }`.
 - `DELETE /api/keys/:name`: remove a key.

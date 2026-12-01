@@ -17,6 +17,7 @@ import type { BusEvent } from "@arise/sdk/plugin";
 import type { ConfigRuntime, QuestRuntime, RepoRuntime } from "./config-runtime.js";
 import type { Kernel } from "./kernel.js";
 import { finishStart, prepareStart, questExtras } from "./quest-create.js";
+import type { AutomationService } from "./automation-service.js";
 
 export interface RequestInput {
   text: string;
@@ -100,16 +101,27 @@ export class RequestService {
     private readonly kernel: Kernel,
     private readonly config: ConfigRuntime,
     private readonly reply: RequestReply,
+    private readonly automation: AutomationService,
   ) {}
 
-  async submit(input: RequestInput): Promise<RequestOutcome> {
+  submit(input: RequestInput): Promise<RequestOutcome> {
+    if (this.automation.blocked) return Promise.reject(new Error("requests are blocked during maintenance"));
+    return this.automation.track(this.submitNow(input));
+  }
+
+  private async submitNow(input: RequestInput): Promise<RequestOutcome> {
     const known = input.key === undefined ? undefined : this.known(input.key);
     if (known !== undefined) return known;
     const { received, repo, result } = await this.resolve(input);
     return result.ok ? await this.accept(received, result, repo) : await this.reject(received, result);
   }
 
-  async preview(input: RequestInput): Promise<RoutePreview> {
+  preview(input: RequestInput): Promise<RoutePreview> {
+    if (this.automation.blocked) return Promise.reject(new Error("requests are blocked during maintenance"));
+    return this.automation.track(this.previewNow(input));
+  }
+
+  private async previewNow(input: RequestInput): Promise<RoutePreview> {
     const { runtime, result } = await this.resolve(input);
     if (!result.ok) {
       const { error, suggestions, errors, action, deliver } = result;

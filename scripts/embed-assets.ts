@@ -45,6 +45,24 @@ export interface EntryInput {
   assetsModule: string;
   mainModule: string;
   runnerModule: string;
+  agentAssetsModule?: string;
+  mcpModule?: string;
+  mcpCommandModule?: string;
+  useCliRunner?: boolean;
+  workerModule?: string;
+  recoveryModule?: string;
+}
+
+function surfaceImports(input: EntryInput): string[] {
+  const lines: string[] = [];
+  if (input.agentAssetsModule !== undefined) {
+    lines.push(`import { registerAgentSkillFiles } from ${JSON.stringify(input.agentAssetsModule)};`);
+  }
+  if (input.mcpModule !== undefined && input.mcpCommandModule !== undefined) {
+    lines.push(`import { serveMcp } from ${JSON.stringify(input.mcpModule)};`);
+    lines.push(`import { registerMcpRuntime } from ${JSON.stringify(input.mcpCommandModule)};`);
+  }
+  return lines;
 }
 
 export function renderEntry(input: EntryInput): string {
@@ -54,8 +72,9 @@ export function renderEntry(input: EntryInput): string {
   );
   const entries = names.map((name, index) => `  ${JSON.stringify(name)}: file${String(index)},`);
   return [
-    `import { runMain } from ${JSON.stringify(input.runnerModule)};`,
+    ...(input.useCliRunner === true ? [] : [`import { runMain } from ${JSON.stringify(input.runnerModule)};`]),
     `import { registerEmbeddedAssets } from ${JSON.stringify(input.assetsModule)};`,
+    ...surfaceImports(input),
     ...imports,
     "",
     "registerEmbeddedAssets({",
@@ -64,8 +83,27 @@ export function renderEntry(input: EntryInput): string {
     ...entries.map((line) => `  ${line}`),
     "  },",
     "});",
-    `const { main } = await import(${JSON.stringify(input.mainModule)});`,
-    "await runMain(main);",
+    ...(input.agentAssetsModule === undefined ? [] : [`registerAgentSkillFiles({${entries.join("\n")}});`]),
+    ...(input.mcpModule === undefined || input.mcpCommandModule === undefined ? [] : ["registerMcpRuntime(serveMcp);"]),
+    ...(input.workerModule === undefined
+      ? []
+      : [
+          'if (process.argv[2] === "__arise-upgrade-worker") {',
+          `  const { workerMain } = await import(${JSON.stringify(input.workerModule)});`,
+          "  process.exit(await workerMain(process.argv.slice(3)));",
+          "}",
+        ]),
+    ...(input.recoveryModule === undefined
+      ? []
+      : [
+          'if (process.argv[2] === "__arise-upgrade-recover") {',
+          `  const { recoveryMain } = await import(${JSON.stringify(input.recoveryModule)});`,
+          "  process.exit(await recoveryMain(process.argv.slice(3)));",
+          "}",
+        ]),
+    ...(input.useCliRunner === true
+      ? [`const { runCli } = await import(${JSON.stringify(input.mainModule)});`, "await runCli();"]
+      : [`const { main } = await import(${JSON.stringify(input.mainModule)});`, "await runMain(main);"]),
     "",
   ].join("\n");
 }

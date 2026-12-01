@@ -116,6 +116,8 @@ test("sessions survive a daemon restart with the same token but not a token chan
   expect(new ApiAuth("secret").session(`arise_session=${expires}`)).toBe(false);
   first.logout(pair);
   expect(first.session(pair)).toBe(false);
+  expect(new ApiAuth("secret").session(pair)).toBe(true);
+  expect(new ApiAuth("other").session(pair)).toBe(false);
 });
 
 test("logout ends the session server-side and clears the cookie", async () => {

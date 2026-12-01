@@ -1,6 +1,11 @@
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
+
+export function executableVersion(output: string): string {
+  return output.trim().replace(/^opencode v(?=\d+\.\d+\.\d+$)/, "");
+}
 
 export function isolatedEnvironment(root: string, inherited: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept: NodeJS.ProcessEnv = {};
@@ -22,7 +27,7 @@ export function isolatedEnvironment(root: string, inherited: NodeJS.ProcessEnv):
 
 export class OpenCodeMissingError extends Error {
   constructor(binary: string) {
-    super(`${binary} not found on PATH`);
+    super(`OpenCode ${OPENCODE_VERSION} is required at ${binary}; install the arise agent runtime`);
   }
 }
 
@@ -39,14 +44,15 @@ export class OwnedServer {
   private starting: Promise<void> | undefined;
   private stopped = false;
   private monitor: ReturnType<typeof setInterval> | undefined;
-  private checkedVersion: string | undefined;
   readonly url: string;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly binary: string;
 
   constructor(
     private readonly options: ServerOptions,
     port: number,
   ) {
+    this.binary = options.binary ?? join(options.env["HOME"] ?? homedir(), ".local/share/arise/runtime/opencode");
     const password = crypto.randomUUID();
     this.headers = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` };
     this.url = `http://127.0.0.1:${port}`;
@@ -81,10 +87,20 @@ export class OwnedServer {
     return child.exitCode !== null || child.signalCode !== null;
   }
 
-  private launch(): ReturnType<typeof Bun.spawn> {
+  private async launch(): Promise<ReturnType<typeof Bun.spawn>> {
     if (this.child !== undefined && !this.exited(this.child)) return this.child;
     if (this.child !== undefined) this.options.warn("owned OpenCode server exited; restarting");
-    this.child = Bun.spawn([this.options.binary ?? "opencode", "serve", "--hostname", "127.0.0.1", "--port", new URL(this.url).port], {
+    const check = Bun.spawn([this.binary, "--version"], {
+      cwd: this.options.root,
+      env: this.env,
+      stdout: "pipe",
+      stderr: "ignore",
+      signal: AbortSignal.timeout(5000),
+    });
+    const version = executableVersion(await new Response(check.stdout).text());
+    if ((await check.exited) !== 0) throw new Error("OpenCode version check exited unsuccessfully");
+    if (version !== OPENCODE_VERSION) throw new OpenCodeVersionError(version);
+    this.child = Bun.spawn([this.binary, "serve", "--hostname", "127.0.0.1", "--port", new URL(this.url).port], {
       cwd: this.options.root,
       env: this.env,
       stdin: "ignore",
@@ -101,21 +117,23 @@ export class OwnedServer {
     if (typeof info !== "object" || info === null || !("version" in info) || typeof info.version !== "string") {
       throw new Error("invalid OpenCode server info");
     }
-    if (info.version !== OPENCODE_VERSION && info.version !== this.checkedVersion) {
-      this.options.warn(`OpenCode ${info.version} differs from supported ${OPENCODE_VERSION}; unknown tools remain denied`);
-    }
-    this.checkedVersion = info.version;
+    if (info.version !== OPENCODE_VERSION) throw new OpenCodeVersionError(info.version);
     return response.status;
   }
 
   private async healthy(): Promise<void> {
-    const child = this.launch();
+    const child = await this.launch();
     let status = 0;
     for (let attempt = 0; attempt < 200; attempt += 1) {
       try {
         status = await this.probe();
         if (status >= 200 && status < 300) return;
-      } catch {
+      } catch (error) {
+        if (error instanceof OpenCodeVersionError) {
+          child.kill();
+          await child.exited;
+          throw error;
+        }
         if (this.exited(child)) throw new Error(`owned OpenCode server exited (${child.exitCode ?? child.signalCode})`);
       }
       await Bun.sleep(100);
@@ -139,18 +157,24 @@ export class OwnedServer {
 }
 
 export async function startOwnedServer(options: ServerOptions): Promise<OwnedServer> {
-  const binary = options.binary ?? "opencode";
+  const binary = options.binary ?? join(options.env["HOME"] ?? homedir(), ".local/share/arise/runtime/opencode");
   if (Bun.which(binary, { PATH: options.env["PATH"] ?? Bun.env["PATH"] ?? "" }) === null) throw new OpenCodeMissingError(binary);
   const reservation = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
   const port = reservation.port;
   await reservation.stop(true);
   if (port === undefined) throw new Error("cannot allocate OpenCode port");
-  const server = new OwnedServer(options, port);
+  const server = new OwnedServer({ ...options, binary }, port);
   try {
     await server.start();
     return server;
   } catch (error) {
     await server.close();
     throw error;
+  }
+}
+
+class OpenCodeVersionError extends Error {
+  constructor(actual: string) {
+    super(`OpenCode ${actual} differs from required ${OPENCODE_VERSION}; reinstall the arise agent runtime`);
   }
 }

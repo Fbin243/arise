@@ -6,7 +6,7 @@ import { questCommands } from "./quest-commands.js";
 function recorder() {
   const calls: { url: string; body: unknown }[] = [];
   const client = new AriseApi({
-    baseUrl: "http://x",
+    baseUrl: "http://localhost",
     fetchImpl: (async (url: string, init: RequestInit) => {
       calls.push({ url, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
       return Response.json({ ok: true });
@@ -26,7 +26,7 @@ describe("current quest commands", () => {
     const { calls, client } = recorder();
     const commands = questCommands(client, async (prefix) => `${prefix}-full`);
     await runCommand({ subCommands: commands }, { rawArgs: [name, ...args] });
-    expect(calls).toEqual([{ url: `http://x/api/quests/1234-full/${route}`, body }]);
+    expect(calls).toEqual([{ url: `http://localhost/api/quests/1234-full/${route}`, body }]);
   });
 
   it("keeps convenience methods on current routes", async () => {
@@ -40,14 +40,14 @@ describe("current quest commands", () => {
     await client.retry("q");
     await client.retry("q", true);
     expect(calls).toEqual([
-      { url: "http://x/api/quests/q/decide", body: { choice: "approve" } },
-      { url: "http://x/api/quests/q/decide", body: { choice: "answer", note: "yes" } },
-      { url: "http://x/api/quests/q/message", body: { text: "revise" } },
-      { url: "http://x/api/quests/q/message", body: { text: "guidance" } },
-      { url: "http://x/api/quests/q/stop", body: { reason: "rejected by human" } },
-      { url: "http://x/api/quests/q/stop", body: {} },
-      { url: "http://x/api/quests/q/restart", body: {} },
-      { url: "http://x/api/quests/q/restart", body: { fromStart: true } },
+      { url: "http://localhost/api/quests/q/decide", body: { choice: "approve" } },
+      { url: "http://localhost/api/quests/q/decide", body: { choice: "answer", note: "yes" } },
+      { url: "http://localhost/api/quests/q/message", body: { text: "revise" } },
+      { url: "http://localhost/api/quests/q/message", body: { text: "guidance" } },
+      { url: "http://localhost/api/quests/q/stop", body: { reason: "rejected by human" } },
+      { url: "http://localhost/api/quests/q/stop", body: {} },
+      { url: "http://localhost/api/quests/q/restart", body: {} },
+      { url: "http://localhost/api/quests/q/restart", body: { fromStart: true } },
     ]);
   });
 });

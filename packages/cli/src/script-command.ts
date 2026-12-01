@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { defineCommand } from "citty";
 import type { AriseApi, ScriptTestBody, ScriptTestResult } from "./api.js";
+import { scriptFileCommand } from "./definition-command.js";
+import { readInput } from "./input.js";
+import { CliError, jsonMode, recordResult } from "./output.js";
 
 export function formatScriptResult(r: ScriptTestResult): string {
   switch (r.result.kind) {
@@ -62,6 +65,16 @@ export function flagValues(value: unknown): string[] {
   return typeof value === "string" ? [value] : [];
 }
 
+export function repeatFlagValues(rawArgs: string[], name: string): string[] {
+  const parsed = parseArgs({
+    args: rawArgs,
+    options: { [name]: { type: "string", multiple: true } },
+    allowPositionals: true,
+    strict: false,
+  });
+  return flagValues(parsed.values[name]);
+}
+
 export function parseEnvFlags(values: string[]): Record<string, string> {
   const env: Record<string, string> = {};
   for (const pair of values) {
@@ -72,19 +85,26 @@ export function parseEnvFlags(values: string[]): Record<string, string> {
   return env;
 }
 
-function inputOf(file: unknown): Record<string, unknown> {
-  const parsed: unknown = typeof file === "string" ? JSON.parse(readFileSync(file, "utf8")) : {};
-  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+function inputOf(file: unknown): Promise<Record<string, unknown>> {
+  return typeof file === "string" ? readInput(file) : Promise.resolve({});
 }
 
-function bodyOf(args: Record<string, unknown>): ScriptTestBody {
+function timeoutOf(value: unknown): { timeoutSec?: number } {
+  if (value === undefined) return {};
+  const timeoutSec = Number(value);
+  if (!Number.isFinite(timeoutSec) || timeoutSec <= 0) throw new CliError("INVALID_ARGUMENT", "--timeout must be positive finite seconds");
+  return { timeoutSec };
+}
+
+async function bodyOf(args: Record<string, unknown>, rawArgs: string[]): Promise<ScriptTestBody> {
   return {
     run: String(args["path"]),
     kind: kindOf(args["kind"]),
-    input: inputOf(args["input"]),
-    args: flagValues(args["arg"]),
-    env: parseEnvFlags(flagValues(args["env"])),
+    input: await inputOf(args["input"]),
+    args: repeatFlagValues(rawArgs, "arg"),
+    env: parseEnvFlags(repeatFlagValues(rawArgs, "env")),
     ...(typeof args["repo"] === "string" ? { repo: args["repo"] } : {}),
+    ...timeoutOf(args["timeout"]),
   };
 }
 
@@ -101,17 +121,20 @@ export function scriptCommand(client: AriseApi) {
       },
       env: { type: "string", description: "KEY=VALUE environment entry for the script; repeatable" },
       repo: { type: "string", description: "repository name or path; also searches its .arise/scripts" },
+      timeout: { type: "string", description: "Positive finite timeout in seconds" },
     },
-    async run({ args }) {
-      const body = bodyOf(args);
+    async run({ args, rawArgs }) {
+      const body = await bodyOf(args, rawArgs);
       const r = await client.testScript(body);
+      recordResult(r);
+      if (!r.ok) process.exitCode = 1;
+      if (jsonMode()) return;
       console.log(formatScriptResult(r));
       if (body.kind === "step") for (const line of describeStepResult(r)) console.log(line);
-      if (!r.ok) process.exitCode = 1;
     },
   });
   return defineCommand({
     meta: { name: "script", description: "Work with scripts" },
-    subCommands: { test },
+    subCommands: { test, file: scriptFileCommand(client) },
   });
 }

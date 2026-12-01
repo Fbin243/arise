@@ -28,7 +28,7 @@ test("classifies the pinned V2 documented tools and utilities", () => {
     "opencode_list_mcp_resources",
     "opencode_read_mcp_resource",
   ];
-  expect(OPENCODE_VERSION).toBe("2.3.0");
+  expect(OPENCODE_VERSION).toBe("2.3.2");
   expect(documented.filter((name) => TOOL_CLASSES[name] === undefined)).toEqual([]);
   expect(agentName("reader")).toBe("arise-reader");
 });

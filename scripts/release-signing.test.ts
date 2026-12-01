@@ -1,0 +1,101 @@
+import { expect, test } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MANIFEST_FILE, SIGNATURE_FILE, verifyManifest } from "../packages/server/src/upgrade/metadata.ts";
+import { generateSigningKey, publicKeyOf } from "../packages/server/src/upgrade/signing.ts";
+import { TRUSTED_RELEASE_KEYS } from "../packages/server/src/upgrade/trust.ts";
+import { signRelease, validateReleaseSigner } from "./release-signing.ts";
+import { releaseSigningEnv } from "./release-signing-env.ts";
+import { buildInfoJson } from "./upgrade-manifest.ts";
+
+const key = generateSigningKey("fixture-only");
+const env = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, publicKey: key.trusted.publicKey };
+
+test("environment reader accepts explicit fixture-only inputs without reading inherited credentials", () => {
+  expect(releaseSigningEnv({})).toEqual({ privateKey: undefined, keyId: undefined, publicKey: undefined });
+  expect(
+    releaseSigningEnv({
+      ARISE_RELEASE_SIGNING_KEY: env.privateKey,
+      ARISE_RELEASE_KEY_ID: env.keyId,
+      ARISE_RELEASE_PUBLIC_KEY: env.publicKey,
+      OTHER_VALUE: "ignored",
+    }),
+  ).toEqual(env);
+});
+
+test("signing requires independently pinned, unique, active public metadata", () => {
+  expect(validateReleaseSigner(env, [key.trusted])).toEqual({ privateKey: key.privateKeyPem, keyId: "fixture-only" });
+  for (const field of ["privateKey", "keyId", "publicKey"]) {
+    expect(() => validateReleaseSigner({ ...env, [field]: undefined }, [key.trusted])).toThrow("requires");
+  }
+  for (const trusted of [[], [{ ...key.trusted, revoked: true }], [key.trusted, key.trusted], [{ ...key.trusted, keyId: "other" }]]) {
+    expect(() => validateReleaseSigner(env, trusted)).toThrow("active compiled trust pin");
+  }
+  expect(() => validateReleaseSigner({ ...env, keyId: "bad\nvalue" }, [key.trusted])).toThrow("key id");
+  expect(() => validateReleaseSigner({ ...env, publicKey: "other" }, [key.trusted])).toThrow("active compiled trust pin");
+});
+
+test("wrong and malformed private secrets fail with a fixed diagnostic", () => {
+  for (const privateKey of [generateSigningKey("other").privateKeyPem, "fixture-secret-not-a-key"]) {
+    expect(() => validateReleaseSigner({ ...env, privateKey }, [key.trusted])).toThrow(
+      "release signing private key does not match the pinned public key",
+    );
+  }
+  expect(TRUSTED_RELEASE_KEYS).toEqual([]);
+});
+
+test("a matching public pin cannot authorize a non-Ed25519 signing algorithm", () => {
+  const privateKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const pin = publicKeyOf(privateKey, "wrong-algorithm");
+  expect(() => validateReleaseSigner({ privateKey, keyId: pin.keyId, publicKey: pin.publicKey }, [pin])).toThrow(
+    "release signing private key does not match the pinned public key",
+  );
+});
+
+test("the actual command fails closed without configuration or pins and does not reveal secrets", () => {
+  for (const values of [{}, { ARISE_RELEASE_SIGNING_KEY: "fixture-secret-not-a-key", ARISE_RELEASE_KEY_ID: "fixture-only" }]) {
+    const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "release-signing.ts")], {
+      env: { PATH: "/usr/bin:/bin", ...values },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(child.exitCode).toBe(1);
+    expect(child.stdout.toString()).toBe("");
+    expect(child.stderr.toString()).toContain("release signing failed");
+    expect(child.stderr.toString()).not.toContain("fixture-secret-not-a-key");
+  }
+});
+
+test("signs actual packaged fixture bytes only after pin validation and refuses stale output", () => {
+  const root = mkdtempSync(join(tmpdir(), "arise-signing-"));
+  try {
+    expect(() => signRelease(root, "v1.2.0", env, [key.trusted])).toThrow("requires CLI archives");
+    const stem = "arise-1.2.0-darwin-arm64";
+    const contents = join(root, "package", stem);
+    mkdirSync(contents, { recursive: true });
+    writeFileSync(join(contents, "arise"), "fixture binary");
+    writeFileSync(join(contents, "build-info.json"), buildInfoJson("1.2.0", "fixture-assets"));
+    expect(Bun.spawnSync(["tar", "-czf", join(root, `${stem}.tar.gz`), "-C", join(root, "package"), stem]).exitCode).toBe(0);
+    expect(() => signRelease(root, "v1.2.0", env, [])).toThrow("compiled trust pin");
+    expect(existsSync(join(root, MANIFEST_FILE))).toBe(false);
+    signRelease(root, "v1.2.0", env, [key.trusted]);
+    const bytes = readFileSync(join(root, MANIFEST_FILE));
+    const signature = readFileSync(join(root, SIGNATURE_FILE), "utf8");
+    expect(verifyManifest(bytes, signature, [key.trusted], { version: "1.2.0" }).ok).toBe(true);
+    expect(() => signRelease(root, "v1.2.0", env, [key.trusted])).toThrow("preexisting");
+    expect(readFileSync(join(root, MANIFEST_FILE))).toEqual(bytes);
+    expect(readFileSync(join(root, SIGNATURE_FILE), "utf8")).toBe(signature);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("release workflow requires protected environment and independently pinned public metadata", async () => {
+  const workflow = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
+  expect(workflow).toContain("environment: release-signing");
+  expect(workflow).toMatch(/ARISE_RELEASE_PUBLIC_KEY: \$\{\{ vars\.ARISE_RELEASE_PUBLIC_KEY \}\}/);
+  expect(workflow).toContain('run: bun scripts/release-signing.ts release "$TAG"');
+  expect(workflow).not.toContain("run: bun scripts/upgrade-manifest.ts release");
+});

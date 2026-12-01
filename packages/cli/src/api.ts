@@ -1,11 +1,21 @@
-import { type ApiClient, type Data, type Fetcher, createApiClient, unwrap } from "@arise/client";
-import { envVar } from "./env.js";
+import {
+  type ApiClient,
+  type Data,
+  type Fetcher,
+  createApiClient,
+  createConnectionFetch,
+  daemonEnvironment,
+  readApiToken,
+  resolveDaemonConnection,
+  unwrap,
+} from "@arise/client";
 
 export type FetchFn = Fetcher;
 
 export interface ApiOptions {
   baseUrl?: string;
   fetchImpl?: Fetcher;
+  trustRemote?: boolean;
 }
 
 type Route = ApiClient["api"];
@@ -57,9 +67,14 @@ export class AriseApi {
   readonly hc: ApiClient;
   private readonly baseUrl: string;
 
+  get connectionOrigin(): string {
+    return this.baseUrl;
+  }
+
   constructor(o: ApiOptions = {}) {
-    this.baseUrl = o.baseUrl ?? `http://127.0.0.1:${envVar("ARISE_PORT") ?? "7777"}`;
-    this.hc = createApiClient(this.baseUrl, o.fetchImpl);
+    const connection = resolveDaemonConnection(o, daemonEnvironment());
+    this.baseUrl = connection.baseUrl;
+    this.hc = createApiClient(this.baseUrl, o.fetchImpl ?? createConnectionFetch(connection, readApiToken));
   }
 
   async dashboardUrl(): Promise<string> {
@@ -215,6 +230,9 @@ export class AriseApi {
   }
   repos() {
     return unwrap(this.api.repos.$get());
+  }
+  questIdentity(prefix: string) {
+    return unwrap(this.api["quest-identities"][":prefix"].$get({ param: { prefix } }));
   }
   addRepo(path: string) {
     return unwrap(this.api.repos.$post({ json: { path } }));

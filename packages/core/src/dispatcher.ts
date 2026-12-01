@@ -26,6 +26,8 @@ export class Dispatcher {
   private readonly running = new Set<string>();
   private readonly holds = new Map<string, { hold: Hold; stopKeeping: () => void }>();
   private readonly idleWaiters: (() => void)[] = [];
+  private readonly quietWaiters: (() => void)[] = [];
+  private paused = false;
   private readonly ledger: RunningLedger;
   readonly controls: QuestControls;
 
@@ -137,7 +139,26 @@ export class Dispatcher {
     return next;
   }
 
+  suspendStarts(): void {
+    this.paused = true;
+  }
+
+  resumeStarts(): void {
+    this.paused = false;
+    this.pump();
+  }
+
+  activity(): { running: number; queued: number } {
+    return { running: this.running.size, queued: this.queue.length };
+  }
+
+  quiet(): Promise<void> {
+    if (!this.running.size) return Promise.resolve();
+    return new Promise((r) => this.quietWaiters.push(r));
+  }
+
   private pump(): void {
+    if (this.paused) return;
     while (this.running.size < this.limits.maxConcurrent) {
       const id = this.nextStartable();
       if (id === undefined) return;
@@ -158,6 +179,7 @@ export class Dispatcher {
         if ((this.guidanceOf(id) !== undefined || this.continuingOf(id) !== undefined) && !this.queue.includes(id)) this.queue.push(id);
         this.ledger.remove(id);
         this.pump();
+        if (!this.running.size) this.quietWaiters.splice(0).forEach((f) => f());
         if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((f) => f());
       });
     }

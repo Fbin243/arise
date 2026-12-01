@@ -30,6 +30,7 @@
     "forbidden-paths:history": "bun scripts/forbidden-paths.ts --history",
     "audit": "bun audit --audit-level=high --prod",
     "config:schema": "bun scripts/config-schema.ts",
+    "runtime:install": "bun scripts/runtime-release.ts --install",
     "build:binary": "bun scripts/build-binary.ts",
     "build:linux:local": "bun scripts/local-linux-build.ts",
     "binary:smoke": "bun scripts/binary-smoke.ts",

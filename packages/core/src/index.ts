@@ -66,7 +66,17 @@ export {
   parseConfig,
   parseConfigObject,
 } from "./config.js";
-export { AgentOverrideSchema, ConfigSchema, type AgentOverride, type AriseConfig, type LabelLimit } from "./registry/schemas/config.js";
+export { SCHEMA_INDEX } from "./schema-version.js";
+export { checkDatabaseFile, consolidateDatabaseFile, type FileCheck } from "./store/file-check.js";
+export { acquireFileMutex } from "./store/file-mutex.js";
+export {
+  AgentOverrideSchema,
+  CONFIG_VERSION,
+  ConfigSchema,
+  type AgentOverride,
+  type AriseConfig,
+  type LabelLimit,
+} from "./registry/schemas/config.js";
 export { RouteSchema, RoutesSchema, type Route } from "./registry/schemas/route.js";
 export {
   RequestSchema,

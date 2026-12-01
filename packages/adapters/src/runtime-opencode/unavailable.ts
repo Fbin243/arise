@@ -1,6 +1,7 @@
 import type { Host } from "../opencode-client.js";
+import { OPENCODE_VERSION } from "./policy.js";
 
-export const OPENCODE_UNAVAILABLE = "opencode runtime unavailable: opencode not found on PATH";
+export const OPENCODE_UNAVAILABLE = `opencode runtime unavailable: managed OpenCode ${OPENCODE_VERSION} is missing`;
 
 type Callable = (...args: unknown[]) => Promise<never>;
 

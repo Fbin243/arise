@@ -235,3 +235,37 @@ test("retries and permanent failures are counted and logged with the job's bindi
   expect(retry).toMatchObject({ level: "warn", bindings: { job_id: id ?? "", attempt: 1 } });
   expect(cap.lines.find((l) => l.message === "job failed for good")?.level).toBe("error");
 });
+
+test("a paused worker claims nothing, finishes what it already runs and claims again once resumed", async () => {
+  const store = new Store();
+  const ran: string[] = [];
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const worker = new JobWorker(
+    store,
+    {
+      [JOB_QUEST_RUN]: async (job) => {
+        ran.push(String(job.payload["questId"]));
+        await gate;
+      },
+    },
+    { now: () => 1000 },
+  );
+  worker.enqueue({ kind: JOB_QUEST_RUN, payload: { questId: "a" }, dedupeKey: "a" });
+  const first = worker.tick(1000);
+  await Promise.resolve();
+  expect(worker.inflight).toBe(1);
+  worker.pause();
+  worker.enqueue({ kind: JOB_QUEST_RUN, payload: { questId: "b" }, dedupeKey: "b" });
+  expect(await worker.tick(1000)).toEqual([]);
+  release();
+  await first;
+  await worker.idle();
+  expect(worker.inflight).toBe(0);
+  expect(ran).toEqual(["a"]);
+  worker.resume();
+  expect(await worker.tick(1000)).toHaveLength(1);
+  expect(ran).toEqual(["a", "b"]);
+});

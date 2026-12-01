@@ -23,7 +23,7 @@ test("a missing opencode binary degrades the runtime instead of failing startup"
   try {
     const runtime = await createOpenCodeRuntime({
       home,
-      inheritedEnv: { PATH: join(home, "empty") },
+      inheritedEnv: { HOME: home, PATH: join(home, "empty") },
       warn: (message) => warnings.push(message),
     });
     expect(warnings.some((message) => message.includes(OPENCODE_UNAVAILABLE))).toBe(true);

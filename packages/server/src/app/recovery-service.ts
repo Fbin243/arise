@@ -31,13 +31,24 @@ export class RecoveryService {
     return this.report;
   }
 
-  async recover(): Promise<void> {
+  recover(): Promise<void> {
+    if (this.automation.blocked) return Promise.reject(new Error("recovery is blocked during maintenance"));
+    return this.automation.track(this.recoverNow());
+  }
+
+  private async recoverNow(): Promise<void> {
     for (const rt of this.config.runtimes()) await rt.dispatcher.recover();
     this.automation.arm();
   }
 
   async advanceWaiting(): Promise<void> {
+    if (this.automation.blocked) return;
+    await this.automation.track(this.advanceWaitingNow());
+  }
+
+  private async advanceWaitingNow(): Promise<void> {
     for (const id of this.k.store.steps.waitingQuestIds()) {
+      if (this.automation.blocked) return;
       const rt = this.config.runtimeFor(this.k.store.quests.get(id));
       if (rt !== undefined) await rt.dispatcher.advance(id);
     }
@@ -57,11 +68,17 @@ export class RecoveryService {
     );
   }
 
-  async scan(now: number = Date.now()): Promise<WatchdogSummary> {
+  scan(now: number = Date.now()): Promise<WatchdogSummary> {
+    if (this.automation.blocked) return Promise.resolve({ findings: 0, advanced: 0, watchers: 0, doctor: this.last });
+    return this.automation.track(this.scanNow(now));
+  }
+
+  private async scanNow(now: number): Promise<WatchdogSummary> {
     const { store, life, bus } = this.k;
     let findings = 0;
     let advanced = 0;
     for (const rt of this.config.repos.values()) {
+      if (this.automation.blocked) break;
       try {
         const result = scanQuests({ store, config: rt.config, pipeline: rt.pipeline, repoId: rt.id, now });
         for (const f of result.findings) await this.finding(f, now);

@@ -1,82 +1,78 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ApiError, unwrap } from "@arise/client";
 import { z } from "zod";
-import { type AriseApi, formatWatch, formatWatcherDef } from "@arise/cli";
+import { id, object, register, type ToolContext } from "./tools.js";
 
-type Responder = (run: () => Promise<string>) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
-
-export async function listWatchers(client: AriseApi): Promise<string> {
-  const { items } = await client.watcherDefs();
-  return items.length === 0 ? "no watchers" : items.map(formatWatcherDef).join("\n");
-}
-
-export async function listWatches(client: AriseApi, all: boolean): Promise<string> {
-  const { items } = await client.watches(all ? undefined : "active");
-  return items.length === 0 ? "no watches" : items.map((w) => formatWatch(w)).join("\n");
-}
-
-export interface AddWatchArgs {
-  watcher: string;
-  params?: Record<string, string> | undefined;
-  ttlMin?: number | undefined;
-  every?: string | undefined;
-  quest?: string | undefined;
-  session?: string | undefined;
-}
-
-export async function addWatch(client: AriseApi, a: AddWatchArgs): Promise<string> {
-  const r = await client.addWatch({
-    watcher: a.watcher,
-    params: a.params ?? {},
-    origin: "agent",
-    ...(a.ttlMin === undefined ? {} : { ttlMin: a.ttlMin }),
-    ...(a.every === undefined ? {} : { every: a.every }),
-    ...(a.quest === undefined ? {} : { quest: a.quest }),
-    ...(a.session === undefined ? {} : { session: a.session }),
+export function registerWatchTools(ctx: ToolContext): void {
+  const c = ctx.api.api;
+  for (const name of ["arise_watcher_list", "arise_watchers"]) {
+    register(ctx, { name, operation: "watcher_list", shape: {}, run: () => unwrap(c.watchers.$get()) });
+  }
+  register(ctx, {
+    name: "arise_watch_list",
+    operation: "watch_list",
+    shape: {
+      all: z.boolean().optional(),
+      status: z.enum(["active", "stopped", "expired", "failed"]).optional(),
+      quest: id.optional(),
+      watcher: id.optional(),
+    },
+    run: ({ all, ...query }) =>
+      unwrap(c.watches.$get({ query: { ...query, status: query.status ?? (all === true ? undefined : "active") } })),
   });
-  return `${r.created ? "started" : "already running"} ${formatWatch(r.watch)}`;
-}
-
-export async function removeWatch(client: AriseApi, id: string): Promise<string> {
-  await client.removeWatch(id);
-  return `removed ${id}`;
-}
-
-export function registerWatchTools(server: McpServer, client: AriseApi, respond: Responder): void {
-  server.registerTool(
-    "arise_watchers",
-    {
-      description:
-        "List the watchers you can start (script monitors for MRs, pipelines, deploys, pods, logs) with their parameters (* = required)",
+  register(ctx, {
+    name: "arise_watch_add",
+    operation: "watch_add",
+    risk: "X",
+    shape: {
+      watcher: id,
+      params: object.optional(),
+      origin: id.default("agent"),
+      ttlMin: z.number().positive().optional(),
+      quest: id.optional(),
+      session: id.optional(),
+      every: id.optional(),
+      deliver: z.array(id).optional(),
     },
-    () => respond(() => listWatchers(client)),
-  );
-  server.registerTool(
-    "arise_watch_list",
-    {
-      description: "List active watches (all=true includes stopped, expired and failed ones)",
-      inputSchema: { all: z.boolean().optional() },
+    normalize: (a) => {
+      if (a.quest !== undefined && a.session !== undefined) throw new ApiError("quest and session are mutually exclusive", 400);
+      return Promise.resolve(a);
     },
-    ({ all }) => respond(() => listWatches(client, all === true)),
-  );
-  server.registerTool(
-    "arise_watch_add",
-    {
-      description:
-        "Start an on-demand watch. Bind it to the quest you work for (quest) or to your own OpenCode session (session: run `echo $OPENCODE_SESSION_ID` in the shell to read it, never guess) so its events come back to you. It expires after ttlMin; remove it with arise_watch_remove when you no longer need it.",
-      inputSchema: {
-        watcher: z.string().min(1).describe("watcher id from arise_watchers"),
-        params: z.record(z.string(), z.string()).optional().describe("watcher parameters, for example {namespace: 'aqr-core-dev'}"),
-        ttlMin: z.number().positive().optional().describe("minutes until the watch expires"),
-        every: z.string().optional().describe("poll interval such as 30s or 2m"),
-        quest: z.string().optional().describe("quest id or prefix"),
-        session: z.string().optional().describe("OpenCode session id"),
-      },
-    },
-    (a) => respond(() => addWatch(client, a)),
-  );
-  server.registerTool(
-    "arise_watch_remove",
-    { description: "Stop and remove a watch by id (a prefix is enough)", inputSchema: { id: z.string().min(4) } },
-    ({ id }) => respond(() => removeWatch(client, id)),
-  );
+    run: (a) => unwrap(c.watches.$post({ json: a })),
+  });
+  register(ctx, {
+    name: "arise_watch_get",
+    operation: "watch_get",
+    shape: { id },
+    run: (a) => unwrap(c.watches[":id"].$get({ param: a })),
+  });
+  register(ctx, {
+    name: "arise_watch_remove",
+    operation: "watch_remove",
+    shape: { id },
+    run: (a) => unwrap(c.watches[":id"].$delete({ param: a })),
+  });
+  register(ctx, {
+    name: "arise_watch_run",
+    operation: "watch_run",
+    shape: { id },
+    run: (a) => unwrap(c.watches[":id"].run.$post({ param: a })),
+  });
+  register(ctx, {
+    name: "arise_watch_reset",
+    operation: "watch_reset",
+    shape: { id },
+    run: (a) => unwrap(c.watches[":id"].reset.$post({ param: a })),
+  });
+  register(ctx, {
+    name: "arise_watch_resume",
+    operation: "watch_resume",
+    shape: { id, ttlMin: z.number().positive().optional() },
+    run: ({ id: watch, ...json }) => unwrap(c.watches[":id"].resume.$post({ param: { id: watch }, json })),
+  });
+  register(ctx, {
+    name: "arise_watch_history",
+    operation: "watch_history",
+    shape: { id, limit: z.number().int().min(1).max(500).default(50) },
+    run: (a) => unwrap(c.watches[":id"].runs.$get({ param: { id: a.id }, query: { limit: String(a.limit) } })),
+  });
 }

@@ -66,3 +66,36 @@ test("default typed client and SSE send the bearer token, preserving explicit cr
     await server.stop(true);
   }
 });
+
+test("default credential transport refuses remote URLs before reading the token", async () => {
+  process.env["ARISE_API_TOKEN"] = "never-forward-fixture";
+  await expect(authenticatedFetch("https://example.invalid/api/status")).rejects.toThrow("explicit trusted configuration");
+  await expect(createApiClient("https://example.invalid").api.health.$get()).rejects.toThrow("explicit trusted configuration");
+});
+
+test("authenticated requests never follow redirects to another listener", async () => {
+  process.env["ARISE_API_TOKEN"] = "redirect-fixture";
+  let forwarded = false;
+  const receiver = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch() {
+      forwarded = true;
+      return Response.json({ ok: true });
+    },
+  });
+  const sender = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch() {
+      return Response.redirect(receiver.url.href);
+    },
+  });
+  try {
+    await expect(authenticatedFetch(sender.url.href)).rejects.toThrow();
+    expect(forwarded).toBe(false);
+  } finally {
+    await sender.stop(true);
+    await receiver.stop(true);
+  }
+});

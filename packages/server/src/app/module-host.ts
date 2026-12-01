@@ -1,7 +1,6 @@
 import { type Builtin, type ServiceHandle, builtinModules } from "@arise/builtins";
 import { type Candidate, type ModuleSet, type LoadedModule, buildSet, candidateOf } from "@arise/core";
 import type { AriseClient, Channel, ClientContext, ClientPart, ClientParts } from "@arise/sdk/plugin";
-import { ignoreFailure } from "@arise/sdk/ports";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { PackSettings } from "../packs/discover.js";
@@ -61,6 +60,8 @@ export class ModuleHost {
   private readonly errors = new Map<string, string>();
   private binding: (() => ClientBinding) | undefined;
   private readonly env: (name: string) => string | undefined;
+  private paused = false;
+  private lifecycle: Promise<void> = Promise.resolve();
 
   constructor(private readonly o: ModuleHostOptions) {
     this.env = o.env;
@@ -124,19 +125,67 @@ export class ModuleHost {
     return buildSet(this.candidates, combined, this.env);
   }
 
-  async reconcile(sets: ModuleSet[]): Promise<void> {
-    const wanted = new Map<string, LoadedModule>();
-    for (const set of sets)
-      for (const ext of set.active) if (this.serviceOf(ext.id) !== undefined && !wanted.has(keyOf(ext))) wanted.set(keyOf(ext), ext);
+  reconcile(sets: ModuleSet[]): Promise<void> {
+    return this.serialize(() => this.reconcileNow(sets));
+  }
+
+  pause(): Promise<void> {
+    this.paused = true;
+    return this.serialize(() => this.stopRunning());
+  }
+
+  resume(sets: ModuleSet[]): Promise<void> {
+    return this.serialize(() => this.resumeNow(sets));
+  }
+
+  private async resumeNow(sets: ModuleSet[]): Promise<void> {
+    await this.stopRunning();
+    this.paused = false;
+    try {
+      await this.reconcileNow(sets);
+    } catch (error) {
+      this.paused = true;
+      try {
+        await this.stopRunning();
+      } catch (stopError) {
+        throw new AggregateError([error, stopError], "integration resume and stop failed");
+      }
+      throw error;
+    }
+  }
+
+  private serialize(work: () => Promise<void>): Promise<void> {
+    const run = this.lifecycle.then(work);
+    this.lifecycle = run.then(
+      () => undefined,
+      (error: unknown) => {
+        this.errors.set("$lifecycle", message(error));
+        this.o.log?.warn(`integration lifecycle failed: ${message(error)}`);
+      },
+    );
+    return run;
+  }
+
+  private async reconcileNow(sets: ModuleSet[]): Promise<void> {
+    if (this.paused) return;
+    const wanted = this.wantedServices(sets);
     for (const [key, handle] of [...this.running]) {
       if (wanted.has(key)) continue;
+      await handle.stop();
       this.running.delete(key);
-      await handle.stop().catch((e: unknown) => this.o.log?.warn(`integration stop failed: ${message(e)}`));
     }
     for (const [key, ext] of wanted) {
+      if (this.paused) return;
       if (this.running.has(key)) continue;
       await this.start(key, ext);
     }
+  }
+
+  private wantedServices(sets: ModuleSet[]): Map<string, LoadedModule> {
+    const wanted = new Map<string, LoadedModule>();
+    for (const set of sets)
+      for (const ext of set.active) if (this.serviceOf(ext.id) !== undefined && !wanted.has(keyOf(ext))) wanted.set(keyOf(ext), ext);
+    return wanted;
   }
 
   private async start(key: string, ext: LoadedModule): Promise<void> {
@@ -153,13 +202,23 @@ export class ModuleHost {
     }
   }
 
-  async stopAll(): Promise<void> {
+  stopAll(): Promise<void> {
+    this.paused = true;
+    return this.serialize(() => this.stopRunning());
+  }
+
+  private async stopRunning(): Promise<void> {
+    const failures: unknown[] = [];
     for (const [key, handle] of [...this.running]) {
-      this.running.delete(key);
-      await ignoreFailure(handle.stop(), (text) => {
-        this.o.log?.warn(`integration stop failed: ${text}`);
-      });
+      try {
+        await handle.stop();
+        this.running.delete(key);
+      } catch (error) {
+        this.errors.set(key, message(error));
+        failures.push(error);
+      }
     }
+    if (failures.length > 0) throw new AggregateError(failures, "integration stop was not acknowledged");
   }
 
   view(ext: LoadedModule): ModuleView {

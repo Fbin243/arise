@@ -1,5 +1,6 @@
 import { defineCommand } from "citty";
 import type { AriseApi, ConfigProblem, ValidateReport } from "./api.js";
+import { settingsCommands } from "./settings-command.js";
 
 export function formatProblem(p: ConfigProblem): string {
   return `${p.file}:${String(p.line)}:${String(p.col)}: ${p.path === "" ? "" : `${p.path} `}${p.message}`;
@@ -48,6 +49,7 @@ export function configCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "config", description: "Validate arise YAML configuration" },
     subCommands: {
+      ...settingsCommands(client),
       validate: defineCommand({
         meta: { name: "validate", description: "Validate config files and print positional errors" },
         args: SCOPE_ARGS,
