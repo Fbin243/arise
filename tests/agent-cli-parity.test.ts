@@ -186,7 +186,6 @@ test("JSON remains fail closed even with a trusted callback and literal consent-
     ["quest", "submit", "--input", input, "--confirm"],
     ["system", "resume"],
     ["daemon", "restart"],
-    ["doctor", "get", "--cached"],
     ["worktree", "use", "full/id", "target", "--yes"],
   ];
   for (const args of fixtures) {
@@ -194,6 +193,14 @@ test("JSON remains fail closed even with a trusted callback and literal consent-
     const result = await invoke([...args, "--json"], true);
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", needsConfirm: true } });
-    expect(calls.slice(before)).toEqual([]);
+    expect(calls.slice(before).every((call) => call.method === "GET" && call.url.pathname === "/api/config/approval-policy")).toBe(true);
   }
+});
+
+test("JSON doctor reads remain routine with no policy grant or consent flag", async () => {
+  const before = calls.length;
+  const result = await invoke(["doctor", "get", "--cached", "--json"]);
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toHaveProperty("data");
+  expect(calls.slice(before).map((call) => [call.method, call.url.pathname])).toEqual([["GET", "/api/health/doctor"]]);
 });

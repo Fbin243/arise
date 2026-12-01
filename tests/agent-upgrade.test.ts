@@ -81,7 +81,7 @@ test("exact fixture approvals preserve native apply idempotency, operation error
   }
 });
 
-test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and cannot authorize network discovery", async () => {
+test("spawned CLI reads actual operations and discovers releases without downloading or applying", async () => {
   const f = upgradeFixture();
   f.journal("op1").append("inspected", { target: "1.1.0" });
   f.journal("op1").append("aborted", { code: "cancelled", message: "fixture cancellation" });
@@ -118,10 +118,12 @@ test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and 
       { type: "event", event: "snapshot", data: { id: "op1", seq: 2, outcome: "aborted" } },
       { type: "summary", count: 1, timedOut: false, truncated: false },
     ]);
-    const denied = await run(["check", "--refresh"]);
-    expect(denied.code).toBe(1);
-    expect(denied.frames).toMatchObject([{ error: { code: "CONFIRMATION_REQUIRED" } }]);
-    expect(f.counters).toEqual({ discovery: 0, downloads: 0, spawn: 0 });
+    const discovered = await run(["check", "--refresh"]);
+    expect(discovered.code).toBe(0);
+    expect(discovered.frames).toMatchObject([{ data: { installation: { canApply: false } } }]);
+    expect(f.counters.discovery).toBeGreaterThan(0);
+    expect(f.counters.downloads).toBe(0);
+    expect(f.counters.spawn).toBe(0);
   } finally {
     await f.close();
   }

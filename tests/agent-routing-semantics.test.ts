@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { semanticsFixture, semanticWrite } from "./fixtures/agent-semantics.js";
 import { completedWorkflow, workflowCli, workflowObject } from "./fixtures/agent-workflow.js";
 
-test("native project routing agrees between authorized MCP previews and persisted submissions while JSON CLI fails closed", async () => {
+test("native project routing agrees between MCP and JSON CLI previews and persisted submissions", async () => {
   const ctx = await semanticsFixture();
   try {
     const project = join(ctx.fixture.root, "project");
@@ -103,9 +103,9 @@ test("native project routing agrees between authorized MCP previews and persiste
       });
       const path = join(ctx.fixture.root, `route-${index}.json`);
       await writeFile(path, JSON.stringify(input));
-      const cli = await workflowCli(ctx.fixture, ["route", "test", "--input", path]);
-      expect(cli.code).toBe(1);
-      expect(JSON.parse(cli.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
+      const cli = await workflowCli(ctx.fixture, ["route", "test-input", "--input", path]);
+      expect(cli.code).toBe(0);
+      expect(JSON.parse(cli.stdout)).toMatchObject({ data: { ok: true, pipeline: item.pipeline, route: item.route } });
       const submitted = await semanticWrite(ctx, "arise_request_submit", "request_submit", { ...input, key: `route-${index}` });
       expect(submitted).toMatchObject({ pipeline: item.pipeline, route: item.route });
       const id = submitted["id"];
