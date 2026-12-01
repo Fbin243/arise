@@ -64,6 +64,23 @@ Additional top-level keys:
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md). Use pack settings commands or endpoints for API edits to `packs`, not the general config PUT endpoint.
 
+### CLI automation approval
+
+Only the user's `$ARISE_HOME/config.yaml` may contain `approval`; project layers reject this key, even with an empty list. The default is `approval: { allow: [] }`. Grants are exact operation names, not wildcards:
+
+```yaml
+approval:
+  allow: [request_submit, quest_retry_step, cron_run]
+```
+
+The CLI reads the authenticated daemon's fresh user policy before each eligible action. Removing a grant takes effect on the next action without a restart. Invalid or unavailable policy fails closed. JSON/noninteractive automation can perform granted operations without a prompt.
+
+Routine repository registration, validation, route simulation, diagnostic reads, dashboard login, pack search/inspection/update review/restore review and upgrade checks do not prompt. They do not run the reviewed automation or install the reviewed pack. Script, webhook, guardrail and registry execution tests remain eligible execution operations, not validation exemptions.
+
+Eligible names are `request_submit`, `agent_ask`, `quest_approve`, `quest_restart`, `quest_resume`, `quest_retry_step`, `quest_skip_step`, `quest_goto_step`, `quest_form_reply`, `quest_signal`, `system_resume`, `daemon_restart`, `pipeline_run`, `cron_run`, `cron_enable`, `watch_run`, `watch_reset`, `watch_add`, `watch_resume`, `script_test`, `guardrail_test`, `webhook_test`, `registry_test`, `integration_enable`, `registry_enable`, `skills_import`, `config_init`, and `doctor_scan`. These can execute trusted code or change execution state; grant only the operations your automation needs.
+
+Credential changes, pack trust/install/publish/removal, destructive actions and policy/config replacement are never grantable. They retain exact interactive confirmation. Updating the policy itself uses the existing confirmed user-config edit, not a new approval bypass. This is CLI authorization, not a restriction on the fully privileged API bearer token.
+
 ### Routes
 
 New work from the CLI, MCP, dashboard, a chat integration or a module passes through request ingress. The daemon resolves it to one pipeline or rejects it, recording `request.received` and the decision. Order of precedence:
@@ -196,7 +213,9 @@ Each step requires `id` and `uses`. Options belong under `with`; other fields ar
 
 Core actions:
 
-- `agent`: `agent`, `prompt`, optional `checkpoint`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`.
+- `agent`: `agent`, `prompt`, optional `session`, `checkpoint`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`.
+
+  `session` is a nonempty conversation name scoped to the quest. Steps using the same name share a conversation; different names remain independent even for the same write-capable agent. Retries, loops and human guidance reuse the named conversation, including a session allocated before a failed run. Restart-from-start still reruns the pipeline and retains conversations. Omitting `session` preserves the existing default write-session behavior. Session and transcript views report the name separately from the actual agent and originating step.
 - `script`: exactly one of `run` (file) or `shell` (one command line). File execution accepts `args`, `env`, `timeout`, `every`; shell execution has a [different I/O and timeout contract](scripts.md#shell-commands).
 - `approval`, `channel.send`: `message`, `kind`, optional `deliver`.
 - `facts.set`: `values`.

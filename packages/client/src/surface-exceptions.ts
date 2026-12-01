@@ -2,6 +2,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/config/approval-policy",
+    reason: "Fresh user-scoped CLI authorization preflight; operators manage policy through config_get and config_replace",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/upgrade/readiness",
     reason: "Internal maintenance-worker readiness proof, not an operator upgrade action",
   },

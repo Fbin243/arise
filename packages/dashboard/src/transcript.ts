@@ -23,7 +23,7 @@ export function toolCategory(name: string): ToolCategory {
 }
 
 export function sessionLabel(s: TranscriptSession, formatTime: (ms: number) => string): string {
-  const parts = [s.agent, s.title, formatTime(s.created)];
+  const parts = [s.sessionName ?? "", s.agent, s.step ?? "", s.title, formatTime(s.created)];
   return parts.filter((p) => p.length > 0).join(" · ");
 }
 

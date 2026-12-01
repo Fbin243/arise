@@ -15,8 +15,7 @@ interface Props {
 
 export function DeferredDetails({ summary, children, text, active = false, className, busy, forceOpen = false, indexed = false, detailsRef }: Props) {
   const [open, setOpen] = useState(active);
-  useEffect(() => setOpen(active), [active]);
-  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
+  useEffect(() => setOpen(active || Boolean(forceOpen)), [active, forceOpen]);
   useFindReveal(indexed ? "" : text, () => setOpen(true), !indexed && !open);
   return (
     <details ref={detailsRef} className={className} open={open} aria-busy={busy || undefined} onToggle={(event) => setOpen(event.currentTarget.open)}>

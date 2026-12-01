@@ -9,12 +9,14 @@ import { questDir } from "./quest-dir.js";
 import { type StepRun, StepCancelled } from "./step-runs.js";
 import { AgentResultError } from "../runtime/result.js";
 import { recordAgentCost } from "./cost-recorder.js";
+import { rememberConversation } from "./conversation-policy.js";
 
 export interface AgentJob {
   questId: string;
   stepId: string;
   prompt: string;
   sessionId: string | undefined;
+  sessionName?: string | undefined;
   binding: AgentBinding;
   run: StepRun;
   checkpoint: string | undefined;
@@ -40,6 +42,9 @@ function optionsOf(agent: Agent): Record<string, unknown> | undefined {
 function track(d: EngineDeps, agent: Agent, job: AgentJob, id: string): void {
   job.run.sessions.add(id);
   d.store.agentSessions.bind(id, agent.runtime, job.questId);
+  if (job.sessionName !== undefined) {
+    rememberConversation(d, job.questId, agent, { name: job.sessionName, sessionId: id, step: job.stepId });
+  }
 }
 
 interface ModelRun {

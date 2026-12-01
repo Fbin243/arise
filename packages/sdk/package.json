@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./plugin": "./src/plugin.ts",
     "./ports": "./src/ports.ts",
+    "./approval-policy": "./src/approval-policy.ts",
     "./protocol": "./src/protocol.ts"
   }
 }

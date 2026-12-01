@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PassThrough } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import { approvalTerminal, approveInTerminal, type ApprovalTerminal } from "./local-approval.js";
 import { runOutput } from "./output.js";
 
@@ -91,4 +91,54 @@ test("failure opening terminal output closes the owned input without consuming p
   });
   await expect(approveInTerminal(request, terminal)).rejects.toThrow("fixture output unavailable");
   expect(input.destroyed).toBe(true);
+});
+
+test("approval and denial drain every pending terminal write before destroying the owned output", async () => {
+  for (const answer of [`approve ${request.requestHash}`, "no"]) {
+    const input = new PassThrough();
+    const writes: (() => void)[] = [];
+    let finalized = false;
+    const output = new Writable({
+      write(_chunk, _encoding, callback) {
+        writes.push(callback);
+      },
+      final(callback) {
+        finalized = true;
+        callback();
+      },
+    });
+    const terminal = approvalTerminal({ available: true, openInput: () => input, openOutput: () => output });
+    const result = approveInTerminal(request, terminal);
+    input.write(`${answer}\n`);
+    await Promise.resolve();
+    expect(output.destroyed).toBe(false);
+    expect(finalized).toBe(false);
+    while (writes.length > 0) writes.shift()?.();
+    expect(await result).toBe(answer.startsWith("approve "));
+    expect(finalized).toBe(true);
+    expect(input.destroyed).toBe(true);
+    expect(output.destroyed).toBe(true);
+  }
+});
+
+test("output failures and aborts settle the prompt and release owned streams", async () => {
+  const input = new PassThrough();
+  const output = new Writable({
+    write(_chunk, _encoding, callback) {
+      callback(new Error("fixture tty failed"));
+    },
+  });
+  const terminal = approvalTerminal({ available: true, openInput: () => input, openOutput: () => output });
+  await expect(terminal.ask("approve", new AbortController().signal)).rejects.toThrow("fixture tty failed");
+  expect(input.destroyed).toBe(true);
+  expect(output.destroyed).toBe(true);
+  const nextInput = new PassThrough();
+  const nextOutput = new PassThrough();
+  const cancelled = approvalTerminal({ available: true, openInput: () => nextInput, openOutput: () => nextOutput });
+  const controller = new AbortController();
+  const pending = cancelled.ask("approve", controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(nextInput.destroyed).toBe(true);
+  expect(nextOutput.destroyed).toBe(true);
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { WORKSPACE_ACCESS } from "./agent.js";
 import { RoutesSchema } from "./route.js";
+import { ApprovalPolicySchema } from "@arise/sdk";
 
 export const CONFIG_VERSION = 1;
 
@@ -65,6 +66,7 @@ const ObservabilitySchema = z.strictObject({
 });
 
 export const ConfigSchema = z.strictObject({
+  approval: ApprovalPolicySchema.prefault({}),
   configVersion: z
     .literal(CONFIG_VERSION, {
       error: (issue) => `configVersion ${String(issue.input)} is not supported; this arise reads configVersion ${CONFIG_VERSION}`,

@@ -9,6 +9,58 @@ afterEach(() => {
   registerLocalApproval();
 });
 
+test("routine effects bypass approval while automation is empty by default and sensitive operations stay mandatory", async () => {
+  let allowed: unknown = { allow: ["request_submit", "script_test"] };
+  let prompts = 0;
+  registerLocalApproval(
+    async () => {
+      prompts++;
+      return false;
+    },
+    "http://daemon",
+    async () => allowed,
+  );
+  await requirePrivateConfirmation("doctor_get", {});
+  await requirePrivateConfirmation("inspectPack", {});
+  await requirePrivateConfirmation("start", {});
+  await requirePrivateConfirmation("request_submit", {});
+  expect(prompts).toBe(0);
+  await expect(requirePrivateConfirmation("provider_connect", {})).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+  expect(prompts).toBe(1);
+  allowed = { allow: [] };
+  await expect(requirePrivateConfirmation("request_submit", {})).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+  expect(prompts).toBe(2);
+  allowed = { allow: ["provider_connect"] };
+  await expect(requirePrivateConfirmation("request_submit", {})).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+  expect(prompts).toBe(2);
+});
+
+test("an explicit allowlist permits eligible JSON execution but policy failures stop before HTTP", async () => {
+  let calls = 0;
+  const client = outputClient(
+    new AriseApi({
+      fetchImpl: async () => {
+        calls++;
+        return Response.json({ ok: true });
+      },
+    }),
+  );
+  registerLocalApproval(undefined, undefined, async () => ({ allow: ["script_test"] }));
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+  try {
+    await runOutput(true, () => client.testScript({ run: "test", kind: "step" }));
+    expect(calls).toBe(1);
+    registerLocalApproval(undefined, undefined, async () => {
+      throw new Error("offline");
+    });
+    await runOutput(true, () => client.testScript({ run: "test", kind: "step" }));
+    expect(calls).toBe(1);
+    expect(String(log.mock.calls.at(-1)?.[0])).toContain("CONFIRMATION_REQUIRED");
+  } finally {
+    log.mockRestore();
+  }
+});
+
 test("JSON output records native data and suppresses human prose", async () => {
   const log = spyOn(console, "log").mockImplementation(() => undefined);
   try {

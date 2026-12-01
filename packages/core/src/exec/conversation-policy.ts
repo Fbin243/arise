@@ -10,8 +10,8 @@ export function rememberConversation(
   d: EngineDeps,
   questId: string,
   agent: Agent,
-  input: { name: string | undefined; sessionId: string },
+  input: { name: string | undefined; sessionId: string; step?: string },
 ): void {
-  if (input.name !== undefined) d.store.stepState.setSession(questId, input.name, input.sessionId);
+  if (input.name !== undefined) d.store.stepState.setSession(questId, input.name, input.sessionId, { agent: agent.id, step: input.step });
   else if (agent.permissions.workspace === "write") d.life.setSession(questId, input.sessionId);
 }

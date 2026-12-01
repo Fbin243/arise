@@ -57,6 +57,12 @@ export class ClaudeAccounts {
     return this.state.accounts[credential];
   }
 
+  unbind(credential: string): void {
+    if (Object.values(this.state.sessions).includes(credential)) throw new Error("Native account still owns sessions");
+    delete this.state.accounts[credential];
+    this.save();
+  }
+
   credential(session: string): string | undefined {
     return this.state.sessions[session];
   }

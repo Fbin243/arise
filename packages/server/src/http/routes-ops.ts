@@ -51,6 +51,10 @@ export function opsRoutes(d: OpsRouteDeps) {
   const { engine } = d;
   return new Hono()
     .get("/config/schema", (c) => c.json(configJsonSchema()))
+    .get("/config/approval-policy", (c) => {
+      c.header("Cache-Control", "no-store");
+      return c.json(engine.config.approvalPolicy());
+    })
     .get("/config", valid("query", scopeQuery), (c) => {
       const q = c.req.valid("query");
       return c.json(readConfig(engine, targetOf(engine, q.scope, q.repo)));

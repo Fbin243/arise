@@ -89,6 +89,8 @@ export type TranscriptEntry =
 
 export interface TranscriptSession {
   sessionId: string;
+  sessionName?: string;
+  step?: string;
   agent: string;
   title: string;
   created: number;

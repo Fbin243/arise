@@ -36,7 +36,7 @@ export function analytics(
   return { from, to, groupBy, rows, total };
 }
 
-type SessionRow = CostSessionRow;
+type SessionRow = CostSessionRow & { sessionName?: string | undefined };
 
 interface SessionScope {
   repo: string | null;
@@ -47,9 +47,10 @@ function unrecorded(engine: QuestService, scope: SessionScope, seen: Set<string>
   const rows: SessionRow[] = [];
   for (const quest of engine.store.quests.all()) {
     if ((scope.repo !== null && quest.repo_id !== scope.repo) || (scope.questId !== null && quest.id !== scope.questId)) continue;
-    const named = engine.store.stepState.sessions(quest.id).map((s): [string, string | null] => [s.sessionId, s.name]);
-    const known: [string | null, string | null][] = [[quest.session_id, null], ...named];
-    for (const [sid, step] of known) {
+    const named = engine.store.stepState.sessions(quest.id);
+    const known = [{ sessionId: quest.session_id, step: undefined, agent: undefined, name: undefined }, ...named];
+    for (const origin of known) {
+      const sid = origin.sessionId;
       if (sid === null || seen.has(sid)) continue;
       seen.add(sid);
       rows.push({
@@ -58,8 +59,9 @@ function unrecorded(engine: QuestService, scope: SessionScope, seen: Set<string>
         questTitle: quest.title,
         repoId: quest.repo_id,
         pipeline: quest.pipeline,
-        step,
-        bot: null,
+        step: origin.step ?? null,
+        bot: origin.agent ?? null,
+        sessionName: origin.name,
         model: null,
         runs: 0,
         usd: 0,
@@ -79,12 +81,15 @@ export function sessions(
   const limit = Math.min(Math.max(Number(q.limit ?? 200) || 200, 1), 1000);
   const repo = q.repo === undefined || q.repo === "" ? null : engine.config.repoByRef(q.repo).id;
   const questId = q.questId === undefined || q.questId === "" ? null : q.questId;
-  const rows = engine.store.costs.sessionRows({ repoId: repo, questId });
+  const rows: SessionRow[] = engine.store.costs.sessionRows({ repoId: repo, questId }).map((row) => {
+    const origin = engine.store.stepState.sessions(row.questId).find((entry) => entry.sessionId === row.sessionId);
+    return origin ? { ...row, sessionName: origin.name } : row;
+  });
   rows.push(...unrecorded(engine, { repo, questId }, new Set(rows.map((r) => r.sessionId))));
   const needle = (q.q ?? "").trim().toLowerCase();
   const hit = (r: SessionRow) =>
     needle === "" ||
-    [r.sessionId, r.questId, r.questTitle, r.step ?? "", r.bot ?? "", r.model ?? "", r.pipeline].some((s) =>
+    [r.sessionId, r.sessionName ?? "", r.questId, r.questTitle, r.step ?? "", r.bot ?? "", r.model ?? "", r.pipeline].some((s) =>
       s.toLowerCase().includes(needle),
     );
   return rows

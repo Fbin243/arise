@@ -13,7 +13,10 @@ export function accountRoutes(accounts: AccountsHost) {
   return new Hono()
     .route("/", providerConnectRoutes(accounts))
     .route("/", providerProfileRoutes(accounts))
-    .get("/models", async (c) => c.json({ available: await accounts.models() }))
+    .get("/models", async (c) => {
+      const available = await accounts.models();
+      return c.json({ available, diagnostics: accounts.diagnostics?.() ?? [] });
+    })
     .get("/providers", async (c) => c.json(await accounts.providers()))
     .post("/providers/:id/key", valid("json", keyBody), async (c) => {
       await accounts.connectKey(c.req.param("id"), c.req.valid("json").key);

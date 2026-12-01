@@ -86,6 +86,10 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "session": {
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "prompt": {
                     "default": "",
                     "type": "string"
@@ -791,6 +795,10 @@
                                     "type": "object",
                                     "properties": {
                                       "agent": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "session": {
                                         "type": "string",
                                         "minLength": 1
                                       },

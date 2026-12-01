@@ -69,11 +69,15 @@ export function questViewRoutes(d: QuestViewDeps) {
       const q = engine.store.quests.get(c.req.param("id"));
       if (!q) return c.json({ error: "not found" }, 404);
       if (d.transcript === undefined) return c.json({ error: "transcript unavailable" }, 503);
-      const named = engine.store.stepState.sessions(q.id).map((s) => s.sessionId);
-      const known = [q.session_id, ...named].filter((s): s is string => s !== null);
+      const named = engine.store.stepState.sessions(q.id);
+      const known = [q.session_id, ...named.map((s) => s.sessionId)].filter((s): s is string => s !== null);
       c.header("Cache-Control", "private, no-cache");
       try {
-        return c.json({ sessions: await d.transcript.transcript(q.id, known) }, 200);
+        const sessions = (await d.transcript.transcript(q.id, known)).map((session) => {
+          const origin = named.find((entry) => entry.sessionId === session.sessionId);
+          return origin ? { ...session, sessionName: origin.name, step: origin.step, agent: origin.agent ?? session.agent } : session;
+        });
+        return c.json({ sessions }, 200);
       } catch (e) {
         return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
       }

@@ -20,6 +20,7 @@ function isConnected(connections: Integration["connections"]): boolean {
 export function createOpenCodeAccounts(host: Host): AccountsPort {
   const flow = new ProviderAuthFlow(host);
   return {
+    diagnostics: () => host.providerDiagnostics?.() ?? [],
     async models() {
       const res = await host.model.list({ types: ["chat"] });
       const unique = new Map<string, ModelEntry>();

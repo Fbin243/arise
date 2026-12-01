@@ -25,6 +25,10 @@ test("account identity and session pins survive restart without storing authenti
     expect(() => accounts.bind("credential-one", second)).toThrow("cannot be changed");
     accounts.bind("two", second);
     expect(() => accounts.pin("session-one", "two")).toThrow("cannot be changed");
+    expect(() => accounts.unbind("credential-one")).toThrow();
+    accounts.unbind("two");
+    expect(new ClaudeAccounts(root).directory("two")).toBeUndefined();
+    expect(accounts.directory("credential-one")).toBe(directory);
   } finally {
     await rm(root, { recursive: true });
   }

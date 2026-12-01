@@ -92,16 +92,12 @@ export class ProviderAuthFlow {
       throw new Error("Isolated native account routing is unavailable. The previous profile was kept.");
     }
     await this.host.claudeLogin?.check(directory);
-    if (directory === undefined) {
-      await this.host.integration.connect.external({ integrationID: state.provider, methodID: "claude-login", label: state.staging });
-    } else {
-      await this.host.credential.create({
-        integrationID: state.provider,
-        value: { type: "external", methodID: "claude-login" },
-        label: state.staging,
-        activate: true,
-      });
-    }
+    await this.host.credential.create({
+      integrationID: state.provider,
+      value: { type: "external", methodID: "claude-login" },
+      label: state.staging,
+      activate: true,
+    });
     state.nativeConnected = true;
   }
 
@@ -116,11 +112,12 @@ export class ProviderAuthFlow {
     if (!credential) throw new Error("Connected profile not found");
     state.created = credential.id;
     const directory = state.attempt === undefined ? undefined : this.host.claudeLogin?.directory(state.attempt.attemptId);
-    if (directory !== undefined) this.host.nativeAccounts?.bind(credential.id, directory);
     providerProfiles(this.host).connecting.add(credential.id);
     await this.host.credential.update({ credentialID: credential.id, label: state.label });
     if (state.restore) await this.host.credential.activate({ credentialID: state.restore });
+    if (directory !== undefined) this.host.nativeAccounts?.bind(credential.id, directory);
     if (state.old) await providerProfiles(this.host).remove(state.provider, state.old);
+    if (state.native && state.attempt !== undefined) this.host.claudeLogin?.commit(state.attempt.attemptId);
     this.unstage(state);
   }
 
@@ -169,6 +166,8 @@ export class ProviderAuthFlow {
   }
 
   private async rollback(state: Pending): Promise<void> {
+    if (state.native && state.created) this.host.nativeAccounts?.unbind(state.created);
+    if (state.native && state.attempt) await this.host.claudeLogin?.cancel(state.attempt.attemptId);
     const entries = await this.host.credential.list();
     const fresh = entries.filter(
       (entry) =>

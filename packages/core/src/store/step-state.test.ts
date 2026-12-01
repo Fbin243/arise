@@ -1,5 +1,29 @@
 import { expect, test } from "bun:test";
 import { Store } from "./index.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test("named sessions survive reopen without becoming steps or replacing step state", () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode", "arise-sessions-"));
+  const file = join(dir, "state.db");
+  const first = new Store(file);
+  first.quests.insert({ id: "q", repoId: null, title: "t", prompt: "p", pipeline: "p", at: 1 });
+  first.stepState.setState("q", "review", "running");
+  first.stepState.setSession("q", "review", "s1", { agent: "reader", step: "inspect" });
+  first.close();
+  const reopened = new Store(file);
+  try {
+    expect(reopened.stepState.sessions("q")).toEqual([{ name: "review", sessionId: "s1", agent: "reader", step: "inspect" }]);
+    expect(reopened.stepState.state("q", "review")).toBe("running");
+    reopened.stepState.setSession("q", "review", "s2", { agent: "reader", step: "inspect-again" });
+    expect(reopened.stepState.session("q", "review")).toBe("s2");
+    expect(reopened.stepState.states("q").size).toBe(1);
+  } finally {
+    reopened.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 function rig() {
   const store = new Store();

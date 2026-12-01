@@ -16,9 +16,11 @@ test("agent action is write-unsafe unless the agent is read-only", () => {
 
 test("renders the input checkpoint once and does not re-render an already resolved checkpoint", async () => {
   const checkpoints: (string | undefined)[] = [];
+  const requests: { prompt: string; session?: string }[] = [];
+  let existing: string | undefined;
   const rendered: string[] = [];
   const ctx = {
-    with: { agent: "worker", prompt: "go", checkpoint: "see {{title}}" },
+    with: { agent: "worker", prompt: "go", checkpoint: "see {{title}}", session: undefined as string | undefined },
     config: {},
     quest: {
       id: "q",
@@ -44,14 +46,16 @@ test("renders the input checkpoint once and does not re-render an already resolv
       if (cap.id === caps.agents.id)
         return {
           info: () => ({ id: "worker", name: "worker", model: "m", permissions: { workspace: "write" } }),
-          run: async (request: { checkpoint?: string }) => {
+          run: async (request: { checkpoint?: string; prompt: string; session?: string }) => {
             checkpoints.push(request.checkpoint);
+            requests.push(request);
             return { text: "done" };
           },
         } as I;
       if (cap.id === caps.human.id) return { bail: async () => false } as I;
       if (cap.id === kernel.id)
         return {
+          session: () => existing,
           render: async (template: string) => {
             rendered.push(template);
             return template.replaceAll("{{title}}", "do it");
@@ -68,4 +72,11 @@ test("renders the input checkpoint once and does not re-render an already resolv
   await agentAction.run(ctx);
   expect(checkpoints).toEqual(["fix do it"]);
   expect(rendered).toEqual(["fix {{title}}"]);
+  ctx.with.session = "review";
+  await agentAction.run(ctx);
+  expect(requests.at(-1)).toMatchObject({ session: "review", prompt: "go\n\nagain" });
+  existing = "named";
+  await agentAction.run(ctx);
+  expect(requests.at(-1)).toMatchObject({ session: "review", prompt: "again" });
+  expect(agentAction.options.safeParse({ agent: "worker", prompt: "go", session: " " }).success).toBe(false);
 });

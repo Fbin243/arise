@@ -167,6 +167,10 @@ export class ConfigRuntime {
     return this.o.home ?? null;
   }
 
+  approvalPolicy(): AriseConfig["approval"] {
+    return this.loadBaseConfig().approval;
+  }
+
   get base(): QuestRuntime {
     if (this.baseRt === undefined) throw new Error("engine is not ready");
     return this.baseRt;

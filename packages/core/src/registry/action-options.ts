@@ -8,6 +8,7 @@ const REF = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 
 export const AgentOptionsSchema = z.strictObject({
   agent: z.string().min(1),
+  session: z.string().trim().min(1).optional(),
   prompt: z.string().default(""),
   checkpoint: z.string().optional(),
   outputs: z.record(z.string(), z.unknown()).optional(),

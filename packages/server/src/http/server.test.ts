@@ -159,6 +159,21 @@ describe("transcript api", () => {
     expect(fake.calls[0]?.known).toEqual([]);
   });
 
+  it("attributes a named conversation to its actual agent and originating step, not its name", async () => {
+    const fake = createFakeTranscript([session]);
+    const ctx = setup({}, fake.port);
+    const id = ctx.engine.life.createQuest(ctx.rt.id, "work", "simple");
+    ctx.engine.store.stepState.setSession(id, "not-a-step", session.sessionId, { agent: "actual-agent", step: "work-step" });
+    const response = await ctx.app.request(`/api/quests/${id}/transcript`);
+    expect(await response.json()).toEqual({
+      sessions: [{ ...session, sessionName: "not-a-step", agent: "actual-agent", step: "work-step" }],
+    });
+    const listed = await ctx.app.request(`/api/sessions?questId=${id}&q=not-a-step`);
+    expect(await listed.json()).toMatchObject([
+      { sessionId: session.sessionId, sessionName: "not-a-step", bot: "actual-agent", step: "work-step" },
+    ]);
+  });
+
   it("revalidates unchanged transcript bodies and sends a full snapshot when content changes", async () => {
     const sessions = [session];
     const ctx = setup({}, { transcript: () => Promise.resolve(sessions) });

@@ -48,7 +48,11 @@ function initialClient(): { client: AriseApi; error?: unknown } {
 const startup = initialClient();
 const client = outputClient(startup.client);
 const configuredHome = envVar("ARISE_HOME");
-registerLocalApproval(approveInTerminal, client.connectionOrigin);
+registerLocalApproval(approveInTerminal, client.connectionOrigin, async () => {
+  const response = await startup.client.hc.api.config["approval-policy"].$get();
+  if (!response.ok) throw new Error("Approval policy unavailable");
+  return response.json();
+});
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {

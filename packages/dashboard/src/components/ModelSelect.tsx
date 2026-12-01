@@ -27,6 +27,7 @@ export function ModelSelect({ label, value, onChange }: { label: string; value: 
   if (models.error) return <ErrorState message={models.error.message} onRetry={() => void models.refetch()} />;
   return (
     <div className="grid gap-2">
+      {models.data?.diagnostics?.map((diagnostic) => <div key={`${diagnostic.provider}:${diagnostic.operation}`} role="status" className="text-xs text-warn">{diagnostic.message} {diagnostic.status ? `HTTP ${diagnostic.status}. ` : ""}<button type="button" className="text-accent hover:underline" onClick={() => void models.refetch()}>Retry</button></div>)}
       <Dropdown label={label} className="w-full" value={current}
         options={options} onChange={onChange} />
       {models.isFetching && <LoadingIndicator label="Refreshing models…" />}

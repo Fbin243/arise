@@ -31,3 +31,4 @@ export {
 export type { SurfaceMethod, SurfaceRisk } from "./surface-contract.js";
 export { surfaceDeferredCapabilities, surfaceLocalExceptions, surfaceTransportExceptions } from "./surface-exceptions.js";
 export { upgradeCapability, requireUpgradeCapability, type UpgradeCapability } from "./upgrade.js";
+export { ApprovalPolicySchema, approvalOperation } from "@arise/sdk/approval-policy";

@@ -340,7 +340,8 @@ test("official Claude login must finish and verify Pro or Max before a native pr
   expect((await fixture.flow.status("claude-agent", attempt)).status).toBe("complete");
   expect(fixture.credentials.find((credential) => credential.integrationID === "claude-agent")?.label).toBe("My Pro");
   await fixture.flow.status("claude-agent", attempt);
-  expect(fixture.calls.filter((call) => call.endsWith("/external"))).toHaveLength(1);
+  expect(fixture.calls.filter((call) => call === "POST /api/credential")).toHaveLength(1);
+  expect(fixture.calls.some((call) => call.endsWith("/external"))).toBe(false);
   await native.close();
 });
 

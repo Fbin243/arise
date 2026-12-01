@@ -11,3 +11,4 @@ export type {
   TranscriptPageResult,
   TranscriptPagesPort,
 } from "./transcript-pages.js";
+export type { ProviderDiagnostic } from "./provider-auth.js";

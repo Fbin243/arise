@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { ApiError } from "@arise/client";
 import type { AriseApi } from "./api.js";
+import { ApprovalPolicySchema, approvalOperation } from "@arise/client";
 
 interface OutputState {
   json: boolean;
@@ -53,10 +54,16 @@ interface LocalApprovalRequest {
 
 let localApproval: ((request: LocalApprovalRequest) => Promise<boolean>) | undefined;
 let approvalTarget: string | undefined;
+let approvalPolicy: (() => Promise<unknown>) | undefined;
 
-export function registerLocalApproval(callback?: (request: LocalApprovalRequest) => Promise<boolean>, daemon?: string): void {
+export function registerLocalApproval(
+  callback?: (request: LocalApprovalRequest) => Promise<boolean>,
+  daemon?: string,
+  policy?: () => Promise<unknown>,
+): void {
   localApproval = callback;
   approvalTarget = daemon;
+  approvalPolicy = policy;
 }
 
 function requestHash(operation: string, target: unknown): string {
@@ -65,7 +72,18 @@ function requestHash(operation: string, target: unknown): string {
     .digest("hex");
 }
 
-export async function requirePrivateConfirmation(operation: string, target: unknown): Promise<void> {
+export async function requirePrivateConfirmation(name: string, target: unknown): Promise<void> {
+  const classified = approvalOperation(name);
+  if (classified.kind === "routine") return;
+  const operation = classified.operation;
+  if (classified.kind === "eligible" && approvalPolicy !== undefined) {
+    try {
+      const policy = ApprovalPolicySchema.parse(await approvalPolicy());
+      if (policy.allow.some((item) => item === operation)) return;
+    } catch {
+      throw new CliError("CONFIRMATION_REQUIRED", "Approval policy is unavailable or invalid", { needsConfirm: true, operation });
+    }
+  }
   const hash = requestHash(operation, target);
   const approve = localApproval;
   if (

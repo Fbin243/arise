@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ClaudeLogin, claudeLoginUrl, claudeSubscription, createClaudeLogin } from "./claude-login.js";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -167,4 +167,54 @@ test("two official logins use independent namespaces and status verification sta
   expect(native.status(first.attemptId).status).toBe("complete");
   expect(native.status(second.attemptId).status).toBe("complete");
   await native.close();
+});
+
+test("failed and cancelled namespaces are cleaned but committed accounts survive shutdown", async () => {
+  const removed: string[] = [];
+  let count = 0;
+  const login = loginProcess();
+  const native = new ClaudeLogin(
+    (args) => (args[1] === "login" ? login.process : authenticated({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "pro" })),
+    () => `/owned/${++count}`,
+    (directory) => removed.push(directory),
+  );
+  const attempt = native.start();
+  login.finish(0);
+  await Bun.sleep(5);
+  native.commit(attempt.attemptId);
+  await native.close();
+  expect(removed).toEqual([]);
+  const failed = new ClaudeLogin(
+    () => {
+      throw new Error("spawn failed");
+    },
+    () => "/owned/failed",
+    (directory) => removed.push(directory),
+  );
+  expect(() => failed.start()).toThrow("spawn failed");
+  expect(removed).toEqual(["/owned/failed"]);
+  const pending = loginProcess();
+  const cancelled = new ClaudeLogin(
+    () => pending.process,
+    () => "/owned/cancelled",
+    (directory) => removed.push(directory),
+  );
+  const current = cancelled.start();
+  await cancelled.cancel(current.attemptId);
+  expect(removed).toContain("/owned/cancelled");
+  expect(removed).not.toContain("/owned/1");
+});
+
+test("an unavailable login command removes the newly allocated namespace without touching existing accounts", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-login-cleanup-"));
+  try {
+    const existing = join(root, "existing");
+    await Bun.write(join(existing, "claude", "auth.json"), "preserved");
+    const native = createClaudeLogin({ PATH: "/no-such-command-directory" }, root);
+    expect(() => native.start()).toThrow("not available");
+    expect(await readdir(root)).toEqual(["existing"]);
+    expect(await Bun.file(join(existing, "claude", "auth.json")).text()).toBe("preserved");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

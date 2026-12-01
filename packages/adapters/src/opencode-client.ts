@@ -8,9 +8,11 @@ import { createClaudeLogin, type ClaudeLogin } from "./claude-login.js";
 import { claudeHost } from "./claude-host.js";
 import type { ClaudeAccounts } from "./claude-accounts.js";
 import type { ClaudeHostSources } from "./profile-usage-host.js";
+import type { ProviderDiagnostic } from "@arise/sdk/ports";
 
 type Client = ReturnType<typeof RemoteClient.make>;
 export type Host = Client & {
+  providerDiagnostics?: () => ProviderDiagnostic[];
   sessions: Client["session"];
   endpoint?: { url: string; headers: Record<string, string>; request: typeof fetch };
   nativeAccounts?: ClaudeAccounts;

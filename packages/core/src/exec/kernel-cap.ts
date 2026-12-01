@@ -6,6 +6,8 @@ import { questFields, questVars, eventVars, renderTemplate } from "./quest-vars.
 import { repoCap, switchRepo } from "./repo-cap.js";
 import type { StepScope } from "./step-scope.js";
 import type { Vars } from "./template.js";
+import { conversationSession } from "./conversation-policy.js";
+import { mustAgent } from "./agent-run.js";
 
 export interface WatchRequest {
   every: string;
@@ -25,6 +27,7 @@ export interface KernelCap {
   calls: { ensure(request: CallRequest): Promise<CallState> };
   loops: { bump(max: number, exhausted: string): Promise<boolean>; maxFixLoops(): number };
   finished(): boolean;
+  session(agent: string, name: string): string | undefined;
   switchRepo(path: string): Promise<void>;
   publish(): Promise<boolean>;
   questFields(): Record<string, string>;
@@ -72,6 +75,7 @@ export function kernelCap(s: StepScope): KernelCap {
     },
     switchRepo: (path) => switchRepo(s, path),
     publish: () => repoCap(s).publish(),
+    session: (agent, name) => conversationSession(d, questId, mustAgent(d, agent), name),
     questFields: () => questFields(d, questId),
     vars: (extra) => questVars(d, questId, extra),
     eventVars,

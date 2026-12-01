@@ -1,6 +1,6 @@
 import type { ConnectionAttempt, OauthStatus } from "@arise/sdk/ports";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { claudeEnvironment } from "./claude-environment.js";
 
 interface Process {
@@ -15,6 +15,7 @@ interface Attempt {
   status: OauthStatus;
   done: Promise<void>;
   directory?: string;
+  committed?: boolean;
 }
 
 export function claudeSubscription(value: unknown): boolean {
@@ -44,6 +45,7 @@ export class ClaudeLogin {
   constructor(
     private readonly spawn: (args: string[], timeout: number, directory?: string) => Process,
     private readonly allocate?: () => string,
+    private readonly cleanup?: (directory: string) => void,
   ) {}
 
   async check(directory?: string): Promise<void> {
@@ -82,7 +84,13 @@ export class ClaudeLogin {
     }
     const id = `claude:${crypto.randomUUID()}`;
     const directory = this.allocate?.();
-    const process = this.spawn(["auth", "login", "--claudeai"], 600_000, directory);
+    let process: Process;
+    try {
+      process = this.spawn(["auth", "login", "--claudeai"], 600_000, directory);
+    } catch (error) {
+      if (directory) this.cleanup?.(directory);
+      throw error;
+    }
     const attempt: Attempt = {
       process,
       status: { status: "pending" },
@@ -90,12 +98,16 @@ export class ClaudeLogin {
       ...(directory === undefined ? {} : { directory }),
     };
     this.attempts.set(id, attempt);
-    attempt.done = this.finish(attempt).catch(() => {
-      attempt.status = {
-        status: "failed",
-        message: "Claude Code sign-in could not be completed. Try again with the official Claude Code app.",
-      };
-    });
+    attempt.done = this.finish(attempt)
+      .catch(() => {
+        attempt.status = {
+          status: "failed",
+          message: "Claude Code sign-in could not be completed. Try again with the official Claude Code app.",
+        };
+      })
+      .finally(() => {
+        if (attempt.status.status !== "complete" && attempt.directory) this.cleanup?.(attempt.directory);
+      });
     return {
       kind: "command",
       attemptId: id,
@@ -133,6 +145,12 @@ export class ClaudeLogin {
     return this.attempts.get(id)?.directory;
   }
 
+  commit(id: string): void {
+    const attempt = this.attempts.get(id);
+    if (attempt?.status.status !== "complete") throw new Error("Claude sign-in is not complete.");
+    attempt.committed = true;
+  }
+
   async cancel(id: string): Promise<void> {
     const attempt = this.attempts.get(id);
     if (!attempt) return;
@@ -140,6 +158,7 @@ export class ClaudeLogin {
     attempt.status = { status: "expired" };
     if (pending) attempt.process.kill();
     await attempt.done;
+    if (!attempt.committed && attempt.directory) this.cleanup?.(attempt.directory);
     this.attempts.delete(id);
   }
 
@@ -157,15 +176,19 @@ export function createClaudeLogin(env: NodeJS.ProcessEnv, root?: string): Claude
           mkdirSync(directory, { recursive: true, mode: 0o700 });
           return directory;
         };
-  return new ClaudeLogin((args, timeout, directory) => {
-    const binary = Bun.which("claude", { PATH: env["PATH"] ?? "" });
-    if (!binary) throw new Error("Claude Code is not available on the daemon PATH. Install Claude Code and restart Arise.");
-    return Bun.spawn([binary, ...args], {
-      env: claudeEnvironment(env, directory),
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout,
-    });
-  }, allocate);
+  return new ClaudeLogin(
+    (args, timeout, directory) => {
+      const binary = Bun.which("claude", { PATH: env["PATH"] ?? "" });
+      if (!binary) throw new Error("Claude Code is not available on the daemon PATH. Install Claude Code and restart Arise.");
+      return Bun.spawn([binary, ...args], {
+        env: claudeEnvironment(env, directory),
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout,
+      });
+    },
+    allocate,
+    (directory) => rmSync(dirname(directory), { recursive: true, force: true }),
+  );
 }

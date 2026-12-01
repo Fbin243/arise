@@ -2,6 +2,7 @@ import { createInterface } from "node:readline/promises";
 import { openSync } from "node:fs";
 import { ReadStream, WriteStream } from "node:tty";
 import type { Readable, Writable } from "node:stream";
+import { finished } from "node:stream/promises";
 import { jsonMode } from "./output.js";
 
 export interface ApprovalTerminal {
@@ -30,18 +31,47 @@ export function approvalTerminal(streams: ApprovalStreams): ApprovalTerminal {
 async function askOnTerminal(message: string, signal: AbortSignal, streams: ApprovalStreams): Promise<string> {
   const input = streams.openInput();
   let output: Writable | undefined;
+  const controller = new AbortController();
+  let failure: unknown;
+  const onError = (error: Error) => {
+    failure ??= error;
+    controller.abort(error);
+  };
+  input.on("error", onError);
+  const inputDone = finished(input, { cleanup: true }).catch((error: unknown) => error);
+  let outputDone: Promise<unknown> | undefined;
+  let answer = "";
   try {
     output = streams.openOutput();
+    output.on("error", onError);
+    outputDone = finished(output, { readable: false, cleanup: true }).catch((error: unknown) => error);
     const terminal = createInterface({ input, output, terminal: true });
+    terminal.on("error", onError);
+    const onClose = () => controller.abort();
+    terminal.on("close", onClose);
     try {
-      return await terminal.question(message, { signal });
+      answer = await terminal.question(message, { signal: AbortSignal.any([signal, controller.signal]) });
     } finally {
+      terminal.off("close", onClose);
       terminal.close();
+      terminal.off("error", onError);
     }
+  } catch (error) {
+    failure ??= error;
   } finally {
     input.destroy();
-    output?.destroy();
+    await inputDone;
+    input.off("error", onError);
+    if (output !== undefined) {
+      output.end();
+      const error = await outputDone;
+      failure ??= error;
+      output.destroy();
+      output.off("error", onError);
+    }
   }
+  if (failure !== undefined) throw failure;
+  return answer;
 }
 
 function approvalHash(request: unknown): string | undefined {

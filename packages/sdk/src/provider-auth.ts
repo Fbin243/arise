@@ -115,6 +115,7 @@ export interface OauthStatus {
 }
 
 export interface ProviderAuthPort {
+  diagnostics?(): ProviderDiagnostic[];
   models(): Promise<ModelEntry[]>;
   providers(): Promise<ProviderEntry[]>;
   connectKey(provider: string, key: string): Promise<void>;
@@ -130,4 +131,11 @@ export interface ProviderAuthPort {
   deleteProfile?(provider: string, id: string): Promise<void>;
   profileSettings?(): Promise<ProfileSettings>;
   setProfileSettings?(settings: ProfileSettings): Promise<ProfileSettings>;
+}
+
+export interface ProviderDiagnostic {
+  provider: string;
+  operation: string;
+  message: string;
+  status?: number;
 }

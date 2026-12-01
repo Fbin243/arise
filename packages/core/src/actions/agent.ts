@@ -9,12 +9,13 @@ import type { AgentRunOutput } from "@arise/sdk/plugin";
 const OUTPUT_LIMIT = 2000;
 
 function promptOf(
-  ctx: { input: { prompt: string } | undefined; quest: { sessionId: string | null } },
+  ctx: { input: { prompt: string } | undefined },
   write: boolean,
   base: string,
+  sessionId: string | null | undefined,
 ): string {
   if (ctx.input === undefined) return base;
-  return write && ctx.quest.sessionId !== null ? ctx.input.prompt : `${base}\n\n${ctx.input.prompt}`;
+  return write && sessionId != null ? ctx.input.prompt : `${base}\n\n${ctx.input.prompt}`;
 }
 
 function finishAgent(ctx: { with: { outputs?: Record<string, unknown> | undefined } }, result: AgentRunOutput) {
@@ -40,7 +41,8 @@ export const agentAction = defineAction({
     const info = agents.info(ctx.with.agent);
     if (info === undefined) throw new ConfigError(`unknown agent ${ctx.with.agent}`);
     const write = info.permissions.workspace === "write";
-    const prompt = promptOf(ctx, write, ctx.with.prompt);
+    const sessionId = ctx.with.session === undefined ? ctx.quest.sessionId : ctx.use(kernel).session(info.id, ctx.with.session);
+    const prompt = promptOf(ctx, write, ctx.with.prompt, sessionId);
     const { skills, tools, mcps } = ctx.with;
     const fallback = ctx.with.checkpoint ?? `quest: ${ctx.step.id}`;
     const override = ctx.input?.checkpoint;
@@ -48,6 +50,7 @@ export const agentAction = defineAction({
     const checkpoint = write ? message : undefined;
     const result = await agents.run({
       agent: info.id,
+      ...(ctx.with.session === undefined ? {} : { session: ctx.with.session }),
       prompt,
       skills,
       tools,

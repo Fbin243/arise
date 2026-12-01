@@ -6,6 +6,19 @@ import { setup as setupService } from "./test-support.js";
 
 const FOO = "schema:\n  type: object\n  required: [id]\n  additionalProperties: false\n  properties:\n    id: { type: string }\n";
 
+it("approval policy reads user config freshly so grants and revocations do not depend on reload", () => {
+  const { engine, home } = setup({ "config.yaml": "approval: { allow: [request_submit] }\n" });
+  try {
+    expect(engine.config.approvalPolicy()).toEqual({ allow: ["request_submit"] });
+    writeFileSync(join(home, "config.yaml"), "approval: { allow: [] }\n");
+    expect(engine.config.approvalPolicy()).toEqual({ allow: [] });
+    writeFileSync(join(home, "config.yaml"), "approval: { allow: [key_set] }\n");
+    expect(() => engine.config.approvalPolicy()).toThrow();
+  } finally {
+    engine.close();
+  }
+});
+
 it("validates additive route references and permits routing events only from ingress", () => {
   const { engine } = setup({
     "config.yaml": "routes:\n  - pipeline: missing\n",

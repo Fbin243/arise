@@ -31,6 +31,9 @@ export function modelCommand(client: AriseApi) {
       if (rawArgs[0] === "prices") return;
       const view = await client.models();
       view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
+      for (const diagnostic of view.diagnostics ?? []) {
+        console.error(`${diagnostic.provider}: ${diagnostic.message}${diagnostic.status ? ` (HTTP ${diagnostic.status})` : ""}`);
+      }
     },
   });
 }

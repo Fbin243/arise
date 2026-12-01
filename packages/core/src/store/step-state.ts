@@ -156,18 +156,39 @@ export class StepStateRepo {
   }
 
   session(questId: string, name: string): string | undefined {
-    return this.read(questId, name)?.session_id ?? undefined;
+    return this.sessions(questId).find((session) => session.name === name)?.sessionId;
   }
 
-  setSession(questId: string, name: string, sessionId: string): void {
-    this.save(questId, name, { session_id: sessionId });
+  setSession(questId: string, name: string, sessionId: string, origin: { agent?: string; step?: string | undefined } = {}): void {
+    this.patchData(questId, QUEST_SCOPE, (data) => ({
+      ...data,
+      conversations: { ...recordOf(data["conversations"]), [name]: { sessionId, ...origin } },
+    }));
   }
 
-  sessions(questId: string): { name: string; sessionId: string }[] {
-    return this.list(questId).flatMap((r) => (r.sessionId === null ? [] : [{ name: r.stepId, sessionId: r.sessionId }]));
+  sessions(questId: string): { name: string; sessionId: string; agent?: string; step?: string }[] {
+    const named = Object.entries(recordOf(this.data(questId, QUEST_SCOPE)["conversations"])).flatMap(([name, value]) => {
+      const row = recordOf(value);
+      if (typeof row["sessionId"] !== "string") return [];
+      return [
+        {
+          name,
+          sessionId: row["sessionId"],
+          ...(typeof row["agent"] === "string" ? { agent: row["agent"] } : {}),
+          ...(typeof row["step"] === "string" ? { step: row["step"] } : {}),
+        },
+      ];
+    });
+    return [
+      ...named,
+      ...this.list(questId).flatMap((r) =>
+        r.sessionId === null || named.some((session) => session.name === r.stepId) ? [] : [{ name: r.stepId, sessionId: r.sessionId }],
+      ),
+    ];
   }
 
   clearSessions(questId: string): void {
+    this.patchData(questId, QUEST_SCOPE, (data) => without(data, "conversations"));
     this.db.run(
       this.db.qb.updateTable("step_state").set({ session_id: null }).where("quest_id", "=", questId).where("session_id", "is not", null),
     );

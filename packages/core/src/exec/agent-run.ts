@@ -20,7 +20,7 @@ import { finalOutput, outputValidator } from "../runtime/result.js";
 const RequestSchema = z.strictObject({
   agent: z.string(),
   prompt: z.string(),
-  session: z.string().optional(),
+  session: z.string().trim().min(1).optional(),
   checkpoint: z.string().optional(),
   skills: z.array(z.string()).optional(),
   tools: z.array(z.string()).optional(),
@@ -57,7 +57,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
   outputValidator(parsed.outputSchema);
   if (parsed.agent !== req.agent) throw new ConfigError("guardrails cannot select another agent");
   beginAgentActivity(d, questId);
-  const sessionId = conversationSession(d, questId, agent, req.session);
+  let sessionId = conversationSession(d, questId, agent, parsed.session);
   if (sessionId !== undefined) run.sessions.add(sessionId);
   const binding = resolveBinding(d, agent, { skills: parsed.skills ?? [], tools: parsed.tools ?? [], mcps: parsed.mcps ?? [] });
   const hint = watchHint(d.cron, questId);
@@ -68,6 +68,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       stepId: s.stepId,
       prompt: parsed.prompt,
       sessionId,
+      sessionName: parsed.session,
       binding: { ...binding, system },
       run,
       checkpoint: parsed.checkpoint,
@@ -76,7 +77,8 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
     const { res } = result;
     recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });
     if (run.cancelled) throw new StepCancelled(run.owner);
-    rememberConversation(d, questId, agent, { name: req.session, sessionId: res.sessionId });
+    rememberConversation(d, questId, agent, { name: parsed.session, sessionId: res.sessionId, step: s.stepId });
+    if (parsed.session !== undefined) sessionId = res.sessionId;
     await finishAgentActivity(d, questId, agent.id, res);
     const after = await applyGuardrails({
       d,

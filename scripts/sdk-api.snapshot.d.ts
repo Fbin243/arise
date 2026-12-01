@@ -95,6 +95,45 @@ export interface ActionSpec<O, Out, S extends z.ZodTypeAny> {
     signal?(ctx: StepContext<O, z.infer<S>>, signal: StepSignal): Promise<SignalResult<Out>>;
 }
 export declare function defineAction<O, Out = Record<string, unknown>, S extends z.ZodTypeAny = z.ZodUnknown>(spec: ActionSpec<O, Out, S>): ActionDefinition;
+// ---- approval-policy.d.ts ----
+import { z } from "zod";
+export declare const AUTOMATION_OPERATIONS: readonly ["request_submit", "agent_ask", "quest_approve", "quest_restart", "quest_resume", "quest_retry_step", "quest_skip_step", "quest_goto_step", "quest_form_reply", "quest_signal", "system_resume", "daemon_restart", "pipeline_run", "cron_run", "cron_enable", "watch_run", "watch_reset", "watch_add", "watch_resume", "script_test", "guardrail_test", "webhook_test", "registry_test", "integration_enable", "registry_enable", "skills_import", "config_init", "doctor_scan"];
+export declare const ApprovalPolicySchema: z.ZodObject<{
+    allow: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        agent_ask: "agent_ask";
+        config_init: "config_init";
+        cron_enable: "cron_enable";
+        cron_run: "cron_run";
+        daemon_restart: "daemon_restart";
+        doctor_scan: "doctor_scan";
+        guardrail_test: "guardrail_test";
+        integration_enable: "integration_enable";
+        pipeline_run: "pipeline_run";
+        quest_approve: "quest_approve";
+        quest_form_reply: "quest_form_reply";
+        quest_goto_step: "quest_goto_step";
+        quest_restart: "quest_restart";
+        quest_resume: "quest_resume";
+        quest_retry_step: "quest_retry_step";
+        quest_signal: "quest_signal";
+        quest_skip_step: "quest_skip_step";
+        registry_enable: "registry_enable";
+        registry_test: "registry_test";
+        request_submit: "request_submit";
+        script_test: "script_test";
+        skills_import: "skills_import";
+        system_resume: "system_resume";
+        watch_add: "watch_add";
+        watch_reset: "watch_reset";
+        watch_resume: "watch_resume";
+        watch_run: "watch_run";
+        webhook_test: "webhook_test";
+    }>>>;
+}, z.core.$strict>;
+export declare function approvalOperation(name: string): {
+    operation: string;
+    kind: "routine" | "eligible" | "mandatory";
+};
 // ---- caps.d.ts ----
 import type { BusEvent, EmitOptions } from "./client.js";
 import type { NotifyEvent, ShellCommand, ShellResult } from "./port-types.js";
@@ -385,6 +424,7 @@ export declare function fallbackValue<T>(task: Promise<T>, value: T, report: (me
 export * from "./plugin.js";
 export * from "./ports.js";
 export * from "./protocol.js";
+export { ApprovalPolicySchema, AUTOMATION_OPERATIONS, approvalOperation } from "./approval-policy.js";
 // ---- integration.d.ts ----
 import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
@@ -564,6 +604,8 @@ export type TranscriptEntry = {
 };
 export interface TranscriptSession {
     sessionId: string;
+    sessionName?: string;
+    step?: string;
     agent: string;
     title: string;
     created: number;
@@ -667,6 +709,7 @@ export * from "./runtime.js";
 export * from "./event-stream.js";
 export * from "./ignore-failure.js";
 export type { TranscriptPageInput, TranscriptPageMessage, TranscriptPage, TranscriptPageErrorCode, TranscriptPageResult, TranscriptPagesPort, } from "./transcript-pages.js";
+export type { ProviderDiagnostic } from "./provider-auth.js";
 // ---- protocol.d.ts ----
 export * from "./script.js";
 export * from "./signature.js";
@@ -789,6 +832,7 @@ export interface OauthStatus {
     url?: string;
 }
 export interface ProviderAuthPort {
+    diagnostics?(): ProviderDiagnostic[];
     models(): Promise<ModelEntry[]>;
     providers(): Promise<ProviderEntry[]>;
     connectKey(provider: string, key: string): Promise<void>;
@@ -804,6 +848,12 @@ export interface ProviderAuthPort {
     deleteProfile?(provider: string, id: string): Promise<void>;
     profileSettings?(): Promise<ProfileSettings>;
     setProfileSettings?(settings: ProfileSettings): Promise<ProfileSettings>;
+}
+export interface ProviderDiagnostic {
+    provider: string;
+    operation: string;
+    message: string;
+    status?: number;
 }
 // ---- questions.d.ts ----
 export interface QuestionOption {

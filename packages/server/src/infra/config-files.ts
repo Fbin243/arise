@@ -60,6 +60,7 @@ export function mergeRoutes(user: unknown, project: unknown): unknown[] {
 export function loadRepoConfig(path: string, home?: string): { config: AriseConfig } {
   const user = home === undefined ? {} : readCoreConfig(userConfigPath(home));
   const project = readCoreConfig(projectConfigPath(path));
+  if ("approval" in project) throw new Error("approval policy is user-scoped and cannot be set by a project");
   parseConfigObject(user);
   parseConfigObject(project);
   const merged = deepMerge(user, project);

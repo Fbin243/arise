@@ -57,3 +57,21 @@ test("project routes are evaluated before user routes and the project closing en
   expect(loadRepoConfig(repo, home).config.routes).toHaveLength(2);
   expect(mergeRoutes(undefined, "nope")).toEqual([]);
 });
+
+test("only user configuration can grant automation and invalid grants fail closed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "arise-approval-config-"));
+  const repo = join(dir, "repo");
+  const home = join(dir, "home");
+  mkdirSync(join(repo, ".arise"), { recursive: true });
+  mkdirSync(home);
+  const user = join(home, "config.yaml");
+  const project = join(repo, ".arise", "config.yaml");
+  expect(loadRepoConfig(repo, home).config.approval).toEqual({ allow: [] });
+  writeFileSync(user, "approval: { allow: [request_submit] }\n");
+  expect(loadRepoConfig(repo, home).config.approval.allow).toEqual(["request_submit"]);
+  writeFileSync(project, "approval: { allow: [] }\n");
+  expect(() => loadRepoConfig(repo, home)).toThrow("user-scoped");
+  writeFileSync(project, "");
+  writeFileSync(user, "approval: { allow: [provider_connect] }\n");
+  expect(() => loadRepoConfig(repo, home)).toThrow();
+});

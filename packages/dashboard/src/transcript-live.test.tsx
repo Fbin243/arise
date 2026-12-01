@@ -9,7 +9,7 @@ import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./a
 const window = new Window({ url: "http://transcript.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
-  window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+  window, document: window.document, HTMLElement: window.HTMLElement, ResizeObserver: window.ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -20,6 +20,26 @@ const session: TranscriptSession = { sessionId: "s1", agent: "builder", title: "
 const tool: TranscriptEntry = {
   kind: "tool", ts: 1100, name: "task", summary: "Inspect changes", input: "", output: "", status: "running", truncated: false,
 };
+
+test("a paused anchor survives migration into bounded earlier history and turn completion", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const entries: TranscriptEntry[] = Array.from({ length: 10000 }, (_, index) => ({
+    kind: "text", ts: index + 1000, text: `entry-${index}`, truncated: false,
+  }));
+  try {
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries }} active anchor="s1:9997" />));
+    expect(container.querySelector('[data-log-anchor="s1:9997"]')).not.toBeNull();
+    const appended: TranscriptEntry[] = [...entries, { kind: "text", ts: 20000, text: "new output", truncated: false }];
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: appended }} anchor="s1:9997" />));
+    expect(container.querySelector("details")?.open).toBe(true);
+    expect(container.querySelector('[data-log-anchor="s1:9997"]')).not.toBeNull();
+    expect(container.querySelectorAll("[data-log-anchor]").length).toBeLessThanOrEqual(29);
+    expect(container.textContent).toContain("new output");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 
 afterAll(async () => {
   for (const [key, descriptor] of originals) {

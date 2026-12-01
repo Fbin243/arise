@@ -4,6 +4,50 @@
   "title": "arise config",
   "type": "object",
   "properties": {
+    "approval": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "allow": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "request_submit",
+              "agent_ask",
+              "quest_approve",
+              "quest_restart",
+              "quest_resume",
+              "quest_retry_step",
+              "quest_skip_step",
+              "quest_goto_step",
+              "quest_form_reply",
+              "quest_signal",
+              "system_resume",
+              "daemon_restart",
+              "pipeline_run",
+              "cron_run",
+              "cron_enable",
+              "watch_run",
+              "watch_reset",
+              "watch_add",
+              "watch_resume",
+              "script_test",
+              "guardrail_test",
+              "webhook_test",
+              "registry_test",
+              "integration_enable",
+              "registry_enable",
+              "skills_import",
+              "config_init",
+              "doctor_scan"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "configVersion": {
       "default": 1,
       "type": "number",

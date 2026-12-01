@@ -7,6 +7,19 @@ import { claudeRouting } from "./claude-routing.js";
 import { claudeEnvironment } from "./claude-environment.js";
 import { createClaudeLogin } from "./claude-login.js";
 import { defaultClaudeHostSources } from "./profile-usage-host.js";
+import type { ProviderDiagnostic } from "@arise/sdk/ports";
+
+function httpStatus(error: unknown): number | undefined {
+  const seen = new Set<object>();
+  let current = error;
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+    if ("status" in current && typeof current.status === "number") return current.status;
+    if (!("cause" in current)) return undefined;
+    current = current.cause;
+  }
+  return undefined;
+}
 
 interface Options {
   root: string;
@@ -17,6 +30,7 @@ interface Options {
 
 export function claudeHost(base: Host, options: Options): Host {
   const accounts = new ClaudeAccounts(options.root);
+  const diagnostics = new Map<string, ProviderDiagnostic>();
   const events = new ClaudeEvents(options.warn);
   events.attach(base);
   const workers = new ClaudeWorkers(
@@ -27,15 +41,19 @@ export function claudeHost(base: Host, options: Options): Host {
         try {
           const credentials = await worker.credential.list();
           if (!credentials.some((item) => item.integrationID === "claude-agent")) {
-            await worker.integration.connect.external({ integrationID: "claude-agent", methodID: "claude-login", label: "Native account" });
+            await worker.credential.create({
+              integrationID: "claude-agent",
+              value: { type: "external", methodID: "claude-login" },
+              label: "Native account",
+            });
           }
           return worker;
         } catch (error) {
           await worker.close();
           throw error;
         }
-      } catch {
-        throw new Error("The isolated Claude account runtime could not be prepared. Other accounts were not changed.");
+      } catch (cause) {
+        throw new Error("The isolated Claude account runtime could not be prepared. Other accounts were not changed.", { cause });
       }
     },
     (worker) => events.attach(worker),
@@ -50,7 +68,25 @@ export function claudeHost(base: Host, options: Options): Host {
     message: routed.message,
     permission: routed.permission,
     event: { subscribe: events.subscribe },
-    model: { ...base.model, list: nativeModels(base, workers) },
+    model: {
+      ...base.model,
+      list: nativeModels(base, workers, (error) => {
+        if (error === undefined) {
+          diagnostics.delete("claude-agent");
+          return;
+        }
+        const status = httpStatus(error);
+        const diagnostic = {
+          provider: "claude-agent",
+          operation: "prepare-models",
+          message: "Native Claude account preparation failed. Other providers remain available. Retry or reconnect this account.",
+          ...(status === undefined ? {} : { status }),
+        };
+        diagnostics.set("claude-agent", diagnostic);
+        options.warn(JSON.stringify(diagnostic));
+      }),
+    },
+    providerDiagnostics: () => [...diagnostics.values()],
     claudeLogin: login,
     nativeAccounts: accounts,
     claudeUsageSources: (credential) => {
@@ -90,22 +126,29 @@ async function authenticated(login: NonNullable<Host["claudeLogin"]>, directory:
   }
 }
 
-function nativeModels(base: Host, workers: ClaudeWorkers): Host["model"]["list"] {
+function nativeModels(base: Host, workers: ClaudeWorkers, report: (error?: unknown) => void): Host["model"]["list"] {
   return async (input, request) => {
-    const credentials = await base.credential.list();
-    const active = credentials.find((item) => item.integrationID === "claude-agent" && item.active);
-    if (active === undefined || workers.accounts.directory(active.id) === undefined) return base.model.list(input, request);
-    const [shared, native] = await Promise.all([
-      base.model.list(input, request),
-      (await workers.worker(active.id)).model.list(input, request),
-    ]);
-    return {
-      ...shared,
-      data: [
-        ...shared.data.filter((item) => item.providerID !== "claude-agent"),
-        ...native.data.filter((item) => item.providerID === "claude-agent"),
-      ],
-    };
+    const shared = await base.model.list(input, request);
+    try {
+      const credentials = await base.credential.list();
+      const active = credentials.find((item) => item.integrationID === "claude-agent" && item.active);
+      if (active === undefined || workers.accounts.directory(active.id) === undefined) {
+        report();
+        return shared;
+      }
+      const native = await (await workers.worker(active.id)).model.list(input, request);
+      report();
+      return {
+        ...shared,
+        data: [
+          ...shared.data.filter((item) => item.providerID !== "claude-agent"),
+          ...native.data.filter((item) => item.providerID === "claude-agent"),
+        ],
+      };
+    } catch (error) {
+      report(error);
+      return { ...shared, data: shared.data.filter((item) => item.providerID !== "claude-agent") };
+    }
   };
 }
 

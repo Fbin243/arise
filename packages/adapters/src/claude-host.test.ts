@@ -9,12 +9,16 @@ import type { Host } from "./opencode-client.js";
 
 type Event = ReturnType<Host["event"]["subscribe"]> extends AsyncIterable<infer Item> ? Item : never;
 
-function fakeHost(name: string, calls: string[], active = ""): Host {
+function fakeHost(name: string, calls: string[], active = "", failCredential = false): Host {
   const events = createEventStream<Event>();
   const request: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const path = new URL(String(input)).pathname;
       calls.push(`${name}:${init?.method ?? "GET"}:${path}`);
+      if (path === "/api/credential" && init?.method === "POST") {
+        calls.push(`${name}:credential:${String(init.body)}`);
+        if (failCredential) return Response.json({ message: "credential-secret raw body" }, { status: 404 });
+      }
       return fakeResponse(name, path, init?.method ?? "GET", active);
     },
     { preconnect: fetch.preconnect },
@@ -122,23 +126,64 @@ test("worker setup errors are redacted and cleanup still closes the base runtime
   const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-host-"));
   try {
     const calls: string[] = [];
+    const cause = new Error("fake-sensitive-value");
     const host = claudeHost(fakeHost("base", calls), {
       root,
       env: {},
       warn: (message) => calls.push(message),
       create: async () => {
-        throw new Error("fake-sensitive-value");
+        throw cause;
       },
     });
     const accounts = host.nativeAccounts;
     if (accounts === undefined) throw new Error("Native routing missing");
     accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
     await expect(host.withProvider?.("claude-agent", "a", async () => undefined)).rejects.toThrow("could not be prepared");
+    await expect(host.withProvider?.("claude-agent", "a", async () => undefined)).rejects.toHaveProperty("cause", cause);
     expect(calls.join(" ")).not.toContain("fake-sensitive-value");
     expect((await host.model.list()).data).toHaveLength(2);
     await host.close();
     expect(calls).toContain("base:close");
   } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("native preparation failure preserves other models and recovers without changing account bindings", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-partial-"));
+  const calls: string[] = [];
+  let fail = true;
+  const host = claudeHost(fakeHost("base", calls, "a"), {
+    root,
+    env: {},
+    warn: (message) => calls.push(message),
+    create: async () => {
+      return fakeHost(fail ? "failed" : "recovered", calls, "", fail);
+    },
+  });
+  try {
+    const accounts = host.nativeAccounts;
+    if (!accounts) throw new Error("Missing native accounts");
+    const directory = join(accounts.root, crypto.randomUUID(), "claude");
+    accounts.bind("a", directory);
+    expect((await host.model.list()).data.map((model) => model.providerID)).toEqual(["other"]);
+    expect(host.providerDiagnostics?.()).toEqual([expect.objectContaining({ provider: "claude-agent", status: 404 })]);
+    expect(calls.join(" ")).not.toContain("credential-secret");
+    expect(accounts.directory("a")).toBe(directory);
+    expect(calls).toContain("failed:close");
+    fail = false;
+    expect((await host.model.list()).data.map((model) => model.modelID)).toEqual(["base", "recovered"]);
+    expect(host.providerDiagnostics?.()).toEqual([]);
+    expect(calls).toContain("recovered:POST:/api/credential");
+    const registration = calls.find((call) => call.startsWith("recovered:credential:"));
+    expect(JSON.parse(registration?.slice("recovered:credential:".length) ?? "null")).toEqual({
+      integrationID: "claude-agent",
+      value: { type: "external", methodID: "claude-login" },
+      label: "Native account",
+    });
+    expect(calls.some((call) => call.endsWith("/external"))).toBe(false);
+  } finally {
+    await host.close();
     await rm(root, { recursive: true });
   }
 });

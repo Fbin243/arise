@@ -22,6 +22,7 @@ function configValue(raw: string): Record<string, unknown> {
 
 export function writeConfigYaml(engine: QuestService, target: Target, raw: string): { path: string; reloadProblems: string[] } {
   const value = configValue(raw);
+  if (target.scope === "project" && "approval" in value) throw new HttpError(422, "approval policy is user-scoped");
   const parsed = ConfigSchema.safeParse(withoutPacks(value));
   if (!parsed.success) {
     throw new HttpError(

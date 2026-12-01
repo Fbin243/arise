@@ -33,6 +33,7 @@ export function readConfig(engine: QuestService, t: Target) {
 
 export function writeConfig(engine: QuestService, t: Target, value: unknown): { path: string; reloadProblems: string[] } {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "value must be an object");
+  if (t.scope === "project" && "approval" in value) throw new HttpError(422, "approval policy is user-scoped only");
   const parsed = ConfigSchema.safeParse(value);
   if (!parsed.success) {
     throw new HttpError(

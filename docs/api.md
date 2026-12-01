@@ -85,7 +85,7 @@ Create work with `POST /api/requests`, not `POST /api/quests`. The current ingre
 - `GET /api/quests/:id/activity?limit=100`: recent activity; limit is 1–200.
 - `GET /api/quests/:id/steps`: DAG and step progress.
 - `GET /api/quests/:id/timeline`: `{ transitions, costs }`.
-- `GET /api/quests/:id/transcript`: `{ sessions }`; unavailable transcripts return `503`, upstream errors `502`.
+- `GET /api/quests/:id/transcript`: `{ sessions }`; named sessions add `sessionName` and the originating `step`, while `agent` remains the actual agent id. Unavailable transcripts return `503`, upstream errors `502`.
 - `GET /api/quests/:id/transcript-page?sessionId=...`: one explicit authorized session, with optional `limit` (1–50, default 20), `maxBytes` (1024–262144, default 65536), `deadlineMs` (100–5000, default 3000) and opaque `cursor`. Primary-session or indexed stored ownership is required; no session enumeration. Page includes text-only redacted messages, `nextCursor`, `truncated`, `completeness`, `consistency:"live"` and explicit evidence limits. The installed client contract is 2.3.2; compatibility with runtime policy 2.3.0 is unverified, and upstream storage work remains unknown. Byte/count caps and cancellation do not prove upstream SQL boundedness. Errors preserve native codes: unsupported `501`, invalid cursor `400`, byte overflow `413`, deadline/cancellation `504`, upstream failure `502`; no fallback to the legacy transcript collection.
 - `GET /api/quests/:id/worktrees`: available worktrees.
 - `POST /api/quests/:id/worktree`: `{ target, confirm? }`; returns the selected worktree and branch. Confirmation required returns `409` with `needsConfirm` and `reasons`; refusal returns `422`.
@@ -234,7 +234,7 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 - `GET /api/integrations/:id`: one integration.
 - `PATCH /api/integrations/:id`: `{ enabled }`; also removes a stale `enabled` from the bundled pack entry under `packs` in the same file. Response: `{ ok, reloadProblems, integration }`.
 - `PUT /api/integrations/:id/config`: `{ value }` (configuration object).
-- `GET /api/models`: `{ available }`.
+- `GET /api/models`: `{ available, diagnostics }`. A failed isolated Claude account preparation does not hide other providers. Diagnostics contain sanitized `provider`, `operation`, `message` and optional HTTP `status`; retrying successfully clears them.
 - `GET /api/model-prices`: `{ source, fetchedAt, rates }` from the saved models.dev catalog, not a live refresh. No snapshot returns `fetchedAt: null` and empty rates; invalid saved data returns `503`. A timestamp is freshness evidence, not a guarantee prices remain current.
 - `GET /api/providers`: provider authentication state.
 - `POST /api/providers/:id/key`: `{ key }`.
@@ -252,6 +252,7 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 ## Settings and observability
 
 - `GET /api/config/schema`: global settings JSON Schema.
+- `GET /api/config/approval-policy`: fresh user-only `{ allow }` CLI automation policy, authenticated and `Cache-Control: no-store`. Invalid configuration fails closed; project configuration cannot define `approval`. See [CLI automation approval](config.md#cli-automation-approval).
 - `GET /api/config?scope=user|project&repo=...`: `{ scope, repo, path, exists, raw, value, effective }`; original YAML bytes, parsed file settings and effective merged/defaulted settings.
 - `PUT /api/config?scope=user|project&repo=...`: `{ value }` replaces general settings in the selected file, preserving existing `packs`. Alternatively, `{ raw }` validates and replaces the complete YAML file while retaining its formatting; this full-file form includes any `packs` content, so preserve unrelated settings explicitly.
 
