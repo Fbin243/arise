@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
 import { transcriptReader } from "./transcript-query";
 import { transcriptDocuments } from "./transcript-documents";
+import { useTranscriptViewport } from "./use-transcript-viewport";
 import { useFindDocuments } from "./page-find-index";
 import { Collapsible } from "./components/Collapsible";
 import { LoadingIndicator } from "./components/EmptyState";
@@ -99,7 +100,7 @@ function EntryContent({ entry, ...props }: EntryProps) {
 function Entry({ entry, ...props }: EntryProps) {
   if (entry.kind === "reasoning") return null;
   return (
-    <div data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
+    <div data-transcript-anchor="" data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
       <time data-find-document={`${props.index}:time`} dateTime={new Date(entry.ts).toISOString()} className="pt-1 font-mono text-3xs whitespace-nowrap text-dim">
         {formatTime(entry.ts)}
       </time>
@@ -181,21 +182,27 @@ interface BodyProps {
 }
 
 const Body = memo(function Body({ questId, sessions, activeSessionId, activeAgents }: BodyProps) {
+  const scroll = useTranscriptViewport(sessions);
   const turns = useMemo(() => transcriptTurns(sessions), [sessions]);
   const active = useMemo(() => activeTranscriptTurns(turns, activeAgents, activeSessionId), [turns, activeAgents, activeSessionId]);
-  if (sessions.length === 0) return <div className={transcriptEmpty}>Waiting for logs…</div>;
   const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
   return (
     <div className={transcriptBox}>
-      <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a new prompt starts a turn, not necessarily a retry.</p>
-      <ol aria-label="Log turn order" className="m-0 list-none divide-y divide-line border-l border-line p-0 pl-3">
-        {turns.map((turn, index) => (
-          <li key={turn.id} data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0 py-1">
-            {latest.get(turn.session.sessionId) === turn.id && <RuntimeQuestions questId={questId} sessionId={turn.session.sessionId} active={active.has(turn.id)} />}
-            <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={active.has(turn.id)} />
-          </li>
-        ))}
-      </ol>
+      {!scroll.following && <button type="button" className={ghostButton} onClick={scroll.latest}>Jump to latest</button>}
+      <div ref={scroll.viewport} data-transcript-viewport="" className="max-h-[70vh] overflow-y-auto overscroll-contain [overflow-anchor:none]" role="region" aria-label="Transcript" tabIndex={0}>
+        <div ref={scroll.content}>
+          {sessions.length === 0 && <div className={transcriptEmpty}>Waiting for logs…</div>}
+          <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a new prompt starts a turn, not necessarily a retry.</p>
+          <ol aria-label="Log turn order" className="m-0 list-none divide-y divide-line border-l border-line p-0 pl-3">
+            {turns.map((turn, index) => (
+              <li key={turn.id} data-transcript-anchor="" data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0 py-1">
+                {latest.get(turn.session.sessionId) === turn.id && <RuntimeQuestions questId={questId} sessionId={turn.session.sessionId} active={active.has(turn.id)} />}
+                <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={active.has(turn.id)} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
     </div>
   );
 });
@@ -233,7 +240,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
     >
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
       {!data && !error && <div className={transcriptEmpty}>Loading logs…</div>}
-      {data && <Body questId={questId} sessions={data.sessions} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
+      {data && <Body key={questId} questId={questId} sessions={data.sessions} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
     </Collapsible>
   );
 });

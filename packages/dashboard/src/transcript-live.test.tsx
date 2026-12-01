@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { TranscriptPanel, TranscriptSessionView } from "./TranscriptPanel";
 import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./api";
+import { createTranscriptViewport } from "./transcript-viewport";
+import { useTranscriptViewport } from "./use-transcript-viewport";
+import { PageFindContext } from "./page-find-state";
 
 const window = new Window({ url: "http://transcript.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -157,5 +160,153 @@ test("new turns from polling expand automatically and running older tools remain
     await act(async () => root.unmount());
     client.clear();
     container.remove();
+  }
+});
+
+test("live transcript scrolling preserves an unpinned reader and offers an explicit return to latest", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  let height = 1000;
+  const initial: TranscriptSession = { ...session, entries: [tool] };
+  client.setQueryData(["transcript", "scroll"], { sessions: [initial] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  try {
+    await act(async () => root.render(
+      <QueryClientProvider client={client}><TranscriptPanel questId="scroll" running activeSessionId="s1" /></QueryClientProvider>,
+    ));
+    const viewport = container.querySelector<HTMLElement>("[data-transcript-viewport]");
+    expect(viewport).not.toBeNull();
+    if (!viewport) throw new Error("Transcript viewport missing");
+    Object.defineProperties(viewport, {
+      scrollHeight: { configurable: true, get: () => height },
+      clientHeight: { configurable: true, value: 200 },
+    });
+    viewport.scrollTop = 300;
+    const event = document.createEvent("Event");
+    event.initEvent("scroll", false, false);
+    await act(async () => viewport.dispatchEvent(event));
+    const latest = [...container.querySelectorAll("button")].find((button) => button.textContent === "Jump to latest");
+    expect(latest).toBeDefined();
+    height = 1400;
+    await act(async () => {
+      client.setQueryData(["transcript", "scroll"], { sessions: [{ ...initial, entries: [tool, { kind: "text", ts: 1200, text: "Update", truncated: false }] }] });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(viewport.scrollTop).toBe(300);
+    await act(async () => latest?.click());
+    expect(viewport.scrollTop).toBe(1200);
+    expect(container.textContent).not.toContain("Jump to latest");
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+  }
+});
+
+test("transcript anchoring measures only the visible anchor and yields to search", () => {
+  const viewport = document.createElement("div");
+  const anchor = document.createElement("div");
+  anchor.setAttribute("data-transcript-anchor", "");
+  viewport.append(anchor);
+  let offset = 20;
+  let measured = 0;
+  const rect = (top: number): DOMRect => ({
+    x: 0, y: top, left: 0, right: 100, top, bottom: top + 200, width: 100, height: 200, toJSON: () => ({}),
+  });
+  viewport.getBoundingClientRect = () => rect(0);
+  anchor.getBoundingClientRect = () => { measured += 1; return rect(offset); };
+  const original = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => anchor });
+  Object.defineProperties(viewport, { scrollHeight: { value: 2000 }, clientHeight: { value: 200 } });
+  const following: boolean[] = [];
+  const scroll = createTranscriptViewport(viewport, (value) => following.push(value));
+  try {
+    scroll.latest();
+    expect(viewport.scrollTop).toBe(1800);
+    viewport.scrollTop = 400;
+    scroll.read(false);
+    offset = 120;
+    const previous = measured;
+    scroll.update(false);
+    expect(viewport.scrollTop).toBe(500);
+    expect(measured - previous).toBe(2);
+    offset = 220;
+    scroll.update(true);
+    expect(viewport.scrollTop).toBe(500);
+    anchor.remove();
+    viewport.scrollTop = 600;
+    scroll.read(true);
+    scroll.update(false);
+    expect(viewport.scrollTop).toBe(600);
+    scroll.latest();
+    expect(viewport.scrollTop).toBe(1800);
+    expect(following).toEqual([false, true]);
+  } finally {
+    if (original) Object.defineProperty(document, "elementFromPoint", original);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+  }
+});
+
+function ViewportFixture({ revision }: { revision: number }) {
+  const scroll = useTranscriptViewport(revision);
+  return <div ref={scroll.viewport} data-viewport=""><div ref={scroll.content}>{revision}</div></div>;
+}
+
+test("resize following is coalesced, suspended during find and disconnected on unmount", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  let callback: (() => void) | undefined;
+  let disconnected = 0;
+  let observed = 0;
+  class Observer {
+    constructor(changed: () => void) { callback = changed; }
+    observe() { observed += 1; }
+    disconnect() { disconnected += 1; }
+  }
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: Observer });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const render = (query: string) => <PageFindContext value={query}><ViewportFixture revision={1} /></PageFindContext>;
+  try {
+    await act(async () => root.render(render("")));
+    const viewport = container.querySelector<HTMLElement>("[data-viewport]");
+    if (!viewport) throw new Error("Viewport missing");
+    let height = 1000;
+    let writes = 0;
+    let top = 0;
+    Object.defineProperties(viewport, {
+      scrollTop: { get: () => top, set: (value: number) => { writes += 1; top = value; } },
+      scrollHeight: { get: () => height },
+      clientHeight: { value: 200 },
+    });
+    await act(async () => {
+      callback?.();
+      callback?.();
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(observed).toBe(2);
+    expect(writes).toBe(1);
+    expect(top).toBe(800);
+    await act(async () => root.render(render("needle")));
+    height = 2000;
+    await act(async () => {
+      callback?.();
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(top).toBe(800);
+    await act(async () => root.render(render("")));
+    expect(top).toBe(800);
+    callback?.();
+    await act(async () => root.unmount());
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    expect(disconnected).toBe(1);
+    expect(writes).toBe(2);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    if (original) Object.defineProperty(globalThis, "ResizeObserver", original);
+    else Reflect.deleteProperty(globalThis, "ResizeObserver");
   }
 });
