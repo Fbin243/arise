@@ -40,6 +40,7 @@ writeFileSync(
     useCliRunner: true,
     workerModule: join(root, "packages/server/src/upgrade/worker-main.ts"),
     recoveryModule: join(root, "packages/server/src/upgrade/recovery-main.ts"),
+    supervisorModule: join(root, "packages/sdk/src/process-supervisor.ts"),
   }),
 );
 for (const target of targets) {

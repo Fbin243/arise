@@ -114,4 +114,28 @@ describe("embed assets", () => {
     expect(result.stdout.toString()).toBe('["fixed-operation"]');
     expect(result.stderr.toString()).toBe("");
   });
+
+  it("dispatches process supervision before the public CLI loads", () => {
+    const root = tree({
+      "assets.ts": "export function registerEmbeddedAssets() {}",
+      "main.ts": 'throw new Error("Public CLI must not load");',
+      "supervisor.ts": 'export async function processSupervisorMain() { process.stdout.write("supervised"); return 0; }',
+    });
+    writeFileSync(
+      join(root, "entry.ts"),
+      renderEntry({
+        files: {},
+        hash: "supervisor",
+        assetsModule: join(root, "assets.ts"),
+        mainModule: join(root, "main.ts"),
+        runnerModule: "/must-not-load.ts",
+        useCliRunner: true,
+        supervisorModule: join(root, "supervisor.ts"),
+      }),
+    );
+    const result = Bun.spawnSync([process.execPath, join(root, "entry.ts"), "__arise-process-supervisor"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe("supervised");
+    expect(result.stderr.toString()).toBe("");
+  });
 });

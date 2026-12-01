@@ -1,0 +1,121 @@
+import { expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnManaged } from "./managed-process.js";
+import { probeProcess } from "./process-identity.js";
+import { openProcessLedger } from "./process-ledger.js";
+
+test("managed execution preserves input, environment, output and exit codes, then releases its record", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  try {
+    const child = await spawnManaged(["sh", "-c", 'cat; printf "$VALUE" >&2; exit 7'], {
+      root,
+      env: { PATH: "/usr/bin:/bin", VALUE: "secret" },
+    });
+    const ledger = openProcessLedger(root);
+    const records = ledger.read();
+    expect(records).toHaveLength(1);
+    expect(records[0]?.process.pid).toBe(child.pid);
+    expect(JSON.stringify(records)).not.toContain("secret");
+    child.stdin.write("input");
+    await child.stdin.end();
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect({ code, out, err }).toEqual({ code: 7, out: "input", err: "secret" });
+    expect(ledger.read()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("unreadable or unknown ledger content prevents command execution", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  const marker = join(root, "executed");
+  try {
+    await Bun.write(join(root, "unknown"), "corrupt");
+    await expect(spawnManaged(["sh", "-c", 'touch "$1"', "sh", marker], { root, env: { PATH: "/usr/bin:/bin" } })).rejects.toThrow();
+    expect(existsSync(marker)).toBe(false);
+    expect(readFileSync(join(root, "unknown"), "utf8")).toBe("corrupt");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 10000);
+
+test("missing commands reject and remove their ownership records", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  try {
+    await expect(spawnManaged(["arise-command-that-does-not-exist"], { root, env: { PATH: "/usr/bin:/bin" } })).rejects.toThrow();
+    expect(openProcessLedger(root).read()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+async function until(check: () => boolean): Promise<void> {
+  for (let retry = 0; retry < 200; retry++) {
+    if (check()) return;
+    await Bun.sleep(25);
+  }
+  throw new Error("managed cleanup did not finish");
+}
+
+test("guardian survives owner SIGKILL and kills TERM-resistant descendants", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  const ledgerRoot = join(root, "ledger");
+  const marker = join(root, "descendant");
+  const source = `
+    import { spawnManaged } from ${JSON.stringify(join(import.meta.dir, "managed-process.ts"))};
+    const child = await spawnManaged(["sh", "-c", 'trap "" TERM; sh -c \\'trap "" TERM; echo $$ > "$1"; exec sleep 60\\' sh "$1" & wait', "sh", ${JSON.stringify(marker)}], { root: ${JSON.stringify(ledgerRoot)}, env: { PATH: "/usr/bin:/bin" } });
+    await child.exited;
+  `;
+  const owner = Bun.spawn([process.execPath, "-e", source], { stdout: "ignore", stderr: "pipe" });
+  let descendant = 0;
+  let guardian = 0;
+  try {
+    await until(() => existsSync(marker));
+    descendant = Number(readFileSync(marker, "utf8").trim());
+    guardian = openProcessLedger(ledgerRoot).read()[0]?.process.pid ?? 0;
+    expect(descendant).toBeGreaterThan(1);
+    expect(guardian).toBeGreaterThan(1);
+    owner.kill("SIGKILL");
+    await owner.exited;
+    await until(() => probeProcess(guardian).status === "dead");
+    await until(() => probeProcess(descendant).status === "dead");
+    expect(probeProcess(descendant).status).toBe("dead");
+  } finally {
+    owner.kill("SIGKILL");
+    await owner.exited;
+    for (const pid of [guardian, descendant]) {
+      if (pid > 1 && probeProcess(pid).status === "alive") process.kill(pid, "SIGKILL");
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("compiled execution uses the embedded supervisor without a Bun executable on PATH", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-native-")));
+  try {
+    const source = join(root, "entry.ts");
+    const binary = join(root, "native");
+    await Bun.write(
+      source,
+      `
+      import { processSupervisorMain } from ${JSON.stringify(join(import.meta.dir, "process-supervisor.ts"))};
+      import { spawnManaged } from ${JSON.stringify(join(import.meta.dir, "managed-process.ts"))};
+      if (process.argv[2] === "__arise-process-supervisor") process.exit(await processSupervisorMain());
+      const child = await spawnManaged(["/bin/sh", "-c", "printf native; exit 9"], { root: ${JSON.stringify(join(root, "ledger"))}, env: { PATH: "/usr/bin:/bin" } });
+      const [code, output] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+      process.stdout.write(JSON.stringify({ code, output }));
+    `,
+    );
+    const build = Bun.spawn([process.execPath, "build", "--compile", source, "--outfile", binary], { stdout: "ignore", stderr: "pipe" });
+    const [buildCode, buildError] = await Promise.all([build.exited, new Response(build.stderr).text()]);
+    expect({ code: buildCode, error: buildError.includes("error:") }).toEqual({ code: 0, error: false });
+    const child = Bun.spawn([binary], { stdout: "pipe", stderr: "pipe", env: { PATH: "/usr/bin:/bin" } });
+    const [code, output, error] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect({ code, output, error }).toEqual({ code: 0, output: '{"code":9,"output":"native"}', error: "" });
+    expect(openProcessLedger(join(root, "ledger")).read()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);

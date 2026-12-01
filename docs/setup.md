@@ -204,6 +204,16 @@ An embedding application (such as a desktop shell) can set `ARISE_PARENT_PID` to
 
 Node/Bun consumers can use `probeProcess` from `@arise/sdk/process` to obtain `{ pid, startId, groupId }` from a targeted PID query. Linux start IDs use `/proc/<pid>/stat` start ticks; macOS uses `utc:` followed by the `ps -o lstart=` format with a fixed UTC timezone and C locale, independent of the caller's environment. Legacy untagged macOS home-lock identities cannot be compared safely: they preserve ownership until the recorded PID is confirmed gone. Keep this Node-only subpath out of browser imports. Unsupported platforms and unavailable or malformed identity data return `unknown`. This probe does not supervise children or clean orphaned resources.
 
+### Managed script and shell execution
+
+The script runner and shell runner use `spawnManaged` from `@arise/sdk/managed-process`. A detached supervisor creates a process group, durably registers its identity and its owner's identity, and waits for the owner's acknowledgement before running the command. Commands and environment variables travel over IPC, not through the ledger. The supervisor watches the owner independently, including after owner `SIGKILL`, and sends group-wide TERM followed by KILL after two seconds. Normal completion also terminates remaining descendants. Descendants that deliberately leave the process group are not covered.
+
+Ownership records live in `$ARISE_HOME/state/ownership` (default `~/.arise/state/ownership`): directory mode `0700`, files `0600`. Symlinks, unknown entries, invalid records and unsafe permissions fail closed. Do not put unrelated files in this directory.
+
+The daemon runs process reconciliation at startup and every fifteen minutes, logging the report. Reconciliation ignores records younger than sixty seconds, preserves live or unknown owners, revalidates identities before each signal, and limits a sweep to twenty-five candidate process groups. `reconcileProcesses` from `@arise/sdk/process-reconcile` supports mutation-free dry runs; unreadable or invalid ledger entries abort the sweep before any cleanup.
+
+This is partial supervision coverage, not repository-wide orphan prevention. Other spawning sites, restart/upgrade ownership handoffs, filesystem-resource registration and cleanup, public janitor HTTP/CLI/dashboard operations, and spawn-bypass enforcement are not implemented yet. A dead supervisor identity alone does not authorize signalling a surviving group.
+
 While running, the daemon writes `$ARISE_HOME/state/daemon.pid` (mode `0600`): line 1 is the daemon pid, line 2 the `ARISE_PARENT_PID` when set. A graceful stop removes it; after a crash the file may be stale, so check that the pid is alive before trusting it.
 
 The desktop app bundles this binary as a sidecar and starts `arise daemon` with `ARISE_PARENT_PID` set; see [Desktop app](desktop.md). The bundled daemon uses the same `ARISE_HOME` (default `~/.arise`) and `ARISE_PORT` as a daemon you start yourself, so the app attaches to a running daemon instead of starting a second one.

@@ -39,6 +39,7 @@ import { FileLog } from "../infra/logger.js";
 import { completionNamer } from "../infra/namer.js";
 import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
+import { ProcessJanitor } from "../infra/process-janitor.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
 import { awaitUpgradeLaunch, createUpgradeRuntime, resolveUpgradeBoot } from "./upgrade.js";
@@ -139,7 +140,10 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
     runtime,
     repo: createGitRepo(cfg.worktreeRoot),
     workdir: createScratchDirs(),
-    shell: createShellRunner(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
+    shell: createShellRunner({
+      env: env.inherited(),
+      ...(summaryModel === undefined ? {} : { summarize: completionSummarizer(runtime.complete, summaryModel) }),
+    }),
   };
   const moduleHost = new ModuleHost({
     assetsDir: roots.builtins,
@@ -318,6 +322,7 @@ async function serveOwned(
   const hosts = new HostAllowlist(cfg.allowedHosts);
   const webhookHosts = new HostAllowlist(cfg.allowedHosts);
   const tunnels = tunnelState(cfg, log, { hosts: webhookHosts, url });
+  const janitor = new ProcessJanitor(join(cfg.home, "state", "ownership"), (report) => log.info({ report }, "ownership reconciliation"));
   const activate = async () => {
     await tunnels.start();
     await producers.activate();
@@ -340,6 +345,7 @@ async function serveOwned(
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
+  janitor.start();
 
   return {
     service,
@@ -352,6 +358,7 @@ async function serveOwned(
       removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();
+      janitor.stop();
       cdc.stop();
       tunnels.stop();
       await moduleHost.stopAll();

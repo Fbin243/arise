@@ -1,7 +1,35 @@
-import { execa } from "execa";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import type { ShellCommandResult, ShellPort } from "@arise/sdk/ports";
 
 export type Summarizer = (text: string) => Promise<string>;
+
+interface ExecutionOptions {
+  timeout: number;
+  env: Record<string, string | undefined> | undefined;
+}
+
+async function execute(dir: string, command: string, options: ExecutionOptions): Promise<{ exitCode: number; all: string }> {
+  const child = await spawnManaged(["/bin/sh", "-c", command], { cwd: dir, env: options.env });
+  let all = "";
+  let timedOut = false;
+  const collect = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) all = `${all}${decoder.decode(chunk, { stream: true })}`.slice(-6000);
+    all = `${all}${decoder.decode()}`.slice(-6000);
+  };
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill();
+  }, options.timeout);
+  try {
+    await child.stdin.end();
+    const [exitCode] = await Promise.all([child.exited, collect(child.stdout), collect(child.stderr)]);
+    if (timedOut) throw new Error("shell command timed out");
+    return { exitCode, all };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function completionSummarizer(complete: (model: string, prompt: string) => Promise<string>, model: string): Summarizer {
   return (text) =>
@@ -44,16 +72,17 @@ function outputTail(text: string): string {
   return tail.length > TAIL_CHARS ? tail.slice(-TAIL_CHARS) : tail;
 }
 
-export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string> } = {}): ShellPort {
+export function createShellRunner(
+  opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string | undefined> } = {},
+): ShellPort {
   const serial = new Mutex();
   const timeout = opts.timeoutMs ?? 15 * 60_000;
-  const envOptions = opts.env === undefined ? {} : { env: opts.env, extendEnv: false };
   return {
     async run(dir, commands) {
       const results: ShellCommandResult[] = [];
       const failures: string[] = [];
       for (const c of commands) {
-        const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, ...envOptions });
+        const exec = () => execute(dir, c.run, { timeout, env: opts.env });
         const started = performance.now();
         const r = await (c.serial ? serial.run(exec) : exec());
         const ok = r.exitCode === 0;

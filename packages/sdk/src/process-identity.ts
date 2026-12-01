@@ -61,18 +61,25 @@ function readIdentity(pid: number, deps: ProcessProbeDeps): ProcessIdentity | un
   return undefined;
 }
 
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof Error && Reflect.get(error, "code") === code;
+}
+
 export function probeProcess(pid: number, deps: ProcessProbeDeps = system): ProcessObservation {
   if (!Number.isSafeInteger(pid) || pid < 1) return { status: "unknown" };
-  try {
-    deps.signal(pid);
-  } catch (error) {
-    const dead = error instanceof Error && Reflect.get(error, "code") === "ESRCH";
-    return { status: dead ? "dead" : "unknown" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      deps.signal(pid);
+    } catch (error) {
+      const dead = hasCode(error, "ESRCH");
+      return { status: dead ? "dead" : "unknown" };
+    }
+    try {
+      const identity = readIdentity(pid, deps);
+      return identity === undefined ? { status: "unknown" } : { status: "alive", identity };
+    } catch (error) {
+      if (!hasCode(error, "ETIMEDOUT")) return { status: "unknown" };
+    }
   }
-  try {
-    const identity = readIdentity(pid, deps);
-    return identity === undefined ? { status: "unknown" } : { status: "alive", identity };
-  } catch {
-    return { status: "unknown" };
-  }
+  return { status: "unknown" };
 }

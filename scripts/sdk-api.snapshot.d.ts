@@ -457,6 +457,22 @@ export interface Module {
     webhooks?: Record<string, WebhookParser>;
     channels?: readonly Channel[];
 }
+// ---- managed-process.d.ts ----
+export interface ManagedProcessOptions {
+    cwd?: string | undefined;
+    env?: Record<string, string | undefined> | undefined;
+    argv0?: string | undefined;
+    root?: string | undefined;
+}
+export interface ManagedProcess {
+    pid: number;
+    stdin: Bun.FileSink;
+    stdout: ReadableStream<Uint8Array>;
+    stderr: ReadableStream<Uint8Array>;
+    exited: Promise<number>;
+    kill(): void;
+}
+export declare function spawnManaged(command: string[], options: ManagedProcessOptions): Promise<ManagedProcess>;
 // ---- plugin.d.ts ----
 export { z } from "zod";
 export * from "./action.js";
@@ -692,6 +708,62 @@ export interface ProcessProbeDeps {
     query(pid: number): string;
 }
 export declare function probeProcess(pid: number, deps?: ProcessProbeDeps): ProcessObservation;
+// ---- process-ledger.d.ts ----
+import type { ProcessIdentity } from "./process-identity.js";
+export interface ProcessRecord {
+    version: 1;
+    id: string;
+    createdAt: number;
+    owner: ProcessIdentity;
+    process: ProcessIdentity;
+}
+export interface ProcessLedger {
+    root: string;
+    register(owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord;
+    read(): ProcessRecord[];
+    remove(entry: ProcessRecord): void;
+}
+export declare function openProcessLedger(path: string, create?: boolean): ProcessLedger;
+// ---- process-reconcile.d.ts ----
+import { type ProcessObservation } from "./process-identity.js";
+export interface ReconcileOptions {
+    dryRun?: boolean;
+    now?: number;
+    probe?: (pid: number) => ProcessObservation;
+    signal?: (group: number, signal: NodeJS.Signals) => void;
+    sleep?: (ms: number) => Promise<void>;
+}
+export interface ReconcileAction {
+    id: string;
+    pid: number;
+    result: "live-owner" | "grace" | "unknown" | "identity-changed" | "would-stop" | "stopped" | "removed" | "capped";
+}
+export interface ReconcileReport {
+    dryRun: boolean;
+    actions: ReconcileAction[];
+    error?: string;
+}
+export declare function reconcileProcesses(root: string, options?: ReconcileOptions): Promise<ReconcileReport>;
+// ---- process-supervisor.d.ts ----
+import { type ProcessIdentity } from "./process-identity.js";
+import { type ProcessRecord } from "./process-ledger.js";
+import type { ProcessObservation } from "./process-identity.js";
+export interface SupervisorDeps {
+    pid: number;
+    probe(pid: number): ProcessObservation;
+    register(root: string, owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord;
+    send(message: object): Promise<boolean>;
+    receive(): Promise<unknown>;
+    launch(command: string[], argv0: string | undefined): {
+        exited: Promise<number>;
+    };
+    signal(group: number, kind: NodeJS.Signals): void;
+    onSignal(stop: () => void): void;
+    watch(check: () => void): () => void;
+    escalate(kill: () => void): void;
+}
+export declare function processSupervisorMain(deps?: SupervisorDeps): Promise<number>;
+export declare function processSupervisorArgv(): string[];
 // ---- protocol.d.ts ----
 export * from "./script.js";
 export * from "./signature.js";

@@ -92,6 +92,45 @@ test("real targeted probing identifies this process and its process group", () =
   expect(observed.identity.startId).not.toBe("");
 });
 
+test("retries transient query timeouts with fresh liveness checks and a fixed attempt limit", () => {
+  let queries = 0;
+  let signals = 0;
+  const transient = deps({
+    signal: () => {
+      signals++;
+    },
+    query: () => {
+      queries++;
+      if (queries < 3) throw Object.assign(new Error("query timed out"), { code: "ETIMEDOUT" });
+      return "42 Wed Dec  2 09:00:00 2026";
+    },
+  });
+  expect(probeProcess(123, transient).status).toBe("alive");
+  expect({ queries, signals }).toEqual({ queries: 3, signals: 3 });
+  queries = 0;
+  expect(
+    probeProcess(123, {
+      ...transient,
+      query: () => {
+        queries++;
+        throw Object.assign(new Error("query timed out"), { code: "ETIMEDOUT" });
+      },
+    }),
+  ).toEqual({ status: "unknown" });
+  expect(queries).toBe(3);
+  signals = 0;
+  queries = 0;
+  expect(
+    probeProcess(123, {
+      ...transient,
+      signal: () => {
+        signals++;
+        if (signals > 1) throw Object.assign(new Error("gone"), { code: "ESRCH" });
+      },
+    }),
+  ).toEqual({ status: "dead" });
+});
+
 test("process identity is stable across supervisor and child timezone environments", () => {
   const modulePath = new URL("./process-identity.ts", import.meta.url).pathname;
   const code = `const { probeProcess } = await import(${JSON.stringify(modulePath)}); process.stdout.write(JSON.stringify(probeProcess(${String(process.pid)})));`;
