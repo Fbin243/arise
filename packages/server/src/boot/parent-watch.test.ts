@@ -48,6 +48,54 @@ test("a stopped watcher never fires", async () => {
   expect(gone).toBe(0);
 });
 
+test.each([undefined, ""])("a reused parent pid exits after an unreadable identity of %s", async (unreadable) => {
+  let identity: string | undefined = "original";
+  let gone = 0;
+  const watch = watchParent(
+    4242,
+    () => {
+      gone += 1;
+    },
+    { intervalMs: 5, alive: () => true, startId: () => identity },
+  );
+  try {
+    await sleep(20);
+    expect(gone).toBe(0);
+    identity = unreadable;
+    await sleep(20);
+    expect(gone).toBe(0);
+    identity = "replacement";
+    await sleep(30);
+    expect(gone).toBe(1);
+  } finally {
+    watch.stop();
+  }
+});
+
+test.each([undefined, ""])("an initially unreadable identity of %s is captured once available", async (unreadable) => {
+  let identity: string | undefined = unreadable;
+  let gone = 0;
+  const watch = watchParent(
+    4242,
+    () => {
+      gone += 1;
+    },
+    { intervalMs: 5, alive: () => true, startId: () => identity },
+  );
+  try {
+    await sleep(20);
+    expect(gone).toBe(0);
+    identity = "original";
+    await sleep(20);
+    expect(gone).toBe(0);
+    identity = "replacement";
+    await sleep(30);
+    expect(gone).toBe(1);
+  } finally {
+    watch.stop();
+  }
+});
+
 test("the default poll interval is two seconds", () => {
   expect(PARENT_POLL_MS).toBe(2000);
 });
