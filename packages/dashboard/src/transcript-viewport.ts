@@ -1,5 +1,5 @@
 interface Anchor {
-  element: HTMLElement;
+  element: Element;
   offset: number;
 }
 
@@ -9,12 +9,43 @@ export interface TranscriptViewport {
   latest(): void;
 }
 
+interface VisibleChild {
+  element: Element;
+  bounds: DOMRect;
+}
+
+function firstVisibleChild(parent: Element, viewport: DOMRect): VisibleChild | undefined {
+  const children = parent.children;
+  let start = 0;
+  let end = children.length;
+  let visible: VisibleChild | undefined;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    const element = children.item(middle);
+    if (!element) break;
+    const bounds = element.getBoundingClientRect();
+    if (bounds.bottom <= viewport.top) {
+      start = middle + 1;
+    } else {
+      visible = { element, bounds };
+      end = middle;
+    }
+  }
+  return visible && visible.bounds.top < viewport.bottom ? visible : undefined;
+}
+
 function visibleAnchor(viewport: HTMLElement): Anchor | undefined {
   const bounds = viewport.getBoundingClientRect();
-  const hit = viewport.ownerDocument.elementFromPoint?.(bounds.left + 16, bounds.top + 16);
-  const element = hit?.closest<HTMLElement>("[data-transcript-anchor]");
-  if (!element || !viewport.contains(element)) return undefined;
-  return { element, offset: element.getBoundingClientRect().top - bounds.top };
+  let current: Element = viewport;
+  let anchor: Anchor | undefined;
+  let child = firstVisibleChild(current, bounds);
+  while (child) {
+    current = child.element;
+    if (current.hasAttribute("data-transcript-anchor")) anchor = { element: current, offset: child.bounds.top - bounds.top };
+    if (current.hasAttribute("data-transcript-entry")) break;
+    child = firstVisibleChild(current, bounds);
+  }
+  return anchor;
 }
 
 export function createTranscriptViewport(viewport: HTMLElement, changed: (following: boolean) => void): TranscriptViewport {

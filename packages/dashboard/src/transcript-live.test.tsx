@@ -310,3 +310,67 @@ test("resize following is coalesced, suspended during find and disconnected on u
     else Reflect.deleteProperty(globalThis, "ResizeObserver");
   }
 });
+
+function geometry(top: number, bottom: number, left = 0): DOMRect {
+  return { x: left, y: top, top, bottom, left, right: 800, width: 800 - left, height: bottom - top, toJSON: () => ({}) };
+}
+
+test("an indented visible entry stays anchored when earlier content in its active turn grows", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const entries: TranscriptEntry[] = [tool, ...Array.from({ length: 9999 }, (_, index): TranscriptEntry => ({
+    kind: "text", ts: 1200 + index, text: `Loaded entry ${index}`, truncated: false,
+  }))];
+  client.setQueryData(["transcript", "nested-scroll"], { sessions: [{ ...session, entries }] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  const original = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+  try {
+    await act(async () => root.render(
+      <QueryClientProvider client={client}><TranscriptPanel questId="nested-scroll" running activeSessionId="s1" /></QueryClientProvider>,
+    ));
+    const viewport = container.querySelector<HTMLElement>("[data-transcript-viewport]");
+    const target = container.querySelector("[data-find-document='9998:text']")?.closest<HTMLElement>("[data-transcript-anchor]");
+    const turn = container.querySelector<HTMLElement>("[data-log-turn]");
+    if (!viewport || !target || !turn) throw new Error("Nested transcript fixture missing");
+    expect(entries).toHaveLength(10000);
+    expect(viewport.querySelectorAll("[data-transcript-anchor]").length).toBeLessThanOrEqual(30);
+    Object.defineProperties(viewport, { scrollHeight: { value: 2000 }, clientHeight: { value: 200 } });
+    viewport.scrollTop = 400;
+    let growth = 0;
+    const delta = () => viewport.scrollTop - 400;
+    viewport.getBoundingClientRect = () => geometry(0, 200);
+    let node: Element = target;
+    while (node !== viewport) {
+      const parent = node.parentElement;
+      if (!parent) throw new Error("Entry is outside viewport");
+      let before = true;
+      for (const child of parent.children) {
+        if (child === node) { before = false; continue; }
+        const previous = before;
+        child.getBoundingClientRect = () => previous
+          ? geometry(-200 + growth - delta(), -20 + growth - delta())
+          : geometry(2000 - delta(), 2200 - delta());
+      }
+      node.getBoundingClientRect = () => geometry(-300 - delta(), 3000 + growth - delta(), 48);
+      node = parent;
+    }
+    target.getBoundingClientRect = () => geometry(-10 + growth - delta(), 90 + growth - delta(), 48);
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true, value: (x: number) => x < target.getBoundingClientRect().left ? turn : target,
+    });
+    const scroll = createTranscriptViewport(viewport, () => undefined);
+    scroll.read(false);
+    growth = 100;
+    scroll.update(false);
+    expect(viewport.scrollTop).toBe(500);
+    expect(target.getBoundingClientRect().top).toBe(-10);
+  } finally {
+    if (original) Object.defineProperty(document, "elementFromPoint", original);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+  }
+});

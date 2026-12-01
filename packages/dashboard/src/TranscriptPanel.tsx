@@ -100,7 +100,7 @@ function EntryContent({ entry, ...props }: EntryProps) {
 function Entry({ entry, ...props }: EntryProps) {
   if (entry.kind === "reasoning") return null;
   return (
-    <div data-transcript-anchor="" data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
+    <div data-transcript-anchor="" data-transcript-entry="" data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
       <time data-find-document={`${props.index}:time`} dateTime={new Date(entry.ts).toISOString()} className="pt-1 font-mono text-3xs whitespace-nowrap text-dim">
         {formatTime(entry.ts)}
       </time>

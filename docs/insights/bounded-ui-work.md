@@ -67,6 +67,18 @@ Batch bursts before updating React state. Preserve ordered retained log entries,
 flush pending entries when pausing, and follow the tail only while the reader is
 pinned to it. Keep retention limits separate from the number of mounted rows.
 
+Transcript anchoring descends vertically ordered DOM children with binary search,
+stopping at a `data-transcript-entry` row. Keep these layout containers in vertical
+document order. A fixed left-margin hit test can select the enclosing turn instead
+of an indented entry and miss growth earlier in that same turn.
+
+The transcript regressions use a 10,000-entry loaded history with at most 30 mounted
+anchors, plus 100- and 10,000-mounted-entry geometry fixtures with an 800 × 200
+viewport. Anchor selection measures fewer than 20 entry rectangles and a growth
+update fewer than 25, without selector scans or point hit tests. These Bun/Happy DOM
+tests use deterministic nested geometry; they are functional and work-bound
+evidence, not browser latency or native WebView responsiveness measurements.
+
 Coalesce pointer and wheel transforms into animation frames. Functional updates
 must accumulate against the latest pending transform. Keep static graph content
 outside transform-only rerenders.
