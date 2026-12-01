@@ -159,6 +159,7 @@ test("dry runs default to self-hosted Apple silicon with both Darwin CLI archive
     "arise-0.0.0-darwin-arm64.tar.gz",
     "arise-0.0.0-darwin-x64.tar.gz",
     "darwin-arm64-Arise_0.0.0_aarch64.dmg",
+    "darwin-arm64-desktop-build.json",
   ]);
 });
 
@@ -175,7 +176,7 @@ test("dispatch tag wins over the ref and optional arm runners require opt-in", (
     "linux-x64",
     "linux-arm64",
   ]);
-  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(9);
+  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(12);
   expect(releaseConfig({ GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v2.0.0" }, "0.0.0")["tag"]).toBe("v2.0.0");
 });
 
@@ -194,7 +195,7 @@ test("Linux needs exact explicit opt-in even when optional desktop ARM is enable
   }
   const config = releaseConfig({ LINUX_RELEASE: "true" }, "1.0.0");
   expect(JSON.parse(config["desktop_matrix"] ?? "").include).toHaveLength(2);
-  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(7);
+  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(9);
 });
 
 test("runner override accepts hosted labels and rejects malformed or injectable values", () => {

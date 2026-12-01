@@ -188,6 +188,8 @@ jobs:
       - name: normalize Debian package version
         if: runner.os == 'Linux'
         run: bun scripts/debian-version.ts "$VERSION" release/*.deb
+      - name: record desktop build identity
+        run: bun scripts/desktop-artifacts.ts release "$TARGET" dist/build-info.json
       - name: bundle size budget
         run: bun scripts/size-budget.ts 150 release/*
       - name: smoke the macOS bundle

@@ -23,10 +23,11 @@ export function expectedAssets(version: string, targets: readonly string[], desk
   return [
     ...targets.map((target) => `arise-${version}-${target}.tar.gz`),
     ...desktops.flatMap((target) => {
-      if (target === "darwin-arm64") return [`${target}-Arise_${version}_aarch64.dmg`];
+      const build = `${target}-desktop-build.json`;
+      if (target === "darwin-arm64") return [`${target}-Arise_${version}_aarch64.dmg`, build];
       const arch = target === "linux-x64" ? "amd64" : "aarch64";
       const debArch = target === "linux-x64" ? "amd64" : "arm64";
-      return [`${target}-Arise_${version}_${arch}.AppImage`, `${target}-Arise_${version}_${debArch}.deb`];
+      return [`${target}-Arise_${version}_${arch}.AppImage`, `${target}-Arise_${version}_${debArch}.deb`, build];
     }),
   ].sort();
 }

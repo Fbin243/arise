@@ -6,6 +6,7 @@ import { publicKeyOf } from "../packages/server/src/upgrade/signing.ts";
 import { TRUSTED_RELEASE_KEYS, type TrustedKey } from "../packages/server/src/upgrade/trust.ts";
 import { type ReleaseSigningEnv, releaseSigningEnv } from "./release-signing-env.ts";
 import { releaseDirReady, writeSignedManifest } from "./upgrade-manifest.ts";
+import { signDesktopArtifacts } from "./desktop-artifacts.ts";
 
 export function validateReleaseSigner(env: ReleaseSigningEnv, trusted: readonly TrustedKey[]): { privateKey: string; keyId: string } {
   const { privateKey, keyId, publicKey } = env;
@@ -33,6 +34,7 @@ export function signRelease(dir: string, tag: string, env: ReleaseSigningEnv, tr
   }
   const result = writeSignedManifest(dir, tag, signer.privateKey, signer.keyId);
   if (!result.signed) throw new Error("release signing did not produce a signature");
+  signDesktopArtifacts(dir, tag, signer);
 }
 
 if (import.meta.main) {

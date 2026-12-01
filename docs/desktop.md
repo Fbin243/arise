@@ -113,6 +113,61 @@ External links in the dashboard open in the default browser, and the window refu
 
 You never need the app. With the daemon running (`arise daemon`), `arise dashboard` prints a single-use login link for `http://127.0.0.1:7777`, valid for two minutes; open it in any browser. See [Setup](setup.md#credentials-and-listeners).
 
+## Desktop upgrade safety
+
+Desktop sidecars report `installation.applyMechanism: "desktop"` in `/api/version` and `arise upgrade version --json`.
+This identifies the required owner, not an available updater. A parent PID alone does not prove that the shell supports
+verified, recoverable upgrades. The current shell still requires manual installation and reports `canApply: false`.
+The dashboard and standalone apply coordinator refuse to route desktop updates through the standalone binary replacement
+path, even if a review incorrectly advertises apply capability. Browser, source and independently installed CLI upgrades
+retain their existing behavior. Automatic background desktop checks are not enabled.
+
+### Current manual flow
+
+Download and verify the official desktop package before interrupting work. Wait for running agents, scripts and jobs to
+finish before quitting. Do not forcibly discard quests to install an update. Back up `$ARISE_HOME` while its daemon is
+stopped, retain the previous application or Debian package outside the installation being replaced, then install and
+relaunch. A daemon started outside the desktop shell remains externally owned: stop or upgrade it through its original
+owner, not through the desktop updater. Do not replace a bundled sidecar with a standalone CLI archive.
+
+macOS installations use the complete application bundle; AppImage installations use the AppImage. Debian installations
+require an OS-authorized package-manager operation on a verified `.deb`, never an AppImage substitution. Retain the
+previous verified `.deb` before approving any package change, including the RC1 transition described above.
+
+Releases without an updater need one final manual installation once an updater-enabled release becomes available.
+No recoverable native updater, privileged Debian adapter or shell-independent recovery helper is available yet.
+There is no automatic desktop snapshot, rollback or recovery transaction in the current shell.
+
+### Signed desktop release metadata
+
+New release workflows record the desktop build identity and require every enabled target's complete package inventory.
+After Debian version normalization, the protected `release-signing` job authenticates package names, byte sizes,
+SHA-256 hashes and expected daemon build identities in `desktop-release.json`, with an Ed25519 signature in
+`desktop-release.json.sig`. A desktop build must match the corresponding CLI release build identity.
+Each normalized Debian package also receives a detached Ed25519 signature document named `<package>.deb.sig.json`.
+Missing packages or build records and inconsistent identities prevent publication. The existing pinned release key
+and protected signing credentials are used; private credentials are never embedded in dashboard assets.
+
+These signatures are **not Tauri updater signatures**, Apple code signing or notarization, and do not enable automatic
+installation. Current builds still set `createUpdaterArtifacts: false`; a separately pinned Tauri updater key and
+matching protected signing credentials are required before publishing updater archives and `latest.json`.
+Private releases still require GitHub access through the manual download flow above. A future native download path must
+keep credentials native/server-side, restrict redirects and never forward private authorization to download hosts.
+Stable users must not receive prereleases without explicit opt-in.
+
+### Recovery guidance
+
+Standalone upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`;
+these do not currently cover desktop application replacement. Keep manual backups and the previous application outside
+the installation being replaced. If the new application fails before accepting work, quit it and restore the previous
+application and a compatible offline home backup together. Never restore an old data snapshot automatically after the
+candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
+is uncertain, keep work paused and establish which version last accepted work before recovery.
+
+Desktop updater acceptance remains blocked on the native transaction and platform adapters, pinned Tauri signing
+configuration, and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
+Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
+
 ## OpenCode
 
 The desktop bundle does not download or install an agent runtime automatically. Before using agents, install the shared arise-managed OpenCode runtime matching the client dependency using `bun run runtime:install` from a source checkout, or the helper in a verified new CLI release archive; see [Setup](setup.md#opencode-runtime). The app can start without it for diagnosis: the dashboard shows a setup banner, `arise doctor` warns, and agent steps fail. A personal OpenCode on `PATH` is not a substitute. After installation use **Restart daemon** from the tray. Provider login remains separate from your personal OpenCode login.

@@ -132,6 +132,10 @@ export class UpgradeCoordinator {
   }
 
   private async prepare(request: ApplyRequest): Promise<ApplyResult> {
+    const installation = this.d.service.options.identity().installation;
+    if (installation.kind === "desktop-sidecar" || installation.applyMechanism === "desktop") {
+      return refuse(422, "desktop-owned", "desktop updates must be applied by the owning shell, never by the standalone coordinator");
+    }
     const earlier = this.findByKey(request.idempotencyKey);
     if (earlier !== undefined) {
       const first = this.journal(earlier).events()[0];

@@ -8,7 +8,14 @@ import { ReleaseCatalog, type ReleaseInfo, type ReleaseSource } from "./releases
 import { SourceError } from "./source.js";
 import { sampleManifest, signedFixture } from "./test-support.js";
 
-const standalone = { kind: "standalone-binary", canApply: true, reason: "ok", destination: "/u/bin/arise", manual: null } as const;
+const standalone = {
+  kind: "standalone-binary",
+  applyMechanism: "daemon",
+  canApply: true,
+  reason: "ok",
+  destination: "/u/bin/arise",
+  manual: null,
+} as const;
 
 interface Options {
   current?: string;
@@ -106,7 +113,16 @@ describe("inspect", () => {
   test("unsupported installations are blocked but still described", async () => {
     const guide = { title: "t", steps: ["s"], doc: "d" };
     const { view, pinned } = await inspect(
-      fixture({ installation: { kind: "source", canApply: false, reason: "source-checkout", destination: null, manual: guide } }).deps,
+      fixture({
+        installation: {
+          kind: "source",
+          applyMechanism: "manual",
+          canApply: false,
+          reason: "source-checkout",
+          destination: null,
+          manual: guide,
+        },
+      }).deps,
       stable,
     );
     expect(view.canApply).toBe(false);
@@ -131,6 +147,23 @@ describe("inspect", () => {
     expect(compatible.pinned?.release.version).toBe("1.1.0");
     const incompatible = await inspect(fixture({ current: "2.0.0", manifest: { schemaIndex: 49 } }).deps, request);
     expect(incompatible.view).toMatchObject({ canApply: false, verification: { signed: true }, blockers: [{ code: "schema-newer" }] });
+  });
+
+  test("desktop apply capability cannot authorize a standalone review token", async () => {
+    for (const mechanism of [false, true]) {
+      const { deps } = fixture({
+        installation: {
+          ...standalone,
+          kind: mechanism ? "standalone-binary" : "desktop-sidecar",
+          applyMechanism: mechanism ? "desktop" : "daemon",
+          canApply: true,
+        },
+      });
+      const { view } = await inspect(deps, stable);
+      expect(view.canApply).toBe(false);
+      expect(view.blockers.map((item) => item.code)).toContain("desktop-owned");
+      expect(view.token).toBeNull();
+    }
   });
 
   test("targets must be exact published versions on the right channel", async () => {

@@ -5,7 +5,14 @@ import { MANIFEST_FILE, SIGNATURE_FILE } from "./metadata.js";
 import { ReleaseCatalog, type ReleaseInfo, type ReleaseSource } from "./releases.js";
 import { SourceError } from "./source.js";
 
-const installation = { kind: "standalone-binary", canApply: true, reason: "ok", destination: "/x/arise", manual: null } as const;
+const installation = {
+  kind: "standalone-binary",
+  applyMechanism: "daemon",
+  canApply: true,
+  reason: "ok",
+  destination: "/x/arise",
+  manual: null,
+} as const;
 
 function release(
   version: string,
