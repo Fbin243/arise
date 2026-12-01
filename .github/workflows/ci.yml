@@ -6,20 +6,53 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.repository }}-native-validation
+  cancel-in-progress: false
 jobs:
+  capture:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested_sha: ${{ steps.identity.outputs.tested_sha }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - id: identity
+        env:
+          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
+          LINUX_CI: ${{ vars.ARISE_LINUX_CI }}
+        run: bun scripts/ci-proof-capture.ts
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ci-identity-${{ github.run_id }}-${{ github.run_attempt }}
+          path: proof.json
+          if-no-files-found: error
+          retention-days: 90
   check:
+    needs: capture
     if: >-
+      always() && !cancelled() &&
       (github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && needs.capture.result == 'success'))
     runs-on: ${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
     timeout-minutes: 30
     outputs:
       ci_matrix: ${{ steps.config.outputs.ci_matrix }}
+      tested_sha: ${{ needs.capture.outputs.tested_sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.capture.outputs.tested_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -51,6 +84,7 @@ jobs:
       - name: audit
         run: bun run audit
   binary:
+    name: binary-${{ matrix.os[0] }}
     needs: check
     runs-on: ${{ matrix.os }}
     strategy:
@@ -60,6 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.check.outputs.tested_sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -81,6 +116,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.check.outputs.tested_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -92,6 +128,7 @@ jobs:
       - run: bun run check
         timeout-minutes: 25
   desktop-check:
+    name: desktop-${{ matrix.os[0] }}
     needs: check
     runs-on: ${{ matrix.os }}
     strategy:
@@ -101,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.check.outputs.tested_sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -127,3 +165,33 @@ jobs:
           workspaces: packages/desktop/src-tauri
       - run: bun run desktop:check
         timeout-minutes: 20
+  receipt:
+    if: always() && !cancelled() && github.event_name == 'pull_request' && needs.capture.result == 'success'
+    needs: [capture, check, binary, linux-check, desktop-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.capture.outputs.tested_sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: validate required jobs and bind pre-test identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAPTURE_ARTIFACT_ID: ${{ needs.capture.outputs.artifact_id }}
+          CAPTURE_ARTIFACT_DIGEST: ${{ needs.capture.outputs.artifact_digest }}
+          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
+          LINUX_CI: ${{ vars.ARISE_LINUX_CI }}
+        run: bun scripts/ci-proof.ts receipt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ci-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: proof.json
+          if-no-files-found: error
+          retention-days: 90

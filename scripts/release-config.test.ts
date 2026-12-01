@@ -118,7 +118,7 @@ for (const [file, jobName, commands] of [
 test("Rust cache safety retains required desktop jobs and enabled-platform gates", async () => {
   const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
   expect(ci.jobs["check"]?.if).toBe(
-    `(github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)`,
+    `always() && !cancelled() && (github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && needs.capture.result == 'success'))`,
   );
   expect(ci.jobs["linux-check"]?.if).toBe("vars.ARISE_LINUX_CI == 'true'");
   expect(ci.jobs["desktop-check"]?.if).toBeUndefined();

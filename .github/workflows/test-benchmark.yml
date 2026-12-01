@@ -1,0 +1,60 @@
+name: test-benchmark
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.repository }}-native-validation
+  cancel-in-progress: false
+jobs:
+  authorize:
+    if: >-
+      github.event.repository.private &&
+      github.event.label.name == 'benchmark:test-parallel' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested_sha: ${{ steps.authorize.outputs.tested_sha }}
+      base_sha: ${{ steps.authorize.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - id: authorize
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/benchmark-authorize.ts
+  benchmark:
+    needs: authorize
+    runs-on: ${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.authorize.outputs.tested_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: finite native serial then parallel pair
+        env:
+          BENCHMARK_SHA: ${{ needs.authorize.outputs.tested_sha }}
+          BENCHMARK_BASE: ${{ needs.authorize.outputs.base_sha }}
+          BENCHMARK_TOOL_CACHE: ${{ runner.tool_cache }}
+        run: /usr/bin/python3 scripts/native-benchmark.py
+      - name: retain bounded evidence even after failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: test-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/arise-test-benchmark-${{ github.run_id }}-${{ github.run_attempt }}/evidence
+          if-no-files-found: error
+          retention-days: 14
