@@ -11,6 +11,17 @@ compatibility: Arise API 1, config 1, protocol 2; inspect installed command and 
 
 Read the [pipelines reference](references/pipelines.md). Confirm `arise version`, CLI help, MCP schemas and target scope. Ask outcome, sample input/output, repo needs, trusted data/services, budget, failure behavior and human gates. Use arise-agent-bindings or arise-scripts-actions when those dependencies are needed.
 
+## Infrastructure preflight
+
+Before saving or enabling any pipeline, prove that every tool, runtime and service its steps need is reachable from the daemon, not only from your shell. The daemon and its script and verify steps run with the daemon's own environment, which can differ from an interactive terminal.
+
+1. List every executable the steps call: verify commands, `script` and `shell` steps, git hooks the agents trigger, package managers, MCP commands and CLIs such as `gh`.
+2. Resolve each one with the daemon's `PATH` and working directory, for example through a throwaway `shell` step or `arise doctor`; a hit in your own shell does not count. Record absolute paths when a tool lives outside the default `PATH`.
+3. Check credentials and services the same way: authenticated CLIs, model providers and agents, MCP servers, network reachability, CI runners online when the pipeline waits on CI.
+4. Measure the slowest command against the step and command timeouts, including fixed limits in actions; leave at least 50% headroom or split the command.
+5. Add a first `preflight` script step that repeats these checks at run time and halts with a clear message when something is missing, so an environment problem never loops back into an agent step that cannot fix it.
+6. Report each dependency as ok or missing before asking for consent to save or enable. Do not save, enable or schedule the pipeline while any dependency is missing; fix it or ask the user.
+
 ## Procedure
 
 1. Propose a small DAG with stable step IDs, `needs`, routed `input`, `with` options and per-step outputs. Independent steps run concurrently. Put computation in scripts, not YAML.
