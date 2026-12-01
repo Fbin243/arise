@@ -79,6 +79,7 @@ test("every frozen operation names a tool actually registered by the MCP server"
 const reads = [
   { args: ["system", "health"], path: "/api/health", query: {} },
   { args: ["system", "status"], path: "/api/status", query: {} },
+  { args: ["doctor", "get", "--cached"], path: "/api/health/doctor", query: { cached: "1" } },
   { args: ["metrics"], path: "/api/metrics", query: { format: "json" } },
   {
     args: ["sessions", "--q", "a & b", "--repo", "/exact/repo", "--quest", "full/id", "--limit", "7"],
@@ -186,7 +187,6 @@ test("JSON remains fail closed even with a trusted callback and literal consent-
     ["quest", "submit", "--input", input, "--confirm"],
     ["system", "resume"],
     ["daemon", "restart"],
-    ["doctor", "get", "--cached"],
     ["worktree", "use", "full/id", "target", "--yes"],
   ];
   for (const args of fixtures) {
