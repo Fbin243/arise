@@ -93,6 +93,10 @@
                   "checkpoint": {
                     "type": "string"
                   },
+                  "session": {
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "outputs": {
                     "type": "object",
                     "propertyNames": {
@@ -800,6 +804,10 @@
                                       },
                                       "checkpoint": {
                                         "type": "string"
+                                      },
+                                      "session": {
+                                        "type": "string",
+                                        "minLength": 1
                                       },
                                       "outputs": {
                                         "type": "object",

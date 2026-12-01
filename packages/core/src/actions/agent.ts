@@ -40,7 +40,7 @@ export const agentAction = defineAction({
     const info = agents.info(ctx.with.agent);
     if (info === undefined) throw new ConfigError(`unknown agent ${ctx.with.agent}`);
     const write = info.permissions.workspace === "write";
-    const prompt = promptOf(ctx, write, ctx.with.prompt);
+    const prompt = promptOf(ctx, write && ctx.with.session === undefined, ctx.with.prompt);
     const { skills, tools, mcps } = ctx.with;
     const fallback = ctx.with.checkpoint ?? `quest: ${ctx.step.id}`;
     const override = ctx.input?.checkpoint;
@@ -52,6 +52,7 @@ export const agentAction = defineAction({
       skills,
       tools,
       mcps,
+      ...(ctx.with.session === undefined ? {} : { session: ctx.with.session }),
       ...(checkpoint === undefined ? {} : { checkpoint }),
       ...(ctx.with.outputs === undefined ? {} : { outputSchema: ctx.with.outputs }),
     });

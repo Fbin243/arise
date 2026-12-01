@@ -10,7 +10,7 @@ import { watchHint } from "./watch-hint.js";
 import { applyGuardrails } from "./guardrails.js";
 import { afterAgent, agentCall } from "./agent-links.js";
 import { questDir } from "./quest-dir.js";
-import { conversationSession, rememberConversation } from "./conversation-policy.js";
+import { claimConversation, conversationSession, releaseConversation, rememberConversation } from "./conversation-policy.js";
 import { guardBudget } from "./budget-guard.js";
 import { recordAgentCost } from "./cost-recorder.js";
 import { beginAgentActivity, finishAgentActivity } from "./activity-tap.js";
@@ -41,7 +41,30 @@ export function mustAgent(d: EngineDeps, ref: string): Agent {
   return agent;
 }
 
+function openConversation(s: AgentScope, agent: Agent, name: string | undefined, held: Set<string>) {
+  const { d, questId, run } = s;
+  const sessionId = claimConversation(d, conversationSession(d, questId, agent, name));
+  if (sessionId !== undefined) {
+    held.add(sessionId);
+    run.sessions.add(sessionId);
+  }
+  const onSession = (id: string): void => {
+    if (id !== sessionId && claimConversation(d, id) !== undefined) held.add(id);
+    rememberConversation(d, questId, agent, { name, sessionId: id });
+  };
+  return { sessionId, onSession };
+}
+
 export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<AgentRunOutput> {
+  const held = new Set<string>();
+  try {
+    return await converse(s, req, held);
+  } finally {
+    for (const id of held) releaseConversation(s.d, id);
+  }
+}
+
+async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>): Promise<AgentRunOutput> {
   const { d, questId, run } = s;
   const agent = mustAgent(d, req.agent);
   guardBudget(d, questId);
@@ -57,8 +80,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
   outputValidator(parsed.outputSchema);
   if (parsed.agent !== req.agent) throw new ConfigError("guardrails cannot select another agent");
   beginAgentActivity(d, questId);
-  const sessionId = conversationSession(d, questId, agent, req.session);
-  if (sessionId !== undefined) run.sessions.add(sessionId);
+  const { sessionId, onSession } = openConversation(s, agent, req.session, held);
   const binding = resolveBinding(d, agent, { skills: parsed.skills ?? [], tools: parsed.tools ?? [], mcps: parsed.mcps ?? [] });
   const hint = watchHint(d.cron, questId);
   const system = hint === "" ? binding.system : [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n");
@@ -71,6 +93,7 @@ export async function runAgent(s: AgentScope, req: AgentRunRequest): Promise<Age
       binding: { ...binding, system },
       run,
       checkpoint: parsed.checkpoint,
+      onSession,
       ...(parsed.outputSchema === undefined ? {} : { outputSchema: parsed.outputSchema }),
     });
     const { res } = result;

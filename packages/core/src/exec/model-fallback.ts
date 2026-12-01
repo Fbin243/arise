@@ -19,6 +19,7 @@ export interface AgentJob {
   run: StepRun;
   checkpoint: string | undefined;
   outputSchema?: Record<string, unknown>;
+  onSession?: (sessionId: string) => void;
 }
 
 export interface Attempted {
@@ -40,6 +41,7 @@ function optionsOf(agent: Agent): Record<string, unknown> | undefined {
 function track(d: EngineDeps, agent: Agent, job: AgentJob, id: string): void {
   job.run.sessions.add(id);
   d.store.agentSessions.bind(id, agent.runtime, job.questId);
+  job.onSession?.(id);
 }
 
 interface ModelRun {

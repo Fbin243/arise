@@ -196,7 +196,7 @@ Each step requires `id` and `uses`. Options belong under `with`; other fields ar
 
 Core actions:
 
-- `agent`: `agent`, `prompt`, optional `checkpoint`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`.
+- `agent`: `agent`, `prompt`, optional `checkpoint`, `session`, `outputs`, `skills`, `tools`, `mcps`, `model`, `workdir`, `repo`. Each agent keeps one conversation per quest: later steps, loops, retries and resumes of the same agent continue it, and agents with workspace write share the quest session. `session: new` starts a fresh conversation that is not reused; `session: <name>` shares a named conversation between the steps that use that name. The session id is saved as soon as the runtime reports it, so a paused or interrupted step resumes the same conversation.
 - `script`: exactly one of `run` (file) or `shell` (one command line). File execution accepts `args`, `env`, `timeout`, `every`; shell execution has a [different I/O and timeout contract](scripts.md#shell-commands).
 - `approval`, `channel.send`: `message`, `kind`, optional `deliver`.
 - `facts.set`: `values`.

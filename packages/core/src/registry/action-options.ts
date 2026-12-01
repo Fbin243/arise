@@ -10,6 +10,7 @@ export const AgentOptionsSchema = z.strictObject({
   agent: z.string().min(1),
   prompt: z.string().default(""),
   checkpoint: z.string().optional(),
+  session: z.string().min(1).optional(),
   outputs: z.record(z.string(), z.unknown()).optional(),
   skills: z.array(z.string()).default([]),
   tools: z.array(z.string()).default([]),

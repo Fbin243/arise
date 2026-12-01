@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
+### Added
+
+- Agent steps accept `with.session`: `new` starts a fresh conversation, any other name shares a named conversation between steps.
+
+### Changed
+
+- Agents reuse one conversation per quest by default, including read-only agents, so later steps, loops, retries and resumes keep their context.
+
+### Fixed
+
+- Resuming a paused or interrupted agent step continues the same session instead of opening a new one; the session id is saved as soon as the runtime reports it.
+
 ## [1.1.0] - 2026-12-01
 
 First signed bootstrap release, **prepared, not released**, for private distribution. The operator approved a tag-only `release-signing` Environment with no required reviewers. Eligible tags can sign automatically without human Environment approval after other workflow gates pass; this risk is explicitly accepted. Environment-scoped signing metadata and secret upload are operator-confirmed, but no signing, dry run, tag or publication has occurred. Signed-manifest verification and compiled public-pin validation remain unchanged; branch deployments and manual-signing bypasses are not approved.
