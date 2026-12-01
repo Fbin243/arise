@@ -66,6 +66,7 @@ export async function launchUpgradeProduct(binary: string, root: string) {
     url,
     call,
     child,
+    diagnosticRedactions: [token],
     async stop(operation?: string) {
       const operations = operation === undefined ? listOperations(home) : [operation];
       for (const id of operations) await stopCandidates(home, id);

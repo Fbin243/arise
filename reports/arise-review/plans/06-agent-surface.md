@@ -2,6 +2,13 @@
 
 ## Status — finite local semantics and real-runtime tranche complete; external acceptance and release authority remain gated
 
+### Latest CI follow-up — installer fixture portability and teardown diagnostics, 2026-12-01
+
+- Combined implementation was published as commit `cbeda2a` in draft PR #81. CI run `46569154588`, attempt 2, passed runtime prerequisite and static checks but failed the full test suite; merge and release remain blocked.
+- Installer fixtures now canonicalize temporary paths. `/tmp` versus `/private/tmp` previously triggered the real symlink guard and bypassed the fixture's ownership mock. Both failures were reproduced; the fix preserves production guards and adds a symlink-root regression. Installer tests pass under both temporary roots.
+- Schema cleanup's CI root cause remains **UNPROVEN**. The unchanged-deadline serial schema run passed **4 tests / 102 assertions**. Failure-only bounded redacted CI diagnostics and private worker-log retention now preserve evidence without treating `rolled-back` as proof of worker completion.
+- Fresh parent checks: `check:fast` passed; installer and diagnostic regressions **29 passed / 165 assertions**; forbidden paths passed. No full-suite approval is inferred. Next: publish this follow-up and require exact-revision full CI, coverage and applicable downstream gates before merge.
+
 ### Latest integration handoff — single combined PR preparation, 2026-12-01
 
 - User accepted one combined PR for managed runtime, upgrade backend and agent surface; test-setup portability packaging remains excluded. No commit, push, PR publication or merge has occurred.

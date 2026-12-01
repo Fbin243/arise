@@ -5,13 +5,14 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "bun:test";
 import { detectInstallation } from "../packages/server/src/upgrade/installation.js";
 import { runtimeFixture } from "./runtime-fixture";
@@ -24,8 +25,8 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function temp(): string {
-  const dir = mkdtempSync(join(tmpdir(), "arise-install-"));
+function temp(root = tmpdir()): string {
+  const dir = realpathSync(mkdtempSync(join(root, "arise-install-")));
   dirs.push(dir);
   return dir;
 }
@@ -79,6 +80,15 @@ function install(env: Record<string, string>) {
 }
 
 describe("install.sh", () => {
+  it("uses canonical temporary fixture paths through symlinked roots", () => {
+    const root = temp();
+    const link = join(temp(), "linked-root");
+    symlinkSync(root, link);
+    const dir = temp(link);
+    expect(dir).toBe(realpathSync(dir));
+    expect(dirname(dir)).toBe(root);
+  });
+
   it("is valid POSIX shell", () => {
     const res = Bun.spawnSync(["sh", "-n", script], { stderr: "pipe" });
     expect(res.stderr.toString()).toBe("");

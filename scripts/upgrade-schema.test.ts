@@ -7,6 +7,7 @@ import { JournalCorrupt, journalDir, project, readEvents } from "../packages/ser
 import { TRUSTED_RELEASE_KEYS } from "../packages/server/src/upgrade/trust.ts";
 import { buildUpgradeProducts } from "./upgrade-product-composition.ts";
 import { launchUpgradeProduct, waitUntil } from "./upgrade-product-running.ts";
+import { cleanupFailure } from "./upgrade-cleanup-diagnostics.ts";
 import { checkpoint, copyDatabase, databaseState, digest, walFrames } from "../packages/core/src/store/schema-data-fixture.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-schema-product-")));
@@ -149,6 +150,20 @@ function saveOperation(daemon: Daemon, id: string | undefined, name: string): vo
   if (existsSync(log)) copyFileSync(log, join(evidence, name, "candidate.log"));
 }
 
+async function stopWithEvidence(daemon: Daemon, id: string | undefined, name: string): Promise<void> {
+  try {
+    await daemon.stop(id);
+  } catch (error) {
+    throw cleanupFailure(error, {
+      home: daemon.home,
+      dest: daemon.dest,
+      evidence: join(evidence, name, "cleanup-failure"),
+      operation: id,
+      redactions: daemon.diagnosticRedactions,
+    });
+  }
+}
+
 function snapshotState(daemon: Daemon, id: string, name: string, quest: string): void {
   const input = join(root, "snapshot-input");
   const main = copyDatabase(input, join(evidence, name, "snapshot-input-main"), false);
@@ -232,7 +247,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
     await refusesNewerDatabase(join(evidence, name, "candidate"));
   } finally {
     saveOperation(daemon, id, name);
-    await daemon.stop(id);
+    await stopWithEvidence(daemon, id, name);
   }
 }, 90_000);
 
@@ -273,7 +288,7 @@ for (const mode of ["death", "failure"]) {
     } finally {
       rmSync(join(root, "migration-fault"), { force: true });
       saveOperation(daemon, id, mode);
-      await daemon.stop(id);
+      await stopWithEvidence(daemon, id, mode);
     }
   }, 90_000);
 }
@@ -304,6 +319,6 @@ test("cross-schema postcommit health loss preserves accepted new-schema data wit
   } finally {
     rmSync(products.fault, { force: true });
     saveOperation(daemon, id, name);
-    await daemon.stop(id);
+    await stopWithEvidence(daemon, id, name);
   }
 }, 90_000);
