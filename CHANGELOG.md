@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
+### Added
+
+- `arise permissions list`, `grant` and `revoke` manage private owner-level grants for exact execution and recovery operations, scoped to the selected daemon. Granting requires interactive approval; listing and revocation work unattended.
+- A dashboard transcript “Jump to latest” control restores tail following after reading earlier logs.
+
+### Changed
+
+- Routine CLI inspection and non-destructive setup no longer require confirmation, including JSON and non-TTY use. Execution and recovery remain gated unless explicitly granted; credentials, pack installation/publication/removal and policy grants remain interactive.
+
+### Fixed
+
+- Model discovery preserves healthy provider results when the shared or isolated Claude runtime fails, reports sanitized warnings and retries failed isolated workers on subsequent reads.
+- Parent-process monitoring detects PID reuse without treating an unreadable process identity as proof that the parent exited.
+- Dashboard transcripts follow new output only while pinned to the tail, preserve the reader's position during growth above an indented entry, and yield to page search without scanning the full transcript for an anchor.
+- Unsafe FIFO policy files fail closed without hanging the CLI. Policy writer locks are released by the OS after a crash or SIGKILL, allowing subsequent revocation without deleting stale lock files.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
