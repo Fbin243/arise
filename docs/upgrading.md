@@ -1,6 +1,8 @@
 # Reviewed daemon upgrades
 
-Upgrade routes are mounted behind the daemon's existing authentication, Host and Origin guards. This contract does **not** mean production upgrades are ready: the shipped trusted release-key set is empty, source installations cannot apply, and signing/bootstrap provisioning requires a separately authorized release process. The shared managed OpenCode runtime remains an installation prerequisite; an Arise upgrade does not silently provision or replace it.
+Upgrade routes are mounted behind the daemon's existing authentication, Host and Origin guards. This contract does **not** mean production upgrades are ready: v1.1.0 prepares the first production public pin, and the operator confirmed tag-only signing configuration and secret upload under the [approved no-reviewer policy](release-signing.md#current-signing-policy), but no actual signing, signed dry run, tag or publication has occurred. Eligible tags may sign without human Environment approval; signed-manifest verification remains unchanged. Source installations cannot apply. The shared managed OpenCode runtime remains an installation prerequisite; an Arise upgrade does not silently provision or replace it.
+
+v1.1.0 requires explicit direct installation through an independently authenticated channel after its release gates pass. Older binaries with empty trust sets cannot automatically authenticate it, and legacy checksum-only installers cannot establish initial publisher trust. A later signed target and old-to-new acceptance require separate approval.
 
 ## Operator workflow
 

@@ -107,7 +107,7 @@ function operationState(fixture: Fixture) {
 
 function snapshot(fixture: Fixture) {
   return {
-    diagnosis: "schema cleanup root cause UNPROVEN",
+    diagnosis: "upgrade fixture cleanup root cause UNPROVEN",
     at: Date.now(),
     operation: capture(() => operationState(fixture)),
     transaction: capture(() => owner(join(fixture.home, "state/upgrade.lock"))),
@@ -128,6 +128,10 @@ function preserve(fixture: Fixture, text: string): void {
   } finally {
     closeSync(fd);
   }
+}
+
+export function retainCleanupEvidence(fixture: Fixture): void {
+  preserve(fixture, JSON.stringify(snapshot(fixture)));
 }
 
 export function cleanupFailure(error: unknown, fixture: Fixture): unknown {

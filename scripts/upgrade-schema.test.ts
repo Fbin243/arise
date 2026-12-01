@@ -8,6 +8,7 @@ import { TRUSTED_RELEASE_KEYS } from "../packages/server/src/upgrade/trust.ts";
 import { buildUpgradeProducts } from "./upgrade-product-composition.ts";
 import { launchUpgradeProduct, waitUntil } from "./upgrade-product-running.ts";
 import { cleanupFailure } from "./upgrade-cleanup-diagnostics.ts";
+import { withFixtureCleanup } from "./fixture-cleanup.ts";
 import { checkpoint, copyDatabase, databaseState, digest, walFrames } from "../packages/core/src/store/schema-data-fixture.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-schema-product-")));
@@ -219,77 +220,83 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
   const name = "success";
   const daemon = await start(name);
   let id: string | undefined;
-  try {
-    const quest = await acceptedQuest(daemon, name);
-    walEvidence(daemon, name, quest);
-    id = await apply(daemon);
-    const events = await outcome(daemon, id, "committed");
-    expect(events.map((event) => event.type)).toEqual(
-      expect.arrayContaining(["drained", "backed-up", "swapped", "validating", "committing"]),
-    );
-    snapshotState(daemon, id, name, quest);
-    const state = databaseState(copyDatabase(daemon.home, join(evidence, name, "candidate")), quest);
-    expect(state).toMatchObject({
-      accepted: { id: quest },
-      boundary: [{ id: "pending" }, { id: "prefix" }],
-      integrity: { integrity_check: "ok" },
-    });
-    expect(state.history).toEqual(Array.from({ length: baseline + 2 }, (_, idx) => idx));
-    expect(await (await daemon.call("/version")).json()).toMatchObject({
-      productVersion: "1.0.0",
-      schemaIndex: baseline + 2,
-      buildId: products.target.asset.buildId,
-    });
-    expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
-    await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 35_000);
-    expect(project(readEvents(journalDir(daemon.home, id))).warnings).toEqual([]);
-    expect(TRUSTED_RELEASE_KEYS).toEqual([]);
-    await refusesNewerDatabase(join(evidence, name, "candidate"));
-  } finally {
-    saveOperation(daemon, id, name);
-    await stopWithEvidence(daemon, id, name);
-  }
+  await withFixtureCleanup(
+    async () => {
+      const quest = await acceptedQuest(daemon, name);
+      walEvidence(daemon, name, quest);
+      id = await apply(daemon);
+      const events = await outcome(daemon, id, "committed");
+      expect(events.map((event) => event.type)).toEqual(
+        expect.arrayContaining(["drained", "backed-up", "swapped", "validating", "committing"]),
+      );
+      snapshotState(daemon, id, name, quest);
+      const state = databaseState(copyDatabase(daemon.home, join(evidence, name, "candidate")), quest);
+      expect(state).toMatchObject({
+        accepted: { id: quest },
+        boundary: [{ id: "pending" }, { id: "prefix" }],
+        integrity: { integrity_check: "ok" },
+      });
+      expect(state.history).toEqual(Array.from({ length: baseline + 2 }, (_, idx) => idx));
+      expect(await (await daemon.call("/version")).json()).toMatchObject({
+        productVersion: "1.0.0",
+        schemaIndex: baseline + 2,
+        buildId: products.target.asset.buildId,
+      });
+      expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
+      await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 35_000);
+      expect(project(readEvents(journalDir(daemon.home, id))).warnings).toEqual([]);
+      expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("ephemeral-product-test");
+      await refusesNewerDatabase(join(evidence, name, "candidate"));
+    },
+    async () => {
+      saveOperation(daemon, id, name);
+      await stopWithEvidence(daemon, id, name);
+    },
+  );
 }, 90_000);
 
 for (const mode of ["death", "failure"]) {
   test(`signed schema pending migration ${mode} restores compatible binary/data and preserves committed-prefix evidence`, async () => {
     const daemon = await start(mode);
     let id: string | undefined;
-    try {
-      const quest = await acceptedQuest(daemon, mode);
-      walEvidence(daemon, mode, quest);
-      writeFileSync(join(root, "migration-fault"), mode);
-      id = await apply(daemon);
-      const events = await outcome(daemon, id, "rolled-back");
-      expect(events.map((event) => event.type)).toEqual(
-        expect.arrayContaining(["rolling-back", "data-restored", "binary-restored", "resuming"]),
-      );
-      expect(events.some((event) => event.type === "committed")).toBe(false);
-      snapshotState(daemon, id, mode, quest);
-      const failed = join(daemon.home, "backups/upgrades", id, "failed/tree");
-      const preserved = copyDatabase(failed, join(evidence, mode, "failed"));
-      if (mode === "death") {
-        const frames = walFrames(`${preserved}-wal`);
-        writeFileSync(join(evidence, mode, "failed-wal-frames.json"), JSON.stringify(frames, null, 2));
-        expect(frames.lastBoundary).toBeGreaterThan(0);
-        expect(frames.pendingFrames).toBeGreaterThan(0);
-      }
-      const state = databaseState(preserved, quest);
-      expect(state).toMatchObject({ accepted: { id: quest }, boundary: [{ id: "prefix" }], integrity: { integrity_check: "ok" } });
-      expect(state.history).toEqual(Array.from({ length: baseline + 1 }, (_, idx) => idx));
-      expect(databaseState(copyDatabase(daemon.home, join(evidence, mode, "restored")), quest)).toMatchObject({
-        accepted: { id: quest },
-        boundary: [],
-        history: Array.from({ length: baseline }, (_, idx) => idx),
-      });
-      expect(digest(daemon.dest)).toBe(products.old.asset.binarySha256);
-      expect(await (await daemon.call("/version")).json()).toMatchObject({ productVersion: "0.9.0", schemaIndex: baseline });
-      await acceptedQuest(daemon, `${mode}-after-rollback`);
-    } finally {
-      rmSync(join(root, "migration-fault"), { force: true });
-      saveOperation(daemon, id, mode);
-      await stopWithEvidence(daemon, id, mode);
-    }
+    await withFixtureCleanup(
+      async () => {
+        const quest = await acceptedQuest(daemon, mode);
+        walEvidence(daemon, mode, quest);
+        writeFileSync(join(root, "migration-fault"), mode);
+        id = await apply(daemon);
+        const events = await outcome(daemon, id, "rolled-back");
+        expect(events.map((event) => event.type)).toEqual(
+          expect.arrayContaining(["rolling-back", "data-restored", "binary-restored", "resuming"]),
+        );
+        expect(events.some((event) => event.type === "committed")).toBe(false);
+        snapshotState(daemon, id, mode, quest);
+        const failed = join(daemon.home, "backups/upgrades", id, "failed/tree");
+        const preserved = copyDatabase(failed, join(evidence, mode, "failed"));
+        if (mode === "death") {
+          const frames = walFrames(`${preserved}-wal`);
+          writeFileSync(join(evidence, mode, "failed-wal-frames.json"), JSON.stringify(frames, null, 2));
+          expect(frames.lastBoundary).toBeGreaterThan(0);
+          expect(frames.pendingFrames).toBeGreaterThan(0);
+        }
+        const state = databaseState(preserved, quest);
+        expect(state).toMatchObject({ accepted: { id: quest }, boundary: [{ id: "prefix" }], integrity: { integrity_check: "ok" } });
+        expect(state.history).toEqual(Array.from({ length: baseline + 1 }, (_, idx) => idx));
+        expect(databaseState(copyDatabase(daemon.home, join(evidence, mode, "restored")), quest)).toMatchObject({
+          accepted: { id: quest },
+          boundary: [],
+          history: Array.from({ length: baseline }, (_, idx) => idx),
+        });
+        expect(digest(daemon.dest)).toBe(products.old.asset.binarySha256);
+        expect(await (await daemon.call("/version")).json()).toMatchObject({ productVersion: "0.9.0", schemaIndex: baseline });
+        await acceptedQuest(daemon, `${mode}-after-rollback`);
+      },
+      async () => {
+        rmSync(join(root, "migration-fault"), { force: true });
+        saveOperation(daemon, id, mode);
+        await stopWithEvidence(daemon, id, mode);
+      },
+    );
   }, 90_000);
 }
 
@@ -298,27 +305,32 @@ test("cross-schema postcommit health loss preserves accepted new-schema data wit
   const daemon = await start(name);
   let id: string | undefined;
   mkdirSync(join(evidence, name));
-  try {
-    id = await apply(daemon);
-    await outcome(daemon, id, "committed");
-    const quest = await acceptedQuest(daemon, name);
-    writeFileSync(products.fault, "after-commit");
-    const dir = journalDir(daemon.home, id);
-    await waitUntil(() => readEvents(dir).some((event) => event.type === "note"), "postcommit hold");
-    expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "maintenance", schemaIndex: baseline + 2 });
-    expect(project(readEvents(dir)).outcome).toBe("committed");
-    expect(readEvents(dir).some((event) => event.type === "data-restored")).toBe(false);
-    expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
-    expect(databaseState(copyDatabase(daemon.home, join(evidence, name, "preserved")), quest)).toMatchObject({
-      accepted: { id: quest },
-      history: Array.from({ length: baseline + 2 }, (_, idx) => idx),
-    });
-    expect(existsSync(join(daemon.home, "backups/upgrades", id, "failed"))).toBe(false);
-    await refusesPostcommitRecovery(daemon, id);
-    expect(databaseState(copyDatabase(daemon.home, join(evidence, name, "after-recovery-refusal")), quest).accepted).toEqual({ id: quest });
-  } finally {
-    rmSync(products.fault, { force: true });
-    saveOperation(daemon, id, name);
-    await stopWithEvidence(daemon, id, name);
-  }
+  await withFixtureCleanup(
+    async () => {
+      id = await apply(daemon);
+      await outcome(daemon, id, "committed");
+      const quest = await acceptedQuest(daemon, name);
+      writeFileSync(products.fault, "after-commit");
+      const dir = journalDir(daemon.home, id);
+      await waitUntil(() => readEvents(dir).some((event) => event.type === "note"), "postcommit hold");
+      expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "maintenance", schemaIndex: baseline + 2 });
+      expect(project(readEvents(dir)).outcome).toBe("committed");
+      expect(readEvents(dir).some((event) => event.type === "data-restored")).toBe(false);
+      expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
+      expect(databaseState(copyDatabase(daemon.home, join(evidence, name, "preserved")), quest)).toMatchObject({
+        accepted: { id: quest },
+        history: Array.from({ length: baseline + 2 }, (_, idx) => idx),
+      });
+      expect(existsSync(join(daemon.home, "backups/upgrades", id, "failed"))).toBe(false);
+      await refusesPostcommitRecovery(daemon, id);
+      expect(databaseState(copyDatabase(daemon.home, join(evidence, name, "after-recovery-refusal")), quest).accepted).toEqual({
+        id: quest,
+      });
+    },
+    async () => {
+      rmSync(products.fault, { force: true });
+      saveOperation(daemon, id, name);
+      await stopWithEvidence(daemon, id, name);
+    },
+  );
 }, 90_000);

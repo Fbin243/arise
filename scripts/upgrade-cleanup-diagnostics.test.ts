@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Journal, journalDir } from "../packages/server/src/upgrade/journal.ts";
-import { cleanupFailure } from "./upgrade-cleanup-diagnostics.ts";
+import { cleanupFailure, retainCleanupEvidence } from "./upgrade-cleanup-diagnostics.ts";
 
 const roots: string[] = [];
 
@@ -49,6 +49,14 @@ test("failure diagnostics preserve the original error and emit bounded redacted 
   expect(output.length).toBeLessThan(17_000);
   expect(readFileSync(join(input.evidence, "upgrade-worker.log"), "utf8")).toBe(workerLog);
   expect(readFileSync(join(input.evidence, "cleanup-diagnostics.json"), "utf8")).not.toContain("fixture-api-value");
+});
+
+test("successful cleanup can retain private evidence without manufacturing a failure", () => {
+  const input = fixture();
+  writeFileSync(join(journalDir(input.home, input.operation), "result.json"), JSON.stringify({ outcome: "rolled-back" }));
+  retainCleanupEvidence(input);
+  expect(readFileSync(join(input.evidence, "cleanup-diagnostics.json"), "utf8")).toContain('"result":"rolled-back"');
+  expect(readFileSync(join(input.evidence, "upgrade-worker.log"), "utf8")).toBe("fixture worker stack\n");
 });
 
 test("missing files and failed private retention are reported without masking cleanup", () => {

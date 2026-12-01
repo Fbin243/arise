@@ -67,19 +67,28 @@ export async function launchUpgradeProduct(binary: string, root: string) {
     call,
     child,
     diagnosticRedactions: [token],
-    async stop(operation?: string) {
-      const operations = operation === undefined ? listOperations(home) : [operation];
-      for (const id of operations) await stopCandidates(home, id);
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-      await child.exited;
-      for (const id of operations) {
-        const dir = journalDir(home, id);
-        if (readEvents(dir).some((event) => event.type === "worker-ready")) {
-          await waitUntil(() => existsSync(join(dir, "result.json")), "worker cleanup", 15_000);
-        }
-      }
-    },
+    stop: (operation?: string) => stopUpgradeProduct(home, child, operation),
   };
+}
+
+interface FixtureChild {
+  exitCode: number | null;
+  signalCode: string | null;
+  exited: Promise<number>;
+  kill(signal: "SIGTERM"): void;
+}
+
+export async function stopUpgradeProduct(home: string, child: FixtureChild, operation?: string): Promise<void> {
+  const operations = operation === undefined ? listOperations(home) : [operation];
+  for (const id of operations) await stopCandidates(home, id);
+  if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+  await child.exited;
+  for (const id of operations) {
+    const dir = journalDir(home, id);
+    if (readEvents(dir).some((event) => event.type === "worker-ready")) {
+      await waitUntil(() => existsSync(join(dir, "result.json")), "worker cleanup", 15_000);
+    }
+  }
 }
 
 async function stopCandidates(home: string, operation: string): Promise<void> {
