@@ -7,11 +7,12 @@ import { generateSigningKey } from "../packages/server/src/upgrade/signing.ts";
 import { sampleManifest } from "../packages/server/src/upgrade/test-support.ts";
 import { signDesktopArtifacts, writeDesktopBuild } from "./desktop-artifacts.ts";
 import { expectedAssets } from "./release-config.ts";
+import { tauriPublicKey, verifyTauriArtifact } from "./tauri-signing.ts";
 import { buildInfoJson } from "./upgrade-manifest.ts";
 
 const dirs: string[] = [];
 const key = generateSigningKey("desktop-fixture");
-const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId };
+const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, repository: "fixture/releases" };
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -98,6 +99,37 @@ test("signs the final normalized Debian bytes, not a pre-normalization package",
   const signature = readFileSync(join(f.dir, `${name}.sig.json`), "utf8");
   expect(authentic(readFileSync(join(f.dir, name)), signature)).toBe(true);
   expect(authentic(before, signature)).toBe(false);
+  const updaterSignature = readFileSync(join(f.dir, `${name}.sig`), "utf8");
+  expect(verifyTauriArtifact(readFileSync(join(f.dir, name)), updaterSignature, tauriPublicKey(key.trusted.publicKey))).toBe(true);
+  expect(verifyTauriArtifact(before, updaterSignature, tauriPublicKey(key.trusted.publicKey))).toBe(false);
+});
+
+test("updater metadata authenticates complete target and daemon-build bindings", () => {
+  const f = fixture();
+  signDesktopArtifacts(f.dir, "v1.2.0", signer);
+  const bytes = readFileSync(join(f.dir, "latest.json"));
+  expect(authentic(bytes, readFileSync(join(f.dir, "latest.json.sig.json"), "utf8"))).toBe(true);
+  const manifest: { platforms: Record<string, { buildId: string; assetsHash: string; url: string; signature: string }> } = JSON.parse(
+    bytes.toString(),
+  );
+  expect(Object.keys(manifest.platforms)).toHaveLength(5);
+  for (const entry of Object.values(manifest.platforms)) {
+    expect(entry).toMatchObject({ buildId: f.info.buildId, assetsHash: f.info.assetsHash });
+    const name = required(new URL(entry.url).pathname.split("/").at(-1));
+    expect(verifyTauriArtifact(readFileSync(join(f.dir, name)), entry.signature, tauriPublicKey(key.trusted.publicKey))).toBe(true);
+  }
+});
+
+test("missing macOS updater archive or stale updater output prevents any desktop signature publication", () => {
+  for (const failure of ["archive", "stale", "repository"]) {
+    const f = fixture(["darwin-arm64"]);
+    if (failure === "archive") rmSync(join(f.dir, required(f.packages.find((name) => name.endsWith(".app.tar.gz")))));
+    if (failure === "stale") writeFileSync(join(f.dir, "latest.json"), "old");
+    expect(() =>
+      signDesktopArtifacts(f.dir, "v1.2.0", { ...signer, repository: failure === "repository" ? undefined : signer.repository }),
+    ).toThrow();
+    expect(existsSync(join(f.dir, "desktop-release.json.sig"))).toBe(false);
+  }
 });
 
 test("missing package, missing build record and unexpected target fail before signing", () => {

@@ -14,7 +14,7 @@ const key = generateSigningKey("fixture-only");
 const env = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, publicKey: key.trusted.publicKey };
 
 test("environment reader accepts explicit fixture-only inputs without reading inherited credentials", () => {
-  expect(releaseSigningEnv({})).toEqual({ privateKey: undefined, keyId: undefined, publicKey: undefined });
+  expect(releaseSigningEnv({})).toEqual({ privateKey: undefined, keyId: undefined, publicKey: undefined, repository: undefined });
   expect(
     releaseSigningEnv({
       ARISE_RELEASE_SIGNING_KEY: env.privateKey,
@@ -22,7 +22,7 @@ test("environment reader accepts explicit fixture-only inputs without reading in
       ARISE_RELEASE_PUBLIC_KEY: env.publicKey,
       OTHER_VALUE: "ignored",
     }),
-  ).toEqual(env);
+  ).toEqual({ ...env, repository: undefined });
 });
 
 test("signing requires independently pinned, unique, active public metadata", () => {

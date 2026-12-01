@@ -148,9 +148,22 @@ Each normalized Debian package also receives a detached Ed25519 signature docume
 Missing packages or build records and inconsistent identities prevent publication. The existing pinned release key
 and protected signing credentials are used; private credentials are never embedded in dashboard assets.
 
-These signatures are **not Tauri updater signatures**, Apple code signing or notarization, and do not enable automatic
-installation. Current builds still set `createUpdaterArtifacts: false`; a separately pinned Tauri updater key and
-matching protected signing credentials are required before publishing updater archives and `latest.json`.
+The shell now includes the updater plugin, enables updater artifacts and pins the existing protected release key in
+Tauri's Minisign public-key format. The protected signing job produces Tauri-compatible prehashed Minisign `.sig` files
+for the complete macOS `.app.tar.gz`, AppImages and normalized Debian packages. No signing secret enters the desktop
+build matrix. macOS packaging explicitly ad-hoc seals the sidecar, executable and application before creating both the
+disk image and updater archive; this is not Developer ID signing or notarization.
+
+`latest.json` binds immutable tag download URLs and signatures to the expected build identity, assets hash, size and
+SHA-256 hash. `latest.json.sig.json` authenticates that metadata with the pinned release key. Stable discovery uses
+GitHub's latest stable release; prerelease manifests point to their explicit release tag and require opt-in.
+Linux entries are format-specific (`linux-x86_64-appimage`, `linux-x86_64-deb`, and their `aarch64` equivalents):
+a future native adapter must choose the installed format explicitly. A Debian signature does not authorize package
+installation or provide a privileged adapter. The published `desktop-updater.pub` is informational, not a trust source.
+
+Publication and plugin registration do not enable desktop apply support: the dashboard still fails closed until the
+native bridge, authenticated discovery and recoverable replacement transaction are implemented. Neither the signed
+identity metadata nor native installation is consumed by the current dashboard.
 Private releases still require GitHub access through the manual download flow above. A future native download path must
 keep credentials native/server-side, restrict redirects and never forward private authorization to download hosts.
 Stable users must not receive prereleases without explicit opt-in.
@@ -164,8 +177,8 @@ application and a compatible offline home backup together. Never restore an old 
 candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
-Desktop updater acceptance remains blocked on the native transaction and platform adapters, pinned Tauri signing
-configuration, and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
+Desktop updater acceptance remains blocked on the native transaction, authenticated bridge and platform adapters,
+and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
 Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
 
 ## OpenCode
@@ -190,5 +203,9 @@ bun run desktop:build
 ```
 
 This compiles the `arise` binary for the current machine, copies it to `packages/desktop/src-tauri/binaries/arise-<target triple>` (`bun run desktop:sidecar`), and runs `tauri build`. Bundles are written to `packages/desktop/src-tauri/target/release/bundle/`. On macOS the `.dmg` step styles the window through Finder; in a session without a desktop (SSH, CI) run it with `CI=true` to skip that. To run the app against a source checkout during development, use `bun run --filter @arise/desktop dev` after preparing the sidecar.
+
+Updater-enabled local builds require Tauri signing credentials. For an unsigned development bundle, prepare the binary
+and sidecar as above, then use `bun run --filter @arise/desktop build --no-sign`. Do not publish that bundle directly;
+the release workflow seals macOS applications and signs the final updater bytes in the protected signing job.
 
 The app version is kept in lockstep with the repository: `bun run desktop:version` checks `package.json`, the desktop `package.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, and `bun run desktop:version --set <version>` rewrites the desktop files.

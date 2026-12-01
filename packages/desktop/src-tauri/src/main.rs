@@ -82,6 +82,7 @@ fn main() -> Result<(), tauri::Error> {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Shared::new(Config::from_env()))
         .invoke_handler(tauri::generate_handler![
             commands::status,

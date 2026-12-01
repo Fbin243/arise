@@ -34,7 +34,7 @@ export function signRelease(dir: string, tag: string, env: ReleaseSigningEnv, tr
   }
   const result = writeSignedManifest(dir, tag, signer.privateKey, signer.keyId);
   if (!result.signed) throw new Error("release signing did not produce a signature");
-  signDesktopArtifacts(dir, tag, signer);
+  signDesktopArtifacts(dir, tag, { ...signer, repository: env.repository });
 }
 
 if (import.meta.main) {

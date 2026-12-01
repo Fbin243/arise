@@ -6,6 +6,7 @@ import { ManifestSchema } from "../packages/server/src/upgrade/metadata.ts";
 import { signManifest } from "../packages/server/src/upgrade/signing.ts";
 import { expectedAssets, validateAssets } from "./release-config.ts";
 import { tagVersion } from "./release.ts";
+import { desktopUpdaterFiles, writeDesktopUpdater } from "./desktop-updater.ts";
 
 const TARGETS = ["darwin-arm64", "linux-x64", "linux-arm64"] as const;
 type Target = (typeof TARGETS)[number];
@@ -57,14 +58,14 @@ function signedFile(dir: string, name: string, bytes: Uint8Array, signer: { priv
   writeFileSync(join(dir, name), signManifest(bytes, signer.privateKey, signer.keyId), { flag: "wx" });
 }
 
-export function signDesktopArtifacts(dir: string, tag: string, signer: { privateKey: string; keyId: string }): void {
+export function signDesktopArtifacts(dir: string, tag: string, signer: { privateKey: string; keyId: string; repository?: string }): void {
   const version = tagVersion(tag);
   const names = readdirSync(dir);
   const builds = names
     .filter((name) => name.endsWith("-desktop-build.json"))
     .sort()
     .map((name) => readBuild(dir, name, version));
-  const packages = names.filter((name) => /\.(dmg|AppImage|deb)$/.test(name)).sort();
+  const packages = names.filter((name) => /\.(dmg|AppImage|deb|app\.tar\.gz)$/.test(name)).sort();
   if (builds.length === 0 && packages.length === 0) return;
   validateAssets(
     expectedAssets(
@@ -88,12 +89,14 @@ export function signDesktopArtifacts(dir: string, tag: string, signer: { private
     if (bytes.length === 0) throw new Error("desktop package is empty");
     return { name, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), ...build };
   });
+  const updater = desktopUpdaterFiles(dir, tag, artifacts, signer);
   const bytes = new TextEncoder().encode(`${JSON.stringify({ schema: 1, version, tag, artifacts }, null, 2)}\n`);
   signedFile(dir, "desktop-release.json.sig", bytes, signer);
   writeFileSync(join(dir, "desktop-release.json"), bytes, { flag: "wx" });
   for (const artifact of artifacts.filter((entry) => entry.name.endsWith(".deb"))) {
     signedFile(dir, `${artifact.name}.sig.json`, readFileSync(join(dir, artifact.name)), signer);
   }
+  writeDesktopUpdater(dir, updater);
 }
 
 if (import.meta.main) {
