@@ -21,6 +21,9 @@ const server = Bun.serve({
       body: text === "" ? undefined : JSON.parse(text),
       authorization: request.headers.get("authorization"),
     });
+    if (new URL(request.url).pathname === "/api/config") {
+      return Response.json({ scope: "user", repo: null, value: { cli: { unattendedOperations: [] } } });
+    }
     return Response.json({ ok: true, items: [], forms: [], sessions: [], token: "fixture-review-token" });
   },
 });
@@ -145,22 +148,25 @@ const ingress = {
 
 test("isolated trusted callbacks preserve complete input bodies through actual CLI dispatch", async () => {
   const fixtures = [
-    { args: ["quest", "submit"], path: "/api/requests", body: ingress },
-    { args: ["route", "test-input"], path: "/api/routes/test", body: ingress },
+    { args: ["quest", "submit"], path: "/api/requests", body: ingress, policy: true },
+    { args: ["route", "test-input"], path: "/api/routes/test", body: ingress, policy: false },
     {
       args: ["quest", "signal", "full/id"],
       path: "/api/quests/full%2Fid/signal",
       body: { kind: "stop", quest: "full/id", reason: "fixture reason" },
+      policy: false,
     },
     {
       args: ["quest", "forms", "reply", "full/id", "--session", "session/id", "--form", "form/id"],
       path: "/api/quests/full%2Fid/sessions/session%2Fid/forms/form%2Fid/reply",
       body: { answer: { selected: ["one", "two"], detail: { keep: false } } },
+      policy: false,
     },
     {
       args: ["pipeline", "run", "pack/pipeline"],
       path: "/api/pipelines/pack%2Fpipeline/run",
       body: { repo: "/exact/repo", prompt: "fixture", facts: { nested: [1, null] } },
+      policy: true,
     },
   ];
   for (const [index, fixture] of fixtures.entries()) {
@@ -169,11 +175,19 @@ test("isolated trusted callbacks preserve complete input bodies through actual C
     const before = calls.length;
     const result = await invoke([...fixture.args, "--input", input], true);
     expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(calls.slice(before)).toHaveLength(1);
-    expect(calls[before]?.method).toBe("POST");
-    expect(calls[before]?.url.pathname).toBe(fixture.path);
-    expect(calls[before]?.body).toEqual(fixture.body);
-    expect(calls[before]?.authorization).toBe("Bearer isolated-parity-token");
+    expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual([
+      ...(fixture.policy
+        ? [
+            {
+              method: "GET",
+              url: `${server.url.origin}/api/config?scope=user`,
+              body: undefined,
+              authorization: "Bearer isolated-parity-token",
+            },
+          ]
+        : []),
+      { method: "POST", url: `${server.url.origin}${fixture.path}`, body: fixture.body, authorization: "Bearer isolated-parity-token" },
+    ]);
   }
 });
 
@@ -181,19 +195,49 @@ test("JSON remains fail closed even with a trusted callback and literal consent-
   const input = join(home, "guarded.json");
   await Bun.write(input, JSON.stringify(ingress));
   const fixtures = [
-    ["quest", "submit", "--input", input],
-    ["quest", "submit", "--input", input, "--approve"],
-    ["quest", "submit", "--input", input, "--confirm"],
-    ["system", "resume"],
-    ["daemon", "restart"],
-    ["doctor", "get", "--cached"],
-    ["worktree", "use", "full/id", "target", "--yes"],
+    { args: ["quest", "submit", "--input", input], policy: true },
+    { args: ["quest", "submit", "--input", input, "--approve"], policy: true },
+    { args: ["quest", "submit", "--input", input, "--confirm"], policy: true },
+    { args: ["system", "resume"], policy: true },
+    { args: ["daemon", "restart"], policy: false },
+    { args: ["worktree", "use", "full/id", "target", "--yes"], policy: false },
   ];
-  for (const args of fixtures) {
+  for (const { args, policy } of fixtures) {
     const before = calls.length;
     const result = await invoke([...args, "--json"], true);
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", needsConfirm: true } });
-    expect(calls.slice(before)).toEqual([]);
+    expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual(
+      policy
+        ? [
+            {
+              method: "GET",
+              url: `${server.url.origin}/api/config?scope=user`,
+              body: undefined,
+              authorization: "Bearer isolated-parity-token",
+            },
+          ]
+        : [],
+    );
+  }
+});
+
+test("routine JSON doctor and route previews dispatch without a policy grant or callback", async () => {
+  const input = join(home, "routine.json");
+  await Bun.write(input, JSON.stringify(ingress));
+  for (const fixture of [
+    { args: ["doctor", "get", "--cached"], method: "GET", path: "/api/health/doctor", body: undefined },
+    { args: ["route", "test-input", "--input", input], method: "POST", path: "/api/routes/test", body: ingress },
+  ]) {
+    const before = calls.length;
+    const result = await invoke([...fixture.args, "--json"]);
+    expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
+    expect(calls.slice(before)).toHaveLength(1);
+    const call = calls[before];
+    expect(call?.method).toBe(fixture.method);
+    expect(call?.url.pathname).toBe(fixture.path);
+    expect(call?.body).toEqual(fixture.body);
+    expect(call?.authorization).toBe("Bearer isolated-parity-token");
   }
 });
