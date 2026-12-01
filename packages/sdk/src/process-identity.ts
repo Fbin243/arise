@@ -83,3 +83,13 @@ export function probeProcess(pid: number, deps: ProcessProbeDeps = system): Proc
   }
   return { status: "unknown" };
 }
+
+export function probeProcessGroup(groupId: number, signal: (pid: number) => void = system.signal): "present" | "empty" | "unknown" {
+  if (!Number.isSafeInteger(groupId) || groupId <= 1) return "unknown";
+  try {
+    signal(-groupId);
+    return "present";
+  } catch (error) {
+    return hasCode(error, "ESRCH") ? "empty" : "unknown";
+  }
+}

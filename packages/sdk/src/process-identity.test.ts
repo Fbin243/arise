@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { type ProcessProbeDeps, probeProcess } from "./process-identity.js";
+import { type ProcessProbeDeps, probeProcess, probeProcessGroup } from "./process-identity.js";
 
 function deps(overrides: Partial<ProcessProbeDeps> = {}): ProcessProbeDeps {
   return {
@@ -142,3 +142,23 @@ test("process identity is stable across supervisor and child timezone environmen
   expect(observations[0]).toEqual(observations[1]);
   expect(observations[0]).toMatchObject({ status: "alive" });
 }, 15_000);
+
+test("group probing proves emptiness only with ESRCH and never targets unsafe groups", () => {
+  const targets: number[] = [];
+  expect(probeProcessGroup(42, (pid) => targets.push(pid))).toBe("present");
+  expect(targets).toEqual([-42]);
+  for (const code of ["ESRCH", "EPERM", "EIO"]) {
+    expect(
+      probeProcessGroup(42, () => {
+        throw Object.assign(new Error(code), { code });
+      }),
+    ).toBe(code === "ESRCH" ? "empty" : "unknown");
+  }
+  expect(
+    probeProcessGroup(42, () => {
+      throw new Error("unavailable");
+    }),
+  ).toBe("unknown");
+  for (const group of [0, 1, -42, Number.NaN, 1.5]) expect(probeProcessGroup(group, (pid) => targets.push(pid))).toBe("unknown");
+  expect(targets).toEqual([-42]);
+});

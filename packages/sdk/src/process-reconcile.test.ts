@@ -150,6 +150,7 @@ test("dead records are removed only after the grace and never during dry runs", 
     const options = {
       now: f.entry.createdAt + 60_000,
       probe: (pid: number): ProcessObservation => (pid === 202 ? { status: "dead" } : probe(pid)),
+      groupProbe: () => "empty" as const,
     };
     expect((await reconcileProcesses(f.root, { ...options, dryRun: true })).actions[0]?.result).toBe("removed");
     expect(f.ledger.read()).toEqual([f.entry]);
@@ -168,6 +169,7 @@ test("escalation stops when the child exits and reports signal errors without de
     const options = {
       now: f.entry.createdAt + 60_000,
       probe: (pid: number): ProcessObservation => (dead && pid === 202 ? { status: "dead" } : probe(pid)),
+      groupProbe: () => "empty" as const,
       signal: () => undefined,
       sleep: async () => {
         dead = true;
@@ -185,6 +187,30 @@ test("escalation stops when the child exits and reports signal errors without de
     });
     expect(failed.error).toBe("permission denied");
     expect(f.ledger.read()).toEqual([next]);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("dead supervisors retain their records while the group exists or cannot be queried", async () => {
+  const f = fixture();
+  try {
+    const signals: string[] = [];
+    const options = {
+      now: f.entry.createdAt + 60_000,
+      probe: (): ProcessObservation => ({ status: "dead" }),
+      signal: (_: number, kind: NodeJS.Signals) => signals.push(kind),
+    };
+    for (const state of ["present", "unknown"] as const) {
+      expect((await reconcileProcesses(f.root, { ...options, groupProbe: () => state })).actions[0]?.result).toBe("unknown");
+      expect(f.ledger.read()).toEqual([f.entry]);
+    }
+    let probes = 0;
+    expect(
+      (await reconcileProcesses(f.root, { ...options, groupProbe: () => (++probes < 3 ? "empty" : "present") })).actions[0]?.result,
+    ).toBe("unknown");
+    expect(signals).toEqual([]);
+    expect(f.ledger.read()).toEqual([f.entry]);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }

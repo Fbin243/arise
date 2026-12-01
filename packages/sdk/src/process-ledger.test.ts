@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
 import {
   chmodSync,
   linkSync,
@@ -12,10 +13,11 @@ import {
   symlinkSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openProcessLedger } from "./process-ledger.js";
+import { openProcessLedger, publishProcessRecord } from "./process-ledger.js";
 
 const owner = { pid: 101, startId: "owner", groupId: 100 };
 const child = { pid: 202, startId: "child", groupId: 202 };
@@ -115,6 +117,125 @@ test("pins the directory identity and refuses a replacement at the same path", (
     expect(() => ledger.remove(entry)).toThrow("directory changed");
     expect(openProcessLedger(join(root, "original")).read()).toEqual([entry]);
     expect(openProcessLedger(path).read()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("publication hides partial contents and cleans up failed writes", () => {
+  const root = directory();
+  try {
+    const ledger = openProcessLedger(root);
+    const first = ledger.register(owner, child);
+    const next = { ...first, id: randomUUID() };
+    publishProcessRecord(root, next, (fd, data) => {
+      writeSync(fd, data.slice(0, 1));
+      expect(ledger.read()).toEqual([first]);
+      writeSync(fd, data.slice(1));
+    });
+    expect(ledger.read()).toHaveLength(2);
+    const interrupted = { ...first, id: randomUUID() };
+    expect(() =>
+      publishProcessRecord(root, interrupted, (fd) => {
+        writeSync(fd, "{");
+        expect(ledger.read()).toHaveLength(2);
+        throw new Error("interrupted write");
+      }),
+    ).toThrow("interrupted write");
+    expect(readdirSync(root).sort()).toEqual([`${first.id}.json`, `${next.id}.json`].sort());
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a writer killed during publication leaves only unpublished staging, not a corrupt record", async () => {
+  const root = directory();
+  const ledger = openProcessLedger(root);
+  const first = ledger.register(owner, child);
+  const entry = { ...first, id: randomUUID() };
+  const source = `
+    import { writeSync } from "node:fs";
+    import { publishProcessRecord } from ${JSON.stringify(join(import.meta.dir, "process-ledger.ts"))};
+    publishProcessRecord(${JSON.stringify(root)}, ${JSON.stringify(entry)}, (fd) => {
+      writeSync(fd, "{");
+      writeSync(1, "staged");
+      process.kill(process.pid, "SIGSTOP");
+      throw new Error("writer resumed unexpectedly");
+    });
+  `;
+  const writer = Bun.spawn([process.execPath, "-e", source], { stdout: "pipe", stderr: "pipe" });
+  try {
+    const chunk = await writer.stdout.getReader().read();
+    expect(new TextDecoder().decode(chunk.value)).toBe("staged");
+    expect(ledger.read()).toEqual([first]);
+    writer.kill("SIGKILL");
+    await writer.exited;
+    expect(readFileSync(join(root, `.${entry.id}.pending`), "utf8")).toBe("{");
+    expect(ledger.read()).toEqual([first]);
+    const subsequent = ledger.register(owner, child);
+    ledger.remove(subsequent);
+    expect(ledger.read()).toEqual([first]);
+  } finally {
+    writer.kill("SIGKILL");
+    await writer.exited;
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("concurrent readers, publishers and removers never observe partial or missing records as corruption", async () => {
+  const root = directory();
+  const ledger = openProcessLedger(root);
+  const source = `
+    import { openProcessLedger } from ${JSON.stringify(join(import.meta.dir, "process-ledger.ts"))};
+    const ledger = openProcessLedger(${JSON.stringify(root)});
+    for (let i = 0; i < 75; i++) {
+      const entry = ledger.register(${JSON.stringify(owner)}, ${JSON.stringify(child)});
+      ledger.read();
+      ledger.remove(entry);
+      ledger.remove(entry);
+    }
+  `;
+  const writers = Array.from({ length: 3 }, () => Bun.spawn([process.execPath, "-e", source], { stdout: "ignore", stderr: "pipe" }));
+  let done = false;
+  const results = Promise.all(
+    writers.map(async (writer) => ({ code: await writer.exited, error: await new Response(writer.stderr).text() })),
+  );
+  const completed = results.finally(() => {
+    done = true;
+  });
+  try {
+    let reads = 0;
+    while (!done) {
+      ledger.read();
+      reads++;
+      await Bun.sleep(0);
+    }
+    expect(reads).toBeGreaterThan(0);
+    expect(await completed).toEqual(Array.from({ length: 3 }, () => ({ code: 0, error: "" })));
+    expect(ledger.read()).toEqual([]);
+    expect(readdirSync(root)).toEqual([]);
+  } finally {
+    for (const writer of writers) writer.kill("SIGKILL");
+    await completed;
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 20000);
+
+test("staging paths must remain private regular files and unknown names still fail closed", () => {
+  const root = directory();
+  try {
+    const ledger = openProcessLedger(root);
+    const entry = ledger.register(owner, child);
+    const pending = join(root, `.${randomUUID()}.pending`);
+    symlinkSync(join(root, `${entry.id}.json`), pending);
+    expect(() => ledger.read()).toThrow("unsafe");
+    unlinkSync(pending);
+    writeFileSync(pending, "{", { mode: 0o644 });
+    expect(() => ledger.read()).toThrow("unsafe");
+    chmodSync(pending, 0o600);
+    expect(ledger.read()).toEqual([entry]);
+    writeFileSync(join(root, ".unknown.pending"), "{", { mode: 0o600 });
+    expect(() => ledger.read()).toThrow("unknown");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

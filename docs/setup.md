@@ -210,9 +210,11 @@ The script runner and shell runner use `spawnManaged` from `@arise/sdk/managed-p
 
 Ownership records live in `$ARISE_HOME/state/ownership` (default `~/.arise/state/ownership`): directory mode `0700`, files `0600`. Symlinks, unknown entries, invalid records and unsafe permissions fail closed. Do not put unrelated files in this directory.
 
+Registration writes and synchronizes a private `.UUID.pending` staging file before atomically renaming it to its final UUID JSON filename and synchronizing the directory. Readers ignore unpublished staging contents while still validating their file type and permissions. A writer crash can leave staging files, but those files cannot authorize execution or cleanup and do not invalidate completed records. Concurrent removal of an already-deleted record is idempotent.
+
 The daemon runs process reconciliation at startup and every fifteen minutes, logging the report. Reconciliation ignores records younger than sixty seconds, preserves live or unknown owners, revalidates identities before each signal, and limits a sweep to twenty-five candidate process groups. `reconcileProcesses` from `@arise/sdk/process-reconcile` supports mutation-free dry runs; unreadable or invalid ledger entries abort the sweep before any cleanup.
 
-This is partial supervision coverage, not repository-wide orphan prevention. Other spawning sites, restart/upgrade ownership handoffs, filesystem-resource registration and cleanup, public janitor HTTP/CLI/dashboard operations, and spawn-bypass enforcement are not implemented yet. A dead supervisor identity alone does not authorize signalling a surviving group.
+This is partial supervision coverage, not repository-wide orphan prevention. Other spawning sites, restart/upgrade ownership handoffs, filesystem-resource registration and cleanup, public janitor HTTP/CLI/dashboard operations, and spawn-bypass enforcement are not implemented yet. A dead supervisor identity alone does not authorize signalling a surviving group. Records are retained while that group exists or cannot be queried, including after both owner and supervisor are killed. Only a confirmed empty group permits removal; surviving descendants without independently verifiable identities require manual investigation, not automatic group signalling.
 
 While running, the daemon writes `$ARISE_HOME/state/daemon.pid` (mode `0600`): line 1 is the daemon pid, line 2 the `ARISE_PARENT_PID` when set. A graceful stop removes it; after a crash the file may be stale, so check that the pid is alive before trusting it.
 

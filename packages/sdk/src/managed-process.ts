@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { probeProcess, type ProcessIdentity } from "./process-identity.js";
+import { probeProcess, probeProcessGroup, type ProcessIdentity } from "./process-identity.js";
 import { openProcessLedger, type ProcessRecord } from "./process-ledger.js";
 import { processSupervisorArgv } from "./process-supervisor.js";
 
@@ -54,6 +54,7 @@ function currentOwner() {
 
 function forget(root: string, entry: ProcessRecord | undefined): void {
   if (entry === undefined || probeProcess(entry.process.pid).status !== "dead") return;
+  if (probeProcessGroup(entry.process.groupId) !== "empty") return;
   openProcessLedger(root).remove(entry);
 }
 

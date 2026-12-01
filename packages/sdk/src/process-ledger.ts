@@ -10,6 +10,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -76,7 +77,7 @@ function load(root: string, name: string): ProcessRecord {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > 4096 || stat.nlink !== 1 || stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o600)
+    if (!stat.isFile() || stat.size > 4096 || stat.nlink > 1 || stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o600)
       throw new Error("unsafe ownership ledger entry");
     const value: unknown = JSON.parse(readFileSync(fd, "utf8"));
     const parsed = record.parse(value);
@@ -88,19 +89,60 @@ function load(root: string, name: string): ProcessRecord {
   }
 }
 
-function register(root: string, owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord {
-  const entry = record.parse({ version: 1, id: randomUUID(), createdAt: Date.now(), owner, process: child });
-  if (child.pid !== child.groupId) throw new Error("owned process must lead its group");
+export function publishProcessRecord(root: string, entry: ProcessRecord, write: (fd: number, data: string) => void = writeFileSync): void {
+  record.parse(entry);
+  if (entry.process.pid !== entry.process.groupId) throw new Error("owned process must lead its group");
   withDirectory(root, () => {
-    const fd = openSync(join(root, `${entry.id}.json`), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
+    const pending = join(root, `.${entry.id}.pending`);
+    const fd = openSync(pending, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+    let published = false;
     try {
-      writeFileSync(fd, JSON.stringify(entry));
-      fsyncSync(fd);
+      try {
+        write(fd, JSON.stringify(entry));
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(pending, join(root, `${entry.id}.json`));
+      published = true;
     } finally {
-      closeSync(fd);
+      if (!published) unlinkSync(pending);
     }
   });
+}
+
+function register(root: string, owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord {
+  const entry = record.parse({ version: 1, id: randomUUID(), createdAt: Date.now(), owner, process: child });
+  publishProcessRecord(root, entry);
   return entry;
+}
+
+function missing(error: unknown): boolean {
+  return error instanceof Error && Reflect.get(error, "code") === "ENOENT";
+}
+
+function readEntry(root: string, name: string): ProcessRecord[] {
+  try {
+    if (/^\.[0-9a-f-]{36}\.pending$/.test(name)) {
+      privateStat(join(root, name), false);
+      return [];
+    }
+    return [load(root, name)];
+  } catch (error) {
+    if (missing(error)) return [];
+    throw error;
+  }
+}
+
+function remove(root: string, entry: ProcessRecord): void {
+  const name = `${record.parse(entry).id}.json`;
+  try {
+    const current = load(root, name);
+    if (JSON.stringify(current) !== JSON.stringify(entry)) throw new Error("ownership ledger entry changed");
+    withDirectory(root, () => unlinkSync(join(root, name)));
+  } catch (error) {
+    if (!missing(error)) throw error;
+  }
 }
 
 export function openProcessLedger(path: string, create = false): ProcessLedger {
@@ -122,14 +164,11 @@ export function openProcessLedger(path: string, create = false): ProcessLedger {
     },
     read: () => {
       check();
-      return readdirSync(root).map((name) => load(root, name));
+      return readdirSync(root).flatMap((name) => readEntry(root, name));
     },
     remove: (entry) => {
       check();
-      const name = `${record.parse(entry).id}.json`;
-      const current = load(root, name);
-      if (JSON.stringify(current) !== JSON.stringify(entry)) throw new Error("ownership ledger entry changed");
-      withDirectory(root, () => unlinkSync(join(root, name)));
+      remove(root, entry);
     },
   };
 }

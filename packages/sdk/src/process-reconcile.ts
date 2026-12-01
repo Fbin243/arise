@@ -1,4 +1,4 @@
-import { probeProcess, type ProcessIdentity, type ProcessObservation } from "./process-identity.js";
+import { probeProcess, probeProcessGroup, type ProcessIdentity, type ProcessObservation } from "./process-identity.js";
 import { openProcessLedger, type ProcessLedger, type ProcessRecord } from "./process-ledger.js";
 
 const active = new Set<string>();
@@ -7,6 +7,7 @@ export interface ReconcileOptions {
   dryRun?: boolean;
   now?: number;
   probe?: (pid: number) => ProcessObservation;
+  groupProbe?: (groupId: number) => "present" | "empty" | "unknown";
   signal?: (group: number, signal: NodeJS.Signals) => void;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -34,7 +35,7 @@ function state(entry: ProcessRecord, options: ReconcileOptions): ReconcileAction
   const child = probe(entry.process.pid);
   if (owner.status === "unknown" || child.status === "unknown") return "unknown";
   if (matches(owner, entry.owner)) return "live-owner";
-  if (child.status === "dead") return "removed";
+  if (child.status === "dead") return (options.groupProbe ?? probeProcessGroup)(entry.process.groupId) === "empty" ? "removed" : "unknown";
   if (!matches(child, entry.process) || entry.process.pid <= 1 || entry.process.pid === process.pid) return "identity-changed";
   const self = probe(process.pid);
   if (self.status !== "alive" || self.identity.groupId === entry.process.groupId) return "unknown";
@@ -68,7 +69,8 @@ async function reconcile(ledger: ProcessLedger, options: ReconcileOptions, repor
   for (const entry of entries) {
     const capped = killed >= 25;
     if (!capped && state(entry, options) === undefined) killed++;
-    const result = await action(entry, options, capped);
+    let result = await action(entry, options, capped);
+    if (result === "removed" && !report.dryRun) result = state(entry, options) ?? "unknown";
     if (result === "removed" && !report.dryRun) ledger.remove(entry);
     report.actions.push({ id: entry.id, pid: entry.process.pid, result });
   }

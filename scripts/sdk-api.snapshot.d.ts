@@ -708,6 +708,7 @@ export interface ProcessProbeDeps {
     query(pid: number): string;
 }
 export declare function probeProcess(pid: number, deps?: ProcessProbeDeps): ProcessObservation;
+export declare function probeProcessGroup(groupId: number, signal?: (pid: number) => void): "present" | "empty" | "unknown";
 // ---- process-ledger.d.ts ----
 import type { ProcessIdentity } from "./process-identity.js";
 export interface ProcessRecord {
@@ -723,6 +724,7 @@ export interface ProcessLedger {
     read(): ProcessRecord[];
     remove(entry: ProcessRecord): void;
 }
+export declare function publishProcessRecord(root: string, entry: ProcessRecord, write?: (fd: number, data: string) => void): void;
 export declare function openProcessLedger(path: string, create?: boolean): ProcessLedger;
 // ---- process-reconcile.d.ts ----
 import { type ProcessObservation } from "./process-identity.js";
@@ -730,6 +732,7 @@ export interface ReconcileOptions {
     dryRun?: boolean;
     now?: number;
     probe?: (pid: number) => ProcessObservation;
+    groupProbe?: (groupId: number) => "present" | "empty" | "unknown";
     signal?: (group: number, signal: NodeJS.Signals) => void;
     sleep?: (ms: number) => Promise<void>;
 }

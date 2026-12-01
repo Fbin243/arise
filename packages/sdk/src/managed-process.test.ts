@@ -3,8 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnManaged } from "./managed-process.js";
-import { probeProcess } from "./process-identity.js";
+import { probeProcess, probeProcessGroup } from "./process-identity.js";
 import { openProcessLedger } from "./process-ledger.js";
+import { reconcileProcesses } from "./process-reconcile.js";
 
 test("managed execution preserves input, environment, output and exit codes, then releases its record", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
@@ -82,6 +83,52 @@ test("guardian survives owner SIGKILL and kills TERM-resistant descendants", asy
     await until(() => probeProcess(guardian).status === "dead");
     await until(() => probeProcess(descendant).status === "dead");
     expect(probeProcess(descendant).status).toBe("dead");
+  } finally {
+    owner.kill("SIGKILL");
+    await owner.exited;
+    for (const pid of [guardian, descendant]) {
+      if (pid > 1 && probeProcess(pid).status === "alive") process.kill(pid, "SIGKILL");
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("owner and supervisor SIGKILL preserve evidence until the surviving group is confirmed empty", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-crash-")));
+  const ledgerRoot = join(root, "ledger");
+  const marker = join(root, "descendant");
+  const source = `
+    import { spawnManaged } from ${JSON.stringify(join(import.meta.dir, "managed-process.ts"))};
+    const child = await spawnManaged(["sh", "-c", 'trap "" TERM; echo $$ > "$1"; exec sleep 60', "sh", ${JSON.stringify(marker)}], { root: ${JSON.stringify(ledgerRoot)}, env: { PATH: "/usr/bin:/bin" } });
+    await child.exited;
+    setInterval(() => undefined, 1000);
+  `;
+  const owner = Bun.spawn([process.execPath, "-e", source], { stdout: "ignore", stderr: "pipe" });
+  let guardian = 0;
+  let descendant = 0;
+  try {
+    await until(() => existsSync(marker));
+    descendant = Number(readFileSync(marker, "utf8").trim());
+    const ledger = openProcessLedger(ledgerRoot);
+    const entry = ledger.read()[0];
+    if (entry === undefined) throw new Error("missing ownership record");
+    guardian = entry.process.pid;
+    process.kill(guardian, "SIGKILL");
+    await until(() => probeProcess(guardian).status === "dead");
+    await Bun.sleep(100);
+    expect(ledger.read()).toEqual([entry]);
+    owner.kill("SIGKILL");
+    await owner.exited;
+    expect(probeProcess(descendant).status).toBe("alive");
+    expect(probeProcessGroup(guardian)).toBe("present");
+    const options = { now: entry.createdAt + 60_000 };
+    expect((await reconcileProcesses(ledgerRoot, { ...options, dryRun: true })).actions[0]?.result).toBe("unknown");
+    expect((await reconcileProcesses(ledgerRoot, options)).actions[0]?.result).toBe("unknown");
+    expect(ledger.read()).toEqual([entry]);
+    process.kill(descendant, "SIGKILL");
+    await until(() => probeProcessGroup(guardian) === "empty");
+    expect((await reconcileProcesses(ledgerRoot, options)).actions[0]?.result).toBe("removed");
+    expect(ledger.read()).toEqual([]);
   } finally {
     owner.kill("SIGKILL");
     await owner.exited;
