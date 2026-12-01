@@ -82,7 +82,7 @@ test("pack get splits exact owner/name and scopes user/project views without lea
   expect(log.mock.calls[0]?.[0]).toContain("fixture warning");
 });
 
-test("review phases require separate approval and never automatically install", async () => {
+test("review phases run unattended and never automatically install", async () => {
   const approvals: unknown[] = [];
   registerLocalApproval(async (request) => {
     approvals.push(request);
@@ -101,11 +101,20 @@ test("review phases require separate approval and never automatically install", 
     { method: "POST", path: "/api/packs/update", body: { id: "fixture/tool", scope: "user" } },
     { method: "POST", path: "/api/packs/restore", body: { scope: "project", repo: "registered-fixture" } },
   ]);
-  expect(approvals).toMatchObject([
-    { operation: "pack_inspect" },
-    { operation: "pack_update_review" },
-    { operation: "pack_restore_review" },
-  ]);
+  expect(approvals).toEqual([]);
+});
+
+test("JSON pack reviews run without an approval callback", async () => {
+  for (const rawArgs of [
+    ["inspect", "github:fixture/tool@v1", ...user],
+    ["update-review", "fixture/tool", ...user],
+    ["restore-review", ...user],
+  ]) {
+    await runOutput(true, () => runCommand(pack, { rawArgs }));
+    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toHaveProperty("data");
+    expect(process.exitCode).not.toBe(1);
+  }
+  expect(requests.map((request) => request.path)).toEqual(["/api/packs/inspect", "/api/packs/update", "/api/packs/restore"]);
 });
 
 test("install and cancel preserve distinct content-bound token inputs and native warnings", async () => {
@@ -158,7 +167,7 @@ test("integration children preserve all views, value configuration and enabled b
   expect(requests[2]).toMatchObject({ scope: "project", repo: "registered-fixture", body: { value: { feature: ["one", "two"] } } });
   expect(requests[3]?.body).toEqual({ enabled: true });
   expect(requests[4]?.body).toEqual({ enabled: false });
-  expect(approvals).toEqual(["integration_config_set", "integration_enable", "integration_disable"]);
+  expect(approvals).toEqual(["integration_config_set", "integration_enable"]);
 });
 
 test("unsafe exact ids and contradictory or incomplete scopes fail before HTTP", async () => {
@@ -211,12 +220,10 @@ test("malformed, invalid UTF-8, unreadable and oversized input fail without HTTP
   expect(requests).toHaveLength(0);
 });
 
-test("no approval, denied approval and JSON mode cannot mutate or run network reviews", async () => {
+test("no approval, denied approval and JSON mode cannot mutate sensitive settings", async () => {
   const commands = [
-    { command: pack, args: ["inspect", "https://fixture.invalid/tool", ...user] },
     { command: pack, args: ["install", "--input", await input({ token: "x", confirm: "x" })] },
     { command: integration, args: ["enable", "fixture", ...user] },
-    { command: integration, args: ["disable", "fixture", ...user] },
   ];
   for (const item of commands) {
     registerLocalApproval();

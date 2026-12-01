@@ -124,6 +124,21 @@ test("route lists preserve repository without probing or approval", async () => 
   ]);
 });
 
+test("JSON route previews and doctor aliases work unattended", async () => {
+  const path = await file({ text: "preview" });
+  for (const rawArgs of [
+    ["route", "test-input", "--input", path],
+    ["doctor", "get"],
+    ["doctor", "get", "--cached"],
+    ["doctor", "scan"],
+  ]) {
+    await runOutput(true, () => runCommand(command, { rawArgs }));
+    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ data: { ok: true } });
+    expect(process.exitCode).not.toBe(1);
+  }
+  expect(calls).toHaveLength(4);
+});
+
 test("route test-input retains all ingress fields and exits nonzero on rejection", async () => {
   const body = {
     text: "full request",
@@ -142,13 +157,6 @@ test("route test-input retains all ingress fields and exits nonzero on rejection
   };
   const path = await file(body);
   const rawArgs = ["route", "test-input", "--input", path];
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  expect(calls).toHaveLength(0);
-  registerLocalApproval(async (approval) => {
-    expect(approval.operation).toBe("route_test");
-    expect(approval.target).toEqual(body);
-    return true;
-  });
   response = { ok: false, rejected: "fixture", suggestions: ["other"], problems: ["details"] };
   await runCommand(command, { rawArgs });
   expect(calls[0]?.body).toEqual(body);
@@ -163,13 +171,13 @@ test("explicit pipeline run sends complete repo prompt facts with exact encoded 
   const rawArgs = ["pipeline", "run", "pack/name:pipeline", "--input", path];
   await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
   registerLocalApproval(async (approval) => {
-    expect(calls).toHaveLength(0);
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
     expect(approval.operation).toBe("pipeline_run");
     expect(approval.target).toEqual({ param: { id: "pack/name:pipeline" }, json: body });
     return true;
   });
   await runCommand(command, { rawArgs });
-  expect(calls[0]).toEqual({
+  expect(calls.at(-1)).toEqual({
     url: `${connection.baseUrl}/api/pipelines/pack%2Fname%3Apipeline/run`,
     method: "POST",
     body,
@@ -183,9 +191,11 @@ for (const [rawArgs, operation, path, method] of [
   [["doctor", "get"], "doctor_get", "/health/doctor", "GET"],
   [["doctor", "get", "--cached"], "doctor_get", "/health/doctor?cached=1", "GET"],
 ] as const) {
-  test(`${operation} ${rawArgs.join(" ")} gates network/restart before HTTP`, async () => {
-    await expect(runCommand(command, { rawArgs: [...rawArgs] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    expect(calls).toHaveLength(0);
+  test(`${operation} ${rawArgs.join(" ")} preserves routine or restart approval policy`, async () => {
+    if (operation === "daemon_restart") {
+      await expect(runCommand(command, { rawArgs: [...rawArgs] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+      expect(calls).toHaveLength(0);
+    }
     registerLocalApproval(async (approval) => {
       await Promise.resolve();
       expect(calls).toHaveLength(0);
@@ -226,8 +236,7 @@ test("JSON reads preserve structured native result and HTTP failures without ret
   expect(calls).toHaveLength(2);
 });
 
-test("all execution, validation and discovery commands refuse JSON approval without prompting", async () => {
-  const routeInput = await file({ text: "repo-free preview" });
+test("non-routine execution and validation commands refuse ungranted JSON approval without prompting", async () => {
   const pipelineInput = await file({ repo: "/repo", prompt: "explicit run" });
   let approvals = 0;
   registerLocalApproval(async () => {
@@ -235,18 +244,15 @@ test("all execution, validation and discovery commands refuse JSON approval with
     return true;
   });
   for (const rawArgs of [
-    ["route", "test-input", "--input", routeInput],
     ["pipeline", "run", "id", "--input", pipelineInput],
     ["registry", "test", "agents", "id"],
     ["registry", "test", "webhooks", "id"],
-    ["doctor", "scan"],
-    ["doctor", "get", "--cached"],
   ]) {
     await runOutput(true, () => runCommand(command, { rawArgs }));
     expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
   }
   expect(approvals).toBe(0);
-  expect(calls).toHaveLength(0);
+  expect(calls.map((call) => call.url)).toEqual([`${connection.baseUrl}/api/config?scope=user`]);
 });
 
 test("repo-free route preview defaults source while explicit pipeline requires only repo and prompt", async () => {
@@ -256,7 +262,7 @@ test("repo-free route preview defaults source while explicit pipeline requires o
   expect(calls[0]?.body).toEqual({ text: "repo-free", source: "cli" });
   const pipelineInput = await file({ repo: "/repo", prompt: "minimal" });
   await runCommand(command, { rawArgs: ["pipeline", "run", "id", "--input", pipelineInput] });
-  expect(calls[1]?.body).toEqual({ repo: "/repo", prompt: "minimal" });
+  expect(calls.at(-1)?.body).toEqual({ repo: "/repo", prompt: "minimal" });
 });
 
 test("declined or content-changing trusted approval never sends HTTP", async () => {

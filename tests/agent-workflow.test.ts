@@ -197,3 +197,40 @@ test("full CLI previews an existing version-verified client config privately but
   expect(unsupported.code).toBe(0);
   expect(JSON.parse(unsupported.stdout)).toMatchObject({ data: { manual: true, supportedAdapter: false } });
 }, 30000);
+
+test("CLI unattended execution uses the selected home and revokes grants without a daemon restart", async () => {
+  const input = await fixture();
+  const configPath = join(input.ariseHome, "config.yaml");
+  const original = await readFile(configPath, "utf8");
+  const saved = { kind: "pipelines", id: "unattended-smoke", scope: "user", raw: await example() };
+  const authority = exactApproval(`http://127.0.0.1:${input.port}`, [{ operation: "registry_pipelines_save", input: saved }]);
+  const mcp = await workflowMcp(input, { approve: authority.approve });
+  try {
+    expect(await workflowData(mcp.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
+  } finally {
+    await mcp.client.close();
+    await mcp.server.close();
+  }
+  const requestPath = join(input.root, "request.json");
+  await writeFile(requestPath, JSON.stringify({ text: "Unattended smoke", pipeline: "unattended-smoke", source: "fixture" }));
+  const args = ["quest", "submit", "--input", requestPath];
+  await writeFile(join(input.home, ".arise/config.yaml"), `${original}\ncli:\n  unattendedOperations: [quest_start]\n`);
+  const denied = await workflowCli(input, args);
+  expect(denied.code).toBe(1);
+  expect(JSON.parse(denied.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
+  await writeFile(configPath, `${original}\ncli:\n  unattendedOperations: [quest_start]\n`);
+  const accepted = await workflowCli(input, args);
+  expect({ code: accepted.code, stderr: accepted.stderr, output: JSON.parse(accepted.stdout) }).toMatchObject({
+    code: 0,
+    stderr: "",
+    output: { data: { id: expect.any(String) } },
+  });
+  expect(JSON.parse(accepted.stdout)).toMatchObject({ data: { id: expect.any(String) } });
+  await writeFile(configPath, original);
+  const revoked = await workflowCli(input, args);
+  expect(revoked.code).toBe(1);
+  expect(JSON.parse(revoked.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
+  const doctor = await workflowCli(input, ["doctor", "get", "--cached"]);
+  expect(doctor.code).toBe(0);
+  expect(JSON.parse(doctor.stdout)).toHaveProperty("data");
+}, 30000);

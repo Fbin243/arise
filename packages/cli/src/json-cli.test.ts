@@ -98,9 +98,9 @@ test("new subcommands preserve their own read output and approval policy without
   expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/model-prices"]);
   const next = calls.length;
   const doctor = await run(["doctor", "get", "--cached", "--json"]);
-  expect(doctor.exitCode).toBe(1);
-  expect(JSON.parse(doctor.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "doctor_get" } });
-  expect(calls.slice(next)).toEqual([]);
+  expect(doctor.exitCode).toBe(0);
+  expect(JSON.parse(doctor.stdout)).toMatchObject({ data: { ok: true } });
+  expect(calls.slice(next).map((call) => call.path)).toEqual(["/api/health/doctor"]);
 });
 
 test("manual agent connection exports the selected home and daemon origin without credentials", async () => {
@@ -174,7 +174,7 @@ test("JSON rejects risky operations and literal credentials before mutation or p
   const daemon = await run(["daemon", "--json"]);
   expect(daemon.exitCode).toBe(1);
   expect(JSON.parse(daemon.stdout).error.code).toBe("UNSUPPORTED_OUTPUT");
-  expect(calls.length).toBe(before);
+  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/config"]);
 });
 
 test("full request submission validates stdin and fails closed without trusted consent", async () => {
@@ -182,7 +182,7 @@ test("full request submission validates stdin and fails closed without trusted c
   const result = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","facts":{"x":1},"key":"stable"}');
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
-  expect(calls.length).toBe(before);
+  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/config"]);
   const invalid = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","unknown":true}');
   expect(JSON.parse(invalid.stdout).error.code).toBe("INVALID_INPUT");
 });

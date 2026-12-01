@@ -73,12 +73,12 @@ test("resume binds trusted approval to the full exact body before issuing one re
   const approvals: unknown[] = [];
   registerLocalApproval(async (request) => {
     approvals.push(request);
-    expect(requests.length).toBe(approvals.length - 1);
+    expect(requests.filter((item) => item.method === "POST").length).toBe(approvals.length - 1);
     return true;
   });
   await runCommand(command, { rawArgs: ["resume", watch, "--ttl", "1.5"] });
   await runCommand(command, { rawArgs: ["resume", watch] });
-  expect(requests).toMatchObject([
+  expect(requests.filter((item) => item.method === "POST")).toMatchObject([
     { path: `/api/watches/${watch}/resume`, method: "POST", body: { ttlMin: 1.5 } },
     { path: `/api/watches/${watch}/resume`, method: "POST", body: {} },
   ]);
@@ -112,7 +112,8 @@ test("resume cannot bypass absent, denied or JSON approval", async () => {
   registerLocalApproval(async () => true);
   await runOutput(true, () => runCommand(command, { rawArgs: ["resume", watch] }));
   expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-  expect(requests).toHaveLength(0);
+  expect(requests).toHaveLength(3);
+  expect(requests.every((item) => item.path === "/api/config" && item.method === "GET")).toBe(true);
 });
 
 test("JSON watch reads preserve native results while server errors propagate without retries", async () => {

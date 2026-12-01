@@ -124,7 +124,7 @@ const quest = defineCommand({
         ...(args.mode === undefined ? {} : { mode: args.mode }),
         ...(args.key === undefined ? {} : { key: args.key }),
       });
-      await requirePrivateConfirmation("request_submit", body);
+      await requirePrivateConfirmation("request_submit", body, client);
       const result = await unwrap(client.hc.api.requests.$post({ json: body }));
       recordResult(result);
       console.log(JSON.stringify(result));

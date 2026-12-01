@@ -4,7 +4,7 @@ This document addresses the **external supervising agent**, not an Arise runtime
 
 ## 1. Authority and stop rules
 
-Inspect first. Ask before installing software, editing durable configuration, starting processes, downloading untrusted packs, executing scripts, enabling automation, spending provider money, publishing or writing to external services. Show the exact target, scope and effects. Preserve existing work. A model-supplied confirmation flag is not human consent.
+Inspect first. Obtain owner authority before installing software, editing durable configuration, starting processes, downloading untrusted packs, executing unreviewed scripts, enabling automation, spending provider money, publishing or writing to external services. Honor explicit task authority and owner-configured CLI grants without repeatedly asking for routine command approval. Show the exact target, scope and effects. Preserve existing work. A model-supplied confirmation flag is not human consent.
 
 Stop when credentials, required authority, a supported platform, an approval channel or a verified artifact is unavailable. Report the exact checkpoint and continuation, not “setup complete.” Never ask for keys or OAuth codes in ordinary chat. Use a private client card, local terminal or dashboard. Read-only metadata is not OS isolation: daemon credentials grant full API authority.
 
@@ -62,6 +62,16 @@ MCP risk hints are advisory. High-risk operations without a trusted host approva
 
 CLI JSON object file/stdin and inline pack configuration inputs are capped at 262144 UTF-8 bytes and reject numeric overflow. File/stdin decoding rejects malformed UTF-8; stdin must be redirected. MCP ordinary tool arguments have the same byte cap on their JSON serialization, including selectors and raw YAML strings, before approval or HTTP. Raw YAML remains byte-preserving and is semantically validated by the daemon; this frontend bound does not replace native schema validation. Private credential delivery and script-file content have separate contracts.
 
+### Unattended CLI authority
+
+Routine CLI commands, including `repo add`, `script test`, route previews, doctor get/scan, initialization, dashboard URL creation and pack reviews/search/outdated, run without a CLI approval callback in human and JSON modes. `script test` executes code but does not apply returned orchestration effects; route previews can execute routing/filter scripts. Neither is parse-only. Review the scripts and their permissions before invoking them.
+
+Execution-changing commands remain gated by default. The optional user setting `cli.unattendedOperations` defaults to `[]`. Only the owner may authorize a durable change. For example, merge `cli: { unattendedOperations: [quest_start, quest_approve] }` into the selected daemon's `$ARISE_HOME/config.yaml`; revoke with `cli: { unattendedOperations: [] }`. Preserve unrelated configuration.
+
+The exact supported names are `quest_start`, `quest_approve`, `quest_retry`, `quest_restart`, `quest_step_retry`, `quest_step_skip`, `quest_step_goto`, `quest_unpause`, `daemon_resume`, `cron_run`, `cron_enable`, `watch_add`, `watch_run`, `watch_reset`, `watch_remove`, `watch_resume` and `pipeline_run`. No wildcard or global bypass exists. Unknown names invalidate the CLI policy.
+
+The CLI rereads user-scoped policy through authenticated HTTP on every eligible operation, using the selected daemon and connection/home configuration. Removing a grant revokes subsequent unattended use, not work already running. Project settings, packs, request bodies and consent-looking flags never grant this authority. Missing, malformed or unreachable policy falls back to trusted interactive approval, not permission. Credentials, OAuth, key changes, pack installation/publishing/removal, pack-trust settings and configuration replacement always remain outside the allowlist. Do not use CLI grants to bypass MCP policy. See [setup and revocation](setup.md#cli-unattended-operations).
+
 ## 8. Explain the two-minute glossary
 
 A **request** is input; **routing** selects a **pipeline** definition; a **quest** is one run; a **step** performs an action. **Facts** are shared run data; step **outputs** belong to a step. A source emits an event, a trigger matches it and invokes an action. Managed triggers are editable definitions; compiled triggers derive from other configuration.
@@ -101,7 +111,7 @@ For later scripts use protocol **2 only**. Shell steps do not use the JSON scrip
 
 ## 12. Preview, consent and submit
 
-There is no universal side-effect-free pipeline dry run. Validation, a route preview and actual execution have different guarantees; routing/filter and script tests may execute code. Ask before previews that execute trusted code.
+There is no universal side-effect-free pipeline dry run. Validation, a route preview and actual execution have different guarantees; routing/filter and script tests execute code when configured. Routine CLI previews need no additional CLI approval callback, but must stay within owner-authorized script execution.
 
 After reviewing the deterministic pipeline and obtaining execution authority, submit through the supported request frontend with full text/source, explicit pipeline, no repo and a fresh idempotency key. Preserve the complete accepted quest ID. The corresponding request body is:
 
