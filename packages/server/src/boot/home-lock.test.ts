@@ -39,6 +39,33 @@ function seedGuard(dir: string, evidence: string | Buffer = JSON.stringify({ pid
 }
 
 describe("home lock", () => {
+  test("legacy macOS start times cannot evict a live owner after identity normalization", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    const evidence = JSON.stringify({ pid: 10, startId: "Wed Dec  2 09:00:00 2026" });
+    writeFileSync(homeLockPath(dir), evidence);
+    const d = {
+      ...deps({ 10: "utc:Wed Dec  2 02:00:00 2026", 11: "utc:Wed Dec  2 02:00:01 2026" }),
+      sameStart: processLockDeps.sameStart,
+    };
+    expect(acquireHomeLock(dir, 11, d).ok).toBe(false);
+    expect(liveHolder(dir, d)?.pid).toBe(10);
+    expect(readFileSync(homeLockPath(dir), "utf8")).toBe(evidence);
+    expect(acquireHomeLock(dir, 11, { ...d, gone: (pid) => pid === 10 }).ok).toBe(true);
+  });
+
+  test("normalized macOS identities still detect PID reuse and preserve matching live owners", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    writeFileSync(homeLockPath(dir), JSON.stringify({ pid: 10, startId: "utc:Wed Dec  2 02:00:00 2026" }));
+    const d = {
+      ...deps({ 10: "utc:Wed Dec  2 02:00:00 2026", 11: "utc:Wed Dec  2 02:00:01 2026" }),
+      sameStart: processLockDeps.sameStart,
+    };
+    expect(liveHolder(dir, d)?.pid).toBe(10);
+    expect(liveHolder(dir, { ...d, startId: () => "utc:Wed Dec  2 02:00:02 2026" })).toBeUndefined();
+  });
+
   test("unknown liveness or unavailable live start identity cannot evict existing ownership", () => {
     const dir = home();
     mkdirSync(dirname(homeLockPath(dir)), { recursive: true });

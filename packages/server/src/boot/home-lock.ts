@@ -9,6 +9,7 @@ export interface LockDeps {
   startId(pid: number): string;
   gone?(pid: number): boolean;
   comparableGuardIds?(recorded: string, current: string): boolean;
+  sameStart?(recorded: string, current: string): boolean;
 }
 
 type GuardConflict = { kind: "live"; pid: number } | { kind: "unverifiable" } | { kind: "stale"; cause?: unknown };
@@ -27,21 +28,26 @@ export function homeLockPath(home: string): string {
   return join(home, "state", "home.lock");
 }
 
-export const processLockDeps: LockDeps = {
-  alive(pid) {
+export const processLockDeps = {
+  alive(pid: number) {
     return probeProcess(pid).status !== "dead";
   },
-  startId(pid) {
+  startId(pid: number) {
     const observed = probeProcess(pid);
     return observed.status === "alive" ? observed.identity.startId : "";
   },
-  comparableGuardIds(recorded, current) {
+  comparableGuardIds(recorded: string, current: string) {
+    if (recorded.startsWith("utc:") && current.startsWith("utc:")) return true;
     return process.platform === "linux" && /^\d+$/.test(recorded) && /^\d+$/.test(current);
   },
-  gone(pid) {
+  gone(pid: number) {
     return probeProcess(pid).status === "dead";
   },
-};
+  sameStart(recorded: string, current: string) {
+    if (current.startsWith("utc:") && !recorded.startsWith("utc:")) return true;
+    return recorded === current;
+  },
+} satisfies LockDeps;
 
 function readHolder(path: string): LockHolder | undefined {
   try {
@@ -57,7 +63,7 @@ function live(holder: LockHolder, deps: LockDeps): boolean {
   if (deps.gone?.(holder.pid) === true) return false;
   if (!deps.alive(holder.pid)) return true;
   const current = deps.startId(holder.pid);
-  return current === "" || current === holder.startId;
+  return current === "" || (deps.sameStart?.(holder.startId, current) ?? current === holder.startId);
 }
 
 function create(path: string, holder: LockHolder): boolean {

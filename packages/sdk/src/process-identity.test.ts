@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { type ProcessProbeDeps, probeProcess } from "./process-identity.js";
 
 function deps(overrides: Partial<ProcessProbeDeps> = {}): ProcessProbeDeps {
@@ -11,10 +12,10 @@ function deps(overrides: Partial<ProcessProbeDeps> = {}): ProcessProbeDeps {
   };
 }
 
-test("macOS identity includes the targeted pid, group and compatible start ID", () => {
+test("macOS identity includes the targeted pid, group and UTC-tagged start ID", () => {
   expect(probeProcess(123, deps())).toEqual({
     status: "alive",
-    identity: { pid: 123, groupId: 42, startId: "Wed Dec  2 09:00:00 2026" },
+    identity: { pid: 123, groupId: 42, startId: "utc:Wed Dec  2 09:00:00 2026" },
   });
 });
 
@@ -90,3 +91,15 @@ test("real targeted probing identifies this process and its process group", () =
   expect(observed.identity.groupId).toBeGreaterThan(0);
   expect(observed.identity.startId).not.toBe("");
 });
+
+test("process identity is stable across supervisor and child timezone environments", () => {
+  const modulePath = new URL("./process-identity.ts", import.meta.url).pathname;
+  const code = `const { probeProcess } = await import(${JSON.stringify(modulePath)}); process.stdout.write(JSON.stringify(probeProcess(${String(process.pid)})));`;
+  const observations = ["UTC", "Pacific/Honolulu"].map((timezone) => {
+    const result = spawnSync(process.execPath, ["-e", code], { env: { TZ: timezone }, encoding: "utf8", timeout: 5000 });
+    expect(result.status).toBe(0);
+    return JSON.parse(result.stdout);
+  });
+  expect(observations[0]).toEqual(observations[1]);
+  expect(observations[0]).toMatchObject({ status: "alive" });
+}, 15_000);

@@ -25,6 +25,7 @@ const system: ProcessProbeDeps = {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 1000,
+      env: { LC_ALL: "C", TZ: "UTC" },
     }),
 };
 
@@ -51,7 +52,7 @@ function darwinIdentity(pid: number, output: string): ProcessIdentity | undefine
   const groupId = positiveInteger(match?.[1]);
   const startId = match?.[2];
   if (groupId === undefined || startId === undefined) return undefined;
-  return { pid, groupId, startId };
+  return { pid, groupId, startId: `utc:${startId}` };
 }
 
 function readIdentity(pid: number, deps: ProcessProbeDeps): ProcessIdentity | undefined {
