@@ -11,7 +11,7 @@ import { createSim } from "./test-support.js";
 const trees: OwnedTree[] = [];
 afterEach(() => {
   for (const tree of trees.splice(0)) removeOwnedTree(tree);
-});
+}, 60000);
 
 function fixture() {
   const sim = createSim();

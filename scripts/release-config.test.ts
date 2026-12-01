@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { ciConfig, expectedAssets, macRunner, releaseConfig, validateAssets } from "./release-config.ts";
 
 interface WorkflowStep {
+  "timeout-minutes"?: number;
   name?: string;
   uses?: string;
   if?: string;
@@ -13,6 +14,7 @@ interface WorkflowStep {
   with?: Record<string, unknown>;
 }
 interface WorkflowJob {
+  "timeout-minutes"?: number;
   environment?: string;
   if?: string;
   needs?: string | string[];
@@ -93,6 +95,15 @@ test("the primary CI gate preserves every full-check coverage and schema command
     previous = index;
   }
   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
+});
+
+test("the primary coverage deadline accommodates the full suite with bounded time for the remaining gates", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  const job = workflow.jobs["check"];
+  const coverage = job?.steps.find((step) => step.run === "bun run test:coverage");
+  expect(coverage?.["timeout-minutes"]).toBe(30);
+  expect(job?.["timeout-minutes"]).toBe(45);
+  expect(coverage?.if).toBeUndefined();
 });
 
 for (const [file, jobName, commands] of [

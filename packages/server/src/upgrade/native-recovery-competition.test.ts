@@ -67,6 +67,8 @@ test("barrier-ordered native recoverers cannot rotate or unlink the held winner'
 test("competing native recoverers preserve post-commit data and never begin a restore", async () => {
   const f = fixtures.create();
   expect(await fixtures.run(f, "enabled-work")).not.toBe(0);
+  expect(readFileSync(join(f.control, "killed-at"), "utf8")).toBe("enabled-work");
+  expect(readFileSync(join(f.plan.home, "data.txt"), "utf8")).toBe("new-accepted-work");
   const results = await Promise.all([fixtures.run(f, "offline-recovery"), fixtures.run(f, "offline-recovery")]);
   expect(results.every((code) => code !== 0)).toBe(true);
   expect(readFileSync(join(f.plan.home, "data.txt"), "utf8")).toBe("new-accepted-work");
