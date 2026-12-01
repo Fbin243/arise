@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
 import type { AgentBinding } from "@arise/sdk/ports";
-import { OpenCode } from "@opencode/client";
 import { connectService, type Host } from "../opencode-client.js";
 import { mcpFixture, modelFixture } from "./model-fixture.js";
 import { seedDcp } from "./plugin-fixture.js";
 import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type Profile } from "./policy.js";
 import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
+import { executableVersion } from "./server.js";
+import { startFixtureService } from "./service-fixture.js";
 
 function toolNames(body: object): string[] {
   if (!("tools" in body) || !Array.isArray(body.tools)) return [];
@@ -27,17 +28,10 @@ function parseRequest(text: string | undefined): { offered: string[]; prompt: st
   return { offered: toolNames(body), prompt: "messages" in body ? JSON.stringify(body.messages) : "" };
 }
 
-const binary = Bun.which("opencode");
-const installed = binary === null ? "" : Bun.spawnSync([binary, "--version"]).stdout.toString();
-const available = installed.includes(OPENCODE_VERSION);
-
-async function freePort(): Promise<number> {
-  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
-  const port = probe.port;
-  await probe.stop(true);
-  if (port === undefined) throw new Error("no port");
-  return port;
-}
+const binary = join(homedir(), ".local/share/arise/runtime/opencode");
+const versionCheck = existsSync(binary) ? Bun.spawnSync([binary, "--version"]) : undefined;
+const installed = versionCheck?.exitCode === 0 ? executableVersion(versionCheck.stdout.toString()) : "";
+const available = installed === OPENCODE_VERSION;
 
 function seed(home: string, mcpUrl: string): void {
   const skill = (dir: string, name: string) => {
@@ -99,34 +93,6 @@ function seedRepository(project: string, markers: Markers): void {
   );
 }
 
-async function startUserService(root: string, home: string) {
-  const port = await freePort();
-  const password = crypto.randomUUID();
-  const headers = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` };
-  const env = {
-    OPENCODE_PASSWORD: password,
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("OPENCODE"))),
-    HOME: home,
-  };
-  const child = Bun.spawn(["opencode", "serve", "--hostname", "127.0.0.1", "--port", String(port)], {
-    cwd: root,
-    env,
-    stdout: "ignore",
-    stderr: "ignore",
-  });
-  const baseUrl = `http://127.0.0.1:${port}`;
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const ready = await fetch(`${baseUrl}/api/info`, { headers }).then(
-      (r) => r.ok,
-      () => false,
-    );
-    if (ready) return { client: OpenCode.make({ baseUrl, headers }), stop: () => child.kill() };
-    await Bun.sleep(100);
-  }
-  child.kill();
-  throw new Error("user opencode service did not start");
-}
-
 describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   const root = mkdtempSync(join(tmpdir(), "arise-isolation-"));
   const directory = join(root, "project");
@@ -162,7 +128,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   };
   let host: Host;
   let runtime: OpenCodeRuntime;
-  let userService: Awaited<ReturnType<typeof startUserService>>;
+  let userService: Awaited<ReturnType<typeof startFixtureService>>;
 
   async function attempt(profile: Profile, tool: string, args: Record<string, unknown>, sessionId?: string) {
     const prompt = `go ${crypto.randomUUID()}`;
@@ -192,7 +158,9 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     seed(leakHome, foreignMcp.url);
     seedRepository(controlDirectory, controlMarkers);
     seedRepository(directory, markers);
-    userService = await startUserService(root, userHome);
+    mkdirSync(join(leakHome, ".local/share/arise/runtime"), { recursive: true });
+    symlinkSync(binary, join(leakHome, ".local/share/arise/runtime/opencode"));
+    userService = await startFixtureService(binary, root, userHome, process.env);
     const runtimeRoot = join(root, "runtime");
     seedDcp(runtimeRoot);
     mkdirSync(join(runtimeRoot, "config"), { recursive: true });
@@ -216,7 +184,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
 
   afterAll(async () => {
     await runtime.close();
-    userService.stop();
+    await userService.stop();
     model.close();
     foreignMcp.close();
     controlMcp.close();
@@ -239,6 +207,9 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     expect(controlAgents).toContain("foreign");
     expect(controlAgents).toContain("build");
 
+    expect((await userService.client.server.info()).version).toBe(OPENCODE_VERSION);
+    if (host.endpoint === undefined) throw new Error("missing owned runtime endpoint");
+    expect((await fetch(`${host.endpoint.url}/api/info`)).status).toBe(401);
     expect((await host.server.info()).version).toBe(OPENCODE_VERSION);
     await host.apply?.(writer);
     let skills = "";

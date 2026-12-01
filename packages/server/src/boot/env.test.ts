@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bootConfig, isLoopbackHost, pidFilePath, readProcessEnv, stopFilePath } from "./env.js";
+import { bootConfig, isLoopbackHost, pidFilePath, readProcessEnv, stopFilePath, upgradeConfig } from "./env.js";
 
 test("boot config reads only named variables and falls back to home-relative defaults", () => {
   const cfg = bootConfig({ ARISE_HOME: "/h", ARISE_PORT: "9000", ARISE_TUNNEL: "off", ARISE_LOCALE: "en" });
@@ -52,4 +52,19 @@ test("the parent pid is read only when it is a plain positive integer above one"
   for (const bad of ["", "abc", "-5", "1", "0", "12x", "1.5"]) expect(bootConfig({ ARISE_PARENT_PID: bad }).parentPid).toBeUndefined();
   expect(bootConfig({}).parentPid).toBeUndefined();
   expect(pidFilePath("/h")).toBe("/h/state/daemon.pid");
+});
+
+test("upgrade policy is on for loopback, opt-in for exposed hosts and tunable by the operator", () => {
+  expect(upgradeConfig({})).toEqual({ enabled: true, drainMs: 300_000, readinessMs: 60_000 });
+  expect(upgradeConfig({ ARISE_HOST: "0.0.0.0" }).enabled).toBe(false);
+  expect(upgradeConfig({ ARISE_HOST: "0.0.0.0", ARISE_UPGRADE_ENABLED: "true" }).enabled).toBe(true);
+  expect(upgradeConfig({ ARISE_UPGRADE_ENABLED: "false" }).enabled).toBe(false);
+  expect(upgradeConfig({ ARISE_UPGRADE_DRAIN_MS: "60000", ARISE_UPGRADE_READINESS_MS: "5000" })).toMatchObject({
+    drainMs: 60_000,
+    readinessMs: 5000,
+  });
+  expect(upgradeConfig({ ARISE_UPGRADE_DRAIN_MS: "5", ARISE_UPGRADE_READINESS_MS: "x" })).toMatchObject({
+    drainMs: 300_000,
+    readinessMs: 60_000,
+  });
 });

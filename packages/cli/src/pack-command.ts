@@ -2,14 +2,19 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineCommand } from "citty";
 import type { AriseApi, InspectionView, PackScopeArgs } from "./api.js";
+import { packSurfaceCommands } from "./extension-command.js";
 import { envVar } from "./env.js";
 import { formatInspection, formatOutdated, formatPack, formatPublish, formatTest, formatValidation, formatVerify } from "./pack-format.js";
 import { scaffoldPack } from "./pack-scaffold.js";
 import { flagValues } from "./script-command.js";
+import { parseInputObject, readInput } from "./input.js";
+import { CliError, jsonMode, recordResult } from "./output.js";
 
 export type Ask = (question: string) => boolean;
 
 function defaultAsk(question: string): boolean {
+  if (jsonMode())
+    throw new CliError("CONFIRMATION_REQUIRED", "Pack installation requires trusted human confirmation", { needsConfirm: true });
   if (!process.stdin.isTTY) return false;
   const answer = prompt(`${question} [y/N]`);
   return answer !== null && /^y(es)?$/i.test(answer.trim());
@@ -69,9 +74,7 @@ const dirPositional = { dir: { type: "positional", required: false, description:
 const yesArg = { yes: { type: "boolean", description: "confirm the trust prompt without asking" } } as const;
 
 export function parseJsonObject(json: string): Record<string, unknown> {
-  const value: unknown = JSON.parse(json);
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("--json expects a JSON object");
-  return Object.fromEntries(Object.entries(value));
+  return parseInputObject(json);
 }
 
 type Args = Record<string, unknown>;
@@ -89,6 +92,7 @@ function packInit() {
     },
     run({ args }) {
       const made = scaffoldPack(text(args["dir"]), typeof args["id"] === "string" ? args["id"] : undefined);
+      recordResult(made);
       console.log(`created ${made.id} in ${made.dir}`);
       for (const file of made.files) console.log(`  ${file}`);
     },
@@ -206,13 +210,17 @@ function packViews(client: AriseApi) {
   };
 }
 
-function settingsBody(args: Args): { enabled?: boolean; config?: Record<string, unknown> } {
+async function settingsBody(args: Args): Promise<{ enabled?: boolean; config?: Record<string, unknown> }> {
   if (args["enable"] === true && args["disable"] === true) throw new Error("choose --enable or --disable");
-  const json = args["json"];
+  const json = args["config-json"] ?? args["json"];
+  const file = args["config-file"];
+  if (json !== undefined && file !== undefined) throw new Error("choose --config-json or --config-file");
+  const config = typeof file === "string" ? await readInput(file) : undefined;
   return {
     ...(args["enable"] === true ? { enabled: true } : {}),
     ...(args["disable"] === true ? { enabled: false } : {}),
     ...(typeof json === "string" ? { config: parseJsonObject(json) } : {}),
+    ...(config === undefined ? {} : { config }),
   };
 }
 
@@ -224,10 +232,12 @@ function packConfig(client: AriseApi) {
       enable: { type: "boolean", description: "enable the pack" },
       disable: { type: "boolean", description: "disable the pack" },
       json: { type: "string", description: "config as a JSON object, validated by the pack's schema" },
+      "config-json": { type: "string", description: "Config as a JSON object" },
+      "config-file": { type: "string", description: "Config JSON file or - for stdin" },
       ...projectArgs,
     },
     async run({ args }) {
-      const done = await client.packSettings(text(args["id"]), settingsBody(args), scopeOf(args));
+      const done = await client.packSettings(text(args["id"]), await settingsBody(args), scopeOf(args));
       console.log(`saved ${done.path}`);
       for (const problem of done.reloadProblems) console.log(`warning: ${problem}`);
     },
@@ -260,6 +270,7 @@ export function packCommand(client: AriseApi, ask: Ask = defaultAsk) {
       ...packTools(client),
       ...packInstalls(client, ask),
       ...packViews(client),
+      ...packSurfaceCommands(client),
       config: packConfig(client),
       search: packSearch(client),
     },

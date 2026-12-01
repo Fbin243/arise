@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import { main } from "./main.js";
+
+test("exposes HTTP-only daemon upgrade as a root command", () => {
+  expect(main.subCommands).toHaveProperty("upgrade");
+});
 
 test("exposes bounded agent consultation as a root ask command", () => {
   const path = fileURLToPath(new URL("./main.ts", import.meta.url));

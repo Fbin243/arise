@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
-import { isolatedEnvironment, startOwnedServer } from "./server.js";
+import { executableVersion, isolatedEnvironment, startOwnedServer } from "./server.js";
+
+test("normalizes only a bare version or the exact official executable label", () => {
+  for (const output of [OPENCODE_VERSION, `opencode v${OPENCODE_VERSION}\n`]) {
+    expect(executableVersion(output)).toBe(OPENCODE_VERSION);
+  }
+  for (const output of [`opencode v${OPENCODE_VERSION}\nbad`, `other v${OPENCODE_VERSION}`, `opencode v${OPENCODE_VERSION}-beta`]) {
+    expect(executableVersion(output)).not.toBe(OPENCODE_VERSION);
+  }
+});
 
 test("isolates global config, home and persistent state while leaving repository discovery enabled", () => {
   const root = "/isolated";
@@ -39,6 +48,14 @@ test("isolates global config, home and persistent state while leaving repository
 });
 
 const fakeServer = `#!/usr/bin/env bun
+if (process.argv.includes("--version")) {
+  process.stdout.write(process.env.FAKE_BINARY_VERSION ?? "${OPENCODE_VERSION}");
+  process.exit(0);
+}
+if (process.env.FAKE_PID) await Bun.write(process.env.FAKE_PID, String(process.pid));
+const version = process.env.FAKE_VERSION_FILE
+  ? (await Bun.file(process.env.FAKE_VERSION_FILE).text()).trim()
+  : process.env.FAKE_VERSION ?? "${OPENCODE_VERSION}";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 Bun.serve({
   hostname: "127.0.0.1",
@@ -46,9 +63,25 @@ Bun.serve({
   fetch: (request) =>
     request.headers.get("authorization") === null
       ? new Response(null, { status: 401 })
-      : Response.json({ version: process.env.FAKE_VERSION ?? "2.3.0", pid: process.pid }),
+      : Response.json({ version, pid: process.pid }),
 });
 `;
+
+test("accepts the official executable version label while requiring the exact authenticated API version", async () => {
+  const { dir, binary } = fakeBinary(fakeServer);
+  const server = await startOwnedServer({
+    root: join(dir, "runtime"),
+    binary,
+    env: { ...process.env, FAKE_BINARY_VERSION: `opencode v${OPENCODE_VERSION}\n` },
+    warn: () => undefined,
+  });
+  try {
+    expect(await pidOf(server)).toBeGreaterThan(0);
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 function fakeBinary(body: string): { dir: string; binary: string } {
   const dir = mkdtempSync(join(tmpdir(), "arise-fake-opencode-"));
@@ -90,24 +123,74 @@ test("starts a private authenticated server, restarts it after a crash and stops
   await expect(fetch(`${server.url}/api/info`)).rejects.toThrow();
 }, 30000);
 
-test("warns once when the server version differs from the pinned version", async () => {
+test("rejects a mismatched server version and terminates the child", async () => {
   const { dir, binary } = fakeBinary(fakeServer);
-  const warnings: string[] = [];
+  const pidFile = join(dir, "pid");
+  try {
+    await expect(
+      startOwnedServer({
+        root: join(dir, "runtime"),
+        binary,
+        env: { ...process.env, FAKE_VERSION: "9.9.9", FAKE_PID: pidFile },
+        warn: () => undefined,
+      }),
+    ).rejects.toThrow(`9.9.9 differs from required ${OPENCODE_VERSION}`);
+    expect(() => process.kill(Number(readFileSync(pidFile, "utf8")), 0)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("uses the shared managed binary rather than a conflicting personal PATH binary", async () => {
+  const { dir, binary } = fakeBinary("#!/bin/sh\nexit 99\n");
+  await expect(
+    startOwnedServer({
+      root: join(dir, "missing-runtime"),
+      env: { ...process.env, HOME: dir, PATH: `${dir}:${process.env["PATH"]}` },
+      warn: () => undefined,
+    }),
+  ).rejects.toThrow("install the arise agent runtime");
+  const managed = join(dir, ".local/share/arise/runtime");
+  mkdirSync(managed, { recursive: true });
+  writeFileSync(join(managed, "opencode"), fakeServer);
+  chmodSync(join(managed, "opencode"), 0o755);
   const server = await startOwnedServer({
     root: join(dir, "runtime"),
-    binary,
-    env: { ...process.env, FAKE_VERSION: "9.9.9" },
-    warn: (message) => warnings.push(message),
+    env: { ...process.env, HOME: dir, PATH: `${join(binary, "..")}:${process.env["PATH"]}` },
+    warn: () => undefined,
   });
   try {
-    await server.ensure();
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain(`9.9.9 differs from supported ${OPENCODE_VERSION}`);
+    expect(await pidOf(server)).toBeGreaterThan(0);
   } finally {
     await server.close();
     rmSync(dir, { recursive: true, force: true });
   }
-}, 30000);
+});
+
+test("refuses a mismatched executable before serving and rechecks every restart", async () => {
+  const { dir, binary } = fakeBinary(fakeServer);
+  try {
+    await expect(
+      startOwnedServer({
+        root: join(dir, "runtime"),
+        binary,
+        env: { ...process.env, FAKE_BINARY_VERSION: "9.9.9" },
+        warn: () => undefined,
+      }),
+    ).rejects.toThrow("differs from required");
+    const server = await startOwnedServer({ root: join(dir, "runtime"), binary, env: process.env, warn: () => undefined });
+    try {
+      process.kill(await pidOf(server), "SIGKILL");
+      await Bun.sleep(50);
+      writeFileSync(binary, "#!/bin/sh\necho '9.9.9'\n");
+      await expect(server.ensure()).rejects.toThrow("differs from required");
+    } finally {
+      await server.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("fails to start when the binary is missing or exits immediately", async () => {
   const { dir, binary } = fakeBinary("#!/bin/sh\nexit 3\n");
@@ -120,3 +203,26 @@ test("fails to start when the binary is missing or exits immediately", async () 
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+test("requires a matching server API version again after a crash and kills an incompatible restart", async () => {
+  const { dir, binary } = fakeBinary(fakeServer);
+  const versionFile = join(dir, "version");
+  const pidFile = join(dir, "pid");
+  writeFileSync(versionFile, OPENCODE_VERSION);
+  const server = await startOwnedServer({
+    root: join(dir, "runtime"),
+    binary,
+    env: { ...process.env, FAKE_VERSION_FILE: versionFile, FAKE_PID: pidFile },
+    warn: () => undefined,
+  });
+  try {
+    process.kill(await pidOf(server), "SIGKILL");
+    await Bun.sleep(50);
+    writeFileSync(versionFile, "9.9.9");
+    await expect(server.ensure()).rejects.toThrow("differs from required");
+    expect(() => process.kill(Number(readFileSync(pidFile, "utf8")), 0)).toThrow();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

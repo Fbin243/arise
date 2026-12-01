@@ -1,0 +1,30 @@
+import { expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { openCodeConfigEvidence } from "../packages/cli/src/agent-opencode.js";
+
+test("supported OpenCode schema version is pinned and describes external config documents", async () => {
+  const root = resolve(import.meta.dir, "..");
+  const manifestText = await readFile(join(root, "packages/adapters/package.json"), "utf8");
+  const manifest: unknown = JSON.parse(manifestText);
+  expect(manifest).toHaveProperty("dependencies.@opencode/client", openCodeConfigEvidence.version);
+  const clientPath = Bun.resolveSync("@opencode/client", join(root, "packages/adapters"));
+  const clientDirectory = resolve(dirname(clientPath), "../..");
+  const installed: unknown = JSON.parse(await readFile(join(clientDirectory, "package.json"), "utf8"));
+  expect(installed).toHaveProperty("version", "2.3.2");
+  const schemaPath = Bun.resolveSync("@opencode/schema/config", clientDirectory);
+  const schemaDirectory = resolve(dirname(schemaPath), "..");
+  const schema: unknown = JSON.parse(await readFile(join(schemaDirectory, "package.json"), "utf8"));
+  expect(schema).toHaveProperty("version", "2.3.2");
+  const config = await readFile(schemaPath, "utf8");
+  expect(config).toContain("mcp: ConfigMCP.Info.pipe(optional)");
+  expect(config).toContain('export class Document extends Schema.Class("Config.Document")');
+  expect(config).toContain("path: AbsolutePath.pipe(optional)");
+  expect(config).toContain("info: Info,");
+  const mcp = await readFile(join(schemaDirectory, "dist/config/mcp.js"), "utf8");
+  expect(mcp).toContain("servers: Schema.Record(Schema.String, Server).pipe(optional)");
+  const servers = await readFile(join(schemaDirectory, "dist/mcp.js"), "utf8");
+  expect(servers).toContain('type: Schema.Literal("local")');
+  expect(servers).toContain("command: Schema.String.pipe(Schema.Array)");
+  expect(servers).toContain("environment: Schema.Record(Schema.String, Schema.String).pipe(optional)");
+});

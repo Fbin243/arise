@@ -8,6 +8,7 @@ import { channelBroadcast, notifierEntries, runNotifier } from "./notifier-scrip
 export interface ChannelConsume {
   abort: AbortController;
   ids: Set<string>;
+  pending?: Set<Promise<void>>;
 }
 
 export function localChannel(home: string | null): Channel {
@@ -103,7 +104,7 @@ export function rebuildChannels(engine: QuestService, session: ChannelConsume): 
   for (const { channel: ch } of live) {
     if (ch.receive === undefined || session.ids.has(ch.id)) continue;
     session.ids.add(ch.id);
-    void consumeChannel(ch, (signal) => routeChannelSignal(engine, ch.id, signal), abort).catch((error: unknown) => {
+    const run = consumeChannel(ch, (signal) => routeChannelSignal(engine, ch.id, signal), abort).catch((error: unknown) => {
       if (abort.aborted) return;
       engine.automation.channelReceive.set(ch.id, {
         at: Date.now(),
@@ -111,5 +112,7 @@ export function rebuildChannels(engine: QuestService, session: ChannelConsume): 
         detail: error instanceof Error ? error.message : String(error),
       });
     });
+    session.pending?.add(run);
+    void run.finally(() => session.pending?.delete(run));
   }
 }

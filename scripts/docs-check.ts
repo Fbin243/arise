@@ -2,9 +2,10 @@ import { Glob } from "bun";
 import { relative } from "node:path";
 import { main } from "../packages/cli/src/main.js";
 import { type CommandTree, type Problem, checkDocument } from "./docs-commands.js";
+import { checkAgentDocuments } from "./agent-docs.js";
 
 const root = new URL("..", import.meta.url).pathname;
-const patterns = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/**/*.md", "packages/*/README.md"];
+const patterns = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/**/*.md", "packages/*/README.md", "defaults/agent-skills/**/*.md"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -37,6 +38,7 @@ export async function findProblems(): Promise<{ files: string[]; problems: Probl
   const problems: Problem[] = [];
   const files = await documents();
   for (const file of files) problems.push(...checkDocument(tree, file, await Bun.file(`${root}${file}`).text()));
+  problems.push(...(await checkAgentDocuments(root)));
   return { files, problems };
 }
 

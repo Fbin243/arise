@@ -214,7 +214,12 @@ async function accept(
   return grouped ? early(202, "coalesced", "coalesced") : early(202, "accepted", "accepted");
 }
 
-export async function handleHook(engine: QuestService, id: string, request: HookRequest): Promise<HookResult> {
+export function handleHook(engine: QuestService, id: string, request: HookRequest): Promise<HookResult> {
+  if (engine.automation.blocked) return Promise.resolve(early(503, "maintenance", "rejected"));
+  return engine.automation.track(handleHookNow(engine, id, request));
+}
+
+async function handleHookNow(engine: QuestService, id: string, request: HookRequest): Promise<HookResult> {
   const { raw } = request;
   const headers = Object.fromEntries(Object.entries(request.headers).map(([key, value]) => [key.toLowerCase(), value]));
   const opts = request;
@@ -227,6 +232,7 @@ export async function handleHook(engine: QuestService, id: string, request: Hook
     skip: opts.skipVerify === true,
     ...(request.query === undefined ? {} : { query: request.query }),
   });
+  if (engine.automation.blocked) return early(503, "maintenance", "rejected");
   if ("status" in gate) {
     insertRow(engine, id, gate);
     return gate;

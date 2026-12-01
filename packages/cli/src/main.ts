@@ -1,11 +1,12 @@
 #!/usr/bin/env bun
-import { defineCommand, runMain } from "citty";
+import { type SubCommandsDef, defineCommand, runCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { homedir } from "node:os";
 import { routeCommand } from "./route-command.js";
 import { scriptCommand } from "./script-command.js";
 import { AriseApi } from "./api.js";
-import { formatCron, formatCronRun, formatDoctor, formatIntegration, formatQuestLine, formatStep, formatWorktree } from "./format.js";
+import { formatCron, formatCronRun, formatDoctor, formatQuestLine, formatStep, formatWorktree } from "./format.js";
 import { recoveryCommands } from "./recovery-commands.js";
 import { questCommands } from "./quest-commands.js";
 import { loginCommand, modelCommand } from "./account-commands.js";
@@ -15,16 +16,44 @@ import { watchCommand } from "./watch-command.js";
 import { configCommand, initCommand } from "./config-command.js";
 import { cliVersion, versionSummary } from "./version.js";
 import { askCommand } from "./ask-command.js";
+import { unwrap } from "@arise/client";
+import { readInput } from "./input.js";
+import { requestInput } from "./request-input.js";
+import { normalizeArguments } from "./arguments.js";
+import { CliError, jsonMode, outputClient, recordResult, registerLocalApproval, requirePrivateConfirmation, runOutput } from "./output.js";
+import { questDispatchCommands } from "./quest-surface-command.js";
+import { operationsCommands } from "./operations-command.js";
+import { registryCommand, schemaCommand } from "./registry-command.js";
+import { agentCommand } from "./agent-command.js";
+import { mcpCommand } from "./mcp-command.js";
+import { approveInTerminal } from "./local-approval.js";
+import { envVar } from "./env.js";
+import { definitionCommand } from "./definition-command.js";
+import { accountSurfaceCommands } from "./provider-command.js";
+import { integrationSurfaceCommands } from "./extension-command.js";
+import { controlCommands } from "./automation-command.js";
+import { daemonControlCommands, doctorExtraCommands, extrasCommands } from "./surface-extras-command.js";
+import { eventCommand } from "./stream-command.js";
+import { upgradeCommand } from "./upgrade-command.js";
+import { dialogueCommand } from "./page-command.js";
 
-const client = new AriseApi();
+function initialClient(): { client: AriseApi; error?: unknown } {
+  try {
+    return { client: new AriseApi() };
+  } catch (error) {
+    return { client: new AriseApi({ baseUrl: "http://127.0.0.1:7777" }), error };
+  }
+}
+
+const startup = initialClient();
+const client = outputClient(startup.client);
+const configuredHome = envVar("ARISE_HOME");
+registerLocalApproval(approveInTerminal, client.connectionOrigin);
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
-  const all = await client.quests();
-  const hits = all.filter((q) => q.id.startsWith(prefix));
-  const [hit] = hits;
-  if (hits.length !== 1 || hit === undefined) throw new Error(hits.length > 0 ? `ambiguous id ${prefix}` : `no quest ${prefix}`);
-  return hit.id;
+  if (jsonMode()) return prefix;
+  return (await client.questIdentity(prefix)).id;
 }
 
 function currentRepo(): string | undefined {
@@ -46,10 +75,23 @@ function parseLabels(text: string | undefined): Record<string, string> {
   return Object.fromEntries(pairs);
 }
 
+function selectedQuestCommand(prompt: string, rawArgs: string[]): SubCommandsDef[string] | undefined {
+  if (rawArgs[0] === "--") return;
+  return questDispatchCommands(client)[prompt];
+}
+
 const quest = defineCommand({
   meta: { name: "quest", description: "Start a quest" },
   args: {
-    prompt: { type: "positional", required: true, description: "what to build" },
+    prompt: {
+      type: "positional",
+      required: true,
+      description: "request text or named read; use -- before a literal subcommand-name prompt",
+    },
+    input: { type: "string", description: "Full request JSON file or - for stdin (quest submit)" },
+    facts: { type: "string", description: "Facts JSON file or - for stdin" },
+    mode: { type: "string", description: "interactive or autonomous" },
+    key: { type: "string", description: "Idempotency key" },
     repo: {
       type: "string",
       alias: "r",
@@ -60,17 +102,40 @@ const quest = defineCommand({
     direct: { type: "boolean", description: "skip planning questions and plan approval" },
     label: { type: "string", alias: "l", description: "labels as key=value[,key=value] for filtering and limits" },
   },
-  async run({ args }) {
+  async run({ args, rawArgs }) {
+    const selected = selectedQuestCommand(args.prompt, rawArgs);
+    if (selected !== undefined) {
+      const command = typeof selected === "function" ? await selected() : await selected;
+      await runCommand(command, { rawArgs: rawArgs.slice(1) });
+      return;
+    }
     const repo = (args.repo as string | undefined) ?? currentRepo();
     const planMode = pickPlanMode(args.grill, args.direct);
     const pipeline = args.pipeline as string | undefined;
     const labels = parseLabels(args.label);
+    if (args.facts !== undefined || args.mode !== undefined || args.key !== undefined) {
+      const body = requestInput({
+        text: args.prompt,
+        source: "cli",
+        repo,
+        pipeline,
+        labels,
+        ...(args.facts === undefined ? {} : { facts: await readInput(args.facts) }),
+        ...(args.mode === undefined ? {} : { mode: args.mode }),
+        ...(args.key === undefined ? {} : { key: args.key }),
+      });
+      await requirePrivateConfirmation("request_submit", body);
+      const result = await unwrap(client.hc.api.requests.$post({ json: body }));
+      recordResult(result);
+      console.log(JSON.stringify(result));
+      return;
+    }
     const { id } = await client.start(repo, args.prompt, {
       ...(pipeline === undefined ? {} : { pipeline }),
       ...(planMode === undefined ? {} : { facts: { "plan.mode": planMode } }),
       ...(Object.keys(labels).length === 0 ? {} : { labels }),
     });
-    console.log(`quest ${id.slice(0, 8)} accepted`);
+    console.log(`quest ${id} accepted`);
   },
 });
 
@@ -140,11 +205,15 @@ function textAction(name: string, description: string, fn: (id: string, text: st
 
 const stop = defineCommand({
   meta: { name: "stop", description: "Stop one quest, or everything with --all" },
-  args: { id: { type: "positional", required: false, description: "quest id" }, all: { type: "boolean", description: "global STOP" } },
+  args: {
+    id: { type: "positional", required: false, description: "quest id" },
+    all: { type: "boolean", description: "global STOP" },
+    reason: { type: "string", description: "Reason for stopping one quest; not stored for global STOP" },
+  },
   async run({ args }) {
     const id = typeof args.id === "string" ? args.id : "";
     if (args.all || !id) await client.stopAll();
-    else await client.stopQuest(await resolveId(id));
+    else await client.stopQuest(await resolveId(id), args.reason);
     console.log("ok");
   },
 });
@@ -169,29 +238,9 @@ const repo = defineCommand({
   },
 });
 
-function integrationToggle(name: string, enabled: boolean) {
-  return defineCommand({
-    meta: { name, description: `${enabled ? "Enable" : "Disable"} an integration` },
-    args: { name: { type: "positional", required: true, description: "integration id" } },
-    async run({ args }) {
-      const r = await client.setIntegration(args.name, enabled);
-      console.log(r.integration === null ? "ok" : formatIntegration(r.integration));
-    },
-  });
-}
-
 const integration = defineCommand({
   meta: { name: "integration", description: "Manage integrations" },
-  subCommands: {
-    list: defineCommand({
-      meta: { name: "list", description: "List integrations" },
-      async run() {
-        (await client.integrations()).items.forEach((e) => console.log(formatIntegration(e)));
-      },
-    }),
-    enable: integrationToggle("enable", true),
-    disable: integrationToggle("disable", false),
-  },
+  subCommands: integrationSurfaceCommands(client),
 });
 
 const cronArg = { id: { type: "positional", required: true, description: "cron job id" } } as const;
@@ -230,9 +279,12 @@ const cron = defineCommand({
     disable: cronToggle("disable", false),
     history: defineCommand({
       meta: { name: "history", description: "Show recent runs of a cron job" },
-      args: cronArg,
+      args: { ...cronArg, limit: { type: "string", default: "20", description: "Maximum recent runs 1..500" } },
       async run({ args }) {
-        const { runs } = await client.cronRuns(args.id);
+        const limit = Number(args.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 500)
+          throw new CliError("INVALID_ARGUMENT", "--limit must be an integer 1..500");
+        const { runs } = await client.cronRuns(args.id, limit);
         if (!runs.length) console.log("no runs");
         runs.forEach((r) => console.log(formatCronRun(r)));
       },
@@ -278,14 +330,19 @@ const worktree = defineCommand({
 
 const daemon = defineCommand({
   meta: { name: "daemon", description: "Run the arise daemon" },
-  async run() {
+  subCommands: daemonControlCommands(client),
+  async run({ rawArgs }) {
+    if (rawArgs[0] === "restart") return;
+    if (jsonMode()) throw new CliError("UNSUPPORTED_OUTPUT", "The daemon is long-running; start it outside JSON mode");
     await import("@arise/server/main");
   },
 });
 
 const doctor = defineCommand({
   meta: { name: "doctor", description: "Check the daemon, database, agent runtime, quests and watchers" },
-  async run() {
+  subCommands: doctorExtraCommands(client),
+  async run({ rawArgs }) {
+    if (rawArgs[0] === "get" || rawArgs[0] === "scan") return;
     const report = await client.doctor();
     formatDoctor(report).forEach((l) => console.log(l));
     if (report.status === "fail") process.exitCode = 1;
@@ -295,6 +352,7 @@ const doctor = defineCommand({
 const version = defineCommand({
   meta: { name: "version", description: "Print the arise CLI version" },
   run() {
+    recordResult({ version: cliVersion(), summary: versionSummary() });
     console.log(versionSummary());
   },
 });
@@ -302,6 +360,24 @@ const version = defineCommand({
 export const main = defineCommand({
   meta: { name: "arise", version: cliVersion(), description: "Autonomous quest runner" },
   subCommands: {
+    ...operationsCommands(client),
+    events: eventCommand(client),
+    upgrade: upgradeCommand(client),
+    dialogue: dialogueCommand(client),
+    ...extrasCommands(client),
+    ...controlCommands(client),
+    ...accountSurfaceCommands(client),
+    registry: registryCommand(client),
+    schema: schemaCommand(client),
+    definition: definitionCommand(client),
+    agent: agentCommand({
+      roots: { user: envVar("HOME") ?? homedir(), project: process.cwd(), source: resolve(import.meta.dir, "../../..") },
+      executable: Bun.main.startsWith("/$bunfs") ? process.execPath : resolve(import.meta.dir, "main.ts"),
+      ariseHome: configuredHome ?? join(envVar("HOME") ?? homedir(), ".arise"),
+      apiUrl: client.connectionOrigin,
+      authorize: approveInTerminal,
+    }),
+    mcp: mcpCommand(),
     daemon,
     dashboard: defineCommand({
       meta: { name: "dashboard", description: "Print a one-time dashboard login URL (valid for two minutes)" },
@@ -348,4 +424,19 @@ export const main = defineCommand({
   },
 });
 
-if (import.meta.main) void runMain(main);
+export async function runCli(raw: string[] = process.argv.slice(2)): Promise<void> {
+  try {
+    const normalized = normalizeArguments(raw);
+    await runOutput(normalized.json, async () => {
+      if (startup.error !== undefined) throw startup.error;
+      if (normalized.deprecated) console.error("pack config --json <object> is deprecated; use --config-json or --config-file");
+      if (normalized.args.includes("--help") || normalized.args.includes("-h") || normalized.args.length === 0) {
+        await runMain(main, { rawArgs: normalized.args });
+      } else await runCommand(main, { rawArgs: normalized.args });
+    });
+  } catch (error) {
+    await runOutput(raw.includes("--json"), () => Promise.reject(error));
+  }
+}
+
+if (import.meta.main) await runCli();

@@ -159,3 +159,103 @@ test("a pack entry carrying only config does not re-enable a disabled module", (
   const forced = host.setFor({ code: { enabled: false } }, { "arise/code": { enabled: true, config: {} } });
   expect(forced.get("code")?.enabled).toBe(true);
 });
+
+test("pause waits for a start already in flight then acknowledges its stop without starting queued services", async () => {
+  const calls: string[] = [];
+  let started: () => void = () => undefined;
+  const start = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let finish: () => void = () => undefined;
+  const blocked = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const builtins: Builtin[] = ["one", "two"].map((id) => ({
+    def: { id, apiVersion: API_VERSION },
+    assets: "",
+    service: {
+      requires: [],
+      start: async () => {
+        calls.push(`start:${id}`);
+        started();
+        if (id === "one") await blocked;
+        return { stop: async () => void calls.push(`stop:${id}`) };
+      },
+    },
+  }));
+  const host = new ModuleHost({ builtins, env: () => undefined });
+  host.bindClient(() => ({ parts: stubParts, context: stubContext }));
+  const reconcile = host.reconcile([host.setFor({})]);
+  await start;
+  const pause = host.pause();
+  const later = host.reconcile([host.setFor({})]);
+  finish();
+  await Promise.all([reconcile, pause, later]);
+  expect(calls).toEqual(["start:one", "stop:one"]);
+  await host.resume([host.setFor({})]);
+  expect(calls).toEqual(["start:one", "stop:one", "start:one", "start:two"]);
+  await host.stopAll();
+});
+
+test("failed module stop rejects drain, retains the handle and can be retried", async () => {
+  let rejectStop = true;
+  let stops = 0;
+  const host = new ModuleHost({
+    env: () => undefined,
+    builtins: [
+      {
+        def: { id: "svc", apiVersion: API_VERSION },
+        assets: "",
+        service: {
+          requires: [],
+          start: async () => ({
+            stop: async () => {
+              stops++;
+              if (rejectStop) throw new Error("still running");
+            },
+          }),
+        },
+      },
+    ],
+  });
+  host.bindClient(() => ({ parts: stubParts, context: stubContext }));
+  const set = host.setFor({});
+  await host.reconcile([set]);
+  await expect(host.pause()).rejects.toThrow("not acknowledged");
+  const module = set.get("svc");
+  expect(module && host.view(module)).toMatchObject({ running: true, runtimeError: "still running" });
+  await host.reconcile([set]);
+  expect(stops).toBe(1);
+  rejectStop = false;
+  await host.pause();
+  expect(module && host.view(module)).toMatchObject({ running: false });
+  await host.resume([set]);
+  expect(module && host.view(module)).toMatchObject({ running: true, runtimeError: null });
+  await host.stopAll();
+});
+
+test("failed resume re-pauses the host and stops services already started before the failure", async () => {
+  const calls: string[] = [];
+  const builtins: Builtin[] = ["one", "two"].map((id) => ({
+    def: { id, apiVersion: API_VERSION },
+    assets: "",
+    service: {
+      requires: [],
+      start: async () => {
+        calls.push(`start:${id}`);
+        return { stop: async () => void calls.push(`stop:${id}`) };
+      },
+    },
+  }));
+  const host = new ModuleHost({ builtins, env: () => undefined });
+  let bindings = 0;
+  host.bindClient(() => {
+    if (++bindings === 2) throw new Error("binding failed");
+    return { parts: stubParts, context: stubContext };
+  });
+  const sets = [host.setFor({})];
+  await host.pause();
+  await expect(host.resume(sets)).rejects.toThrow("binding failed");
+  await host.reconcile(sets);
+  expect(calls).toEqual(["start:one", "stop:one"]);
+});

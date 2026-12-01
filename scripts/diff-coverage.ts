@@ -57,9 +57,19 @@ export function measureDiff(added: Map<string, number[]>, coverage: FileCoverage
   return result;
 }
 
-function git(args: string[]): { ok: boolean; out: string } {
-  const res = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe" });
+function git(args: string[], directory = root): { ok: boolean; out: string } {
+  const res = Bun.spawnSync(["git", ...args], { cwd: directory, stdout: "pipe", stderr: "pipe" });
   return { ok: res.exitCode === 0, out: res.stdout.toString() };
+}
+
+export function coverageBase(directory: string): string {
+  const reference = ["refs/remotes/origin/main", "refs/heads/main"].find(
+    (ref) => git(["rev-parse", "--verify", "--quiet", ref], directory).ok,
+  );
+  if (reference === undefined) throw new Error("diff coverage: main ref missing; fetch origin main before checking coverage");
+  const base = git(["merge-base", "HEAD", reference], directory);
+  if (!base.ok || base.out.trim() === "") throw new Error("diff coverage: no merge base with main; fetch complete history");
+  return base.out.trim();
 }
 
 function verdict(label: string, rate: Rate, min: number): boolean {
@@ -71,16 +81,9 @@ function verdict(label: string, rate: Rate, min: number): boolean {
 }
 
 async function main(): Promise<number> {
-  if (!git(["rev-parse", "--verify", "--quiet", "main"]).ok) {
-    console.log("diff coverage: no `main` ref, skipped");
-    return 0;
-  }
-  const base = git(["merge-base", "HEAD", "main"]);
-  if (!base.ok || base.out.trim() === "") {
-    console.log("diff coverage: no merge base with main, skipped");
-    return 0;
-  }
-  const diff = git(["diff", "--unified=0", "--no-color", "--diff-filter=AM", base.out.trim()]);
+  const base = coverageBase(root);
+  const diff = git(["diff", "--unified=0", "--no-color", "--diff-filter=AM", base]);
+  if (!diff.ok) throw new Error("diff coverage: cannot read changed lines");
   const added = addedLines(diff.out);
   const untracked = git(["ls-files", "--others", "--exclude-standard"])
     .out.split("\n")
@@ -102,7 +105,7 @@ async function main(): Promise<number> {
     console.log("diff coverage: no changed executable lines in core, sdk or other package sources");
     return 0;
   }
-  console.log(`diff coverage vs ${base.out.trim().slice(0, 8)} (merge-base with main)`);
+  console.log(`diff coverage vs ${base.slice(0, 8)} (merge-base with main)`);
   const okStrict = verdict("core+sdk", result.strict, strictMin);
   const okLoose = verdict("other packages", result.loose, looseMin);
   if (okStrict && okLoose) return 0;

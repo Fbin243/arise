@@ -9,16 +9,91 @@ interface WorkflowStep {
   uses?: string;
   if?: string;
   run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
 }
 interface WorkflowJob {
+  environment?: string;
   if?: string;
   needs?: string | string[];
   steps: WorkflowStep[];
   strategy?: { matrix: string };
 }
+
+test("release signing retains runtime packaging and installs dependencies before the protected signing step", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const packaging = workflow.jobs["cli"]?.steps.find((step) => step.name === "package")?.run ?? "";
+  expect(packaging).toContain("dist/build-info.json");
+  expect(packaging).toContain('bun scripts/runtime-release.ts "pkg/$stem"');
+  const job = workflow.jobs["checksums"];
+  expect(job?.environment).toBe("release-signing");
+  const steps = job?.steps ?? [];
+  const dependencyIndex = steps.findIndex((step) => step.run === "bun install --frozen-lockfile");
+  const signingIndex = steps.findIndex((step) => step.run === 'bun scripts/release-signing.ts release "$TAG"');
+  const checksumIndex = steps.findIndex((step) => step.name === "checksums");
+  expect(dependencyIndex).toBeGreaterThanOrEqual(0);
+  expect(signingIndex).toBeGreaterThan(dependencyIndex);
+  expect(checksumIndex).toBeGreaterThan(signingIndex);
+  expect(steps[signingIndex]?.env).toEqual({
+    TAG: `\${{ needs.verify.outputs.tag }}`,
+    ARISE_RELEASE_SIGNING_KEY: `\${{ secrets.ARISE_RELEASE_SIGNING_KEY }}`,
+    ARISE_RELEASE_KEY_ID: `\${{ vars.ARISE_RELEASE_KEY_ID }}`,
+    ARISE_RELEASE_PUBLIC_KEY: `\${{ vars.ARISE_RELEASE_PUBLIC_KEY }}`,
+  });
+  expect(steps.filter((step) => step.env?.["ARISE_RELEASE_SIGNING_KEY"] !== undefined)).toHaveLength(1);
+});
 interface Workflow {
   jobs: Record<string, WorkflowJob>;
 }
+
+test("release verification composes upstream path policy with managed runtime and full security gates", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const steps = workflow.jobs["verify"]?.steps ?? [];
+  const commands = ["bun run forbidden-paths", "bun scripts/runtime-release.ts --check", "bun run check", "bun run audit"];
+  let previous = -1;
+  for (const command of commands) {
+    const index = steps.findIndex((step) => step.run === command);
+    expect(index).toBeGreaterThan(previous);
+    expect(steps[index]?.if).toBeUndefined();
+    expect(steps[index]?.env?.["ARISE_DENYLIST"]).toBeUndefined();
+    previous = index;
+  }
+});
+
+test("every full CI and release gate requires the pinned runtime before accepting coverage", async () => {
+  for (const [file, jobName, command] of [
+    ["ci.yml", "check", "bun run test:coverage"],
+    ["ci.yml", "linux-check", "bun run check"],
+    ["release.yml", "verify", "bun run check"],
+  ]) {
+    const workflow = Bun.YAML.parse(await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text()) as Workflow;
+    const steps = workflow.jobs[jobName ?? ""]?.steps ?? [];
+    const preflight = steps.findIndex((step) => step.run === "bun scripts/runtime-release.ts --check");
+    expect(preflight).toBeGreaterThanOrEqual(0);
+    expect(steps[preflight]?.if).toBeUndefined();
+    expect(steps.findIndex((step) => step.run === command)).toBeGreaterThan(preflight);
+  }
+});
+
+test("the primary CI gate preserves every full-check coverage and schema command in order", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  const steps = workflow.jobs["check"]?.steps ?? [];
+  const commands = [
+    "bun scripts/config-schema.ts --check",
+    "bun run test:coverage",
+    "bun run coverage",
+    "bun run coverage:diff",
+    "bun run build",
+  ];
+  let previous = -1;
+  for (const command of commands) {
+    const index = steps.findIndex((step) => step.run === command);
+    expect(index).toBeGreaterThan(previous);
+    expect(steps[index]?.if).toBeUndefined();
+    previous = index;
+  }
+  expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
+});
 
 for (const [file, jobName, commands] of [
   ["ci.yml", "desktop-check", ["cargo --version", "cargo clippy --version", "cargo fmt --version"]],

@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 import type { AriseApi, RoutePreviewView } from "./api.js";
 import { flagValues } from "./script-command.js";
+import { routeExtraCommands } from "./surface-extras-command.js";
 
 export function parseLabelFlags(values: string[]): Record<string, string> {
   const labels: Record<string, string> = {};
@@ -53,6 +54,6 @@ export function routeCommand(client: AriseApi, defaultRepo: () => string | undef
   });
   return defineCommand({
     meta: { name: "route", description: "Inspect request routing" },
-    subCommands: { test },
+    subCommands: { test, ...routeExtraCommands(client) },
   });
 }

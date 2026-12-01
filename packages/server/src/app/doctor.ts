@@ -72,7 +72,7 @@ function disk(scope: DoctorScope): DoctorCheck {
   }
 }
 
-export const OPENCODE_HINT = "install opencode to run agent steps";
+export const OPENCODE_HINT = "install the shared arise-managed OpenCode runtime to run agent steps";
 
 async function runtime(scope: DoctorScope): Promise<DoctorCheck> {
   const probes = await probeRuntimes(scope.runtimes);

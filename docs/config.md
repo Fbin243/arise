@@ -161,7 +161,7 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | `runtimeOptions.opencode.tools.webfetch`, `.websearch` | the matching action is allowed                                                                                                        |
 | nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
 
-Generated policy also denies session rename/move and worktree create/list/remove by action name. In supported OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents.
+Generated policy also denies session rename/move and worktree create/list/remove by action name. In previously tested OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents. This observation has not yet been revalidated against the pinned 2.3.2 runtime; do not assume filesystem confinement.
 
 `permissions.shell` replaces `tools/` for allowlisting commands. A tool `{command: bun, args: [run, lint]}` becomes `permissions.shell: ["bun run lint *"]`. Patterns are OpenCode prefix patterns, not a sandbox: the allowed command can still write files, use the network and read the environment, and arguments after `*` are not checked. How OpenCode treats chained commands (`;`, `&&`, `|`, `$(...)`) under a prefix pattern is unverified, so registry warnings flag patterns containing them. Avoid broad patterns such as `bash *`, `sh *`, `python *` or `node *`, which run arbitrary code. `runtimeOptions.opencode.tools.shell: false` still denies all shell, and `true` makes every pattern redundant.
 

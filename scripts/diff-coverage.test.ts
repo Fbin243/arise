@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { addedLines, isMeasured, measureDiff } from "./diff-coverage.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { addedLines, coverageBase, isMeasured, measureDiff } from "./diff-coverage.js";
 import { parseLcov } from "./lcov.js";
 
 const diff = [
@@ -11,6 +14,61 @@ const diff = [
   "@@ -0,0 +1,2 @@",
   "+++ /dev/null",
 ].join("\n");
+
+function repository(): { root: string; run: (args: string[]) => string } {
+  const root = mkdtempSync(join(tmpdir(), "arise-coverage-base-"));
+  const run = (args: string[]): string => {
+    const result = Bun.spawnSync(
+      ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "core.hooksPath=/dev/null", ...args],
+      { cwd: root, env: { HOME: root, PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" } },
+    );
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+    return result.stdout.toString().trim();
+  };
+  run(["init", "--template=", "-b", "feature"]);
+  run(["commit", "--allow-empty", "-m", "fixture"]);
+  return { root, run };
+}
+
+describe("coverageBase", () => {
+  it("fails closed without a main ref instead of silently skipping coverage", () => {
+    const { root } = repository();
+    try {
+      expect(() => coverageBase(root)).toThrow("main ref missing");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("uses fetched origin/main without a local main and prefers it over stale local main", () => {
+    const { root, run } = repository();
+    try {
+      const old = run(["rev-parse", "HEAD"]);
+      run(["commit", "--allow-empty", "-m", "next"]);
+      const current = run(["rev-parse", "HEAD"]);
+      run(["update-ref", "refs/remotes/origin/main", current]);
+      expect(coverageBase(root)).toBe(current);
+      run(["branch", "main", old]);
+      expect(coverageBase(root)).toBe(current);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("supports local main offline and refuses unrelated history", () => {
+    const { root, run } = repository();
+    try {
+      const original = run(["rev-parse", "HEAD"]);
+      run(["branch", "main", original]);
+      expect(coverageBase(root)).toBe(original);
+      run(["checkout", "--orphan", "unrelated"]);
+      run(["commit", "--allow-empty", "-m", "unrelated"]);
+      expect(() => coverageBase(root)).toThrow("no merge base");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("addedLines", () => {
   it("expands hunks of the new file", () => {

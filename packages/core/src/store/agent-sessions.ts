@@ -16,6 +16,19 @@ export class AgentSessionsRepo {
     return this.db.get(this.db.qb.selectFrom("agent_sessions").select("runtime").where("session_id", "=", sessionId))?.runtime;
   }
 
+  owns(sessionId: string, questId: string): boolean {
+    return (
+      this.db.get(
+        this.db.qb
+          .selectFrom("agent_sessions")
+          .select("session_id")
+          .where("session_id", "=", sessionId)
+          .where("quest_id", "=", questId)
+          .limit(1),
+      ) !== undefined
+    );
+  }
+
   ofQuest(questId: string): { sessionId: string; runtime: string }[] {
     return this.db
       .all(this.db.qb.selectFrom("agent_sessions").select(["session_id", "runtime"]).where("quest_id", "=", questId).orderBy("created_at"))

@@ -148,3 +148,30 @@ test("recover terminates a quest whose pipeline no longer exists instead of retr
   expect(t.store.quests.must(kept).completed).toBe(1);
   expect(t.dispatcher.terminateIfPipelineGone(kept)).toBe(false);
 });
+
+test("a paused dispatcher lets a running quest finish but starts nothing new until resumed", async () => {
+  const t = setup({ pipelineYaml: PIPELINE, config: "limits:\n  maxConcurrent: 1\n" });
+  await t.dispatcher.idle();
+  const release = gate(t);
+  const a = t.dispatcher.quest(null, "one", "p");
+  await tick();
+  const b = t.dispatcher.quest(null, "two", "p");
+  t.dispatcher.suspendStarts();
+  expect(t.dispatcher.activity()).toEqual({ running: 1, queued: 1 });
+  let quiet = false;
+  void t.dispatcher.quiet().then(() => {
+    quiet = true;
+  });
+  await tick();
+  expect(quiet).toBe(false);
+  release();
+  await tick();
+  expect(quiet).toBe(true);
+  expect(t.store.quests.must(a).completed).toBe(1);
+  expect(t.store.steps.list(b)).toEqual([]);
+  expect(t.dispatcher.activity()).toEqual({ running: 0, queued: 1 });
+  t.dispatcher.resumeStarts();
+  await t.dispatcher.idle();
+  expect(t.store.quests.must(b).completed).toBe(1);
+  expect(await t.dispatcher.quiet()).toBeUndefined();
+});

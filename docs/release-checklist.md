@@ -46,10 +46,12 @@ These commands publish through CI; they are not a local validation exercise. Run
 
 ### Workflow gates
 
-- **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs built-in forbidden-path checks, `bun run check` and dependency audit.
-- **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE` and `README.md`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive. Darwin x64 is cross-compiled, not natively smoke-tested.
+Signed upgrade publication additionally requires the separately authorized [protected signing and trusted bootstrap configuration](release-signing.md). Production trust is currently empty; signing is intentionally blocked pending provisioning, not silently downgraded to checksums.
+
+- **verify:** checks tag/version lockstep and, for publication, that execution is on that tag and its commit is an ancestor of `origin/main`. Runs built-in forbidden-path checks, the required managed-runtime acceptance preflight, `bun run check` and dependency audit, in that order. Neither path checks nor runtime acceptance depend on private-pattern configuration.
+- **cli:** builds self-contained Darwin arm64 and x64 executables on Apple silicon; both are ad-hoc signed. Linux x64 and arm64 rows require opt-in. Packages each as `arise-<version>-<target>.tar.gz` with `arise`, `LICENSE`, `NOTICE`, `README.md`, `build-info.json`, `opencode-version` and `install-runtime.sh`. Runs each enabled native binary smoke test with 60 seconds idle and tests the installer against the generated archive using a temporary home, including the verified runtime prerequisite. Darwin x64 is cross-compiled, not natively smoke-tested.
 - **desktop:** builds a target-specific sidecar and an Apple silicon DMG. Linux x64 AppImage/deb rows remain defined but disabled by default; Intel DMGs remain omitted. Enabled Linux bundles retain Debian control-version normalization. Every enabled bundle must pass the 150 MiB file budget and extracted-sidecar smoke; the DMG is mounted without opening a GUI.
-- **checksums:** requires the exact enabled CLI/desktop asset inventory, then creates `SHA256SUMS`.
+- **checksums:** requires the exact enabled CLI/desktop asset inventory and protected `release-signing` environment, installs frozen dependencies, signs the upgrade manifest against independently pinned public metadata, then creates `SHA256SUMS`. Only the signing step receives the private signing secret.
 - **provenance:** runs for public repositories only.
 - **release:** waits for mandatory artifacts/checksums and applicable provenance, then publishes changelog notes, limitations and unsigned-app instructions. RC tags are marked as prereleases.
 
@@ -63,7 +65,7 @@ Linux work is temporarily deferred to conserve hosted quota, not dropped:
 - `ARISE_DESKTOP_ARM64=true` additionally enables Linux arm64 desktop bundles, but only when Linux release work is enabled. Confirm access to `ubuntu-22.04-arm` first.
 - `ARISE_LINUX_CI=true` enables Linux checks, including the 11 real-Linux Debian regressions, binary smoke and desktop checks.
 
-Unset variables default to Linux disabled. Every enabled row is required: a build, smoke, size or inventory failure blocks release. Default releases contain four files: Darwin arm64 and x64 CLI tarballs, the Apple silicon DMG and `SHA256SUMS`. Enabling Linux release work produces eight files; adding Linux arm64 desktop produces ten. Linux x64 artifacts are temporarily neither produced nor validated by default. Published RC1 assets are unchanged.
+Unset variables default to Linux disabled. Every enabled row is required: a build, smoke, size or inventory failure blocks release. After signing is provisioned, default releases contain six files: Darwin arm64 and x64 CLI tarballs, the Apple silicon DMG, `upgrade-manifest.json`, `upgrade-manifest.json.sig` and `SHA256SUMS`. Enabling Linux release work produces ten files; adding Linux arm64 desktop produces twelve. Linux x64 artifacts are temporarily neither produced nor validated by default. Published RC1 assets are unchanged.
 
 The self-hosted runner must never serve a public repository or fork PR code: jobs require a private repository, with only the exact hosted override `["macos-15"]` allowed for public repositories. CI rejects fork PRs explicitly. Before changing visibility, switch to hosted runners and complete the pre-public gates. Checkout credentials are not persisted; secrets remain step environment values. Smoke uses isolated temporary homes and ports; install/mount temporary directories are removed on exit. The runner runs as the user's account, so same-repository changes must be trusted.
 
@@ -77,7 +79,7 @@ From the Actions tab, select **release** with `dry_run=true`, or run:
 gh workflow run release.yml --ref <branch> -f dry_run=true
 ```
 
-Optionally pass `-f tag=v<version>`, matching the checked-out versions. Without a tag input, a branch dry run uses its package version. It skips publication and retains the `release-assets` workflow artifact for 14 days. Neither dispatch mode creates a tag. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
+Optionally pass `-f tag=v<version>`, matching the checked-out versions. Without a tag input, a branch dry run uses its package version. After signing is provisioned, it skips publication and retains the `release-assets` workflow artifact for 14 days. Until then it intentionally stops at signing; dry run does not bypass protection or generate fixture credentials. Neither dispatch mode creates a tag. To publish with `dry_run=false`, dispatch on the existing tag itself, not on a branch.
 
 ## Build and smoke-test binaries
 

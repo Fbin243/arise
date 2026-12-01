@@ -14,8 +14,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 1,
     refetchInterval: 5000,
   });
-  if (!session.isPending && !session.error) return children;
-  const signIn = session.error instanceof ApiError && session.error.status === 401;
+  const signIn = session.error instanceof ApiError && (session.error.status === 401 || session.error.status === 403);
+  if (session.data !== undefined && !signIn) return children;
   if (session.error && !signIn) return <main className="min-h-dvh min-w-0 px-5 py-8 sm:px-8 sm:py-16">
     <ErrorPage kind="connection" message={session.error.message} busy={session.isFetching} onRetry={() => void session.refetch()} />
   </main>;

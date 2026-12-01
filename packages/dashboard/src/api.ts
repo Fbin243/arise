@@ -106,6 +106,7 @@ export function setHttpClient(next: ApiClient): void {
 const kindRoute = (kind: RegistryKind): R[RegistryKind] => http().api[kind];
 
 export const api = {
+  version: () => unwrap(http().api.version.$get()),
   activity: (id: string) => unwrap(http().api.quests[":id"].activity.$get({ param: { id }, query: {} })),
   transcript: (id: string) => unwrap(http().api.quests[":id"].transcript.$get({ param: { id } })),
   forms: (id: string, session: string) =>

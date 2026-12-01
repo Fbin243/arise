@@ -2,6 +2,7 @@
 import { procName } from "@arise/adapters";
 import { daemonRestartArgv, runtimeKind } from "./assets.js";
 import { startDaemon } from "./daemon.js";
+import { stopWithin } from "./shutdown.js";
 import { bootConfig, readProcessEnv } from "./env.js";
 import { watchParent } from "./parent-watch.js";
 
@@ -11,8 +12,7 @@ const daemon = await startDaemon().catch((error: unknown) => {
   process.stderr.write(`arise: ${error instanceof Error ? error.message : String(error)}\n`);
   return process.exit(1);
 });
-const STOP_GRACE_MS = 5000;
-const stopped = (): Promise<void> => Promise.race([daemon.stop(), new Promise<void>((r) => setTimeout(r, STOP_GRACE_MS))]);
+const stopped = (): Promise<boolean> => stopWithin(() => daemon.stop());
 const shutdown = (): void => {
   void stopped().then(() => process.exit(0));
 };

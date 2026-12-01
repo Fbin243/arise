@@ -6,7 +6,7 @@ import { formatRoutePreview, parseLabelFlags, routeCommand } from "./route-comma
 function recorder(reply: RoutePreviewView) {
   const calls: { url: string; body: unknown }[] = [];
   const client = new AriseApi({
-    baseUrl: "http://x",
+    baseUrl: "http://localhost",
     fetchImpl: (async (url: string, init: RequestInit) => {
       calls.push({ url, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
       return Response.json(reply);
@@ -55,7 +55,7 @@ describe("route test command", () => {
     );
     expect(calls).toEqual([
       {
-        url: "http://x/api/routes/test",
+        url: "http://localhost/api/routes/test",
         body: { text: "hello", source: "cli", channel: "talk", repo: "/repo", pipeline: "chat", labels: { team: "x" } },
       },
     ]);

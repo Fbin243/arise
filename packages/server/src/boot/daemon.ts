@@ -28,6 +28,8 @@ import { HostAllowlist } from "../http/host-guard.js";
 import { createWebhookApp } from "../http/webhooks.js";
 import { defaultOrigins } from "../http/origin.js";
 import { createStaticHandler } from "../http/static.js";
+import { processIdentity } from "../upgrade/runtime.js";
+import type { BootUpgrade } from "../upgrade/readiness.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import { loadConfigFile, userConfigPath } from "../infra/config-files.js";
@@ -39,6 +41,9 @@ import { startQuickTunnel, type Tunnel } from "../infra/tunnel.js";
 import { Watchdog } from "../infra/watchdog.js";
 import { type AssetRoots, resolveAssetRoots } from "./assets.js";
 import { type BootConfig, type Vars, bootConfig, isLoopbackHost, readProcessEnv, stopFilePath } from "./env.js";
+import { awaitUpgradeLaunch, createUpgradeRuntime, resolveUpgradeBoot } from "./upgrade.js";
+import { producerControl } from "./producers.js";
+import { type Acquired, acquireHomeLockWithin } from "./home-lock.js";
 import { removePidFile, writePidFile } from "./pidfile.js";
 import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
@@ -184,12 +189,12 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
   );
 }
 
-function prepare(service: QuestService, infra: Infrastructure): void {
+function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): void {
   const { cfg, log } = infra;
   infra.pricing.messageCost = createModelsPricing(service.store.catalogs, { warn: (message) => log.warn(message) }).messageCost;
   service.config.loadRepos();
   try {
-    ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
+    if (!maintenance) ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
   } catch (e) {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
@@ -197,12 +202,22 @@ function prepare(service: QuestService, infra: Infrastructure): void {
   for (const warning of registryWarnings(service.config.baseRegistries)) log.warn({ warning }, "registry warning");
 }
 
-function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl; hosts: HostAllowlist }) {
+function httpApp(
+  infra: Infrastructure,
+  parts: {
+    service: QuestService;
+    cdc: ChangeBroadcaster;
+    url: PublicUrl;
+    hosts: HostAllowlist;
+    upgrade: ReturnType<typeof createUpgradeRuntime>;
+  },
+) {
   const { service, cdc, url, hosts } = parts;
   const { cfg, log, fileLog, activity, accounts, runtime, moduleHost } = infra;
   const dashboardDir = cfg.dashboardDir ?? infra.roots.dashboard;
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
   const app = createApp({
+    ...parts.upgrade,
     auth,
     engine: service,
     accounts,
@@ -214,12 +229,14 @@ function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: Cha
     integrations: moduleHost,
     publicUrl: () => url.current,
     transcript: runtime,
+    transcriptPages: runtime,
     forms: runtime.forms,
     log: fileLog,
     onRegistryChange: () => {
       log.info("registries reloaded");
     },
     staticHandler: existsSync(dashboardDir) ? createStaticHandler(dashboardDir) : undefined,
+    identity: () => processIdentity(cfg.parentPid),
     restart: () => {
       setTimeout(() => process.kill(process.pid, "SIGUSR2"), 200);
     },
@@ -228,16 +245,23 @@ function httpApp(infra: Infrastructure, parts: { service: QuestService; cdc: Cha
 }
 
 export async function startDaemon(vars: Vars = readProcessEnv()): Promise<DaemonHandle> {
-  const infra = await buildInfrastructure(vars);
-  const { cfg, log, activity, accounts, runtime, moduleHost, otlp } = infra;
-  let service: QuestService;
+  const { home } = bootConfig(vars);
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  await awaitUpgradeLaunch(home, vars);
+  const lock = await acquireHomeLockWithin(home, process.pid, 5000);
+  if (!lock.ok) throw new Error(`another arise daemon (pid ${String(lock.holder.pid)}) already owns ${home}`);
   try {
-    service = initializeService((onBackup) => buildService(infra, onBackup), log);
+    return await startOwned(vars, lock, resolveUpgradeBoot(home, vars));
   } catch (error) {
-    await runtime.close();
-    await otlp?.shutdown();
+    lock.release();
     throw error;
   }
+}
+
+async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
+  const infra = await buildInfrastructure(vars);
+  const { cfg, log, runtime, moduleHost, otlp } = infra;
+  const service = await initializeOwned(infra, boot);
   const cdc = new ChangeBroadcaster(service.store);
   const url = createPublicUrl();
   const watchdog = new Watchdog(
@@ -245,65 +269,111 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
     () => service.config.baseConfig.recovery.watchdogMin,
     (message) => service.life.event("watchdog", "error", message),
   );
+  const producers = producerControl({ service, watchdog, boot });
 
-  prepare(service, infra);
+  prepare(service, infra, boot !== undefined);
   cdc.start();
-  moduleHost.bindClient(() => ({
-    parts: createClientParts({ app: service, activity, cdc, url }),
-    context: {
-      secrets: infra.env,
-      log: { info: (m) => log.info(m), warn: (m) => log.warn(m) },
-      locale: infra.locale,
-      providers: accounts,
-      apiUrl: `http://127.0.0.1:${cfg.port}`,
-    },
-  }));
+  bindModules({ infra, service, cdc, url });
   const hosts = new HostAllowlist(cfg.allowedHosts);
   const webhookHosts = new HostAllowlist(cfg.allowedHosts);
-  const { app, auth } = httpApp(infra, { service, cdc, url, hosts });
+  const tunnels = tunnelState(cfg, log, { hosts: webhookHosts, url });
+  const activate = async () => {
+    await tunnels.start();
+    await producers.activate();
+  };
+  const upgrade = createUpgradeRuntime({
+    cfg,
+    vars,
+    service,
+    boot,
+    dashboardDir: cfg.dashboardDir ?? infra.roots.dashboard,
+    ...producers,
+    activate,
+    report: (error) => log.error({ err: errMessage(error) }, "upgrade failed"),
+  });
+  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, upgrade });
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
   const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });
-  if (isLoopbackHost(cfg.host)) log.info({ port: cfg.port }, "arise daemon listening on loopback");
-  else
-    log.warn(
-      { host: cfg.host, port: cfg.port },
-      "arise daemon bound to a non-loopback address; the API token is the only protection, keep the port behind a trusted network",
-    );
-  log.info({ url: `http://127.0.0.1:${cfg.port}/auth?token=${auth.loginCode()}` }, "dashboard one-time login (expires in two minutes)");
+  announceListener(infra, auth);
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
-  const tunnel = await startTunnel(cfg, log);
-  if (tunnel !== undefined) {
-    webhookHosts.add(new URL(tunnel.url).hostname);
-    announceUrl(url, tunnel.url);
-  }
-
-  await service.reconcileIntegrations();
-  await service.recover();
-  service.automation.cron.start();
-  service.automation.watches.start();
-  service.automation.startTimers();
-  watchdog.start();
+  if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
 
   return {
     service,
     port: cfg.port,
-    tunnelUrl: tunnel?.url,
+    get tunnelUrl() {
+      return tunnels.url();
+    },
     async stop() {
       removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();
       cdc.stop();
-      tunnel?.stop();
+      tunnels.stop();
       await moduleHost.stopAll();
       await server.stop(true);
       await webhooks.stop(true);
       const drained = await service.quiesce();
       await runtime.close();
-      if (drained) service.close();
-      else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
+      if (drained) {
+        service.close();
+        lock.release();
+      } else log.warn("shutdown grace elapsed with work in flight; database left open until exit");
       await otlp?.shutdown();
     },
   };
+}
+
+function tunnelState(cfg: BootConfig, log: Logger, parts: { hosts: HostAllowlist; url: PublicUrl }) {
+  let tunnel: Tunnel | undefined;
+  let started = false;
+  return {
+    start: async () => {
+      if (started) return;
+      started = true;
+      tunnel = await startTunnel(cfg, log);
+      if (tunnel !== undefined) {
+        parts.hosts.add(new URL(tunnel.url).hostname);
+        announceUrl(parts.url, tunnel.url);
+      }
+    },
+    stop: () => tunnel?.stop(),
+    url: () => tunnel?.url,
+  };
+}
+
+async function initializeOwned(infra: Infrastructure, boot: BootUpgrade | undefined): Promise<QuestService> {
+  try {
+    const service = initializeService((onBackup) => buildService(infra, onBackup), infra.log);
+    if (boot !== undefined) service.maintenance.holdAtBoot(boot.operation);
+    return service;
+  } catch (error) {
+    await infra.runtime.close();
+    await infra.otlp?.shutdown();
+    throw error;
+  }
+}
+
+function bindModules(d: { infra: Infrastructure; service: QuestService; cdc: ChangeBroadcaster; url: PublicUrl }): void {
+  const { infra, service, cdc, url } = d;
+  infra.moduleHost.bindClient(() => ({
+    parts: createClientParts({ app: service, activity: infra.activity, cdc, url }),
+    context: {
+      secrets: infra.env,
+      log: { info: (m) => infra.log.info(m), warn: (m) => infra.log.warn(m) },
+      locale: infra.locale,
+      providers: infra.accounts,
+      apiUrl: `http://127.0.0.1:${infra.cfg.port}`,
+    },
+  }));
+}
+
+function announceListener(infra: Infrastructure, auth: ApiAuth): void {
+  const { cfg, log } = infra;
+  if (isLoopbackHost(cfg.host)) log.info({ port: cfg.port }, "arise daemon listening on loopback");
+  else
+    log.warn({ host: cfg.host, port: cfg.port }, "arise daemon bound beyond loopback; keep the authenticated API behind a trusted network");
+  log.info({ url: `http://127.0.0.1:${cfg.port}/auth?token=${auth.loginCode()}` }, "dashboard one-time login (expires in two minutes)");
 }

@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { existsSync, lstatSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { z } from "zod";
+import { NativeFixtures, type NativeCase } from "./native-fixtures/support.js";
+import { acquireRecoveryTransaction, acquireTransaction, transactionLockPath } from "./transaction-lock.js";
+
+const fixtures = new NativeFixtures();
+const children: Bun.Subprocess<"ignore", "pipe", "pipe">[] = [];
+const Result = z.object({ ok: z.boolean(), owner: z.string().optional(), error: z.string().optional() });
+beforeAll(async () => {
+  await fixtures.build();
+}, 60_000);
+afterAll(async () => {
+  for (const child of children) child.kill("SIGKILL");
+  await Promise.all(children.map((child) => child.exited));
+  await fixtures.cleanup();
+}, 30_000);
+
+function start(fixture: NativeCase, mode: string, name: string): Bun.Subprocess<"ignore", "pipe", "pipe"> {
+  const child = Bun.spawn([join(fixtures.root, "mutex"), fixture.planPath, fixture.control, mode, name], {
+    cwd: fixture.root,
+    env: { PATH: "/usr/bin:/bin", HOME: fixture.root, TMPDIR: fixture.root },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 30_000,
+    killSignal: "SIGKILL",
+  });
+  children.push(child);
+  return child;
+}
+
+async function wait(path: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (!existsSync(path)) {
+    if (Date.now() >= deadline) throw new Error(`mutex fixture barrier timed out: ${path}`);
+    await Bun.sleep(5);
+  }
+}
+
+async function result(fixture: NativeCase, name: string) {
+  const path = join(fixture.control, `${name}-result`);
+  await wait(path);
+  return Result.parse(JSON.parse(readFileSync(path, "utf8")));
+}
+
+async function compete(fixture: NativeCase, modes: string[]) {
+  const participants = modes.map((mode, index) => ({ name: `participant-${String(index)}`, mode }));
+  const winner = participants.find((participant) => participant.mode !== "legacy");
+  if (winner === undefined) throw new Error("fixture requires a cooperating winner");
+  const processes = [start(fixture, winner.mode, winner.name)];
+  await wait(join(fixture.control, `${winner.name}-ready`));
+  writeFileSync(join(fixture.control, `${winner.name}-go`), "go");
+  if (!(await result(fixture, winner.name)).ok) throw new Error("controlled mutex winner failed");
+  const losers = participants.filter((participant) => participant !== winner);
+  processes.push(...losers.map((participant) => start(fixture, participant.mode, participant.name)));
+  await Promise.all(losers.map((participant) => wait(join(fixture.control, `${participant.name}-ready`))));
+  for (const participant of losers) writeFileSync(join(fixture.control, `${participant.name}-go`), "go");
+  const outcomes = await Promise.all(participants.map((participant) => result(fixture, participant.name)));
+  const winners = outcomes.filter((outcome) => outcome.ok);
+  if (winners.length !== 1) throw new Error(`unexpected mutex competition outcomes: ${JSON.stringify(outcomes)}`);
+  expect(winners).toHaveLength(1);
+  expect(readFileSync(transactionLockPath(fixture.plan.home), "utf8")).toBe(winners[0]?.owner ?? "");
+  expect(outcomes.filter((outcome) => !outcome.ok)).toHaveLength(modes.length - 1);
+  writeFileSync(join(fixture.control, "mutex-release"), "release");
+  await Promise.all(processes.map((child) => child.exited));
+  expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
+  return outcomes;
+}
+
+test("compiled normal acquisition and two competing recoverers preserve the single held winner", async () => {
+  const fixture = fixtures.create();
+  const outcomes = await compete(fixture, ["normal", "recover", "recover"]);
+  const prepared = join(fixture.control, "mutex-prepared");
+  const count = existsSync(prepared) ? readFileSync(prepared, "utf8").trim().split("\n").length : 0;
+  expect(count).toBe(outcomes[0]?.ok ? 0 : 1);
+}, 60_000);
+
+test("compiled legacy acquisition cannot race in-place promotion by competing recoverers", async () => {
+  const fixture = fixtures.create();
+  const gates = [`${transactionLockPath(fixture.plan.home)}.gate`, join(dirname(fixture.plan.dest), ".arise-upgrade.lock.gate")];
+  const inodes = gates.map((gate) => {
+    writeFileSync(gate, JSON.stringify({ pid: process.pid, startId: "former-start", token: "old", operation: fixture.plan.id }), {
+      mode: 0o600,
+    });
+    return lstatSync(gate).ino;
+  });
+  const outcomes = await compete(fixture, ["legacy", "recover", "recover"]);
+  expect(outcomes[0]?.ok).toBe(false);
+  expect(readFileSync(join(fixture.control, "mutex-prepared"), "utf8").trim().split("\n")).toHaveLength(1);
+  for (const [index, gate] of gates.entries()) {
+    expect(lstatSync(gate).ino).toBe(inodes[index] ?? -1);
+    expect(() => openSync(gate, "wx", 0o600)).toThrow();
+  }
+}, 60_000);
+
+for (const mode of ["before-marker", "after-marker", "empty-marker", "legacy-marker", "close-before", "close-after"]) {
+  test(`compiled holder death at ${mode} releases only kernel ownership and preserves marker evidence`, async () => {
+    const fixture = fixtures.create();
+    const gate = `${transactionLockPath(fixture.plan.home)}.gate`;
+    const child = start(fixture, mode, "holder");
+    expect((await result(fixture, "holder")).ok).toBe(true);
+    const inode = lstatSync(`${gate}.sqlite`).ino;
+    if (mode === "close-after") {
+      acquireTransaction(fixture.plan)();
+    } else {
+      expect(() => acquireRecoveryTransaction(fixture.plan, () => {})).toThrow();
+    }
+    const marker = existsSync(gate) ? readFileSync(gate, "utf8") : undefined;
+    const markerInode = existsSync(gate) ? lstatSync(gate).ino : undefined;
+    child.kill("SIGKILL");
+    await child.exited;
+    if (mode === "empty-marker") {
+      expect(() => acquireRecoveryTransaction(fixture.plan, () => {})).toThrow();
+      expect(readFileSync(gate, "utf8")).toBe(marker ?? "");
+      expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
+    } else {
+      if (mode === "legacy-marker") expect(() => acquireTransaction(fixture.plan)).toThrow("explicit recovery");
+      acquireRecoveryTransaction(fixture.plan, () => {})();
+      expect(JSON.parse(readFileSync(gate, "utf8")).protocol).toBe(2);
+    }
+    expect(lstatSync(`${gate}.sqlite`).ino).toBe(inode);
+    if (markerInode !== undefined) expect(lstatSync(gate).ino).toBe(markerInode);
+  }, 60_000);
+}
+
+test("compiled acquisitions from two homes sharing one installation cannot overlap", async () => {
+  const first = fixtures.create();
+  const second = fixtures.create();
+  const secondPlan = { ...second.plan, dest: first.plan.dest };
+  writeFileSync(second.planPath, JSON.stringify(secondPlan));
+  const owner = start(first, "normal", "first");
+  await wait(join(first.control, "first-ready"));
+  writeFileSync(join(first.control, "first-go"), "go");
+  expect((await result(first, "first")).ok).toBe(true);
+  const contender = start(second, "recover", "second");
+  await wait(join(second.control, "second-ready"));
+  writeFileSync(join(second.control, "second-go"), "go");
+  expect((await result(second, "second")).ok).toBe(false);
+  expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
+  writeFileSync(join(first.control, "mutex-release"), "release");
+  await Promise.all([owner.exited, contender.exited]);
+  acquireTransaction(secondPlan)();
+  expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
+}, 60_000);
+
+test("simultaneous fail-fast acquirers admit at most one owner and all-busy rounds remain safely retryable", async () => {
+  const fixture = fixtures.create();
+  const participants = ["normal", "recover", "recover"].map((mode, index) => ({ mode, name: `simultaneous-${String(index)}` }));
+  const processes = participants.map((participant) => start(fixture, participant.mode, participant.name));
+  await Promise.all(participants.map((participant) => wait(join(fixture.control, `${participant.name}-ready`))));
+  for (const participant of participants) writeFileSync(join(fixture.control, `${participant.name}-go`), "go");
+  const outcomes = await Promise.all(participants.map((participant) => result(fixture, participant.name)));
+  const winners = outcomes.filter((outcome) => outcome.ok);
+  expect(winners.length <= 1).toBe(true);
+  if (winners.length === 1) {
+    expect(readFileSync(transactionLockPath(fixture.plan.home), "utf8")).toBe(winners[0]?.owner ?? "");
+  } else {
+    expect(outcomes.every((outcome) => outcome.error?.includes("database is locked"))).toBe(true);
+    expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
+    expect(existsSync(join(fixture.control, "mutex-prepared"))).toBe(false);
+  }
+  writeFileSync(join(fixture.control, "mutex-release"), "release");
+  await Promise.all(processes.map((child) => child.exited));
+  acquireRecoveryTransaction(fixture.plan, () => {})();
+  expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
+}, 60_000);

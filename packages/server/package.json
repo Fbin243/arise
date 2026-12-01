@@ -32,7 +32,8 @@
     ".": "./src/index.ts",
     "./main": "./src/boot/main.ts",
     "./api": "./src/http/api-type.ts",
-    "./telegram": "./src/boot/telegram-main.ts"
+    "./telegram": "./src/boot/telegram-main.ts",
+    "./upgrade-worker": "./src/upgrade/worker-main.ts"
   },
   "devDependencies": {
     "@types/semver": "^7.8.0"

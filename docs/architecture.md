@@ -74,7 +74,7 @@ With a repository, a quest uses a repository workdir. Without one, agent work ca
 
 ## OpenCode runtime isolation
 
-The daemon owns one private OpenCode server on a free loopback port behind a random password. The adapter targets OpenCode 2.3.0; a reported version mismatch is logged, not rejected. All sessions and worktrees share this process.
+The daemon owns one private OpenCode server on a free loopback port behind a random password. All arise instances use one user-level binary at `$HOME/.local/share/arise/runtime/opencode`, never the personal binary on `PATH`. The exact `@opencode/client` dependency pins the runtime (currently 2.3.2); executable and server version mismatches are rejected, including after restarts. All sessions and worktrees of one daemon share its process; separate daemons keep separate processes and state.
 
 The server uses separate configuration, data, state, cache and home paths under `$ARISE_HOME/runtime/opencode`, rather than the user's OpenCode configuration, database or saved credentials. Sessions belong to this private server and do not appear in the user's OpenCode service. The adapter health-checks the process, restarts it after a crash and stops it with the daemon.
 
@@ -88,7 +88,8 @@ OpenCode enforces permissions; prompts do not. On each registry load the adapter
 | `permissions.workspace: write`                         | allow `edit` (covers `edit`, `write`, `patch`); `read` leaves `edit` denied                                       |
 | every agent                                            | deny `external_directory`, `question`, `subagent`, `execute`, `browser` and `generate_image`                      |
 | session/worktree utilities                             | deny session rename/move and worktree create/list/remove by action name; see the removal caveat below             |
-| tool bindings                                          | allow `shell` for `<command> <args> *` of each bound tool only                                                    |
+| `permissions.shell`                                    | allow `shell` only for the declared command patterns; prefer narrowly scoped allowlists, not `"*"`                |
+| deprecated tool bindings                               | also allow `shell` for `<command> <args> *`; migrate new definitions to `permissions.shell`, skills and MCPs      |
 | skill bindings                                         | allow `skill` for that skill's generated id; materialize skill text as an OpenCode skill, not in the prompt       |
 | MCP bindings                                           | register `mcp.servers.arise-<id>-<digest>`; grant `<server>_*` and that server's resources to agents that bind it |
 | `runtimeOptions.opencode.tools.webfetch` / `websearch` | allow the matching action                                                                                         |

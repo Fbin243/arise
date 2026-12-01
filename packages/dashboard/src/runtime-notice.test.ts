@@ -5,12 +5,13 @@ const check = (id: string, status: "ok" | "warn" | "fail", detail = "d") => ({ i
 
 test("the notice appears when the runtime check warns and carries the install command", () => {
   const notice = runtimeNotice({
-    checks: [check("database", "ok"), check("runtime", "warn", "opencode runtime unavailable; install opencode to run agent steps")],
+    checks: [check("database", "ok"), check("runtime", "warn", "opencode runtime unavailable; install the shared arise-managed OpenCode runtime")],
   });
-  expect(notice?.title).toBe("Install opencode to run agents");
-  expect(notice?.detail).toContain("install opencode to run agent steps");
+  expect(notice?.title).toBe("Install the shared arise agent runtime");
+  expect(notice?.detail).toContain("install the shared arise-managed OpenCode runtime");
   expect(notice?.command).toBe(OPENCODE_INSTALL_COMMAND);
-  expect(notice?.link).toBe("https://opencode.ai");
+  expect(notice?.link).toBe("https://github.com/Fbin243/arise/blob/main/docs/setup.md#opencode-runtime");
+  expect(notice?.command).toBe("bun run runtime:install");
 });
 
 test("no notice when the runtime is fine, failing for another reason, or not yet reported", () => {

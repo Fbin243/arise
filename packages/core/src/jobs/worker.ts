@@ -28,6 +28,7 @@ export class JobWorker {
   private readonly batch: number;
   private readonly telemetry: Telemetry;
   private readonly pending = new Set<Promise<void>>();
+  private paused = false;
   onFail: ((job: JobRow, detail: string) => void) | undefined;
 
   constructor(
@@ -58,9 +59,21 @@ export class JobWorker {
     });
   }
 
+  pause(): void {
+    this.paused = true;
+  }
+
+  resume(): void {
+    this.paused = false;
+  }
+
+  get inflight(): number {
+    return this.pending.size;
+  }
+
   async tick(fixed?: number): Promise<string[]> {
     const ran: string[] = [];
-    for (let n = 0; n < this.batch; n++) {
+    for (let n = 0; n < this.batch && !this.paused; n++) {
       const now = fixed ?? this.now();
       const owner = `${this.owner}:${randomUUID()}`;
       const job = this.store.jobs.claim(owner, now, this.leaseMs);

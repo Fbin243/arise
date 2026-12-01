@@ -1,6 +1,7 @@
+import { dirname } from "node:path";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ProviderAuthPort as AccountsHost, RuntimeFormsPort, TranscriptPort } from "@arise/sdk/ports";
+import type { ProviderAuthPort as AccountsHost, RuntimeFormsPort, TranscriptPort, TranscriptPagesPort } from "@arise/sdk/ports";
 import type { ModuleHost } from "../app/module-host.js";
 import type { QuestService } from "../app/quest-service.js";
 import { HttpError } from "../app/registry-store.js";
@@ -9,9 +10,19 @@ import { HostAllowlist, hostGuard } from "./host-guard.js";
 import { ActivityHub } from "../infra/activity.js";
 import { ChangeBroadcaster } from "../infra/cdc.js";
 import type { FileLog } from "../infra/logger.js";
+import type { Identity } from "../upgrade/identity.js";
+import { processIdentity } from "../upgrade/runtime.js";
+import { UpgradeService } from "../upgrade/service.js";
+import type { UpgradeBootControl } from "../upgrade/boot-control.js";
+import type { UpgradeCoordinator } from "../upgrade/coordinator.js";
+import { maintenanceGuard } from "./maintenance.js";
+import { upgradeRoutes } from "./routes-upgrade.js";
+import { upgradeOperationRoutes } from "./routes-upgrade-operations.js";
+import { upgradeControlRoutes } from "./routes-upgrade-control.js";
 import { accountRoutes } from "./accounts-routes.js";
 import { modelPricesRoutes } from "./model-prices-routes.js";
 import { automationRoutes } from "./routes-automation.js";
+import { definitionRoutes } from "./routes-definitions.js";
 import { metricsRoutes } from "./routes-metrics.js";
 import { opsRoutes } from "./routes-ops.js";
 import { packRoutes } from "./routes-packs.js";
@@ -23,6 +34,8 @@ import { guardrailRoutes } from "./routes-guardrails.js";
 import { scriptRoutes } from "./routes-scripts.js";
 import { systemRoutes } from "./routes-system.js";
 import { watchRoutes } from "./routes-watch.js";
+import { questPageRoutes } from "./routes-quest-pages.js";
+import { transcriptPageRoutes } from "./routes-transcript-pages.js";
 
 export interface HttpDeps {
   auth: ApiAuth;
@@ -36,11 +49,16 @@ export interface HttpDeps {
   integrations?: ModuleHost | undefined;
   publicUrl?: () => string | undefined;
   transcript?: TranscriptPort;
+  transcriptPages?: TranscriptPagesPort;
   forms?: RuntimeFormsPort;
   staticHandler?: ((path: string) => Promise<Response | null>) | undefined;
   log?: FileLog | undefined;
   onRegistryChange?: (() => void) | undefined;
   restart?: (() => void) | undefined;
+  identity?: (() => Identity) | undefined;
+  upgrade?: UpgradeService | undefined;
+  upgradeCoordinator?: UpgradeCoordinator | undefined;
+  upgradeControl?: UpgradeBootControl | undefined;
 }
 
 const unavailable = () => Promise.reject(new Error("not available in pack tests"));
@@ -67,7 +85,19 @@ export function scenarioApi(engine: QuestService, dir: string): (request: Reques
   return (request) => app.fetch(request);
 }
 
+function defaultUpgrade(d: HttpDeps): UpgradeService {
+  return new UpgradeService({
+    engine: d.engine,
+    home: dirname(d.stopFile),
+    identity: d.identity ?? (() => processIdentity()),
+    enabled: false,
+    drainMs: 300_000,
+    activity: () => ({ running: 0, queued: 0, jobs: 0 }),
+  });
+}
+
 export function createApi(d: HttpDeps) {
+  const upgrade = d.upgrade ?? defaultUpgrade(d);
   const guard = new Hono().use("*", apiAccess(d)).use("*", async (c, next) => {
     const origin = c.req.header("origin");
     if (origin) {
@@ -84,6 +114,10 @@ export function createApi(d: HttpDeps) {
     return await next();
   });
   return guard
+    .use(
+      "*",
+      maintenanceGuard(() => d.engine.maintenance),
+    )
     .post("/dashboard/login", (c) => {
       if (!d.auth.bearer(c.req.header("authorization"))) return c.json({ error: "API authentication required" }, 401);
       c.header("cache-control", "no-store");
@@ -94,8 +128,29 @@ export function createApi(d: HttpDeps) {
       c.header("set-cookie", d.auth.logout(c.req.header("cookie")));
       return c.json({ ok: true });
     })
-    .route("/", systemRoutes({ stopFile: d.stopFile, cdc: d.cdc, activity: d.activity, restart: d.restart ?? (() => undefined) }))
+    .route(
+      "/",
+      systemRoutes({
+        stopFile: d.stopFile,
+        cdc: d.cdc,
+        activity: d.activity,
+        restart: d.restart ?? (() => undefined),
+        identity: d.identity ?? (() => processIdentity()),
+      }),
+    )
+    .route("/", upgradeRoutes(upgrade, d.upgradeCoordinator))
+    .route("/", upgradeOperationRoutes(d.upgradeCoordinator))
+    .route("/", upgradeControlRoutes(d.upgradeControl))
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
+    .route("/", questPageRoutes(d.engine))
+    .route(
+      "/",
+      transcriptPageRoutes({
+        engine: d.engine,
+        transcriptPages: d.transcriptPages,
+        ownsSession: (questId, sessionId) => d.engine.store.agentSessions.owns(sessionId, questId),
+      }),
+    )
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
     .route("/", accountRoutes(d.accounts))
     .route("/", modelPricesRoutes(d.engine.store.catalogs))
@@ -109,6 +164,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", registryRoutes({ engine: d.engine, onChange: d.onRegistryChange }))
+    .route("/", definitionRoutes({ engine: d.engine, onChange: d.onRegistryChange }))
     .route("/", packRoutes({ engine: d.engine, onChange: d.onRegistryChange, scenarioApi }))
     .route("/", recoveryRoutes({ engine: d.engine }))
     .route("/", scriptRoutes(d.engine))

@@ -65,7 +65,7 @@ function view(over: Record<string, unknown> = {}) {
 
 function client(routes: Record<string, unknown>, calls: Call[]): AriseApi {
   return new AriseApi({
-    baseUrl: "http://x",
+    baseUrl: "http://localhost",
     fetchImpl: (async (input: Request | string | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       const method = init?.method ?? "GET";

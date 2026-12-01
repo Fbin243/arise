@@ -1,0 +1,15 @@
+# Setup reference
+
+Compatibility: API 1, configVersion 1, protocol 2. Sources: `docs/setup.md`, `docs/api.md`, `packages/cli/src/main.ts`, `packages/cli/src/agent-command.ts`, `packages/cli/src/agent-opencode.ts`, `packages/adapters/package.json`. These offline instructions accompany the bundle; installed command help and connected tool schemas determine available operations.
+
+Gate every workflow with `arise version`, `arise --help`, relevant subcommand help and the connected MCP tool listing/input schema. Availability requires the actual named operation and needed fields, not matching a version string alone. Use advertised JSON output rather than scraping human text; streaming observation uses NDJSON, not a normal result envelope.
+
+Discover source toolchain versions from the checkout's package manifest. Discover the supported runtime dependency from the adapters manifest and the daemon's actual diagnostics; do not infer runtime readiness from an external client's version. Installation acceptance requires an agent runtime and recommends one shared supported OpenCode installation across instances, not per-project copies. If provisioning is unavailable in the installed release, report that prerequisite and request a separately approved supported installation. A no-runtime facts smoke proves orchestration only.
+
+The manual `arise agent connect` descriptor does not write client configuration. For explicit existing-file OpenCode configuration, compare the actual client version with the adapter evidence returned by preview; unsupported versions remain manual. Never guess default paths. A successful approved merge is not evidence the host reconnected. Verify connected tool discovery and authenticated system status separately.
+
+Registry save requires explicit scope; project scope requires a registered repository. Skills use raw SKILL.md, other kinds YAML; system is agents only. Registry test accepts a kind-specific input object and requires trusted execution approval. Full request submission uses `arise_request_submit` or `arise quest submit --input <json-file|-> --json`; `arise_start_quest` cannot select a pipeline. JSON flags and confirmation hashes cannot authorize themselves.
+
+Missing named CLI/MCP operations are unavailable workflows, not permission to use arbitrary HTTP, curl, a proxy, storage access or invented tools. Use constrained definition/script-file authoring only when the installed schema advertises it. Nested authoring paths remain unsupported. External-client setup and binary stdio require independent verification.
+
+Private release downloads require existing repository authorization. Verify selected artifact/checksum before extraction, with exactly one checksum match; checksums are not signatures. If unavailable, use an already authenticated checkout or supplied reviewed bundle, not a token in a URL. Preserve config and client settings. Health proves liveness, not global STOP or runtime readiness. Upgrade automation is unsupported unless the installed release advertises and documents a verified contract.

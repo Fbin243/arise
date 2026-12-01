@@ -1,4 +1,9 @@
 import type { Fetcher } from "./api.js";
+import { createConnectionFetch, requestOrigin, resolveDaemonConnection, type DaemonEnvironment } from "./connection.js";
+
+export function daemonEnvironment(): DaemonEnvironment {
+  return { apiUrl: process.env["ARISE_API_URL"], port: process.env["ARISE_PORT"] };
+}
 
 export async function readApiToken(): Promise<string> {
   const override = process.env["ARISE_API_TOKEN"];
@@ -19,8 +24,11 @@ export async function readApiToken(): Promise<string> {
 }
 
 export const authenticatedFetch: Fetcher = async (input, init) => {
+  if (!("window" in globalThis)) {
+    const connection = resolveDaemonConnection({ baseUrl: requestOrigin(input) });
+    return createConnectionFetch(connection, readApiToken)(input, init);
+  }
   const headers = new Headers(input instanceof Request ? input.headers : undefined);
   new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
-  if (!("window" in globalThis) && !headers.has("authorization")) headers.set("authorization", `Bearer ${await readApiToken()}`);
   return await fetch(input, { ...init, headers });
 };

@@ -1,8 +1,12 @@
 import { defineCommand } from "citty";
 import type { AriseApi, WatchAddBody } from "./api.js";
+import { watchSurfaceCommands } from "./watch-surface-command.js";
 import { envVar } from "./env.js";
-import { flagValues } from "./script-command.js";
+import { repeatFlagValues } from "./script-command.js";
 import { formatWatch, formatWatchRun, formatWatcherDef } from "./watch-format.js";
+import { objectValue, readInput } from "./input.js";
+import { CliError, jsonMode, recordResult } from "./output.js";
+import { controlKeys, controlText } from "./control-command.js";
 
 export function parseParamFlags(values: string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -22,14 +26,14 @@ function sessionOf(args: { session?: unknown; here?: unknown }): string | undefi
   return id;
 }
 
-function addBody(args: Record<string, unknown>): WatchAddBody {
+function addBody(args: Record<string, unknown>, rawArgs: string[]): WatchAddBody {
   const ttl = typeof args["ttl"] === "string" && args["ttl"] !== "" ? Number(args["ttl"]) : undefined;
-  if (ttl !== undefined && !(ttl > 0)) throw new Error("--ttl expects minutes");
+  if (ttl !== undefined && (!Number.isFinite(ttl) || !(ttl > 0))) throw new Error("--ttl expects positive finite minutes");
   const session = sessionOf(args);
-  const deliver = flagValues(args["deliver"]);
+  const deliver = repeatFlagValues(rawArgs, "deliver");
   return {
     watcher: String(args["watcher"]),
-    params: parseParamFlags(flagValues(args["param"])),
+    params: parseParamFlags(repeatFlagValues(rawArgs, "param")),
     origin: args["agent"] === true || session !== undefined ? "agent" : "user",
     ...(ttl === undefined ? {} : { ttlMin: ttl }),
     ...(typeof args["every"] === "string" && args["every"] !== "" ? { every: args["every"] } : {}),
@@ -39,16 +43,54 @@ function addBody(args: Record<string, unknown>): WatchAddBody {
   };
 }
 
+function structuredBody(value: Record<string, unknown>): WatchAddBody {
+  controlKeys(value, ["watcher", "params", "origin", "ttlMin", "quest", "session", "every", "deliver"]);
+  const { params, origin, ttlMin, quest, session, every, deliver } = value;
+  validateBodyStrings(value);
+  if (ttlMin !== undefined && (typeof ttlMin !== "number" || !Number.isFinite(ttlMin)))
+    throw new CliError("INVALID_INPUT", "ttlMin must be a finite number");
+  if (deliver !== undefined && !Array.isArray(deliver)) throw new CliError("INVALID_INPUT", "deliver must be an array");
+  return {
+    watcher: controlText(value["watcher"], "watcher"),
+    ...(params === undefined ? {} : { params: objectValue(params) }),
+    ...(typeof origin === "string" ? { origin } : {}),
+    ...(typeof ttlMin === "number" ? { ttlMin } : {}),
+    ...(typeof quest === "string" ? { quest } : {}),
+    ...(typeof session === "string" ? { session } : {}),
+    ...(typeof every === "string" ? { every } : {}),
+    ...(Array.isArray(deliver) ? { deliver } : {}),
+  };
+}
+
+function validateBodyStrings(value: Record<string, unknown>): void {
+  for (const name of ["origin", "quest", "session", "every"]) {
+    if (value[name] !== undefined && typeof value[name] !== "string") throw new CliError("INVALID_INPUT", `${name} must be a string`);
+  }
+}
+
+async function watchBody(args: Record<string, unknown>, rawArgs: string[]): Promise<WatchAddBody> {
+  if (args["input"] === undefined) {
+    controlText(args["watcher"], "watcher");
+    return addBody(args, rawArgs);
+  }
+  for (const flag of ["watcher", "param", "ttl", "every", "quest", "session", "here", "deliver", "agent"]) {
+    if (args[flag] !== undefined) throw new CliError("INVALID_INPUT", "--input cannot be combined with watcher or body flags");
+  }
+  return structuredBody(await readInput(controlText(args["input"], "--input")));
+}
+
 const idArg = { id: { type: "positional", required: true, description: "watch id (prefix is enough)" } } as const;
 
 export function watchCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "watch", description: "Start, list and stop watchers (script monitors, background or on demand)" },
     subCommands: {
+      ...watchSurfaceCommands(client),
       add: defineCommand({
         meta: { name: "add", description: "Start an on-demand watch of a watcher with parameters and a TTL" },
         args: {
-          watcher: { type: "positional", required: true, description: "watcher id (see arise watch watchers)" },
+          watcher: { type: "positional", required: false, description: "watcher id (see arise watch watchers); omit with --input" },
+          input: { type: "string", description: "Full watch request JSON file or -; exclusive with watcher and body flags" },
           param: { type: "string", description: "KEY=VALUE parameter; repeatable" },
           ttl: { type: "string", description: "minutes until the watch expires (default: the watcher's ttlMin)" },
           every: { type: "string", description: "poll interval such as 30s or 2m (default: the watcher's)" },
@@ -58,8 +100,10 @@ export function watchCommand(client: AriseApi) {
           deliver: { type: "string", description: "delivery target (local, telegram, notifier id); repeatable" },
           agent: { type: "boolean", description: "mark the watch as started by an agent" },
         },
-        async run({ args }) {
-          const r = await client.addWatch(addBody(args));
+        async run({ args, rawArgs }) {
+          const r = await client.addWatch(await watchBody(args, rawArgs));
+          recordResult(r);
+          if (jsonMode()) return;
           console.log(`${r.created ? "started" : "already running"} ${formatWatch(r.watch)}`);
         },
       }),

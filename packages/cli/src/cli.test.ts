@@ -20,21 +20,21 @@ describe("client", () => {
   it("posts quests as json", async () => {
     let seen: { url: string; body: string } | undefined;
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
         return new Response(JSON.stringify(ACCEPTED), { status: 201 });
       }) as never,
     });
     expect(await c.start("r", "do it")).toEqual(ACCEPTED);
-    expect(String(seen?.url)).toBe("http://x/api/requests");
+    expect(String(seen?.url)).toBe("http://localhost/api/requests");
     expect(JSON.parse(seen?.body ?? "{}")).toEqual({ repo: "r", text: "do it", source: "cli" });
   });
 
   it("posts quests without a repo and with labels", async () => {
     let body = "";
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (_url: string, init: RequestInit) => {
         body = init.body as string;
         return new Response(JSON.stringify(ACCEPTED), { status: 201 });
@@ -64,7 +64,7 @@ describe("client", () => {
   it("posts script tests with every arg and env entry", async () => {
     let body = "";
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (_url: string, init: RequestInit) => {
         body = init.body as string;
         return new Response(JSON.stringify({ ok: true, result: { kind: "silent" } }), { status: 200 });
@@ -76,7 +76,7 @@ describe("client", () => {
 
   it("surfaces api errors", async () => {
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: async () => new Response(JSON.stringify({ error: "nope" }), { status: 400 }),
     });
     await expect(c.quests()).rejects.toThrow("nope");
@@ -100,14 +100,14 @@ describe("client", () => {
   it("lists worktrees", async () => {
     let url = "";
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (u: string) => {
         url = u;
         return new Response(JSON.stringify([{ dir: "/w/a", branch: "arise/a", head: "1", current: true, usedBy: null }]), { status: 200 });
       }) as never,
     });
     const list = await c.worktrees("q1");
-    expect(url).toBe("http://x/api/quests/q1/worktrees");
+    expect(url).toBe("http://localhost/api/quests/q1/worktrees");
     expect(formatWorktree(list[0] ?? { dir: "", branch: null, head: "", current: false, usedBy: null })).toBe("* arise/a  /w/a");
   });
 
@@ -120,19 +120,19 @@ describe("client", () => {
   it("switches worktrees and sends the confirm flag", async () => {
     let seen: { url: string; body: string } | undefined;
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
         return new Response(JSON.stringify({ ok: true, worktree: "/w/a", branch: "arise/a" }), { status: 200 });
       }) as never,
     });
     expect(await c.switchWorktree("q1", "a", true)).toEqual({ needsConfirm: false, worktree: "/w/a", branch: "arise/a" });
-    expect(seen).toEqual({ url: "http://x/api/quests/q1/worktree", body: JSON.stringify({ target: "a", confirm: true }) });
+    expect(seen).toEqual({ url: "http://localhost/api/quests/q1/worktree", body: JSON.stringify({ target: "a", confirm: true }) });
   });
 
   it("treats a 409 as a value, not an error", async () => {
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: async () => new Response(JSON.stringify({ needsConfirm: true, reasons: ["dirty"] }), { status: 409 }),
     });
     expect(await c.switchWorktree("q1", "a", false)).toEqual({ needsConfirm: true, reasons: ["dirty"] });
@@ -140,7 +140,7 @@ describe("client", () => {
 
   it("throws the refusal message on 422", async () => {
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: async () => new Response(JSON.stringify({ error: "target is the base branch main" }), { status: 422 }),
     });
     await expect(c.switchWorktree("q1", "a", true)).rejects.toThrow("base branch");
@@ -149,15 +149,15 @@ describe("client", () => {
   it("posts config validate and init", async () => {
     let seen: { url: string; body: string } | undefined;
     const c = new AriseApi({
-      baseUrl: "http://x",
+      baseUrl: "http://localhost",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, body: init.body as string };
         return new Response(JSON.stringify({ ok: true, files: 1, problems: [] }), { status: 200 });
       }) as never,
     });
     expect(await c.validateConfig({ path: "/tmp/a.yaml" })).toMatchObject({ ok: true, files: 1 });
-    expect(seen).toEqual({ url: "http://x/api/registry/validate", body: JSON.stringify({ path: "/tmp/a.yaml" }) });
+    expect(seen).toEqual({ url: "http://localhost/api/registry/validate", body: JSON.stringify({ path: "/tmp/a.yaml" }) });
     await c.initConfig({ scope: "user" });
-    expect(seen?.url).toBe("http://x/api/registry/init");
+    expect(seen?.url).toBe("http://localhost/api/registry/init");
   });
 });

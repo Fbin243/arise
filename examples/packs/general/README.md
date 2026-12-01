@@ -4,7 +4,7 @@ A single-agent pipeline for research, writing, analysis and small changes that d
 
 ## Prerequisites
 
-Start the [daemon](../../../docs/setup.md#start-the-daemon-and-open-the-dashboard), install OpenCode 2.3.0 on its `PATH` and complete [provider/model setup](../../../docs/setup.md#connect-a-provider-and-choose-a-model). The agent defaults to the OpenCode runtime and has no hardcoded model or display name; it inherits `model` from your user/project config unless overridden per agent.
+Install the [shared managed OpenCode runtime](../../../docs/setup.md#opencode-runtime), start the [daemon](../../../docs/setup.md#start-the-daemon-and-open-the-dashboard) and complete [provider/model setup](../../../docs/setup.md#connect-a-provider-and-choose-a-model). The agent defaults to the OpenCode runtime and has no hardcoded model or display name; it inherits `model` from your user/project config unless overridden per agent.
 
 ## Test and install
 

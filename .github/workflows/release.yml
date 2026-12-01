@@ -60,6 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: forbidden paths
         run: bun run forbidden-paths
+      - name: require managed runtime acceptance prerequisite
+        run: bun scripts/runtime-release.ts --check
       - run: bun run check
         timeout-minutes: 30
       - run: bun run audit
@@ -101,7 +103,8 @@ jobs:
             stem="arise-$VERSION-$target"
             mkdir -p "pkg/$stem"
             cp "dist/arise-$target" "pkg/$stem/arise"
-            cp LICENSE NOTICE README.md "pkg/$stem/"
+            cp LICENSE NOTICE README.md dist/build-info.json "pkg/$stem/"
+            bun scripts/runtime-release.ts "pkg/$stem"
             tar -czf "release/$stem.tar.gz" -C pkg "$stem"
           done
           ls -l release
@@ -112,8 +115,8 @@ jobs:
           (cd "stage/v$VERSION" && shasum -a 256 -- * > SHA256SUMS)
           install_dir=$(mktemp -d "$RUNNER_TEMP/arise-install.XXXXXX")
           trap 'rm -rf "$install_dir"' EXIT
-          ARISE_RELEASE_BASE="file://$PWD/stage" ARISE_VERSION="$VERSION" ARISE_INSTALL_DIR="$install_dir" sh scripts/install.sh
-          "$install_dir/arise" version
+          HOME="$install_dir/home" ARISE_RELEASE_BASE="file://$PWD/stage" ARISE_VERSION="$VERSION" ARISE_INSTALL_DIR="$install_dir/bin" sh scripts/install.sh
+          "$install_dir/bin/arise" version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cli-${{ matrix.name }}
@@ -220,6 +223,7 @@ jobs:
           retention-days: 14
   checksums:
     needs: [verify, cli, desktop]
+    environment: release-signing
     runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
     timeout-minutes: 15
     steps:
@@ -238,6 +242,14 @@ jobs:
         env:
           EXPECTED_ASSETS: ${{ needs.verify.outputs.expected_assets }}
         run: bun scripts/release-config.ts validate-assets
+      - run: bun install --frozen-lockfile
+      - name: signed upgrade manifest
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          ARISE_RELEASE_SIGNING_KEY: ${{ secrets.ARISE_RELEASE_SIGNING_KEY }}
+          ARISE_RELEASE_KEY_ID: ${{ vars.ARISE_RELEASE_KEY_ID }}
+          ARISE_RELEASE_PUBLIC_KEY: ${{ vars.ARISE_RELEASE_PUBLIC_KEY }}
+        run: bun scripts/release-signing.ts release "$TAG"
       - name: checksums
         run: |
           ls -l release
