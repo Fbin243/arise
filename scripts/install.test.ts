@@ -172,20 +172,30 @@ describe("install.sh", () => {
     expect(result.stderr.toString()).toContain("invalid SHA256SUMS");
   });
 
-  it("rejects unsupported operating systems and architectures", () => {
-    const bin = temp();
-    const uname = join(bin, "uname");
-    writeFileSync(uname, '#!/bin/sh\nif [ "$1" = "-s" ]; then echo "$TEST_OS"; else echo "$TEST_ARCH"; fi\n');
-    chmodSync(uname, 0o755);
-    const env = {
-      PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
-      TEST_OS: "Windows",
-      TEST_ARCH: "x86_64",
-      ARISE_VERSION: "1.2.3",
-    };
-    expect(install(env).stderr.toString()).toContain("unsupported operating system");
-    expect(install({ ...env, TEST_OS: "Linux", TEST_ARCH: "riscv64" }).stderr.toString()).toContain("unsupported architecture");
-  });
+  it.each([
+    ["Windows", "x86_64", "unsupported operating system"],
+    ["Linux", "riscv64", "unsupported architecture"],
+  ])(
+    "rejects unsupported platform %s/%s",
+    (os, arch, message) => {
+      const bin = temp();
+      const uname = join(bin, "uname");
+      writeFileSync(uname, '#!/bin/sh\nif [ "$1" = "-s" ]; then echo "$TEST_OS"; else echo "$TEST_ARCH"; fi\n');
+      chmodSync(uname, 0o755);
+      const dir = join(temp(), "bin");
+      const result = install({
+        PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
+        TEST_OS: os,
+        TEST_ARCH: arch,
+        ARISE_VERSION: "1.2.3",
+        ARISE_INSTALL_DIR: dir,
+      });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr.toString()).toContain(message);
+      expect(existsSync(dir)).toBe(false);
+    },
+    30_000,
+  );
 
   it("resolves latest with a fake downloader before verifying the asset", () => {
     const base = release("1.2.3");
