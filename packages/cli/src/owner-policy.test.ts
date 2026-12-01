@@ -66,3 +66,78 @@ test("symlinked policy files and directories are rejected", () => {
   symlinkSync(other, directory);
   expect(() => policy.replace("http://localhost", ["start"])).toThrow();
 });
+
+test("a FIFO policy fails closed without blocking the CLI", async () => {
+  const { home, directory, file } = fixture();
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const fifo = Bun.spawnSync(["mkfifo", "-m", "600", file]);
+  expect(fifo.exitCode).toBe(0);
+  const module = new URL("./owner-policy.ts", import.meta.url).href;
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "-e",
+      `
+    const { OwnerPolicy } = await import(${JSON.stringify(module)});
+    const policy = new OwnerPolicy(${JSON.stringify(home)});
+    const allows = policy.allows("http://localhost", "start");
+    let rejected = false;
+    try { policy.read(); } catch { rejected = true; }
+    process.stdout.write(JSON.stringify({ allows, rejected }));
+  `,
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 1500);
+  try {
+    expect(await child.exited).toBe(0);
+    expect(await new Response(child.stdout).json()).toEqual({ allows: false, rejected: true });
+  } finally {
+    clearTimeout(timeout);
+    child.kill("SIGKILL");
+    await child.exited;
+  }
+});
+
+test("a killed policy writer releases its lock so revocation remains available", async () => {
+  const { home, policy } = fixture();
+  const daemon = "http://localhost";
+  policy.change(daemon, "start", true);
+  policy.change(daemon, "retry", true);
+  const module = new URL("./owner-policy.ts", import.meta.url).href;
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "-e",
+      `
+    const { OwnerPolicy } = await import(${JSON.stringify(module)});
+    const policy = new OwnerPolicy(${JSON.stringify(home)});
+    policy.replace = () => {
+      process.stdout.write("locked");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+    };
+    policy.change("http://localhost", "start", false);
+  `,
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 1500);
+  try {
+    const reader = child.stdout.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("locked");
+    reader.releaseLock();
+    expect(() => policy.change(daemon, "retry", false)).toThrow();
+    expect(policy.allows(daemon, "retry")).toBe(true);
+    child.kill("SIGKILL");
+    await child.exited;
+    policy.change(daemon, "start", false);
+    expect(policy.allows(daemon, "start")).toBe(false);
+    expect(policy.allows(daemon, "retry")).toBe(true);
+    policy.change(daemon, "retry", false);
+    expect(policy.read().grants).toEqual([]);
+  } finally {
+    clearTimeout(timeout);
+    child.kill("SIGKILL");
+    await child.exited;
+  }
+});

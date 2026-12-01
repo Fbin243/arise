@@ -40,8 +40,9 @@ test("policy mutation requires exact interactive approval, rejects sensitive gra
     expect(process.exitCode).not.toBe(1);
     policy.change(daemon, "retry", true);
     writeFileSync(join(home, ".arise", "cli-policy", "write.lock"), "");
-    expect(() => policy.change(daemon, "start", true)).toThrow();
-    expect(policy.allows(daemon, "retry")).toBe(true);
+    await runOutput(true, () => runCommand(command, { rawArgs: ["revoke", "retry"] }));
+    expect(policy.allows(daemon, "retry")).toBe(false);
+    expect(process.exitCode).not.toBe(1);
   } finally {
     log.mockRestore();
     rmSync(home, { recursive: true, force: true });

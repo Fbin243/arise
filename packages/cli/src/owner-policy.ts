@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { userInfo } from "node:os";
 import { z } from "zod";
 import { ownerOperations, type OwnerOperation } from "./confirmation-policy.js";
+import { withOwnerPolicyLock } from "./owner-policy-lock.js";
 
 const Grant = z.strictObject({ daemon: z.url(), operations: z.array(z.enum(ownerOperations)).max(ownerOperations.length) });
 export const OwnerPolicySchema = z.strictObject({ version: z.literal(1), grants: z.array(Grant).max(100) });
@@ -47,7 +48,7 @@ export class OwnerPolicy {
   read(): Policy {
     try {
       this.trustedDirectory();
-      const descriptor = openSync(this.file, constants.O_RDONLY | constants.O_NOFOLLOW);
+      const descriptor = openSync(this.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
         const info = fstatSync(descriptor);
         if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0 || info.size > 65_536)
@@ -73,17 +74,12 @@ export class OwnerPolicy {
   change(daemon: string, operation: OwnerOperation, granted: boolean): void {
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     this.trustedDirectory();
-    const lock = join(this.directory, "write.lock");
-    const descriptor = openSync(lock, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-    try {
+    withOwnerPolicyLock(join(this.directory, "write.lock"), () => {
       const current = this.read().grants.find((grant) => grant.daemon === daemon)?.operations ?? [];
       const operations = current.filter((name) => name !== operation);
       if (granted) operations.push(operation);
       this.replace(daemon, operations);
-    } finally {
-      closeSync(descriptor);
-      unlinkSync(lock);
-    }
+    });
   }
 
   replace(daemon: string, operations: OwnerOperation[]): void {

@@ -30,6 +30,13 @@ permissions, and reside in an owner-controlled, non-symlinked directory.
 Unreadable, unsafe or invalid policy never grants permission.
 Each grant is scoped to the exact selected daemon connection origin.
 
+Writers use a nonblocking OS advisory lock on the private `write.lock` file.
+The file stays in place; its presence does not mean a writer is running.
+The OS releases the lock when the descriptor closes or the process exits,
+including after SIGKILL. Do not delete the lock file to resolve contention;
+retry after the active writer finishes. An empty private lock file left by an
+older CLI is reusable. Unsafe lock files are rejected rather than replaced.
+
 Credentials, OAuth, pack installation/publication/removal and policy grants
 are always interactive and cannot be allowlisted. Unknown operations also
 remain interactive. Existing request-hash validation and credential redaction
