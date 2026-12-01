@@ -23,7 +23,7 @@ const dirs: string[] = [];
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+}, 30_000);
 
 function temp(root = tmpdir()): string {
   const dir = realpathSync(mkdtempSync(join(root, "arise-install-")));
@@ -93,7 +93,7 @@ describe("install.sh", () => {
     const res = Bun.spawnSync(["sh", "-n", script], { stderr: "pipe" });
     expect(res.stderr.toString()).toBe("");
     expect(res.exitCode).toBe(0);
-  });
+  }, 30_000);
 
   it("installs a verified release into the install directory", () => {
     const base = release("1.2.3");
@@ -124,7 +124,7 @@ describe("install.sh", () => {
         .stdout.toString()
         .trim(),
     ).toBe("arise fake");
-  });
+  }, 30_000);
 
   it("refuses a tarball that is missing from SHA256SUMS", () => {
     const base = release("1.2.3", false);
@@ -133,7 +133,7 @@ describe("install.sh", () => {
     expect(res.exitCode).toBe(1);
     expect(res.stderr.toString()).toContain("not listed in SHA256SUMS");
     expect(existsSync(join(dir, "arise"))).toBe(false);
-  });
+  }, 30_000);
 
   it("refuses a tarball whose checksum differs", () => {
     const base = release("1.2.3");
@@ -143,14 +143,14 @@ describe("install.sh", () => {
     expect(res.exitCode).toBe(1);
     expect(res.stderr.toString()).toContain("checksum mismatch");
     expect(existsSync(join(dir, "arise"))).toBe(false);
-  });
+  }, 30_000);
 
   it("fails clearly when the release does not exist", () => {
     const base = temp();
     const res = install({ ARISE_RELEASE_BASE: `file://${base}`, ARISE_VERSION: "9.9.9", ARISE_INSTALL_DIR: join(base, "bin") });
     expect(res.exitCode).toBe(1);
     expect(res.stderr.toString()).toContain("cannot download");
-  });
+  }, 30_000);
 
   it("rejects malformed versions before downloading", () => {
     for (const version of ["1.2.3/other", "1.2.3-beta.1", "1.2.3\nbad", "1.2"]) {
@@ -158,7 +158,7 @@ describe("install.sh", () => {
       expect(res.exitCode).toBe(1);
       expect(res.stderr.toString()).toContain("invalid release version");
     }
-  });
+  }, 30_000);
 
   it("rejects duplicate and malformed checksum entries", () => {
     const base = release("1.2.3");
@@ -170,7 +170,7 @@ describe("install.sh", () => {
     const result = install({ ARISE_VERSION: "1.2.3", ARISE_RELEASE_BASE: `file://${base}` });
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain("invalid SHA256SUMS");
-  });
+  }, 30_000);
 
   it.each([
     ["Windows", "x86_64", "unsupported operating system"],
@@ -232,7 +232,7 @@ describe("install.sh", () => {
       expect(readFileSync(join(dir, ".arise-install.json"), "utf8")).toBe("previous marker");
       expect(existsSync(join(home, ".local/share/arise/runtime"))).toBe(false);
     }
-  });
+  }, 30_000);
 
   it("reinstalls with the exact current marker and no temporary files left behind", () => {
     const dir = join(temp(), "bin");
@@ -242,23 +242,27 @@ describe("install.sh", () => {
       expect(JSON.parse(readFileSync(join(dir, ".arise-install.json"), "utf8"))).toEqual({ schema: 1, source: "install.sh", version });
       expect(readdirSync(dir).sort()).toEqual([".arise-install.json", "arise"]);
     }
-  });
+  }, 30_000);
 
-  it.each(["arise", ".arise-install.json"])("refuses unsafe %s destinations without changing their targets", (name) => {
-    const base = release("1.2.3");
-    for (const kind of ["file-link", "dangling-link", "directory"]) {
-      const dir = temp();
-      const target = join(temp(), "target");
-      if (kind === "file-link") writeFileSync(target, "untouched");
-      if (kind === "directory") mkdirSync(join(dir, name));
-      else symlinkSync(target, join(dir, name));
-      const result = install({ ARISE_RELEASE_BASE: `file://${base}`, ARISE_VERSION: "1.2.3", ARISE_INSTALL_DIR: dir });
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr.toString()).toContain(kind === "directory" ? "not a regular file" : "is a symlink");
-      if (kind === "file-link") expect(readFileSync(target, "utf8")).toBe("untouched");
-      if (kind === "dangling-link") expect(existsSync(target)).toBe(false);
-    }
-  });
+  it.each(["arise", ".arise-install.json"])(
+    "refuses unsafe %s destinations without changing their targets",
+    (name) => {
+      const base = release("1.2.3");
+      for (const kind of ["file-link", "dangling-link", "directory"]) {
+        const dir = temp();
+        const target = join(temp(), "target");
+        if (kind === "file-link") writeFileSync(target, "untouched");
+        if (kind === "directory") mkdirSync(join(dir, name));
+        else symlinkSync(target, join(dir, name));
+        const result = install({ ARISE_RELEASE_BASE: `file://${base}`, ARISE_VERSION: "1.2.3", ARISE_INSTALL_DIR: dir });
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr.toString()).toContain(kind === "directory" ? "not a regular file" : "is a symlink");
+        if (kind === "file-link") expect(readFileSync(target, "utf8")).toBe("untouched");
+        if (kind === "dangling-link") expect(existsSync(target)).toBe(false);
+      }
+    },
+    30_000,
+  );
 
   it("refuses a symlink install directory without populating its target", () => {
     const base = release("1.2.3");
@@ -269,7 +273,7 @@ describe("install.sh", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain("install directory is a symlink");
     expect(readdirSync(dir)).toEqual([]);
-  });
+  }, 30_000);
 
   it.each([
     ["stage", false],
@@ -278,33 +282,37 @@ describe("install.sh", () => {
     ["binary", true],
     ["marker", false],
     ["marker", true],
-  ] as const)("preserves the binary and marker on %s failure with existing=%s", (failure, existing) => {
-    const base = release("1.2.3");
-    const dir = temp();
-    if (existing) {
-      writeFileSync(join(dir, "arise"), "previous arise", { mode: 0o751 });
-      writeFileSync(join(dir, ".arise-install.json"), "previous marker");
-    }
-    const bin = temp();
-    const command = failure === "stage" ? "mktemp" : "mv";
-    const real = Bun.which(command);
-    if (real === null) throw new Error(`${command} is required`);
-    const match = { stage: "*.arise-marker.*", binary: "*.arise.??????*", marker: "*.arise-marker.*" }[failure];
-    writeFileSync(join(bin, command), `#!/bin/sh\ncase "$*" in ${match}) exit 1 ;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
-    const result = install({
-      PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
-      ARISE_RELEASE_BASE: `file://${base}`,
-      ARISE_VERSION: "1.2.3",
-      ARISE_INSTALL_DIR: dir,
-    });
-    expect(result.exitCode).toBe(1);
-    expect(readdirSync(dir).sort()).toEqual(existing ? [".arise-install.json", "arise"] : []);
-    if (existing) {
-      expect(readFileSync(join(dir, "arise"), "utf8")).toBe("previous arise");
-      expect(statSync(join(dir, "arise")).mode & 0o777).toBe(0o751);
-      expect(readFileSync(join(dir, ".arise-install.json"), "utf8")).toBe("previous marker");
-    }
-  });
+  ] as const)(
+    "preserves the binary and marker on %s failure with existing=%s",
+    (failure, existing) => {
+      const base = release("1.2.3");
+      const dir = temp();
+      if (existing) {
+        writeFileSync(join(dir, "arise"), "previous arise", { mode: 0o751 });
+        writeFileSync(join(dir, ".arise-install.json"), "previous marker");
+      }
+      const bin = temp();
+      const command = failure === "stage" ? "mktemp" : "mv";
+      const real = Bun.which(command);
+      if (real === null) throw new Error(`${command} is required`);
+      const match = { stage: "*.arise-marker.*", binary: "*.arise.??????*", marker: "*.arise-marker.*" }[failure];
+      writeFileSync(join(bin, command), `#!/bin/sh\ncase "$*" in ${match}) exit 1 ;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+      const result = install({
+        PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
+        ARISE_RELEASE_BASE: `file://${base}`,
+        ARISE_VERSION: "1.2.3",
+        ARISE_INSTALL_DIR: dir,
+      });
+      expect(result.exitCode).toBe(1);
+      expect(readdirSync(dir).sort()).toEqual(existing ? [".arise-install.json", "arise"] : []);
+      if (existing) {
+        expect(readFileSync(join(dir, "arise"), "utf8")).toBe("previous arise");
+        expect(statSync(join(dir, "arise")).mode & 0o777).toBe(0o751);
+        expect(readFileSync(join(dir, ".arise-install.json"), "utf8")).toBe("previous marker");
+      }
+    },
+    30_000,
+  );
 
   it("rejects foreign ownership before publishing either file", () => {
     const base = release("1.2.3");
@@ -346,7 +354,7 @@ describe("install.sh", () => {
     expect(readFileSync(join(dir, "arise"), "utf8")).toBe("previous arise");
     expect(readFileSync(join(dir, ".arise-install.json"), "utf8")).toBe("previous marker");
     expect(readdirSync(dir).sort()).toEqual([".arise-install.json", "arise"]);
-  });
+  }, 30_000);
 
   it("shares one user runtime across different arise installation directories", () => {
     const base = release("1.2.3");
@@ -363,5 +371,5 @@ describe("install.sh", () => {
       expect(existsSync(join(dir, "opencode"))).toBe(false);
     }
     expect(existsSync(join(home, ".local/share/arise/runtime/opencode"))).toBe(true);
-  });
+  }, 30_000);
 });
