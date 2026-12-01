@@ -10,6 +10,7 @@ import { registerLocalApproval, runOutput } from "./output.js";
 
 let dir = "";
 let status = 200;
+let grants: string[] = [];
 const calls: { path: string; method: string; body: unknown }[] = [];
 const connection = resolveDaemonConnection({ baseUrl: "http://127.0.0.1:12345" });
 const client = new AriseApi({
@@ -20,6 +21,9 @@ const client = new AriseApi({
     async (url, init) => {
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-only");
       calls.push({ path: String(url), method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
+      if (new URL(String(url)).pathname === "/api/config") {
+        return Response.json({ scope: "user", repo: null, value: { cli: { unattendedOperations: grants } } });
+      }
       return Response.json(status === 200 ? { forms: [], ok: true } : { error: "runtime unavailable", problems: ["fixture problem"] }, {
         status,
       });
@@ -35,6 +39,7 @@ beforeAll(async () => {
 beforeEach(() => {
   calls.length = 0;
   status = 200;
+  grants = [];
   registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
@@ -86,10 +91,59 @@ for (const body of [
       return true;
     });
     await runCommand(command, { rawArgs });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toEqual({ path: `${connection.baseUrl}/api/quests/full-id/signal`, method: "POST", body });
+    expect(calls.filter((call) => call.method === "GET")).toHaveLength(body.kind === "resume" ? 2 : 0);
+    expect(calls.filter((call) => call.method === "POST")).toEqual([
+      { path: `${connection.baseUrl}/api/quests/full-id/signal`, method: "POST", body },
+    ]);
   });
 }
+
+for (const json of [false, true]) {
+  for (const [body, operation, unrelated] of [
+    [{ kind: "decide", choice: "approve", quest: "full-id", note: "exact approval" }, "quest_approve", "quest_unpause"],
+    [{ kind: "resume", quest: "full-id" }, "quest_unpause", "quest_approve"],
+  ] as const) {
+    test(`${operation} signal enforces fresh scoped grants and revocation with json=${json}`, async () => {
+      const path = await request(body);
+      const execute = () => runCommand(command, { rawArgs: ["signal", "full-id", "--input", path] });
+      if (json) {
+        registerLocalApproval(async () => {
+          throw new Error("must not prompt");
+        });
+      }
+      for (const names of [[], [unrelated], [operation], []]) {
+        grants = names;
+        const start = calls.length;
+        const allowed = names.includes(operation);
+        if (json || allowed) await runOutput(json, execute);
+        else await expect(execute()).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
+        expect(calls.slice(start)).toEqual([
+          { path: `${connection.baseUrl}/api/config?scope=user`, method: "GET", body: null },
+          ...(allowed ? [{ path: `${connection.baseUrl}/api/quests/full-id/signal`, method: "POST", body }] : []),
+        ]);
+        const result = String(log.mock.calls.at(-1)?.[0]);
+        if (json) expect(result.includes("CONFIRMATION_REQUIRED")).toBe(!allowed);
+        if (allowed) expect(result).toContain('"ok":true');
+      }
+    });
+  }
+}
+
+test("execution grants never authorize other signal choices or messages", async () => {
+  grants = ["quest_approve", "quest_unpause"];
+  for (const body of [
+    { kind: "decide", choice: "reject" },
+    { kind: "decide", choice: "other" },
+    { kind: "decide", choice: "answer" },
+    { kind: "message", text: "exact text" },
+  ]) {
+    const path = await request(body);
+    await expect(runCommand(command, { rawArgs: ["signal", "full-id", "--input", path] })).rejects.toMatchObject({
+      code: "CONFIRMATION_REQUIRED",
+    });
+  }
+  expect(calls).toEqual([]);
+});
 
 for (const body of [
   { kind: "unknown" },

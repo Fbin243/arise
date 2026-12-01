@@ -1,7 +1,14 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { AriseApi } from "./api.js";
 import { defineCommand, runCommand } from "citty";
-import { hasUnattendedGrant, methodOperation, operationClass, policyAllows, unattendedOperations } from "./approval-policy.js";
+import {
+  hasUnattendedGrant,
+  methodOperation,
+  operationClass,
+  policyAllows,
+  signalOperation,
+  unattendedOperations,
+} from "./approval-policy.js";
 import { outputClient, registerLocalApproval, requirePrivateConfirmation, runOutput } from "./output.js";
 import { registryCommand } from "./registry-command.js";
 import { watchSurfaceCommands } from "./watch-surface-command.js";
@@ -12,6 +19,21 @@ afterEach(() => {
 });
 
 const policy = (names: unknown) => ({ scope: "user", repo: null, value: { cli: { unattendedOperations: names } } });
+
+test("signal classification grants only exact approval and quest resume operations", () => {
+  expect(signalOperation({ kind: "decide", choice: "approve" })).toBe(methodOperation("decide", ["id", "approve"]));
+  expect(signalOperation({ kind: "resume" })).toBe(methodOperation("unpause", ["id"]));
+  for (const signal of [
+    { kind: "decide", choice: "answer" },
+    { kind: "decide", choice: "reject" },
+    { kind: "decide", choice: "other" },
+    { kind: "decide" },
+    { kind: "message" },
+    { kind: "unknown" },
+  ]) {
+    expect(operationClass(signalOperation(signal))).toBe("approval");
+  }
+});
 
 test("finite execution catalog defaults closed and normalizes legacy and HTTP operations", () => {
   for (const operation of unattendedOperations) {

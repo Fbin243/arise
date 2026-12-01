@@ -99,6 +99,12 @@ function decisionOperation(choice: unknown): string {
   return choice === "approve" ? "quest_approve" : "decide";
 }
 
+export function signalOperation(signal: { kind: string; choice?: string }): string {
+  if (signal.kind === "decide" && signal.choice === "approve") return "quest_approve";
+  if (signal.kind === "resume") return "quest_unpause";
+  return "quest_signal";
+}
+
 export function methodOperation(method: string, args: unknown[]): string {
   if (method === "decide") return decisionOperation(args[1]);
   if (method === "setCronEnabled") return args[1] === true ? "cron_enable" : "cron_disable";
