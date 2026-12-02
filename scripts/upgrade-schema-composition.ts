@@ -31,13 +31,14 @@ export function composeSchemaCandidate(source: string, root: string): void {
   replace(source, "packages/core/src/store/db.ts", 'process.kill(process.pid, "SIGKILL");', "this.raw.close();");
   const file = join(source, "packages/core/src/migrations.ts");
   const text = readFileSync(file, "utf8");
-  if (!text.endsWith("  OUTPUT_SNAPSHOTS_SQL,\n];\n")) throw new Error("schema fixture migration tail changed");
+  if (!text.endsWith("\n];\n")) throw new Error("schema fixture migration tail changed");
   writeFileSync(
     file,
-    `import { fixturePrefix, fixturePending } from "./store/migrations/fixture-boundary.js";\n${text.replace(
-      "  OUTPUT_SNAPSHOTS_SQL,\n];",
-      "  OUTPUT_SNAPSHOTS_SQL,\n  { run: fixturePrefix },\n  { run: fixturePending },\n];",
-    )}`,
+    `import { fixturePrefix, fixturePending } from "./store/migrations/fixture-boundary.js";\n${text.slice(0, -4)}
+  { run: fixturePrefix },
+  { run: fixturePending },
+];
+`,
   );
   writeFileSync(
     join(source, "packages/core/src/store/migrations/fixture-boundary.ts"),

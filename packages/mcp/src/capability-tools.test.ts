@@ -29,6 +29,22 @@ test("dashboard login requires trusted approval and private output before any HT
   }
 });
 
+test("step output reads the recorded output through the daemon endpoint", async () => {
+  const data = { text: `${"x".repeat(4001)}TAIL`, reference: "/home/quests/q/outputs/version.txt" };
+  const { client, calls } = await setup({ reply: () => Response.json(data) });
+  try {
+    const result = await client.callTool({ name: "arise_step_output", arguments: { id: "q", step: "build" } });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({ data });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.url.pathname).toBe("/api/quests/q/steps/build/output");
+    expect(calls[0]?.url.search).toBe("");
+  } finally {
+    await client.close();
+  }
+});
+
 test("private login delivery never returns the one-use link in ordinary tool output", async () => {
   const received: unknown[] = [];
   const { client } = await setup({

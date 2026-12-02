@@ -99,6 +99,12 @@ function registerQuestViews(ctx: ToolContext): void {
   const c = ctx.api.api.quests[":id"];
   register(ctx, { name: "arise_quest_steps", operation: "quest_steps", shape: { id }, run: (a) => unwrap(c.steps.$get({ param: a })) });
   register(ctx, {
+    name: "arise_step_output",
+    operation: "step_output",
+    shape: { id, step: id },
+    run: (a) => unwrap(c.steps[":step"].output.$get({ param: a })),
+  });
+  register(ctx, {
     name: "arise_quest_timeline",
     operation: "quest_timeline",
     shape: { id },
