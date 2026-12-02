@@ -153,10 +153,23 @@ version, publication date or release notes. The installed bundle format selects 
 to AppImage fallback. The signed assets hash must derive the expected daemon build ID. Package downloads verify the
 authenticated size and SHA-256 hash and the standard Minisign artifact signature before reporting success.
 
-Transport accepts only HTTPS release paths in the configured GitHub repository and GitHub's release-asset CDN, bounds
-redirects and response sizes, and sends no authorization credentials. Metadata is limited to 1 MiB and packages to 256 MiB.
-Private releases without anonymous access still require manual access; no dashboard or native credential-forwarding fallback
-is implemented. Review/download failures remain visible and do not trigger standalone apply.
+Transport accepts only HTTPS release paths in the configured GitHub repository, its GitHub API and GitHub's release-asset
+CDN, and bounds redirects and response sizes. Metadata is limited to 1 MiB and packages to 256 MiB. Without credentials it
+uses the public release path. Review/download failures remain visible and do not trigger standalone apply.
+
+For private releases, set `ARISE_UPGRADE_GITHUB_TOKEN` in the environment that launches the desktop shell, then restart the
+shell. Use a token with read-only Contents access to the release repository. This is the same explicit upgrade-token
+setting used by standalone upgrades; the shell does not read browser credentials or accept tokens through IPC or dashboard
+forms. The token stays native and is never included in updater snapshots, release metadata or error messages.
+
+With this token, native discovery resolves the stable release or explicit prerelease tag through the fixed repository's
+GitHub API, rejects drafts/channel mismatches and selects assets by exact name and numeric asset ID. Metadata and its detached
+signature come from the same selected release. Its tag must match the authenticated manifest version; package requests
+resolve the immutable signed version's release. API-provided download URLs are ignored. Credentials are sent only to the
+initial fixed-repository API request, never to GitHub web downloads, redirected requests or the asset CDN. Redirects back
+into the API, untrusted hosts, insecure URLs and credential-bearing URLs are rejected. Errors are redacted rather than
+including response bodies, token values or signed CDN URLs. Inaccessible private releases require corrected native token
+configuration or manual access; the dashboard has no credential-forwarding fallback.
 
 The shell retains at most one verified package in memory. Cancellation aborts the request, clears cached bytes and invalidates
 late progress/completion. Reopening the dashboard reads the shell's current status; **Refresh desktop status** reconciles an
@@ -192,8 +205,7 @@ installation or provide a privileged adapter. The published `desktop-updater.pub
 Publication, native review and verified download do not enable desktop apply support: installation still fails closed until
 the recoverable replacement transaction and platform authorization adapters are implemented. Native preflight consumes the
 signed identity metadata, but no code installs the downloaded bytes or restarts the shell.
-Private releases still require GitHub access through the manual download flow above. Any future authenticated native path must
-keep credentials native/server-side and never forward private authorization to download hosts.
+Private releases require the native upgrade-token configuration above or GitHub access through the manual download flow.
 Stable users must not receive prereleases without explicit opt-in.
 
 ### Recovery guidance
@@ -205,7 +217,7 @@ application and a compatible offline home backup together. Never restore an old 
 candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
-Desktop updater acceptance remains blocked on the native transaction, private-release authentication and platform adapters,
+Desktop updater acceptance remains blocked on the native transaction and platform installation adapters,
 and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
 Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
 

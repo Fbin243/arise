@@ -52,6 +52,20 @@ pub fn user_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+pub fn upgrade_token() -> Result<Option<String>, String> {
+    resolve_upgrade_token(env::var("ARISE_UPGRADE_GITHUB_TOKEN"))
+}
+
+fn resolve_upgrade_token(value: Result<String, env::VarError>) -> Result<Option<String>, String> {
+    match value {
+        Ok(value) => Ok(Some(value).filter(|value| !value.is_empty())),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => {
+            Err("invalid native release token configuration".into())
+        }
+    }
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, String> {
         let home = resolve_home(env::var("ARISE_HOME").ok().as_deref(), user_home())?;
@@ -109,6 +123,24 @@ pub fn augment_path(existing: Option<&str>, user_home: Option<&Path>) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_upgrade_credentials_are_optional_and_configuration_errors_are_redacted() {
+        assert_eq!(
+            resolve_upgrade_token(Ok("native-secret".into())),
+            Ok(Some("native-secret".into()))
+        );
+        assert_eq!(resolve_upgrade_token(Ok(String::new())), Ok(None));
+        assert_eq!(
+            resolve_upgrade_token(Err(env::VarError::NotPresent)),
+            Ok(None)
+        );
+        let invalid = resolve_upgrade_token(Err(env::VarError::NotUnicode("secret-value".into())));
+        assert_eq!(
+            invalid,
+            Err("invalid native release token configuration".into())
+        );
+    }
 
     #[test]
     fn product_names_distinguish_sandbox_from_operational_windows() {

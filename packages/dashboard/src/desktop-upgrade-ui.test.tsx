@@ -90,6 +90,8 @@ test("native review and verified download bypass standalone apply and never impl
   expect(container.textContent).toContain(review.publishedAt);
   expect(container.querySelector("script")).toBeNull();
   expect(container.textContent).toContain("authenticated-build");
+  expect(container.textContent).toContain("Private-release credentials stay in the shell environment");
+  expect(container.querySelector('input[type="password"]')).toBeNull();
   await click(container, "Download verified desktop package", true);
   expect(calls).toEqual([["review", undefined], ["download", "native-review"]]);
   expect(container.textContent).toContain("Signature and hash verified");

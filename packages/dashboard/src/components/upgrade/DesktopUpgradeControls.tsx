@@ -90,6 +90,6 @@ export function DesktopUpgradeControls({ bridge }: { bridge: DesktopBridge }) {
     {snapshot?.phase === "current" && <p>No newer release is available for this shell.</p>}
     {snapshot?.phase === "downloaded" && <p role="status">Signature and hash verified. This memory-only download is not an installation or a rollback package.
       Installation, restart and automatic backup are unavailable. Quitting the shell discards the download.</p>}
-    <p className={hint}>Native requests never use the standalone daemon apply endpoint. Private releases still require manual access.</p>
+    <p className={hint}>Native requests never use the standalone daemon apply endpoint. Private-release credentials stay in the shell environment; the dashboard cannot read or set them.</p>
   </section>;
 }

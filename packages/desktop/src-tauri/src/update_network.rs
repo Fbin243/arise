@@ -1,70 +1,56 @@
+use crate::config;
 use crate::update_manifest::{self, Manifest, Package};
+use crate::update_release;
+use crate::update_transport::{Fetch, Transport};
 use minisign_verify::{PublicKey, Signature};
-use reqwest::{redirect::Policy, Client};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
-use url::Url;
 
-fn client() -> Result<Client, String> {
-    Client::builder()
-        .user_agent("arise-desktop-updater")
-        .no_proxy()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(900))
-        .redirect(Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 || !update_manifest::trusted_url(attempt.url()) {
-                attempt.error("updater redirect rejected")
-            } else {
-                attempt.follow()
-            }
-        }))
-        .build()
-        .map_err(|_| "cannot initialize updater transport".into())
+fn transport() -> Result<Transport, String> {
+    Transport::new(config::upgrade_token()?.as_deref())
 }
 
-async fn fetch<F>(url: &str, limit: u64, mut progress: F) -> Result<Vec<u8>, String>
-where
-    F: FnMut(u64),
-{
-    let parsed = Url::parse(url).map_err(|_| "invalid updater URL")?;
-    if !update_manifest::trusted_url(&parsed) {
-        return Err("updater URL rejected".into());
+fn fetch(url: String, limit: u64) -> Fetch {
+    Fetch {
+        url,
+        limit,
+        accept: "application/octet-stream",
     }
-    let mut response = client()?
-        .get(parsed)
-        .send()
-        .await
-        .map_err(|_| "updater request failed; private releases require manual access")?
-        .error_for_status()
-        .map_err(|_| "updater release is not accessible")?;
-    if response
-        .content_length()
-        .is_some_and(|length| length > limit)
-    {
-        return Err("updater response exceeds its authenticated size limit".into());
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "updater download interrupted")?
-    {
-        if bytes.len() as u64 + chunk.len() as u64 > limit {
-            return Err("updater response exceeds its authenticated size limit".into());
-        }
-        bytes.extend_from_slice(&chunk);
-        progress(bytes.len() as u64);
-    }
-    Ok(bytes)
 }
 
 pub async fn discover(tag: Option<&str>) -> Result<Manifest, String> {
     let endpoint = update_manifest::endpoint(tag)?;
-    let bytes = fetch(&endpoint, 1024 * 1024, |_| {}).await?;
-    let signature = fetch(&format!("{endpoint}.sig.json"), 4096, |_| {}).await?;
+    let transport = transport()?;
+    let release = if transport.authenticated() {
+        Some(update_release::lookup(&transport, tag).await?)
+    } else {
+        None
+    };
+    let (bytes, signature) = match &release {
+        Some(release) => (
+            release
+                .download(&transport, ("latest.json", 1024 * 1024), |_| {})
+                .await?,
+            release
+                .download(&transport, ("latest.json.sig.json", 4096), |_| {})
+                .await?,
+        ),
+        None => (
+            transport
+                .fetch(fetch(endpoint.clone(), 1024 * 1024), |_| {})
+                .await?,
+            transport
+                .fetch(fetch(format!("{endpoint}.sig.json"), 4096), |_| {})
+                .await?,
+        ),
+    };
     let key = update_manifest::raw_key(&update_manifest::public_key()?)?;
     update_manifest::authenticate(&bytes, &signature, &key)?;
-    serde_json::from_slice(&bytes).map_err(|_| "invalid authenticated updater manifest".into())
+    let manifest: Manifest =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid authenticated updater manifest")?;
+    if let Some(release) = release {
+        release.validate_version(&manifest.version)?;
+    }
+    Ok(manifest)
 }
 
 pub fn verify(bytes: &[u8], package: &Package) -> Result<(), String> {
@@ -95,7 +81,18 @@ pub async fn download<F>(package: &Package, progress: F) -> Result<Vec<u8>, Stri
 where
     F: FnMut(u64),
 {
-    let bytes = fetch(&package.url, package.size, progress).await?;
+    let transport = transport()?;
+    let bytes = if transport.authenticated() {
+        let (tag, name) = update_release::package_location(&package.url)?;
+        let release = update_release::lookup(&transport, Some(tag)).await?;
+        release
+            .download(&transport, (name, package.size), progress)
+            .await?
+    } else {
+        transport
+            .fetch(fetch(package.url.clone(), package.size), progress)
+            .await?
+    };
     verify(&bytes, package)?;
     Ok(bytes)
 }

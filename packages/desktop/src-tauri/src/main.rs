@@ -13,6 +13,8 @@ mod update_access;
 mod update_commands;
 mod update_manifest;
 mod update_network;
+mod update_release;
+mod update_transport;
 mod updater;
 mod window;
 
