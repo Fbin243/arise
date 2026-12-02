@@ -138,6 +138,31 @@ Releases without an updater need one final manual installation once an updater-e
 No recoverable native updater, privileged Debian adapter or shell-independent recovery helper is available yet.
 There is no automatic desktop snapshot, rollback or recovery transaction in the current shell.
 
+### Native review and download preflight
+
+Packaged shells expose a restricted native bridge for release review, download, cancellation and status. This is not
+desktop apply capability: `/api/version` continues to report `canApply: false`, and **Install and restart** remains
+disabled. Startup pages, other windows, development pages and origins other than the exact configured loopback dashboard
+origin receive no updater permission. The dashboard never receives raw updater-plugin, filesystem, process or package-manager
+permissions. Native commands independently validate the invoking window and origin; review and download also require a live
+sidecar whose ownership record matches the shell. Externally owned daemons are not stopped or replaced.
+
+The dashboard can explicitly check the stable channel, or opt in to a specific prerelease tag. There are no automatic native
+release checks. Native discovery verifies `latest.json.sig.json` against the compiled release pin before displaying the
+version, publication date or release notes. The installed bundle format selects the exact manifest entry, without a Debian
+to AppImage fallback. The signed assets hash must derive the expected daemon build ID. Package downloads verify the
+authenticated size and SHA-256 hash and the standard Minisign artifact signature before reporting success.
+
+Transport accepts only HTTPS release paths in the configured GitHub repository and GitHub's release-asset CDN, bounds
+redirects and response sizes, and sends no authorization credentials. Metadata is limited to 1 MiB and packages to 256 MiB.
+Private releases without anonymous access still require manual access; no dashboard or native credential-forwarding fallback
+is implemented. Review/download failures remain visible and do not trigger standalone apply.
+
+The shell retains at most one verified package in memory. Cancellation aborts the request, clears cached bytes and invalidates
+late progress/completion. Reopening the dashboard reads the shell's current status; **Refresh desktop status** reconciles an
+unknown IPC response without replaying a request. Progress is polled only while a native request is active. Quitting the shell
+discards the download: it is not a durable staged installer, retained rollback package or recovery journal.
+
 ### Signed desktop release metadata
 
 New release workflows record the desktop build identity and require every enabled target's complete package inventory.
@@ -164,11 +189,11 @@ Linux entries are format-specific (`linux-x86_64-appimage`, `linux-x86_64-deb`, 
 a future native adapter must choose the installed format explicitly. A Debian signature does not authorize package
 installation or provide a privileged adapter. The published `desktop-updater.pub` is informational, not a trust source.
 
-Publication and plugin registration do not enable desktop apply support: the dashboard still fails closed until the
-native bridge, authenticated discovery and recoverable replacement transaction are implemented. Neither the signed
-identity metadata nor native installation is consumed by the current dashboard.
-Private releases still require GitHub access through the manual download flow above. A future native download path must
-keep credentials native/server-side, restrict redirects and never forward private authorization to download hosts.
+Publication, native review and verified download do not enable desktop apply support: installation still fails closed until
+the recoverable replacement transaction and platform authorization adapters are implemented. Native preflight consumes the
+signed identity metadata, but no code installs the downloaded bytes or restarts the shell.
+Private releases still require GitHub access through the manual download flow above. Any future authenticated native path must
+keep credentials native/server-side and never forward private authorization to download hosts.
 Stable users must not receive prereleases without explicit opt-in.
 
 ### Recovery guidance
@@ -180,7 +205,7 @@ application and a compatible offline home backup together. Never restore an old 
 candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
-Desktop updater acceptance remains blocked on the native transaction, authenticated bridge and platform adapters,
+Desktop updater acceptance remains blocked on the native transaction, private-release authentication and platform adapters,
 and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
 Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
 

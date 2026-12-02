@@ -14,7 +14,7 @@ desktop-automation = ["dep:tauri-plugin-wdio-webdriver"]
 
 [dependencies]
 tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "dynamic-acl"] }
 tauri-plugin-opener = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-single-instance = "2"
@@ -23,6 +23,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = { version = "3", default-features = false }
 url = "2"
+base64 = "0.22"
+ed25519-dalek = "2"
+minisign-verify = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream"] }
+semver = "1"
+sha2 = "0.10"
 
 [lints.clippy]
 unwrap_used = "deny"

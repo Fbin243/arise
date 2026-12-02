@@ -9,6 +9,11 @@ mod login;
 mod process;
 mod status;
 mod tray;
+mod update_access;
+mod update_commands;
+mod update_manifest;
+mod update_network;
+mod updater;
 mod window;
 
 use config::Config;
@@ -47,6 +52,7 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
     )
     .title(config::product_name(app.config().product_name.as_deref()))
     .initialization_script("Object.defineProperty(window, '__ARISE_DESKTOP__', { value: true });")
+    .initialization_script(include_str!("updater-bridge.js"))
     .inner_size(1280.0, 800.0)
     .min_inner_size(640.0, 480.0)
     .on_navigation(move |url| {
@@ -84,10 +90,15 @@ fn main() -> Result<(), tauri::Error> {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Shared::new(Config::from_env()))
+        .manage(updater::Store::new(env!("CARGO_PKG_VERSION").to_string()))
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::retry,
-            commands::open_logs
+            commands::open_logs,
+            update_commands::updater_status,
+            update_commands::updater_review,
+            update_commands::updater_download,
+            update_commands::updater_cancel
         ])
         .on_page_load(move |webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -97,6 +108,7 @@ fn main() -> Result<(), tauri::Error> {
             }
         })
         .setup(|app| {
+            update_access::install(app)?;
             create_window(app)?;
             tray::install(app)?;
             Ok(())
