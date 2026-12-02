@@ -9,7 +9,6 @@ import { agentParityBaseline } from "../scripts/agent-parity-map.js";
 
 const home = mkdtempSync(join(tmpdir(), "arise-cli-parity-"));
 const cli = fileURLToPath(new URL("../packages/cli/src/main.ts", import.meta.url));
-const output = fileURLToPath(new URL("../packages/cli/src/output.ts", import.meta.url));
 const calls: { method: string; url: URL; body: unknown; authorization: string | null }[] = [];
 const server = Bun.serve({
   port: 0,
@@ -21,9 +20,6 @@ const server = Bun.serve({
       body: text === "" ? undefined : JSON.parse(text),
       authorization: request.headers.get("authorization"),
     });
-    if (new URL(request.url).pathname === "/api/config") {
-      return Response.json({ scope: "user", repo: null, value: { cli: { unattendedOperations: [] } } });
-    }
     return Response.json({ ok: true, items: [], forms: [], sessions: [], token: "fixture-review-token" });
   },
 });
@@ -33,15 +29,8 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-async function invoke(args: string[], trusted = false) {
-  const source = [
-    `import { runCli } from ${JSON.stringify(cli)};`,
-    `import { registerLocalApproval } from ${JSON.stringify(output)};`,
-    "registerLocalApproval(async () => true);",
-    `await runCli(${JSON.stringify(args)});`,
-  ].join("\n");
-  const argv = trusted ? ["--eval", source] : [cli, ...args];
-  const child = Bun.spawn([process.execPath, ...argv], {
+async function invoke(args: string[]) {
+  const child = Bun.spawn([process.execPath, cli, ...args], {
     cwd: home,
     env: {
       HOME: home,
@@ -146,83 +135,56 @@ const ingress = {
   key: "fixture-idempotency",
 } satisfies SurfaceRequest<"request_submit">["json"];
 
-test("isolated trusted callbacks preserve complete input bodies through actual CLI dispatch", async () => {
+test("isolated CLI dispatch preserves complete input bodies through actual CLI dispatch", async () => {
   const fixtures = [
-    { args: ["quest", "submit"], path: "/api/requests", body: ingress, policy: true },
-    { args: ["route", "test-input"], path: "/api/routes/test", body: ingress, policy: false },
+    { args: ["quest", "submit"], path: "/api/requests", body: ingress },
+    { args: ["route", "test-input"], path: "/api/routes/test", body: ingress },
     {
       args: ["quest", "signal", "full/id"],
       path: "/api/quests/full%2Fid/signal",
       body: { kind: "stop", quest: "full/id", reason: "fixture reason" },
-      policy: false,
     },
     {
       args: ["quest", "forms", "reply", "full/id", "--session", "session/id", "--form", "form/id"],
       path: "/api/quests/full%2Fid/sessions/session%2Fid/forms/form%2Fid/reply",
       body: { answer: { selected: ["one", "two"], detail: { keep: false } } },
-      policy: false,
     },
     {
       args: ["pipeline", "run", "pack/pipeline"],
       path: "/api/pipelines/pack%2Fpipeline/run",
       body: { repo: "/exact/repo", prompt: "fixture", facts: { nested: [1, null] } },
-      policy: true,
     },
   ];
   for (const [index, fixture] of fixtures.entries()) {
     const input = join(home, `body-${index}.json`);
     await Bun.write(input, JSON.stringify(fixture.body));
     const before = calls.length;
-    const result = await invoke([...fixture.args, "--input", input], true);
+    const result = await invoke([...fixture.args, "--input", input]);
     expect(result, fixture.args.join(" ")).toMatchObject({ exitCode: 0, stderr: "" });
     expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual([
-      ...(fixture.policy
-        ? [
-            {
-              method: "GET",
-              url: `${server.url.origin}/api/config?scope=user`,
-              body: undefined,
-              authorization: "Bearer isolated-parity-token",
-            },
-          ]
-        : []),
       { method: "POST", url: `${server.url.origin}${fixture.path}`, body: fixture.body, authorization: "Bearer isolated-parity-token" },
     ]);
   }
 });
 
-test("JSON remains fail closed even with a trusted callback and literal consent-looking flags", async () => {
-  const input = join(home, "guarded.json");
+test("JSON commands dispatch directly without any confirmation", async () => {
+  const input = join(home, "direct.json");
   await Bun.write(input, JSON.stringify(ingress));
   const fixtures = [
-    { args: ["quest", "submit", "--input", input], policy: true },
-    { args: ["quest", "submit", "--input", input, "--approve"], policy: true },
-    { args: ["quest", "submit", "--input", input, "--confirm"], policy: true },
-    { args: ["system", "resume"], policy: true },
-    { args: ["daemon", "restart"], policy: false },
-    { args: ["worktree", "use", "full/id", "target", "--yes"], policy: false },
+    { args: ["quest", "submit", "--input", input], path: "/api/requests" },
+    { args: ["system", "resume"], path: "/api/resume" },
+    { args: ["daemon", "restart"], path: "/api/restart" },
   ];
-  for (const { args, policy } of fixtures) {
+  for (const { args, path } of fixtures) {
     const before = calls.length;
-    const result = await invoke([...args, "--json"], true);
-    expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", needsConfirm: true } });
-    expect(calls.slice(before).map((call) => ({ ...call, url: call.url.href }))).toEqual(
-      policy
-        ? [
-            {
-              method: "GET",
-              url: `${server.url.origin}/api/config?scope=user`,
-              body: undefined,
-              authorization: "Bearer isolated-parity-token",
-            },
-          ]
-        : [],
-    );
+    const result = await invoke([...args, "--json"]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
+    expect(calls.slice(before).map((call) => call.url.pathname)).toEqual([path]);
   }
 });
 
-test("routine JSON doctor and route previews dispatch without a policy grant or callback", async () => {
+test("routine JSON doctor and route previews dispatch directly", async () => {
   const input = join(home, "routine.json");
   await Bun.write(input, JSON.stringify(ingress));
   for (const fixture of [

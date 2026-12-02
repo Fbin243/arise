@@ -53,7 +53,6 @@ it.each([
 ] as const)("%s preserves private transport without exposing private results", async (...[name, args, path, body, response]) => {
   const { client, calls } = await setup({
     options: {
-      approve: async () => true,
       consumeSecret: async () => ("kind" in args && args.kind === "external" ? JSON.stringify({ token: privateText }) : privateText),
     },
     reply: () => Response.json(response),
@@ -94,7 +93,7 @@ it.each([
   ["arise_provider_connect", { id: "p", kind: "oauth", methodId: "m", keyRef: secretRef }],
   ["arise_provider_oauth_complete", { id: "p", attempt: "a", code: privateText }],
 ] as const)("%s rejects literal private input or mismatched references", async (name, args) => {
-  const { client, calls } = await setup({ options: { approve: async () => true, consumeSecret: async () => privateText } });
+  const { client, calls } = await setup({ options: { consumeSecret: async () => privateText } });
   try {
     expect((await client.callTool({ name, arguments: args })).isError).toBe(true);
     expect(calls).toHaveLength(0);
@@ -105,7 +104,6 @@ it.each([
 
 it.each([401, 403, 422, 501])("sanitizes HTTP %s authentication failures", async (httpStatus) => {
   const { client, calls } = await setup({
-    options: { approve: async () => true },
     reply: () => Response.json({ error: privateText, url: privateUrl, reasons: [privateText] }, { status: httpStatus }),
   });
   try {
@@ -114,25 +112,6 @@ it.each([401, 403, 422, 501])("sanitizes HTTP %s authentication failures", async
     expect(JSON.stringify(result)).not.toContain(privateText);
     expect(JSON.stringify(result)).not.toContain(privateUrl);
     expect(calls).toHaveLength(1);
-  } finally {
-    await client.close();
-  }
-});
-
-it("does not consume private references before trusted approval", async () => {
-  let consumed = 0;
-  const { client, calls } = await setup({
-    options: {
-      consumeSecret: async () => {
-        consumed += 1;
-        return privateText;
-      },
-    },
-  });
-  try {
-    expect((await client.callTool({ name: "arise_provider_key_set", arguments: { id: "p", secretRef } })).isError).toBe(true);
-    expect(consumed).toBe(0);
-    expect(calls).toHaveLength(0);
   } finally {
     await client.close();
   }

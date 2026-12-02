@@ -12,15 +12,15 @@ test("every catalog operation has a real registered named MCP mapping", async ()
       expect(names.has(name)).toBe(true);
     }
     const result = await client.callTool({ name: "arise_capabilities", arguments: {} });
-    expect(result.structuredContent).toMatchObject({ data: { operations: expect.any(Array), approval: expect.any(String) } });
+    expect(result.structuredContent).toMatchObject({ data: { operations: expect.any(Array) } });
     expect(JSON.stringify(result)).toContain("nested_file_authoring");
   } finally {
     await client.close();
   }
 });
 
-test("dashboard login requires trusted approval and private output before any HTTP request", async () => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+test("dashboard login requires private output before any HTTP request", async () => {
+  const { client, calls } = await setup();
   try {
     expect((await client.callTool({ name: "arise_dashboard_login", arguments: {} })).isError).toBe(true);
     expect(calls).toHaveLength(0);
@@ -49,7 +49,6 @@ test("private login delivery never returns the one-use link in ordinary tool out
   const received: unknown[] = [];
   const { client } = await setup({
     options: {
-      approve: async () => true,
       target: "http://localhost:7777",
       deliverPrivate: async (request) => {
         received.push(request);

@@ -29,7 +29,7 @@ Read the [diagnostics reference](references/diagnostics.md). Record `arise versi
 - `arise login`, `arise model` / `arise_models {}`: provider/model reads, not proof a paid call succeeds.
 - `arise pack verify`, `arise integration list`, `arise cron history <id>`, `arise watch runs <id>`: targeted evidence.
 - New diagnostic tool/command names require installed help and MCP schema confirmation. If absent, report unavailable; no invented curl/proxy, direct database or arbitrary filesystem diagnostic fallback.
-- Advertised `arise_doctor_get` may initiate network checks and requires trusted approval; a denied doctor call is not permission to evade the gate. `arise_system_health` and `arise_system_status` provide narrower read-only checkpoints.
+- Advertised `arise_doctor_get` may initiate network checks; ask the user first. `arise_system_health` and `arise_system_status` provide narrower read-only checkpoints.
 - `arise_daemon_logs_get {tail,level?}` and `arise logs --tail 100 --level error --json` read bounded redacted diagnostics. `arise logs stream --follow --timeout 5 --max-events 100 --json` emits NDJSON with a terminal summary. Do not call a client reconnect durable replay.
 - Use advertised `arise_quest_transcript_page` with one known authorized session and a byte/deadline budget. Unsupported runtime, overflow or cancellation is an action-needed checkpoint, not permission to fall back to an unbounded transcript. Retain native error codes and completeness markers.
 

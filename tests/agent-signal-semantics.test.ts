@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { semanticsFixture, semanticWrite, type SemanticsFixture } from "./fixtures/agent-semantics.js";
+import { semanticsFixture, type SemanticsFixture } from "./fixtures/agent-semantics.js";
 import { completedWorkflow } from "./fixtures/agent-workflow.js";
 
 async function awaitingApproval(ctx: SemanticsFixture, id: string) {
@@ -15,7 +15,7 @@ async function awaitingApproval(ctx: SemanticsFixture, id: string) {
 test("all four native signal discriminants obey lifecycle semantics and contradictory payloads fail before consent", async () => {
   const ctx = await semanticsFixture();
   try {
-    await semanticWrite(ctx, "arise_registry_save", "registry_pipelines_save", {
+    await ctx.data("arise_registry_save", {
       kind: "pipelines",
       id: "signal-fixture",
       scope: "user",
@@ -26,7 +26,7 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
         ],
       },
     });
-    const accepted = await semanticWrite(ctx, "arise_request_submit", "request_submit", {
+    const accepted = await ctx.data("arise_request_submit", {
       text: "signal fixture",
       source: "fixture",
       pipeline: "signal-fixture",
@@ -34,7 +34,7 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
     const id = accepted["id"];
     if (typeof id !== "string") throw new Error("Missing signal quest");
     expect(await awaitingApproval(ctx, id)).toMatchObject({ status: "awaiting_approval", costUsd: 0, sessions: [] });
-    const before = { calls: ctx.calls.length, approvals: ctx.approvals.length };
+    const before = { calls: ctx.calls.length };
     for (const signal of [
       { kind: "resume", text: "contradiction" },
       { kind: "message", reason: "contradiction" },
@@ -42,19 +42,18 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
       { kind: "stop", choice: "approve" },
     ])
       expect((await ctx.client.callTool({ name: "arise_quest_signal", arguments: { id, signal } })).isError).toBe(true);
-    expect({ calls: ctx.calls.length, approvals: ctx.approvals.length }).toEqual(before);
+    expect({ calls: ctx.calls.length }).toEqual(before);
     const message = { id, signal: { kind: "message", text: "not an approval", quest: id } };
-    ctx.allow("quest_signal", message);
     expect((await ctx.client.callTool({ name: "arise_quest_signal", arguments: message })).isError).toBe(true);
     expect(await ctx.data("arise_quest_get", { id })).toMatchObject({ status: "awaiting_approval" });
-    expect(await semanticWrite(ctx, "arise_quest_pause", "quest_pause", { id, reason: "fixture pause" })).toMatchObject({ ok: true });
+    expect(await ctx.data("arise_quest_pause", { id, reason: "fixture pause" })).toMatchObject({ ok: true });
     expect(await ctx.data("arise_quest_get", { id })).toMatchObject({ status: "paused" });
-    expect(await semanticWrite(ctx, "arise_quest_signal", "quest_signal", { id, signal: { kind: "resume", quest: id } })).toMatchObject({
+    expect(await ctx.data("arise_quest_signal", { id, signal: { kind: "resume", quest: id } })).toMatchObject({
       ok: true,
     });
     expect(await awaitingApproval(ctx, id)).toMatchObject({ status: "awaiting_approval" });
     expect(
-      await semanticWrite(ctx, "arise_quest_signal", "quest_signal", {
+      await ctx.data("arise_quest_signal", {
         id,
         signal: { kind: "decide", choice: "approve", note: "", quest: id },
       }),
@@ -65,7 +64,7 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
       sessions: [],
       costUsd: 0,
     });
-    const second = await semanticWrite(ctx, "arise_request_submit", "request_submit", {
+    const second = await ctx.data("arise_request_submit", {
       text: "stop fixture",
       source: "fixture",
       pipeline: "signal-fixture",
@@ -73,9 +72,9 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
     const stopId = second["id"];
     if (typeof stopId !== "string") throw new Error("Missing stop quest");
     await awaitingApproval(ctx, stopId);
-    expect(
-      await semanticWrite(ctx, "arise_quest_signal", "quest_signal", { id: stopId, signal: { kind: "stop", reason: "", quest: stopId } }),
-    ).toMatchObject({ ok: true });
+    expect(await ctx.data("arise_quest_signal", { id: stopId, signal: { kind: "stop", reason: "", quest: stopId } })).toMatchObject({
+      ok: true,
+    });
     expect(await ctx.data("arise_quest_get", { id: stopId })).toMatchObject({ status: "terminated" });
   } finally {
     await ctx.close();

@@ -72,7 +72,6 @@ export const ConfigSchema = z.strictObject({
     .optional()
     .default(CONFIG_VERSION),
   guardrails: z.array(z.string()).default([]),
-  cli: z.strictObject({ unattendedOperations: z.array(z.string().min(1)).default([]) }).prefault({}),
   model: z.string().min(1).optional(),
   routes: RoutesSchema.default([]),
   agents: z.record(z.string(), AgentOverrideSchema).default({}),

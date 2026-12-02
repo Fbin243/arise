@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
 import { unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 import { commandScope } from "./registry-command.js";
 
 const scopeArgs = {
@@ -42,8 +41,6 @@ export function settingsCommands(client: AriseApi) {
         if (Object.keys(input).some((key) => key !== "raw" && key !== "value") || "raw" in input === "value" in input)
           throw new CliError("INVALID_INPUT", "Provide exactly one of raw or value");
         const json = configBody(input);
-        const contentHash = createHash("sha256").update(JSON.stringify(json)).digest("hex");
-        await requirePrivateConfirmation("config_replace", { ...query, contentHash });
         print(await unwrap(api.$put({ query, json })));
       },
     }),

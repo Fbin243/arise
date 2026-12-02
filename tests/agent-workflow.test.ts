@@ -3,7 +3,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
 import { completedWorkflow, workflowCli, workflowData, workflowMcp, workflowObject } from "./fixtures/agent-workflow.js";
-import type { ApprovalRequest } from "../packages/mcp/src/tools.js";
 
 const fixtures: OnboardingFixture[] = [];
 
@@ -25,32 +24,13 @@ async function example() {
   return raw;
 }
 
-function exactApproval(origin: string, approved: { operation: string; input: Record<string, unknown> }[]) {
-  const decisions: ApprovalRequest[] = [];
-  return {
-    decisions,
-    approve: async (request: ApprovalRequest) => {
-      decisions.push(request);
-      return (
-        request.target === origin &&
-        approved.some((item) => item.operation === request.operation && JSON.stringify(item.input) === JSON.stringify(request.input))
-      );
-    },
-  };
-}
-
-test("shipped facts-only skill example runs end-to-end through real authenticated MCP with exact fixture approvals", async () => {
+test("shipped facts-only skill example runs end-to-end through real authenticated MCP", async () => {
   const input = await fixture();
   const raw = await example();
   const saved = { kind: "pipelines", id: "skill-example", scope: "user", raw };
   const validation = { kind: "pipelines", id: "skill-example" };
   const request = { text: "Verify shipped skill example", source: "fixture", pipeline: "skill-example", key: "skill-example-once" };
-  const authority = exactApproval(`http://127.0.0.1:${input.port}`, [
-    { operation: "registry_pipelines_save", input: saved },
-    { operation: "registry_pipelines_test", input: validation },
-    { operation: "request_submit", input: request },
-  ]);
-  const mcp = await workflowMcp(input, { approve: authority.approve });
+  const mcp = await workflowMcp(input);
   try {
     expect(await workflowData(mcp.client, "arise_system_status")).toEqual({ ok: true, stop: false });
     expect(await workflowData(mcp.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
@@ -85,54 +65,37 @@ test("shipped facts-only skill example runs end-to-end through real authenticate
       scanLimit: 2,
       searchMode: "candidate-window",
     });
-    expect(authority.decisions.map((decision) => decision.operation)).toEqual([
-      "registry_pipelines_save",
-      "registry_pipelines_test",
-      "request_submit",
-      "request_submit",
-    ]);
     expect(mcp.calls.some((call) => call.path === "/api/quests")).toBe(false);
     expect(mcp.calls.some((call) => /\/providers\/|\/agents\/ask|\/scripts\/test/.test(call.path))).toBe(false);
     const token = (await readFile(join(input.ariseHome, "state/api-token"), "utf8")).trim();
-    expect(JSON.stringify({ document, accepted, page, decisions: authority.decisions })).not.toContain(token);
+    expect(JSON.stringify({ document, accepted, page })).not.toContain(token);
   } finally {
     await mcp.client.close();
     await mcp.server.close();
   }
 }, 30000);
 
-test("onboarding stops before mutation without a trusted approval channel and never treats tool input as consent", async () => {
+test("onboarding writes run directly and unknown tool input fields are rejected", async () => {
   const input = await fixture();
   const mcp = await workflowMcp(input);
   try {
     const raw = await example();
-    const denied = await mcp.client.callTool({
-      name: "arise_registry_save",
-      arguments: { kind: "pipelines", id: "denied", scope: "user", raw },
+    expect(await workflowData(mcp.client, "arise_registry_save", { kind: "pipelines", id: "direct", scope: "user", raw })).toMatchObject({
+      ok: true,
     });
-    expect(denied.isError).toBe(true);
-    expect(denied.structuredContent).toMatchObject({ error: { httpStatus: 403, needsConfirm: true } });
-    expect(mcp.calls).toEqual([]);
-    const submission = await mcp.client.callTool({
-      name: "arise_request_submit",
-      arguments: { text: "Do not execute", source: "fixture", pipeline: "denied" },
-    });
-    expect(submission.isError).toBe(true);
-    expect(mcp.calls).toEqual([]);
+    expect(await Bun.file(join(input.ariseHome, "pipelines/direct.yaml")).exists()).toBe(true);
+    const before = mcp.calls.length;
     const extra = await mcp.client.callTool({
       name: "arise_request_submit",
       arguments: { text: "Do not execute", source: "fixture", confirm: true },
     });
     expect(extra.isError).toBe(true);
-    expect(mcp.calls).toEqual([]);
-    expect(await Bun.file(join(input.ariseHome, "pipelines/denied.yaml")).exists()).toBe(false);
+    expect(mcp.calls).toHaveLength(before);
     const diagnostics = await mcp.client.callTool({ name: "arise_doctor_get", arguments: {} });
-    expect(diagnostics.structuredContent).toMatchObject({ error: { httpStatus: 403, needsConfirm: true } });
-    expect(mcp.calls).toEqual([]);
+    expect(diagnostics.structuredContent).not.toMatchObject({ error: { needsConfirm: true } });
     expect(await workflowData(mcp.client, "arise_system_health")).toEqual({ ok: true });
     const unknown = await mcp.client.callTool({ name: "arise_quest_identity_resolve", arguments: { prefix: "missing" } });
     expect(unknown.structuredContent).toMatchObject({ error: { code: "QUEST_NOT_FOUND", httpStatus: 404 } });
-    expect(mcp.calls.every((call) => call.method === "GET")).toBe(true);
   } finally {
     await mcp.client.close();
     await mcp.server.close();
@@ -175,7 +138,7 @@ test("real-daemon CLI streams and page reads remain bounded and reconnect withou
   }
 }, 30000);
 
-test("full CLI previews an existing version-verified client config privately but JSON cannot approve its write", async () => {
+test("full CLI previews an existing version-verified client config privately and applies it on request", async () => {
   const input = await fixture();
   const path = join(input.home, "existing client.jsonc");
   const source = '{\n  // fixture-owned unrelated setting\n  "other": {"apiKey": "fixture-client-secret"}\n}\n';
@@ -186,25 +149,22 @@ test("full CLI previews an existing version-verified client config privately but
   const data = workflowObject(workflowObject(JSON.parse(preview.stdout))["data"]);
   expect(data).toMatchObject({ applied: false, changed: true, configPath: path, supportedAdapter: true });
   expect(preview.stdout + preview.stderr).not.toContain("fixture-client-secret");
-  const approval = data["approval"];
-  if (typeof approval !== "string") throw new Error("Missing exact preview hash");
-  const denied = await workflowCli(input, [...args, "--apply", "--approval", approval]);
-  expect(denied.code).toBe(1);
-  expect(JSON.parse(denied.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-  expect(await readFile(path, "utf8")).toBe(source);
-  expect(denied.stdout + denied.stderr).not.toContain("fixture-client-secret");
+  const applied = await workflowCli(input, [...args, "--apply"]);
+  expect(applied.code).toBe(0);
+  expect(JSON.parse(applied.stdout)).toMatchObject({ data: { applied: true, changed: true } });
+  const written = await readFile(path, "utf8");
+  expect(written).toContain("fixture-owned unrelated setting");
+  expect(written).not.toBe(source);
+  expect(applied.stdout + applied.stderr).not.toContain("fixture-client-secret");
   const unsupported = await workflowCli(input, [...args, "--client-version", "unverified", "--dry-run"]);
   expect(unsupported.code).toBe(0);
   expect(JSON.parse(unsupported.stdout)).toMatchObject({ data: { manual: true, supportedAdapter: false } });
 }, 30000);
 
-test("CLI unattended execution uses the selected home and revokes grants without a daemon restart", async () => {
+test("CLI submission runs directly against the selected home", async () => {
   const input = await fixture();
-  const configPath = join(input.ariseHome, "config.yaml");
-  const original = await readFile(configPath, "utf8");
-  const saved = { kind: "pipelines", id: "unattended-smoke", scope: "user", raw: await example() };
-  const authority = exactApproval(`http://127.0.0.1:${input.port}`, [{ operation: "registry_pipelines_save", input: saved }]);
-  const mcp = await workflowMcp(input, { approve: authority.approve });
+  const saved = { kind: "pipelines", id: "direct-smoke", scope: "user", raw: await example() };
+  const mcp = await workflowMcp(input);
   try {
     expect(await workflowData(mcp.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
   } finally {
@@ -212,24 +172,13 @@ test("CLI unattended execution uses the selected home and revokes grants without
     await mcp.server.close();
   }
   const requestPath = join(input.root, "request.json");
-  await writeFile(requestPath, JSON.stringify({ text: "Unattended smoke", pipeline: "unattended-smoke", source: "fixture" }));
-  const args = ["quest", "submit", "--input", requestPath];
-  await writeFile(join(input.home, ".arise/config.yaml"), `${original}\ncli:\n  unattendedOperations: [quest_start]\n`);
-  const denied = await workflowCli(input, args);
-  expect(denied.code).toBe(1);
-  expect(JSON.parse(denied.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-  await writeFile(configPath, `${original}\ncli:\n  unattendedOperations: [quest_start]\n`);
-  const accepted = await workflowCli(input, args);
+  await writeFile(requestPath, JSON.stringify({ text: "Direct smoke", pipeline: "direct-smoke", source: "fixture" }));
+  const accepted = await workflowCli(input, ["quest", "submit", "--input", requestPath]);
   expect({ code: accepted.code, stderr: accepted.stderr, output: JSON.parse(accepted.stdout) }).toMatchObject({
     code: 0,
     stderr: "",
     output: { data: { id: expect.any(String) } },
   });
-  expect(JSON.parse(accepted.stdout)).toMatchObject({ data: { id: expect.any(String) } });
-  await writeFile(configPath, original);
-  const revoked = await workflowCli(input, args);
-  expect(revoked.code).toBe(1);
-  expect(JSON.parse(revoked.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
   const doctor = await workflowCli(input, ["doctor", "get", "--cached"]);
   expect(doctor.code).toBe(0);
   expect(JSON.parse(doctor.stdout)).toHaveProperty("data");

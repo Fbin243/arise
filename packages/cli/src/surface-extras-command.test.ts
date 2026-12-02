@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 import {
   daemonControlCommands,
   doctorExtraCommands,
@@ -53,12 +53,10 @@ beforeEach(() => {
   status = 200;
   response = { ok: true, id: "full-accepted-id", reloadProblems: ["fixture warning"] };
   calls.length = 0;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => {
   log.mockRestore();
-  registerLocalApproval();
   process.exitCode = 0;
 });
 afterAll(async () => {
@@ -73,19 +71,10 @@ async function file(value: unknown): Promise<string> {
 
 const registryKinds = ["agents", "skills", "tools", "mcps", "pipelines", "channels", "triggers", "cron"];
 for (const kind of registryKinds) {
-  test(`registry ${kind} test preserves complete JSON and repo after awaited approval`, async () => {
+  test(`registry ${kind} test preserves complete JSON and repo`, async () => {
     const body = { input: { nested: [1, null, true] }, args: ["a", "b"], headers: { "X-Fixture": "yes" }, arbitrary: 2 };
     const path = await file(body);
     const rawArgs = ["registry", "test", kind, "pack/name:entry%2F", "--repo", "/exact/repo", "--input", path];
-    await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    expect(calls).toHaveLength(0);
-    registerLocalApproval(async (approval) => {
-      await Promise.resolve();
-      expect(calls).toHaveLength(0);
-      expect(approval.operation).toBe(`registry_${kind}_test`);
-      expect(approval.target).toEqual({ param: { id: "pack/name:entry%2F" }, query: { repo: "/exact/repo" }, json: body });
-      return true;
-    });
     await runCommand(command, { rawArgs });
     expect(calls).toEqual([
       {
@@ -99,7 +88,6 @@ for (const kind of registryKinds) {
 }
 
 test("registry empty input defaults to object; webhook registry test validates only", async () => {
-  registerLocalApproval(async () => true);
   await runCommand(command, { rawArgs: ["registry", "test", "agents", "exact"] });
   await runCommand(command, { rawArgs: ["registry", "test", "webhooks", "pack/hook", "--repo", "/repo"] });
   expect(calls[0]?.body).toEqual({});
@@ -169,13 +157,6 @@ test("explicit pipeline run sends complete repo prompt facts with exact encoded 
   const body = { repo: "/repo", prompt: "execute full prompt", facts: { nested: [1, { data: true }] } };
   const path = await file(body);
   const rawArgs = ["pipeline", "run", "pack/name:pipeline", "--input", path];
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  registerLocalApproval(async (approval) => {
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
-    expect(approval.operation).toBe("pipeline_run");
-    expect(approval.target).toEqual({ param: { id: "pack/name:pipeline" }, json: body });
-    return true;
-  });
   await runCommand(command, { rawArgs });
   expect(calls.at(-1)).toEqual({
     url: `${connection.baseUrl}/api/pipelines/pack%2Fname%3Apipeline/run`,
@@ -191,34 +172,16 @@ for (const [rawArgs, operation, path, method] of [
   [["doctor", "get"], "doctor_get", "/health/doctor", "GET"],
   [["doctor", "get", "--cached"], "doctor_get", "/health/doctor?cached=1", "GET"],
 ] as const) {
-  test(`${operation} ${rawArgs.join(" ")} preserves routine or restart approval policy`, async () => {
-    if (operation === "daemon_restart") {
-      await expect(runCommand(command, { rawArgs: [...rawArgs] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-      expect(calls).toHaveLength(0);
-    }
-    registerLocalApproval(async (approval) => {
-      await Promise.resolve();
-      expect(calls).toHaveLength(0);
-      expect(approval.operation).toBe(operation);
-      return true;
-    });
+  test(`${operation} ${rawArgs.join(" ")} is dispatched directly`, async () => {
     await runCommand(command, { rawArgs: [...rawArgs] });
     expect(calls[0]).toEqual({ url: `${connection.baseUrl}/api${path}`, method, body: null });
   });
 }
 
-test("JSON mode never prompts or trusts an approval flag", async () => {
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
+test("JSON mode runs commands and rejects approval-style flags", async () => {
   await runOutput(true, () => runCommand(command, { rawArgs: ["daemon", "restart"] }));
-  expect(approvals).toBe(0);
-  expect(calls).toHaveLength(0);
-  expect(process.exitCode).toBe(1);
-  const output: unknown = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
-  expect(output).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", needsConfirm: true } });
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toHaveProperty("data");
   for (const flag of ["--yes", "--confirm", "--approve"])
     await expect(runCommand(command, { rawArgs: ["daemon", "restart", flag] })).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });
@@ -236,27 +199,7 @@ test("JSON reads preserve structured native result and HTTP failures without ret
   expect(calls).toHaveLength(2);
 });
 
-test("non-routine execution and validation commands refuse ungranted JSON approval without prompting", async () => {
-  const pipelineInput = await file({ repo: "/repo", prompt: "explicit run" });
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
-  for (const rawArgs of [
-    ["pipeline", "run", "id", "--input", pipelineInput],
-    ["registry", "test", "agents", "id"],
-    ["registry", "test", "webhooks", "id"],
-  ]) {
-    await runOutput(true, () => runCommand(command, { rawArgs }));
-    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-  }
-  expect(approvals).toBe(0);
-  expect(calls.map((call) => call.url)).toEqual([`${connection.baseUrl}/api/config?scope=user`]);
-});
-
 test("repo-free route preview defaults source while explicit pipeline requires only repo and prompt", async () => {
-  registerLocalApproval(async () => true);
   const routeInput = await file({ text: "repo-free" });
   await runCommand(command, { rawArgs: ["route", "test-input", "--input", routeInput] });
   expect(calls[0]?.body).toEqual({ text: "repo-free", source: "cli" });
@@ -265,20 +208,7 @@ test("repo-free route preview defaults source while explicit pipeline requires o
   expect(calls.at(-1)?.body).toEqual({ repo: "/repo", prompt: "minimal" });
 });
 
-test("declined or content-changing trusted approval never sends HTTP", async () => {
-  const rawArgs = ["registry", "test", "tools", "id"];
-  registerLocalApproval(async () => false);
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  registerLocalApproval(async (approval) => {
-    if (typeof approval.target === "object" && approval.target !== null && "json" in approval.target)
-      approval.target.json = { changed: true };
-    return true;
-  });
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  expect(calls).toHaveLength(0);
-});
-
-test("invalid request, pipeline, and registry JSON fail before approval and HTTP", async () => {
+test("invalid request, pipeline, and registry JSON fail before HTTP", async () => {
   const invalid = [
     { prefix: ["route", "test-input"], body: { text: "x", facts: [] } },
     { prefix: ["route", "test-input"], body: { text: "x", headers: { x: 1 } } },
@@ -290,16 +220,10 @@ test("invalid request, pipeline, and registry JSON fail before approval and HTTP
     { prefix: ["pipeline", "run", "id"], body: { repo: "x", prompt: "x", extra: true } },
     { prefix: ["registry", "test", "agents", "id"], body: [] },
   ];
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
   for (const item of invalid) {
     const path = await file(item.body);
     await expect(runCommand(command, { rawArgs: [...item.prefix, "--input", path] })).rejects.toMatchObject({ code: "INVALID_INPUT" });
   }
-  expect(approvals).toBe(0);
   expect(calls).toHaveLength(0);
 });
 
@@ -325,13 +249,10 @@ test("unsupported scopes, ambiguous selectors, empty IDs and invalid files never
 test("redirected stdin carries full JSON through route test without a real network or home", async () => {
   const apiUrl = new URL("./api.ts", import.meta.url).href;
   const extrasUrl = new URL("./surface-extras-command.ts", import.meta.url).href;
-  const outputUrl = new URL("./output.ts", import.meta.url).href;
   const source = `
     import { defineCommand, runCommand } from ${JSON.stringify(import.meta.resolve("citty"))};
     import { AriseApi } from ${JSON.stringify(apiUrl)};
     import { routeExtraCommands } from ${JSON.stringify(extrasUrl)};
-    import { registerLocalApproval } from ${JSON.stringify(outputUrl)};
-    registerLocalApproval(async () => true);
     const client = new AriseApi({ baseUrl: "http://127.0.0.1:19873", fetchImpl: async (url, init) => Response.json({ ok: true, received: JSON.parse(init.body) }) });
     await runCommand(defineCommand({ subCommands: routeExtraCommands(client) }), { rawArgs: ["test-input", "--input", "-"] });
   `;

@@ -256,7 +256,7 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 - `GET /api/config?scope=user|project&repo=...`: `{ scope, repo, path, exists, raw, value, effective }`; original YAML bytes, parsed file settings and effective merged/defaulted settings.
 - `PUT /api/config?scope=user|project&repo=...`: `{ value }` replaces general settings in the selected file, preserving existing `packs`. Alternatively, `{ raw }` validates and replaces the complete YAML file while retaining its formatting; this full-file form includes any `packs` content, so preserve unrelated settings explicitly.
 
-The CLI `arise config set --scope user --input config.json` and MCP `arise_config_set` accept exactly one of `raw` or `value`, with separate trusted approval for the exact scoped change. CLI JSON mode refuses the mutation rather than prompting. Project scope requires a registered repository. Supplying both variants or embedding confirmation fields does not authorize a write. Prefer pack settings endpoints for a pack-only change. Pack configuration's CLI inline, file and stdin JSON inputs reject overflowing numbers rather than silently transporting them as `null`.
+The CLI `arise config set --scope user --input config.json` and MCP `arise_config_set` accept exactly one of `raw` or `value`. Project scope requires a registered repository. Supplying both variants or embedding confirmation fields is rejected. Prefer pack settings endpoints for a pack-only change. Pack configuration's CLI inline, file and stdin JSON inputs reject overflowing numbers rather than silently transporting them as `null`.
 
 - `GET /api/keys`: key metadata, not full secret values.
 - `PUT /api/keys/:name`: `{ value }`.

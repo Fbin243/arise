@@ -11,7 +11,7 @@ const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const path = new URL(request.url).pathname;
-    calls.push({ method: request.method, path, body: request.method === "GET" ? undefined : await request.json() });
+    calls.push({ method: request.method, path, body: request.method === "GET" ? undefined : await request.text() });
     if (path === "/api/events" || path === "/api/logs/stream") {
       return new Response('event: log\ndata: {"text":"fixture","url":"http://localhost/auth?token=private-stream-value"}\n\n', {
         headers: { "content-type": "text/event-stream" },
@@ -87,11 +87,12 @@ test("connection initialization errors produce one redacted JSON error before tr
 
 test("literal quest prompts can escape names reserved by the new read subcommands", async () => {
   const result = await run(["--json", "quest", "--", "steps"]);
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "start" } });
+  expect(result.exitCode).toBe(0);
+  expect(String(calls.at(-1)?.body)).toContain("steps");
+  expect(calls.at(-1)?.method).toBe("POST");
 });
 
-test("new subcommands preserve their own read output and approval policy without running the parent", async () => {
+test("new subcommands preserve their own read output without running the parent", async () => {
   const before = calls.length;
   const prices = await run(["model", "prices", "--json"]);
   expect(prices.exitCode).toBe(0);
@@ -150,23 +151,22 @@ test("API errors remain nonzero and full exact IDs never require list prefix res
   expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/quests/missing"]);
 });
 
-test("pack config new and legacy inputs retain parsing but require trusted approval before mutation", async () => {
+test("pack config new and legacy inputs retain parsing and run directly", async () => {
   const before = calls.length;
   const result = await run(["pack", "config", "a/b", "--json", '{"setting":1}', "--json"]);
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
+  expect(result.exitCode).toBe(0);
   expect(result.stderr).toContain("deprecated");
+  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/packs/a/b/settings"]);
   const modern = await run(["pack", "config", "a/b", "--config-file", "-", "--json"], '{"enabled":"yes"}');
-  expect(modern.exitCode).toBe(1);
-  expect(JSON.parse(modern.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
-  expect(calls).toHaveLength(before);
+  expect(modern.exitCode).toBe(0);
+  expect(calls.slice(before)).toHaveLength(2);
 });
 
-test("JSON rejects risky operations and literal credentials before mutation or prompt", async () => {
+test("JSON runs resume directly and rejects literal credentials", async () => {
   const before = calls.length;
   const result = await run(["resume", "--json"]);
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ data: { ok: true } });
   const key = await run(["login", "provider", "--key", "private-fixture-secret", "--json"]);
   expect(key.exitCode).toBe(1);
   expect(key.stdout + key.stderr).not.toContain("private-fixture-secret");
@@ -174,15 +174,15 @@ test("JSON rejects risky operations and literal credentials before mutation or p
   const daemon = await run(["daemon", "--json"]);
   expect(daemon.exitCode).toBe(1);
   expect(JSON.parse(daemon.stdout).error.code).toBe("UNSUPPORTED_OUTPUT");
-  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/config"]);
+  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/resume"]);
 });
 
-test("full request submission validates stdin and fails closed without trusted consent", async () => {
+test("full request submission validates stdin and submits directly", async () => {
   const before = calls.length;
   const result = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","facts":{"x":1},"key":"stable"}');
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).error.code).toBe("CONFIRMATION_REQUIRED");
-  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/config"]);
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ data: { id: "full-untruncated-quest-id" } });
+  expect(calls.slice(before).map((call) => call.path)).toEqual(["/api/requests"]);
   const invalid = await run(["quest", "submit", "--input", "-", "--json"], '{"text":"hello","unknown":true}');
   expect(JSON.parse(invalid.stdout).error.code).toBe("INVALID_INPUT");
 });

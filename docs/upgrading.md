@@ -8,7 +8,7 @@ v1.1.0 requires explicit direct installation through an independently authentica
 
 Use `arise upgrade version --json` to inspect the daemon identity and installation capability. This differs from `arise version`, which describes the local CLI. MCP exposes `arise_daemon_version`; `arise_capabilities` probes the configured daemon and distinguishes protocol availability from apply readiness. Legacy daemons without a JSON version contract are unsupported, not automatically bootstrapped.
 
-Release discovery and inspection may access the network and require trusted approval. Apply and cancellation require separate exact-input/origin-bound authorization. JSON CLI never prompts; neither a `--yes` flag nor a model-supplied digest grants approval.
+Release discovery and inspection may access the network. Apply requires the exact inspection token, content digest and idempotency key from a prior inspection. No CLI or MCP command prompts for approval.
 
 | CLI                                                                       | MCP                              | Native input                                             |
 | ------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------- |

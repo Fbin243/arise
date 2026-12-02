@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { defineCommand, runCommand } from "citty";
 import { AriseApi } from "./api.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 import { watchSurfaceCommands } from "./watch-surface-command.js";
 
 interface Observed {
@@ -35,11 +35,9 @@ let log: ReturnType<typeof spyOn<typeof console, "log">>;
 beforeEach(() => {
   requests.length = 0;
   status = 200;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => {
-  registerLocalApproval();
   log.mockRestore();
   process.exitCode = 0;
 });
@@ -69,22 +67,12 @@ test("watch get and bounded history use exact ids and HTTP-native limits", async
   ]);
 });
 
-test("resume binds trusted approval to the full exact body before issuing one request", async () => {
-  const approvals: unknown[] = [];
-  registerLocalApproval(async (request) => {
-    approvals.push(request);
-    expect(requests.filter((item) => item.method === "POST").length).toBe(approvals.length - 1);
-    return true;
-  });
+test("resume sends the full exact body", async () => {
   await runCommand(command, { rawArgs: ["resume", watch, "--ttl", "1.5"] });
   await runCommand(command, { rawArgs: ["resume", watch] });
   expect(requests.filter((item) => item.method === "POST")).toMatchObject([
     { path: `/api/watches/${watch}/resume`, method: "POST", body: { ttlMin: 1.5 } },
     { path: `/api/watches/${watch}/resume`, method: "POST", body: {} },
-  ]);
-  expect(approvals).toMatchObject([
-    { operation: "watch_resume", target: { param: { id: watch }, json: { ttlMin: 1.5 } } },
-    { operation: "watch_resume", target: { param: { id: watch }, json: {} } },
   ]);
 });
 
@@ -105,15 +93,11 @@ test("invalid ids, filters, limits and TTLs fail before HTTP", async () => {
   expect(requests).toHaveLength(0);
 });
 
-test("resume cannot bypass absent, denied or JSON approval", async () => {
-  await expect(runCommand(command, { rawArgs: ["resume", watch] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  registerLocalApproval(async () => false);
-  await expect(runCommand(command, { rawArgs: ["resume", watch] })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  registerLocalApproval(async () => true);
+test("resume runs in JSON mode without confirmation", async () => {
   await runOutput(true, () => runCommand(command, { rawArgs: ["resume", watch] }));
-  expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-  expect(requests).toHaveLength(3);
-  expect(requests.every((item) => item.path === "/api/config" && item.method === "GET")).toBe(true);
+  expect(log.mock.calls.at(-1)?.[0]).toContain('"data"');
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ path: `/api/watches/${watch}/resume`, method: "POST" });
 });
 
 test("JSON watch reads preserve native results while server errors propagate without retries", async () => {

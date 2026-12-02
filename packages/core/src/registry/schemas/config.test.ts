@@ -1,15 +1,6 @@
 import { expect, test } from "bun:test";
 import { CONFIG_VERSION, ConfigSchema } from "./config.js";
 
-test("CLI unattended configuration defaults empty and validates only its shape", () => {
-  expect(ConfigSchema.parse({}).cli.unattendedOperations).toEqual([]);
-  expect(ConfigSchema.parse({ cli: {} }).cli.unattendedOperations).toEqual([]);
-  expect(ConfigSchema.parse({ cli: { unattendedOperations: ["execution_name"] } }).cli.unattendedOperations).toEqual(["execution_name"]);
-  for (const cli of [null, [], { bypass: true }, { unattendedOperations: true }, { unattendedOperations: [""] }]) {
-    expect(ConfigSchema.safeParse({ cli }).success).toBe(false);
-  }
-});
-
 test("configVersion 1 is the only accepted format version", () => {
   expect(CONFIG_VERSION).toBe(1);
   expect(ConfigSchema.parse({ configVersion: 1 }).limits.maxConcurrent).toBe(2);

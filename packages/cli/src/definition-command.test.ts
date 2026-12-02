@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { definitionCommand, scriptFileCommand } from "./definition-command.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 
 interface Observed {
   method: string;
@@ -55,13 +55,11 @@ beforeAll(async () => {
 beforeEach(() => {
   requests.length = 0;
   responseStatus = 200;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   log.mockRestore();
-  registerLocalApproval();
   process.exitCode = 0;
 });
 
@@ -82,26 +80,13 @@ const user = ["--scope", "user"];
 
 describe("definition authoring commands", () => {
   for (const kind of ["actions", "events", "watchers"]) {
-    test(`${kind} uses all four named routes with exact scope and approved bodies`, async () => {
+    test(`${kind} uses all four named routes with exact scope and bodies`, async () => {
       const selected = ["--kind", kind, ...project];
       const path = await input(`${kind}.json`, { value: { description: "fixture" } });
-      let approvals = 0;
-      registerLocalApproval(async (request) => {
-        approvals++;
-        expect(request.operation).toBe(approvals === 1 ? "definition_save" : "definition_delete");
-        expect(request.target).toMatchObject({
-          param: { kind, id: "fixture.ready" },
-          query: { scope: "project", repo: "/fixture/repository" },
-        });
-        expect(requests.length).toBe(approvals + 1);
-        await Promise.resolve();
-        return true;
-      });
       await runCommand(definition, { rawArgs: ["list", ...selected, "--limit", "7"] });
       await runCommand(definition, { rawArgs: ["get", "fixture.ready", ...selected] });
       await runCommand(definition, { rawArgs: ["save", "fixture.ready", ...selected, "--input", path] });
       await runCommand(definition, { rawArgs: ["delete", "fixture.ready", ...selected] });
-      expect(approvals).toBe(2);
       expect(requests.map((request) => request.method)).toEqual(["GET", "GET", "PUT", "DELETE"]);
       expect(requests[0]).toMatchObject({ path: `/api/definitions/${kind}`, scope: "project", repo: "/fixture/repository", limit: "7" });
       expect(requests[2]).toMatchObject({ path: `/api/definitions/${kind}/fixture.ready`, body: { value: { description: "fixture" } } });
@@ -110,7 +95,6 @@ describe("definition authoring commands", () => {
 
   test("raw saves preserve YAML text and reload problems without inventing success", async () => {
     const path = await input("raw.json", { raw: "description: exact\n" });
-    registerLocalApproval(async () => true);
     await runCommand(definition, { rawArgs: ["save", "fixture.ready", "--kind", "actions", ...user, "--input", path] });
     expect(requests[0]?.body).toEqual({ raw: "description: exact\n" });
     expect(log.mock.calls[0]?.[0]).toContain("unrelated existing problem");
@@ -118,18 +102,12 @@ describe("definition authoring commands", () => {
   });
 
   for (const value of [{}, { raw: "x", value: {} }, { raw: 7 }, { value: [] }, { unexpected: true }, []]) {
-    test(`rejects invalid definition input ${JSON.stringify(value)} before approval or HTTP`, async () => {
+    test(`rejects invalid definition input ${JSON.stringify(value)} before HTTP`, async () => {
       const path = await input("invalid.json", value);
-      let approvals = 0;
-      registerLocalApproval(async () => {
-        approvals++;
-        return true;
-      });
       await expect(
         runCommand(definition, { rawArgs: ["save", "fixture.ready", "--kind", "actions", ...user, "--input", path] }),
       ).rejects.toMatchObject({ code: "INVALID_INPUT" });
       expect(requests).toHaveLength(0);
-      expect(approvals).toBe(0);
     });
   }
 
@@ -158,17 +136,10 @@ describe("script file authoring commands", () => {
   test("lists, gets, saves UTF-8 files and deletes via authenticated HTTP", async () => {
     const path = join(dir, "fixture.sh");
     await writeFile(path, "printf 'héllo'\n");
-    const approvals: string[] = [];
-    registerLocalApproval(async (request) => {
-      approvals.push(request.operation);
-      expect(request.target).toMatchObject({ param: { id: "fixture.sh" }, query: { scope: "user" } });
-      return true;
-    });
     await runCommand(files, { rawArgs: ["list", ...user] });
     await runCommand(files, { rawArgs: ["get", "fixture.sh", ...user] });
     await runCommand(files, { rawArgs: ["save", "fixture.sh", ...user, "--file", path, "--executable", "true"] });
     await runCommand(files, { rawArgs: ["delete", "fixture.sh", ...user] });
-    expect(approvals).toEqual(["script_file_save", "script_file_delete"]);
     expect(requests.map((request) => [request.method, request.path])).toEqual([
       ["GET", "/api/script-files"],
       ["GET", "/api/script-files/fixture.sh"],
@@ -181,7 +152,6 @@ describe("script file authoring commands", () => {
 
   test("JSON content requires an explicit boolean and supports nonexecutable empty text", async () => {
     const path = await input("file.json", { content: "", executable: false });
-    registerLocalApproval(async () => true);
     await runCommand(files, { rawArgs: ["save", "fixture.txt", ...project, "--input", path] });
     expect(requests[0]?.body).toEqual({ content: "", executable: false });
     expect(requests[0]?.repo).toBe("/fixture/repository");
@@ -247,21 +217,6 @@ describe("authoring boundaries", () => {
         expect(requests).toHaveLength(0);
       });
     }
-    test(`missing broker, denied broker and JSON mode never mutate ${label}`, async () => {
-      const rawArgs = ["delete", "fixture.ready", ...kind, ...user];
-      await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-      registerLocalApproval(async () => false);
-      await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-      let approvals = 0;
-      registerLocalApproval(async () => {
-        approvals++;
-        return true;
-      });
-      await runOutput(true, () => runCommand(command, { rawArgs }));
-      expect(requests).toHaveLength(0);
-      expect(approvals).toBe(0);
-      expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-    });
     test(`list limit and explicit scope are validated for ${label}`, async () => {
       for (const limit of ["0", "201", "1.5", "NaN"]) {
         await expect(runCommand(command, { rawArgs: ["list", ...kind, ...user, "--limit", limit] })).rejects.toMatchObject({
@@ -283,42 +238,12 @@ describe("authoring boundaries", () => {
     expect(requests).toHaveLength(1);
   });
 
-  test("valid saves await approval and JSON mode never invokes the broker", async () => {
-    const definitionPath = await input("blocked-definition.json", { raw: "description: fixture\n" });
-    const scriptPath = await input("blocked-script.json", { content: "fixture", executable: false });
-    const commands = [
-      { command: definition, rawArgs: ["save", "fixture.ready", "--kind", "actions", ...user, "--input", definitionPath] },
-      { command: files, rawArgs: ["save", "fixture.sh", ...user, "--input", scriptPath] },
-    ];
-    for (const selected of commands) {
-      registerLocalApproval();
-      await expect(runCommand(selected.command, { rawArgs: selected.rawArgs })).rejects.toMatchObject({
-        code: "CONFIRMATION_REQUIRED",
-      });
-      registerLocalApproval(async () => {
-        throw new Error("JSON must not request interactive approval");
-      });
-      await runOutput(true, () => runCommand(selected.command, { rawArgs: selected.rawArgs }));
-      expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-    }
-    expect(requests).toHaveLength(0);
-  });
-
-  test("mutation rejects server errors unchanged and cannot change the approved target", async () => {
+  test("mutation rejects server errors unchanged", async () => {
     const path = await input("rejected.json", { value: { description: "fixture" } });
     const rawArgs = ["save", "fixture.ready", "--kind", "actions", ...user, "--input", path];
-    registerLocalApproval(async () => true);
     responseStatus = 422;
     await expect(runCommand(definition, { rawArgs })).rejects.toMatchObject({ status: 422, problems: ["exact validation problem"] });
     expect(requests).toHaveLength(1);
-    registerLocalApproval(async (request) => {
-      if (typeof request.target !== "object" || request.target === null || !("param" in request.target)) throw new Error("Missing target");
-      const param: unknown = request.target.param;
-      if (typeof param !== "object" || param === null || !("id" in param)) throw new Error("Missing ID");
-      param.id = "changed";
-      return true;
-    });
-    await expect(runCommand(definition, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
     expect(requests).toHaveLength(1);
   });
 });

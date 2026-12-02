@@ -2,7 +2,7 @@ import { unwrap } from "@arise/client";
 import { type SubCommandsDef, defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { readInput } from "./input.js";
-import { recordResult, requirePrivateConfirmation } from "./output.js";
+import { recordResult } from "./output.js";
 import { requestInput } from "./request-input.js";
 import { questControlCommands } from "./control-command.js";
 import { questPageCommands } from "./page-command.js";
@@ -21,7 +21,6 @@ export function questSurfaceCommands(client: AriseApi): SubCommandsDef {
       args: { input },
       async run({ args }) {
         const body = requestInput(await readInput(args.input));
-        await requirePrivateConfirmation("request_submit", body, client);
         const result = await unwrap(api.requests.$post({ json: body }));
         recordResult(result);
         console.log(JSON.stringify(result));

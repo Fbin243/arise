@@ -48,7 +48,6 @@ export function registerRegistryTools(ctx: ToolContext): void {
   register(ctx, {
     name: "arise_registry_save",
     operation: "registry_agents_save",
-    identity: (a) => `registry_${a.kind}_save`,
     shape: { ...entryShape, ...scopeShape, raw: z.string().optional(), value: object.optional(), system: z.string().optional() },
     normalize: (a) => {
       if (a.system !== undefined && a.kind !== "agents") throw new ApiError("system is only valid for agents", 400);
@@ -59,7 +58,6 @@ export function registerRegistryTools(ctx: ToolContext): void {
   register(ctx, {
     name: "arise_registry_set_enabled",
     operation: "registry_agents_set_enabled",
-    identity: (a) => `registry_${a.kind}_set_enabled`,
     shape: { ...entryShape, ...scopeShape, enabled: z.boolean() },
     normalize: normalizeScope,
     run: (a) => unwrap(c[a.kind][":id"].$patch({ param: { id: a.id }, query: queryScope(a), json: { enabled: a.enabled } })),
@@ -67,7 +65,6 @@ export function registerRegistryTools(ctx: ToolContext): void {
   register(ctx, {
     name: "arise_registry_delete",
     operation: "registry_agents_delete",
-    identity: (a) => `registry_${a.kind}_delete`,
     shape: { ...entryShape, ...scopeShape },
     normalize: normalizeScope,
     run: (a) => unwrap(c[a.kind][":id"].$delete({ param: { id: a.id }, query: queryScope(a) })),
@@ -77,7 +74,6 @@ export function registerRegistryTools(ctx: ToolContext): void {
     operation: "registry_agents_test",
     risk: "X",
     shape: { ...entryShape, input: object.optional() },
-    identity: (a) => (a.kind === "webhooks" ? "webhook_test" : `registry_${a.kind}_test`),
     normalize: (a) => {
       if (a.kind === "webhooks" && a.repo !== undefined)
         throw new ApiError("Webhook delivery test does not support repo; use webhook_validate for scoped validation", 400);

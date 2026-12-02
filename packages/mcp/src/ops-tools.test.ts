@@ -33,8 +33,8 @@ describe("MCP operations and private key boundary", () => {
     }
   });
 
-  it("requires private dashboard input when approval exists but no secret broker does", async () => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+  it("requires private dashboard input when no secret broker exists", async () => {
+    const { client, calls } = await setup();
     try {
       const result = await client.callTool({ name: "arise_key_set", arguments: { name: "KEY", secretRef } });
       expect(result.isError).toBe(true);
@@ -48,7 +48,7 @@ describe("MCP operations and private key boundary", () => {
   it("consumes private references once and never returns the value even if daemon reflects it", async () => {
     const secret = "private-fixture-value";
     const { client, calls } = await setup({
-      options: { approve: async () => true, consumeSecret: async () => secret },
+      options: { consumeSecret: async () => secret },
       reply: () => Response.json({ ok: true, created: true, reflected: secret }),
     });
     try {
@@ -66,7 +66,7 @@ describe("MCP operations and private key boundary", () => {
   it("redacts arbitrary reflected private credential failures", async () => {
     const secret = "unrecognizable-sensitive-fixture";
     const { client } = await setup({
-      options: { approve: async () => true, consumeSecret: async () => secret },
+      options: { consumeSecret: async () => secret },
       reply: () => Response.json({ error: secret, problems: [secret] }, { status: 422 }),
     });
     try {
@@ -92,7 +92,7 @@ describe("MCP operations and private key boundary", () => {
     ["arise_provider_profile_settings_set", { autoSwitch: false }, "PUT", "/provider-profiles/settings", { autoSwitch: false }],
     ["arise_provider_profile_rename", { provider: "p", profile: "x", label: "new" }, "PATCH", "/providers/p/profiles/x", { label: "new" }],
   ] as const)("%s preserves configuration bodies", async (...[name, args, method, path, body]) => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       expect((await client.callTool({ name, arguments: args })).isError).not.toBe(true);
       expect(calls.at(-1)?.method).toBe(method);

@@ -4,42 +4,13 @@ For guided external-agent onboarding, read [Set up Arise with an external agent]
 
 Install arise, open its dashboard and run a first quest. Choose the CLI, desktop app or source checkout; they use the same daemon and local data.
 
-## CLI unattended operations
+## CLI commands run without approval
 
-Routine CLI commands do not request interactive approval, in human or `--json` mode: `repo add`, `script test`, `route test`, `route test-input`, `doctor` (including `get`/`scan`), configuration initialization, dashboard login URL creation, pack inspect/update-review/restore-review, pack search and outdated checks. Validation, authentication and server safeguards still apply.
+No CLI command asks for approval, a terminal confirmation or a configured grant, in human or `--json` mode. Every command runs as soon as it is invoked; validation, authentication and server safeguards still apply.
 
 `script test` **executes the script** with its interpreter, environment and permissions. It parses the result but does not apply returned orchestration effects. Route previews do not create quests or call the LLM router, but configured routing/filter scripts can execute. Neither command is parse-only or an OS sandbox; review scripts before using them.
 
-Execution-changing commands otherwise remain gated. The owner can opt selected operations into unattended CLI use in the daemon's user configuration, `$ARISE_HOME/config.yaml` (default `~/.arise/config.yaml`). The optional `cli.unattendedOperations` list defaults to `[]`. For example, merge this into the existing user file, preserving all other settings:
-
-```yaml
-cli:
-  unattendedOperations:
-    - quest_start
-    - cron_run
-```
-
-Supported exact names:
-
-```text
-quest_start quest_approve quest_retry quest_restart
-quest_step_retry quest_step_skip quest_step_goto quest_unpause daemon_resume
-cron_run cron_enable
-watch_add watch_run watch_reset watch_remove watch_resume pipeline_run
-```
-
-`quest_start` covers legacy quest start and `quest submit`; the same policy covers equivalent modern HTTP-backed commands, including `registry enable cron`. There are no wildcards or global bypass. Unknown names invalidate the CLI policy rather than grant access. Core validates only configuration shape; the CLI owns this catalog.
-
-Revoke an operation by removing its exact name, or revoke everything:
-
-```yaml
-cli:
-  unattendedOperations: []
-```
-
-Each eligible invocation reads current **user-scoped** configuration over authenticated HTTP from the selected daemon. No grants come from project configuration, packs, request bodies or `--yes`/`--confirm` flags. Missing, malformed or unavailable policy never authorizes execution; trusted interactive approval remains the fallback. Revocation applies to subsequent checks, not already-running operations. Keep `ARISE_HOME` and the selected daemon connection consistent; see [credentials and listeners](#credentials-and-listeners).
-
-Credential connection, OAuth, key changes, pack installation/publishing/removal and pack-trust settings cannot be allowlisted. Full configuration replacement also requires trusted interactive approval, so an unattended command cannot authorize itself. Edit policy only through an owner-authorized local file change or trusted configuration editor. CLI grants do not change MCP approval policy or server authorization.
+`pack add`, `pack update` and `pack restore` print what they will install (scripts, permissions, secrets, binaries) and then install it. A pack with blocking problems is cancelled and exits nonzero. `worktree use` still needs `--yes` when the quest is running or the worktree is dirty, because the daemon reports that as a safety conflict.
 
 ## Requirements
 

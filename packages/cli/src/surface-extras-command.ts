@@ -2,7 +2,7 @@ import { unwrap } from "@arise/client";
 import { type SubCommandsDef, defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { objectValue, readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 import { requestInput } from "./request-input.js";
 
 type Args = Record<string, unknown>;
@@ -64,12 +64,10 @@ export function registryExtraCommands(client: AriseApi): SubCommandsDef {
         if (kind === "webhooks") {
           if (args.input !== undefined)
             throw new CliError("INVALID_INPUT", "Webhook registry validation has no body; use webhook test --input for actual delivery");
-          await requirePrivateConfirmation("webhook_validate", { param, query });
           result(await unwrap(client.hc.api.webhooks[":id"].validate.$post({ param, query })));
           return;
         }
         const json: RegistryTestBody = args.input === undefined ? {} : await readInput(text(args.input, "--input"));
-        await requirePrivateConfirmation(`registry_${kind}_test`, { param, query, json });
         result(await unwrap(client.hc.api[kind][":id"].test.$post({ param, query, json })));
       },
     }),
@@ -92,7 +90,6 @@ export function routeExtraCommands(client: AriseApi): SubCommandsDef {
       async run({ args }) {
         argumentsOf(args, ["input"]);
         const json = requestInput(await readInput(text(args.input, "--input")));
-        await requirePrivateConfirmation("route_test", json);
         const preview = await unwrap(client.hc.api.routes.test.$post({ json }));
         result(preview);
         if (!preview.ok) process.exitCode = 1;
@@ -107,7 +104,6 @@ export function daemonControlCommands(client: AriseApi): SubCommandsDef {
       meta: { name: "restart", description: "Restart the connected daemon, not global STOP" },
       async run({ args }) {
         argumentsOf(args, []);
-        await requirePrivateConfirmation("daemon_restart", {});
         result(await unwrap(client.hc.api.restart.$post()));
       },
     }),
@@ -123,7 +119,6 @@ export function doctorExtraCommands(client: AriseApi): SubCommandsDef {
       async run({ args }) {
         argumentsOf(args, ["cached"]);
         const query = args.cached === true ? { cached: "1" } : {};
-        await requirePrivateConfirmation("doctor_get", { query });
         result(await unwrap(doctor.$get({ query })));
       },
     }),
@@ -131,7 +126,6 @@ export function doctorExtraCommands(client: AriseApi): SubCommandsDef {
       meta: { name: "scan", description: "Scan recovery state and runtime health" },
       async run({ args }) {
         argumentsOf(args, []);
-        await requirePrivateConfirmation("doctor_scan", {});
         result(await unwrap(doctor.scan.$post()));
       },
     }),
@@ -150,7 +144,6 @@ export function extrasCommands(client: AriseApi): SubCommandsDef {
             argumentsOf(args, ["id", "input"]);
             const param = { id: text(args.id, "id") };
             const json = pipelineInput(await readInput(text(args.input, "--input")));
-            await requirePrivateConfirmation("pipeline_run", { param, json }, client);
             result(await unwrap(client.hc.api.pipelines[":id"].run.$post({ param, json })));
           },
         }),

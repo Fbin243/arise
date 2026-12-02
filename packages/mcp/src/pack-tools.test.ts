@@ -36,7 +36,7 @@ it.each([
     { path: "/fixture/pack", tag: "v1", dryRun: false },
   ],
 ] as const)("%s preserves two-phase pack HTTP contracts", async (...[operation, args, method, path, body]) => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+  const { client, calls } = await setup();
   try {
     expect((await client.callTool({ name: `arise_pack_${operation}`, arguments: args })).isError).not.toBe(true);
     expect(calls).toHaveLength(1);
@@ -52,7 +52,6 @@ it.each([
 
 it.each([409, 410, 422])("preserves pack review rejection %s without retry", async (status) => {
   const { client, calls } = await setup({
-    options: { approve: async () => true },
     reply: () => Response.json({ error: "review expired or content changed", reasons: ["mismatch"], needsConfirm: true }, { status }),
   });
   try {
@@ -60,16 +59,6 @@ it.each([409, 410, 422])("preserves pack review rejection %s without retry", asy
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({ error: { httpStatus: status, reasons: ["mismatch"], needsConfirm: true } });
     expect(calls).toHaveLength(1);
-  } finally {
-    await client.close();
-  }
-});
-
-it("does not treat the pack content confirmation as human approval", async () => {
-  const { client, calls } = await setup();
-  try {
-    expect((await client.callTool({ name: "arise_pack_install", arguments: { token: "review", confirm: "hash" } })).isError).toBe(true);
-    expect(calls).toHaveLength(0);
   } finally {
     await client.close();
   }

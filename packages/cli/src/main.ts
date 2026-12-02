@@ -20,13 +20,12 @@ import { unwrap } from "@arise/client";
 import { readInput } from "./input.js";
 import { requestInput } from "./request-input.js";
 import { normalizeArguments } from "./arguments.js";
-import { CliError, jsonMode, outputClient, recordResult, registerLocalApproval, requirePrivateConfirmation, runOutput } from "./output.js";
+import { CliError, jsonMode, outputClient, recordResult, runOutput } from "./output.js";
 import { questDispatchCommands } from "./quest-surface-command.js";
 import { operationsCommands } from "./operations-command.js";
 import { registryCommand, schemaCommand } from "./registry-command.js";
 import { agentCommand } from "./agent-command.js";
 import { mcpCommand } from "./mcp-command.js";
-import { approveInTerminal } from "./local-approval.js";
 import { envVar } from "./env.js";
 import { definitionCommand } from "./definition-command.js";
 import { accountSurfaceCommands } from "./provider-command.js";
@@ -48,7 +47,6 @@ function initialClient(): { client: AriseApi; error?: unknown } {
 const startup = initialClient();
 const client = outputClient(startup.client);
 const configuredHome = envVar("ARISE_HOME");
-registerLocalApproval(approveInTerminal, client.connectionOrigin);
 const idArg = { id: { type: "positional", required: true, description: "quest id (full id)" } } as const;
 
 async function resolveId(prefix: string): Promise<string> {
@@ -124,7 +122,6 @@ const quest = defineCommand({
         ...(args.mode === undefined ? {} : { mode: args.mode }),
         ...(args.key === undefined ? {} : { key: args.key }),
       });
-      await requirePrivateConfirmation("request_submit", body, client);
       const result = await unwrap(client.hc.api.requests.$post({ json: body }));
       recordResult(result);
       console.log(JSON.stringify(result));
@@ -375,7 +372,6 @@ export const main = defineCommand({
       executable: Bun.main.startsWith("/$bunfs") ? process.execPath : resolve(import.meta.dir, "main.ts"),
       ariseHome: configuredHome ?? join(envVar("HOME") ?? homedir(), ".arise"),
       apiUrl: client.connectionOrigin,
-      authorize: approveInTerminal,
     }),
     mcp: mcpCommand(),
     daemon,
