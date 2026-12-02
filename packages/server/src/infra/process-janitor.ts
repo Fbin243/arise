@@ -1,4 +1,4 @@
-import { reconcileProcesses, type ReconcileReport } from "@arise/sdk/process-reconcile";
+import { reconcileProcesses, type ReconcileAction, type ReconcileReport } from "@arise/sdk/process-reconcile";
 
 type Reconcile = (root: string, options: { dryRun: boolean }) => Promise<ReconcileReport>;
 type Schedule = (tick: () => void, ms: number) => () => void;
@@ -9,14 +9,37 @@ const schedule: Schedule = (tick, ms) => {
   return () => clearInterval(timer);
 };
 
+export interface JanitorReport extends ReconcileReport {
+  scope: "processes";
+  completedAt: number;
+  totalActions: number;
+  truncated: boolean;
+  counts: Partial<Record<ReconcileAction["result"], number>>;
+}
+
+function boundedReport(report: ReconcileReport): JanitorReport {
+  const counts: JanitorReport["counts"] = {};
+  for (const action of report.actions) counts[action.result] = (counts[action.result] ?? 0) + 1;
+  return {
+    ...report,
+    scope: "processes",
+    completedAt: Date.now(),
+    totalActions: report.actions.length,
+    truncated: report.actions.length > 100,
+    counts,
+    actions: report.actions.slice(0, 100).map((action) => ({ ...action })),
+  };
+}
+
 export class ProcessJanitor {
   private cancel: (() => void) | undefined;
-  private pending: Promise<ReconcileReport> | undefined;
-  private last: ReconcileReport | undefined;
+  private pending: Promise<JanitorReport> | undefined;
+  private last: JanitorReport | undefined;
+  private readonly listeners = new Set<(report: JanitorReport) => void>();
 
   constructor(
     private readonly root: string,
-    private readonly report: (report: ReconcileReport) => void,
+    private readonly report: (report: JanitorReport) => void,
     private readonly reconcile: Reconcile = reconcileProcesses,
     private readonly every: Schedule = schedule,
   ) {}
@@ -38,17 +61,27 @@ export class ProcessJanitor {
     this.cancel = undefined;
   }
 
-  status(): { running: boolean; last: ReconcileReport | undefined } {
-    return { running: this.pending !== undefined, last: this.last };
+  status(): { scope: "processes"; running: boolean; last: JanitorReport | undefined } {
+    return structuredClone({ scope: "processes", running: this.pending !== undefined, last: this.last });
   }
 
-  run(dryRun = false): Promise<ReconcileReport> {
-    if (this.pending !== undefined) return Promise.resolve({ dryRun, actions: [], error: "ownership reconciliation already running" });
+  subscribe(listener: (report: JanitorReport) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  run(dryRun = false): Promise<JanitorReport> {
+    if (this.pending !== undefined)
+      return Promise.resolve(boundedReport({ dryRun, actions: [], error: "ownership reconciliation already running" }));
     this.pending = this.reconcile(this.root, { dryRun })
+      .then(boundedReport)
       .then((result) => {
         if (!dryRun) {
-          this.last = result;
-          this.report(result);
+          this.last = structuredClone(result);
+          this.report(structuredClone(result));
+          for (const listener of this.listeners) listener(structuredClone(result));
         }
         return result;
       })

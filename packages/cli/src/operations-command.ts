@@ -18,6 +18,14 @@ export function operationsCommands(client: AriseApi) {
         ...Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, readCommand(name, read)])),
         stop: readCommand("stop", () => client.stopAll()),
         resume: readCommand("resume", () => client.resume()),
+        janitor: defineCommand({
+          meta: { name: "janitor", description: "Inspect or reconcile owned process groups" },
+          subCommands: {
+            status: readCommand("status", () => unwrap(api.janitor.$get())),
+            "dry-run": readCommand("dry-run", () => unwrap(api.janitor["dry-run"].$post())),
+            run: readCommand("run", () => unwrap(api.janitor.run.$post())),
+          },
+        }),
       },
     }),
     metrics: metricsCommand(client),

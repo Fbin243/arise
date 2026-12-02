@@ -91,7 +91,11 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 ## System and streams
 
 - `GET /api/health`: minimal `{ ok: true }`, unauthenticated.
-- `GET /api/status`: `{ ok: true, stop }`.
+- `GET /api/status`: `{ ok: true, stop, janitor }`; `janitor` is null when unavailable.
+- `GET /api/janitor`: `{ scope: "processes", running, last? }`, with the most recent applied report.
+- `POST /api/janitor/dry-run`: preview process reconciliation without changing ownership files or the latest applied report.
+- `POST /api/janitor/run`: apply process reconciliation. Concurrent run/preview requests return `409`; unavailable services or unreadable ledgers return `503`.
+- `GET /api/janitor/events`: authenticated SSE `ready`, `janitor` applied-report and fifteen-second `ping` events. Slow readers coalesce pending reports to the latest; previews emit no applied event.
 - `GET /api/version`: authenticated daemon build, boot, schema and upgrade-protocol identity plus installation capability; not the local CLI version.
 - `POST /api/stop`: set global STOP.
 - `POST /api/resume`: clear global STOP.
@@ -103,6 +107,8 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 - `POST /api/quests/:id/doctor`: start or reuse a scoped doctor child; `GET` reads reports.
 - `POST /api/quests/:id/doctor/decide`: approve `{child, solution}` or re-diagnose with `{child, feedback}`. See [Quest Doctor](quest-doctor.md).
 - `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
+
+Janitor reports contain `scope`, `dryRun`, `completedAt` (Unix milliseconds), `counts`, `totalActions`, `truncated`, at most 100 `actions`, and optional `error`. Status and report endpoints are not cacheable. Reports currently cover process records only, not filesystem resources or quest/session cleanup. CLI equivalents are `arise system janitor status|dry-run|run`.
 
 ## Reviewed upgrades
 

@@ -217,6 +217,7 @@ function httpApp(
     url: PublicUrl;
     hosts: HostAllowlist;
     upgrade: ReturnType<typeof createUpgradeRuntime>;
+    janitor: ProcessJanitor;
   },
 ) {
   const { service, cdc, url, hosts } = parts;
@@ -225,6 +226,7 @@ function httpApp(
   const auth = new ApiAuth(ensureApiToken(cfg.home, infra.env));
   const app = createApp({
     ...parts.upgrade,
+    janitor: parts.janitor,
     auth,
     engine: service,
     accounts,
@@ -337,7 +339,7 @@ async function serveOwned(
     activate,
     report: (error) => log.error({ err: errMessage(error) }, "upgrade failed"),
   });
-  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, upgrade });
+  const { app, auth } = httpApp(infra, { service, cdc, url, hosts, upgrade, janitor });
 
   const server = Bun.serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host, idleTimeout: 0 });
   const webhooks = Bun.serve({ fetch: createWebhookApp(service, webhookHosts).fetch, port: cfg.webhookPort, hostname: "127.0.0.1" });

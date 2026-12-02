@@ -39,6 +39,9 @@ import { watchRoutes } from "./routes-watch.js";
 import { questPageRoutes } from "./routes-quest-pages.js";
 import { transcriptPageRoutes } from "./routes-transcript-pages.js";
 import { workdirRoutes } from "./routes-workdir.js";
+import type { ProcessJanitor } from "../infra/process-janitor.js";
+import { janitorRoutes } from "./routes-janitor.js";
+import { janitorEventRoutes } from "./routes-janitor-events.js";
 
 export interface HttpDeps {
   auth: ApiAuth;
@@ -62,6 +65,7 @@ export interface HttpDeps {
   upgrade?: UpgradeService | undefined;
   upgradeCoordinator?: UpgradeCoordinator | undefined;
   upgradeControl?: UpgradeBootControl | undefined;
+  janitor?: ProcessJanitor | undefined;
 }
 
 const unavailable = () => Promise.reject(new Error("not available in pack tests"));
@@ -139,8 +143,11 @@ export function createApi(d: HttpDeps) {
         activity: d.activity,
         restart: d.restart ?? (() => undefined),
         identity: d.identity ?? (() => processIdentity()),
+        janitor: d.janitor,
       }),
     )
+    .route("/", janitorRoutes(d.janitor))
+    .route("/", janitorEventRoutes(d.janitor))
     .route("/", upgradeRoutes(upgrade, d.upgradeCoordinator))
     .route("/", upgradeOperationRoutes(d.upgradeCoordinator))
     .route("/", upgradeControlRoutes(d.upgradeControl))
