@@ -81,6 +81,19 @@ export function questRoutes(d: QuestRouteDeps) {
       const detail = engine.queries.detail(c.req.param("id"));
       return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
     })
+    .get("/quests/:id/steps/:step/output", (c) => {
+      c.header("Cache-Control", "no-store");
+      const id = c.req.param("id");
+      const step = engine.store.steps.list(id).find((row) => row.step_id === c.req.param("step"));
+      if (step?.output_file === null || step === undefined) return c.json({ error: "output file not recorded" }, 404);
+      try {
+        const text = engine.life.outputFiles.read(id, step.output_file);
+        return c.json({ text, reference: step.output_file });
+      } catch (error) {
+        const missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+        return c.json({ error: missing ? "output file missing" : "output file unavailable" }, missing ? 404 : 403);
+      }
+    })
     .get("/quests/:id/activity", valid("query", z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), (c) =>
       c.json(d.activity.recent(c.req.param("id"), c.req.valid("query").limit ?? 100)),
     )

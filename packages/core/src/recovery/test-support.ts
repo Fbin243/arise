@@ -7,6 +7,7 @@ import { JOB_CHILD_DONE, JOB_QUEST_CANCELLED, JOB_QUEST_STOP } from "../jobs/kin
 import { JobWorker } from "../jobs/worker.js";
 import { makeFakePorts, type FakeRuntime } from "../__tests__/fakes.js";
 import { Lifecycle } from "../lifecycle.js";
+import { OutputFiles } from "../output-files.js";
 import { QuestExecutor } from "../quest-executor.js";
 import { standardLayers } from "../registry/load.js";
 import { loadRegistries } from "../registry/validate.js";
@@ -51,7 +52,7 @@ export function setup(s: Setup) {
   const home = tree({ ...AGENTS, ...s.agents, ...s.files, "pipelines/p.yaml": s.pipelineYaml });
   const registries = loadRegistries(standardLayers(home, null));
   const store = new Store();
-  const life = new Lifecycle(store);
+  const life = new Lifecycle(store, new OutputFiles(home));
   const fake = makeFakePorts(s.opts);
   const spawn: { dispatcher?: Dispatcher } = {};
   const pipeline = new QuestExecutor({

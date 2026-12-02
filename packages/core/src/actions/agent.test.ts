@@ -15,6 +15,7 @@ test("agent action is write-unsafe unless the agent is read-only", () => {
 });
 
 test("renders the input checkpoint once and does not re-render an already resolved checkpoint", async () => {
+  let result: { text: string; output?: unknown } = { text: "done" };
   const checkpoints: (string | undefined)[] = [];
   const rendered: string[] = [];
   const ctx = {
@@ -46,7 +47,7 @@ test("renders the input checkpoint once and does not re-render an already resolv
           info: () => ({ id: "worker", name: "worker", model: "m", permissions: { workspace: "write" } }),
           run: async (request: { checkpoint?: string }) => {
             checkpoints.push(request.checkpoint);
-            return { text: "done" };
+            return result;
           },
         } as I;
       if (cap.id === caps.human.id) return { bail: async () => false } as I;
@@ -68,4 +69,15 @@ test("renders the input checkpoint once and does not re-render an already resolv
   await agentAction.run(ctx);
   expect(checkpoints).toEqual(["fix do it"]);
   expect(rendered).toEqual(["fix {{title}}"]);
+  result = { text: `${"x".repeat(2990)}TAIL` };
+  expect(await agentAction.run(ctx)).toMatchObject({ detail: result.text, outputs: { text: result.text } });
+  result = { text: `${"漢🙂".repeat(3000)}TAIL`, output: { valid: true } };
+  const structured = {
+    ...ctx,
+    with: {
+      ...ctx.with,
+      outputs: { type: "object", properties: { valid: { type: "boolean" } }, required: ["valid"], additionalProperties: false },
+    },
+  };
+  expect(await agentAction.run(structured)).toMatchObject({ detail: result.text, outputs: { valid: true } });
 });

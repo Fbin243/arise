@@ -150,7 +150,7 @@ const CASES: Case[] = [
     from: "waiting",
     event: { type: "decided", verdict: "rerun", detail: "" },
     to: "ready",
-    effects: ["rerun"],
+    effects: ["project", "rerun"],
   },
   {
     name: "decision approves a blocked step",
@@ -171,7 +171,7 @@ const CASES: Case[] = [
     from: "needs_human",
     event: { type: "decided", verdict: "rerun", detail: "" },
     to: "ready",
-    effects: ["rerun"],
+    effects: ["project", "rerun"],
   },
   ...STEP_STATES.flatMap((from): Case[] => [
     { name: "reset", from, event: { type: "reset", cause: "loop" }, to: "pending", effects: ["project"] },
@@ -243,9 +243,9 @@ describe("transition effects", () => {
   });
 
   it("routes through the rule with the untruncated detail", () => {
-    const long = "x".repeat(5000);
+    const long = `${"x".repeat(11000)}THE-TAIL`;
     expect(effects("running", done("fail", long), RULED)[1]).toEqual({ type: "route", outcome: "fail", detail: long });
-    expect(effects("running", done("fail", long), RULED)[0]).toEqual({ type: "project", status: "fail", detail: "x".repeat(4000) });
+    expect(effects("running", done("fail", long), RULED)[0]).toEqual({ type: "project", status: "fail", detail: long });
   });
 
   it("schedules a retry with the backoff delay as a pause", () => {
@@ -329,7 +329,10 @@ describe("transition effects", () => {
   });
 
   it("flags a rerun decision for the whole quest", () => {
-    expect(effects("waiting", { type: "decided", verdict: "rerun", detail: "" })).toEqual([{ type: "rerun", on: true }]);
+    expect(effects("waiting", { type: "decided", verdict: "rerun", detail: "" })).toEqual([
+      { type: "project", status: "pending", detail: null },
+      { type: "rerun", on: true },
+    ]);
   });
 });
 

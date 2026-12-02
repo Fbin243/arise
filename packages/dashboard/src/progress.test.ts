@@ -11,6 +11,7 @@ const step = (over: Partial<QuestStep> & { id: string }): QuestStep => ({
   status: "pending",
   attempts: 0,
   detail: null,
+  outputFile: null,
   updatedAt: null,
   enteredAt: null,
   loops: { fail: 0, revise: 0, timeout: 0 },
