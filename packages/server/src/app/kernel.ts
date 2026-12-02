@@ -3,6 +3,7 @@ import {
   EventBus,
   type JobWorker,
   Lifecycle,
+  OutputFiles,
   type Outbox,
   type RuntimeRegistry,
   type RuntimeScope,
@@ -44,7 +45,7 @@ export function createKernel(options: ServiceOptions): Kernel {
   return {
     options,
     store,
-    life: new Lifecycle(store),
+    life: new Lifecycle(store, new OutputFiles(options.home ?? null)),
     bus,
     channels,
     ledger: new RunningLedger(),

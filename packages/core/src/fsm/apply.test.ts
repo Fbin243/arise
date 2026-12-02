@@ -38,7 +38,7 @@ describe("StepMachine.step", () => {
     const { store, life, questId } = rig();
     life.machine.step(questId, "build", { type: "ready" });
     life.machine.step(questId, "build", { type: "start" });
-    store.steps.set = () => {
+    store.steps.project = () => {
       throw new Error("disk full");
     };
     expect(() => life.machine.step(questId, "build", { type: "outcome", kind: "success", detail: "ok" })).toThrow("disk full");
