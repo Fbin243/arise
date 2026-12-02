@@ -138,6 +138,29 @@ Releases without an updater need one final manual installation once an updater-e
 No recoverable native updater, privileged Debian adapter or shell-independent recovery helper is available yet.
 There is no automatic desktop snapshot, rollback or recovery transaction in the current shell.
 
+### Revised delivery scope
+
+[Issue #107](https://github.com/Fbin243/arise/issues/107) now targets macOS installation and relaunch, a pause-and-wait
+confirmation for running quests, an offline home backup, clean owned-sidecar shutdown, version/build validation and
+restoration of the previous application on failure. Its acceptance still requires a scripted local macOS run using two
+locally built versions, a throwaway signing key, a localhost manifest and an isolated temporary installation, home and port.
+No test may contact the user's real daemon.
+
+[Issue #120](https://github.com/Fbin243/arise/issues/120) tracks production signing credentials and publication,
+notarized `/Applications` acceptance, Linux/Debian/Windows native acceptance and automatic checks. Those are not
+prerequisites for completing the revised local macOS scope of #107.
+
+The server now has a preparatory desktop handoff boundary, not a completed installer. Bearer-authenticated
+`POST /api/upgrade/desktop/prepare` requires a matching private `$ARISE_HOME/state/desktop-upgrade.json` nonce and an
+apply-capable desktop identity; existing shells still advertise no such capability. Preparation pauses new work and waits
+up to five minutes for current work to finish. A timeout or error cancels the handoff and resumes scheduling.
+`POST /api/upgrade/desktop/cancel` can cancel only a prepared or drained handoff, never a replacement or commit.
+
+An unfinished handoff holds boot automation in maintenance. Releasing it requires the same operation and nonce, a
+committing or restoring decision, a matching version/build, healthy database and assets, no readiness problems, and the
+current boot proof. Terminal outcomes do not hold subsequent boots. This boundary does not stop a sidecar, create a
+backup, replace an application or provide recovery; the native macOS transaction must supply those remaining steps.
+
 ### Native review and download preflight
 
 Packaged shells expose a restricted native bridge for release review, download, cancellation and status. This is not
@@ -217,8 +240,8 @@ application and a compatible offline home backup together. Never restore an old 
 candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
-Desktop updater acceptance remains blocked on the native transaction and platform installation adapters,
-and signed two-version update/rollback evidence from native macOS and every enabled Linux package format.
+The revised #107 acceptance remains blocked on the macOS transaction and the isolated, locally signed two-version
+macOS update/rollback run. Production and other-platform evidence belongs to #120.
 Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
 
 ## OpenCode
