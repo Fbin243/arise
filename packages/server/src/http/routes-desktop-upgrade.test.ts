@@ -89,3 +89,22 @@ test("strict input validation and unavailable shell capability leave maintenance
   expect((await f.request("cancel", { nonce: "wrong".repeat(8) })).status).toBe(409);
   expect(f.gate.phase).toBe("running");
 });
+
+test("native sealing excludes late cancellation and authenticated abort reopens an unchanged installation", async () => {
+  const f = fixture();
+  for (const action of ["seal", "abort"]) {
+    expect((await f.request(action, { nonce: f.nonce }, "")).status).toBe(401);
+    expect((await f.request(action, { nonce: f.nonce }, "Bearer wrong")).status).toBe(401);
+    expect((await f.request(action, { nonce: "short" })).status).toBe(400);
+  }
+  expect((await f.request("seal", { nonce: f.nonce })).status).toBe(409);
+  expect((await f.request("prepare", { nonce: f.nonce })).status).toBe(200);
+  expect((await f.request("seal", { nonce: "wrong".repeat(8) })).status).toBe(409);
+  expect((await f.request("seal", { nonce: f.nonce })).status).toBe(200);
+  expect(desktopHandoff(f.home)?.phase).toBe("stopping");
+  expect((await f.request("cancel", { nonce: f.nonce })).status).toBe(409);
+  expect(f.gate.phase).toBe("maintenance");
+  expect((await f.request("abort", { nonce: f.nonce })).status).toBe(200);
+  expect(f.gate.phase).toBe("running");
+  expect(desktopHandoff(f.home)?.phase).toBe("cancelled");
+});

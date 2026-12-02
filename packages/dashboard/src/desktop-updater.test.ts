@@ -12,13 +12,14 @@ const snapshot: DesktopSnapshot = {
 
 test("native review data is narrowed without treating publication support as apply capability", () => {
   expect(desktopSnapshot(snapshot)).toEqual(snapshot);
+  expect(desktopSnapshot({ ...snapshot, canInstall: true })).toMatchObject({ canInstall: true });
   expect(desktopSnapshot({ ...snapshot, review: null, target: null })).toMatchObject({ review: null, target: null, canInstall: false });
 });
 
 test("incompatible, malformed and unsafe native snapshots fail closed", () => {
   for (const value of [
-    null, true, {}, { ...snapshot, protocol: 2 }, { ...snapshot, canInstall: true },
-    { ...snapshot, canDownload: 1 }, { ...snapshot, phase: "installing" },
+    null, true, {}, { ...snapshot, protocol: 2 }, { ...snapshot, canInstall: true, target: "linux-x86_64-deb" },
+    { ...snapshot, canDownload: 1 }, { ...snapshot, phase: "unknown" },
     { ...snapshot, downloaded: -1 }, { ...snapshot, downloaded: NaN }, { ...snapshot, downloaded: 101 },
     { ...snapshot, downloaded: 1.5 }, { ...snapshot, error: {} }, { ...snapshot, review: {} },
     { ...snapshot, review: { ...snapshot.review, package: { size: -1 } } },

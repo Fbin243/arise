@@ -41,7 +41,15 @@ export function packageMacDesktop(options: Options, run: Run = execute): void {
       "UDZO",
       join(bundle, "dmg", `Arise_${version}_aarch64.dmg`),
     ]);
-    checked(["tar", "-czf", join(bundle, "macos", `Arise_${version}_aarch64.app.tar.gz`), "-C", join(bundle, "macos"), "Arise.app"]);
+    checked([
+      "tar",
+      "--disable-copyfile",
+      "-czf",
+      join(bundle, "macos", `Arise_${version}_aarch64.app.tar.gz`),
+      "-C",
+      join(bundle, "macos"),
+      "Arise.app",
+    ]);
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }

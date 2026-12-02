@@ -7,6 +7,7 @@ if (window === window.top) {
       review: (tag) => invoke("updater_review", { tag: tag ?? null }),
       download: (reviewId) => invoke("updater_download", { reviewId }),
       cancel: () => invoke("updater_cancel"),
+      install: (reviewId, confirmed) => invoke("updater_install", { reviewId, confirmed }),
     }),
   });
 }

@@ -32,3 +32,14 @@ pub fn updater_cancel(app: AppHandle, window: WebviewWindow) -> Result<updater::
     update_access::authorize(&app, &window)?;
     updater::cancel(&app)
 }
+
+#[tauri::command]
+pub fn updater_install(
+    app: AppHandle,
+    window: WebviewWindow,
+    review_id: String,
+    confirmed: bool,
+) -> Result<updater::Snapshot, String> {
+    update_access::authorize(&app, &window)?;
+    updater::install(&app, review_id, confirmed)
+}

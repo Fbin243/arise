@@ -9,6 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "updater_review",
         "updater_download",
         "updater_cancel",
+        "updater_install",
     ]);
     tauri_build::try_build(Attributes::new().app_manifest(commands))?;
     Ok(())

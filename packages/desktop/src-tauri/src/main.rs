@@ -10,10 +10,18 @@ mod process;
 mod status;
 mod tray;
 mod update_access;
+mod update_archive;
 mod update_commands;
+#[cfg(feature = "desktop-update-e2e")]
+mod update_e2e;
+mod update_helper;
+mod update_install;
 mod update_manifest;
 mod update_network;
+mod update_recovery;
 mod update_release;
+mod update_rpc;
+mod update_transaction;
 mod update_transport;
 mod updater;
 mod window;
@@ -76,6 +84,26 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() -> Result<(), tauri::Error> {
+    if let Some(path) = std::env::args()
+        .skip(1)
+        .collect::<Vec<_>>()
+        .as_slice()
+        .strip_prefix(&["--desktop-update-helper".to_string()])
+    {
+        if path.len() == 1 {
+            if update_helper::run(std::path::Path::new(&path[0])).is_err() {
+                std::process::exit(1);
+            }
+            return Ok(());
+        }
+    }
+    if let Ok(config) = Config::from_env() {
+        match update_recovery::startup(&config) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(_) => std::process::exit(1),
+        }
+    }
     let started = AtomicBool::new(false);
     let builder = tauri::Builder::default();
     #[cfg(feature = "desktop-automation")]
@@ -100,7 +128,8 @@ fn main() -> Result<(), tauri::Error> {
             update_commands::updater_status,
             update_commands::updater_review,
             update_commands::updater_download,
-            update_commands::updater_cancel
+            update_commands::updater_cancel,
+            update_commands::updater_install
         ])
         .on_page_load(move |webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -113,6 +142,8 @@ fn main() -> Result<(), tauri::Error> {
             update_access::install(app)?;
             create_window(app)?;
             tray::install(app)?;
+            #[cfg(feature = "desktop-update-e2e")]
+            update_e2e::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

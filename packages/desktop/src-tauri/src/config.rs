@@ -53,7 +53,34 @@ pub fn user_home() -> Option<PathBuf> {
 }
 
 pub fn upgrade_token() -> Result<Option<String>, String> {
+    #[cfg(feature = "desktop-update-e2e")]
+    if test_release().is_some() {
+        return Ok(None);
+    }
     resolve_upgrade_token(env::var("ARISE_UPGRADE_GITHUB_TOKEN"))
+}
+
+#[cfg(feature = "desktop-update-e2e")]
+pub fn test_release() -> Option<(String, String)> {
+    let base = env::var("ARISE_DESKTOP_TEST_RELEASES").ok()?;
+    let pin = env::var("ARISE_DESKTOP_TEST_PIN").ok()?;
+    let url = url::Url::parse(&base).ok()?;
+    if url.scheme() != "http"
+        || url.host_str() != Some("127.0.0.1")
+        || url.port().is_none_or(|port| port == 7777 || port == 0)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path() != "/releases"
+    {
+        return None;
+    }
+    Some((base, pin))
+}
+
+pub fn api_token() -> Option<String> {
+    env::var("ARISE_API_TOKEN").ok()
 }
 
 fn resolve_upgrade_token(value: Result<String, env::VarError>) -> Result<Option<String>, String> {

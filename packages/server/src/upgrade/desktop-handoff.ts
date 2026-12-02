@@ -14,13 +14,16 @@ const schema = z.looseObject({
   phase: z.enum([
     "prepared",
     "drained",
+    "stopping",
     "stopped",
     "backed-up",
+    "swapping",
     "swapped",
     "checking",
     "committing",
     "committed",
     "restoring",
+    "rollback-committing",
     "rolled-back",
     "cancelled",
     "recovery-required",
@@ -60,10 +63,10 @@ export function desktopCanCommit(home: string, boot: BootUpgrade, readiness: Rea
     handoff === undefined ||
     handoff.operation !== boot.operation ||
     handoff.nonce !== boot.nonce ||
-    !["committing", "restoring"].includes(handoff.phase)
+    !["committing", "restoring", "rollback-committing"].includes(handoff.phase)
   )
     return false;
-  const expected = handoff.phase === "restoring" ? handoff.current : handoff.target;
+  const expected = handoff.phase === "committing" ? handoff.target : handoff.current;
   return (
     readiness.phase === "maintenance" &&
     readiness.operation === boot.operation &&
@@ -76,17 +79,24 @@ export function desktopCanCommit(home: string, boot: BootUpgrade, readiness: Rea
   );
 }
 
-export async function cancelDesktop(d: { home: string; gate: MaintenanceGate }, nonce: string): Promise<boolean> {
+export async function cancelDesktop(d: { home: string; gate: MaintenanceGate }, nonce: string, sealed = false): Promise<boolean> {
   const handoff = desktopHandoff(d.home);
   if (
     handoff === undefined ||
     handoff.nonce !== nonce ||
-    !["prepared", "drained"].includes(handoff.phase) ||
+    !(sealed ? ["prepared", "drained", "stopping"] : ["prepared", "drained"]).includes(handoff.phase) ||
     (d.gate.operation !== null && d.gate.operation !== handoff.operation)
   )
     return false;
   writeAtomic(join(d.home, "state", "desktop-upgrade.json"), JSON.stringify({ ...handoff, phase: "cancelled" }), 0o600);
   if (d.gate.operation === handoff.operation) await d.gate.releaseAsync(handoff.operation);
+  return true;
+}
+
+export function sealDesktop(d: { home: string; gate: MaintenanceGate }, nonce: string): boolean {
+  const handoff = desktopHandoff(d.home);
+  if (handoff?.nonce !== nonce || handoff.phase !== "drained" || d.gate.operation !== handoff.operation) return false;
+  writeAtomic(join(d.home, "state", "desktop-upgrade.json"), JSON.stringify({ ...handoff, phase: "stopping" }), 0o600);
   return true;
 }
 

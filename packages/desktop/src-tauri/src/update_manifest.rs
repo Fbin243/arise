@@ -9,6 +9,14 @@ use url::Url;
 pub const RELEASES: &str = "https://github.com/Fbin243/arise/releases";
 pub const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
 
+fn releases() -> String {
+    #[cfg(feature = "desktop-update-e2e")]
+    if let Some((base, _)) = crate::config::test_release() {
+        return base;
+    }
+    RELEASES.into()
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Package {
@@ -36,6 +44,10 @@ struct Envelope {
 }
 
 pub fn public_key() -> Result<String, String> {
+    #[cfg(feature = "desktop-update-e2e")]
+    if let Some((_, pin)) = crate::config::test_release() {
+        return Ok(pin);
+    }
     let config: serde_json::Value =
         serde_json::from_str(include_str!("../tauri.conf.json")).map_err(|e| e.to_string())?;
     config["plugins"]["updater"]["pubkey"]
@@ -79,7 +91,7 @@ pub fn authenticate(bytes: &[u8], envelope: &[u8], key: &[u8; 32]) -> Result<(),
 
 pub fn endpoint(tag: Option<&str>) -> Result<String, String> {
     match tag {
-        None => Ok(format!("{RELEASES}/latest/download/latest.json")),
+        None => Ok(format!("{}/latest/download/latest.json", releases())),
         Some(tag) => {
             let version = tag
                 .strip_prefix('v')
@@ -89,12 +101,21 @@ pub fn endpoint(tag: Option<&str>) -> Result<String, String> {
             if tag != format!("v{version}") {
                 return Err("invalid prerelease tag".into());
             }
-            Ok(format!("{RELEASES}/download/{tag}/latest.json"))
+            Ok(format!("{}/download/{tag}/latest.json", releases()))
         }
     }
 }
 
 pub fn trusted_url(url: &Url) -> bool {
+    #[cfg(feature = "desktop-update-e2e")]
+    if let Some((base, _)) = crate::config::test_release() {
+        if let Ok(origin) = Url::parse(&base) {
+            return url.origin() == origin.origin()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.path().starts_with("/releases/");
+        }
+    }
     url.scheme() == "https"
         && url.username().is_empty()
         && url.password().is_none()
@@ -137,7 +158,7 @@ pub fn validate(
         .get(target)
         .ok_or("installed format is not published")?;
     let url = Url::parse(&package.url).map_err(|_| "invalid package URL")?;
-    let base = format!("{RELEASES}/download/v{version}/");
+    let base = format!("{}/download/v{version}/", releases());
     if !trusted_url(&url)
         || !package.url.starts_with(&base)
         || url.query().is_some()
@@ -145,7 +166,12 @@ pub fn validate(
         || package.size == 0
         || package.size > MAX_PACKAGE
         || !hex_hash(&package.sha256)
-        || !hex_hash(&package.assets_hash)
+        || !(hex_hash(&package.assets_hash)
+            || (package.assets_hash.len() == 16
+                && package
+                    .assets_hash
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit())))
         || package.build_id
             != format!(
                 "{:x}",
@@ -266,5 +292,24 @@ mod tests {
         let deb = manifest("linux-x86_64-deb", ".AppImage");
         assert!(validate(&deb, "linux-x86_64-deb", "1.2.0", None).is_err());
         assert!(validate(&deb, "linux-x86_64-deb", "1.2.0", Some("v2.0.0-rc.1")).is_err());
+    }
+
+    #[test]
+    fn packaged_dashboard_short_hash_derives_the_authenticated_build_identity() {
+        let target = "darwin-aarch64";
+        let mut publication = manifest(target, ".app.tar.gz");
+        if let Some(package) = publication.platforms.get_mut(target) {
+            package.assets_hash = "0123456789abcdef".into();
+            package.build_id =
+                format!("{:x}", Sha256::digest("arise-build:2.0.0:0123456789abcdef"))[..16].into();
+        }
+        assert!(matches!(
+            validate(&publication, target, "1.2.0", None),
+            Ok(Some(_))
+        ));
+        if let Some(package) = publication.platforms.get_mut(target) {
+            package.assets_hash = "0123456789abcde".into();
+        }
+        assert!(validate(&publication, target, "1.2.0", None).is_err());
     }
 }

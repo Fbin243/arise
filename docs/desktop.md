@@ -117,7 +117,8 @@ You never need the app. With the daemon running (`arise daemon`), `arise dashboa
 
 Desktop sidecars report `installation.applyMechanism: "desktop"` in `/api/version` and `arise upgrade version --json`.
 This identifies the required owner, not an available updater. A parent PID alone does not prove that the shell supports
-verified, recoverable upgrades. The current shell still requires manual installation and reports `canApply: false`.
+verified, recoverable upgrades. A writable, user-owned macOS application with its own live sidecar can advertise
+`canApply: true` with `applyMechanism: desktop`; other installations remain manual.
 The dashboard and standalone apply coordinator refuse to route desktop updates through the standalone binary replacement
 path, even if a review incorrectly advertises apply capability. Browser, source and independently installed CLI upgrades
 retain their existing behavior. Automatic background desktop checks are not enabled.
@@ -135,8 +136,8 @@ require an OS-authorized package-manager operation on a verified `.deb`, never a
 previous verified `.deb` before approving any package change, including the RC1 transition described above.
 
 Releases without an updater need one final manual installation once an updater-enabled release becomes available.
-No recoverable native updater, privileged Debian adapter or shell-independent recovery helper is available yet.
-There is no automatic desktop snapshot, rollback or recovery transaction in the current shell.
+The native macOS updater installs complete verified application bundles. Other platforms still require manual installation;
+there is no privileged Debian adapter.
 
 ### Revised delivery scope
 
@@ -150,22 +151,24 @@ No test may contact the user's real daemon.
 notarized `/Applications` acceptance, Linux/Debian/Windows native acceptance and automatic checks. Those are not
 prerequisites for completing the revised local macOS scope of #107.
 
-The server now has a preparatory desktop handoff boundary, not a completed installer. Bearer-authenticated
+The server and native shell share a private desktop handoff. Bearer-authenticated
 `POST /api/upgrade/desktop/prepare` requires a matching private `$ARISE_HOME/state/desktop-upgrade.json` nonce and an
-apply-capable desktop identity; existing shells still advertise no such capability. Preparation pauses new work and waits
+apply-capable desktop identity. Capability requires a private ownership record, the actual bundled sidecar path, a live
+parent shell and a user-owned writable macOS application. Preparation pauses new work and waits
 up to five minutes for current work to finish. A timeout or error cancels the handoff and resumes scheduling.
 `POST /api/upgrade/desktop/cancel` can cancel only a prepared or drained handoff, never a replacement or commit.
+The native-only seal step closes cancellation before shutdown; an abort can release this seal only before replacement.
 
 An unfinished handoff holds boot automation in maintenance. Releasing it requires the same operation and nonce, a
 committing or restoring decision, a matching version/build, healthy database and assets, no readiness problems, and the
-current boot proof. Terminal outcomes do not hold subsequent boots. This boundary does not stop a sidecar, create a
-backup, replace an application or provide recovery; the native macOS transaction must supply those remaining steps.
+current boot proof. Terminal outcomes do not hold subsequent boots. Awaiting approval prompts remain persisted rather
+than being discarded or resolved by the updater.
 
 ### Native review and download preflight
 
-Packaged shells expose a restricted native bridge for release review, download, cancellation and status. This is not
-desktop apply capability: `/api/version` continues to report `canApply: false`, and **Install and restart** remains
-disabled. Startup pages, other windows, development pages and origins other than the exact configured loopback dashboard
+Packaged shells expose a restricted native bridge for release review, download, installation, cancellation and status.
+**Install and restart** requires a verified download, validated macOS ownership and explicit confirmation to pause new
+quests, await current work, back up the home and restart. Startup pages, other windows, development pages and origins other than the exact configured loopback dashboard
 origin receive no updater permission. The dashboard never receives raw updater-plugin, filesystem, process or package-manager
 permissions. Native commands independently validate the invoking window and origin; review and download also require a live
 sidecar whose ownership record matches the shell. Externally owned daemons are not stopped or replaced.
@@ -197,7 +200,8 @@ configuration or manual access; the dashboard has no credential-forwarding fallb
 The shell retains at most one verified package in memory. Cancellation aborts the request, clears cached bytes and invalidates
 late progress/completion. Reopening the dashboard reads the shell's current status; **Refresh desktop status** reconciles an
 unknown IPC response without replaying a request. Progress is polled only while a native request is active. Quitting the shell
-discards the download: it is not a durable staged installer, retained rollback package or recovery journal.
+discards an uninstalled download. Once installation begins, the shell safely extracts and verifies the application seal,
+copies an independent recovery helper, and persists a private operation journal before draining the daemon.
 
 ### Signed desktop release metadata
 
@@ -225,24 +229,43 @@ Linux entries are format-specific (`linux-x86_64-appimage`, `linux-x86_64-deb`, 
 a future native adapter must choose the installed format explicitly. A Debian signature does not authorize package
 installation or provide a privileged adapter. The published `desktop-updater.pub` is informational, not a trust source.
 
-Publication, native review and verified download do not enable desktop apply support: installation still fails closed until
-the recoverable replacement transaction and platform authorization adapters are implemented. Native preflight consumes the
-signed identity metadata, but no code installs the downloaded bytes or restarts the shell.
+Publication alone does not enable desktop apply support. The macOS installer additionally validates ownership and writability,
+binds installation to the confirmed review and re-verifies cached package bytes. Linux and Debian remain review/download only.
 Private releases require the native upgrade-token configuration above or GitHub access through the manual download flow.
 Stable users must not receive prereleases without explicit opt-in.
 
 ### Recovery guidance
 
 Standalone upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`;
-these do not currently cover desktop application replacement. Keep manual backups and the previous application outside
-the installation being replaced. If the new application fails before accepting work, quit it and restore the previous
+these are separate from desktop replacement. Desktop operations retain `plan.json`, `helper.log`, `home.tar.gz` and
+`previous.app` in a private `.arise-update-<nonce>` sibling of the installed application. The helper runs outside the app,
+requires clean owned-sidecar shutdown before backing up the entire home, and swaps the complete application. The candidate
+starts in maintenance; its version, build identity, boot proof, database and assets must pass before work resumes.
+
+A pre-commit failure stops only the identified candidate, restores the previous application and offline home, verifies
+the old daemon, and resumes it. Failed homes and failed applications are retained for diagnosis. An interrupted helper
+uses its durable phase and an exclusive lock to resume recovery. Commit-response ambiguity never triggers data rollback:
+the helper reconciles the actual running identity and maintenance state first. Reopened dashboards show committed,
+rolled-back or recovery-required outcomes without resubmitting installation.
+
+For manual recovery, retain logs and backups outside the installation being replaced. If the new application fails before accepting work, quit it and restore the previous
 application and a compatible offline home backup together. Never restore an old data snapshot automatically after the
 candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
-The revised #107 acceptance remains blocked on the macOS transaction and the isolated, locally signed two-version
-macOS update/rollback run. Production and other-platform evidence belongs to #120.
-Mocked lifecycle tests and headless bundle smoke checks do not establish that acceptance.
+The isolated local acceptance builds two real versions, ad-hoc seals them, signs localhost release metadata and packages
+with a throwaway key, preserves a pending approval across upgrade and rollback, and rejects tampered downloads:
+
+```bash
+ARISE_DESKTOP_E2E=1 bun test --timeout 600000 scripts/desktop-e2e-build.test.ts
+ARISE_DESKTOP_E2E=1 bun test --timeout 600000 scripts/desktop-update-e2e.test.ts
+```
+
+Evidence, build logs, helper journals and isolated homes remain under the path recorded in ignored
+`local/desktop-e2e-path`. The test-only compile feature uses a separate application identifier and accepts only an explicit
+localhost release endpoint; production builds cannot override their pinned trust through these test settings.
+Production and other-platform evidence belongs to #120. Local evidence does not establish notarized `/Applications`
+or Linux/Debian/Windows acceptance. Do not upload or edit a PR automatically; attach retained evidence during the review handoff.
 
 ## OpenCode
 

@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [features]
 desktop-automation = ["dep:tauri-plugin-wdio-webdriver"]
+desktop-update-e2e = ["tauri/custom-protocol"]
 
 [dependencies]
 tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
@@ -30,6 +31,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 semver = "1"
 sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
 
 [dev-dependencies]
 http = "1"

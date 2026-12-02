@@ -7,7 +7,7 @@ function useDesktopUpdater(bridge: DesktopBridge) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
-  const busy = snapshot?.phase === "reviewing" || snapshot?.phase === "downloading";
+  const busy = snapshot?.phase === "reviewing" || snapshot?.phase === "downloading" || snapshot?.phase === "installing";
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +16,7 @@ function useDesktopUpdater(bridge: DesktopBridge) {
         const next = desktopSnapshot(await bridge.status());
         if (!active) return;
         setSnapshot(next);
-        if (next.phase === "reviewing" || next.phase === "downloading") timer = setTimeout(() => {
+        if (next.phase === "reviewing" || next.phase === "downloading" || next.phase === "installing") timer = setTimeout(() => {
           poll().catch((cause: unknown) => { if (active) setError(String(cause)); });
         }, 500);
       } catch (cause) {
@@ -46,6 +46,7 @@ function useDesktopUpdater(bridge: DesktopBridge) {
 export function DesktopUpgradeControls({ bridge }: { bridge: DesktopBridge }) {
   const [candidate, setCandidate] = useState(false);
   const [tag, setTag] = useState("");
+  const [confirmedReview, setConfirmedReview] = useState<string>();
   const [unexpectedError, setUnexpectedError] = useState("");
   const { snapshot, error, pending, busy, request } = useDesktopUpdater(bridge);
   const review = snapshot?.review;
@@ -85,11 +86,22 @@ export function DesktopUpgradeControls({ bridge }: { bridge: DesktopBridge }) {
       <button type="button" className={button}
         disabled={!snapshot?.canDownload || pending || busy || snapshot.phase === "downloaded"}
         onClick={() => submit(() => bridge.download(review.id))}>Download verified desktop package</button>
-      <button type="button" className={button} disabled>Install and restart (recovery unavailable)</button>
+      {snapshot?.canInstall && <label className="flex gap-2">
+        <input type="checkbox" checked={confirmedReview === review.id} disabled={pending || busy}
+          onChange={(event) => setConfirmedReview(event.target.checked ? review.id : undefined)} />
+        Pause new quests and wait for running work; preserve awaiting prompts, back up ARISE_HOME, then install and restart.
+      </label>}
+      <button type="button" className={button}
+        disabled={!snapshot?.canInstall || pending || busy || snapshot.phase !== "downloaded" || confirmedReview !== review.id}
+        onClick={() => submit(() => bridge.install(review.id, confirmedReview === review.id))}>Install and restart</button>
     </section>}
     {snapshot?.phase === "current" && <p>No newer release is available for this shell.</p>}
-    {snapshot?.phase === "downloaded" && <p role="status">Signature and hash verified. This memory-only download is not an installation or a rollback package.
-      Installation, restart and automatic backup are unavailable. Quitting the shell discards the download.</p>}
+    {snapshot?.phase === "downloaded" && <p role="status">Signature and hash verified. The memory-only download is discarded on quit unless you install.
+      Installation retains the previous app and an offline data backup for recovery.</p>}
+    {snapshot?.phase === "installing" && <p role="status">Pausing quests and awaiting running work. The shell will restart after a clean shutdown and offline backup. Cancel is available before shutdown.</p>}
+    {snapshot?.phase === "committed" && <p role="status">Desktop upgrade verified after relaunch. Quests have resumed.</p>}
+    {snapshot?.phase === "rolled-back" && <p role="status">Upgrade failed. The previous app and offline data backup were restored and verified; quests have resumed.</p>}
+    {snapshot?.phase === "recovery-required" && <p role="alert">Commit outcome requires reconciliation. No automatic data rollback will occur after work may have resumed. Retained recovery files remain available.</p>}
     <p className={hint}>Native requests never use the standalone daemon apply endpoint. Private-release credentials stay in the shell environment; the dashboard cannot read or set them.</p>
   </section>;
 }

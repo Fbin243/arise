@@ -34,6 +34,7 @@ test("seals sidecar, executable and app before creating either distribution arti
   expect(commands[5]?.at(-1)).toBe(join(options.bundle, "dmg/Arise_1.2.0-rc.1_aarch64.dmg"));
   expect(commands[6]).toEqual([
     "tar",
+    "--disable-copyfile",
     "-czf",
     join(options.bundle, "macos/Arise_1.2.0-rc.1_aarch64.app.tar.gz"),
     "-C",

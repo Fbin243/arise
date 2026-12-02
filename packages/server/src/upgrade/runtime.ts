@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { embeddedAssetsHash, runtimeKind } from "../boot/assets.js";
+import { bootConfig, readProcessEnv } from "../boot/env.js";
 import { type Identity, createIdentity } from "./identity.js";
 import { detectInstallation } from "./installation.js";
 
@@ -16,6 +17,7 @@ export function processIdentity(parentPid?: number): Identity {
       platform: process.platform,
       arch: process.arch,
       uid: process.getuid?.(),
+      desktopHome: bootConfig(readProcessEnv()).home,
     }),
   );
   return cached;

@@ -37,7 +37,8 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
                 .permission("allow-updater-status")
                 .permission("allow-updater-review")
                 .permission("allow-updater-download")
-                .permission("allow-updater-cancel"),
+                .permission("allow-updater-cancel")
+                .permission("allow-updater-install"),
         )?;
     }
     Ok(())

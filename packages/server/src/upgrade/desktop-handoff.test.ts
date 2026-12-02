@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MaintenanceGate } from "../app/maintenance.js";
 import { createIdentity } from "./identity.js";
-import { cancelDesktop, desktopBoot, desktopCanCommit, desktopHandoff, prepareDesktop } from "./desktop-handoff.js";
+import { cancelDesktop, desktopBoot, desktopCanCommit, desktopHandoff, prepareDesktop, sealDesktop } from "./desktop-handoff.js";
 import { writeAtomic } from "./fsio.js";
 import { proofOf, type Readiness } from "./worker-types.js";
 
@@ -102,6 +102,19 @@ test("cancelling an in-flight drain cannot be overwritten by late completion", a
   expect(f.gate.phase).toBe("running");
 });
 
+test("sealing drain makes UI cancellation unable to race sidecar shutdown", async () => {
+  const f = fixture();
+  expect(sealDesktop(f, f.handoff.nonce)).toBe(false);
+  expect(await prepareDesktop(f, f.handoff.nonce)).toBe(true);
+  expect(sealDesktop(f, "wrong")).toBe(false);
+  expect(sealDesktop(f, f.handoff.nonce)).toBe(true);
+  expect(desktopHandoff(f.home)?.phase).toBe("stopping");
+  expect(await cancelDesktop(f, f.handoff.nonce)).toBe(false);
+  expect(f.gate.phase).toBe("maintenance");
+  expect(await cancelDesktop(f, f.handoff.nonce, true)).toBe(true);
+  expect(f.gate.phase).toBe("running");
+});
+
 test("another operation, unknown ownership and wrong nonces cannot pause or release work", async () => {
   const f = fixture();
   expect(await prepareDesktop(f, "wrong")).toBe(false);
@@ -158,6 +171,8 @@ test("commit requires the exact durable decision, boot proof, healthy assets and
   expect(desktopCanCommit(f.home, { ...boot, operation: "desktop-other" }, ready(f))).toBe(false);
   f.save("restoring");
   expect(desktopCanCommit(f.home, boot, ready(f))).toBe(false);
+  expect(desktopCanCommit(f.home, boot, { ...ready(f), productVersion: "1.0.0", buildId: "old-build" })).toBe(true);
+  f.save("rollback-committing");
   expect(desktopCanCommit(f.home, boot, { ...ready(f), productVersion: "1.0.0", buildId: "old-build" })).toBe(true);
 });
 

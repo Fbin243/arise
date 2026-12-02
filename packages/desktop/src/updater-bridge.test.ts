@@ -12,6 +12,7 @@ interface Page {
     review(tag?: string): Promise<unknown>;
     download(id: string): Promise<unknown>;
     cancel(): Promise<unknown>;
+    install(id: string, confirmed: boolean): Promise<unknown>;
   };
 }
 
@@ -38,14 +39,16 @@ test("the frozen native bridge exposes only review, bounded download, status and
   await bridge.review("v2.0.0-rc.1");
   await bridge.download("review-id");
   await bridge.cancel();
+  await bridge.install("review-id", true);
   expect(calls).toEqual([
     ["updater_status", undefined],
     ["updater_review", { tag: null }],
     ["updater_review", { tag: "v2.0.0-rc.1" }],
     ["updater_download", { reviewId: "review-id" }],
     ["updater_cancel", undefined],
+    ["updater_install", { reviewId: "review-id", confirmed: true }],
   ]);
-  expect(Object.keys(bridge).sort()).toEqual(["cancel", "download", "protocol", "review", "status"]);
+  expect(Object.keys(bridge).sort()).toEqual(["cancel", "download", "install", "protocol", "review", "status"]);
 });
 
 test("subframes do not receive the bridge and remote grants contain no installer or raw updater permissions", () => {
@@ -59,8 +62,9 @@ test("subframes do not receive the bridge and remote grants contain no installer
     '.permission("allow-updater-review")',
     '.permission("allow-updater-download")',
     '.permission("allow-updater-cancel")',
+    '.permission("allow-updater-install")',
   ]);
   expect(access).toContain(".local(false)");
   const commands = readFileSync(new URL("../src-tauri/src/update_commands.rs", import.meta.url), "utf8");
-  expect(commands.match(/update_access::authorize\(&app, &window\)\?/g)).toHaveLength(4);
+  expect(commands.match(/update_access::authorize\(&app, &window\)\?/g)).toHaveLength(5);
 });

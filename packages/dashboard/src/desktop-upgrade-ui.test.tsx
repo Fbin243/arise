@@ -53,6 +53,7 @@ async function mount(overrides: Partial<DesktopBridge> = {}) {
     review: async (tag) => { calls.push(["review", tag]); return snapshot({ phase: "available", review }); },
     download: async (id) => { calls.push(["download", id]); return snapshot({ phase: "downloaded", review, downloaded: 100 }); },
     cancel: async () => { calls.push(["cancel"]); return snapshot({ phase: "cancelled" }); },
+    install: async (id, confirmed) => { calls.push(["install", id, confirmed]); return snapshot({ phase: "installing", review }); },
     ...overrides,
   };
   Reflect.defineProperty(browser, "__ARISE_UPDATER__", { configurable: true, value: bridge });
@@ -97,7 +98,7 @@ test("native review and verified download bypass standalone apply and never impl
   expect(container.textContent).toContain("Signature and hash verified");
   expect(container.textContent).toContain("memory-only");
   expect(container.querySelector("progress")?.value).toBe(100);
-  await click(container, "Install and restart (recovery unavailable)");
+  await click(container, "Install and restart");
   expect(calls).toHaveLength(2);
   expect(requests.some((url) => url.includes("/inspect") || url.includes("/apply"))).toBe(false);
 });
@@ -114,6 +115,26 @@ test("download cancellation is native and progress remains bounded by the review
   expect(cancellations).toBe(1);
   expect(container.textContent).toContain("cancelled");
   expect(container.querySelector("progress")).toBeNull();
+});
+
+test("validated macOS installation requires a review-bound explicit backup and quest confirmation", async () => {
+  const ready = snapshot({ canInstall: true, phase: "downloaded", review, downloaded: 100 });
+  const { container, calls, requests } = await mount({ status: async () => ready });
+  await click(container, "Install and restart", true);
+  expect(calls).toEqual([]);
+  const checkbox = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((node) => node.parentElement?.textContent?.includes("Pause new quests"));
+  if (!checkbox) throw new Error("Missing installation acknowledgement");
+  await act(async () => checkbox.click());
+  await click(container, "Install and restart", true);
+  expect(calls).toEqual([["install", "native-review", true]]);
+  expect(calls).toHaveLength(1);
+  expect(requests.some((url) => url.includes("/apply") || url.includes("/inspect"))).toBe(false);
+});
+
+test.each(["committed", "rolled-back", "recovery-required"] as const)("reopened dashboard reconciles durable %s without replaying installation", async (phase) => {
+  const { container, calls } = await mount({ status: async () => snapshot({ phase, review: null, error: phase === "rolled-back" ? "candidate failed; previous app restored" : null }) });
+  expect(container.textContent).toContain(phase);
+  expect(calls).toEqual([]);
 });
 
 test("native state is recoverable after a lost IPC response without replaying review or download", async () => {
@@ -146,7 +167,7 @@ test("reopened dashboards reconcile the native download and poll only while it i
 });
 
 test("incompatible native capabilities fail closed instead of falling back to standalone apply", async () => {
-  const { container, calls, requests } = await mount({ status: async () => ({ ...snapshot(), canInstall: true }) });
+  const { container, calls, requests } = await mount({ status: async () => ({ ...snapshot(), canInstall: "yes" }) });
   expect(container.textContent).toContain("Unsupported native updater capability");
   await click(container, "Check for updates");
   expect(calls).toEqual([]);

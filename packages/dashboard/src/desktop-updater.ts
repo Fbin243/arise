@@ -4,6 +4,7 @@ export interface DesktopBridge {
   review(tag?: string): Promise<unknown>;
   download(reviewId: string): Promise<unknown>;
   cancel(): Promise<unknown>;
+  install(reviewId: string, confirmed: boolean): Promise<unknown>;
 }
 
 interface DesktopReview {
@@ -20,9 +21,9 @@ export interface DesktopSnapshot {
   target: string | null;
   canReview: boolean;
   canDownload: boolean;
-  canInstall: false;
+  canInstall: boolean;
   blocker: string;
-  phase: "idle" | "reviewing" | "current" | "available" | "downloading" | "downloaded" | "cancelled" | "error";
+  phase: "idle" | "reviewing" | "current" | "available" | "downloading" | "downloaded" | "installing" | "committed" | "rolled-back" | "recovery-required" | "cancelled" | "error";
   review: DesktopReview | null;
   downloaded: number;
   error: string | null;
@@ -34,7 +35,7 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function bridge(value: unknown): value is DesktopBridge {
   return record(value) && value["protocol"] === 1 && typeof value["status"] === "function" &&
-    typeof value["review"] === "function" && typeof value["download"] === "function" && typeof value["cancel"] === "function";
+    typeof value["review"] === "function" && typeof value["download"] === "function" && typeof value["cancel"] === "function" && typeof value["install"] === "function";
 }
 
 export function desktopBridge(): DesktopBridge | null {
@@ -64,7 +65,7 @@ function parseReview(value: unknown): DesktopReview | null {
 
 function phase(value: unknown): DesktopSnapshot["phase"] {
   switch (value) {
-    case "idle": case "reviewing": case "current": case "available": case "downloading": case "downloaded": case "cancelled": case "error":
+    case "idle": case "reviewing": case "current": case "available": case "downloading": case "downloaded": case "installing": case "committed": case "rolled-back": case "recovery-required": case "cancelled": case "error":
       return value;
     default:
       throw new Error("Unsupported native updater state");
@@ -72,16 +73,17 @@ function phase(value: unknown): DesktopSnapshot["phase"] {
 }
 
 export function desktopSnapshot(value: unknown): DesktopSnapshot {
-  if (!record(value) || value["protocol"] !== 1 || value["canInstall"] !== false ||
+  if (!record(value) || value["protocol"] !== 1 || typeof value["canInstall"] !== "boolean" ||
     typeof value["canReview"] !== "boolean" || typeof value["canDownload"] !== "boolean") {
     throw new Error("Unsupported native updater capability; reconnect to a compatible shell");
   }
   const review = parseReview(value["review"]);
   const downloaded = count(value["downloaded"]);
+  if (value["canInstall"] && value["target"] !== "darwin-aarch64") throw new Error("Unsupported native installation target");
   if (review !== null && downloaded > review.package.size) throw new Error("Native download exceeds the reviewed package size");
   return {
     protocol: 1, shellVersion: text(value["shellVersion"]), target: value["target"] === null ? null : text(value["target"]),
-    canReview: value["canReview"], canDownload: value["canDownload"], canInstall: false,
+    canReview: value["canReview"], canDownload: value["canDownload"], canInstall: value["canInstall"],
     blocker: text(value["blocker"]), phase: phase(value["phase"]), review, downloaded,
     error: value["error"] === null ? null : text(value["error"]),
   };
