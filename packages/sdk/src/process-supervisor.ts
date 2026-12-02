@@ -118,7 +118,7 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
   if (observed.status !== "alive" || observed.identity.groupId !== deps.pid) throw new Error("supervisor identity unavailable");
   const self = observed.identity;
   const entry = deps.register(input.root, input.owner, self);
-  let owner = input.owner;
+  let owner: ProcessIdentity | undefined = input.owner;
   let stopping = false;
   const stop = (): void => {
     if (stopping) return;
@@ -128,7 +128,7 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
   };
   deps.onSignal(stop);
   const check = (): void => {
-    if (sameProcess(owner, deps) === false) stop();
+    if (owner !== undefined && sameProcess(owner, deps) === false) stop();
     if (input.parent !== undefined && sameProcess(input.parent, deps) === false) stop();
   };
   check();
@@ -156,7 +156,10 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
       ...(input.logFile === undefined ? {} : { logFile: input.logFile }),
     });
     const identity = child.pid === undefined ? undefined : deps.probe(child.pid);
-    if (input.handoff) owner = transfer(input.root, entry, identity);
+    if (input.handoff) {
+      transfer(input.root, entry, identity);
+      owner = undefined;
+    }
     const [exitCode] = await Promise.all([
       child.exited,
       deps.send({ type: "started", identity: identity?.status === "alive" ? identity.identity : undefined }).then((sent) => {

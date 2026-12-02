@@ -47,17 +47,23 @@ function groupExists(pid: number): boolean {
   }
 }
 
-function childOf(pid: number, startId = processLockDeps.startId(pid)): Child {
-  const observed = probeProcess(pid);
+export function childOf(pid: number, startId = processLockDeps.startId(pid), probe = probeProcess): Child {
+  const observed = probe(pid);
   const group = observed.status === "alive" && observed.identity.startId === startId ? observed.identity.groupId : undefined;
-  const alive = () => startId !== "" && processAlive(pid) && processLockDeps.startId(pid) === startId;
+  const alive = () => {
+    if (startId === "") return false;
+    const current = probe(pid);
+    return current.status === "unknown" || (current.status === "alive" && current.identity.startId === startId);
+  };
   return {
     pid,
     startId,
     alive,
     stopped: () => !alive() && (group === undefined || !groupExists(group)),
     kill: (name) => {
-      if (alive() && group !== undefined) signal(-group, name);
+      const current = probe(pid);
+      if (current.status === "alive" && current.identity.startId === startId && current.identity.groupId === group)
+        signal(-current.identity.groupId, name);
     },
   };
 }

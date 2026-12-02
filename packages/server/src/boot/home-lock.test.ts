@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { ProcessObservation } from "@arise/sdk/process";
 import { type LockDeps, acquireHomeLock, acquireHomeLockWithin, homeLockPath, liveHolder, processLockDeps } from "./home-lock.js";
 
 const dirs: string[] = [];
@@ -39,6 +40,51 @@ function seedGuard(dir: string, evidence: string | Buffer = JSON.stringify({ pid
 }
 
 describe("home lock", () => {
+  test("one coherent observation preserves unknown owners and detects death or reuse", () => {
+    const dir = home();
+    mkdirSync(dirname(homeLockPath(dir)), { recursive: true });
+    const holder = { pid: 10, startId: "recorded" };
+    writeFileSync(homeLockPath(dir), JSON.stringify(holder));
+    let observation: ProcessObservation = { status: "unknown" };
+    let queries = 0;
+    const d: LockDeps = {
+      alive: () => {
+        throw new Error("duplicate liveness query");
+      },
+      startId: () => {
+        throw new Error("duplicate identity query");
+      },
+      observe: () => {
+        queries++;
+        return observation;
+      },
+    };
+    expect(liveHolder(dir, d)).toEqual(holder);
+    expect(queries).toBe(1);
+    observation = { status: "alive", identity: { pid: 10, startId: "recorded", groupId: 10 } };
+    expect(liveHolder(dir, d)).toEqual(holder);
+    observation = { status: "alive", identity: { pid: 10, startId: "reused", groupId: 10 } };
+    expect(liveHolder(dir, d)).toBeUndefined();
+    observation = { status: "dead" };
+    expect(liveHolder(dir, d)).toBeUndefined();
+    expect(queries).toBe(4);
+    expect(JSON.parse(readFileSync(homeLockPath(dir), "utf8"))).toEqual(holder);
+  });
+
+  test("acquisition observes its own start identity only once", () => {
+    let queries = 0;
+    const acquired = acquireHomeLock(home(), 10, {
+      alive: () => true,
+      startId: () => {
+        queries++;
+        return "mine";
+      },
+    });
+    expect(acquired.ok).toBe(true);
+    expect(queries).toBe(1);
+    if (acquired.ok) acquired.release();
+  });
+
   test("legacy macOS start times cannot evict a live owner after identity normalization", () => {
     const dir = home();
     mkdirSync(dirname(homeLockPath(dir)), { recursive: true });

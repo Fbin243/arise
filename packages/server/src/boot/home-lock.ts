@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { probeProcess } from "@arise/sdk/process";
+import { probeProcess, type ProcessObservation } from "@arise/sdk/process";
 import { inspectGuard, type LockHolder, removeStaleGuard, sameInode } from "./home-guard.js";
 
 export interface LockDeps {
@@ -10,6 +10,7 @@ export interface LockDeps {
   gone?(pid: number): boolean;
   comparableGuardIds?(recorded: string, current: string): boolean;
   sameStart?(recorded: string, current: string): boolean;
+  observe?(pid: number): ProcessObservation;
 }
 
 type GuardConflict = { kind: "live"; pid: number } | { kind: "unverifiable" } | { kind: "stale"; cause?: unknown };
@@ -29,6 +30,7 @@ export function homeLockPath(home: string): string {
 }
 
 export const processLockDeps = {
+  observe: probeProcess,
   alive(pid: number) {
     return probeProcess(pid).status !== "dead";
   },
@@ -60,6 +62,11 @@ function readHolder(path: string): LockHolder | undefined {
 
 function live(holder: LockHolder, deps: LockDeps): boolean {
   if (holder.startId === "") return true;
+  if (deps.observe !== undefined) {
+    const current = deps.observe(holder.pid);
+    if (current.status !== "alive") return current.status === "unknown";
+    return deps.sameStart?.(holder.startId, current.identity.startId) ?? current.identity.startId === holder.startId;
+  }
   if (deps.gone?.(holder.pid) === true) return false;
   if (!deps.alive(holder.pid)) return true;
   const current = deps.startId(holder.pid);

@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { processSupervisorArgv, processSupervisorMain, type SupervisorDeps } from "./process-supervisor.js";
-import type { ProcessRecord } from "./process-ledger.js";
+import { openProcessLedger, publishProcessRecord, type ProcessRecord } from "./process-ledger.js";
 import type { ProcessObservation } from "./process-identity.js";
 
 test("a supervisor rejects malformed registration before starting user code", async () => {
@@ -175,6 +175,46 @@ test("a proven-dead lifecycle parent prevents release even while the owner remai
   expect(await processSupervisorMain(f.deps)).toBe(0);
   expect(f.launched()).toBe(false);
   expect(f.signals).toEqual(["SIGTERM"]);
+});
+
+test("a handed-off child is observed by its exit promise without polling either owner, while its lifecycle parent remains watched", async () => {
+  const root = mkdtempSync(join(tmpdir(), "arise-handoff-watch-"));
+  const f = fixture();
+  const parent = { pid: 404, startId: "desktop", groupId: 400 };
+  const child = { pid: 303, startId: "command", groupId: 202 };
+  const ledger = openProcessLedger(root, true);
+  f.receives[0] = { ...f.input, root, handoff: true, parent };
+  f.deps.register = () => {
+    publishProcessRecord(root, f.entry);
+    return f.entry;
+  };
+  const probes: number[] = [];
+  f.deps.probe = (pid) => {
+    probes.push(pid);
+    if (pid === parent.pid) return { status: "alive", identity: parent };
+    if (pid === child.pid) return { status: "alive", identity: child };
+    return { status: "alive", identity: pid === 101 ? f.entry.owner : f.entry.process };
+  };
+  f.deps.launch = () => ({ pid: child.pid, exited: Promise.resolve(0) });
+  f.deps.send = async (message) => {
+    if ("type" in message && message.type === "started") {
+      probes.length = 0;
+      f.hooks.check();
+      expect(probes).toEqual([parent.pid]);
+      expect(ledger.read()[0]?.owner).toEqual(child);
+      f.deps.probe = (pid) => (pid === parent.pid ? { status: "dead" } : { status: "alive", identity: f.entry.process });
+      f.hooks.check();
+      expect(f.signals).toEqual(["SIGTERM"]);
+    }
+    return true;
+  };
+  try {
+    expect(await processSupervisorMain(f.deps)).toBe(0);
+    expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    expect(f.hooks.cancelled).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("cleans descendants even when execution or IPC completion reporting fails", async () => {
