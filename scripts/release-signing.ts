@@ -1,5 +1,5 @@
 import { createPrivateKey } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MANIFEST_FILE, SIGNATURE_FILE } from "../packages/server/src/upgrade/metadata.ts";
 import { publicKeyOf } from "../packages/server/src/upgrade/signing.ts";
@@ -7,6 +7,7 @@ import { TRUSTED_RELEASE_KEYS, type TrustedKey } from "../packages/server/src/up
 import { type ReleaseSigningEnv, releaseSigningEnv } from "./release-signing-env.ts";
 import { releaseDirReady, writeSignedManifest } from "./upgrade-manifest.ts";
 import { signDesktopArtifacts } from "./desktop-artifacts.ts";
+import { releasePublication } from "./release-publication.ts";
 
 export function validateReleaseSigner(env: ReleaseSigningEnv, trusted: readonly TrustedKey[]): { privateKey: string; keyId: string } {
   const { privateKey, keyId, publicKey } = env;
@@ -32,9 +33,10 @@ export function signRelease(dir: string, tag: string, env: ReleaseSigningEnv, tr
   if ([MANIFEST_FILE, SIGNATURE_FILE].some((name) => existsSync(join(dir, name)))) {
     throw new Error("release signing refuses preexisting manifest or signature");
   }
+  const publication = readdirSync(dir).some((name) => name.endsWith("-desktop-build.json")) ? releasePublication(tag) : undefined;
   const result = writeSignedManifest(dir, tag, signer.privateKey, signer.keyId);
   if (!result.signed) throw new Error("release signing did not produce a signature");
-  signDesktopArtifacts(dir, tag, { ...signer, repository: env.repository });
+  signDesktopArtifacts(dir, tag, { ...signer, repository: env.repository, publication });
 }
 
 if (import.meta.main) {

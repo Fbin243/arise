@@ -10,7 +10,8 @@ import { tauriPublicKey, verifyTauriArtifact } from "./tauri-signing.ts";
 
 const dirs: string[] = [];
 const key = generateSigningKey("updater-fixture");
-const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, repository: "fixture/releases" };
+const publication = { notes: "### Fixed\n\nKeep all quest state.", publishedAt: "2026-12-02T08:09:10.123Z" };
+const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, repository: "fixture/releases", publication };
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -52,6 +53,7 @@ test("publishes immutable package URLs, standard signatures and explicit format-
     platforms: Record<string, { url: string; signature: string; buildId: string; assetsHash: string }>;
   } = JSON.parse(readFileSync(join(f.dir, "latest.json"), "utf8"));
   expect(manifest.version).toBe("1.2.0");
+  expect(manifest).toMatchObject({ notes: publication.notes, pub_date: publication.publishedAt });
   expect(manifest.channel).toBe("stable");
   expect(manifest.channelEndpoint).toBe("https://github.com/fixture/releases/releases/latest/download/latest.json");
   expect(Object.keys(manifest.platforms)).toEqual([
@@ -88,6 +90,8 @@ test("stable discovery excludes prereleases and prerelease discovery requires an
   expect(JSON.parse(files.get("latest.json") ?? "{}")).toMatchObject({
     channel: "prerelease",
     channelEndpoint: "https://github.com/fixture/releases/releases/download/v1.2.0-rc.1/latest.json",
+    notes: publication.notes,
+    pub_date: publication.publishedAt,
   });
 });
 
@@ -119,6 +123,15 @@ test("rejects unsupported target, path traversal, wrong package format and empty
     expect(() => desktopUpdaterFiles(f.dir, "v1.2.0", [{ ...artifact, ...overrides }], signer)).toThrow();
   }
   expect(() => desktopUpdaterFiles(f.dir, "v1.2.0", [], signer)).toThrow("no updater artifacts");
+});
+
+test("missing notes and invalid publication dates fail before writing any updater output", () => {
+  const f = fixture();
+  for (const value of [undefined, { ...publication, notes: "" }, { ...publication, publishedAt: "not-a-date" }]) {
+    expect(() => desktopUpdaterFiles(f.dir, "v1.2.0", f.artifacts, { ...signer, publication: value })).toThrow("publication requires");
+    expect(existsSync(join(f.dir, "latest.json"))).toBe(false);
+    expect(existsSync(join(f.dir, "desktop-updater.pub"))).toBe(false);
+  }
 });
 
 test("native configuration pins the protected release key without granting dashboard updater permissions", async () => {

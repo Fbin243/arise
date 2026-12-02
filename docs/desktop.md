@@ -155,8 +155,11 @@ build matrix. macOS packaging explicitly ad-hoc seals the sidecar, executable an
 disk image and updater archive; this is not Developer ID signing or notarization.
 
 `latest.json` binds immutable tag download URLs and signatures to the expected build identity, assets hash, size and
-SHA-256 hash. `latest.json.sig.json` authenticates that metadata with the pinned release key. Stable discovery uses
-GitHub's latest stable release; prerelease manifests point to their explicit release tag and require opt-in.
+SHA-256 hash. Its `notes` preserve the matching `CHANGELOG.md` section used by the release-notes generator (an exact
+candidate section takes precedence over the stable section). Its RFC3339 UTC `pub_date` records the publication
+metadata's issuance time in the protected signing job, not a later GitHub API `published_at` value. Missing notes or an
+invalid date stop updater publication. `latest.json.sig.json` authenticates all those fields with the pinned release key.
+Stable discovery uses GitHub's latest stable release; prerelease manifests point to their explicit release tag and require opt-in.
 Linux entries are format-specific (`linux-x86_64-appimage`, `linux-x86_64-deb`, and their `aarch64` equivalents):
 a future native adapter must choose the installed format explicitly. A Debian signature does not authorize package
 installation or provide a privileged adapter. The published `desktop-updater.pub` is informational, not a trust source.

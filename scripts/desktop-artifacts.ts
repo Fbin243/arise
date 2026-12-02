@@ -6,6 +6,7 @@ import { ManifestSchema } from "../packages/server/src/upgrade/metadata.ts";
 import { signManifest } from "../packages/server/src/upgrade/signing.ts";
 import { expectedAssets, validateAssets } from "./release-config.ts";
 import { tagVersion } from "./release.ts";
+import type { ReleasePublication } from "./release-publication.ts";
 import { desktopUpdaterFiles, writeDesktopUpdater } from "./desktop-updater.ts";
 
 const TARGETS = ["darwin-arm64", "linux-x64", "linux-arm64"] as const;
@@ -58,7 +59,11 @@ function signedFile(dir: string, name: string, bytes: Uint8Array, signer: { priv
   writeFileSync(join(dir, name), signManifest(bytes, signer.privateKey, signer.keyId), { flag: "wx" });
 }
 
-export function signDesktopArtifacts(dir: string, tag: string, signer: { privateKey: string; keyId: string; repository?: string }): void {
+export function signDesktopArtifacts(
+  dir: string,
+  tag: string,
+  signer: { privateKey: string; keyId: string; repository?: string; publication?: ReleasePublication },
+): void {
   const version = tagVersion(tag);
   const names = readdirSync(dir);
   const builds = names

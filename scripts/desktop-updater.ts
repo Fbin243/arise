@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { signManifest } from "../packages/server/src/upgrade/signing.ts";
 import { isPrerelease, tagVersion } from "./release.ts";
+import { type ReleasePublication, publicationFields } from "./release-publication.ts";
 import { signTauriArtifact, tauriPublicKey, verifyTauriArtifact } from "./tauri-signing.ts";
 
 interface Artifact {
@@ -18,6 +19,7 @@ interface Signer {
   privateKey: string;
   keyId: string;
   repository?: string;
+  publication?: ReleasePublication;
 }
 
 function releaseBase(repository: string): string {
@@ -56,6 +58,7 @@ function artifactSignature(dir: string, artifact: Artifact, privateKey: string, 
 
 export function desktopUpdaterFiles(dir: string, tag: string, artifacts: readonly Artifact[], signer: Signer): Map<string, string> {
   const version = tagVersion(tag);
+  const publication = publicationFields(signer.publication);
   const channel = isPrerelease(version) ? "prerelease" : "stable";
   if (signer.repository === undefined) throw new Error("desktop updater publication requires the release repository");
   const base = `${releaseBase(signer.repository)}/download/${tag}`;
@@ -80,7 +83,7 @@ export function desktopUpdaterFiles(dir: string, tag: string, artifacts: readonl
     };
   }
   if (Object.keys(platforms).length === 0) throw new Error("desktop release has no updater artifacts");
-  const manifest = `${JSON.stringify({ version, channel, channelEndpoint, platforms }, null, 2)}\n`;
+  const manifest = `${JSON.stringify({ version, ...publication, channel, channelEndpoint, platforms }, null, 2)}\n`;
   files.set("latest.json", manifest);
   files.set("latest.json.sig.json", signManifest(Buffer.from(manifest), signer.privateKey, signer.keyId));
   files.set("desktop-updater.pub", pin);

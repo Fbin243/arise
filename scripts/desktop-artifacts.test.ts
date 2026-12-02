@@ -12,7 +12,8 @@ import { buildInfoJson } from "./upgrade-manifest.ts";
 
 const dirs: string[] = [];
 const key = generateSigningKey("desktop-fixture");
-const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, repository: "fixture/releases" };
+const publication = { notes: "## Changed\n\nPreserve running work during updates.", publishedAt: "2026-12-02T08:09:10.123Z" };
+const signer = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, repository: "fixture/releases", publication };
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -112,6 +113,10 @@ test("updater metadata authenticates complete target and daemon-build bindings",
   const manifest: { platforms: Record<string, { buildId: string; assetsHash: string; url: string; signature: string }> } = JSON.parse(
     bytes.toString(),
   );
+  expect(manifest).toMatchObject({ notes: publication.notes, pub_date: publication.publishedAt });
+  const detached = readFileSync(join(f.dir, "latest.json.sig.json"), "utf8");
+  expect(authentic(Buffer.from(bytes.toString().replace("Preserve running work", "Discard running work")), detached)).toBe(false);
+  expect(authentic(Buffer.from(bytes.toString().replace(publication.publishedAt, "2026-12-03T08:09:10.123Z")), detached)).toBe(false);
   expect(Object.keys(manifest.platforms)).toHaveLength(5);
   for (const entry of Object.values(manifest.platforms)) {
     expect(entry).toMatchObject({ buildId: f.info.buildId, assetsHash: f.info.assetsHash });
