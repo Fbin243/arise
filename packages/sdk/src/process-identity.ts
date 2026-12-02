@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { queryProcess } from "./process-query.js";
 
 export interface ProcessIdentity {
   pid: number;
@@ -20,13 +20,7 @@ const system: ProcessProbeDeps = {
   platform: process.platform,
   signal: (pid) => process.kill(pid, 0),
   read: (path) => readFileSync(path, "utf8"),
-  query: (pid) =>
-    execFileSync("/bin/ps", ["-o", "pgid=,lstart=", "-p", String(pid)], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 1000,
-      env: { LC_ALL: "C", TZ: "UTC" },
-    }),
+  query: queryProcess,
 };
 
 function positiveInteger(value: string | undefined): number | undefined {

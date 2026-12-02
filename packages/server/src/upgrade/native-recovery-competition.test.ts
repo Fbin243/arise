@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homeLockPath } from "../boot/home-lock.js";
@@ -10,6 +10,7 @@ import { transactionLockPath } from "./transaction-lock.js";
 const fixtures = new NativeFixtures();
 beforeAll(async () => await fixtures.build(), 120000);
 afterAll(async () => await fixtures.cleanup(), 30000);
+afterEach(async () => await fixtures.stop(), 30000);
 
 async function waitFor(f: NativeCase, names: string[]): Promise<void> {
   const deadline = Date.now() + 10000;

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
 import { fixtureBinary, startFixtureService } from "./service-fixture.js";
 
-const { binary, available } = fixtureBinary();
+const { binary, available } = await fixtureBinary(process.env);
 
 test.skipIf(!available)(
   "the pinned OpenCode service retains deleted locations until explicitly evicted",

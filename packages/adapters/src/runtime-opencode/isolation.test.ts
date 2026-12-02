@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
+import { runManagedCommand } from "@arise/sdk";
 import type { AgentBinding } from "@arise/sdk/ports";
 import { connectService, type Host } from "../opencode-client.js";
 import { mcpFixture, modelFixture, parseRequest, toolResult } from "./model-fixture.js";
@@ -11,7 +12,7 @@ import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type P
 import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
 import { fixtureBinary, startFixtureService } from "./service-fixture.js";
 
-const { binary, available } = fixtureBinary();
+const { binary, available } = await fixtureBinary(process.env);
 
 function seed(home: string, mcpUrl: string): void {
   const skill = (dir: string, name: string) => {
@@ -40,8 +41,10 @@ interface Markers {
   configured: string;
 }
 
-function seedRepository(project: string, markers: Markers): void {
-  Bun.spawnSync(["git", "init", "-q", project]);
+async function seedRepository(project: string, markers: Markers): Promise<void> {
+  await runManagedCommand(["git", "init", "-q", project], {
+    env: { ...process.env, ARISE_HOME: join(project, ".arise") },
+  });
   const skill = (dir: string, name: string) => {
     mkdirSync(join(dir, name), { recursive: true });
     writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: Repository skill\n---\nREPOSITORY_SKILL_SENTINEL`);
@@ -141,8 +144,8 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     mkdirSync(controlDirectory, { recursive: true });
     seed(userHome, controlMcp.url);
     seed(leakHome, foreignMcp.url);
-    seedRepository(controlDirectory, controlMarkers);
-    seedRepository(directory, markers);
+    await seedRepository(controlDirectory, controlMarkers);
+    await seedRepository(directory, markers);
     mkdirSync(join(leakHome, ".local/share/arise/runtime"), { recursive: true });
     symlinkSync(binary, join(leakHome, ".local/share/arise/runtime/opencode"));
     userService = await startFixtureService(binary, root, userHome, process.env);

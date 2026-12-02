@@ -1,14 +1,26 @@
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenCode } from "@opencode/client";
+import { runManagedCommand } from "@arise/sdk";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import { OPENCODE_VERSION } from "./policy.js";
 import { executableVersion } from "./server.js";
 
-export function fixtureBinary() {
+export async function fixtureBinary(inherited: NodeJS.ProcessEnv) {
   const binary = join(homedir(), ".local/share/arise/runtime/opencode");
-  const check = existsSync(binary) ? Bun.spawnSync([binary, "--version"]) : undefined;
-  return { binary, available: check?.exitCode === 0 && executableVersion(check.stdout.toString()) === OPENCODE_VERSION };
+  if (!existsSync(binary)) return { binary, available: false };
+  const home = mkdtempSync(join(tmpdir(), "arise-opencode-probe-"));
+  try {
+    const check = await runManagedCommand([binary, "--version"], {
+      env: { ...inherited, ARISE_HOME: home },
+      timeoutMs: 10_000,
+      reject: false,
+    });
+    return { binary, available: check.exitCode === 0 && executableVersion(check.stdout) === OPENCODE_VERSION };
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 }
 
 export async function startFixtureService(binary: string, root: string, home: string, inherited: NodeJS.ProcessEnv) {
@@ -23,6 +35,7 @@ export async function startFixtureService(binary: string, root: string, home: st
     OPENCODE_PASSWORD: password,
     OPENCODE_DISABLE_AUTOUPDATE: "true",
     HOME: home,
+    ARISE_HOME: join(home, ".arise"),
     OPENCODE_TEST_HOME: home,
     XDG_CONFIG_HOME: join(home, ".config"),
     XDG_DATA_HOME: join(home, ".local/share"),
@@ -30,12 +43,12 @@ export async function startFixtureService(binary: string, root: string, home: st
     XDG_CACHE_HOME: join(home, ".cache"),
     OPENCODE_DB: join(home, ".local/share/opencode/opencode.db"),
   };
-  const child = Bun.spawn([binary, "serve", "--hostname", "127.0.0.1", "--port", String(port)], {
+  const child = await spawnManaged([binary, "serve", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: root,
     env,
-    stdout: "ignore",
-    stderr: "ignore",
+    output: "ignore",
   });
+  await child.stdin.end();
   const baseUrl = `http://127.0.0.1:${port}`;
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const ready = await fetch(`${baseUrl}/api/info`, { headers }).then(

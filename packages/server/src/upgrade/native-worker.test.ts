@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkDatabaseFile } from "@arise/core";
@@ -9,6 +9,7 @@ import { probeProcess } from "@arise/sdk/process";
 const fixtures = new NativeFixtures();
 beforeAll(async () => await fixtures.build(), 120000);
 afterAll(async () => await fixtures.cleanup(), 30000);
+afterEach(async () => await fixtures.stop(), 30000);
 
 function data(fixture: NativeCase): string {
   return readFileSync(join(fixture.plan.home, "state", "data.txt"), "utf8");
@@ -26,6 +27,16 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(data(fixture)).toBe("new-accepted-work");
     expect(events(fixture)).toContain("backed-up");
     expect(existsSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "COMPLETE"))).toBe(true);
+    await fixtures.stop();
+    const identities: { pid: number; startId: string }[] = readFileSync(join(fixture.control, "processes"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(identities.length).toBeGreaterThan(0);
+    for (const identity of identities) {
+      const current = probeProcess(identity.pid);
+      expect(current.status === "alive" && current.identity.startId === identity.startId).toBe(false);
+    }
   }, 60000);
 
   for (const mode of ["wrong-build"]) {
@@ -153,7 +164,9 @@ describe("native-host compiled fixtures using the production worker engine", () 
       const failed = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed");
       expect(existsSync(join(failed, "restore-ledger.json"))).toBe(true);
       expect(events(fixture)).not.toContain("data-restored");
-      expect(await fixtures.run(fixture, "offline-recovery")).toBe(0);
+      const exit = await fixtures.run(fixture, "offline-recovery");
+      if (exit !== 0) throw new Error(`offline recovery failed: ${fixture.stderr}; ${JSON.stringify(fixture.journal.events().slice(-3))}`);
+      expect({ exit, stderr: fixture.stderr }).toEqual({ exit: 0, stderr: "" });
       expect(fixture.journal.projection().outcome).toBe("rolled-back");
       expect(readFileSync(join(failed, "tree", "state", "data.txt"), "utf8")).toBe("migrated");
       expect(readFileSync(join(failed, "tree", "arise.db-wal"), "utf8")).toBe("native candidate wal evidence");

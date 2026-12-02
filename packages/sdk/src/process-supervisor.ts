@@ -4,6 +4,7 @@ import { z } from "zod";
 import { probeProcess, type ProcessIdentity } from "./process-identity.js";
 import { openProcessLedger, publishProcessRecord, type ProcessRecord } from "./process-ledger.js";
 import type { ProcessObservation } from "./process-identity.js";
+import { watchProcess } from "./process-watch.js";
 
 const request = z
   .object({
@@ -96,10 +97,7 @@ const system: SupervisorDeps = {
     process.on("SIGTERM", stop);
     process.on("SIGINT", stop);
   },
-  watch: (check) => {
-    const timer = setInterval(check, 250);
-    return () => clearInterval(timer);
-  },
+  watch: watchProcess,
   escalate: (kill) => {
     setTimeout(kill, 2000);
   },

@@ -756,6 +756,24 @@ export interface ProcessLedger {
 }
 export declare function publishProcessRecord(root: string, entry: ProcessRecord, write?: (fd: number, data: string) => void): void;
 export declare function openProcessLedger(path: string, create?: boolean): ProcessLedger;
+// ---- process-query.d.ts ----
+interface QueryResult {
+    exitCode: number;
+    stdout: Uint8Array;
+    exitedDueToTimeout?: boolean;
+}
+interface QueryOptions {
+    stdin: "ignore";
+    stdout: "pipe";
+    stderr: "ignore";
+    timeout: number;
+    killSignal: "SIGKILL";
+    maxBuffer: number;
+    env: Record<string, string>;
+}
+type Execute = (command: string[], options: QueryOptions) => QueryResult;
+export declare function queryProcess(pid: number, execute?: Execute): string;
+export {};
 // ---- process-reconcile.d.ts ----
 import { type ProcessObservation } from "./process-identity.js";
 export interface ReconcileOptions {
@@ -804,6 +822,12 @@ export interface SupervisorDeps {
 export declare function inheritedEnvironment(): Record<string, string>;
 export declare function processSupervisorMain(deps?: SupervisorDeps): Promise<number>;
 export declare function processSupervisorArgv(): string[];
+// ---- process-watch.d.ts ----
+interface WatchClock {
+    after(check: () => void, delay: number): () => void;
+}
+export declare function watchProcess(check: () => void, scheduler?: WatchClock): () => void;
+export {};
 // ---- protocol.d.ts ----
 export * from "./script.js";
 export * from "./signature.js";

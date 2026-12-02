@@ -19,6 +19,7 @@ import { Journal, journalDir } from "../journal.js";
 import { type OwnedTree, createOwnedTree, removeOwnedTree } from "../safe-tree.js";
 import { binaryStamp, keepOldCopy, stagingPaths } from "../swap.js";
 import type { Plan } from "../worker-types.js";
+import { spawnManaged } from "@arise/sdk/managed-process";
 
 export interface NativeCase {
   root: string;
@@ -26,6 +27,7 @@ export interface NativeCase {
   planPath: string;
   control: string;
   journal: Journal;
+  stderr: string;
 }
 
 interface Identity {
@@ -50,11 +52,18 @@ export class NativeFixtures {
   }
 
   private async compile(source: URL, output: string, flags: string[]): Promise<void> {
-    const result = Bun.spawn([process.execPath, "build", "--compile", source.pathname, "--outfile", join(this.root, output), ...flags], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [exit, error] = await Promise.all([result.exited, new Response(result.stderr).text()]);
+    const result = await spawnManaged(
+      [process.execPath, "build", "--compile", source.pathname, "--outfile", join(this.root, output), ...flags],
+      {
+        env: { ...Bun.env, ARISE_HOME: join(this.root, "launcher-home") },
+      },
+    );
+    await result.stdin.end();
+    const [exit, error] = await Promise.all([
+      result.exited,
+      new Response(result.stderr).text(),
+      result.stdout.pipeTo(new WritableStream()),
+    ]);
     if (exit !== 0) throw new Error(`native fixture compile failed: ${error}`);
   }
 
@@ -78,7 +87,7 @@ export class NativeFixtures {
     for (const type of ["inspected", "staged", "draining", "drained"] as const) journal.append(type);
     const planPath = join(control, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan));
-    const fixture = { root, plan, control, planPath, journal };
+    const fixture = { root, plan, control, planPath, journal, stderr: "" };
     this.cases.push(fixture);
     return fixture;
   }
@@ -111,27 +120,39 @@ export class NativeFixtures {
   }
 
   async run(fixture: NativeCase, crash = ""): Promise<number> {
-    const child = Bun.spawn([join(this.root, "worker"), fixture.planPath, fixture.control, crash], {
+    const child = await spawnManaged([join(this.root, "worker"), fixture.planPath, fixture.control, crash], {
       cwd: fixture.root,
       env: {
         HOME: crash.startsWith("offline-recovery") ? fixture.root : fixture.plan.home,
         TMPDIR: fixture.root,
         ARISE_API_TOKEN: "native-token",
+        ARISE_HOME: fixture.plan.home,
       },
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 25000,
-      killSignal: "SIGKILL",
     });
-    const identity = { pid: child.pid, startId: processLockDeps.startId(child.pid), role: "worker" };
-    appendFileSync(join(fixture.control, "processes"), `${JSON.stringify(identity)}\n`);
-    const [exit, error] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-    if (exit !== 0 && crash === "") throw new Error(`native worker failed (${String(exit)}): ${error}`);
-    return exit;
+    await child.stdin.end();
+    const timer = setTimeout(() => child.kill(), 25000);
+    try {
+      const actual = child.commandIdentity;
+      if (actual === undefined) throw new Error("native worker command identity unavailable");
+      const identity = { pid: actual.pid, startId: actual.startId, role: "worker" };
+      appendFileSync(join(fixture.control, "processes"), `${JSON.stringify(identity)}\n`);
+      const [exit, error] = await Promise.all([child.exited, new Response(child.stderr).text(), child.stdout.pipeTo(new WritableStream())]);
+      fixture.stderr = error;
+      if (exit !== 0 && crash === "") throw new Error(`native worker failed (${String(exit)}): ${error}`);
+      return exit;
+    } finally {
+      clearTimeout(timer);
+      if (child.exitCode === null) child.kill();
+      await child.exited;
+    }
+  }
+
+  async stop(): Promise<void> {
+    for (const fixture of this.cases) await stopProcesses(fixture);
   }
 
   async cleanup(): Promise<void> {
-    for (const fixture of this.cases) await stopProcesses(fixture);
+    await this.stop();
     removeOwnedTree(this.owner);
     const current = lstatSync(this.parent);
     if (current.dev !== this.parentStat.dev || current.ino !== this.parentStat.ino || readdirSync(this.parent).length !== 0)

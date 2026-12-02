@@ -19,6 +19,10 @@ test("managed execution preserves input, environment, output and exit codes, the
     expect(child.exitCode).toBeNull();
     expect(records).toHaveLength(1);
     expect(records[0]?.process.pid).toBe(child.pid);
+    expect(child.commandIdentity?.groupId).toBe(child.pid);
+    const command = child.commandIdentity;
+    if (command === undefined) throw new Error("managed command identity missing");
+    expect(probeProcess(command.pid)).toEqual({ status: "alive", identity: command });
     expect(JSON.stringify(records)).not.toContain("secret");
     child.stdin.write("input");
     await child.stdin.end();

@@ -30,6 +30,10 @@ export interface ManagedProcess {
 
 const completion = z.object({ type: z.literal("completed"), exitCode: z.number().int() });
 const failure = z.object({ type: z.literal("failed"), error: z.string() });
+const started = z.object({
+  type: z.literal("started"),
+  identity: z.object({ pid: z.number().int().min(2), startId: z.string().min(1), groupId: z.number().int().positive() }).optional(),
+});
 
 function messageType(message: unknown): unknown {
   if (typeof message !== "object" || message === null || !("type" in message)) return undefined;
@@ -104,6 +108,7 @@ function receiver(
         supervisor.send({ type: "ack", id: state.entry.id });
       }
       if (messageType(message) === "started") {
+        state.commandIdentity = started.parse(message).identity;
         if (context.handoff) {
           state.entry = handedOff(context.root, state.entry, context.owner);
           state.commandIdentity = state.entry.owner;
