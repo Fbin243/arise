@@ -1,5 +1,5 @@
 import { Octokit } from "@octokit/rest";
-import { execa } from "execa";
+import { git } from "../git/exec.js";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,19 @@ function summarizeReviews(reviews: { user: { login: string } | null; state: stri
   return { changesRequested, approved };
 }
 
+export async function pushRevert(repoPath: string, revert: { base: string; branch: string; sha: string }): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), "arise-revert-"));
+  const run = (args: string[]) => git(repoPath, args);
+  await run(["fetch", "origin", revert.base]);
+  await run(["worktree", "add", "-B", revert.branch, dir, `origin/${revert.base}`]);
+  try {
+    await git(dir, ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", revert.sha]);
+    await git(dir, ["push", "--force-with-lease", "-u", "origin", revert.branch]);
+  } finally {
+    await git(repoPath, ["worktree", "remove", "--force", dir], false);
+  }
+}
+
 class OctokitClient implements GithubClient {
   private readonly octokit: Octo;
   private readonly slugs = new Map<string, GithubSlug>();
@@ -51,7 +64,7 @@ class OctokitClient implements GithubClient {
   slugOf = async (repoPath: string): Promise<GithubSlug> => {
     const hit = this.slugs.get(repoPath);
     if (hit) return hit;
-    const r = await execa("git", ["remote", "get-url", "origin"], { cwd: repoPath });
+    const r = await git(repoPath, ["remote", "get-url", "origin"]);
     const slug = parseRemote(r.stdout);
     this.slugs.set(repoPath, slug);
     return slug;
@@ -127,7 +140,7 @@ class OctokitClient implements GithubClient {
     if (!pr.merge_commit_sha) throw new Error("PR has no merge commit");
     const base = pr.base.ref;
     const branch = `arise/revert-${number}`;
-    await this.pushRevert(repoPath, { base, branch, sha: pr.merge_commit_sha });
+    await pushRevert(repoPath, { base, branch, sha: pr.merge_commit_sha });
     const r = await this.octokit.pulls.create({
       ...s,
       head: branch,
@@ -136,19 +149,6 @@ class OctokitClient implements GithubClient {
       body: `Automatic revert: ${reason}`,
     });
     return { number: r.data.number, url: r.data.html_url };
-  }
-
-  private async pushRevert(repoPath: string, revert: { base: string; branch: string; sha: string }): Promise<void> {
-    const dir = await mkdtemp(join(tmpdir(), "arise-revert-"));
-    const run = (args: string[]) => execa("git", args, { cwd: repoPath });
-    await run(["fetch", "origin", revert.base]);
-    await run(["worktree", "add", "-B", revert.branch, dir, `origin/${revert.base}`]);
-    try {
-      await execa("git", ["-c", "user.name=arise", "-c", "user.email=arise@localhost", "revert", "--no-edit", revert.sha], { cwd: dir });
-      await execa("git", ["push", "--force-with-lease", "-u", "origin", revert.branch], { cwd: dir });
-    } finally {
-      await execa("git", ["worktree", "remove", "--force", dir], { cwd: repoPath, reject: false });
-    }
   }
 
   async ensureWebhook(repoPath: string, publicUrl: string, secret: string): Promise<void> {

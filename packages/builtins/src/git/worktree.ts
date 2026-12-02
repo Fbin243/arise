@@ -1,4 +1,3 @@
-import { execa } from "execa";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { baseRef, resolveBase } from "./base.js";
@@ -57,6 +56,6 @@ export async function removeWorktree(dir: string): Promise<{ removed: boolean; r
   if (await isDirty(dir)) return { removed: false, reason: "worktree has uncommitted changes" };
   await ensureEvidenceDir(dir);
   const common = (await git(dir, ["rev-parse", "--git-common-dir"])).stdout.trim();
-  const r = await execa("git", ["worktree", "remove", dir], { cwd: resolve(dir, common, ".."), reject: false });
+  const r = await git(resolve(dir, common, ".."), ["worktree", "remove", dir], false);
   return r.exitCode === 0 ? { removed: true } : { removed: false, reason: r.stderr };
 }

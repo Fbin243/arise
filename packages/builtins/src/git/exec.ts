@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { runManagedCommand } from "@arise/sdk";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { EVIDENCE_DIR } from "../evidence.js";
@@ -6,7 +6,7 @@ import { EVIDENCE_DIR } from "../evidence.js";
 const WITHOUT_EVIDENCE = ["--", ".", `:(exclude)${EVIDENCE_DIR}`];
 
 export function git(cwd: string, args: string[], reject = true) {
-  return execa("git", args, { cwd, reject });
+  return runManagedCommand(["git", ...args], { cwd, reject });
 }
 
 export async function ensureEvidenceDir(dir: string): Promise<void> {

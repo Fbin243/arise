@@ -186,10 +186,12 @@ test("compiled execution uses the embedded supervisor without a Bun executable o
       `
       import { processSupervisorMain } from ${JSON.stringify(join(import.meta.dir, "process-supervisor.ts"))};
       import { spawnManaged } from ${JSON.stringify(join(import.meta.dir, "managed-process.ts"))};
+      import { runManagedCommand } from ${JSON.stringify(join(import.meta.dir, "index.ts"))};
       if (process.argv[2] === "__arise-process-supervisor") process.exit(await processSupervisorMain());
       const child = await spawnManaged(["/bin/sh", "-c", "printf native; exit 9"], { root: ${JSON.stringify(join(root, "ledger"))}, env: { PATH: "/usr/bin:/bin" } });
       const [code, output] = await Promise.all([child.exited, new Response(child.stdout).text()]);
-      process.stdout.write(JSON.stringify({ code, output }));
+      const result = await runManagedCommand(["/bin/sh", "-c", "printf root-export"], { env: { PATH: "/usr/bin:/bin", ARISE_HOME: ${JSON.stringify(join(root, "home"))} } });
+      process.stdout.write(JSON.stringify({ code, output, result }));
     `,
     );
     const build = Bun.spawn([process.execPath, "build", "--compile", source, "--outfile", binary], { stdout: "ignore", stderr: "pipe" });
@@ -197,8 +199,13 @@ test("compiled execution uses the embedded supervisor without a Bun executable o
     expect({ code: buildCode, error: buildError.includes("error:") }).toEqual({ code: 0, error: false });
     const child = Bun.spawn([binary], { stdout: "pipe", stderr: "pipe", env: { PATH: "/usr/bin:/bin" } });
     const [code, output, error] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
-    expect({ code, output, error }).toEqual({ code: 0, output: '{"code":9,"output":"native"}', error: "" });
+    expect({ code, output, error }).toEqual({
+      code: 0,
+      output: '{"code":9,"output":"native","result":{"stdout":"root-export","stderr":"","exitCode":0}}',
+      error: "",
+    });
     expect(openProcessLedger(join(root, "ledger")).read()).toEqual([]);
+    expect(openProcessLedger(join(root, "home", "state", "ownership")).read()).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

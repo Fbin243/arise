@@ -386,6 +386,7 @@ export declare function fallbackValue<T>(task: Promise<T>, value: T, report: (me
 export * from "./plugin.js";
 export * from "./ports.js";
 export * from "./protocol.js";
+export { runManagedCommand, ManagedCommandError, type ManagedCommandOptions, type ManagedCommandResult } from "./managed-command.js";
 // ---- integration.d.ts ----
 import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
@@ -457,6 +458,25 @@ export interface Module {
     webhooks?: Record<string, WebhookParser>;
     channels?: readonly Channel[];
 }
+// ---- managed-command.d.ts ----
+export interface ManagedCommandOptions {
+    cwd?: string | undefined;
+    env?: Record<string, string | undefined> | undefined;
+    reject?: boolean;
+    maxOutputBytes?: number;
+}
+export interface ManagedCommandResult {
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+}
+export declare class ManagedCommandError extends Error {
+    readonly exitCode: number;
+    readonly stdout: string;
+    readonly stderr: string;
+    constructor(result: ManagedCommandResult);
+}
+export declare function runManagedCommand(command: string[], options?: ManagedCommandOptions): Promise<ManagedCommandResult>;
 // ---- managed-process.d.ts ----
 export interface ManagedProcessOptions {
     cwd?: string | undefined;
@@ -771,6 +791,7 @@ export interface SupervisorDeps {
     watch(check: () => void): () => void;
     escalate(kill: () => void): void;
 }
+export declare function inheritedEnvironment(): Record<string, string>;
 export declare function processSupervisorMain(deps?: SupervisorDeps): Promise<number>;
 export declare function processSupervisorArgv(): string[];
 // ---- protocol.d.ts ----

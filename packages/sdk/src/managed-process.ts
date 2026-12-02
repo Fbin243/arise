@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { probeProcess, probeProcessGroup, type ProcessIdentity } from "./process-identity.js";
 import { openProcessLedger, type ProcessRecord } from "./process-ledger.js";
-import { processSupervisorArgv } from "./process-supervisor.js";
+import { inheritedEnvironment, processSupervisorArgv } from "./process-supervisor.js";
 
 export interface ManagedProcessOptions {
   cwd?: string | undefined;
@@ -60,12 +60,14 @@ function forget(root: string, entry: ProcessRecord | undefined): void {
   openProcessLedger(root).remove(entry);
 }
 
+function ownershipRoot(options: ManagedProcessOptions): string {
+  const home = options.env?.["ARISE_HOME"] ?? Bun.env["ARISE_HOME"];
+  return options.root ?? join(typeof home === "string" ? home : join(homedir(), ".arise"), "state", "ownership");
+}
+
 export async function spawnManaged(command: string[], options: ManagedProcessOptions): Promise<ManagedProcess> {
   const owner = currentOwner();
-  const root = openProcessLedger(
-    options.root ?? join(options.env?.["ARISE_HOME"] ?? join(homedir(), ".arise"), "state", "ownership"),
-    true,
-  ).root;
+  const root = openProcessLedger(ownershipRoot(options), true).root;
   let completed: number | undefined;
   let exitCode: number | null = null;
   let entry: ProcessRecord | undefined;
@@ -73,7 +75,7 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
   const ready = Promise.withResolvers<void>();
   const child = Bun.spawn(processSupervisorArgv(), {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-    ...(options.env === undefined ? {} : { env: options.env }),
+    env: options.env ?? inheritedEnvironment(),
     detached: true,
     stdin: "pipe",
     stdout: "pipe",

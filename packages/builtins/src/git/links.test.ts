@@ -1,12 +1,25 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execa } from "execa";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { autoCommit, readGuard } from "./links.js";
 import type { AgentCall } from "./types.js";
 
 const RESULT = { sessionId: "s", text: "t", costUsd: 0, tokens: 0 };
+const originalHome = process.env["ARISE_HOME"];
+let home: string;
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), "arise-links-home-"));
+  process.env["ARISE_HOME"] = home;
+});
+
+afterEach(() => {
+  if (originalHome === undefined) delete process.env["ARISE_HOME"];
+  else process.env["ARISE_HOME"] = originalHome;
+  rmSync(home, { recursive: true, force: true });
+});
 
 async function dirOf(): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "arise-link-"));
