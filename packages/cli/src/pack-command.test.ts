@@ -89,8 +89,8 @@ afterEach(() => {
   process.exitCode = 0;
 });
 
-async function run(api: AriseApi, args: string[], ask: (q: string) => boolean = () => true): Promise<void> {
-  await runCommand(packCommand(api, ask), { rawArgs: args });
+async function run(api: AriseApi, args: string[]): Promise<void> {
+  await runCommand(packCommand(api), { rawArgs: args });
 }
 
 describe("pack formatting", () => {
@@ -162,19 +162,18 @@ describe("pack commands", () => {
         client(
           {
             "POST /api/packs/inspect": view(),
-            "POST /api/packs/cancel": { ok: true },
+            "POST /api/packs/install": { ok: true, installed: [], reloadProblems: [] },
           },
           calls,
         ),
         ["add", source],
-        () => false,
       );
       const expected = join(process.cwd(), "my-pack");
       expect(calls[0]?.body).toEqual({ source: source.startsWith("file:") ? `file:${expected}` : expected });
     }
   });
 
-  it("add inspects, asks, then installs with the inspected token", async () => {
+  it("add inspects, then installs with the inspected token", async () => {
     const calls: Call[] = [];
     const api = client(
       { "POST /api/packs/inspect": view(), "POST /api/packs/install": { ok: true, installed: ["acme/x@1.1.0"], reloadProblems: ["w1"] } },
@@ -187,28 +186,21 @@ describe("pack commands", () => {
     expect(logs).toContain("warning: w1");
   });
 
-  it("add cancels when the user declines or when the pack has blocking problems", async () => {
+  it("add cancels when the pack has blocking problems", async () => {
     const calls: Call[] = [];
-    const routes = { "POST /api/packs/inspect": view(), "POST /api/packs/cancel": { ok: true } };
-    await run(client(routes, calls), ["add", "github:acme/x"], () => false);
-    expect(calls.map((c) => c.path)).toEqual(["/api/packs/inspect", "/api/packs/cancel"]);
-    expect(process.exitCode).toBe(1);
-    process.exitCode = 0;
-    calls.length = 0;
-    await run(client({ ...routes, "POST /api/packs/inspect": view({ problems: ["bad"] }) }, calls), ["add", "github:acme/x", "--yes"]);
+    const routes = { "POST /api/packs/inspect": view({ problems: ["bad"] }), "POST /api/packs/cancel": { ok: true } };
+    await run(client(routes, calls), ["add", "github:acme/x"]);
     expect(calls.map((c) => c.path)).toEqual(["/api/packs/inspect", "/api/packs/cancel"]);
     expect(process.exitCode).toBe(1);
   });
 
-  it("--yes confirms without asking", async () => {
+  it("update installs the inspected token without asking", async () => {
     const calls: Call[] = [];
     const api = client(
       { "POST /api/packs/update": view(), "POST /api/packs/install": { ok: true, installed: [], reloadProblems: [] } },
       calls,
     );
-    await run(api, ["update", "acme/x", "--yes"], () => {
-      throw new Error("must not ask");
-    });
+    await run(api, ["update", "acme/x"]);
     expect(calls[0]?.path).toBe("/api/packs/update");
     expect(calls[1]?.path).toBe("/api/packs/install");
   });

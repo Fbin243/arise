@@ -9,7 +9,7 @@ import { ApiAuth, apiAccess } from "../packages/server/src/http/auth.js";
 import { nativeApi, nativeMcp } from "./fixtures/agent-native-semantics.js";
 import { workflowObject } from "./fixtures/agent-workflow.js";
 
-test("native authorized child-session forms preserve nested falsy/empty answers and bound UTF-8 before approval", async () => {
+test("native authorized child-session forms preserve nested falsy/empty answers and bound UTF-8 before HTTP", async () => {
   const context = setup();
   const id = context.engine.life.createQuest(context.rt.id, "form fixture", "simple");
   const other = context.engine.life.createQuest(context.rt.id, "other fixture", "simple");
@@ -46,10 +46,9 @@ test("native authorized child-session forms preserve nested falsy/empty answers 
     });
     for (const answer of [{}, { nested: { values: [false, 0, "", null, {}, []], unicode: "雪" } }, { large: "é".repeat(120_000) }]) {
       const input = { id, session: "child/session", form: "form/one", answer };
-      expect(await mcp.write("arise_runtime_form_reply", "runtime_form_reply", input)).toMatchObject({ ok: true });
+      expect(await mcp.data("arise_runtime_form_reply", input)).toMatchObject({ ok: true });
       expect(answers.at(-1)).toEqual({ session: "child/session", form: "form/one", answer });
     }
-    const approved = mcp.approved.length;
     for (const answer of [null, false, []]) {
       expect(
         (
@@ -68,9 +67,7 @@ test("native authorized child-session forms preserve nested falsy/empty answers 
         })
       ).structuredContent,
     ).toMatchObject({ error: { httpStatus: 400 } });
-    expect(mcp.approved).toHaveLength(approved);
     const wrong = { id: other, session: "child/session", form: "form/one", answer: { false: false } };
-    mcp.allow("runtime_form_reply", wrong);
     expect((await mcp.client.callTool({ name: "arise_runtime_form_reply", arguments: wrong })).structuredContent).toMatchObject({
       error: { httpStatus: 404 },
     });

@@ -39,7 +39,6 @@ export function registerCapabilityTools(ctx: ToolContext): void {
         local: surfaceLocalExceptions,
         transport: surfaceTransportExceptions,
         authority: "API credentials grant full authority; MCP policy is not OS isolation",
-        approval: "Sensitive operations fail closed without a trusted approval callback",
         privateInput: "Secrets require opaque one-use references from a trusted private input callback",
       };
       return { structuredContent: { data }, content: [{ type: "text" as const, text: JSON.stringify({ data }) }] };

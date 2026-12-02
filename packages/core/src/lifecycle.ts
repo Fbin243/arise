@@ -1,5 +1,6 @@
 import type { StatusHint } from "@arise/sdk/plugin";
 import { StepMachine } from "./fsm/apply.js";
+import { OutputFiles } from "./output-files.js";
 import { JOB_CHILD_DONE, JOB_QUEST_CANCELLED } from "./jobs/kinds.js";
 import { parsePause } from "./recovery/policy.js";
 import { type Activity, type Display, type QuestFacts, deriveDisplay, parseHint } from "./derive.js";
@@ -37,11 +38,18 @@ export function titleOf(prompt: string): string {
 export class Lifecycle {
   readonly machine: StepMachine;
 
-  constructor(private readonly store: Store) {
-    this.machine = new StepMachine(store, {
-      timeline: (questId, kind, detail) => this.event(questId, kind, detail),
-      pauseClock: (questId) => this.pauseClock(questId),
-    });
+  constructor(
+    private readonly store: Store,
+    readonly outputFiles = new OutputFiles(null),
+  ) {
+    this.machine = new StepMachine(
+      store,
+      {
+        timeline: (questId, kind, detail) => this.event(questId, kind, detail),
+        pauseClock: (questId) => this.pauseClock(questId),
+      },
+      outputFiles,
+    );
   }
 
   createQuest(repoId: string | null, prompt: string, pipeline: string, extra: QuestExtra = {}): string {

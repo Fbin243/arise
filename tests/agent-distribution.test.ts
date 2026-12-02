@@ -8,7 +8,6 @@ import {
   distributeAgentSkills,
   type AgentDistributionOptions,
   type AgentSelection,
-  type AgentLocalApproval,
 } from "../packages/cli/src/agent-distribution.js";
 
 const temporary: string[] = [];
@@ -27,7 +26,6 @@ async function fixture() {
   const options: AgentDistributionOptions = {
     roots: { user, project, source },
     executable: join(root, "installed path", "arise"),
-    authorize: async () => true,
     readSkills: async () => [
       {
         name: "arise-setup",
@@ -40,9 +38,7 @@ async function fixture() {
 }
 
 async function apply(options: AgentDistributionOptions, selection: AgentSelection, operation: "install" | "remove") {
-  const preview = await distributeAgentSkills(options, selection, operation);
-  if (!("approval" in preview)) throw new Error("Missing preview approval");
-  return distributeAgentSkills(options, { ...selection, apply: true, approval: preview.approval }, operation);
+  return distributeAgentSkills(options, { ...selection, apply: true }, operation);
 }
 
 describe("offline external agent distribution", () => {
@@ -70,7 +66,7 @@ describe("offline external agent distribution", () => {
     expect(await readFile(reference, "utf8")).toBe("user changed reference");
   });
 
-  test("removal deletes only owned files after approval and preserves unrelated work", async () => {
+  test("removal deletes only owned files and preserves unrelated work", async () => {
     const { options, selection } = await fixture();
     await apply(options, selection, "install");
     const unrelated = join(selection.dest, "arise-setup/notes.md");
@@ -92,7 +88,7 @@ describe("offline external agent distribution", () => {
     expect(await readFile(path, "utf8")).toContain("setup");
   });
 
-  test("scope, destination, client and approval flags are explicit", async () => {
+  test("scope, destination and client flags are explicit", async () => {
     const { options, selection } = await fixture();
     await expect(distributeAgentSkills(options, { agent: selection.agent, scope: selection.scope }, "install")).rejects.toThrow("--dest");
     await expect(distributeAgentSkills(options, { ...selection, agent: "" }, "install")).rejects.toThrow("--agent");
@@ -101,21 +97,6 @@ describe("offline external agent distribution", () => {
     expect(await distributeAgentSkills(options, { ...selection, agent: "unknown-client" }, "install")).toMatchObject({
       manualExport: true,
     });
-    await expect(distributeAgentSkills(options, { ...selection, apply: true }, "install")).rejects.toThrow("Approval required");
-    const preview = await distributeAgentSkills(options, selection, "install");
-    if (!("approval" in preview)) throw new Error("Missing preview approval");
-    await expect(
-      distributeAgentSkills(
-        options,
-        {
-          ...selection,
-          dest: join(options.roots.user, "different export"),
-          apply: true,
-          approval: preview.approval,
-        },
-        "install",
-      ),
-    ).rejects.toThrow("Approval required");
   });
 
   test("rejects traversal, outside scope, source-tree writes, symlink destinations and files", async () => {
@@ -158,17 +139,12 @@ describe("offline external agent distribution", () => {
     await expect(bundledAgentSkills({ ...options, readSkills: async () => [] })).rejects.toThrow("unavailable");
   });
 
-  test("content-bound approval rejects changed bundles; untouched owned files can update", async () => {
+  test("untouched owned files can update", async () => {
     const { options, selection } = await fixture();
-    const preview = await distributeAgentSkills(options, selection, "install");
-    if (!("approval" in preview)) throw new Error("Missing preview approval");
     const updated = {
       ...options,
       readSkills: async () => [{ name: "arise-setup", files: { "SKILL.md": "updated setup", "references/offline.md": "new reference" } }],
     };
-    await expect(distributeAgentSkills(updated, { ...selection, apply: true, approval: preview.approval }, "install")).rejects.toThrow(
-      "Approval",
-    );
     await apply(options, selection, "install");
     await apply(updated, selection, "install");
     expect(await readFile(join(selection.dest, "arise-setup/SKILL.md"), "utf8")).toBe("updated setup");
@@ -192,59 +168,6 @@ describe("offline external agent distribution", () => {
     await symlink(outside, manifest);
     await expect(distributeAgentSkills(options, selection, "verify")).rejects.toThrow("Symbolic");
     expect(await readFile(outside, "utf8")).toBe(saved);
-  });
-
-  test("hashes alone never establish consent; trusted authorization receives the exact normalized operation", async () => {
-    const { options, selection } = await fixture();
-    const preview = await distributeAgentSkills(options, selection, "install");
-    if (!("approval" in preview)) throw new Error("Missing preview approval");
-    const applySelection = { ...selection, apply: true, approval: preview.approval };
-    const noBroker: AgentDistributionOptions = {
-      roots: options.roots,
-      executable: options.executable,
-      readSkills: async () => bundledAgentSkills(options),
-    };
-    await expect(distributeAgentSkills(noBroker, applySelection, "install")).rejects.toMatchObject({ code: "APPROVAL_CHANNEL_REQUIRED" });
-    await expect(distributeAgentSkills({ ...options, authorize: async () => false }, applySelection, "install")).rejects.toMatchObject({
-      code: "APPROVAL_DENIED",
-    });
-    expect(await Bun.file(join(selection.dest, ".arise-agent-skills.json")).exists()).toBe(false);
-    const requests: Readonly<AgentLocalApproval>[] = [];
-    await distributeAgentSkills(
-      {
-        ...options,
-        authorize: async (request) => {
-          requests.push(request);
-          return true;
-        },
-      },
-      applySelection,
-      "install",
-    );
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({
-      operation: "install",
-      dest: selection.dest,
-      agent: selection.agent,
-      scope: selection.scope,
-      requestHash: preview.approval,
-    });
-    expect(requests[0]?.files).toHaveLength(2);
-  });
-
-  test("changes made while authorization waits are not overwritten or removed", async () => {
-    const { options, selection } = await fixture();
-    await apply(options, selection, "install");
-    const file = join(selection.dest, "arise-setup/SKILL.md");
-    const waiting = {
-      ...options,
-      authorize: async () => {
-        await writeFile(file, "modified while awaiting consent");
-        return true;
-      },
-    };
-    await expect(apply(waiting, selection, "remove")).rejects.toThrow("Modified");
-    expect(await readFile(file, "utf8")).toBe("modified while awaiting consent");
   });
 
   test("manual MCP export has absolute argv with spaces, no secret or guessed config shape", async () => {

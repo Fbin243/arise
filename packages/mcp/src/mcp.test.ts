@@ -66,12 +66,12 @@ describe("MCP structured surface", () => {
     ["arise_registry_delete", { kind: "pipelines", id: "p", scope: "user" }],
     ["arise_watch_add", { watcher: "poller" }],
     ["arise_cron_run", { id: "job" }],
-  ])("fails closed without trusted approval: %s", async (name, args) => {
-    const { client, calls } = await setup();
+  ])("is refused in read-only mode: %s", async (name, args) => {
+    const { client, calls } = await setup({ options: { readOnly: true } });
     try {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError).toBe(true);
-      expect(result.structuredContent).toMatchObject({ error: { httpStatus: 403, needsConfirm: true } });
+      expect(result.structuredContent).toMatchObject({ error: { httpStatus: 403 } });
       expect(calls).toHaveLength(0);
     } finally {
       await client.close();
@@ -91,7 +91,7 @@ describe("MCP structured surface", () => {
   });
 
   it("rejects unknown confirmation fields and incomplete request/dialogue/forms inputs before HTTP", async () => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       for (const call of [
         { name: "arise_quest_decide", arguments: { id: "q", choice: "approve", confirm: true } },

@@ -179,33 +179,31 @@ describe("watch command", () => {
     expect(bodies).toEqual([]);
   });
 
-  it("the production output-client boundary still denies JSON watch creation before HTTP", async () => {
+  it("the production output-client boundary creates watches in JSON mode", async () => {
     const path = join(home, "guarded.json");
     writeFileSync(path, JSON.stringify({ watcher: "fixture", params: { nested: [1, null] } }));
     const bodies: unknown[] = [];
     const log = spyOn(console, "log").mockImplementation(() => undefined);
     try {
       await runOutput(true, () => runCommand(watchCommand(outputClient(fixtureClient(bodies))), { rawArgs: ["add", "--input", path] }));
-      expect(process.exitCode).toBe(1);
-      expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-      expect(bodies).toEqual([]);
+      expect(process.exitCode).not.toBe(1);
+      expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toHaveProperty("data");
+      expect(bodies).toEqual([{ watcher: "fixture", params: { nested: [1, null] } }]);
     } finally {
       log.mockRestore();
       process.exitCode = 0;
     }
   });
 
-  it("isolated trusted approval executes stdin watch input and timeout script through production guards", async () => {
+  it("isolated run executes stdin watch input and timeout script through production guards", async () => {
     const modulePath = (name: string) => JSON.stringify(new URL(`./${name}.ts`, import.meta.url).pathname);
     const code = `
       import { runCommand } from ${JSON.stringify(import.meta.resolve("citty"))};
       import { AriseApi } from ${modulePath("api")};
       import { watchCommand } from ${modulePath("watch-command")};
       import { scriptCommand } from ${modulePath("script-command")};
-      import { outputClient, registerLocalApproval, runOutput } from ${modulePath("output")};
+      import { outputClient, runOutput } from ${modulePath("output")};
       const calls = [];
-      let approvals = 0;
-      registerLocalApproval(async () => { approvals++; return true; });
       const client = outputClient(new AriseApi({
         baseUrl: "http://127.0.0.1:12345",
         fetchImpl: async (input, init) => {
@@ -217,7 +215,7 @@ describe("watch command", () => {
       }));
       await runOutput(false, () => runCommand(watchCommand(client), { rawArgs: ["add", "--input", "-"] }));
       await runOutput(false, () => runCommand(scriptCommand(client), { rawArgs: ["test", "fixture.py", "--timeout", "2.5"] }));
-      console.log(JSON.stringify({ calls, approvals }));
+      console.log(JSON.stringify({ calls }));
     `;
     const child = Bun.spawn([process.execPath, "--eval", code], {
       cwd: home,
@@ -230,7 +228,6 @@ describe("watch command", () => {
     expect(stderr).toBe("");
     expect(exit).toBe(0);
     expect(JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}")).toEqual({
-      approvals: 2,
       calls: [
         { url: "http://127.0.0.1:12345/api/watches", body: { watcher: "fixture", params: { nested: [1, false, null] } } },
         {

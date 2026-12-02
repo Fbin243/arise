@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { controlCommands } from "./automation-command.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 
 let dir = "";
 let status = 200;
@@ -36,12 +36,10 @@ beforeAll(async () => {
 beforeEach(() => {
   calls.length = 0;
   status = 200;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => {
   log.mockRestore();
-  registerLocalApproval();
   process.exitCode = 0;
 });
 afterAll(async () => {
@@ -62,7 +60,7 @@ test("guardrail list and get preserve repo and namespaced exact IDs", async () =
 });
 
 for (const operation of ["save", "enable", "disable", "delete", "test"]) {
-  test(`guardrail ${operation} requires awaited exact approval and preserves its body/query`, async () => {
+  test(`guardrail ${operation} preserves its body/query`, async () => {
     const body =
       operation === "save"
         ? { raw: "on: [beforeStep]\nrun: fixture.sh\n" }
@@ -71,14 +69,6 @@ for (const operation of ["save", "enable", "disable", "delete", "test"]) {
     const flags = operation === "save" || operation === "test" ? ["--input", path] : [];
     const scope = operation === "test" ? [] : ["--scope", "project"];
     const rawArgs = ["guardrail", operation, "exact-id", "--repo", "/exact/repo", ...scope, ...flags];
-    await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async (approval) => {
-      expect(calls).toHaveLength(0);
-      expect(approval.operation).toBe(`guardrail_${operation}`);
-      expect(approval.target).toMatchObject({ param: { id: "exact-id" }, query: { repo: "/exact/repo" } });
-      await Promise.resolve();
-      return true;
-    });
     await runCommand(command, { rawArgs });
     expect(calls).toHaveLength(1);
     const methods: Record<string, string> = { save: "PUT", enable: "PATCH", disable: "PATCH", delete: "DELETE", test: "POST" };
@@ -91,7 +81,6 @@ for (const operation of ["save", "enable", "disable", "delete", "test"]) {
 }
 
 test("guardrail structured value save and empty test retain valid schema options", async () => {
-  registerLocalApproval(async () => true);
   const path = await request({ value: { on: ["beforeStep"], run: "script.sh" } });
   await runCommand(command, { rawArgs: ["guardrail", "save", "exact", "--scope", "user", "--input", path] });
   expect(calls[0]?.body).toEqual({ value: { on: ["beforeStep"], run: "script.sh" } });
@@ -120,7 +109,7 @@ for (const body of [{ point: 1 }, { input: [] }, { labels: { a: 1 } }, { extra: 
   });
 }
 
-test("mutation scopes, empty IDs and approval bypasses are refused", async () => {
+test("mutation scopes, empty IDs and bypass flags are refused", async () => {
   for (const flags of [
     [],
     ["--scope", "builtin"],
@@ -174,9 +163,6 @@ test("webhook validate selects repo and tests preserve arbitrary payload and hea
     ["webhook", "test", "hook", "--input", path],
   ];
   for (const rawArgs of commands) {
-    registerLocalApproval();
-    await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async () => true);
     await runCommand(command, { rawArgs });
   }
   expect(calls[0]?.path).toContain("/webhooks/hook/validate?repo=%2Fexact%2Frepo");
@@ -192,34 +178,11 @@ test("webhook test validates object input and accepts empty or null payload with
     });
   }
   expect(calls).toHaveLength(0);
-  registerLocalApproval(async () => true);
   for (const body of [{}, { payload: null }]) {
     const path = await request(body);
     await runCommand(command, { rawArgs: ["webhook", "test", "hook", "--input", path] });
     expect(calls.at(-1)?.body).toEqual(body);
   }
-});
-
-test("all writes and tests refuse JSON approval without HTTP or prompting", async () => {
-  const path = await request({});
-  const save = await request({ raw: "fixture" });
-  const commands = [
-    ["guardrail", "save", "id", "--scope", "user", "--input", save],
-    ["guardrail", "enable", "id", "--scope", "user"],
-    ["guardrail", "disable", "id", "--scope", "user"],
-    ["guardrail", "delete", "id", "--scope", "user"],
-    ["guardrail", "test", "id", "--input", path],
-    ["webhook", "validate", "id"],
-    ["webhook", "test", "id", "--input", path],
-  ];
-  registerLocalApproval(async () => {
-    throw new Error("must not prompt");
-  });
-  for (const rawArgs of commands) {
-    await runOutput(true, () => runCommand(command, { rawArgs }));
-    expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-  }
-  expect(calls).toHaveLength(0);
 });
 
 test("native API errors survive and malformed input never becomes an empty body", async () => {

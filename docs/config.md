@@ -233,6 +233,10 @@ Conditions (`when`, trigger `if`) use a restricted CEL subset: field reads, lite
 
 Templates use `{{ path }}`; `{{ primary | fallback }}` selects the first nonempty value. A whole-value template preserves arrays and objects in `with`. Quest templates expose facts, `facts.<key>`, `steps.<id>.outputs.<field>`, `quest.id`, `quest.title`, `quest.prompt`, `quest.ref`, `quest.pipeline`, plus repository integration values such as `quest.branch` and `repo.diff`.
 
+`steps.<id>.outputs.file` is reserved for engine-owned output metadata in templates. It takes precedence over an action output named `file`, without altering validated action outputs or their stored snapshots. It is an absolute path to the current step's immutable UTF-8 output file, or empty when no file is recorded. Detail longer than 4,000 JavaScript string characters spills under `<daemon-home>/quests/<quest-id>/outputs/`; the persisted summary is at most 4,000 characters including `... (truncated, N chars)`. Short results, reset, rerun and new execution clear the current reference, but previously issued files remain available across restart, resume and workspace removal. Storage failures fail explicitly rather than saving an unrecoverable summary. Existing `plan.text` and `step_outputs` storage are unchanged.
+
+Failure, timeout and revision routing prompts receive lossless `{{ detail }}` for compatibility, including conditional reroutes. To avoid embedding long text, explicitly use `{{ steps.<id>.outputs.file }}` instead. Templates capture references before resetting dependent steps. File access requires the daemon home's permissions; `{{ detail }}` does not depend on external file access.
+
 `match` keys are dotted paths relative to the event payload, not expressions. Templates and expressions read payload fields through `event.<field>`; metadata uses the separate roots `eventName`, `eventSource`, `eventKey`.
 
 ## Automation
