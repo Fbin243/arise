@@ -88,7 +88,11 @@ function registryChanges(client: AriseApi) {
           args: entryArgs,
           async run({ args }) {
             const query = commandScope(args.scope, args.repo, true);
-            if (name === "enable") await requirePrivateConfirmation("registry_enable", { ...args, query });
+            const kind = kindOf(args.kind);
+            if (name === "enable") {
+              const operation = kind === "cron" ? "cron_enable" : "registry_enable";
+              await requirePrivateConfirmation(operation, { ...args, query }, client);
+            }
             print(
               await unwrap(api[kindOf(args.kind)][":id"].$patch({ param: { id: args.id }, query, json: { enabled: name === "enable" } })),
             );

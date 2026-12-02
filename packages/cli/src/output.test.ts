@@ -52,7 +52,7 @@ test("JSON high-risk operations fail closed before HTTP and do not reflect secre
   );
   const log = spyOn(console, "log").mockImplementation(() => undefined);
   try {
-    await runOutput(true, () => client.testScript({ run: "test", kind: "step", env: { PRIVATE: "secret-fixture-value" } }));
+    await runOutput(true, () => client.connectKey("fixture", "secret-fixture-value"));
     expect(calls).toBe(0);
     expect(approvals).toBe(0);
     expect(String(log.mock.calls[0]?.[0])).toContain("CONFIRMATION_REQUIRED");
@@ -139,22 +139,22 @@ test("client waits for approval, redacts credentials and leaves emergency stop a
     }),
   );
   await expect(client.resume()).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  expect(calls).toHaveLength(0);
-  await client.stopAll();
   expect(calls).toHaveLength(1);
+  await client.stopAll();
+  expect(calls).toHaveLength(2);
   registerLocalApproval(async (request) => {
     expect(request.operation).toBe("connectKey");
     expect(request.target).toEqual({ provider: "fixture-provider" });
     expect(JSON.stringify(request)).not.toContain("fixture-private-key");
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     await Promise.resolve();
     return true;
   });
   await client.connectKey("fixture-provider", "fixture-private-key");
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(3);
   registerLocalApproval(async () => false);
   await expect(client.resume()).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(4);
 });
 
 test("legacy private credential errors cannot reflect the submitted secret into diagnostics", async () => {

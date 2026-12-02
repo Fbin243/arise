@@ -230,7 +230,7 @@ describe("watch command", () => {
     expect(stderr).toBe("");
     expect(exit).toBe(0);
     expect(JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}")).toEqual({
-      approvals: 2,
+      approvals: 1,
       calls: [
         { url: "http://127.0.0.1:12345/api/watches", body: { watcher: "fixture", params: { nested: [1, false, null] } } },
         {

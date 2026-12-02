@@ -21,7 +21,7 @@ export function questSurfaceCommands(client: AriseApi): SubCommandsDef {
       args: { input },
       async run({ args }) {
         const body = requestInput(await readInput(args.input));
-        await requirePrivateConfirmation("request_submit", body);
+        await requirePrivateConfirmation("request_submit", body, client);
         const result = await unwrap(api.requests.$post({ json: body }));
         recordResult(result);
         console.log(JSON.stringify(result));

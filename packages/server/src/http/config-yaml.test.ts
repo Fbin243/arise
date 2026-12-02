@@ -104,3 +104,26 @@ test("opens a not-yet-created config as an empty YAML document and keeps object 
   expect((await ctx.call("PUT", "/config?scope=user", { value: { model: "test/new" } })).status).toBe(200);
   expect((await ctx.call("GET", "/config?scope=user")).data).toMatchObject({ value: { model: "test/new" } });
 });
+
+test("CLI policy reads remain user-scoped and reflect grants and revocation immediately", async () => {
+  const ctx = setup();
+  const granted = { cli: { unattendedOperations: ["quest_start", "cron_run"] } };
+  expect((await ctx.call("PUT", `/config?scope=project&repo=${ctx.rt.id}`, { value: granted })).status).toBe(200);
+  expect((await ctx.call("GET", "/config?scope=user")).data).toMatchObject({
+    scope: "user",
+    repo: null,
+    value: { configVersion: 1, model: "test/default" },
+    effective: { cli: { unattendedOperations: [] } },
+  });
+  expect((await ctx.call("PUT", "/config?scope=user", { value: granted })).status).toBe(200);
+  expect((await ctx.call("GET", "/config?scope=user")).data).toMatchObject({
+    scope: "user",
+    repo: null,
+    value: granted,
+  });
+  expect((await ctx.call("PUT", "/config?scope=user", { value: { cli: { unattendedOperations: [] } } })).status).toBe(200);
+  expect((await ctx.call("GET", "/config?scope=user")).data).toMatchObject({
+    value: { cli: { unattendedOperations: [] } },
+  });
+  expect((await ctx.call("PUT", "/config?scope=user", { value: { cli: { unattendedOperations: true } } })).status).toBe(422);
+});

@@ -82,7 +82,7 @@ export function watchSurfaceCommands(client: AriseApi) {
       async run({ args }) {
         const param = { id: watchId(args.id) };
         const json = args.ttl === undefined ? {} : { ttlMin: positive(args.ttl, "ttl") };
-        await requirePrivateConfirmation("watch_resume", { param, json });
+        await requirePrivateConfirmation("watch_resume", { param, json }, client);
         printResult(await unwrap(client.hc.api.watches[":id"].resume.$post({ param, json })));
       },
     }),

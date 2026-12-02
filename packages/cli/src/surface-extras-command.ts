@@ -150,7 +150,7 @@ export function extrasCommands(client: AriseApi): SubCommandsDef {
             argumentsOf(args, ["id", "input"]);
             const param = { id: text(args.id, "id") };
             const json = pipelineInput(await readInput(text(args.input, "--input")));
-            await requirePrivateConfirmation("pipeline_run", { param, json });
+            await requirePrivateConfirmation("pipeline_run", { param, json }, client);
             result(await unwrap(client.hc.api.pipelines[":id"].run.$post({ param, json })));
           },
         }),

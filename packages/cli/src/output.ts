@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { ApiError } from "@arise/client";
 import type { AriseApi } from "./api.js";
+import { hasUnattendedGrant, methodOperation, operationClass } from "./approval-policy.js";
 
 interface OutputState {
   json: boolean;
@@ -65,7 +66,8 @@ function requestHash(operation: string, target: unknown): string {
     .digest("hex");
 }
 
-export async function requirePrivateConfirmation(operation: string, target: unknown): Promise<void> {
+export async function requirePrivateConfirmation(operation: string, target: unknown, client?: AriseApi): Promise<void> {
+  if (operationClass(operation) === "routine" || (await hasUnattendedGrant(client, operation))) return;
   const hash = requestHash(operation, target);
   const approve = localApproval;
   if (
@@ -82,54 +84,10 @@ export async function requirePrivateConfirmation(operation: string, target: unkn
   }
 }
 
-function needsConfirmation(method: string, args: unknown[]): boolean {
-  const always = new Set([
-    "approve",
-    "resume",
-    "retry",
-    "restart",
-    "retryStep",
-    "skipStep",
-    "gotoStep",
-    "unpause",
-    "installPack",
-    "removePack",
-    "testPack",
-    "publishPack",
-    "runCron",
-    "runWatch",
-    "resetWatch",
-    "removeWatch",
-    "addWatch",
-    "testScript",
-    "routeTest",
-    "ask",
-    "startOauth",
-    "completeOauth",
-    "start",
-    "connectKey",
-    "dashboardUrl",
-    "inspectPack",
-    "inspectPackUpdate",
-    "inspectPackRestore",
-    "outdatedPacks",
-    "searchPacks",
-    "cancelPack",
-    "packSettings",
-    "initConfig",
-    "addRepo",
-    "doctor",
-  ]);
-  if (always.has(method)) return true;
-  if (method === "decide") return args[1] !== "answer";
-  if (method === "setIntegration" || method === "setCronEnabled") return args[1] === true;
-  if (method === "editFacts") return args[2] === true;
-  if (method === "switchWorktree") return args[2] === true;
-  return false;
-}
-
-async function approveMethod(key: string | symbol, args: unknown[]): Promise<void> {
-  if (typeof key !== "string" || !needsConfirmation(key, args)) return;
+async function approveMethod(key: string | symbol, args: unknown[], client: AriseApi): Promise<void> {
+  if (typeof key !== "string") return;
+  const operation = methodOperation(key, args);
+  if (operationClass(operation) === "routine" || (await hasUnattendedGrant(client, operation))) return;
   const target = key === "connectKey" || key === "completeOauth" ? { provider: args[0] } : args;
   await requirePrivateConfirmation(key, target);
 }
@@ -152,7 +110,7 @@ export function outputClient(client: AriseApi): AriseApi {
       if (key === "hc") return value;
       if (typeof value !== "function") return value;
       return async (...args: unknown[]) => {
-        await approveMethod(key, args);
+        await approveMethod(key, args, target);
         const result = await invokeMethod(async () => Reflect.apply(value, target, args), key);
         if (
           jsonMode() &&

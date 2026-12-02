@@ -121,7 +121,7 @@ describe("script test", () => {
     expect(bodies).toEqual([]);
   });
 
-  it("the production output-client boundary denies JSON script execution before HTTP", async () => {
+  it("the production output-client boundary permits unattended JSON script execution", async () => {
     const bodies: unknown[] = [];
     const log = spyOn(console, "log").mockImplementation(() => undefined);
     try {
@@ -130,9 +130,9 @@ describe("script test", () => {
           rawArgs: ["test", "fixture.py", "--timeout", "2"],
         }),
       );
-      expect(process.exitCode).toBe(1);
-      expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-      expect(bodies).toEqual([]);
+      expect(process.exitCode).not.toBe(1);
+      expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ data: { ok: true } });
+      expect(bodies).toHaveLength(1);
     } finally {
       log.mockRestore();
       process.exitCode = 0;
