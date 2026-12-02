@@ -89,13 +89,67 @@ test("missing commands reject and remove their ownership records", async () => {
   }
 });
 
-async function until(check: () => boolean): Promise<void> {
-  for (let retry = 0; retry < 200; retry++) {
-    if (check()) return;
-    await Bun.sleep(25);
-  }
-  throw new Error("managed cleanup did not finish");
+interface WaitClock {
+  now(): number;
+  sleep(ms: number): Promise<unknown>;
 }
+
+async function until(check: () => boolean, clock: WaitClock = { now: () => performance.now(), sleep: Bun.sleep }): Promise<void> {
+  const deadline = clock.now() + 5000;
+  while (clock.now() < deadline) {
+    const ready = check();
+    if (clock.now() >= deadline) break;
+    if (ready) return;
+    await clock.sleep(25);
+  }
+  throw new Error("managed cleanup did not finish within 5000ms");
+}
+
+function exited(pid: number, signal: (pid: number) => void = (value) => process.kill(value, 0)): boolean {
+  try {
+    signal(pid);
+    return false;
+  } catch (error) {
+    if (error instanceof Error && Reflect.get(error, "code") === "ESRCH") return true;
+    throw error;
+  }
+}
+
+test("lifecycle waits account for time spent in slow checks rather than multiplying probe timeouts", async () => {
+  let elapsed = 0;
+  let calls = 0;
+  const clock = {
+    now: () => elapsed,
+    sleep: async (ms: number) => {
+      elapsed += ms;
+    },
+  };
+  await expect(
+    until(() => {
+      elapsed += 3000;
+      calls++;
+      return false;
+    }, clock),
+  ).rejects.toThrow("within 5000ms");
+  expect(calls).toBe(2);
+  expect(elapsed).toBe(6025);
+});
+
+test("lifecycle exit checks use only signal zero and never interpret uncertain errors as death", () => {
+  expect(exited(101, (pid) => expect(pid).toBe(101))).toBe(false);
+  expect(
+    exited(101, () => {
+      throw Object.assign(new Error("gone"), { code: "ESRCH" });
+    }),
+  ).toBe(true);
+  for (const code of ["EPERM", "EIO"]) {
+    expect(() =>
+      exited(101, () => {
+        throw Object.assign(new Error(code), { code });
+      }),
+    ).toThrow(code);
+  }
+});
 
 test("guardian survives owner SIGKILL and kills TERM-resistant descendants", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
@@ -117,9 +171,8 @@ test("guardian survives owner SIGKILL and kills TERM-resistant descendants", asy
     expect(guardian).toBeGreaterThan(1);
     owner.kill("SIGKILL");
     await owner.exited;
-    await until(() => probeProcess(guardian).status === "dead");
-    await until(() => probeProcess(descendant).status === "dead");
-    expect(probeProcess(descendant).status).toBe("dead");
+    await until(() => exited(guardian) && exited(descendant));
+    expect(exited(descendant)).toBe(true);
   } finally {
     owner.kill("SIGKILL");
     await owner.exited;
@@ -151,7 +204,7 @@ test("owner and supervisor SIGKILL preserve evidence until the surviving group i
     if (entry === undefined) throw new Error("missing ownership record");
     guardian = entry.process.pid;
     process.kill(guardian, "SIGKILL");
-    await until(() => probeProcess(guardian).status === "dead");
+    await until(() => exited(guardian));
     await Bun.sleep(100);
     expect(ledger.read()).toEqual([entry]);
     owner.kill("SIGKILL");
