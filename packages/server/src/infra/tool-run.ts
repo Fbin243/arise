@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { procId, procName, resolveRefs } from "@arise/adapters";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import type { AppEnv } from "../app/env.js";
 import type { Tool } from "@arise/core";
 
@@ -27,34 +28,40 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
   const started = Date.now();
   let timedOut = false;
   try {
-    const childEnv: Record<string, string> = {
+    const childEnv: Record<string, string | undefined> = {
       PATH: env.get("PATH") ?? "",
       HOME: env.get("HOME") ?? "",
+      ARISE_HOME: env.get("ARISE_HOME"),
       ...resolveRefs(t.env, (name) => env.get(name)),
     };
-    const proc = Bun.spawn(argv, {
+    const proc = await spawnManaged(argv, {
       argv0: procName("tool", procId(argv[0] ?? "")),
       cwd: dir,
       env: childEnv,
-      stdout: "pipe",
-      stderr: "pipe",
-      stdin: "ignore",
     });
+    await proc.stdin.end();
     const timer = setTimeout(() => {
       timedOut = true;
       proc.kill();
     }, timeoutMs);
-    const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-    clearTimeout(timer);
-    return {
-      ok: exitCode === 0 && !timedOut,
-      exitCode: timedOut ? null : exitCode,
-      timedOut,
-      durationMs: Date.now() - started,
-      stdout: stdout.slice(-LIMIT),
-      stderr: stderr.slice(-LIMIT),
-      argv,
-    };
+    try {
+      const [stdout, stderr, exitCode] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]);
+      return {
+        ok: exitCode === 0 && !timedOut,
+        exitCode: timedOut ? null : exitCode,
+        timedOut,
+        durationMs: Date.now() - started,
+        stdout: stdout.slice(-LIMIT),
+        stderr: stderr.slice(-LIMIT),
+        argv,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (e) {
     return {
       ok: false,

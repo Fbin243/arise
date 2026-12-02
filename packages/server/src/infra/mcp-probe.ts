@@ -1,4 +1,5 @@
 import { procId, procName, resolveRefs } from "@arise/adapters";
+import { spawnManaged } from "@arise/sdk/managed-process";
 import type { AppEnv } from "../app/env.js";
 import type { Mcp } from "@arise/core";
 
@@ -67,13 +68,11 @@ async function probeStdio(
   launch: { env: Record<string, string>; inherited: Record<string, string> },
   timeoutMs: number,
 ): Promise<ProbedTool[]> {
-  const proc = Bun.spawn([command, ...args], {
+  const proc = await spawnManaged([command, ...args], {
     argv0: procName("mcp", procId(command)),
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
     env: { ...launch.inherited, ...launch.env },
   });
+  const stderr = proc.stderr.pipeTo(new WritableStream());
   const reader = proc.stdout.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -108,6 +107,8 @@ async function probeStdio(
     return await withTimeout(run(), timeoutMs, () => proc.kill());
   } finally {
     proc.kill();
+    await Promise.all([proc.exited, stderr]);
+    reader.releaseLock();
   }
 }
 

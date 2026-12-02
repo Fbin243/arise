@@ -10,10 +10,12 @@ export interface ManagedProcessOptions {
   env?: Record<string, string | undefined> | undefined;
   argv0?: string | undefined;
   root?: string | undefined;
+  output?: "pipe" | "ignore";
 }
 
 export interface ManagedProcess {
   pid: number;
+  readonly exitCode: number | null;
   stdin: Bun.FileSink;
   stdout: ReadableStream<Uint8Array>;
   stderr: ReadableStream<Uint8Array>;
@@ -65,6 +67,7 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
     true,
   ).root;
   let completed: number | undefined;
+  let exitCode: number | null = null;
   let entry: ProcessRecord | undefined;
   let started = false;
   const ready = Promise.withResolvers<void>();
@@ -94,11 +97,12 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
       }
     },
   });
-  child.send({ command, argv0: options.argv0, root, owner });
+  child.send({ command, argv0: options.argv0, output: options.output ?? "pipe", root, owner });
   const exited = child.exited.then((code) => {
+    exitCode = completed ?? code;
     if (!started) ready.reject(new Error("process supervisor exited before execution"));
     forget(root, entry);
-    return completed ?? code;
+    return exitCode;
   });
   try {
     await ready.promise;
@@ -108,5 +112,15 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
     await exited;
     throw error;
   }
-  return { pid: child.pid, stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, exited, kill: () => child.kill("SIGTERM") };
+  return {
+    pid: child.pid,
+    get exitCode() {
+      return exitCode;
+    },
+    stdin: child.stdin,
+    stdout: child.stdout,
+    stderr: child.stderr,
+    exited,
+    kill: () => child.kill("SIGTERM"),
+  };
 }

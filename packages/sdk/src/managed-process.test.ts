@@ -16,6 +16,7 @@ test("managed execution preserves input, environment, output and exit codes, the
     });
     const ledger = openProcessLedger(root);
     const records = ledger.read();
+    expect(child.exitCode).toBeNull();
     expect(records).toHaveLength(1);
     expect(records[0]?.process.pid).toBe(child.pid);
     expect(JSON.stringify(records)).not.toContain("secret");
@@ -23,7 +24,43 @@ test("managed execution preserves input, environment, output and exit codes, the
     await child.stdin.end();
     const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
     expect({ code, out, err }).toEqual({ code: 7, out: "input", err: "secret" });
+    expect(child.exitCode).toBe(7);
     expect(ledger.read()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("commands receive the actual supervisor identity instead of inherited parent bindings", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  try {
+    const child = await spawnManaged(["sh", "-c", 'printf "%s\\n%s\\n%s\\n" "$PPID" "$ARISE_PARENT_PID" "$ARISE_PARENT_START_ID"; cat'], {
+      root,
+      env: { PATH: "/usr/bin:/bin", ARISE_PARENT_PID: "2", ARISE_PARENT_START_ID: "stale" },
+    });
+    const entry = openProcessLedger(root).read()[0];
+    if (entry === undefined) throw new Error("managed command registration missing");
+    await child.stdin.end();
+    const [code, output] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+    expect(code).toBe(0);
+    expect(output.trim().split("\n")).toEqual([String(child.pid), String(child.pid), entry.process.startId]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ignored output cannot block a managed command on unread pipes", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
+  try {
+    const child = await spawnManaged(["sh", "-c", "dd if=/dev/zero bs=65536 count=32; dd if=/dev/zero bs=65536 count=32 >&2"], {
+      root,
+      env: { PATH: "/usr/bin:/bin" },
+      output: "ignore",
+    });
+    await child.stdin.end();
+    expect(await child.exited).toBe(0);
+    expect(await new Response(child.stdout).text()).toBe("");
+    expect(await new Response(child.stderr).text()).toBe("");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

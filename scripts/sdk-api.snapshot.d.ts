@@ -463,9 +463,11 @@ export interface ManagedProcessOptions {
     env?: Record<string, string | undefined> | undefined;
     argv0?: string | undefined;
     root?: string | undefined;
+    output?: "pipe" | "ignore";
 }
 export interface ManagedProcess {
     pid: number;
+    readonly exitCode: number | null;
     stdin: Bun.FileSink;
     stdout: ReadableStream<Uint8Array>;
     stderr: ReadableStream<Uint8Array>;
@@ -757,7 +759,11 @@ export interface SupervisorDeps {
     register(root: string, owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord;
     send(message: object): Promise<boolean>;
     receive(): Promise<unknown>;
-    launch(command: string[], argv0: string | undefined): {
+    launch(command: string[], options: {
+        argv0: string | undefined;
+        output: "pipe" | "ignore";
+        parent: ProcessIdentity;
+    }): {
         exited: Promise<number>;
     };
     signal(group: number, kind: NodeJS.Signals): void;

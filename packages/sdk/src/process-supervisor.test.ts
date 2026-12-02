@@ -46,8 +46,9 @@ function fixture() {
       return true;
     },
     receive: async () => receives.shift(),
-    launch: (command) => {
+    launch: (command, options) => {
       expect(command).toEqual(input.command);
+      expect(options).toEqual({ argv0: undefined, output: "pipe", parent: entry.process });
       expect(messages).toEqual([{ type: "registered", entry }]);
       launched = true;
       return { exited: Promise.resolve(7) };

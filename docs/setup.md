@@ -206,7 +206,9 @@ Node/Bun consumers can use `probeProcess` from `@arise/sdk/process` to obtain `{
 
 ### Managed script and shell execution
 
-The script runner and shell runner use `spawnManaged` from `@arise/sdk/managed-process`. A detached supervisor creates a process group, durably registers its identity and its owner's identity, and waits for the owner's acknowledgement before running the command. Commands and environment variables travel over IPC, not through the ledger. The supervisor watches the owner independently, including after owner `SIGKILL`, and sends group-wide TERM followed by KILL after two seconds. Normal completion also terminates remaining descendants. Descendants that deliberately leave the process group are not covered.
+The script runner, shell runner, owned OpenCode server and executable-version check, MCP stdio discovery, and tool probes use `spawnManaged` from `@arise/sdk/managed-process`. A detached supervisor creates a process group, durably registers its identity and its owner's identity, and waits for the owner's acknowledgement before running the command. Commands and environment variables travel over IPC, not through the ledger. The supervisor watches the owner independently, including after owner `SIGKILL`, and sends group-wide TERM followed by KILL after two seconds. Normal completion also terminates remaining descendants. Descendants that deliberately leave the process group are not covered.
+
+Managed commands receive `ARISE_PARENT_PID` and `ARISE_PARENT_START_ID` for their actual supervising parent, replacing stale inherited bindings. The ledger separately records the calling owner's identity. Managed processes expose their completed command exit code and can discard output without leaving unread pipes that block long-running servers. MCP discovery waits for group termination before returning.
 
 Ownership records live in `$ARISE_HOME/state/ownership` (default `~/.arise/state/ownership`): directory mode `0700`, files `0600`. Symlinks, unknown entries, invalid records and unsafe permissions fail closed. Do not put unrelated files in this directory.
 

@@ -8,6 +8,7 @@ const request = z
   .object({
     command: z.array(z.string()).min(1),
     argv0: z.string().optional(),
+    output: z.enum(["pipe", "ignore"]).default("pipe"),
     root: z.string(),
     owner: z.object({ pid: z.number().int().min(2), startId: z.string().min(1), groupId: z.number().int().min(1) }),
   })
@@ -19,7 +20,10 @@ export interface SupervisorDeps {
   register(root: string, owner: ProcessIdentity, child: ProcessIdentity): ProcessRecord;
   send(message: object): Promise<boolean>;
   receive(): Promise<unknown>;
-  launch(command: string[], argv0: string | undefined): { exited: Promise<number> };
+  launch(
+    command: string[],
+    options: { argv0: string | undefined; output: "pipe" | "ignore"; parent: ProcessIdentity },
+  ): { exited: Promise<number> };
   signal(group: number, kind: NodeJS.Signals): void;
   onSignal(stop: () => void): void;
   watch(check: () => void): () => void;
@@ -50,14 +54,28 @@ function send(message: object): Promise<boolean> {
   });
 }
 
+function inheritedEnvironment(): Record<string, string> {
+  return Object.fromEntries(Object.entries(Bun.env).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+}
+
 const system: SupervisorDeps = {
   pid: process.pid,
   probe: probeProcess,
   register: (root, owner, child) => openProcessLedger(root).register(owner, child),
   send,
   receive: () => new Promise<unknown>((resolve) => process.once("message", resolve)),
-  launch: (command, argv0) =>
-    Bun.spawn(command, { ...(argv0 === undefined ? {} : { argv0 }), stdin: "inherit", stdout: "inherit", stderr: "inherit" }),
+  launch: (command, options) =>
+    Bun.spawn(command, {
+      ...(options.argv0 === undefined ? {} : { argv0: options.argv0 }),
+      env: {
+        ...inheritedEnvironment(),
+        ARISE_PARENT_PID: String(options.parent.pid),
+        ARISE_PARENT_START_ID: options.parent.startId,
+      },
+      stdin: "inherit",
+      stdout: options.output === "ignore" ? "ignore" : "inherit",
+      stderr: options.output === "ignore" ? "ignore" : "inherit",
+    }),
   signal: (group, kind) => process.kill(-group, kind),
   onSignal: (stop) => {
     process.on("SIGTERM", stop);
@@ -106,7 +124,7 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
     return;
   }
   try {
-    const child = deps.launch(input.command, input.argv0);
+    const child = deps.launch(input.command, { argv0: input.argv0, output: input.output, parent: self });
     const [exitCode] = await Promise.all([
       child.exited,
       deps.send({ type: "started" }).then((sent) => {

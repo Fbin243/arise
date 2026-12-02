@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { probeProcess } from "@arise/sdk/process";
 import { OPENCODE_VERSION } from "./policy.js";
 import { executableVersion, isolatedEnvironment, startOwnedServer } from "./server.js";
 
@@ -57,13 +58,40 @@ function fakeBinary(body: string): { dir: string; binary: string } {
 test("fails to start when the binary is missing or exits immediately", async () => {
   const { dir, binary } = fakeBinary("#!/bin/sh\nexit 3\n");
   try {
-    await expect(startOwnedServer({ root: join(dir, "a"), binary, env: process.env, warn: () => undefined })).rejects.toThrow(
-      "OpenCode version check exited unsuccessfully (3)",
-    );
     await expect(
-      startOwnedServer({ root: join(dir, "b"), binary: join(dir, "missing"), env: process.env, warn: () => undefined }),
+      startOwnedServer({ root: join(dir, "a"), binary, env: { ...process.env, ARISE_HOME: dir }, warn: () => undefined }),
+    ).rejects.toThrow("OpenCode version check exited unsuccessfully (3)");
+    await expect(
+      startOwnedServer({
+        root: join(dir, "b"),
+        binary: join(dir, "missing"),
+        env: { ...process.env, ARISE_HOME: dir },
+        warn: () => undefined,
+      }),
     ).rejects.toThrow();
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("the executable-version deadline reaps TERM-resistant probe descendants", async () => {
+  const { dir, binary } = fakeBinary('#!/bin/sh\ntrap "" TERM\nsh -c \'trap "" TERM; echo $$ > "$MARKER"; exec sleep 60\' &\nwait\n');
+  const marker = join(dir, "descendant");
+  let pid = 0;
+  try {
+    await expect(
+      startOwnedServer({
+        root: join(dir, "runtime"),
+        binary,
+        env: { ...process.env, ARISE_HOME: dir, MARKER: marker },
+        warn: () => undefined,
+      }),
+    ).rejects.toThrow("version check exited unsuccessfully");
+    pid = Number(readFileSync(marker, "utf8"));
+    expect(() => process.kill(pid, 0)).toThrow();
+  } finally {
+    if (existsSync(marker)) pid = Number(readFileSync(marker, "utf8"));
+    if (pid > 1 && probeProcess(pid).status === "alive") process.kill(pid, "SIGKILL");
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);

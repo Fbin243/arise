@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { spawnManaged, type ManagedProcess } from "@arise/sdk/managed-process";
 import { OPENCODE_VERSION } from "./policy.js";
 
 const VERSION_TIMEOUT_MS = 15_000;
@@ -42,7 +43,7 @@ export interface ServerOptions {
 
 export class OwnedServer {
   readonly headers: Record<string, string>;
-  private child: ReturnType<typeof Bun.spawn> | undefined;
+  private child: ManagedProcess | undefined;
   private starting: Promise<void> | undefined;
   private stopped = false;
   private monitor: ReturnType<typeof setInterval> | undefined;
@@ -85,32 +86,38 @@ export class OwnedServer {
     return this.starting;
   }
 
-  private exited(child: ReturnType<typeof Bun.spawn>): boolean {
-    return child.exitCode !== null || child.signalCode !== null;
+  private exited(child: ManagedProcess): boolean {
+    return child.exitCode !== null;
   }
 
-  private async launch(): Promise<ReturnType<typeof Bun.spawn>> {
+  private async launch(): Promise<ManagedProcess> {
     if (this.child !== undefined && !this.exited(this.child)) return this.child;
     if (this.child !== undefined) this.options.warn("owned OpenCode server exited; restarting");
-    const check = Bun.spawn([this.binary, "--version"], {
+    const check = await spawnManaged([this.binary, "--version"], {
       cwd: this.options.root,
       env: this.env,
-      stdout: "pipe",
-      stderr: "ignore",
-      signal: AbortSignal.timeout(VERSION_TIMEOUT_MS),
-      killSignal: "SIGKILL",
     });
-    const version = executableVersion(await new Response(check.stdout).text());
-    const exitCode = await check.exited;
-    if (exitCode !== 0) throw new Error(`OpenCode version check exited unsuccessfully (${check.signalCode ?? exitCode})`);
+    await check.stdin.end();
+    const timer = setTimeout(() => check.kill(), VERSION_TIMEOUT_MS);
+    let version: string;
+    try {
+      const [output, code] = await Promise.all([
+        new Response(check.stdout).text(),
+        check.exited,
+        check.stderr.pipeTo(new WritableStream()),
+      ]);
+      if (code !== 0) throw new Error(`OpenCode version check exited unsuccessfully (${code})`);
+      version = executableVersion(output);
+    } finally {
+      clearTimeout(timer);
+    }
     if (version !== OPENCODE_VERSION) throw new OpenCodeVersionError(version);
-    this.child = Bun.spawn([this.binary, "serve", "--hostname", "127.0.0.1", "--port", new URL(this.url).port], {
+    this.child = await spawnManaged([this.binary, "serve", "--hostname", "127.0.0.1", "--port", new URL(this.url).port], {
       cwd: this.options.root,
       env: this.env,
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
+      output: "ignore",
     });
+    await this.child.stdin.end();
     return this.child;
   }
 
@@ -138,7 +145,7 @@ export class OwnedServer {
           await child.exited;
           throw error;
         }
-        if (this.exited(child)) throw new Error(`owned OpenCode server exited (${child.exitCode ?? child.signalCode})`);
+        if (this.exited(child)) throw new Error(`owned OpenCode server exited (${child.exitCode})`);
       }
       await Bun.sleep(100);
     }
