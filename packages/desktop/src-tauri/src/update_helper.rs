@@ -45,10 +45,11 @@ impl Native {
     }
 
     fn stop_candidate(&mut self) -> Result<(), String> {
+        crate::update_launch::cancel(&mut self.plan)?;
         let Some(pid) = self.plan.candidate_pid else {
-            return Ok(());
+            return crate::update_home::run(&self.plan, "check");
         };
-        if process::is_alive(pid) {
+        if !crate::update_launch::exited(pid) {
             if self.plan.candidate_stamp.is_none() || stamp(pid) != self.plan.candidate_stamp {
                 return Err("candidate process ownership changed; refusing to stop it".into());
             }
@@ -59,14 +60,14 @@ impl Native {
                 .child
                 .as_mut()
                 .is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_some()));
-            (reaped || !process::is_alive(pid))
+            (reaped || crate::update_launch::exited(pid))
                 && !port_in_use(self.plan.port)
                 && process::read_pidfile(&self.config())
                     .is_none_or(|info| !process::is_alive(info.pid))
         }) {
             return Err("candidate did not shut down; home restoration refused".into());
         }
-        Ok(())
+        crate::update_home::run(&self.plan, "check")
     }
 
     fn expected(&self, restore: bool) -> &Identity {
@@ -125,31 +126,11 @@ impl Transaction for Native {
         {
             return Err("daemon is not offline; replacement refused".into());
         }
-        Ok(())
+        crate::update_home::run(&self.plan, "check")
     }
 
     fn backup(&mut self) -> Result<(), String> {
-        let archive = self.plan.work.join("home.tar.gz");
-        if !archive.exists() {
-            let temporary = self.plan.work.join("home.tar.gz.partial");
-            checked(
-                Command::new("/usr/bin/tar")
-                    .arg("-czf")
-                    .arg(&temporary)
-                    .arg("-C")
-                    .arg(&self.plan.home)
-                    .arg("."),
-            )?;
-            File::open(&temporary)
-                .and_then(|file| file.sync_all())
-                .map_err(|error| error.to_string())?;
-            checked(Command::new("/usr/bin/tar").arg("-tzf").arg(&temporary))?;
-            fs::rename(temporary, &archive).map_err(|error| error.to_string())?;
-            File::open(&self.plan.work)
-                .and_then(|file| file.sync_all())
-                .map_err(|error| error.to_string())?;
-        }
-        checked(Command::new("/usr/bin/tar").arg("-tzf").arg(archive))
+        crate::update_home::run(&self.plan, "backup")
     }
 
     fn replace(&mut self) -> Result<(), String> {
@@ -168,7 +149,11 @@ impl Transaction for Native {
     }
 
     fn launch(&mut self, _restore: bool) -> Result<(), String> {
+        let launch = crate::update_launch::prepare(&mut self.plan)?;
         let child = Command::new(self.plan.app.join("Contents/MacOS/arise-desktop"))
+            .arg("--desktop-update-candidate")
+            .arg(self.plan.work.join("plan.json"))
+            .arg(&launch.id)
             .env("ARISE_HOME", &self.plan.home)
             .env("ARISE_PORT", self.plan.port.to_string())
             .env_remove("ARISE_PARENT_PID")
@@ -177,9 +162,33 @@ impl Transaction for Native {
             .stderr(self.log()?)
             .spawn()
             .map_err(|error| error.to_string())?;
-        self.plan.candidate_pid = Some(child.id());
-        self.plan.candidate_stamp = stamp(child.id());
+        let pid = child.id();
         self.child = Some(child);
+        #[cfg(feature = "desktop-update-e2e")]
+        if crate::config::test_crash_after_spawn()
+            && !self.plan.work.join("spawn-crash-injected").exists()
+        {
+            crate::update_transaction::write_private(
+                &self.plan.work.join("spawn-crash-injected"),
+                b"before PID persistence",
+            )?;
+            std::process::exit(86);
+        }
+        let mut received = None;
+        if !wait_for(Duration::from_secs(30), || {
+            received = crate::update_launch::receipt(&self.plan, &launch)
+                .ok()
+                .flatten();
+            received.is_some()
+        }) {
+            return Err("candidate launch handshake did not complete".into());
+        }
+        let receipt = received.ok_or("candidate did not register")?;
+        if receipt.pid != pid || stamp(pid).as_deref() != Some(&receipt.stamp) {
+            return Err("candidate launch process identity changed".into());
+        }
+        self.plan.candidate_pid = Some(pid);
+        self.plan.candidate_stamp = Some(receipt.stamp);
         self.plan.persist(&self.plan.phase.clone())
     }
 
@@ -212,6 +221,7 @@ impl Transaction for Native {
 
     fn restore(&mut self) -> Result<(), String> {
         self.stop_candidate()?;
+        crate::update_home::run(&self.plan, "restore")?;
         let previous = self.plan.work.join("previous.app");
         if previous.exists() {
             if self.plan.app.exists() {
@@ -219,31 +229,6 @@ impl Transaction for Native {
                     .map_err(|error| error.to_string())?;
             }
             fs::rename(previous, &self.plan.app).map_err(|error| error.to_string())?;
-        }
-        let failed = self
-            .plan
-            .home
-            .with_file_name(format!("arise-failed-{}", self.plan.operation));
-        let restored = self
-            .plan
-            .home
-            .with_file_name(format!("arise-restored-{}", self.plan.operation));
-        if !failed.exists() {
-            if restored.exists() {
-                fs::remove_dir_all(&restored).map_err(|error| error.to_string())?;
-            }
-            fs::create_dir(&restored).map_err(|error| error.to_string())?;
-            checked(
-                Command::new("/usr/bin/tar")
-                    .arg("-xzf")
-                    .arg(self.plan.work.join("home.tar.gz"))
-                    .arg("-C")
-                    .arg(&restored),
-            )?;
-            fs::rename(&self.plan.home, &failed).map_err(|error| error.to_string())?;
-        }
-        if !self.plan.home.exists() {
-            fs::rename(restored, &self.plan.home).map_err(|error| error.to_string())?;
         }
         self.plan.candidate_pid = None;
         self.plan.candidate_stamp = None;
@@ -325,10 +310,10 @@ fn resume(native: &mut Native) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn isolated() -> Native {
+    pub(crate) fn isolated() -> Native {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
             "arise-helper-{}-{}-{}",
@@ -377,7 +362,42 @@ mod tests {
     }
 
     #[test]
-    fn verified_offline_backup_and_interrupted_restore_preserve_original_home() {
+    fn interruption_after_spawn_adopts_and_stops_the_unrecorded_candidate() {
+        let mut native = isolated();
+        let root = native
+            .plan
+            .work
+            .parent()
+            .unwrap_or(Path::new(""))
+            .to_path_buf();
+        let launch = crate::update_launch::prepare(&mut native.plan);
+        assert!(launch.is_ok());
+        let Ok(launch) = launch else { return };
+        let child = Command::new("/bin/sleep").arg("60").spawn();
+        assert!(child.is_ok());
+        let Ok(child) = child else { return };
+        let pid = child.id();
+        native.child = Some(child);
+        let receipt = json!({"id":launch.id,"pid":pid,"stamp":stamp(pid)});
+        assert!(crate::update_transaction::write_private(
+            &native.plan.work.join(format!("launch-{}.json", launch.id)),
+            &serde_json::to_vec(&receipt).unwrap_or_default(),
+        )
+        .is_ok());
+        let recovered = Plan::load(&native.plan.work.join("plan.json"));
+        assert!(recovered.is_ok_and(|plan| plan.candidate_pid.is_none()));
+        assert!(native.stop_candidate().is_err());
+        assert_eq!(native.plan.candidate_pid, Some(pid));
+        assert!(native
+            .child
+            .as_mut()
+            .is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_some())));
+        assert!(native.plan.home.is_dir());
+        assert!(fs::remove_dir_all(root).is_ok());
+    }
+
+    #[test]
+    fn missing_home_worker_refuses_backup_and_restoration_without_home_mutation() {
         let mut native = isolated();
         let root = native
             .plan
@@ -386,31 +406,16 @@ mod tests {
             .unwrap_or(Path::new(""))
             .to_path_buf();
         assert!(fs::write(native.plan.home.join("quest"), "pending prompt").is_ok());
-        assert!(native.backup().is_ok());
-        assert!(native.plan.work.join("home.tar.gz").is_file());
-        assert!(!native.plan.work.join("home.tar.gz.partial").exists());
-        assert!(fs::write(native.plan.home.join("quest"), "migrated").is_ok());
-        let staging = native
-            .plan
-            .home
-            .with_file_name(format!("arise-restored-{}", native.plan.operation));
-        assert!(fs::create_dir(&staging).is_ok());
-        assert!(fs::write(staging.join("incomplete"), "interrupted extraction").is_ok());
-        assert!(native.restore().is_ok());
+        assert!(crate::update_launch::initialize(&native.plan).is_ok());
+        assert!(native.backup().is_err());
+        assert!(native.restore().is_err());
         assert_eq!(
             fs::read_to_string(native.plan.home.join("quest"))
                 .ok()
                 .as_deref(),
             Some("pending prompt")
         );
-        assert!(!native.plan.home.join("incomplete").exists());
-        assert!(native.restore().is_ok());
-        assert_eq!(
-            fs::read_to_string(native.plan.home.join("quest"))
-                .ok()
-                .as_deref(),
-            Some("pending prompt")
-        );
+        assert!(!native.plan.work.join("home.tar.gz").exists());
         assert!(fs::remove_dir_all(root).is_ok());
     }
 

@@ -83,6 +83,12 @@ pub fn api_token() -> Option<String> {
     env::var("ARISE_API_TOKEN").ok()
 }
 
+#[cfg(feature = "desktop-update-e2e")]
+pub fn test_crash_after_spawn() -> bool {
+    test_release().is_some()
+        && std::env::var("ARISE_DESKTOP_TEST_CRASH_AFTER_SPAWN").as_deref() == Ok("1")
+}
+
 fn resolve_upgrade_token(value: Result<String, env::VarError>) -> Result<Option<String>, String> {
     match value {
         Ok(value) => Ok(Some(value).filter(|value| !value.is_empty())),

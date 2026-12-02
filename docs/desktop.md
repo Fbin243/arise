@@ -236,14 +236,19 @@ Stable users must not receive prereleases without explicit opt-in.
 
 ### Recovery guidance
 
-Standalone upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`;
-these are separate from desktop replacement. Desktop operations retain `plan.json`, `helper.log`, `home.tar.gz` and
+Upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`.
+Desktop operations retain `plan.json`, launch intent/receipts, `helper.log`, a copied home worker and
 `previous.app` in a private `.arise-update-<nonce>` sibling of the installed application. The helper runs outside the app,
-requires clean owned-sidecar shutdown before backing up the entire home, and swaps the complete application. The candidate
+requires clean owned-sidecar shutdown and the authoritative server home lease before snapshotting or restoring data.
+The copied worker reuses verified server snapshots under `$ARISE_HOME/backups/upgrades/<nonce>` and holds the lease
+through the entire operation, including ledger-based restoration without renaming the home or its lock. The helper swaps the complete application. The candidate
 starts in maintenance; its version, build identity, boot proof, database and assets must pass before work resumes.
 
 A pre-commit failure stops only the identified candidate, restores the previous application and offline home, verifies
-the old daemon, and resumes it. Failed homes and failed applications are retained for diagnosis. An interrupted helper
+the old daemon, and resumes it. Failed snapshot entries and applications are retained for diagnosis. A candidate first
+persists a transaction-bound launch receipt and cannot initialize Tauri or its daemon until the helper durably acknowledges
+its PID and process identity. Recovery cancels the launch intent before reconciling even an unacknowledged child;
+uncertain ownership refuses data restoration. An interrupted helper
 uses its durable phase and an exclusive lock to resume recovery. Commit-response ambiguity never triggers data rollback:
 the helper reconciles the actual running identity and maintenance state first. Reopened dashboards show committed,
 rolled-back or recovery-required outcomes without resubmitting installation.
@@ -254,7 +259,8 @@ candidate has accepted work: doing so loses new data. Preserve logs, backups and
 is uncertain, keep work paused and establish which version last accepted work before recovery.
 
 The isolated local acceptance builds two real versions, ad-hoc seals them, signs localhost release metadata and packages
-with a throwaway key, preserves a pending approval across upgrade and rollback, and rejects tampered downloads:
+with a throwaway key, preserves a pending approval across upgrade and rollback, rejects tampered downloads and wrong keys,
+and injects helper death immediately after spawning a candidate but before persisting its PID acknowledgement:
 
 ```bash
 ARISE_DESKTOP_E2E=1 bun test --timeout 600000 scripts/desktop-e2e-build.test.ts

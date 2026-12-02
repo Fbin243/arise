@@ -25,9 +25,10 @@ export interface RunningDesktop {
   root: string;
   port: number;
   child: ReturnType<typeof Bun.spawn>;
+  env: Record<string, string | undefined>;
 }
 
-export async function until<T>(read: () => Promise<T | undefined>, label: string, timeout = 120000): Promise<T> {
+export async function until<T>(read: () => T | undefined | Promise<T | undefined>, label: string, timeout = 120000): Promise<T> {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const value = await read();
@@ -57,7 +58,13 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
-export async function launch(options: { root: string; app: TestApp; release: string; pin: string }): Promise<RunningDesktop> {
+export async function launch(options: {
+  root: string;
+  app: TestApp;
+  release: string;
+  pin: string;
+  crash?: boolean;
+}): Promise<RunningDesktop> {
   const home = join(options.root, "data");
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, "config.yaml"), "configVersion: 1\nmodel: test/desktop-e2e\n");
@@ -65,22 +72,24 @@ export async function launch(options: { root: string; app: TestApp; release: str
   cpSync(options.app.app, app, { recursive: true });
   const port = await freePort();
   const log = Bun.file(join(options.root, "shell.log"));
+  const env = {
+    ...desktopE2eEnv(),
+    HOME: options.root,
+    ARISE_HOME: home,
+    ARISE_PORT: String(port),
+    ARISE_WEBHOOK_PORT: String(await freePort()),
+    ARISE_DESKTOP_TEST_RELEASES: options.release,
+    ARISE_DESKTOP_TEST_PIN: options.pin,
+    ...(options.crash === true ? { ARISE_DESKTOP_TEST_CRASH_AFTER_SPAWN: "1" } : {}),
+  };
   const child = Bun.spawn([join(app, "Contents/MacOS/arise-desktop")], {
     cwd: options.root,
-    env: {
-      ...desktopE2eEnv(),
-      HOME: options.root,
-      ARISE_HOME: home,
-      ARISE_PORT: String(port),
-      ARISE_WEBHOOK_PORT: String(await freePort()),
-      ARISE_DESKTOP_TEST_RELEASES: options.release,
-      ARISE_DESKTOP_TEST_PIN: options.pin,
-    },
+    env,
     stdin: "ignore",
     stdout: log,
     stderr: log,
   });
-  const run = { home, root: options.root, port, child };
+  const run = { home, root: options.root, port, child, env };
   await until(async () => {
     if (child.exitCode !== null) throw new Error(`Isolated shell exited: ${String(child.exitCode)}; ${options.root}`);
     if (!existsSync(join(home, "state/api-token"))) return;
@@ -91,6 +100,23 @@ export async function launch(options: { root: string; app: TestApp; release: str
     }
   }, "isolated shell readiness");
   return run;
+}
+
+export async function restartRecovery(run: RunningDesktop): Promise<void> {
+  const plan = record(JSON.parse(readFileSync(join(run.home, "state/desktop-upgrade.json"), "utf8")));
+  const helper = join(text(plan["work"]), "helper");
+  await until(() => {
+    const processes = Bun.spawnSync(["/bin/ps", "-axo", "command="]).stdout.toString().split("\n");
+    return processes.some((command) => command.startsWith(`${helper} --desktop-update-helper `)) ? undefined : true;
+  }, "interrupted helper exit");
+  const child = Bun.spawn([join(run.root, "Arise.app/Contents/MacOS/arise-desktop")], {
+    cwd: run.root,
+    env: run.env,
+    stdin: "ignore",
+    stdout: Bun.file(join(run.root, "recovery.log")),
+    stderr: Bun.file(join(run.root, "recovery.log")),
+  });
+  if ((await child.exited) !== 0) throw new Error("Isolated recovery startup refused");
 }
 
 export async function seed(run: RunningDesktop): Promise<string> {

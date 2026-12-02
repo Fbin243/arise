@@ -15,7 +15,9 @@ mod update_commands;
 #[cfg(feature = "desktop-update-e2e")]
 mod update_e2e;
 mod update_helper;
+mod update_home;
 mod update_install;
+mod update_launch;
 mod update_manifest;
 mod update_network;
 mod update_recovery;
@@ -84,6 +86,17 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() -> Result<(), tauri::Error> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--desktop-update-candidate")
+    {
+        if args.len() != 3
+            || update_launch::enter(std::path::Path::new(&args[1]), &args[2]).is_err()
+        {
+            std::process::exit(1);
+        }
+    }
     if let Some(path) = std::env::args()
         .skip(1)
         .collect::<Vec<_>>()

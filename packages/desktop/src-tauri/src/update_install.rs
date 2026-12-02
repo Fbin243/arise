@@ -84,7 +84,7 @@ pub fn publish(config: &Config) -> Result<(), String> {
     )
 }
 
-fn nonce() -> Result<String, String> {
+pub fn nonce() -> Result<String, String> {
     let mut bytes = [0u8; 32];
     File::open("/dev/urandom")
         .and_then(|mut file| file.read_exact(&mut bytes))
@@ -206,6 +206,12 @@ pub fn begin(app: &AppHandle, review: Review, bytes: Vec<u8>) -> Result<(), Stri
         plan.work.join("helper"),
     )
     .map_err(|error| error.to_string())?;
+    fs::copy(
+        plan.app.join("Contents/MacOS/arise"),
+        plan.work.join("home-worker"),
+    )
+    .map_err(|error| error.to_string())?;
+    crate::update_launch::initialize(&plan)?;
     plan.persist("prepared")?;
     if let Err(error) = dispatch(app, config, &mut plan) {
         if crate::health::port_in_use(config.port) {

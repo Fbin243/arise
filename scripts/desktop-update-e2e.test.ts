@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { computeBuildId } from "../packages/server/src/upgrade/build-id.ts";
 import { desktopE2eEnabled } from "./desktop-e2e-env.ts";
-import { api, launch, record, seed, stop, testApp, text, until } from "./desktop-e2e-runtime.ts";
+import { api, launch, record, restartRecovery, seed, stop, testApp, text, until } from "./desktop-e2e-runtime.ts";
 import { signTauriArtifact, tauriPublicKey } from "./tauri-signing.ts";
 
 const enabled = desktopE2eEnabled();
@@ -66,10 +66,10 @@ test.skipIf(!enabled)(
     let metadataCache = Buffer.alloc(0);
     base = `http://127.0.0.1:${String(server.port)}/releases`;
     try {
-      for (const scenario of ["success", "rollback", "tamper", "wrong-key"]) {
+      for (const scenario of ["success", "rollback", "crash", "tamper", "wrong-key"]) {
         mode = scenario;
         const directory = mkdtempSync(join(root, `${scenario}-`));
-        const run = await launch({ root: directory, app: first, release: base, pin });
+        const run = await launch({ root: directory, app: first, release: base, pin, crash: scenario === "crash" });
         try {
           expect(record(record(await api(run, "version"))["installation"])["canApply"]).toBe(true);
           const id = await seed(run);
@@ -96,6 +96,17 @@ test.skipIf(!enabled)(
             );
             continue;
           }
+          if (scenario === "crash") {
+            await until(async () => {
+              const file = Bun.file(join(run.home, "state/desktop-upgrade.json"));
+              if (!(await file.exists())) return;
+              const plan = record(await file.json());
+              if (!(await Bun.file(join(text(plan["work"]), "spawn-crash-injected")).exists())) return;
+              expect(plan["candidatePid"]).toBeNull();
+              return true;
+            }, "helper crash before durable candidate acknowledgement");
+            await restartRecovery(run);
+          }
           const expected = scenario === "success" ? "committed" : "rolled-back";
           const journal = await until(
             async () => {
@@ -107,7 +118,9 @@ test.skipIf(!enabled)(
               if (plan["phase"] === "recovery-required" || (plan["phase"] === "rolled-back" && expected === "committed")) {
                 throw new Error(`Unexpected ${String(plan["phase"])}: ${String(plan["error"])}; ${String(plan["work"])}`);
               }
-              return plan["phase"] === expected ? { phase: text(plan["phase"]), work: text(plan["work"]) } : undefined;
+              return plan["phase"] === expected
+                ? { phase: text(plan["phase"]), work: text(plan["work"]), nonce: text(plan["nonce"]) }
+                : undefined;
             },
             `${scenario} durable outcome`,
             180000,
@@ -120,7 +133,7 @@ test.skipIf(!enabled)(
               : { productVersion: first.version, buildId: first.buildId },
           );
           expect(await api(run, `quests/${id}`)).toMatchObject({ status: "awaiting_approval" });
-          expect(await Bun.file(join(journal.work, "home.tar.gz")).exists()).toBe(true);
+          expect(await Bun.file(join(run.home, "backups/upgrades", journal.nonce, "COMPLETE")).exists()).toBe(true);
           await Bun.write(
             join(directory, "evidence.json"),
             JSON.stringify({ scenario, identity, quest: id, phase: journal.phase, work: journal.work }, null, 2),

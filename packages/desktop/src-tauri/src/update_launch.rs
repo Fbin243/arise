@@ -1,0 +1,281 @@
+use crate::update_helper::stamp;
+use crate::update_transaction::{write_private, Plan};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+pub fn exited(pid: u32) -> bool {
+    !crate::process::is_alive(pid)
+        || Command::new("/bin/ps")
+            .args(["-p", &pid.to_string(), "-o", "stat="])
+            .output()
+            .is_ok_and(|output| {
+                output.status.success()
+                    && String::from_utf8_lossy(&output.stdout)
+                        .trim()
+                        .starts_with('Z')
+            })
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Launch {
+    pub id: String,
+    pub operation: String,
+    pub nonce: String,
+    pub cancelled: bool,
+    pub issued: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub id: String,
+    pub pid: u32,
+    pub stamp: String,
+}
+
+fn save(plan: &Plan, launch: &Launch) -> Result<(), String> {
+    write_private(
+        &plan.work.join("launch.json"),
+        &serde_json::to_vec(launch).map_err(|error| error.to_string())?,
+    )
+}
+
+fn load(plan: &Plan) -> Result<Launch, String> {
+    let path = plan.work.join("launch.json");
+    let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() || metadata.len() > 4096 {
+        return Err("invalid launch intent".into());
+    }
+    let launch: Launch =
+        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+            .map_err(|_| "invalid launch intent")?;
+    if launch.operation != plan.operation
+        || launch.nonce != plan.nonce
+        || launch.id.len() != 64
+        || !launch.id.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err("launch intent is not bound to this transaction".into());
+    }
+    Ok(launch)
+}
+
+pub fn prepare(plan: &mut Plan) -> Result<Launch, String> {
+    let launch = Launch {
+        id: crate::update_install::nonce()?,
+        operation: plan.operation.clone(),
+        nonce: plan.nonce.clone(),
+        cancelled: false,
+        issued: true,
+    };
+    plan.candidate_pid = None;
+    plan.candidate_stamp = None;
+    plan.persist(&plan.phase.clone())?;
+    save(plan, &launch)?;
+    Ok(launch)
+}
+
+pub fn initialize(plan: &Plan) -> Result<(), String> {
+    save(
+        plan,
+        &Launch {
+            id: crate::update_install::nonce()?,
+            operation: plan.operation.clone(),
+            nonce: plan.nonce.clone(),
+            cancelled: true,
+            issued: false,
+        },
+    )
+}
+
+pub fn receipt(plan: &Plan, launch: &Launch) -> Result<Option<Receipt>, String> {
+    let path = plan.work.join(format!("launch-{}.json", launch.id));
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Ok(metadata) if metadata.is_file() && metadata.len() <= 4096 => {}
+        _ => return Err("uncertain candidate launch receipt".into()),
+    }
+    let receipt: Receipt =
+        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+            .map_err(|_| "invalid candidate launch receipt")?;
+    if receipt.id != launch.id || receipt.pid < 2 || receipt.stamp.is_empty() {
+        return Err("invalid candidate process identity".into());
+    }
+    Ok(Some(receipt))
+}
+
+pub fn cancel(plan: &mut Plan) -> Result<(), String> {
+    cancel_with_wait(plan, Duration::from_secs(30))
+}
+
+fn cancel_with_wait(plan: &mut Plan, timeout: Duration) -> Result<(), String> {
+    if !plan.work.join("launch.json").exists() {
+        return if plan.candidate_pid.is_some() {
+            Ok(())
+        } else {
+            Err("candidate launch ownership is uncertain; restoration refused".into())
+        };
+    }
+    let mut launch = load(plan)?;
+    launch.cancelled = true;
+    save(plan, &launch)?;
+    if plan.candidate_pid.is_none() {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if let Some(receipt) = receipt(plan, &launch)? {
+                plan.candidate_pid = Some(receipt.pid);
+                plan.candidate_stamp = Some(receipt.stamp);
+                plan.persist(&plan.phase.clone())?;
+                break;
+            }
+            if !launch.issued {
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err("issued candidate has not registered; restoration refused".into());
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+    Ok(())
+}
+
+pub fn enter(path: &Path, id: &str) -> Result<(), String> {
+    let plan = Plan::load(path)?;
+    let launch = load(&plan)?;
+    if !launch.issued || launch.id != id {
+        return Err("candidate launch is not bound to an issued intent".into());
+    }
+    if std::env::current_exe().map_err(|error| error.to_string())?
+        != plan.app.join("Contents/MacOS/arise-desktop")
+    {
+        return Err("candidate executable is not bound to this transaction".into());
+    }
+    let pid = std::process::id();
+    let receipt = Receipt {
+        id: id.into(),
+        pid,
+        stamp: stamp(pid).ok_or("candidate process identity is uncertain")?,
+    };
+    write_private(
+        &plan.work.join(format!("launch-{id}.json")),
+        &serde_json::to_vec(&receipt).map_err(|error| error.to_string())?,
+    )?;
+    await_acknowledgement(path, &receipt)
+}
+
+fn await_acknowledgement(path: &Path, receipt: &Receipt) -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while Instant::now() < deadline {
+        let plan = Plan::load(path)?;
+        let launch = load(&plan)?;
+        if launch.cancelled || launch.id != receipt.id {
+            return Err("candidate launch was cancelled before acknowledgement".into());
+        }
+        if plan.candidate_pid == Some(receipt.pid)
+            && plan.candidate_stamp.as_deref() == Some(&receipt.stamp)
+        {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Err("helper did not durably acknowledge candidate ownership".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn helper_death_before_pid_persistence_never_acknowledges_a_candidate() {
+        let mut native = crate::update_helper::tests::isolated();
+        let root = native
+            .plan
+            .work
+            .parent()
+            .unwrap_or(Path::new(""))
+            .to_path_buf();
+        let launch = prepare(&mut native.plan);
+        assert!(launch.is_ok());
+        let Ok(launch) = launch else { return };
+        let receipt = Receipt {
+            id: launch.id,
+            pid: std::process::id(),
+            stamp: stamp(std::process::id()).unwrap_or_default(),
+        };
+        assert!(native.plan.candidate_pid.is_none());
+        std::thread::scope(|scope| {
+            let plan = native.plan.clone();
+            let receipt = &receipt;
+            scope.spawn(move || {
+                while !load(&plan).is_ok_and(|launch| launch.cancelled) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                assert!(write_private(
+                    &plan.work.join(format!("launch-{}.json", receipt.id)),
+                    &serde_json::to_vec(receipt).unwrap_or_default(),
+                )
+                .is_ok());
+            });
+            assert!(cancel(&mut native.plan).is_ok());
+        });
+        assert!(await_acknowledgement(&native.plan.work.join("plan.json"), &receipt).is_err());
+        assert_eq!(native.plan.candidate_pid, Some(std::process::id()));
+        assert!(fs::remove_dir_all(root).is_ok());
+    }
+
+    #[test]
+    fn missing_or_substituted_launch_intent_fails_closed_before_restore() {
+        let mut native = crate::update_helper::tests::isolated();
+        let root = native
+            .plan
+            .work
+            .parent()
+            .unwrap_or(Path::new(""))
+            .to_path_buf();
+        assert!(cancel(&mut native.plan).is_err());
+        assert!(initialize(&native.plan).is_ok());
+        assert!(cancel(&mut native.plan).is_ok());
+        let intent = load(&native.plan);
+        assert!(intent.is_ok());
+        let Ok(mut intent) = intent else { return };
+        intent.nonce = "b".repeat(64);
+        assert!(save(&native.plan, &intent).is_ok());
+        assert!(cancel(&mut native.plan).is_err());
+        assert!(fs::remove_dir_all(root).is_ok());
+    }
+
+    #[test]
+    fn issued_but_unregistered_candidate_refuses_restoration() {
+        let mut native = crate::update_helper::tests::isolated();
+        let root = native
+            .plan
+            .work
+            .parent()
+            .unwrap_or(Path::new(""))
+            .to_path_buf();
+        assert!(prepare(&mut native.plan).is_ok());
+        assert!(cancel_with_wait(&mut native.plan, Duration::ZERO).is_err());
+        assert!(load(&native.plan).is_ok_and(|launch| launch.cancelled && launch.issued));
+        assert!(native.plan.candidate_pid.is_none());
+        assert!(fs::remove_dir_all(root).is_ok());
+    }
+
+    #[test]
+    fn terminated_unreaped_child_cannot_be_mistaken_for_a_live_writer() {
+        let child = Command::new("/bin/sleep").arg("30").spawn();
+        assert!(child.is_ok());
+        let Ok(mut child) = child else { return };
+        assert!(!exited(child.id()));
+        assert!(child.kill().is_ok());
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !exited(child.id()) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(exited(child.id()));
+        assert!(child.wait().is_ok());
+    }
+}
