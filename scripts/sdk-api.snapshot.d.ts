@@ -464,6 +464,7 @@ export interface ManagedCommandOptions {
     env?: Record<string, string | undefined> | undefined;
     reject?: boolean;
     maxOutputBytes?: number;
+    timeoutMs?: number;
 }
 export interface ManagedCommandResult {
     exitCode: number;

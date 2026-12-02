@@ -290,12 +290,65 @@ test("a failed native executable reports an actionable error without exposing co
   const directory = await mkdtemp(join(tmpdir(), "arise-claude-test-"));
   try {
     await symlink("/usr/bin/false", join(directory, "claude"));
-    await expect(createClaudeLogin({ PATH: directory, ANTHROPIC_API_KEY: "not-a-real-key" }).check()).rejects.toThrow(
-      "could not report authentication status",
-    );
+    await expect(
+      createClaudeLogin({ PATH: directory, ARISE_HOME: directory, ANTHROPIC_API_KEY: "not-a-real-key" }).check(),
+    ).rejects.toThrow("could not report authentication status");
   } finally {
     await rm(directory, { recursive: true });
   }
+});
+
+test("cancellation while registration is pending kills the eventual process and never verifies it", async () => {
+  const ready = Promise.withResolvers<ReturnType<typeof loginProcess>["process"]>();
+  const login = loginProcess();
+  const commands: string[][] = [];
+  const native = new ClaudeLogin((args) => {
+    commands.push(args);
+    return ready.promise;
+  });
+  const attempt = native.start();
+  const cancelled = native.cancel(attempt.attemptId);
+  ready.resolve(login.process);
+  await cancelled;
+  expect(await login.process.exited).toBe(1);
+  expect(commands).toEqual([["auth", "login", "--claudeai"]]);
+  expect(native.status(attempt.attemptId)).toEqual({ status: "expired" });
+});
+
+test("cancellation also stops subscription verification that is still registering", async () => {
+  const login = loginProcess();
+  const verification = loginProcess();
+  const ready = Promise.withResolvers<ReturnType<typeof loginProcess>["process"]>();
+  const started = Promise.withResolvers<void>();
+  const native = new ClaudeLogin((args) => {
+    if (args[1] === "login") return login.process;
+    started.resolve();
+    return ready.promise;
+  });
+  const attempt = native.start();
+  login.finish(0);
+  await started.promise;
+  const cancelled = native.cancel(attempt.attemptId);
+  ready.resolve(verification.process);
+  await cancelled;
+  expect(await verification.process.exited).toBe(1);
+  expect(native.status(attempt.attemptId)).toEqual({ status: "expired" });
+});
+
+test("registration failures report a safe failure and cancelled registration failures stay expired", async () => {
+  const native = new ClaudeLogin(() => Promise.reject(new Error("private command credentials")));
+  const attempt = native.start();
+  await Bun.sleep(5);
+  expect(native.status(attempt.attemptId).status).toBe("failed");
+  expect(JSON.stringify(native.status(attempt.attemptId))).not.toContain("private command credentials");
+  await native.close();
+  const ready = Promise.withResolvers<ReturnType<typeof loginProcess>["process"]>();
+  const cancelledLogin = new ClaudeLogin(() => ready.promise);
+  const cancelledAttempt = cancelledLogin.start();
+  const cancelled = cancelledLogin.cancel(cancelledAttempt.attemptId);
+  ready.reject(new Error("registration failed"));
+  await cancelled;
+  expect(cancelledLogin.status(cancelledAttempt.attemptId)).toEqual({ status: "expired" });
 });
 
 test("two official logins use independent namespaces and status verification stays in the matching namespace", async () => {

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { runManagedCommand } from "@arise/sdk";
 
 export interface ClaudeHostCredential {
   accessToken: string;
@@ -68,14 +69,12 @@ export function claudeKeychainService(configDir?: string): string {
 
 async function keychainText(configDir?: string): Promise<string | undefined> {
   try {
-    const process = Bun.spawn(["security", "find-generic-password", "-s", claudeKeychainService(configDir), "-w"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-      timeout: 5000,
+    const result = await runManagedCommand(["security", "find-generic-password", "-s", claudeKeychainService(configDir), "-w"], {
+      reject: false,
+      timeoutMs: 5000,
+      maxOutputBytes: 1_048_576,
     });
-    const [text, code] = await Promise.all([new Response(process.stdout).text(), process.exited]);
-    return code === 0 ? text : undefined;
+    return result.exitCode === 0 ? result.stdout : undefined;
   } catch {
     return undefined;
   }

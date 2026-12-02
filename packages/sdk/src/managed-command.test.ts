@@ -72,6 +72,29 @@ test("invalid output limits never execute or create ownership state", async () =
   expect(readdirSync(root)).toEqual([]);
 });
 
+test("invalid deadlines never execute or create ownership state", async () => {
+  const { root, env } = environment();
+  for (const timeoutMs of [0, -1, 0.1, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648]) {
+    await expect(runManagedCommand(["/bin/sh", "-c", "exit 0"], { env, timeoutMs })).rejects.toThrow("invalid managed command timeout");
+  }
+  expect(readdirSync(root)).toEqual([]);
+});
+
+test("command deadlines escalate across the group before returning a nonzero result", async () => {
+  const { root, env } = environment();
+  const marker = join(root, "deadline-descendant");
+  const result = await runManagedCommand(
+    ["/bin/sh", "-c", `trap '' TERM; sh -c 'trap "" TERM; echo $$ > "$MARKER"; exec sleep 60' & wait`],
+    { env: { ...env, MARKER: marker }, timeoutMs: 500, reject: false },
+  );
+  expect(result.exitCode).not.toBe(0);
+  const pid = Number(await Bun.file(marker).text());
+  expect(Number.isSafeInteger(pid) && pid > 1).toBe(true);
+  const deadline = Date.now() + 1500;
+  while (probeProcess(pid).status !== "dead" && Date.now() < deadline) await Bun.sleep(10);
+  expect(probeProcess(pid).status).toBe("dead");
+}, 30000);
+
 test("omitted subprocess environment still uses the owner's configured home", async () => {
   const { root } = environment();
   Bun.env["ARISE_HOME"] = root;

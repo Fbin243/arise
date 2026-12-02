@@ -3,6 +3,7 @@ export interface ManagedCommandOptions {
   env?: Record<string, string | undefined> | undefined;
   reject?: boolean;
   maxOutputBytes?: number;
+  timeoutMs?: number;
 }
 
 export interface ManagedCommandResult {
@@ -48,8 +49,13 @@ async function output(stream: ReadableStream<Uint8Array>, limit: number): Promis
 export async function runManagedCommand(command: string[], options: ManagedCommandOptions = {}): Promise<ManagedCommandResult> {
   const limit = options.maxOutputBytes ?? 100_000_000;
   if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error("invalid managed command output limit");
+  const timeout = options.timeoutMs;
+  if (timeout !== undefined && (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2_147_483_647)) {
+    throw new Error("invalid managed command timeout");
+  }
   const { spawnManaged } = await import("./managed-process.js");
   const process = await spawnManaged(command, { cwd: options.cwd, env: options.env });
+  const timer = timeout === undefined ? undefined : setTimeout(() => process.kill(), timeout);
   try {
     await process.stdin.end();
     const [stdout, stderr, exitCode] = await Promise.all([output(process.stdout, limit), output(process.stderr, limit), process.exited]);
@@ -57,6 +63,7 @@ export async function runManagedCommand(command: string[], options: ManagedComma
     if (options.reject !== false && exitCode !== 0) throw new ManagedCommandError(result);
     return result;
   } finally {
+    clearTimeout(timer);
     if (process.exitCode === null) process.kill();
     await process.exited;
   }
