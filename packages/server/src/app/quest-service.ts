@@ -64,7 +64,12 @@ export class QuestService {
     };
     const fetcher = options.packs?.fetch ?? ((url: string) => fetch(url));
     this.packs = new PackManager({
-      source: { githubBase: options.packs?.githubBase ?? "https://github.com", git: options.packs?.git ?? "git", fetch: fetcher },
+      source: {
+        githubBase: options.packs?.githubBase ?? "https://github.com",
+        git: options.packs?.git ?? "git",
+        fetch: fetcher,
+        home: options.home ?? undefined,
+      },
       inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin), integrations: () => statesOf(this.config.baseSet.list) },
       cwd: options.home ?? process.cwd(),
     });

@@ -66,6 +66,34 @@ test("ignored output cannot block a managed command on unread pipes", async () =
   }
 });
 
+test("handoffs persist the target identity before detaching and retain supervisor-owned logs", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-handoff-")));
+  const logFile = join(root, "output");
+  const child = await spawnManaged(["sh", "-c", "printf handed-off; printf error >&2; cat"], {
+    root: join(root, "ledger"),
+    handoff: true,
+    output: "ignore",
+    logFile,
+    env: { PATH: "/usr/bin:/bin" },
+  });
+  try {
+    const entry = openProcessLedger(join(root, "ledger")).read()[0];
+    expect(entry?.owner).toEqual(child.commandIdentity);
+    expect(child.commandIdentity?.pid).not.toBe(process.pid);
+    expect(child.commandIdentity?.groupId).toBe(child.pid);
+    child.detach();
+    await child.stdin.end();
+    expect(await child.exited).toBeGreaterThanOrEqual(0);
+    expect(readFileSync(logFile, "utf8")).toBe("handed-offerror");
+    expect(openProcessLedger(join(root, "ledger")).read()).toHaveLength(1);
+    expect(() => child.detach()).not.toThrow();
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("unreadable or unknown ledger content prevents command execution", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-managed-")));
   const marker = join(root, "executed");

@@ -3,8 +3,12 @@ import { join } from "node:path";
 import { acquireHomeLock, processLockDeps } from "../../boot/home-lock.js";
 import { readProcessEnv } from "../../boot/env.js";
 import { proofOf, type Readiness } from "../worker-types.js";
+import { spawnManaged } from "@arise/sdk/managed-process";
+import { processSupervisorMain } from "@arise/sdk/process-supervisor";
 
 declare const NATIVE_VERSION: string;
+
+if (process.argv[2] === "__arise-process-supervisor") process.exit(await processSupervisorMain());
 
 const vars = readProcessEnv();
 const control = vars["NATIVE_CONTROL"] ?? "";
@@ -20,7 +24,7 @@ function record(role: string): void {
 
 if (process.argv[2] === "orphan") {
   record("orphan");
-  writeFileSync(join(control, "orphan-ready"), "ready");
+  writeFileSync(join(control, "orphan-ready"), String(process.pid));
   setInterval(() => {}, 1000);
 } else {
   await daemon();
@@ -44,8 +48,8 @@ async function daemon(): Promise<void> {
     process.exit(23);
   }
   if (NATIVE_VERSION === "new" && mode === "orphan") {
-    const orphan = Bun.spawn([process.execPath, "orphan"], { env: vars, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
-    orphan.unref();
+    const orphan = await spawnManaged([process.execPath, "orphan"], { env: vars, output: "ignore" });
+    await orphan.stdin.end();
     while (!existsSync(join(control, "orphan-ready"))) await Bun.sleep(10);
     acquired.release();
     process.exit(24);

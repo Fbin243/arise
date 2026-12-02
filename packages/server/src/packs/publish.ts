@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { runManagedCommand } from "@arise/sdk";
 import { type ValidateOptions, validatePack } from "./validate.js";
 import { PackError } from "./tree.js";
 
@@ -16,9 +17,8 @@ export interface PublishResult {
 const TAG = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
 async function git(cwd: string, args: string[]): Promise<{ code: number; out: string; err: string }> {
-  const proc = Bun.spawn(["git", ...args], { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-  return { code, out: out.trim(), err: err.trim() };
+  const result = await runManagedCommand(["git", ...args], { cwd, reject: false, timeoutMs: 120_000 });
+  return { code: result.exitCode, out: result.stdout.trim(), err: result.stderr.trim() };
 }
 
 function fail(problems: string[], over: Partial<PublishResult> = {}): PublishResult {

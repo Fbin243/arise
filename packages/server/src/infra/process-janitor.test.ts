@@ -1,6 +1,58 @@
 import { expect, test } from "bun:test";
 import type { ReconcileReport } from "@arise/sdk/process-reconcile";
 import { ProcessJanitor } from "./process-janitor.js";
+import { registerResource } from "@arise/sdk/resource-ledger";
+import { openProcessLedger } from "@arise/sdk/process-ledger";
+import { probeProcess } from "@arise/sdk/process";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test("resource-only reconciliation preserves dry runs and defers cleanup while an owned group remains", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "janitor-resources-")));
+  const ledger = join(root, "resources");
+  const owner = { pid: 900000, groupId: 900000, startId: "gone" };
+  const target = join(root, "scratch");
+  mkdirSync(target, { mode: 0o700 });
+  try {
+    const entry = registerResource(ledger, target, { kind: "tree", owner });
+    const path = join(ledger, `${entry.id}.json`);
+    writeFileSync(path, JSON.stringify({ ...entry, createdAt: Date.now() - 60_001 }));
+    const janitor = new ProcessJanitor(join(root, "ownership"), () => undefined);
+    const before = readFileSync(path);
+    expect((await janitor.run(true)).resources?.counts).toEqual({ "would-remove": 1 });
+    expect(readFileSync(path)).toEqual(before);
+    const observed = probeProcess(process.pid);
+    if (observed.status !== "alive") throw new Error("test identity unavailable");
+    const processes = openProcessLedger(join(root, "ownership"), true);
+    const processEntry = processes.register(owner, { ...observed.identity, pid: observed.identity.groupId });
+    const deferred = await janitor.run();
+    expect(deferred.resources?.counts).toEqual({ unknown: 1 });
+    expect(existsSync(target)).toBe(true);
+    processes.remove(processEntry);
+    expect((await janitor.run()).resources?.counts).toEqual({ removed: 1 });
+    expect(existsSync(target)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("invalid resource ledgers abort combined reconciliation before process mutations", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "janitor-invalid-")));
+  try {
+    const ledger = openProcessLedger(join(root, "ownership"), true);
+    const entry = ledger.register({ pid: 900000, groupId: 900000, startId: "gone" }, { pid: 900001, groupId: 900001, startId: "gone" });
+    mkdirSync(join(root, "resources"), { mode: 0o700 });
+    writeFileSync(join(root, "resources", "unknown"), "invalid", { mode: 0o600 });
+    const janitor = new ProcessJanitor(join(root, "ownership"), () => undefined);
+    const report = await janitor.run();
+    expect(report.error).toContain("unknown resource");
+    expect(report.actions).toEqual([]);
+    expect(ledger.read()).toEqual([entry]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("runs immediately and every fifteen minutes with single-flight and stop support", async () => {
   const reports: ReconcileReport[] = [];

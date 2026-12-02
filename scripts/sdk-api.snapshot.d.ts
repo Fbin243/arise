@@ -387,6 +387,7 @@ export * from "./plugin.js";
 export * from "./ports.js";
 export * from "./protocol.js";
 export { runManagedCommand, ManagedCommandError, type ManagedCommandOptions, type ManagedCommandResult } from "./managed-command.js";
+export { registerResource, releaseResource, resourceLedgerRoot } from "./resource-ledger.js";
 // ---- integration.d.ts ----
 import { z } from "zod";
 import type { ActionDefinition, FactsApi } from "./action.js";
@@ -479,21 +480,27 @@ export declare class ManagedCommandError extends Error {
 }
 export declare function runManagedCommand(command: string[], options?: ManagedCommandOptions): Promise<ManagedCommandResult>;
 // ---- managed-process.d.ts ----
+import { type ProcessIdentity } from "./process-identity.js";
 export interface ManagedProcessOptions {
     cwd?: string | undefined;
     env?: Record<string, string | undefined> | undefined;
     argv0?: string | undefined;
     root?: string | undefined;
     output?: "pipe" | "ignore";
+    handoff?: boolean;
+    logFile?: string;
+    parent?: ProcessIdentity;
 }
 export interface ManagedProcess {
     pid: number;
+    readonly commandIdentity: ProcessIdentity | undefined;
     readonly exitCode: number | null;
     stdin: Bun.FileSink;
     stdout: ReadableStream<Uint8Array>;
     stderr: ReadableStream<Uint8Array>;
     exited: Promise<number>;
     kill(): void;
+    detach(): void;
 }
 export declare function spawnManaged(command: string[], options: ManagedProcessOptions): Promise<ManagedProcess>;
 // ---- plugin.d.ts ----
@@ -784,7 +791,9 @@ export interface SupervisorDeps {
         argv0: string | undefined;
         output: "pipe" | "ignore";
         parent: ProcessIdentity;
+        logFile?: string | undefined;
     }): {
+        pid?: number;
         exited: Promise<number>;
     };
     signal(group: number, kind: NodeJS.Signals): void;
@@ -954,6 +963,49 @@ export interface Question {
 }
 export declare function parseQuestions(body: string): Question[];
 export declare function expandAnswers(questions: Question[], input: string): string;
+// ---- resource-ledger.d.ts ----
+import { type ProcessIdentity, type ProcessObservation } from "./process-identity.js";
+export interface ResourceRecord {
+    version: 1;
+    id: string;
+    createdAt: number;
+    owner: ProcessIdentity;
+    path: string;
+    kind: "tree" | "file" | "socket";
+    target: {
+        dev: number;
+        ino: number;
+        uid: number;
+    };
+    parent: {
+        dev: number;
+        ino: number;
+        uid: number;
+    };
+    scope: string | null;
+}
+export interface ResourceAction {
+    id: string;
+    pid: number;
+    result: "live-owner" | "grace" | "unknown" | "identity-changed" | "would-remove" | "removed" | "capped";
+}
+export interface ResourceReport {
+    dryRun: boolean;
+    actions: ResourceAction[];
+    error?: string;
+}
+export declare function resourceLedgerRoot(home?: string): string;
+export declare function registerResource(root: string, path: string, options: {
+    kind: ResourceRecord["kind"];
+    owner?: ProcessIdentity;
+    scope?: string;
+}): ResourceRecord;
+export declare function releaseResource(root: string, entry: ResourceRecord): void;
+export declare function reconcileResources(root: string, options?: {
+    dryRun?: boolean;
+    now?: number;
+    probe?: (pid: number) => ProcessObservation;
+}): ResourceReport;
 // ---- runtime.d.ts ----
 import type { AgentBinding } from "./port-types.js";
 export interface RuntimeCapabilities {

@@ -365,8 +365,8 @@ describe("upgrade coordinator preparation", () => {
   test("competing maintenance after worker acknowledgement aborts without draining", async () => {
     const f = fixture();
     const spawn = f.deps.spawnWorker;
-    f.deps.spawnWorker = (old, file) => {
-      spawn(old, file);
+    f.deps.spawnWorker = async (old, file) => {
+      await spawn(old, file);
       f.gate.holdAtBoot("other-operation");
     };
     expect(await f.coordinator.apply(f.request())).toMatchObject({ ok: false, code: "busy" });

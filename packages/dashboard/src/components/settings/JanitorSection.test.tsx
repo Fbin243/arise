@@ -71,12 +71,21 @@ test("renders bounded ownership details for a large report without performing wr
       truncated: true,
       counts: { "live-owner": 9999, removed: 1 },
       actions: Array.from({ length: 10_000 }, (_, i) => ({ id: String(i), pid: i + 2, result: "live-owner" })),
+      resources: {
+        dryRun: false,
+        totalActions: 10_000,
+        truncated: true,
+        counts: { removed: 10_000 },
+        actions: Array.from({ length: 10_000 }, (_, i) => ({ id: String(i), pid: i + 2, result: "removed" })),
+      },
     },
   });
   expect(container.querySelectorAll("[data-janitor-action]")).toHaveLength(100);
   expect(container.textContent).toContain("10000 records checked");
   expect(container.textContent).toContain("Details truncated");
-  expect(container.textContent).toContain("Filesystem resources and sessions are not reconciled");
+  expect(container.textContent).toContain("registered filesystem resources");
+  expect(container.textContent).toContain("Sessions are not reconciled");
+  expect(container.querySelectorAll("[data-janitor-resource]")).toHaveLength(100);
   expect(calls).toEqual(["GET"]);
 });
 

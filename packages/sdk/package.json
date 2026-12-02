@@ -16,6 +16,7 @@
     "./managed-process": "./src/managed-process.ts",
     "./process-ledger": "./src/process-ledger.ts",
     "./process-reconcile": "./src/process-reconcile.ts",
+    "./resource-ledger": "./src/resource-ledger.ts",
     "./process-supervisor": "./src/process-supervisor.ts",
     "./process": "./src/process-identity.ts",
     "./protocol": "./src/protocol.ts"

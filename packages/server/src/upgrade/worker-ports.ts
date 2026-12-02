@@ -1,7 +1,8 @@
-import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { spawn } from "node:child_process";
+import { spawnManaged } from "@arise/sdk/managed-process";
+import { probeProcess } from "@arise/sdk/process";
 import { processAlive } from "../boot/parent-watch.js";
 import { acquireHomeLock, liveHolder, processLockDeps } from "../boot/home-lock.js";
 import type { Vars } from "../boot/env.js";
@@ -47,14 +48,16 @@ function groupExists(pid: number): boolean {
 }
 
 function childOf(pid: number, startId = processLockDeps.startId(pid)): Child {
+  const observed = probeProcess(pid);
+  const group = observed.status === "alive" && observed.identity.startId === startId ? observed.identity.groupId : undefined;
   const alive = () => startId !== "" && processAlive(pid) && processLockDeps.startId(pid) === startId;
   return {
     pid,
     startId,
     alive,
-    stopped: () => !alive() && !groupExists(pid),
+    stopped: () => !alive() && (group === undefined || !groupExists(group)),
     kill: (name) => {
-      if (alive()) signal(-pid, name);
+      if (alive() && group !== undefined) signal(-group, name);
     },
   };
 }
@@ -62,6 +65,7 @@ function childOf(pid: number, startId = processLockDeps.startId(pid)): Child {
 function daemonEnv(plan: Plan, vars: Vars, operation: string | null): Record<string, string> {
   const env: Record<string, string> = { ...vars, ARISE_HOME: plan.home };
   delete env["ARISE_PARENT_PID"];
+  delete env["ARISE_PARENT_START_ID"];
   delete env[OPERATION_ENV];
   delete env[NONCE_ENV];
   if (operation !== null) {
@@ -100,27 +104,20 @@ export function realPorts(plan: Plan, vars: Vars): WorkerPorts {
     },
     sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     lockHeld: () => liveHolder(plan.home) !== undefined,
-    spawn(binary, operation) {
+    async spawn(binary, operation) {
       mkdirSync(join(plan.home, "logs"), { recursive: true });
-      const log = openSync(join(plan.home, "logs", `upgrade-${plan.id}.log`), "a", 0o600);
-      try {
-        const proc = spawn(binary, ["daemon"], {
-          env: daemonEnv(plan, vars, operation),
-          cwd: process.cwd(),
-          detached: true,
-          stdio: ["ignore", log, log],
-        });
-        let failed = false;
-        proc.on("error", () => {
-          failed = true;
-        });
-        if (proc.pid === undefined) throw new Error("candidate process did not start");
-        proc.unref();
-        const child = childOf(proc.pid);
-        return { ...child, alive: () => !failed && child.alive() };
-      } finally {
-        closeSync(log);
-      }
+      const proc = await spawnManaged([binary, "daemon"], {
+        env: daemonEnv(plan, vars, operation),
+        cwd: process.cwd(),
+        handoff: true,
+        output: "ignore",
+        logFile: join(plan.home, "logs", `upgrade-${plan.id}.log`),
+      });
+      await proc.stdin.end();
+      if (proc.commandIdentity === undefined) throw new Error("candidate process handoff was not acknowledged");
+      const child = childOf(proc.commandIdentity.pid, proc.commandIdentity.startId);
+      proc.detach();
+      return child;
     },
     adopt: (pid, startId) => {
       const holder = liveHolder(plan.home);

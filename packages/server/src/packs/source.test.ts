@@ -8,7 +8,14 @@ import { type Fixture, fixture, remote, tarOf } from "./test-support.js";
 import { hashTree } from "./tree.js";
 
 function options(f: Fixture, over: Partial<SourceOptions> = {}): SourceOptions {
-  return { githubBase: `file://${f.base}`, git: "git", fetch: (url) => fetch(url), staging: join(f.root, "staging"), ...over };
+  return {
+    githubBase: `file://${f.base}`,
+    git: "git",
+    fetch: (url) => fetch(url),
+    staging: join(f.root, "staging"),
+    home: f.home,
+    ...over,
+  };
 }
 
 const files = { "arise-pack.yaml": "id: a/b\n", "sub/arise-pack.yaml": "id: a/sub\n", "sub/run.sh": "#!/bin/sh\n" };

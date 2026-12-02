@@ -11,16 +11,21 @@ export interface ManagedProcessOptions {
   argv0?: string | undefined;
   root?: string | undefined;
   output?: "pipe" | "ignore";
+  handoff?: boolean;
+  logFile?: string;
+  parent?: ProcessIdentity;
 }
 
 export interface ManagedProcess {
   pid: number;
+  readonly commandIdentity: ProcessIdentity | undefined;
   readonly exitCode: number | null;
   stdin: Bun.FileSink;
   stdout: ReadableStream<Uint8Array>;
   stderr: ReadableStream<Uint8Array>;
   exited: Promise<number>;
   kill(): void;
+  detach(): void;
 }
 
 const completion = z.object({ type: z.literal("completed"), exitCode: z.number().int() });
@@ -65,13 +70,58 @@ function ownershipRoot(options: ManagedProcessOptions): string {
   return options.root ?? join(typeof home === "string" ? home : join(homedir(), ".arise"), "state", "ownership");
 }
 
+function handedOff(root: string, entry: ProcessRecord | undefined, owner: ProcessIdentity): ProcessRecord {
+  const current = openProcessLedger(root)
+    .read()
+    .find((value) => value.id === entry?.id);
+  if (current === undefined || current.owner.pid === owner.pid) throw new Error("process handoff acknowledgement missing");
+  const observed = probeProcess(current.owner.pid);
+  if (observed.status !== "alive" || observed.identity.startId !== current.owner.startId)
+    throw new Error("process handoff identity changed");
+  return current;
+}
+
+interface RegistrationState {
+  completed: number | undefined;
+  entry: ProcessRecord | undefined;
+  started: boolean;
+  commandIdentity: ProcessIdentity | undefined;
+  detached: boolean;
+}
+
+function receiver(
+  context: { root: string; owner: ProcessIdentity; handoff: boolean; ready: ReturnType<typeof Promise.withResolvers<void>> },
+  state: RegistrationState,
+) {
+  return (message: unknown, supervisor: { pid: number; send(message: object): void }): void => {
+    const done = completion.safeParse(message);
+    const failed = failure.safeParse(message);
+    if (done.success) state.completed = done.data.exitCode;
+    if (failed.success) context.ready.reject(new Error(failed.data.error));
+    try {
+      if (messageType(message) === "registered") {
+        state.entry = registration(context.root, supervisor.pid, context.owner);
+        supervisor.send({ type: "ack", id: state.entry.id });
+      }
+      if (messageType(message) === "started") {
+        if (context.handoff) {
+          state.entry = handedOff(context.root, state.entry, context.owner);
+          state.commandIdentity = state.entry.owner;
+        }
+        state.started = true;
+        context.ready.resolve();
+      }
+    } catch (error) {
+      context.ready.reject(error);
+    }
+  };
+}
+
 export async function spawnManaged(command: string[], options: ManagedProcessOptions): Promise<ManagedProcess> {
   const owner = currentOwner();
   const root = openProcessLedger(ownershipRoot(options), true).root;
-  let completed: number | undefined;
   let exitCode: number | null = null;
-  let entry: ProcessRecord | undefined;
-  let started = false;
+  const state: RegistrationState = { completed: undefined, entry: undefined, started: false, commandIdentity: undefined, detached: false };
   const ready = Promise.withResolvers<void>();
   const child = Bun.spawn(processSupervisorArgv(), {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -80,35 +130,27 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    ipc: (message: unknown, supervisor) => {
-      const done = completion.safeParse(message);
-      const failed = failure.safeParse(message);
-      if (done.success) completed = done.data.exitCode;
-      if (failed.success) ready.reject(new Error(failed.data.error));
-      if (messageType(message) === "registered") {
-        try {
-          entry = registration(root, supervisor.pid, owner);
-          supervisor.send({ type: "ack", id: entry.id });
-        } catch (error) {
-          ready.reject(error);
-        }
-      }
-      if (messageType(message) === "started") {
-        started = true;
-        ready.resolve();
-      }
-    },
+    ipc: receiver({ root, owner, handoff: options.handoff ?? false, ready }, state),
   });
-  child.send({ command, argv0: options.argv0, output: options.output ?? "pipe", root, owner });
+  child.send({
+    command,
+    argv0: options.argv0,
+    output: options.output ?? "pipe",
+    handoff: options.handoff ?? false,
+    logFile: options.logFile,
+    parent: options.parent,
+    root,
+    owner,
+  });
   const exited = child.exited.then((code) => {
-    exitCode = completed ?? code;
-    if (!started) ready.reject(new Error("process supervisor exited before execution"));
-    forget(root, entry);
+    exitCode = state.completed ?? code;
+    if (!state.started) ready.reject(new Error("process supervisor exited before execution"));
+    if (!state.detached) forget(root, state.entry);
     return exitCode;
   });
   try {
     await ready.promise;
-    if (entry === undefined) throw new Error("process registration acknowledgement missing");
+    if (state.entry === undefined) throw new Error("process registration acknowledgement missing");
   } catch (error) {
     child.kill("SIGTERM");
     await exited;
@@ -116,6 +158,7 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
   }
   return {
     pid: child.pid,
+    commandIdentity: state.commandIdentity,
     get exitCode() {
       return exitCode;
     },
@@ -124,5 +167,11 @@ export async function spawnManaged(command: string[], options: ManagedProcessOpt
     stderr: child.stderr,
     exited,
     kill: () => child.kill("SIGTERM"),
+    detach: () => {
+      if (options.handoff !== true) throw new Error("detaching requires a durable ownership handoff");
+      state.detached = true;
+      child.disconnect();
+      child.unref();
+    },
   };
 }

@@ -196,12 +196,12 @@ function buildService(infra: Infrastructure, onDatabaseBackup: (path: string) =>
   );
 }
 
-function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): void {
+async function prepare(service: QuestService, infra: Infrastructure, maintenance: boolean): Promise<void> {
   const { cfg, log } = infra;
   infra.pricing.messageCost = createModelsPricing(service.store.catalogs, { warn: (message) => log.warn(message) }).messageCost;
   service.config.loadRepos();
   try {
-    if (!maintenance) ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
+    if (!maintenance) await ensureWorkspace(service.config, workspacePath(cfg.home, cfg.workspace));
   } catch (e) {
     log.warn({ err: errMessage(e) }, "workspace repository unavailable");
   }
@@ -283,7 +283,7 @@ function startupLockError(home: string, lock: Extract<Acquired, { ok: false }>):
 async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
   const service = await initializeOwned(infra, boot);
-  prepare(service, infra, boot !== undefined);
+  await prepare(service, infra, boot !== undefined);
   const cdc = new ChangeBroadcaster(service.store);
   let ready = false;
   const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { cdc, ready: () => ready });

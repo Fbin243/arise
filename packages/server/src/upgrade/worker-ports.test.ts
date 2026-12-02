@@ -127,11 +127,11 @@ describe("realPorts processes", () => {
         `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nexec sleep 60`,
       );
       const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
-      const child = ports.spawn(file, "op1");
+      const child = await ports.spawn(file, "op1");
       cleanups.push(() => child.kill("SIGKILL"));
       const [env, group] = await Promise.all([readLine(out), readLine(pgid)]);
-      expect(group).toBe(String(child.pid));
-      expect(env).toBe(`${sim.home}|op1|nonce-1||daemon`);
+      expect(Number(group)).toBeGreaterThan(1);
+      expect(env).toBe(`${sim.home}|op1|nonce-1|${group}|daemon`);
       expect(child.alive()).toBe(true);
       expect(child.stopped?.()).toBe(false);
       expect(ports.adopt(child.pid)).toBeUndefined();

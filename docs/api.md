@@ -108,7 +108,7 @@ Expect `{"ok": true, "stop": false}` when global STOP is clear. A minimal health
 - `POST /api/quests/:id/doctor/decide`: approve `{child, solution}` or re-diagnose with `{child, feedback}`. See [Quest Doctor](quest-doctor.md).
 - `GET /api/metrics`: `{ families }`; `?format=prometheus` returns Prometheus text. `arise_routes_total{route,tier,outcome}` counts request resolutions (`outcome` is `routed` or `rejected`).
 
-Janitor reports contain `scope`, `dryRun`, `completedAt` (Unix milliseconds), `counts`, `totalActions`, `truncated`, at most 100 `actions`, and optional `error`. Status and report endpoints are not cacheable. Reports currently cover process records only, not filesystem resources or quest/session cleanup. CLI equivalents are `arise system janitor status|dry-run|run`.
+Janitor reports contain `scope`, `dryRun`, `completedAt` (Unix milliseconds), `counts`, `totalActions`, `truncated`, at most 100 process `actions`, and optional `error`. The optional `resources` section independently contains `dryRun`, `counts`, `totalActions`, `truncated`, at most 100 filesystem `actions`, and optional `error`. Status and report endpoints are not cacheable. Registered pack staging and tool scratch resources are covered; quest/session cleanup is not yet integrated. CLI equivalents are `arise system janitor status|dry-run|run`.
 
 ## Reviewed upgrades
 

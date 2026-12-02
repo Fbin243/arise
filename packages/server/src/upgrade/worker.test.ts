@@ -175,7 +175,7 @@ describe("rollback that cannot complete fails closed", () => {
     s.modes.new = "exits";
     const ports = {
       ...s.ports,
-      spawn: (path: string, operation: string | null) => ({ ...s.ports.spawn(path, operation), stopped: () => false }),
+      spawn: async (path: string, operation: string | null) => ({ ...(await s.ports.spawn(path, operation)), stopped: () => false }),
     };
     expect(await runWorker(s.plan, ports)).toBe("recovery-required");
     expect(types(s)).not.toContain("data-restored");
@@ -213,8 +213,8 @@ describe("rollback that cannot complete fails closed", () => {
     s.modes.new = "assets-missing";
     const ports = { ...s.ports, spawn: s.ports.spawn };
     const spawnNew = ports.spawn;
-    ports.spawn = (binaryPath, operation) => {
-      const child = spawnNew(binaryPath, operation);
+    ports.spawn = async (binaryPath, operation) => {
+      const child = await spawnNew(binaryPath, operation);
       return { ...child, kill: () => undefined };
     };
     ports.adopt = () => undefined;

@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { procId, procName, resolveRefs } from "@arise/adapters";
 import { spawnManaged } from "@arise/sdk/managed-process";
+import { registerResource, releaseResource, resourceLedgerRoot } from "@arise/sdk";
 import type { AppEnv } from "../app/env.js";
 import type { Tool } from "@arise/core";
 
@@ -25,6 +26,8 @@ export function fillTemplate(text: string, vars: Record<string, string>): string
 export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs = 15000, env: AppEnv): Promise<ToolRun> {
   const argv = [fillTemplate(t.command, vars), ...t.args.map((a) => fillTemplate(a, vars))];
   const dir = await mkdtemp(join(tmpdir(), "arise-tool-"));
+  const ledger = resourceLedgerRoot(env.get("ARISE_HOME"));
+  const ownership = registerResource(ledger, dir, { kind: "tree" });
   const started = Date.now();
   let timedOut = false;
   try {
@@ -73,6 +76,6 @@ export async function runTool(t: Tool, vars: Record<string, string>, timeoutMs =
       argv,
     };
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    releaseResource(ledger, ownership);
   }
 }

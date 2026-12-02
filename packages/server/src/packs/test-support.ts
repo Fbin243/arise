@@ -83,7 +83,7 @@ export function fixture(remoteBase?: string): Fixture {
   writeTree(join(project, ".arise"), { "config.yaml": "configVersion: 1\n" });
   mkdirSync(base, { recursive: true });
   const manager = new PackManager({
-    source: { githubBase: `file://${base}`, git: "git", fetch: (url) => fetch(url) },
+    source: { githubBase: `file://${base}`, git: "git", fetch: (url) => fetch(url), home },
     inspect: { apiVersion: API_VERSION, which: (bin) => Bun.which(bin) },
     cwd: root,
   });

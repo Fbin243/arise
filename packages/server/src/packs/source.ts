@@ -1,5 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { spawnManaged } from "@arise/sdk/managed-process";
+import { registerResource, releaseResource, resourceLedgerRoot } from "@arise/sdk";
+import type { ResourceRecord } from "@arise/sdk/resource-ledger";
 import { readProcessEnv } from "../boot/env.js";
 import { readTar, stripCommonRoot, writeEntries } from "./tar.js";
 import type { PackSpec } from "./spec.js";
@@ -10,6 +13,7 @@ export interface SourceOptions {
   git: string;
   fetch: (url: string) => Promise<Response>;
   staging: string;
+  home?: string | undefined;
 }
 
 export interface Fetched {
@@ -17,6 +21,7 @@ export interface Fetched {
   root: string;
   commit: string | null;
   spec: PackSpec;
+  ownership: { ledger: string; entry: ResourceRecord };
 }
 
 export interface RemoteRef {
@@ -42,17 +47,18 @@ interface GitResult {
 
 async function git(options: SourceOptions, args: string[], cwd?: string): Promise<GitResult> {
   mkdirSync(options.staging, { recursive: true });
-  const proc = Bun.spawn([options.git, ...SAFE_CONFIG, ...args], {
+  const proc = await spawnManaged([options.git, ...SAFE_CONFIG, ...args], {
     cwd: cwd ?? options.staging,
-    env: gitEnv(),
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
+    env: { ...gitEnv(), ...(options.home === undefined ? {} : { ARISE_HOME: options.home }) },
   });
-  const timer = setTimeout(() => proc.kill("SIGKILL"), GIT_TIMEOUT_MS);
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited]);
-  clearTimeout(timer);
-  return { code, out, err: err.trim() };
+  await proc.stdin.end();
+  const timer = setTimeout(() => proc.kill(), GIT_TIMEOUT_MS);
+  try {
+    const [out, err, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited]);
+    return { code, out, err: err.trim() };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function gitText(options: SourceOptions, args: string[], cwd?: string): Promise<string> {
@@ -181,19 +187,24 @@ async function fromTarball(spec: PackSpec & { kind: "tarball" }, options: Source
 export async function fetchPack(spec: PackSpec, options: SourceOptions, pin: string | null = null): Promise<Fetched> {
   mkdirSync(options.staging, { recursive: true });
   const root = mkdtempSync(join(options.staging, "pack-"));
+  const ledger = resourceLedgerRoot(options.home);
+  const entry = registerResource(ledger, root, { kind: "tree" });
+  const ownership = { ledger, entry };
   const dir = join(root, "pack");
   try {
-    if (spec.kind === "github" || spec.kind === "git") return { dir, root, spec, commit: await fromGit(spec, options, pin, dir) };
-    if (spec.kind === "tarball") return { dir, root, spec, commit: await fromTarball(spec, options, dir) };
+    if (spec.kind === "github" || spec.kind === "git")
+      return { dir, root, spec, ownership, commit: await fromGit(spec, options, pin, dir) };
+    if (spec.kind === "tarball") return { dir, root, spec, ownership, commit: await fromTarball(spec, options, dir) };
     if (!existsSync(spec.path) || !statSync(spec.path).isDirectory()) throw new PackError(`${spec.path} is not a directory`);
     copyTree(spec.path, dir);
-    return { dir, root, spec, commit: null };
+    return { dir, root, spec, ownership, commit: null };
   } catch (error) {
-    rmSync(root, { recursive: true, force: true });
+    releaseResource(ledger, entry);
     throw error;
   }
 }
 
-export function discard(fetched: Pick<Fetched, "root">): void {
-  rmSync(fetched.root, { recursive: true, force: true });
+export function discard(fetched: Pick<Fetched, "root" | "ownership">): void {
+  if (fetched.ownership === undefined) throw new PackError("pack staging ownership is missing");
+  releaseResource(fetched.ownership.ledger, fetched.ownership.entry);
 }

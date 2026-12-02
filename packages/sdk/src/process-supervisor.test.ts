@@ -140,6 +140,43 @@ test("watching tolerates unknown probes but stops a reused owner and revalidates
   expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
 });
 
+test("an explicit lifecycle parent is passed to execution and watched independently of the owner", async () => {
+  const f = fixture();
+  const parent = { pid: 303, startId: "desktop", groupId: 300 };
+  f.receives[0] = { ...f.input, parent, logFile: "/private/daemon.log" };
+  let observation: ProcessObservation = { status: "alive", identity: parent };
+  f.deps.probe = (pid) => {
+    if (pid === parent.pid) return observation;
+    return { status: "alive", identity: pid === f.entry.owner.pid ? f.entry.owner : f.entry.process };
+  };
+  f.deps.launch = (command, options) => {
+    expect(command).toEqual(f.input.command);
+    expect(options).toEqual({ argv0: undefined, output: "pipe", parent, logFile: "/private/daemon.log" });
+    observation = { status: "unknown" };
+    f.hooks.check();
+    expect(f.signals).toEqual([]);
+    observation = { status: "alive", identity: { ...parent, startId: "reused" } };
+    f.hooks.check();
+    expect(f.signals).toEqual(["SIGTERM"]);
+    return { exited: Promise.resolve(0) };
+  };
+  expect(await processSupervisorMain(f.deps)).toBe(0);
+  expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
+});
+
+test("a proven-dead lifecycle parent prevents release even while the owner remains alive", async () => {
+  const f = fixture();
+  const parent = { pid: 303, startId: "desktop", groupId: 300 };
+  f.receives[0] = { ...f.input, parent };
+  f.deps.probe = (pid) => {
+    if (pid === parent.pid) return { status: "dead" };
+    return { status: "alive", identity: pid === f.entry.owner.pid ? f.entry.owner : f.entry.process };
+  };
+  expect(await processSupervisorMain(f.deps)).toBe(0);
+  expect(f.launched()).toBe(false);
+  expect(f.signals).toEqual(["SIGTERM"]);
+});
+
 test("cleans descendants even when execution or IPC completion reporting fails", async () => {
   for (const mode of ["launch", "started", "completed", "throw"] as const) {
     const f = fixture();

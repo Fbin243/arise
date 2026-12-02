@@ -1,7 +1,8 @@
 import { join } from "node:path";
+import { closeSync, constants, openSync } from "node:fs";
 import { z } from "zod";
 import { probeProcess, type ProcessIdentity } from "./process-identity.js";
-import { openProcessLedger, type ProcessRecord } from "./process-ledger.js";
+import { openProcessLedger, publishProcessRecord, type ProcessRecord } from "./process-ledger.js";
 import type { ProcessObservation } from "./process-identity.js";
 
 const request = z
@@ -9,8 +10,11 @@ const request = z
     command: z.array(z.string()).min(1),
     argv0: z.string().optional(),
     output: z.enum(["pipe", "ignore"]).default("pipe"),
+    handoff: z.boolean().default(false),
+    logFile: z.string().optional(),
     root: z.string(),
     owner: z.object({ pid: z.number().int().min(2), startId: z.string().min(1), groupId: z.number().int().min(1) }),
+    parent: z.object({ pid: z.number().int().min(2), startId: z.string().min(1), groupId: z.number().int().min(1) }).optional(),
   })
   .strict();
 
@@ -22,8 +26,8 @@ export interface SupervisorDeps {
   receive(): Promise<unknown>;
   launch(
     command: string[],
-    options: { argv0: string | undefined; output: "pipe" | "ignore"; parent: ProcessIdentity },
-  ): { exited: Promise<number> };
+    options: { argv0: string | undefined; output: "pipe" | "ignore"; parent: ProcessIdentity; logFile?: string | undefined },
+  ): { pid?: number; exited: Promise<number> };
   signal(group: number, kind: NodeJS.Signals): void;
   onSignal(stop: () => void): void;
   watch(check: () => void): () => void;
@@ -58,14 +62,13 @@ export function inheritedEnvironment(): Record<string, string> {
   return Object.fromEntries(Object.entries(Bun.env).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 }
 
-const system: SupervisorDeps = {
-  pid: process.pid,
-  probe: probeProcess,
-  register: (root, owner, child) => openProcessLedger(root).register(owner, child),
-  send,
-  receive: () => new Promise<unknown>((resolve) => process.once("message", resolve)),
-  launch: (command, options) =>
-    Bun.spawn(command, {
+function launch(command: string[], options: Parameters<SupervisorDeps["launch"]>[1]) {
+  const fd =
+    options.logFile === undefined
+      ? undefined
+      : openSync(options.logFile, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
+  try {
+    return Bun.spawn(command, {
       ...(options.argv0 === undefined ? {} : { argv0: options.argv0 }),
       env: {
         ...inheritedEnvironment(),
@@ -73,9 +76,21 @@ const system: SupervisorDeps = {
         ARISE_PARENT_START_ID: options.parent.startId,
       },
       stdin: "inherit",
-      stdout: options.output === "ignore" ? "ignore" : "inherit",
-      stderr: options.output === "ignore" ? "ignore" : "inherit",
-    }),
+      stdout: fd ?? (options.output === "ignore" ? "ignore" : "inherit"),
+      stderr: fd ?? (options.output === "ignore" ? "ignore" : "inherit"),
+    });
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+const system: SupervisorDeps = {
+  pid: process.pid,
+  probe: probeProcess,
+  register: (root, owner, child) => openProcessLedger(root).register(owner, child),
+  send,
+  receive: () => new Promise<unknown>((resolve) => process.once("message", resolve)),
+  launch,
   signal: (group, kind) => process.kill(-group, kind),
   onSignal: (stop) => {
     process.on("SIGTERM", stop);
@@ -90,11 +105,22 @@ const system: SupervisorDeps = {
   },
 };
 
+function transfer(root: string, entry: ProcessRecord, identity: ProcessObservation | undefined): ProcessIdentity {
+  if (identity?.status !== "alive" || identity.identity.groupId !== entry.process.groupId) throw new Error("handoff identity unavailable");
+  const current = openProcessLedger(root)
+    .read()
+    .find((value) => value.id === entry.id);
+  if (JSON.stringify(current) !== JSON.stringify(entry)) throw new Error("handoff ownership changed");
+  publishProcessRecord(root, { ...entry, owner: identity.identity });
+  return identity.identity;
+}
+
 async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): Promise<void> {
   const observed = deps.probe(deps.pid);
   if (observed.status !== "alive" || observed.identity.groupId !== deps.pid) throw new Error("supervisor identity unavailable");
   const self = observed.identity;
   const entry = deps.register(input.root, input.owner, self);
+  let owner = input.owner;
   let stopping = false;
   const stop = (): void => {
     if (stopping) return;
@@ -104,7 +130,8 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
   };
   deps.onSignal(stop);
   const check = (): void => {
-    if (sameProcess(input.owner, deps) === false) stop();
+    if (sameProcess(owner, deps) === false) stop();
+    if (input.parent !== undefined && sameProcess(input.parent, deps) === false) stop();
   };
   check();
   if (stopping) return;
@@ -124,10 +151,17 @@ async function supervise(input: z.infer<typeof request>, deps: SupervisorDeps): 
     return;
   }
   try {
-    const child = deps.launch(input.command, { argv0: input.argv0, output: input.output, parent: self });
+    const child = deps.launch(input.command, {
+      argv0: input.argv0,
+      output: input.output,
+      parent: input.parent ?? self,
+      ...(input.logFile === undefined ? {} : { logFile: input.logFile }),
+    });
+    const identity = child.pid === undefined ? undefined : deps.probe(child.pid);
+    if (input.handoff) owner = transfer(input.root, entry, identity);
     const [exitCode] = await Promise.all([
       child.exited,
-      deps.send({ type: "started" }).then((sent) => {
+      deps.send({ type: "started", identity: identity?.status === "alive" ? identity.identity : undefined }).then((sent) => {
         if (!sent) stop();
       }),
     ]);

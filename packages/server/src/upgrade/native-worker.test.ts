@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { checkDatabaseFile } from "@arise/core";
 import { NativeFixtures, type NativeCase } from "./native-fixtures/support.js";
 import { snapshotDir } from "./backup.js";
+import { probeProcess } from "@arise/sdk/process";
 
 const fixtures = new NativeFixtures();
 beforeAll(async () => await fixtures.build(), 120000);
@@ -170,14 +171,18 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(events(fixture)).not.toContain("data-restored");
   }, 60000);
 
-  test("an orphan remaining in the candidate group blocks rollback despite released home ownership", async () => {
+  test("a managed candidate descendant is reclaimed before rollback completes", async () => {
     const fixture = fixtures.create("orphan");
     expect(await fixtures.run(fixture)).toBe(0);
-    expect(fixture.journal.projection().outcome).toBe("recovery-required");
-    expect(fixture.journal.projection().last("recovery-required")?.["code"]).toBe("candidate-stuck");
-    expect(data(fixture)).toBe("migrated");
+    expect(fixture.journal.projection().outcome).toBe("rolled-back");
+    expect(data(fixture)).toBe("old-accepted-work");
     expect(existsSync(join(fixture.control, "orphan-ready"))).toBe(true);
-    expect(events(fixture)).not.toContain("data-restored");
+    expect(events(fixture)).toContain("data-restored");
+    const pid = Number(readFileSync(join(fixture.control, "orphan-ready"), "utf8"));
+    expect(Number.isSafeInteger(pid) && pid > 1).toBe(true);
+    const deadline = performance.now() + 5000;
+    while (probeProcess(pid).status !== "dead" && performance.now() < deadline) await Bun.sleep(25);
+    expect(probeProcess(pid).status).toBe("dead");
   }, 60000);
 
   test("two compiled workers in different homes cannot transact against the same installation", async () => {

@@ -99,9 +99,9 @@ export async function stageCandidate(input: StageInput): Promise<{ candidate: st
 
 export async function runSmoke(binary: string, version: string): Promise<boolean> {
   try {
-    const proc = Bun.spawn([binary, "version"], { stdout: "pipe", stderr: "ignore", env: { PATH: "/usr/bin:/bin" }, timeout: 15_000 });
-    const out = await new Response(proc.stdout).text();
-    return (await proc.exited) === 0 && /^arise (\S+) \(api \d+, config \d+\)$/.exec(out.trim())?.[1] === version;
+    const { runManagedCommand } = await import("@arise/sdk");
+    const result = await runManagedCommand([binary, "version"], { env: { PATH: "/usr/bin:/bin" }, timeoutMs: 15_000, reject: false });
+    return result.exitCode === 0 && /^arise (\S+) \(api \d+, config \d+\)$/.exec(result.stdout.trim())?.[1] === version;
   } catch {
     return false;
   }

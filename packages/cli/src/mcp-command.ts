@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineCommand } from "citty";
 
@@ -14,12 +13,11 @@ async function runMcp(): Promise<void> {
     return;
   }
   const source = resolve(import.meta.dir, "../../mcp/src/main.ts");
-  if (!existsSync(source) || process.execPath.includes("$bunfs")) {
+  if (process.execPath.includes("$bunfs")) {
     throw new Error("MCP runtime is unavailable in this binary; install a build with MCP support");
   }
-  const child = Bun.spawn([process.execPath, source], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
-  const code = await child.exited;
-  if (code !== 0) process.exitCode = code;
+  const loaded: unknown = await import(source);
+  if (loaded === undefined) throw new Error("MCP runtime did not load");
 }
 
 export function mcpCommand() {
