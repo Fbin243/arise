@@ -19,6 +19,23 @@ pub fn exited(pid: u32) -> bool {
             })
 }
 
+pub fn stop_required(
+    expected: Option<&str>,
+    mut has_exited: impl FnMut() -> bool,
+    actual: impl FnOnce() -> Option<String>,
+) -> Result<bool, String> {
+    if has_exited() {
+        return Ok(false);
+    }
+    if expected.is_none() || actual().as_deref() != expected {
+        if has_exited() {
+            return Ok(false);
+        }
+        return Err("candidate process ownership changed; refusing to stop it".into());
+    }
+    Ok(true)
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Launch {
@@ -89,6 +106,33 @@ pub fn initialize(plan: &Plan) -> Result<(), String> {
             issued: false,
         },
     )
+}
+
+pub fn spawn(
+    plan: &mut Plan,
+    stdout: fs::File,
+    stderr: fs::File,
+) -> Result<(Launch, std::process::Child), String> {
+    let mut command = Command::new(plan.app.join("Contents/MacOS/arise-desktop"));
+    command
+        .arg("--desktop-update-candidate")
+        .arg(plan.work.join("plan.json"))
+        .env("ARISE_HOME", &plan.home)
+        .env("ARISE_PORT", plan.port.to_string())
+        .env_remove("ARISE_PARENT_PID")
+        .stdin(std::process::Stdio::null())
+        .stdout(stdout)
+        .stderr(stderr);
+    let mut launch = prepare(plan)?;
+    match command.arg(&launch.id).spawn() {
+        Ok(child) => Ok((launch, child)),
+        Err(error) => {
+            launch.cancelled = true;
+            launch.issued = false;
+            save(plan, &launch)?;
+            Err(format!("candidate spawn failed without a child: {error}"))
+        }
+    }
 }
 
 pub fn receipt(plan: &Plan, launch: &Launch) -> Result<Option<Receipt>, String> {

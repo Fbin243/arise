@@ -90,12 +90,10 @@ fn main() -> Result<(), tauri::Error> {
     if args
         .first()
         .is_some_and(|arg| arg == "--desktop-update-candidate")
+        && (args.len() != 3
+            || update_launch::enter(std::path::Path::new(&args[1]), &args[2]).is_err())
     {
-        if args.len() != 3
-            || update_launch::enter(std::path::Path::new(&args[1]), &args[2]).is_err()
-        {
-            std::process::exit(1);
-        }
+        std::process::exit(1);
     }
     if let Some(path) = std::env::args()
         .skip(1)

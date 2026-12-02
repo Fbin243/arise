@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 pub struct Native {
@@ -49,10 +49,11 @@ impl Native {
         let Some(pid) = self.plan.candidate_pid else {
             return crate::update_home::run(&self.plan, "check");
         };
-        if !crate::update_launch::exited(pid) {
-            if self.plan.candidate_stamp.is_none() || stamp(pid) != self.plan.candidate_stamp {
-                return Err("candidate process ownership changed; refusing to stop it".into());
-            }
+        if crate::update_launch::stop_required(
+            self.plan.candidate_stamp.as_deref(),
+            || crate::update_launch::exited(pid),
+            || stamp(pid),
+        )? {
             checked(Command::new("/bin/kill").arg("-TERM").arg(pid.to_string()))?;
         }
         if !wait_for(Duration::from_secs(30), || {
@@ -149,19 +150,9 @@ impl Transaction for Native {
     }
 
     fn launch(&mut self, _restore: bool) -> Result<(), String> {
-        let launch = crate::update_launch::prepare(&mut self.plan)?;
-        let child = Command::new(self.plan.app.join("Contents/MacOS/arise-desktop"))
-            .arg("--desktop-update-candidate")
-            .arg(self.plan.work.join("plan.json"))
-            .arg(&launch.id)
-            .env("ARISE_HOME", &self.plan.home)
-            .env("ARISE_PORT", self.plan.port.to_string())
-            .env_remove("ARISE_PARENT_PID")
-            .stdin(Stdio::null())
-            .stdout(self.log()?)
-            .stderr(self.log()?)
-            .spawn()
-            .map_err(|error| error.to_string())?;
+        let stdout = self.log()?;
+        let stderr = self.log()?;
+        let (launch, child) = crate::update_launch::spawn(&mut self.plan, stdout, stderr)?;
         let pid = child.id();
         self.child = Some(child);
         #[cfg(feature = "desktop-update-e2e")]
@@ -308,6 +299,10 @@ fn resume(native: &mut Native) -> Result<(), String> {
         _ => Err("unsupported recovery phase".into()),
     }
 }
+
+#[cfg(test)]
+#[path = "update_spawn_tests.rs"]
+mod spawn_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
