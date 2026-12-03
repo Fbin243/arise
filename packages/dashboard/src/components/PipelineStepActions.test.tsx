@@ -52,6 +52,13 @@ async function until(assertion: () => void) {
   assertion();
 }
 
+async function openStepDialog(container: ParentNode, action: string, title: string) {
+  await click(button(container, action));
+  const selector = `dialog[open][aria-label="${title}"]`;
+  await until(() => expect(container.querySelector(selector)).not.toBeNull());
+  return element<HTMLDialogElement>(container, selector);
+}
+
 function mockPipeline() {
   let raw = original;
   let failSave = true;
@@ -101,8 +108,7 @@ test("pipeline step selection, editing and deletion are separate from focusing a
   await type(raw, original.replace("description: saved", "description: unsaved"));
   const edit = button(container, "Edit step finish");
   expect(finish.contains(edit)).toBe(false);
-  await click(edit);
-  const dialog = element<HTMLDialogElement>(container, "dialog[open]");
+  const dialog = await openStepDialog(container, "Edit step finish", "Edit step finish");
   const area = element<HTMLTextAreaElement>(dialog, "textarea");
   expect(document.activeElement === area).toBe(true);
   expect(area.value).toBe("  - id: finish\n    uses: event.emit\n    needs: [prep]\n");
@@ -111,8 +117,7 @@ test("pipeline step selection, editing and deletion are separate from focusing a
   expect(dialog.textContent).toContain("valid YAML");
   await click(button(dialog, "Cancel"));
   expect(raw.value).not.toContain("broken");
-  await click(edit);
-  const reopened = element<HTMLDialogElement>(container, "dialog[open]");
+  const reopened = await openStepDialog(container, "Edit step finish", "Edit step finish");
   const step = element<HTMLTextAreaElement>(reopened, "textarea");
   await type(step, step.value.replace("needs: [prep]", "needs: [prep] # reviewed"));
   expect(graphReads).toEqual([original]);
@@ -121,18 +126,18 @@ test("pipeline step selection, editing and deletion are separate from focusing a
   expect(raw.value).toBe(edited);
   const prep = element<HTMLButtonElement>(container, '[data-node="prep"] button');
   await click(prep);
-  await click(button(container, "Delete step prep"));
-  await click(button(element(container, 'dialog[aria-label="Delete step prep?"]'), "Cancel"));
+  const cancelDelete = await openStepDialog(container, "Delete step prep", "Delete step prep?");
+  await click(button(cancelDelete, "Cancel"));
   expect(raw.value).toBe(edited);
-  await click(button(container, "Delete step prep"));
-  await click(button(element(container, 'dialog[aria-label="Delete step prep?"]'), "Delete step"));
+  const confirmDelete = await openStepDialog(container, "Delete step prep", "Delete step prep?");
+  await click(button(confirmDelete, "Delete step"));
   expect(raw.value).toBe(deleted);
   expect(prep.getAttribute("aria-pressed")).toBe("false");
   expect(prep.isConnected).toBe(true);
   expect(writes).toEqual([]);
   const save = button(container, "Save");
   await click(save);
-  await until(() => expect(save.disabled).toBe(false));
+  await until(() => expect(container.querySelector('[role="status"]')?.textContent).toContain("Save failed."));
   expect(prep.isConnected).toBe(true);
   expect(raw.value).toBe(deleted);
   expect(graphReads).toEqual([original]);
@@ -148,8 +153,7 @@ test("the step editor rejects a stale edit when a pristine draft adopts a new sa
   const { client, container } = await mount(<PipelinesPage route={{ tab: "pipelines", id: "pipe" }} />);
   await until(() => expect(container.querySelector('[data-node="finish"] button')).not.toBeNull());
   await click(button(container, "Select step finish"));
-  await click(button(container, "Edit step finish"));
-  const dialog = element<HTMLDialogElement>(container, "dialog[open]");
+  const dialog = await openStepDialog(container, "Edit step finish", "Edit step finish");
   const area = element<HTMLTextAreaElement>(dialog, "textarea");
   await type(area, area.value.replace("needs: [prep]", "needs: []"));
   const newer = original.replace("needs: [prep]", "needs: [prep] # external update");
