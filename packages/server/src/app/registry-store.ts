@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import {
@@ -158,15 +158,41 @@ function lookup(r: Registries, kind: RegistryKind, id: string): Entry<unknown> |
   return reg.get(id);
 }
 
+function rawEntry(dir: string, kind: RegistryKind, id: string, source: "user" | "project"): Entry<unknown> | undefined {
+  if (!/^[\w][\w.-]*$/.test(id)) return undefined;
+  const path = entryPaths(kind, dir, id).find(
+    (file) =>
+      (kind !== "agents" || !file.endsWith(".md")) && statSync(file, { throwIfNoEntry: false })?.isFile() && insideAriseTree(file, dir),
+  );
+  return path === undefined ? undefined : { id, source, path, enabled: false, value: {} };
+}
+
+function diskEntry(engine: QuestService, ref: { kind: RegistryKind; id: string; repo: RepoRuntime | undefined }, snap: Snapshot) {
+  const { kind, id, repo } = ref;
+  const resolved = lookup(snap.registries, kind, id);
+  if (resolved?.source === "project") return resolved;
+  const project = repo === undefined ? undefined : rawEntry(join(repo.path, ".arise"), kind, id, "project");
+  if (project !== undefined && problemsFor(kind, id, project.path, snap.problems).length > 0) return project;
+  if (resolved?.source === "user") return resolved;
+  const user = engine.home === null ? undefined : rawEntry(engine.home, kind, id, "user");
+  if (user !== undefined && problemsFor(kind, id, user.path, snap.problems).length > 0) return user;
+  return resolved;
+}
+
 export function getEntry(engine: QuestService, kind: RegistryKind, id: string, repo: RepoRuntime | undefined) {
   const snap = snapshot(engine, repo);
-  const e = lookup(snap.registries, kind, id);
+  const e = diskEntry(engine, { kind, id, repo }, snap);
   if (!e) throw new HttpError(404, `unknown ${LABELS[kind]} ${id}`);
   const files: Record<string, string> = {};
   for (const f of [e.path, ...(kind === "agents" ? [e.path.replace(/\.ya?ml$/, ".md")] : [])]) {
     if (f !== "config.yaml" && existsSync(f)) files[f] = readFileSync(f, "utf8");
   }
-  return { ...view(kind, e, snap.problems, snap.warnings), files, doc: rawDocOf(kind, e.path, "") ?? null };
+  const detail = { ...view(kind, e, snap.problems, snap.warnings), files };
+  try {
+    return { ...detail, doc: rawDocOf(kind, e.path, "") ?? null };
+  } catch (error) {
+    return { ...detail, problems: [...detail.problems, error instanceof Error ? error.message : String(error)], doc: null };
+  }
 }
 
 export function entryPaths(kind: RegistryKind, dir: string, id: string): string[] {

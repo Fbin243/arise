@@ -1,49 +1,63 @@
 import { expect, test } from "bun:test";
-import { changeKeys } from "./live-changes";
+import { changeMatcher, fallbackKey } from "./live-changes";
 
-test("change batches invalidate only affected details, timelines and watch runs", () => {
-  expect(changeKeys(JSON.stringify([
+test("change batches match only affected quest details, timelines and transcripts", () => {
+  const matches = changeMatcher(JSON.stringify([
     { entity: "quests", entity_id: "one", questId: "one" },
     { entity: "step_transitions", entity_id: "build", questId: "one" },
     { entity: "quest_events", entity_id: "event", questId: "two" },
     { entity: "watch_runs", entity_id: "watch", questId: null },
-  ]))).toEqual([
-    ["quests"], ["quest", "one"], ["timeline", "one"], ["transcript", "one"],
-    ["quest", "two"], ["timeline", "two"], ["transcript", "two"], ["watches"],
-  ]);
+  ]));
+  expect(matches(["quests"])).toBe(true);
+  expect(matches(["timeline", "one"])).toBe(true);
+  expect(matches(["transcript", "two"])).toBe(true);
+  expect(matches(["watches"])).toBe(true);
+  expect(matches(["quest", "three"])).toBe(false);
+  expect(matches(["config", "value", "user", null])).toBe(false);
 });
 
-test("unrelated changes do not refetch every detail and malformed frames reconcile safely", () => {
-  expect(changeKeys(JSON.stringify([{ entity: "accounts", entity_id: "account", questId: null }]))).toEqual([]);
-  expect(changeKeys("invalid")).toEqual([["quests"], ["quest"], ["timeline"], ["transcript"], ["watches"]]);
-  expect(changeKeys("{}")).toEqual(changeKeys("invalid"));
-  expect(changeKeys('[{"entity":"quests","entity_id":"deleted","questId":null}]')).toEqual([
-    ["quests"], ["quest", "deleted"], ["timeline", "deleted"], ["transcript", "deleted"],
-  ]);
+test("project entries match only their repo and definition, while home inputs include inherited views", () => {
+  const frame = (repoId: string | null) => changeMatcher(JSON.stringify([{ entity: "registry", kind: "agents", entity_id: "a", repoId }]));
+  const project = frame("r");
+  expect(project(["registry", "list", "agents", "r"])).toBe(true);
+  expect(project(["registry", "get", "agents", "a", "r"])).toBe(true);
+  expect(project(["registry", "get", "agents", "b", "r"])).toBe(false);
+  expect(project(["registry", "get", "agents", "a", "s"])).toBe(false);
+  expect(project(["registry", "list", "skills", "r"])).toBe(false);
+  expect(frame(null)(["registry", "get", "agents", "a", "s"])).toBe(true);
 });
 
-test("deleted child records without a remaining owner reconcile quest queries", () => {
-  expect(changeKeys('[{"entity":"quest_events","entity_id":"deleted","questId":null}]')).toEqual([
-    ["quests"], ["quest"], ["timeline"], ["transcript"],
-  ]);
-  expect(changeKeys('[{"entity":"step_transitions","entity_id":"unknown","questId":null}]')).toEqual([
-    ["quests"], ["quest"], ["timeline"], ["transcript"],
-  ]);
+test("run changes refresh the cron list and only the relevant history", () => {
+  const matches = changeMatcher('[{"entity":"cron_runs","entity_id":"run","jobKey":"r:demo"}]');
+  expect(matches(["cron"])).toBe(true);
+  expect(matches(["cron", "runs", "r:demo"])).toBe(true);
+  expect(matches(["cron", "runs", "s:demo"])).toBe(false);
+  expect(changeMatcher('[{"entity":"cron_runs"}]')(["cron", "runs", "s:demo"])).toBe(true);
+});
+
+test("malformed notices reconcile local reads without remote checks; unrelated valid entities are ignored", () => {
+  for (const frame of ["oops", "{}", "[null]"]) {
+    expect(changeMatcher(frame)(["config", "value", "user", null])).toBe(true);
+    expect(changeMatcher(frame)(["packs", "outdated", "user", null])).toBe(false);
+  }
+  expect(fallbackKey(["quests"])).toBe(false);
+  expect(fallbackKey(["webhooks", "deliveries", "example"])).toBe(false);
+  expect(changeMatcher('[{"entity":"accounts"}]')(["config"])).toBe(false);
+  expect(changeMatcher('[{"entity":"quest_events"}]')(["quest", "one"])).toBe(true);
 });
 
 test("facts and step notices identify the quest by entity ID rather than a child row ID", () => {
-  expect(changeKeys(JSON.stringify([
+  const matches = changeMatcher(JSON.stringify([
     { entity: "quest_facts", entity_id: "one", questId: null },
     { entity: "quest_steps", entity_id: "two", questId: null },
-  ]))).toEqual([["quests"], ["quest", "one"], ["quest", "two"]]);
-  expect(changeKeys('[{"entity":"quest_facts","entity_id":null,"questId":null}]')).toEqual([["quests"], ["quest"]]);
+  ]));
+  const keys = [["quests"], ["quest", "one"], ["quest", "two"], ["quest", "other"], ["timeline", "one"]];
+  expect(keys.filter(matches)).toEqual(keys.slice(0, 3));
+  expect(keys.filter(changeMatcher('[{"entity":"quest_facts","entity_id":null,"questId":null}]'))).toEqual(keys.slice(0, 4));
 });
 
 test("cost notices use the explicit owner or reconcile without mistaking a cost row ID for a quest", () => {
-  expect(changeKeys('[{"entity":"costs","entity_id":"row","questId":"one"}]')).toEqual([
-    ["quests"], ["quest", "one"], ["timeline", "one"],
-  ]);
-  expect(changeKeys('[{"entity":"costs","entity_id":"row","questId":null}]')).toEqual([
-    ["quests"], ["quest"], ["timeline"],
-  ]);
+  const keys = [["quests"], ["quest", "one"], ["timeline", "one"], ["quest", "two"], ["timeline", "two"], ["transcript", "one"]];
+  expect(keys.filter(changeMatcher('[{"entity":"costs","entity_id":"row","questId":"one"}]'))).toEqual(keys.slice(0, 3));
+  expect(keys.filter(changeMatcher('[{"entity":"costs","entity_id":"row","questId":null}]'))).toEqual(keys.slice(0, 5));
 });

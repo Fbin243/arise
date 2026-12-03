@@ -1,12 +1,13 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
 import { act, useState, type ReactNode } from "react";
-import { setHttpClient } from "./api";
+import { api, setHttpClient } from "./api";
 import { GraphView } from "./components/GraphView";
 import { LogsPage } from "./pages/LogsPage";
-import { useLiveUpdates } from "./live";
+import { connectLive, FALLBACK_MS } from "./live";
+import { REFRESH_WINDOW, shouldRefetchOnMount } from "./live-scheduler";
 import type { DagLayout } from "./dag";
 import { useJsonDraft } from "./json-draft";
 import { Board } from "./pages/QuestBoard";
@@ -154,33 +155,154 @@ test("quest age clocks do not regroup or rerender board cards every second", asy
   } finally { group.mockRestore(); }
 });
 
-function Live() { useLiveUpdates(); return null; }
+function clockFixture() {
+  let now = 0;
+  const jobs = new Map<ReturnType<typeof setTimeout>, { end: number; run: () => void }>();
+  return {
+    now: () => now,
+    later(run: () => void, delay: number) {
+      const id = setTimeout(() => undefined, 0);
+      clearTimeout(id);
+      jobs.set(id, { end: now + delay, run });
+      return id;
+    },
+    cancel: (id: ReturnType<typeof setTimeout>) => { jobs.delete(id); },
+    advance(ms: number) {
+      const target = now + ms;
+      while (jobs.size > 0) {
+        const next = [...jobs.entries()].sort(([, a], [, b]) => a.end - b.end)[0];
+        if (!next || next[1].end > target) break;
+        const [id, { end, run }] = next;
+        jobs.delete(id);
+        now = end;
+        run();
+      }
+      now = target;
+    },
+  };
+}
 
-test("change bursts invalidate only affected quests, reconcile reconnects and cancel on unmount", async () => {
-  const { client } = await render(<Live />);
-  const invalidations = spyOn(client, "invalidateQueries");
+function liveFixture() {
+  const clock = clockFixture();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const stop = connectLive(client, clock);
   const source = Source.instances[0];
   if (!source) throw new Error("Missing live source");
-  await act(async () => {
-    for (let index = 0; index < 200; index += 1) source.send("change", JSON.stringify([{ entity: "quests", entity_id: "one", questId: "one" }]));
-    await Bun.sleep(70);
-  });
-  expect(invalidations.mock.calls.map(([options]) => options?.queryKey)).toEqual([
-    ["quests"], ["quest", "one"], ["timeline", "one"], ["transcript", "one"],
-  ]);
-  invalidations.mockClear();
-  await act(async () => { source.send("ready", "{}"); await Bun.sleep(70); });
-  expect(invalidations.mock.calls.map(([options]) => options?.queryKey)).toEqual([
-    ["quests"], ["quest"], ["timeline"], ["transcript"], ["watches"],
-  ]);
-  invalidations.mockClear();
-  source.send("change", "[]");
-  await act(async () => cleanup());
-  cleanup = () => undefined;
-  await Bun.sleep(70);
-  expect(source.closed).toBe(true);
-  expect(invalidations).not.toHaveBeenCalled();
-  invalidations.mockRestore();
+  cleanup = () => { stop(); client.clear(); };
+  return { clock, client, stop, source };
+}
+
+const cronChange = '[{"entity":"cron","repoId":null,"entity_id":"demo"},{"entity":"cron_runs","jobKey":"demo"}]';
+
+test("10k cron rows retain identity through sustained overlapping SSE bursts and bound actual HTTP requests", async () => {
+  const { clock, client, source, stop } = liveFixture();
+  const requests: string[] = [];
+  const items = Array.from({ length: 10_000 }, (_, index) => ({ id: String(index) }));
+  setHttpClient(createApiClient("http://performance.test", async (input) => {
+    requests.push(String(input));
+    return Response.json({ items });
+  }));
+  const jobs = new QueryObserver(client, { queryKey: ["cron"], queryFn: api.cron });
+  const history = new QueryObserver(client, { queryKey: ["cron", "runs", "demo"], queryFn: () => api.cronRuns("demo") });
+  const offJobs = jobs.subscribe(() => undefined);
+  const offHistory = history.subscribe(() => undefined);
+  try {
+    await Promise.all([jobs.refetch(), history.refetch()]);
+    const first = jobs.getCurrentResult().data?.items;
+    expect(first).toHaveLength(10_000);
+    for (let windowIndex = 0; windowIndex < 4; windowIndex++) {
+      for (let i = 0; i < 300; i++) source.send("change", cronChange);
+      await Bun.sleep(0);
+      expect(requests).toHaveLength(4 + windowIndex * 2);
+      clock.advance(REFRESH_WINDOW);
+    }
+    await Bun.sleep(0);
+    expect(requests).toHaveLength(12);
+    expect(jobs.getCurrentResult().data?.items).toBe(first);
+    source.send("change", cronChange);
+    stop();
+    clock.advance(FALLBACK_MS);
+    expect(source.closed).toBe(true);
+    expect(requests).toHaveLength(12);
+  } finally {
+    offJobs();
+    offHistory();
+  }
+});
+
+test("inflight work queues one read; hidden views defer and ready stops disconnected fallback", async () => {
+  const { clock, client, source } = liveFixture();
+  let reads = 0;
+  let held: ((response: Response) => void) | undefined;
+  let visible = true;
+  const original = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible ? "visible" : "hidden" });
+  setHttpClient(createApiClient("http://performance.test", async () => {
+    reads++;
+    return reads === 2 ? new Promise((resolve) => { held = resolve; }) : Response.json({ items: [] });
+  }));
+  const jobs = new QueryObserver(client, { queryKey: ["cron"], queryFn: api.cron });
+  const off = jobs.subscribe(() => undefined);
+  try {
+    await jobs.refetch();
+    source.send("ready", "{}");
+    source.send("change", cronChange);
+    clock.advance(REFRESH_WINDOW);
+    expect(reads).toBe(2);
+    held?.(Response.json({ items: [] }));
+    await Bun.sleep(0);
+    expect(reads).toBe(3);
+    visible = false;
+    source.send("error", "");
+    source.send("change", "malformed");
+    clock.advance(FALLBACK_MS * 2);
+    expect(reads).toBe(3);
+    expect(client.getQueryState(["cron"])?.isInvalidated).toBe(true);
+    visible = true;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await Bun.sleep(0);
+    expect(reads).toBe(4);
+    clock.advance(FALLBACK_MS);
+    await Bun.sleep(0);
+    expect(reads).toBe(5);
+    source.send("ready", "{}");
+    clock.advance(REFRESH_WINDOW);
+    await Bun.sleep(0);
+    expect(reads).toBe(6);
+    clock.advance(FALLBACK_MS * 2);
+    expect(reads).toBe(6);
+  } finally {
+    off();
+    if (original) Object.defineProperty(document, "visibilityState", original);
+    else Reflect.deleteProperty(document, "visibilityState");
+  }
+});
+
+test("inactive keys stay stale and get one scheduled read when observed again", async () => {
+  const { clock, client, source } = liveFixture();
+  let reads = 0;
+  setHttpClient(createApiClient("http://performance.test", async () => {
+    reads++;
+    return Response.json({ items: [] });
+  }));
+  const queryKey = ["cron"];
+  await client.fetchQuery({ queryKey, queryFn: api.cron });
+  source.send("ready", "{}");
+  source.send("change", cronChange);
+  clock.advance(REFRESH_WINDOW);
+  expect(reads).toBe(1);
+  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+  const off = new QueryObserver(client, {
+    queryKey, queryFn: api.cron, refetchOnMount: (query) => shouldRefetchOnMount(client, query.queryHash),
+  }).subscribe(() => undefined);
+  try {
+    await Bun.sleep(0);
+    expect(reads).toBe(2);
+    clock.advance(REFRESH_WINDOW);
+    expect(reads).toBe(2);
+  } finally {
+    off();
+  }
 });
 
 test("log bursts retain one thousand entries with bounded DOM and preserve paused and unpinned history", async () => {

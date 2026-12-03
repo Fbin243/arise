@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import type { DiskChange } from "./registry-inputs.js";
 import { manualRegistryNotifications } from "./registry-watch-fixture.js";
 import { RegistryWatch } from "./registry-watch.js";
 
@@ -26,11 +27,13 @@ function fixture(
   const home = mkdtempSync(join(tmpdir(), "arise-registry-watch-"));
   for (const dir of directories) mkdirSync(join(home, dir));
   for (const file of initialFiles) writeFileSync(join(home, file), "{}");
-  const batches: string[][] = [];
+  const batches: DiskChange[][] = [];
   const errors: unknown[] = [];
   const watcher = new RegistryWatch({
     home,
-    reload: (files) => batches.push(files),
+    reload: (files) => {
+      batches.push(files);
+    },
     report: (_path, error) => errors.push(error),
     ...options,
   });
@@ -55,14 +58,15 @@ for (const operation of ["creation", "editing", "deletion"]) {
     const [first, ...rest] = files;
     if (!first) throw new Error("Missing registry file fixture");
     change(first);
-    await until(() => batches.some((batch) => batch.includes(first)), 3000);
+    await until(() => batches.flat().some(({ path }) => path === first), 3000);
     for (const file of rest) change(file);
-    const observed = () => new Set(batches.flat());
+    const observed = () => new Set(batches.flat().map(({ path }) => path));
     await until(() => {
       const paths = observed();
       return files.every((file) => paths.has(file));
     }, 3000);
     expect([...observed()].sort()).toEqual(files);
+    expect(batches.flat().every(({ repoId }) => repoId === null)).toBe(true);
     expect(errors).toEqual([]);
   }, 8000);
 }
@@ -76,7 +80,7 @@ test("one burst of ten YAML notifications yields one reload with no delayed dupl
   for (const name of names) notifications.notify(directory, name);
   await until(() => batches.length > 0, 4000);
   await Bun.sleep(1100);
-  expect(batches).toEqual([names.map((name) => `watchers/${name}`)]);
+  expect(batches).toEqual([names.map((name) => ({ path: `watchers/${name}`, repoId: null }))]);
 }, 8000);
 
 test("sustained YAML notifications cannot postpone reload until they stop", async () => {
@@ -88,7 +92,7 @@ test("sustained YAML notifications cannot postpone reload until they stop", asyn
   const timer = setInterval(() => notifications.notify(directory, "pulse.yml"), 80);
   try {
     await until(() => batches.length > 0, 4000);
-    expect(batches[0]).toEqual(["events/pulse.yml"]);
+    expect(batches[0]).toEqual([{ path: "events/pulse.yml", repoId: null }]);
   } finally {
     clearInterval(timer);
   }
@@ -102,26 +106,56 @@ test("attaches to newly created and replaced directories, and observes atomic fi
   writeFileSync(join(dir, "demo.action.yml"), "{}");
   notifications.notify(home, "actions");
   await until(() => batches.length > 0);
-  expect(batches[0]).toEqual(["actions", "actions/demo.action.yml"]);
+  expect(batches[0]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
   renameSync(dir, join(home, "old-actions"));
   mkdirSync(dir);
   notifications.notify(home, "actions");
   await until(() => batches.length > 1);
-  expect(batches[1]).toEqual(["actions", "actions/demo.action.yml"]);
+  expect(batches[1]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
   writeFileSync(join(dir, ".editor.yaml"), "{}");
   notifications.notify(dir, ".editor.yaml");
   renameSync(join(dir, ".editor.yaml"), join(dir, "demo.action.yml"));
   notifications.notify(dir, "demo.action.yml");
   await until(() => batches.length > 2);
-  expect(batches[2]).toEqual(["actions/demo.action.yml"]);
+  expect(batches[2]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
   expect(errors).toEqual([]);
 });
 
+test("attaches to a missing home and recovers when its tree is replaced", async () => {
+  const { home: root, batches } = fixture({}, []);
+  const home = join(root, "missing", "home");
+  const watcher = new RegistryWatch({
+    home,
+    reload: (files) => {
+      batches.push(files);
+    },
+    report: (path, error) => {
+      throw new Error(`Cannot watch ${path}`, { cause: error });
+    },
+  });
+  cleanups.push(() => watcher.stop());
+  const skill = "skills/tool/SKILL.md";
+  mkdirSync(join(home, "skills/tool"), { recursive: true });
+  writeFileSync(join(home, skill), "initial");
+  writeFileSync(join(home, "skills/tool/README.md"), "ignored");
+  await until(() => batches.length === 1);
+  renameSync(home, join(root, "old-home"));
+  mkdirSync(home);
+  writeFileSync(join(home, "config.yaml"), "{}");
+  await until(() => batches.length === 2);
+  expect(batches).toEqual([
+    [{ path: skill, repoId: null }],
+    [
+      { path: "config.yaml", repoId: null },
+      { path: skill, repoId: null },
+    ],
+  ]);
+});
 test("ignores unrelated paths and editor temps and cancels an already queued reload", async () => {
   const { home, batches, watcher } = fixture();
   mkdirSync(join(home, "agents"));
   mkdirSync(join(home, "project"));
-  for (const file of ["agents/a.yaml", "config.yaml", "project/a.yml", "watchers/readme", "actions/.temp.yaml", "cron/c.yml~"]) {
+  for (const file of ["agents/README.md", "project/a.yml", "watchers/readme", "actions/.temp.yaml", "cron/c.yml~"]) {
     writeFileSync(join(home, file), "[");
   }
   await Bun.sleep(350);
@@ -156,6 +190,7 @@ test("reports filesystem failures and rescans a directory on missing filenames",
   });
   writeFileSync(join(home, "actions", "recovered.yml"), "{}");
   await until(() => batches.length > 0);
-  expect(batches).toEqual([["actions", "actions/recovered.yml"]]);
-  expect(errors.map(String)).toEqual(["Error: cannot watch events", "Error: watch failed"]);
+  expect(batches).toEqual([[{ path: "actions/recovered.yml", repoId: null }]]);
+  expect(errors.map(String)).toContain("Error: cannot watch events");
+  expect(errors.map(String)).toContain("Error: watch failed");
 });

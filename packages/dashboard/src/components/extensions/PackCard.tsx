@@ -5,6 +5,7 @@ import type { InspectionView, ModuleView, PackView } from "../../api";
 import { anchorOf, requirementsOf } from "../../extensions-model";
 import { permissionText } from "../../packs-text";
 import { useFindReveal } from "../../page-find-state";
+import { useProtectDraft } from "../../refresh-guard";
 import { navigate } from "../../router";
 import { useScope } from "../../scope";
 import { button, dangerButton, ghostButton, hint, surface } from "../../ui";
@@ -73,6 +74,7 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
   const builtin = pack.tier === "builtin";
+  useProtectDraft(false, toggle.isPending || update.isPending || remove.isPending, () => setOpen(false));
   return (
     <li id={anchorOf(pack.id)} {...find} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
@@ -39,7 +39,7 @@ function fixture(files: Record<string, string> = {}, options?: Parameters<typeof
   ctx.engine.reloadAll();
   const logs: Array<Record<string, unknown>> = [];
   const log = pino({ level: "info" }, { write: (line) => logs.push(JSON.parse(line)) });
-  const watcher = startRegistryReload(ctx.home, ctx.engine, log, options);
+  const watcher = startRegistryReload(ctx.home, ctx.engine, log, { cdc: ctx.cdc, ...options });
   const events = () => ctx.engine.store.events.bus([NAME], 0);
   cleanups.push(() => {
     watcher?.stop();
@@ -56,6 +56,78 @@ async function attempts(f: ReturnType<typeof fixture>, count: number) {
   expect(events).toHaveLength(count);
   return events.at(-1);
 }
+
+async function streamOf(f: ReturnType<typeof fixture>) {
+  const controller = new AbortController();
+  const response = await f.app.request("/api/events", { signal: controller.signal });
+  expect(response.headers.get("content-type")).toContain("text/event-stream");
+  const reader = response.body?.getReader();
+  if (reader === undefined) throw new Error("Missing event stream body");
+  cleanups.push(() => controller.abort());
+  const decoder = new TextDecoder();
+  const next = async () => decoder.decode((await reader.read()).value);
+  expect(await next()).toContain("event: ready");
+  return next;
+}
+
+test("filesystem SSE publishes scoped atomic edits, invalid raw files and deletion without change rows", async () => {
+  const f = fixture();
+  const next = await streamOf(f);
+  const late = join(f.dir, "late");
+  mkdirSync(late);
+  const repo = f.engine.config.registerRepo(late);
+  const project = join(late, ".arise");
+  write(f.home, "agents/worker.md", "New instructions");
+  write(project, "cron/job.tmp", CRON);
+  renameSync(join(project, "cron/job.tmp"), join(project, "cron/job.yaml"));
+  const before = f.engine.store.changes.latest();
+  const first = await next();
+  expect(first).toContain('"entity":"registry","entity_id":"worker","kind":"agents"');
+  expect(first).toContain(`"repoId":"${repo.id}","applied":true,"entity":"cron","entity_id":"job"`);
+  expect(f.engine.config.baseRegistries.agents.get("worker")?.value.system).toBe("New instructions");
+  expect(repo.pipeline.registries.cron.has("job")).toBe(true);
+  expect(f.engine.store.changes.since(before).map(({ entity }) => entity)).toEqual(["events"]);
+
+  write(project, "config.yaml", "[");
+  write(project, "cron/job.yaml", "[");
+  const invalid = await next();
+  expect(invalid).toContain('"applied":false,"entity":"config"');
+  expect(invalid).toContain('"applied":false,"entity":"registry","entity_id":"job","kind":"cron"');
+  expect(repo.pipeline.registries.cron.has("job")).toBe(true);
+  const raw = await f.app.request(`/api/config?scope=project&repo=${repo.id}`);
+  expect(await raw.json()).toMatchObject({ raw: "[", problems: [expect.any(String)] });
+  const job = await f.app.request(`/api/cron/job?repo=${repo.id}`);
+  expect(await job.json()).toMatchObject({ files: { [join(project, "cron/job.yaml")]: "[" }, doc: null });
+
+  rmSync(join(project, "config.yaml"));
+  rmSync(join(project, "cron/job.yaml"));
+  const deleted = await next();
+  expect(deleted).toContain('"applied":true,"entity":"cron","entity_id":"job"');
+  expect(repo.pipeline.registries.cron.has("job")).toBe(false);
+  write(late, "unrelated.yaml", "[");
+  await Bun.sleep(350);
+  expect(f.events()).toHaveLength(3);
+});
+
+test("cron run inserts and completions identify their job on SSE", async () => {
+  const f = fixture();
+  const next = await streamOf(f);
+  f.engine.store.cron.insertRun({
+    id: "demo-run",
+    jobKey: "repo:job",
+    jobId: "job",
+    trigger: "manual",
+    status: "running",
+    startedAt: 1,
+    finishedAt: null,
+    detail: "",
+  });
+  f.cdc.tick();
+  expect(await next()).toContain('"jobKey":"repo:job"');
+  f.engine.store.cron.finishRun("demo-run", { status: "success", finishedAt: 2, detail: "", events: 0 });
+  f.cdc.tick();
+  expect(await next()).toContain('"jobKey":"repo:job"');
+});
 
 test("new on-disk watcher appears through the live HTTP API and actual CLI with the same home", async () => {
   const f = fixture();

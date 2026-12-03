@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
 import { useMemo, useState } from "react";
 import { api, problemsOf, type GuardrailItem } from "../api";
 import { Badge } from "../components/Badge";
@@ -60,7 +61,7 @@ function Editor({ id, creating, onDone }: { id: string; creating: boolean; onDon
   const { scope } = useScope();
   const toast = useToast();
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: ["guardrail", id, scope.repo], queryFn: () => api.guardrail(id, scope.repo), enabled: !creating });
+  const query = useLiveQuery({ queryKey: ["guardrail", id, scope.repo], queryFn: () => api.guardrail(id, scope.repo), enabled: !creating });
   const [draft, setDraft] = useState<string | null>(creating ? GUARDRAIL_TEMPLATE : null);
   const [name, setName] = useState(id);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["guardrails"] }).then(() => qc.invalidateQueries({ queryKey: ["guardrail"] }));
@@ -85,9 +86,12 @@ function Editor({ id, creating, onDone }: { id: string; creating: boolean; onDon
       onDone(null);
     },
   });
-  const item = query.data;
+  const item = query.isPlaceholderData ? undefined : query.data;
   const editable = creating || (item !== undefined && isEditable(item));
   const text = draft ?? item?.raw ?? "";
+  useProtectDraft(name !== id || (draft !== null && draft !== (creating ? GUARDRAIL_TEMPLATE : item?.raw)),
+    save.isPending || toggle.isPending || remove.isPending,
+    () => { setDraft(creating ? GUARDRAIL_TEMPLATE : null); setName(id); });
   const fields = (
     <>
       {creating && (
@@ -108,7 +112,7 @@ function Editor({ id, creating, onDone }: { id: string; creating: boolean; onDon
     </>
   );
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-refresh-editor="" className="flex min-w-0 flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={!creating && query.isPending} fallback={<Skeleton rows={6} />}>
         {editable ? (
@@ -183,10 +187,10 @@ function List({ items, selected }: { items: readonly GuardrailItem[]; selected: 
   );
 }
 
-export function GuardrailsPage({ route }: { route: Route }) {
+function GuardrailsContent({ route }: { route: Route }) {
   const { scope } = useScope();
   const [creating, setCreating] = useState(false);
-  const list = useQuery({ queryKey: ["guardrails", scope.repo], queryFn: () => api.guardrails(scope.repo) });
+  const list = useLiveQuery({ queryKey: ["guardrails", scope.repo], queryFn: () => api.guardrails(scope.repo) });
   const items = list.data?.items ?? [];
   const finish = (id: string | null) => {
     setCreating(false);
@@ -216,4 +220,9 @@ export function GuardrailsPage({ route }: { route: Route }) {
       </Reveal>
     </PageLayout>
   );
+}
+
+export function GuardrailsPage({ route }: { route: Route }) {
+  const { scope } = useScope();
+  return <RefreshBoundary key={`${scope.scope}:${scope.repo}`}><GuardrailsContent route={route} /></RefreshBoundary>;
 }

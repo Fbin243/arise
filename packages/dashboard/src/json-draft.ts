@@ -18,6 +18,9 @@ export function useJsonDraft(value: unknown) {
   return {
     text: current.text,
     changed: current.base !== source,
+    dirty: current.text !== current.base,
+    discard: () => setDraft({ base: source, text: source }),
+    acknowledge: (text: string) => setDraft({ base: text, text }),
     setText: (text: string) => setDraft((previous) => ({ ...previous, text })),
   };
 }

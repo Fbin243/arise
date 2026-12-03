@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ActionLabel } from "../components/Icon";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
+import { useScope } from "../scope";
 import { api, problemsOf } from "../api";
 import type { CronRun, CronView } from "../api";
 import { Badge } from "../components/Badge";
@@ -51,7 +53,7 @@ function RunRow({ run }: { run: CronRun }) {
 }
 
 function History({ job }: { job: CronView }) {
-  const query = useQuery({ queryKey: ["cron", "runs", job.key], queryFn: () => api.cronRuns(job.key), refetchInterval: 10000 });
+  const query = useLiveQuery({ queryKey: ["cron", "runs", job.key], queryFn: () => api.cronRuns(job.key) });
   const runs = query.data?.runs ?? [];
   return (
     <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
@@ -117,6 +119,7 @@ function useJobActions(job: CronView) {
     onSuccess: refresh,
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
+  useProtectDraft(false, run.isPending || toggle.isPending, () => undefined);
   return { run, toggle };
 }
 
@@ -247,7 +250,7 @@ function jobText(job: CronView): string {
 }
 
 function Jobs() {
-  const query = useQuery({ queryKey: ["cron"], queryFn: api.cron, refetchInterval: 15000 });
+  const query = useLiveQuery({ queryKey: ["cron"], queryFn: api.cron });
   const triggers = useTriggerIndex();
   const [text, setText] = useState("");
   const [state, setState] = useState<JobFilter>("all");
@@ -296,7 +299,7 @@ function Back({ onBack }: { onBack: () => void }) {
   );
 }
 
-export function CronPage({ route }: { route: Route }) {
+function CronContent({ route }: { route: Route }) {
   const [creating, setCreating] = useState(false);
   if (creating) {
     return (
@@ -339,4 +342,9 @@ export function CronPage({ route }: { route: Route }) {
       <Jobs />
     </PageLayout>
   );
+}
+
+export function CronPage({ route }: { route: Route }) {
+  const { scope } = useScope();
+  return <RefreshBoundary key={`${scope.scope}:${scope.repo}:${route.id}`}><CronContent route={route} /></RefreshBoundary>;
 }

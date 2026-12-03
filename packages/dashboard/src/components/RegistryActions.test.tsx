@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useState } from "react";
 import { setHttpClient, type EntryDetail, type EntryView } from "../api";
 import { CronPage } from "../pages/CronPage";
 import { agentsConfig, channelsConfig, cronConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig, webhooksConfig } from "../pages/registry-configs";
@@ -213,6 +213,11 @@ test("non-compact registries retain row padding, the description tooltip and unb
   expect(container.querySelector('button[aria-label^="Description for"]')).toBeNull();
 });
 
+function detail(id: string, raw: string): EntryDetail {
+  return { id, source: "user", origin: null, enabled: true, path: "/fixture.yaml",
+    value: {}, doc: null, files: { "/fixture.yaml": raw }, problems: [], warnings: [] };
+}
+
 for (const config of [pipelinesConfig, agentsConfig]) {
   test(`${config.noun} has one Save and Validate in its header and saves the draft`, async () => {
     const writes: unknown[] = [];
@@ -222,7 +227,7 @@ for (const config of [pipelinesConfig, agentsConfig]) {
       if (init?.method !== "PUT") return Response.json({});
       writes.push(JSON.parse(String(init.body)));
       await new Promise<void>((resolve) => { finish = resolve; });
-      return Response.json({ id: "example", scope: "user", reloadProblems: [] });
+      return Response.json({ id: "example", scope: "user", reloadProblems: [], entry: detail("example", config.template.raw) });
     }));
     const container = await render(<RegistryEditor kind={config.kind} noun={config.noun} entry={null} fields={config.fields}
       template={config.template} onSaved={(id) => saved.push(id)} onDeleted={() => undefined} />);
@@ -246,7 +251,8 @@ test("raw editor typing does not rebuild graph and test panels and saves the lat
   setHttpClient(createApiClient("http://registry.test", async (_input, init) => {
     if (init?.method !== "PUT") return Response.json({});
     writes.push(JSON.parse(String(init.body)));
-    return Response.json({ id: "fixture", scope: "user", reloadProblems: [] });
+    const { raw: savedRaw } = JSON.parse(String(init.body));
+    return Response.json({ id: "fixture", scope: "user", reloadProblems: [], entry: detail("fixture", savedRaw) });
   }));
   const steps = Array.from({ length: 1_000 }, (_, index) => `step-${String(index)}`);
   const raw = `steps:\n${steps.map((id) => `  - id: ${id}\n    uses: event.emit`).join("\n")}\n`;
@@ -497,4 +503,29 @@ test("editing an existing entry after a save does not leave a stale Saved status
   expect(raw.value).toBe(next);
   expect(header.querySelector('[role="status"]')?.textContent).toBe("");
   expect(writes).toEqual([{ raw: saved }]);
+});
+
+function MutableDetail() {
+  const [raw, setRaw] = useState("original");
+  return <>
+    <RegistryEditor kind="pipelines" noun="pipeline" entry={detail("fixture", raw)} fields={null}
+      template={pipelinesConfig.template} onSaved={() => undefined} onDeleted={() => undefined} />
+    <button type="button" onClick={() => setRaw(`${raw}!`)}>Update source</button>
+  </>;
+}
+
+test("registry details adopt pristine changes without remounting and retain a dirty raw draft", async () => {
+  setHttpClient(createApiClient("http://registry.test", async () => Response.json({})));
+  const container = await render(<MutableDetail />);
+  const area = container.querySelector("textarea");
+  if (!area) throw new Error("Missing raw editor");
+  await act(async () => buttons(container, "Update source")[0]?.click());
+  expect(area.value).toBe("original!");
+  expect(container.querySelector("textarea")).toBe(area);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(area, "local");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => buttons(container, "Update source")[0]?.click());
+  expect(area.value).toBe("local");
 });

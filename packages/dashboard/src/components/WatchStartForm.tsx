@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { ActionLabel } from "./Icon";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatcherDefView } from "../api";
 import { asRecord, asString, isRecord } from "../json";
 import { button, field, fieldLabel, ghostButton } from "../ui";
 import { useToast } from "./Toast";
+import { useLiveQuery, useProtectDraft } from "../refresh-guard";
 
 interface ParamSpec {
   name: string;
@@ -54,7 +55,7 @@ function pickParams(specs: ParamSpec[], values: Record<string, string>): Record<
 export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const defs = useQuery({ queryKey: ["watchers"], queryFn: api.watcherDefs });
+  const defs = useLiveQuery({ queryKey: ["watchers"], queryFn: api.watcherDefs });
   const current = (defs.data?.items ?? []).find((e) => e.id === watcherId);
   const [values, setValues] = useState<Record<string, string>>({});
   const [ttl, setTtl] = useState("");
@@ -81,9 +82,11 @@ export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDon
     },
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
+  const dirty = [ttl, every, quest, session, ...Object.values(values)].some((value) => value !== "");
+  useProtectDraft(dirty, start.isPending, onDone);
   if (current === undefined) return null;
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-3">
+    <div data-refresh-editor="" className="flex flex-col gap-3 border-t border-line pt-3">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
         {specs.map((s) => (
           <ParamField key={s.name} spec={s} value={values[s.name] ?? ""} onChange={(v) => setValues({ ...values, [s.name]: v })} />

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLiveQuery } from "../refresh-guard";
 import { api, problemsOf } from "../api";
 import type { DeliveryView, WebhookView } from "../api";
 import { Badge } from "../components/Badge";
@@ -180,7 +181,7 @@ function hookText(hook: WebhookView): string {
 }
 
 function Hooks() {
-  const query = useQuery({ queryKey: ["webhooks"], queryFn: api.webhooks, refetchInterval: 15000 });
+  const query = useLiveQuery({ queryKey: ["webhooks"], queryFn: api.webhooks });
   const triggers = useTriggerIndex();
   const [text, setText] = useState("");
   const [state, setState] = useState<HookFilter>("all");

@@ -110,6 +110,6 @@ export function EditorLayout({ heading, label, secondary, children, className, o
       {children}
     </>
   );
-  if (onSubmit !== undefined) return <form aria-label={label} className={className} onSubmit={onSubmit}>{content}</form>;
-  return <section aria-label={label} className={className}>{content}</section>;
+  if (onSubmit !== undefined) return <form data-refresh-editor="" aria-label={label} className={className} onSubmit={onSubmit}>{content}</form>;
+  return <section data-refresh-editor="" aria-label={label} className={className}>{content}</section>;
 }

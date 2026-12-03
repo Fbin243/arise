@@ -1,3 +1,4 @@
+import { useLiveQuery } from "../refresh-guard";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api } from "../api";
@@ -23,7 +24,7 @@ function describe(e: EntryView): string {
 }
 
 function Channels() {
-  const list = useQuery({ queryKey: ["registry", "list", "channels", null], queryFn: () => api.registryList("channels", null) });
+  const list = useLiveQuery({ queryKey: ["registry", "list", "channels", null], queryFn: () => api.registryList("channels", null) });
   const results = useQuery({ queryKey: ["channel-results"], queryFn: api.channelResults, refetchInterval: 15000 });
   const [text, setText] = useState("");
   const items = list.data?.items ?? [];

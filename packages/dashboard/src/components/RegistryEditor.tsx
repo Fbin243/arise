@@ -4,10 +4,12 @@ import { findStep } from "../yaml-steps";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, RegistryKind, Scope } from "../api";
+import { useEditorDraft } from "../editor-draft";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { schemaFields } from "../schema-form";
 import { registryValidation } from "../registry-validation";
+import { useProtectDraft } from "../refresh-guard";
 import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
@@ -63,7 +65,7 @@ function rawOf(entry: EntryDetail | null, template: Template): string {
 
 type Mode = "form" | "raw";
 
-function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
+function useSave(kind: RegistryKind, onSaved: (id: string) => void, acknowledge: (entry: EntryDetail) => void) {
   const qc = useQueryClient();
   const toast = useToast();
   const { scope } = useScope();
@@ -74,7 +76,9 @@ function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
     onSuccess: (res) => {
       setProblems(res.reloadProblems);
       toast.push("ok", `Saved ${res.id} to ${res.scope}`);
-      void qc.invalidateQueries({ queryKey: ["registry"] });
+      const current = qc.setQueryData<EntryDetail>(["registry", "get", kind, res.id, scope.repo], res.entry);
+      acknowledge(current ?? res.entry);
+      void qc.invalidateQueries({ queryKey: ["registry", "list", kind] });
       onSaved(res.id);
     },
     onError: (err) => setProblems(problemsOf(err)),
@@ -277,18 +281,24 @@ function useRegistryDraft({ kind, noun, entry, fields, template, onSaved }: Prop
   const spec = useMemo(() => fields ?? (schema.data === undefined ? null : schemaFields(schema.data)), [fields, schema.data]);
   const [newId, setNewId] = useState("");
   const [mode, updateMode] = useState<Mode>(fields === null ? "raw" : "form");
-  const sourceValue = draftOf(entry, template);
+  const sourceValue = useMemo(() => draftOf(entry, template), [entry, template]);
   const sourceRaw = useMemo(() => rawOf(entry, template), [entry, template]);
-  const [draft, setDraft] = useState<Json>(sourceValue);
-  const [raw, setRaw] = useState(sourceRaw);
+  const { value: draft, set: setDraft, reset: resetDraft, dirty: formDirty } = useEditorDraft(sourceValue);
+  const { value: raw, set: setRaw, reset: resetRaw, dirty: rawDirty } = useEditorDraft(sourceRaw);
   const [jsonEdits, setJsonEdits] = useState<ReadonlyMap<string, string | null>>(() => new Map());
   const setMode = useCallback((next: Mode) => {
     updateMode(next);
     setJsonEdits((current) => current.size === 0 ? current : new Map());
   }, []);
-  const { save, problems, setProblems } = useSave(kind, onSaved);
+  const reset = (next: EntryDetail | null) => {
+    resetDraft(next === entry ? sourceValue : draftOf(next, template));
+    resetRaw(rawOf(next, template));
+    setJsonEdits((current) => current.size === 0 ? current : new Map());
+    setNewId("");
+  };
+  const { save, problems, setProblems } = useSave(kind, onSaved, reset);
   const id = entry ? entry.id : newId.trim();
-  const change = useCallback((key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value))), []);
+  const change = useCallback((key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value))), [setDraft]);
   const editJson = useCallback<JsonEdit>((key, error) => setJsonEdits((current) => {
     const next = new Map(current);
     if (error === undefined) next.delete(key);
@@ -304,7 +314,9 @@ function useRegistryDraft({ kind, noun, entry, fields, template, onSaved }: Prop
     save.mutate({ id, body: mode === "raw" ? { raw, system: system === "" ? undefined : system } : { value: draft } });
   };
   const validation = registryValidation({ kind, entry, scope, draft: { id, mode, value: draft, raw, jsonEdits }, sourceRaw, sourceValue, client });
-  return { scope, spec, id, newId, setNewId, mode, setMode, draft, raw, setRaw, change, editJson, submit, save, problems, validation };
+  const discard = () => { reset(entry); setProblems([]); };
+  const dirty = formDirty || rawDirty || newId !== "" || jsonEdits.size > 0;
+  return { scope, spec, id, newId, setNewId, mode, setMode, draft, raw, setRaw, change, editJson, submit, save, problems, validation, discard, dirty };
 }
 
 function RegistryFields({ kind, entry, model, area, before }: {
@@ -312,7 +324,7 @@ function RegistryFields({ kind, entry, model, area, before }: {
   area: RefObject<HTMLTextAreaElement | null>; before: ReactNode;
 }) {
   return (
-    <>
+    <fieldset disabled={model.save.isPending} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
       {entry && <p className={`${meta} -mt-2 break-all`}>{entry.path}</p>}
       {!entry && (
         <label className="flex flex-col gap-1.5">
@@ -343,7 +355,7 @@ function RegistryFields({ kind, entry, model, area, before }: {
         </label>
       )}
       <ProblemList problems={model.problems} />
-    </>
+    </fieldset>
   );
 }
 
@@ -369,6 +381,9 @@ export function RegistryEditor(props: Props) {
     closeDelete: () => setConfirmDelete(false),
     closeCopy: () => setDuplicating(false),
   });
+  useProtectDraft(model.dirty || (duplicating && copyId !== ""),
+    save.isPending || actions.toggle.isPending || actions.remove.isPending || actions.copy.isPending,
+    () => { model.discard(); setCopyId(""); setDuplicating(false); });
   return (
     <EditorLayout
       className={`${sysWindow} flex min-w-0 flex-col gap-4 p-5 max-sm:px-3.5`}

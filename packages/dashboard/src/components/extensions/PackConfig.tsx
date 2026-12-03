@@ -10,6 +10,7 @@ import { EditorLayout } from "../EditorLayout";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
 import { useRefreshExtensions } from "./refresh";
+import { useProtectDraft } from "../../refresh-guard";
 
 function parsePackConfig(text: string) {
   const parsed = parseJson(text);
@@ -21,14 +22,16 @@ export function PackConfigEditor({ pack }: { pack: PackView }) {
   const { scope } = useScope();
   const refresh = useRefreshExtensions();
   const toast = useToast();
-  const { text, setText, changed } = useJsonDraft(pack.config);
+  const { text, setText, changed, dirty, discard, acknowledge } = useJsonDraft(pack.config);
   const save = useMutation({
     mutationFn: (raw: string) => api.savePackSettings(pack.id, scope, { config: parsePackConfig(raw) }),
-    onSuccess: () => {
+    onSuccess: (_res, submitted) => {
+      acknowledge(submitted);
       toast.push("ok", `Saved ${pack.id} config`);
       refresh();
     },
   });
+  useProtectDraft(dirty, save.isPending, discard);
   return (
     <EditorLayout
       heading="Pack config"
@@ -44,6 +47,7 @@ export function PackConfigEditor({ pack }: { pack: PackView }) {
       }}
     >
       <textarea
+        disabled={save.isPending}
         className={`${field} min-h-28 w-full font-mono`}
         value={text}
         onChange={(e) => setText(e.target.value)}

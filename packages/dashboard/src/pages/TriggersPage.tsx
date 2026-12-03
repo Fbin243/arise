@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useLiveQuery } from "../refresh-guard";
 import { useMemo, useState } from "react";
 import { api, type CompiledTrigger } from "../api";
 import { Badge } from "../components/Badge";
@@ -94,10 +94,9 @@ function DerivedList({ rows, waits }: { rows: CompiledTrigger[]; waits: number }
 
 function Derived() {
   const { scope } = useScope();
-  const query = useQuery({
+  const query = useLiveQuery({
     queryKey: ["compiled-triggers", scope.repo],
     queryFn: api.compiledTriggers,
-    refetchInterval: 15000,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter(isDerived), [query.data]);
   return (

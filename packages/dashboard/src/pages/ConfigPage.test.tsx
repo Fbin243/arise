@@ -6,10 +6,12 @@ import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
 import { ScopeProvider, useScope } from "../scope";
 import { ConfigPage } from "./ConfigPage";
+import { RefreshScheduler } from "../live-scheduler";
 
 const window = new Window({ url: "http://config.test" });
 const original = new Map<string, PropertyDescriptor | undefined>();
-for (const [key, value] of Object.entries({ window, document: window.document, navigator: window.navigator, Event: window.Event, IS_REACT_ACT_ENVIRONMENT: true })) {
+for (const [key, value] of Object.entries({ window, document: window.document, navigator: window.navigator, Event: window.Event,
+  Element: window.Element, HTMLElement: window.HTMLElement, Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true })) {
   original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 }
@@ -172,4 +174,60 @@ test("config loading and load errors have clear states and retry", async () => {
   await act(async () => retry?.click());
   await settle();
   expect(container.querySelector("textarea")?.value).toBe("");
+});
+
+test("an incoming read is held off after focusing the editor, until explicitly discarding a dirty draft", async () => {
+  let defer = false;
+  let raw = "model: first/default\n";
+  let complete: ((result: unknown) => void) | undefined;
+  const { container, client, calls } = await render(() => {
+    if (defer) return new Promise((resolve) => { complete = resolve; });
+    return config(raw);
+  });
+  const scheduler = new RefreshScheduler(client, () => true);
+  const area = container.querySelector("textarea");
+  if (!area) throw new Error("Missing YAML editor");
+  try {
+    defer = true;
+    await act(async () => scheduler.request((key) => key[0] === "config"));
+    expect(calls).toHaveLength(2);
+    await act(async () => area.focus());
+    raw = "model: disk/default\n";
+    complete?.(config(raw));
+    await settle();
+    expect(area.value).toBe("model: first/default\n");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Updated");
+    await edit(container, "# local draft\n");
+    const reload = [...container.querySelectorAll("button")].find((button) => button.textContent === "Updated, reload");
+    await act(async () => reload?.click());
+    expect(container.querySelector("dialog")?.getAttribute("aria-label")).toBe("Discard unsaved changes?");
+    expect(calls).toHaveLength(2);
+    defer = false;
+    const confirm = container.querySelector<HTMLButtonElement>('dialog button[type="submit"]');
+    await act(async () => confirm?.click());
+    await settle();
+    expect(calls).toHaveLength(3);
+    expect(container.querySelector("textarea")).toBe(area);
+    expect(area.value).toBe(raw);
+    expect(saveButton(container)?.disabled).toBe(true);
+  } finally {
+    scheduler.stop();
+  }
+});
+
+test("pristine config adopts a newer server value without replacing its editor", async () => {
+  let raw = "# first read\n";
+  const { container, client } = await render(() => config(raw));
+  const area = container.querySelector("textarea");
+  raw = "# edited elsewhere\n";
+  const scheduler = new RefreshScheduler(client, () => true);
+  try {
+    await act(async () => scheduler.request((key) => key[0] === "config"));
+    await settle();
+    expect(container.querySelector("textarea")).toBe(area);
+    expect(area?.value).toBe(raw);
+    expect(saveButton(container)?.disabled).toBe(true);
+  } finally {
+    scheduler.stop();
+  }
 });

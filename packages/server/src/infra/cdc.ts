@@ -1,13 +1,22 @@
 import type { Store } from "@arise/core";
 import type { ChangeNotice } from "@arise/sdk/ports";
 
-export type Change = ChangeNotice;
+export interface FilesystemNotice {
+  entity: "registry" | "config" | "cron" | "extensions";
+  entity_id: string;
+  repoId: string | null;
+  kind?: string;
+  applied: boolean;
+}
+
+export type Change = ChangeNotice & { repoId?: string | null; kind?: string; jobKey?: string; applied?: boolean };
 
 export class ChangeBroadcaster {
   private readonly listeners = new Set<(c: Change[]) => void>();
   private watermark: number;
   private transitionMark: number;
   private timer?: NodeJS.Timeout;
+  private diskSequence = 0;
 
   constructor(
     private readonly store: Store,
@@ -22,8 +31,26 @@ export class ChangeBroadcaster {
     return () => this.listeners.delete(fn);
   }
 
+  publishFilesystem(notices: FilesystemNotice[]): void {
+    const ts = Date.now();
+    const changes = notices.map(
+      (notice): Change => ({
+        ...notice,
+        seq: --this.diskSequence,
+        op: "disk",
+        ts,
+        questId: null,
+      }),
+    );
+    if (changes.length > 0) this.listeners.forEach((fn) => fn(changes));
+  }
+
   tick(): void {
-    const logged = this.store.changes.since(this.watermark).map((row) => ({ ...row, questId: this.questOf(row.entity, row.entity_id) }));
+    const logged = this.store.changes.since(this.watermark).map((row): Change => {
+      const questId = this.questOf(row.entity, row.entity_id);
+      const jobKey = row.entity === "cron_runs" ? this.store.cron.run(row.entity_id)?.job_key : undefined;
+      return { ...row, questId, ...(jobKey === undefined ? {} : { jobKey }) };
+    });
     const steps = this.store.transitions
       .since(this.transitionMark)
       .map(

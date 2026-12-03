@@ -6,13 +6,19 @@ import { useScope } from "../../scope";
 import { button, field } from "../../ui";
 import { ProblemList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
+import { useProtectDraft } from "../../refresh-guard";
 
 export function PackInstall({ onInspect }: { onInspect: (view: InspectionView) => void }) {
   const { scope } = useScope();
   const [source, setSource] = useState("");
-  const inspect = useMutation({ mutationFn: () => api.inspectPack(source.trim(), scope), onSuccess: onInspect });
+  const inspect = useMutation({ mutationFn: () => api.inspectPack(source.trim(), scope), onSuccess: (view) => {
+    setSource("");
+    onInspect(view);
+  } });
+  useProtectDraft(source !== "", inspect.isPending, () => setSource(""));
   return (
     <form
+      data-refresh-editor=""
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();

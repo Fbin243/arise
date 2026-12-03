@@ -91,6 +91,7 @@ function overlay<T>(into: Map<string, Entry<T>>, from: Map<string, Entry<T>>, pr
 
 export class ConfigRuntime {
   readonly repos = new Map<string, RepoRuntime>();
+  private readonly repoRegistrations = new Set<(repo: RepoRuntime) => void>();
   baseConfig: AriseConfig;
   baseSet: ModuleSet;
   baseRegistries: Registries;
@@ -225,8 +226,14 @@ export class ConfigRuntime {
   registerRepo(path: string): RepoRuntime {
     const rt = this.link().factory.repo(path, this.loadFor(path));
     this.repos.set(rt.id, rt);
+    for (const listener of this.repoRegistrations) listener(rt);
     this.publishRegistries();
     return rt;
+  }
+
+  onRepoRegistered(listener: (repo: RepoRuntime) => void): () => void {
+    this.repoRegistrations.add(listener);
+    return () => this.repoRegistrations.delete(listener);
   }
 
   async adoptRepo(path: string): Promise<string> {

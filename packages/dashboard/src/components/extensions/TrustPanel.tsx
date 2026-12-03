@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
 import type { InspectionView, PlannedPackView } from "../../api";
 import { listText, permissionText } from "../../packs-text";
+import { useProtectDraft } from "../../refresh-guard";
 import { ghostButton, hint, primaryButton, surface } from "../../ui";
 import { Badge } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
@@ -76,6 +77,7 @@ export function TrustPanel({ view, onDone }: { view: InspectionView; onDone: () 
     },
   });
   const cancel = useMutation({ mutationFn: () => api.cancelPack(view.token), onSuccess: onDone });
+  useProtectDraft(false, confirm.isPending || cancel.isPending, onDone);
   return (
     <section className={`${surface} flex flex-col gap-3 border-warn/60 p-4`} aria-label="Trust review">
       <p className="text-sm font-medium text-warn">Review before you confirm: these scripts run with your own permissions.</p>

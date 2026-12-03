@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api } from "../api";
 import { navigate } from "../router";
@@ -6,10 +5,11 @@ import { useScope } from "../scope";
 import { buildTriggerIndex, thenUses, triggersOf, type TriggerIndex } from "../triggers-model";
 import { ghostButton, hint } from "../ui";
 import { Badge } from "./Badge";
+import { useLiveQuery } from "../refresh-guard";
 
 export function useTriggerIndex(): TriggerIndex | undefined {
   const { scope } = useScope();
-  const query = useQuery({ queryKey: ["compiled-triggers", scope.repo], queryFn: api.compiledTriggers, refetchInterval: 15000 });
+  const query = useLiveQuery({ queryKey: ["compiled-triggers", scope.repo], queryFn: api.compiledTriggers });
   const rows = query.data?.items;
   return useMemo(() => (rows === undefined ? undefined : buildTriggerIndex(rows)), [rows]);
 }
