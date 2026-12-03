@@ -8,7 +8,7 @@ Configuration is strict YAML: unknown keys are errors. Use scripts for computati
 
 By default, the daemon watches configuration inputs under `ARISE_HOME` and every known repository's `.arise/` directory, including repositories added after startup. It watches `config.yaml` (including extension settings), registry YAML, agent Markdown alongside agent YAML, `skills/<id>/SKILL.md`, cron definitions, `packs.lock` and installed pack manifests. It does not recursively watch repositories or reload on unrelated files.
 
-Creates, edits, deletes and atomic saves are batched after 250 ms of quiet, with a one-second cap during sustained writes. Missing or replaced configuration directories are picked up when they appear. Maintenance defers batches until the daemon resumes.
+Creates, edits, deletes and atomic saves are batched after 250 ms of quiet, with a one-second cap during sustained writes. A lightweight directory metadata check also picks up missed notifications for created or replaced configuration directories. Maintenance defers batches until the daemon resumes.
 
 If a candidate has a file-loading, YAML or schema error, the daemon keeps the entire last-known-good live registry. Correct the reported files and save again to retry. Semantic diagnostics are still reported. An in-flight pipeline run keeps its already captured steps; reload does not rewrite quest state.
 

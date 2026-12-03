@@ -59,6 +59,7 @@ export function inputDirectory(path: string): boolean {
 
 interface Inputs {
   dirs: Map<string, string>;
+  versions: Map<string, string>;
   files: Map<string, string>;
 }
 
@@ -68,6 +69,7 @@ function scanChildren(root: string, path: string, home: boolean, result: Inputs)
   if (stat === undefined) return;
   if (stat.directory && inputDirectory(path)) {
     result.dirs.set(full, stat.identity);
+    result.versions.set(full, stat.version);
     for (const name of readdirSync(full)) {
       const child = path === "" ? name : `${path}/${name}`;
       if (inputDirectory(child) || inputFile(child, home)) scanChildren(root, child, home, result);
@@ -78,7 +80,7 @@ function scanChildren(root: string, path: string, home: boolean, result: Inputs)
 }
 
 export function scanInputs(root: string, anchor: string, home: boolean): Inputs {
-  const result: Inputs = { dirs: new Map(), files: new Map() };
+  const result: Inputs = { dirs: new Map(), versions: new Map(), files: new Map() };
   const parent = stamp(anchor);
   if (parent?.directory) result.dirs.set(anchor, parent.identity);
   scanChildren(root, "", home, result);

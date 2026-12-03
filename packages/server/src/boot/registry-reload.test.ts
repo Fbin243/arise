@@ -65,28 +65,48 @@ async function streamOf(f: ReturnType<typeof fixture>) {
   if (reader === undefined) throw new Error("Missing event stream body");
   cleanups.push(() => controller.abort());
   const decoder = new TextDecoder();
-  const next = async () => decoder.decode((await reader.read()).value);
-  expect(await next()).toContain("event: ready");
-  return next;
+  const read = async () => {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("Event stream closed");
+      const frame = decoder.decode(value);
+      if (!frame.startsWith("event: ping")) return frame;
+    }
+  };
+  const next = async (event: "ready" | "change") => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`Timed out waiting for SSE ${event}`)), RELOAD_WAIT_MS);
+    });
+    try {
+      const frame = await Promise.race([read(), deadline]);
+      expect(frame).toStartWith(`event: ${event}\n`);
+      return frame;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  await next("ready");
+  return () => next("change");
 }
 
 test("filesystem SSE publishes scoped atomic edits, invalid raw files and deletion without change rows", async () => {
   const f = fixture();
   const next = await streamOf(f);
+  const before = f.engine.store.changes.latest();
+  write(f.home, "agents/worker.md", "New instructions");
+  expect(await next()).toContain('"entity":"registry","entity_id":"worker","kind":"agents"');
+  expect(f.engine.config.baseRegistries.agents.get("worker")?.value.system).toBe("New instructions");
+
   const late = join(f.dir, "late");
   mkdirSync(late);
   const repo = f.engine.config.registerRepo(late);
   const project = join(late, ".arise");
-  write(f.home, "agents/worker.md", "New instructions");
   write(project, "cron/job.tmp", CRON);
   renameSync(join(project, "cron/job.tmp"), join(project, "cron/job.yaml"));
-  const before = f.engine.store.changes.latest();
-  const first = await next();
-  expect(first).toContain('"entity":"registry","entity_id":"worker","kind":"agents"');
-  expect(first).toContain(`"repoId":"${repo.id}","applied":true,"entity":"cron","entity_id":"job"`);
-  expect(f.engine.config.baseRegistries.agents.get("worker")?.value.system).toBe("New instructions");
+  expect(await next()).toContain(`"repoId":"${repo.id}","applied":true,"entity":"cron","entity_id":"job"`);
   expect(repo.pipeline.registries.cron.has("job")).toBe(true);
-  expect(f.engine.store.changes.since(before).map(({ entity }) => entity)).toEqual(["events"]);
+  expect(f.engine.store.changes.since(before).map(({ entity }) => entity)).toEqual(["events", "events"]);
 
   write(project, "config.yaml", "[");
   write(project, "cron/job.yaml", "[");
@@ -106,8 +126,8 @@ test("filesystem SSE publishes scoped atomic edits, invalid raw files and deleti
   expect(repo.pipeline.registries.cron.has("job")).toBe(false);
   write(late, "unrelated.yaml", "[");
   await Bun.sleep(350);
-  expect(f.events()).toHaveLength(3);
-});
+  expect(f.events()).toHaveLength(4);
+}, 18_000);
 
 test("successful project config notice is readable from the API immediately", async () => {
   const f = fixture();

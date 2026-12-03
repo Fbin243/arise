@@ -4,6 +4,7 @@ import { type DiskChange, inputDirectory, inputFile, scanInputs, stamp } from ".
 
 const DEBOUNCE_MS = 250;
 const MAX_BATCH_MS = 1000;
+const CHECK_DIRECTORIES_MS = 1000;
 
 interface WatchHandle {
   on(event: "error", listener: (error: Error) => void): void;
@@ -28,6 +29,7 @@ interface Scope {
   root: string;
   repoId: string | null;
   registrations: Map<string, Registration>;
+  versions: Map<string, string>;
   files: Map<string, string>;
 }
 
@@ -54,14 +56,17 @@ export class RegistryWatch {
   private closed = false;
   private loading = false;
   private cleanup: (() => void) | undefined;
+  private readonly directoryCheck: ReturnType<typeof setInterval>;
 
   constructor(private readonly options: WatchOptions) {
     this.addScope(options.home, null);
+    this.directoryCheck = setInterval(() => this.checkDirectories(), CHECK_DIRECTORIES_MS);
+    this.directoryCheck.unref();
   }
 
   addScope(root: string, repoId: string | null): void {
     if (this.closed || this.scopes.has(repoId)) return;
-    const scope: Scope = { root, repoId, registrations: new Map(), files: new Map() };
+    const scope: Scope = { root, repoId, registrations: new Map(), versions: new Map(), files: new Map() };
     this.scopes.set(repoId, scope);
     this.refresh(scope);
   }
@@ -78,6 +83,7 @@ export class RegistryWatch {
     if (this.closed) return;
     this.closed = true;
     clearTimeout(this.timer);
+    clearInterval(this.directoryCheck);
     this.pending.clear();
     this.cleanup?.();
     for (const scope of this.scopes.values()) {
@@ -116,6 +122,7 @@ export class RegistryWatch {
       for (const [path, identity] of next.dirs) {
         if (!scope.registrations.has(path)) this.open(scope, path, identity);
       }
+      scope.versions = next.versions;
       const changes = new Set<string>();
       for (const [path, version] of next.files) if (scope.files.get(path) !== version) changes.add(path);
       for (const path of scope.files.keys()) if (!next.files.has(path)) changes.add(path);
@@ -125,6 +132,25 @@ export class RegistryWatch {
       this.options.report(scope.root, error);
       this.queue(scope);
       return [];
+    }
+  }
+
+  private checkDirectories(): void {
+    for (const scope of this.scopes.values()) {
+      if (this.pending.has(scope)) continue;
+      try {
+        if (scope.versions.size === 0) {
+          if (stamp(scope.root)?.directory) this.queue(scope);
+          continue;
+        }
+        for (const [path, version] of scope.versions) {
+          if (stamp(path)?.version === version) continue;
+          this.queue(scope);
+          break;
+        }
+      } catch (error) {
+        this.options.report(scope.root, error);
+      }
     }
   }
 

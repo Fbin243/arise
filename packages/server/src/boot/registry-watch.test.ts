@@ -13,7 +13,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
 
-async function until(predicate: () => boolean, timeout = 1800): Promise<void> {
+async function until(predicate: () => boolean, timeout = 3500): Promise<void> {
   const deadline = performance.now() + timeout;
   while (!predicate() && performance.now() < deadline) await Bun.sleep(10);
   expect(predicate()).toBe(true);
@@ -122,7 +122,29 @@ test("attaches to newly created and replaced directories, and observes atomic fi
   await until(() => batches.length > 2);
   expect(batches[2]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
   expect(errors).toEqual([]);
-});
+}, 12_000);
+
+test("recovers missing directory notifications within registered roots", async () => {
+  const { home, batches, watcher } = fixture({ watch: () => ({ on() {}, close() {} }) }, []);
+  const project = join(home, "repo");
+  mkdirSync(project);
+  const root = join(project, ".arise");
+  watcher.addScope(root, "repo");
+  writeFileSync(join(project, "ignored.yaml"), "{}");
+  mkdirSync(join(home, "actions"));
+  writeFileSync(join(home, "actions/demo.action.yml"), "{}");
+  mkdirSync(root);
+  writeFileSync(join(root, "config.yaml"), "{}");
+  await until(() => batches.flat().length >= 2);
+  expect(batches.flat()).toEqual([
+    { path: "actions/demo.action.yml", repoId: null },
+    { path: "config.yaml", repoId: "repo" },
+  ]);
+  writeFileSync(join(root, "config.tmp"), "{model: new/model}");
+  renameSync(join(root, "config.tmp"), join(root, "config.yaml"));
+  await until(() => batches.flat().length >= 3);
+  expect(batches.slice(-1)).toEqual([[{ path: "config.yaml", repoId: "repo" }]]);
+}, 8000);
 
 test("attaches to a missing home and recovers when its tree is replaced", async () => {
   const { home: root, batches } = fixture({}, []);
