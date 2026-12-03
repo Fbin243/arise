@@ -1,0 +1,198 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { button, field, hint } from "../../ui";
+import type { UpgradeActions } from "../../use-upgrade-actions";
+import { useVersion } from "../../use-version";
+import { upgradeApi, type UpgradeChannel, type UpgradeVersions } from "../../upgrade-api";
+import { authFailure } from "../../upgrade-model";
+import { UpgradeReview } from "./UpgradeReview";
+
+type Installation = NonNullable<ReturnType<typeof useVersion>["identity"]>["installation"];
+type VersionEntry = UpgradeVersions["versions"][number];
+const TONES = { ok: "text-muted", stale: "text-warn", unavailable: "text-dim" } as const;
+const PREFERENCES_KEY = ["upgrade-preferences"] as const;
+const CHECK_INTERVAL = 6 * 60 * 60_000;
+
+function useUpgradePreferences() {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: PREFERENCES_KEY,
+    queryFn: upgradeApi.preferences,
+    retry: (count, error) => !authFailure(error) && count < 1,
+  });
+  const save = useMutation({
+    mutationFn: upgradeApi.setPreferences,
+    onSuccess: (value) => client.setQueryData(PREFERENCES_KEY, value),
+  });
+  return { query, save };
+}
+
+function useVersions(channel: UpgradeChannel, open: boolean, automatic: boolean) {
+  const client = useQueryClient();
+  const key = ["upgrade-versions", channel] as const;
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => upgradeApi.versions(channel),
+    enabled: open || automatic,
+    staleTime: CHECK_INTERVAL,
+    refetchInterval: automatic ? CHECK_INTERVAL : false,
+    refetchOnWindowFocus: automatic,
+    refetchOnReconnect: automatic,
+    retry: (count, error) => !authFailure(error) && count < 1,
+  });
+  const refresh = useMutation({
+    mutationFn: () => client.fetchQuery({
+      queryKey: key, queryFn: () => upgradeApi.versions(channel, true), staleTime: 0, retry: false,
+    }),
+  });
+  return { query, refresh };
+}
+
+function ManualUpgrade({ installation }: { installation: Installation }) {
+  return (
+    <section aria-label="Manual upgrade" className="grid gap-2">
+      <h3 className="font-semibold">{installation.manual?.title ?? "Upgrade manually"}</h3>
+      <p>{installation.reason}</p>
+      {installation.manual && <ol>{installation.manual.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
+      {installation.manual && <p className={hint}>Documentation: {installation.manual.doc}</p>}
+      <p className={hint}>Only this daemon installation is affected. The desktop shell and a CLI on another machine are not upgraded.</p>
+    </section>
+  );
+}
+
+function catalogText(catalog: UpgradeVersions | undefined) {
+  if (catalog === undefined) return "Not checked yet";
+  if (catalog.status === "unavailable") return `Release catalog unavailable: ${catalog.reason.message}`;
+  if (catalog.status === "stale") return `Release catalog is stale. ${catalog.reason?.message ?? "Check again before upgrading."}`;
+  if (catalog.versions.length === 0) return "No releases published for this channel.";
+  return "Choose an exact release to review before installing.";
+}
+
+function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry[]; disabled: boolean; actions: UpgradeActions }) {
+  const latest = versions.find((entry) => entry.relation === "newer" && entry.available);
+  const inspect = (entry: VersionEntry) => actions.inspect(entry.version, entry.channel);
+  return (
+    <div className="grid gap-2">
+      {latest && <button className={`${button} justify-self-start`} type="button" disabled={disabled} onClick={() => inspect(latest)}>Upgrade</button>}
+      <label className="grid gap-1">
+        Select a release
+        <select className={field} value="" disabled={disabled || versions.length === 0} onChange={(event) => {
+          const entry = versions.find((candidate) => candidate.version === event.target.value);
+          if (entry?.available) inspect(entry);
+        }}>
+          <option value="">Choose a version…</option>
+          {versions.map((entry) => (
+            <option key={entry.version} value={entry.version} disabled={!entry.available}>
+              {entry.version} · {entry.channel} · {entry.relation}{entry.reason && ` · ${entry.reason.message}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      {latest && <a href={latest.notesUrl} target="_blank" rel="noreferrer">Release notes: {latest.version}</a>}
+    </div>
+  );
+}
+
+function useVersionPopover() {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    heading.current?.focus();
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  return { open, setOpen, anchor, trigger, heading };
+}
+
+export function DaemonVersionButton({ actions }: { actions: UpgradeActions }) {
+  const { display, identity } = useVersion();
+  const { open, setOpen, anchor, trigger, heading } = useVersionPopover();
+  const [channel, setChannel] = useState<UpgradeChannel>("stable");
+  const dialog = useId();
+  const preferences = useUpgradePreferences();
+  const automatic = !preferences.query.isError && preferences.query.data?.automaticChecks === true;
+  const versions = useVersions(channel, open, automatic);
+  const installation = identity?.installation;
+  return (
+    <div ref={anchor} className="relative" onBlur={(event) => {
+      if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={(event) => {
+      if (open && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }}>
+      <button ref={trigger} type="button" data-testid="arise-version" aria-label={`Arise daemon version: ${display.text}`}
+        title={display.title} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialog : undefined}
+        className={`font-mono text-xs whitespace-nowrap ${TONES[display.tone]}`} onClick={() => setOpen(!open)}>{display.text}</button>
+      {open && <div id={dialog} role="dialog" aria-labelledby={`${dialog}-title`}
+        className="absolute right-0 z-10 grid max-h-[70dvh] w-[min(24rem,85vw)] gap-3 overflow-auto overscroll-contain border border-line bg-panel p-4 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:w-auto">
+        <h2 id={`${dialog}-title`} ref={heading} tabIndex={-1} className="font-semibold">Daemon version: {display.text}</h2>
+        <p className="break-all">Installation: {installation?.kind ?? "Unavailable"} · {installation?.destination ?? "Unknown destination"}</p>
+        <UpdatePreference preference={preferences} />
+        <ReleaseControls {...{ channel, setChannel, versions, actions }} eligible={installation?.canApply === true && display.tone === "ok"} />
+        {installation?.canApply === false && <ManualUpgrade installation={installation} />}
+        {!installation && <p>Reconnect to the daemon before upgrading.</p>}
+      </div>}
+    </div>
+  );
+}
+
+function UpdatePreference({ preference }: { preference: ReturnType<typeof useUpgradePreferences> }) {
+  const { query, save } = preference;
+  return (
+    <div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={query.data?.automaticChecks === true}
+          disabled={query.data === undefined || query.isError || save.isPending}
+          onChange={(event) => save.mutate(event.target.checked)} />
+        Automatically check for updates
+      </label>
+      <p className={hint}>Checks only. Installing a release always requires confirmation.</p>
+      {(save.error || query.error) && <p role="alert">{save.error?.message ?? query.error?.message}</p>}
+    </div>
+  );
+}
+
+interface ReleaseControlsProps {
+  channel: UpgradeChannel;
+  setChannel: (channel: UpgradeChannel) => void;
+  versions: ReturnType<typeof useVersions>;
+  actions: UpgradeActions;
+  eligible: boolean;
+}
+
+function ReleaseControls({ channel, setChannel, versions, actions, eligible }: ReleaseControlsProps) {
+  const { query, refresh } = versions;
+  const data = query.data;
+  const busy = actions.pending || actions.recovery || actions.id !== null;
+  const fresh = data?.status === "fresh" && !query.isError;
+  return (
+    <>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={channel === "prerelease"} disabled={busy} onChange={(event) => {
+          actions.resetReview();
+          refresh.reset();
+          setChannel(event.target.checked ? "prerelease" : "stable");
+        }} />
+        Include prereleases
+      </label>
+      <button type="button" className={`${button} justify-self-start`} disabled={query.isFetching || refresh.isPending}
+        onClick={() => refresh.mutate()}>Check for updates</button>
+      <p role="status">{catalogText(data)}</p>
+      {data?.checkedAt != null && <p className={hint}>Last checked: {new Date(data.checkedAt).toLocaleString()}</p>}
+      {(query.error || refresh.error) && <p role="alert">{query.error?.message ?? refresh.error?.message}</p>}
+      {!actions.recovery && actions.id === null && actions.error && <p role="alert">{actions.error}</p>}
+      {eligible && fresh && <ReleasePicker versions={data.versions} actions={actions} disabled={busy} />}
+      {eligible && !actions.recovery && actions.review && <UpgradeReview review={actions.review} pending={busy} onConfirm={actions.confirm} />}
+    </>
+  );
+}

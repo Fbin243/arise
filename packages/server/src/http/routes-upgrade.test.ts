@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ActivityHub } from "../infra/activity.js";
@@ -8,7 +8,7 @@ import { setup } from "../app/test-support.js";
 import { createIdentity } from "../upgrade/identity.js";
 import type { Installation } from "../upgrade/installation.js";
 import { MANIFEST_FILE, SIGNATURE_FILE } from "../upgrade/metadata.js";
-import type { ReleaseSource } from "../upgrade/releases.js";
+import type { ReleaseInfo, ReleaseSource } from "../upgrade/releases.js";
 import { UpgradeService } from "../upgrade/service.js";
 import { SourceError } from "../upgrade/source.js";
 import { sampleManifest, signedFixture } from "../upgrade/test-support.js";
@@ -29,31 +29,35 @@ const source: Installation = {
 };
 const standalone: Installation = { kind: "standalone-binary", canApply: true, reason: "ok", destination: "/u/arise", manual: null };
 
-function appWith(installation: Installation, offline = false) {
+function appWith(installation: Installation, offline = false, home?: string) {
   const ctx = setup();
-  const dir = mkdtempSync(join(tmpdir(), "arise-upgrade-route-"));
-  closers.push(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = home ?? mkdtempSync(join(tmpdir(), "arise-upgrade-route-"));
+  if (home === undefined) closers.push(() => rmSync(dir, { recursive: true, force: true }));
   closers.push(() => ctx.engine.close());
   const signed = signedFixture(sampleManifest({ assets: [{ ...sampleManifest().assets[0]!, name: "arise-1.1.0-darwin-arm64.tar.gz" }] }));
   const calls = { list: 0, download: 0 };
   const names = ["arise-1.1.0-darwin-arm64.tar.gz", MANIFEST_FILE, SIGNATURE_FILE];
+  const catalog = {
+    offline,
+    releases: [
+      {
+        tag: "v1.1.0",
+        version: "1.1.0",
+        prerelease: false,
+        publishedAt: null,
+        notesUrl: "https://n",
+        assets: names.map((name) => ({ name, size: 1, url: `https://api.github.com/${name}` })),
+      },
+    ] as ReleaseInfo[],
+  };
   const releaseSource: ReleaseSource = {
     list: () => {
       calls.list += 1;
-      if (offline) return Promise.reject(new SourceError("offline", "down"));
+      if (catalog.offline) return Promise.reject(new SourceError("offline", "down"));
       return Promise.resolve({
         status: "ok",
         etag: undefined,
-        releases: [
-          {
-            tag: "v1.1.0",
-            version: "1.1.0",
-            prerelease: false,
-            publishedAt: null,
-            notesUrl: "https://n",
-            assets: names.map((name) => ({ name, size: 1, url: `https://api.github.com/${name}` })),
-          },
-        ],
+        releases: catalog.releases,
       });
     },
     download: (asset) => {
@@ -93,8 +97,94 @@ function appWith(installation: Installation, offline = false) {
     upgrade,
   });
   const headers = { authorization: "Bearer tok", "content-type": "application/json" };
-  return { app, headers, calls, upgrade };
+  return { app, headers, calls, upgrade, catalog, dir };
 }
+
+const preferencesPath = "/api/upgrade/preferences";
+
+describe("dashboard upgrade endpoints", () => {
+  it("authenticates read and write routes and validates the channel, refresh and boolean", async () => {
+    const { app, headers } = appWith(standalone);
+    for (const path of [preferencesPath, "/api/upgrade/versions"]) {
+      expect((await app.request(path)).status).toBe(401);
+    }
+    expect((await app.request(preferencesPath, { method: "PUT" })).status).toBe(401);
+    for (const body of [{ automaticChecks: "true" }, {}, { automaticChecks: false, install: true }]) {
+      expect((await app.request(preferencesPath, { method: "PUT", headers, body: JSON.stringify(body) })).status).toBe(400);
+    }
+    expect((await app.request("/api/upgrade/versions?channel=beta", { headers })).status).toBe(400);
+    expect((await app.request("/api/upgrade/versions?refresh=1", { headers })).status).toBe(400);
+  });
+
+  it("defaults off and persists both preference values across daemon service recreation, isolated by home", async () => {
+    const first = appWith(standalone);
+    expect(await (await first.app.request(preferencesPath, { headers: first.headers })).json()).toEqual({ automaticChecks: false });
+    const save = (automaticChecks: boolean) =>
+      first.app.request(preferencesPath, {
+        method: "PUT",
+        headers: first.headers,
+        body: JSON.stringify({ automaticChecks }),
+      });
+    expect(await (await save(true)).json()).toEqual({ automaticChecks: true });
+    const recreated = appWith(standalone, false, first.dir);
+    expect(await (await recreated.app.request(preferencesPath, { headers: first.headers })).json()).toEqual({ automaticChecks: true });
+    const other = appWith(standalone);
+    expect(await (await other.app.request(preferencesPath, { headers: first.headers })).json()).toEqual({ automaticChecks: false });
+    expect((await save(false)).status).toBe(200);
+    expect(await (await recreated.app.request(preferencesPath, { headers: first.headers })).json()).toEqual({ automaticChecks: false });
+  });
+
+  it("reports a failed save and permits a retry after the filesystem obstruction is removed", async () => {
+    const { app, headers, dir } = appWith(standalone);
+    const path = join(dir, "state", "upgrade-preferences.json");
+    mkdirSync(path, { recursive: true });
+    const save = () => app.request(preferencesPath, { method: "PUT", headers, body: '{"automaticChecks":true}' });
+    expect((await save()).status).toBe(500);
+    rmSync(path, { recursive: true });
+    expect(await (await app.request(preferencesPath, { headers })).json()).toEqual({ automaticChecks: false });
+    expect((await save()).status).toBe(200);
+  });
+
+  it("shares the cached catalog and returns bounded semver-sorted results with availability and channel", async () => {
+    const { app, headers, catalog, calls } = appWith(standalone);
+    const release = catalog.releases[0];
+    if (release === undefined) throw new Error("Missing release fixture");
+    catalog.releases.push(...Array.from({ length: 40 }, (_, index) => ({ ...release, version: `1.0.${index}`, assets: [] })), {
+      ...release,
+      version: "2.0.0-rc.2",
+      prerelease: true,
+      assets: [],
+    });
+    const get = async (query: string) => {
+      const res = await app.request(`/api/upgrade/versions${query}`, { headers });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      return (await res.json()) as Awaited<ReturnType<UpgradeService["versions"]>>;
+    };
+    await app.request("/api/upgrade/check", { headers });
+    const stable = await get("");
+    expect(stable.status).toBe("fresh");
+    expect(stable.versions).toHaveLength(30);
+    expect(stable.versions[0]).toMatchObject({ version: "1.1.0", available: true, relation: "newer", channel: "stable" });
+    expect(stable.versions[1]).toMatchObject({ version: "1.0.39", available: false, reason: { code: "unsigned-release" } });
+    expect((await get("?channel=prerelease")).versions[0]).toMatchObject({ version: "2.0.0-rc.2", channel: "prerelease" });
+    expect(calls).toEqual({ list: 1, download: 0 });
+  });
+
+  it("distinguishes an empty fresh catalog, unavailable data and stale cached releases", async () => {
+    const empty = appWith(standalone);
+    empty.catalog.releases = [];
+    const unavailable = appWith(standalone, true);
+    const stale = appWith(standalone);
+    const read = async ({ app, headers }: ReturnType<typeof appWith>) =>
+      await (await app.request("/api/upgrade/versions", { headers })).json();
+    expect(await read(empty)).toMatchObject({ status: "fresh", versions: [], reason: null });
+    expect(await read(unavailable)).toMatchObject({ status: "unavailable", versions: [], reason: { code: "offline" } });
+    await read(stale);
+    stale.catalog.offline = true;
+    await stale.upgrade.catalog.revalidate();
+    expect(await read(stale)).toMatchObject({ status: "stale", versions: [{ version: "1.1.0" }], reason: { code: "offline" } });
+  });
+});
 
 describe("GET /api/upgrade/check", () => {
   it("requires authentication", async () => {

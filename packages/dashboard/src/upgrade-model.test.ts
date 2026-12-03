@@ -1,19 +1,13 @@
 import { expect, test } from "bun:test";
 import { ApiError } from "@arise/client";
-import { appendProgress, authFailure, cancellable, checkText, confirmable, reconnectDelay, reloadReady } from "./upgrade-model";
-import { checkFixture, identityFixture, operationFixture, reviewFixture } from "./upgrade-fixtures";
+import { appendProgress, authFailure, cancellable, confirmable, reconnectDelay, reloadReady } from "./upgrade-model";
+import { identityFixture, operationFixture, reviewFixture } from "./upgrade-fixtures";
 import { versionDisplay } from "./version-model";
 
 test("version is unavailable until read and last-known is explicitly stale", () => {
   expect(versionDisplay(undefined, false).text).toBe("Version unavailable");
   expect(versionDisplay("1.0.0", false).text).toBe("v1.0.0");
   expect(versionDisplay("1.0.0", true).tone).toBe("stale");
-});
-
-test("unknown and stale catalog responses never claim latest", () => {
-  expect(checkText(undefined)).toBe("Not checked yet");
-  expect(checkText(checkFixture({ stale: true }))).toContain("stale");
-  expect(checkText(checkFixture())).toBe("Updates unknown");
 });
 
 test("only valid signed unexpired unblocked non-noop review is confirmable", () => {

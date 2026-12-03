@@ -53,7 +53,7 @@ function useProgress(id: string) {
   return { operation, records, status, resume: () => setResume((value) => value + 1) };
 }
 
-export function UpgradeProgress({ id }: { id: string }) {
+export function UpgradeProgress({ id, onDismiss }: { id: string; onDismiss: (id: string) => string | null }) {
   const { operation, records, status, resume } = useProgress(id);
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
@@ -68,7 +68,11 @@ export function UpgradeProgress({ id }: { id: string }) {
       setReady(confirmed);
       setMessage(confirmed ? "Committed target version and build confirmed. You can reload the dashboard."
         : "The running daemon does not match a confirmed committed target version and build. Do not reload yet.");
-      if (confirmed && reload) location.reload();
+      if (confirmed && reload) {
+        const failure = onDismiss(id);
+        if (failure === null) location.reload();
+        else setMessage(failure);
+      }
     } catch (error) {
       setReady(false);
       setMessage(error instanceof Error ? error.message : "Could not verify the running build");
@@ -101,12 +105,17 @@ export function UpgradeProgress({ id }: { id: string }) {
           cancel().catch((error: unknown) => setMessage(String(error)));
         }}>Cancel upgrade</button>}
         <button type="button" className={button} onClick={resume}>Resume monitoring</button>
-        {operation?.outcome === "committed" && <button type="button" className={button} onClick={() => {
+        {operation?.outcome === "committed" && !ready && <button type="button" className={button} onClick={() => {
           verify().catch((error: unknown) => setMessage(String(error)));
         }}>Verify running build</button>}
         {ready && <button type="button" className={button} onClick={() => {
           verify(true).catch((error: unknown) => setMessage(String(error)));
         }}>Reload dashboard</button>}
+        {(ready || operation?.outcome === "aborted" || operation?.outcome === "rolled-back") &&
+          <button type="button" className={button} onClick={() => {
+            const failure = onDismiss(id);
+            if (failure !== null) setMessage(failure);
+          }}>{ready ? "Dismiss verified upgrade" : "Acknowledge result"}</button>}
       </div>
     </section>
   );

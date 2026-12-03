@@ -115,13 +115,22 @@ describe("inspect", () => {
     expect(pinned).toBeDefined();
   });
 
-  test("policy, downgrade and same-version targets are refused", async () => {
+  test("policy and same-version targets are refused and implicit selection never downgrades", async () => {
     expect((await inspect(fixture({ enabled: false }).deps, stable)).view.blockers.map((b) => b.code)).toContain("upgrade-disabled");
-    const down = await inspect(fixture({ current: "2.0.0" }).deps, { ...stable, target: "1.1.0" });
-    expect(down.view.blockers.map((b) => b.code)).toContain("downgrade-blocked");
+    const down = await inspect(fixture({ current: "2.0.0" }).deps, stable);
+    expect(down.view).toMatchObject({ canApply: false, target: null, blockers: [{ code: "no-newer-release" }] });
     const same = await inspect(fixture({ current: "1.1.0" }).deps, stable);
     expect(same.view).toMatchObject({ noop: true, canApply: false });
     expect(same.view.blockers.map((b) => b.code)).toContain("already-current");
+  });
+
+  test("an exact compatible signed older target is pinned but a schema-incompatible older target is blocked", async () => {
+    const request = { ...stable, target: "1.1.0" };
+    const compatible = await inspect(fixture({ current: "2.0.0" }).deps, request);
+    expect(compatible.view).toMatchObject({ canApply: true, verification: { signed: true }, warnings: [{ code: "downgrade" }] });
+    expect(compatible.pinned?.release.version).toBe("1.1.0");
+    const incompatible = await inspect(fixture({ current: "2.0.0", manifest: { schemaIndex: 49 } }).deps, request);
+    expect(incompatible.view).toMatchObject({ canApply: false, verification: { signed: true }, blockers: [{ code: "schema-newer" }] });
   });
 
   test("targets must be exact published versions on the right channel", async () => {

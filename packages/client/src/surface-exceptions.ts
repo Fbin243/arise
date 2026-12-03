@@ -2,6 +2,24 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/upgrade/versions",
+    reason: "Dashboard release picker; automation uses upgrade check and exact inspection",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
+    path: "/api/upgrade/preferences",
+    reason: "Dashboard automatic check scheduling preference",
+  },
+  {
+    listener: "daemon",
+    method: "PUT",
+    path: "/api/upgrade/preferences",
+    reason: "Dashboard automatic check scheduling preference",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/upgrade/readiness",
     reason: "Internal maintenance-worker readiness proof, not an operator upgrade action",
   },

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { UpgradeService } from "../upgrade/service.js";
+import { type UpgradeService, upgradePreferences } from "../upgrade/service.js";
 import type { UpgradeCoordinator } from "../upgrade/coordinator.js";
 import { valid } from "./validate.js";
 
@@ -23,6 +23,27 @@ export function upgradeRoutes(service: UpgradeService, coordinator?: UpgradeCoor
       const q = c.req.valid("query");
       c.header("cache-control", "no-store");
       return c.json(await service.check(q.channel ?? "stable", q.refresh === "true"));
+    })
+    .get("/upgrade/versions", valid("query", checkQuery), async (c) => {
+      const q = c.req.valid("query");
+      c.header("cache-control", "no-store");
+      return c.json(await service.versions(q.channel ?? "stable", q.refresh === "true"));
+    })
+    .get("/upgrade/preferences", (c) => {
+      c.header("cache-control", "no-store");
+      try {
+        return c.json(service.preferences());
+      } catch {
+        return c.json({ error: "Could not read upgrade preferences" }, 500);
+      }
+    })
+    .put("/upgrade/preferences", valid("json", upgradePreferences), (c) => {
+      c.header("cache-control", "no-store");
+      try {
+        return c.json(service.setPreferences(c.req.valid("json")));
+      } catch {
+        return c.json({ error: "Could not save upgrade preferences" }, 500);
+      }
     })
     .post("/upgrade/inspect", valid("json", inspectBody), async (c) => {
       const body = c.req.valid("json");

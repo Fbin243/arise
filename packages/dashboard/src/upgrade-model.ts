@@ -1,6 +1,6 @@
 import { ApiError } from "@arise/client";
 import type { api } from "./api";
-import type { UpgradeCheck, UpgradeInspection, UpgradeOperation } from "./upgrade-api";
+import type { UpgradeInspection, UpgradeOperation } from "./upgrade-api";
 
 type Identity = Awaited<ReturnType<typeof api.version>>;
 export interface ProgressRecord {
@@ -15,15 +15,6 @@ export function appendProgress(records: readonly ProgressRecord[], record: Progr
 
 export function progressText(record: ProgressRecord): string {
   return `${String(record.seq)} ${record.text}`;
-}
-
-export function checkText(check: UpgradeCheck | undefined): string {
-  if (!check) return "Not checked yet";
-  if (check.stale) return `Last check is stale. ${check.reason?.message ?? "Check again before upgrading."}`;
-  if (check.reason) return check.reason.message;
-  if (check.availability === "up-to-date") return "Up to date";
-  if (check.availability === "available" && check.updateAvailable) return `Update available: ${check.latest?.version ?? "unknown"}`;
-  return `Updates ${check.availability}`;
 }
 
 export function confirmable(review: UpgradeInspection, now: number): boolean {

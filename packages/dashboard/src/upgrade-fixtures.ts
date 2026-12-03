@@ -1,13 +1,5 @@
 import type { api } from "./api";
-import type { UpgradeCheck, UpgradeInspection, UpgradeOperation } from "./upgrade-api";
-
-export function checkFixture(overrides: Partial<UpgradeCheck> = {}): UpgradeCheck {
-  return {
-    channel: "stable", current: { version: "1.0.0", buildId: "old" }, installation: identityFixture().installation,
-    availability: "unknown", updateAvailable: false, latest: null, checkedAt: null, stale: false,
-    throttled: false, reason: null, ...overrides,
-  };
-}
+import type { UpgradeInspection, UpgradeOperation } from "./upgrade-api";
 
 export function operationFixture(overrides: Partial<UpgradeOperation> = {}): UpgradeOperation {
   return {

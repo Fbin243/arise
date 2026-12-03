@@ -16,8 +16,9 @@ import { go, runCommand, useShortcuts } from "./use-shortcuts";
 import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
-import { VersionBadge } from "./components/VersionBadge";
+import { DaemonVersionButton } from "./components/upgrade/DaemonVersionButton";
 import { UpgradeBanner } from "./components/upgrade/UpgradeBanner";
+import { useUpgradeActions } from "./use-upgrade-actions";
 import { WhichKey } from "./components/WhichKey";
 import { UsageStatus } from "./components/UsageStatus";
 import { Icon } from "./components/Icon";
@@ -168,6 +169,7 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
+  const upgrade = useUpgradeActions();
   const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -221,12 +223,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       </aside>
       <div className="@container/page min-w-0">
         <RuntimeBanner />
-        <UpgradeBanner />
+        <UpgradeBanner actions={upgrade} />
         <header data-page-header="" className="sticky top-0 z-5 flex min-h-15 flex-wrap items-center gap-3 border-b border-line bg-bg px-6 py-2.5 max-md:static max-md:gap-2 max-md:px-3.5">
           {sidebarCollapsed && <SidebarToggle collapsed />}
           <ScopeBar />
-          <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
-            <a href={buildHash("settings")} aria-label="Arise daemon version and upgrade"><VersionBadge /></a>
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
+            <DaemonVersionButton actions={upgrade} />
             <HealthIndicator stopped={stopped} known={health.data !== undefined} />
             <IconButton
               icon="search"
@@ -239,7 +241,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <IconButton icon={stopped ? "play" : "stop"} label={stopped ? "Resume" : "Stop all"} disabled={toggle.isPending}
               tone={stopped ? "danger" : "neutral"} onClick={() => toggle.mutate()} />
             <RestartButton />
-          </span>
+          </div>
         </header>
         <ScopeBanner />
         <main id="main" data-nav-page={route.tab} tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[90rem] px-6 py-7 max-md:px-3.5 max-md:py-5 focus:outline-none">
