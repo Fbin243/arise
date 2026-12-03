@@ -28,14 +28,14 @@ beforeEach(async () => {
     ariseHome: join(user, "arise data"),
     apiUrl: "http://127.0.0.1:19876",
   };
-  selection = { configPath: config, clientVersion: "2.3.2", scope: "user" };
+  selection = { configPath: config, clientVersion: "1.0.0", scope: "user" };
 });
 
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe("explicit OpenCode 2.3.2 connection adapter", () => {
+describe("explicit OpenCode connection adapter", () => {
   test("previews offline with exact evidence and no filesystem changes or tokens", async () => {
     const before = await readFile(selection.configPath, "utf8");
     const result = await connectOpenCode(options, selection);
@@ -43,8 +43,6 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     expect(result.applied).toBe(false);
     expect(await readFile(selection.configPath, "utf8")).toBe(before);
     expect(JSON.stringify(result)).not.toContain("API_TOKEN");
-    expect(result.evidence.version).toBe("2.3.2");
-    expect(result.evidence.references).toContain("@opencode/schema/dist/config.js:120-124");
     expect("server" in result && result.server.command).toEqual([options.executable, "mcp", "serve"]);
     expect("server" in result && result.server.environment).toEqual({
       ARISE_HOME: join(options.roots.user, "arise data"),
@@ -63,7 +61,7 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     const content = await readFile(selection.configPath, "utf8");
     expect(content).toContain("/* untouched */");
     expect(content).toContain('"skills": ["local"]');
-    expect(previewOpenCodeConfig(content, options, "2.3.2").changed).toBe(false);
+    expect(previewOpenCodeConfig(content, options).changed).toBe(false);
     expect((await connectOpenCode(options, { ...selection, apply: true })).applied).toBe(false);
   });
 
@@ -82,18 +80,12 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     expect((await stat(selection.configPath)).size).toBe(1_048_577);
   });
 
-  test.each(["2.3.0", "2.3.1", "2.3.3", "2.4.0", "2.3.2-beta.1", "v2.3.2", ""])(
-    "unsupported version %s returns exact manual fallback without reading path",
-    async (clientVersion) => {
-      const input = { ...selection, clientVersion, configPath: join(root, "not present") };
-      const result = await connectOpenCode(options, input);
-      expect(result.supportedAdapter).toBe(false);
-      expect(result.manual).toBe(true);
-      expect("command" in result && result.command).toEqual([options.executable, "mcp", "serve"]);
-      await expect(connectOpenCode(options, { ...input, apply: true })).rejects.toThrow("Unverified");
-      expect(() => previewOpenCodeConfig("{}", options, clientVersion)).toThrow("Unverified");
-    },
-  );
+  test.each(["1.0.0", "2.4.2", "v9", ""])("any client version %s previews the same connection", async (clientVersion) => {
+    const result = await connectOpenCode(options, { ...selection, clientVersion });
+    expect(result.supportedAdapter).toBe(true);
+    expect(result.clientVersion).toBe(clientVersion);
+    expect("server" in result && result.server.command).toEqual([options.executable, "mcp", "serve"]);
+  });
 
   test("rejects source, outside-scope, relative, traversal, unsupported, missing and linked paths", async () => {
     for (const configPath of [
@@ -145,12 +137,12 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     "http://localhost#fragment",
     "file:///tmp/daemon",
   ])("rejects credential-bearing or non-loopback origin %s", (apiUrl) => {
-    expect(() => previewOpenCodeConfig("{}", { ...options, apiUrl }, "2.3.2")).toThrow("loopback");
+    expect(() => previewOpenCodeConfig("{}", { ...options, apiUrl })).toThrow("loopback");
   });
 
   test("rejects relative executable/home and omits unspecified environment", () => {
-    expect(() => previewOpenCodeConfig("{}", { ...options, executable: "arise" }, "2.3.2")).toThrow("absolute");
-    expect(() => previewOpenCodeConfig("{}", { ...options, ariseHome: "data" }, "2.3.2")).toThrow("absolute");
-    expect(previewOpenCodeConfig("{}", { executable: "/opt/arise" }, "2.3.2").content).toContain('"environment": {}');
+    expect(() => previewOpenCodeConfig("{}", { ...options, executable: "arise" })).toThrow("absolute");
+    expect(() => previewOpenCodeConfig("{}", { ...options, ariseHome: "data" })).toThrow("absolute");
+    expect(previewOpenCodeConfig("{}", { executable: "/opt/arise" }).content).toContain('"environment": {}');
   });
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { TranscriptPageInput } from "@arise/sdk/ports";
 import { OpenCode } from "@opencode/client";
+import { OPENCODE_VERSION } from "./policy.js";
 import { createOpenCodeTranscriptPages } from "./transcript-pages.js";
 
 function request(run: (url: URL, init?: RequestInit) => Response | Promise<Response>): typeof fetch {
@@ -53,8 +54,8 @@ test("10000-message source only materializes requested pages and preserves opaqu
     consistency: "live",
     upstreamBounded: "contract-only",
     upstreamStorageBound: "unknown",
-    clientVersion: "2.3.2",
-    serverVersionPolicy: "2.3.2",
+    clientVersion: OPENCODE_VERSION,
+    serverVersionPolicy: OPENCODE_VERSION,
     serverCompatibility: "unverified",
   });
   const second = await port.transcriptPage(input({ cursor: first.page.nextCursor ?? undefined }));
@@ -66,7 +67,7 @@ test("10000-message source only materializes requested pages and preserves opaqu
   expect(transferred).toBeLessThan(65536);
 });
 
-test("uses the same message HTTP path and query as the pinned SDK without inventing parameters", async () => {
+test("uses the same message HTTP path and query as the SDK without inventing parameters", async () => {
   const urls: string[] = [];
   const transport = request((url) => {
     urls.push(url.toString());

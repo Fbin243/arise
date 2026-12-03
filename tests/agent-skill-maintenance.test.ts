@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { checkAgentDocuments } from "../scripts/agent-docs.js";
 import { collectAssets } from "../scripts/embed-assets.js";
 import { setup } from "../packages/mcp/src/test-fixture.js";
-import { previewOpenCodeConfig, openCodeConfigEvidence } from "../packages/cli/src/agent-opencode.js";
+import { previewOpenCodeConfig } from "../packages/cli/src/agent-opencode.js";
 
 const root = resolve(import.meta.dir, "..");
 const bundle = join(root, "defaults/agent-skills");
@@ -81,10 +81,9 @@ test("documented registry test input reaches HTTP unchanged", async () => {
   }
 });
 
-test("client guidance uses adapter evidence and preserves the unsupported-version boundary", () => {
+test("client guidance previews the connection entry", () => {
   const options = { executable: "/fixture/arise", ariseHome: "/fixture/home", apiUrl: "http://127.0.0.1:7777" };
-  expect(() => previewOpenCodeConfig("{}", options, "unsupported-fixture")).toThrow("Unverified OpenCode version");
-  const preview = previewOpenCodeConfig("{}", options, openCodeConfigEvidence.version);
+  const preview = previewOpenCodeConfig("{}", options);
   expect(preview.changed).toBe(true);
   expect(JSON.parse(preview.content)).toHaveProperty("mcp.servers.arise.command", ["/fixture/arise", "mcp", "serve"]);
 });

@@ -51,7 +51,7 @@ test("connect dispatch previews the exact verified adapter and JSON apply writes
       executable: join(root, "bin/arise"),
       apiUrl: "http://127.0.0.1:19000",
     });
-    const selected = ["connect", "--agent", "opencode", "--scope", "user", "--config", path, "--client-version", "2.3.2"];
+    const selected = ["connect", "--agent", "opencode", "--scope", "user", "--config", path, "--client-version", "1.0.0"];
     await runOutput(true, () => runCommand(command, { rawArgs: [...selected, "--dry-run"] }));
     const line = log.mock.calls[0]?.[0];
     if (typeof line !== "string") throw new Error("Missing preview");
@@ -64,7 +64,7 @@ test("connect dispatch previews the exact verified adapter and JSON apply writes
     expect(await readFile(path, "utf8")).toContain("arise");
     await expect(runCommand(command, { rawArgs: [...selected, "--agent", "other"] })).rejects.toThrow("--config requires");
     await expect(
-      runCommand(command, { rawArgs: ["connect", "--agent", "opencode", "--scope", "user", "--client-version", "2.3.2"] }),
+      runCommand(command, { rawArgs: ["connect", "--agent", "opencode", "--scope", "user", "--client-version", "1.0.0"] }),
     ).rejects.toThrow("--config");
   } finally {
     log.mockRestore();

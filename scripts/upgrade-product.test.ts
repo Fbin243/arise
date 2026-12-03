@@ -56,7 +56,7 @@ async function stopWithEvidence(daemon: Awaited<ReturnType<typeof start>>, id: s
         node: process.version,
         workerCleanupDeadlineMs: 15_000,
         testDeadlineMs: 90_000,
-        fixtureEnvironment: { runtime: "2.3.2", tunnel: "none", home: "isolated", transport: "local fixture" },
+        fixtureEnvironment: { runtime: "fixture", tunnel: "none", home: "isolated", transport: "local fixture" },
       }),
       { mode: 0o600 },
     );
