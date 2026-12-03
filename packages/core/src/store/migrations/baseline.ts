@@ -1,7 +1,8 @@
 import type { Migration } from "./types.js";
 
-export function cdcTrigger(table: string, op: "insert" | "update", idColumn: string): string {
-  return `CREATE TRIGGER cdc_${table}_${op} AFTER ${op.toUpperCase()} ON ${table} BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('${table}', NEW.${idColumn}, '${op}', CAST(strftime('%s','now') AS INTEGER) * 1000); END;`;
+export function cdcTrigger(table: string, op: "insert" | "update" | "delete", idColumn: string): string {
+  const row = op === "delete" ? "OLD" : "NEW";
+  return `CREATE TRIGGER cdc_${table}_${op} AFTER ${op.toUpperCase()} ON ${table} BEGIN INSERT INTO change_log(entity, entity_id, op, ts) VALUES ('${table}', ${row}.${idColumn}, '${op}', CAST(strftime('%s','now') AS INTEGER) * 1000); END;`;
 }
 
 export const BASELINE: Migration[] = [

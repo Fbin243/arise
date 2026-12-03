@@ -2,7 +2,9 @@ import { afterAll, afterEach, expect, jest, test } from "bun:test";
 import { createApiClient } from "@arise/client";
 import { environmentManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
-import { act, type ReactNode } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
+import { Store } from "../../../core/src/store/index";
+import { ChangeBroadcaster } from "../../../server/src/infra/cdc";
 import { type QuestDetail, setHttpClient } from "../api";
 import { CommandPalette } from "../components/CommandPalette";
 import { useLiveUpdates } from "../live";
@@ -78,10 +80,14 @@ function Live() {
 }
 
 function page(id: string | null = null) {
-  return <QuestsPage route={{ tab: "quests", id }} />;
+  return createElement(QuestsPage, { route: { tab: "quests", id } });
 }
 
-function setup() {
+function pages(...ids: (string | null)[]) {
+  return createElement(Fragment, null, ...ids.map(page));
+}
+
+function setup(readFacts?: (id: string) => Record<string, unknown>) {
   jest.useFakeTimers();
   environmentManager.setIsServer(() => false);
   Object.defineProperty(document, "visibilityState", visibility);
@@ -89,14 +95,16 @@ function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } });
   const paths: string[] = [];
   const quests = new Map([["one", quest("one", "Original quest")], ["two", quest("two", "Other quest")]]);
+  const withFacts = (q: QuestDetail) => readFacts ? { ...q, facts: readFacts(q.id) } : q;
   setHttpClient(createApiClient(window.location.origin, async (input) => {
     const { pathname } = new URL(String(input));
     paths.push(pathname);
-    if (pathname === "/api/quests") return Response.json([...quests.values()]);
+    if (pathname === "/api/quests") return Response.json([...quests.values()].map(withFacts));
     if (pathname.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
     if (pathname.endsWith("/forms")) return Response.json({ forms: [] });
     if (pathname.endsWith("/transcript")) return Response.json({ sessions: [] });
-    return Response.json(quests.get(pathname.split("/").at(-1) ?? "") ?? []);
+    const q = quests.get(pathname.split("/").at(-1) ?? "");
+    return Response.json(q ? withFacts(q) : []);
   }));
   const host = document.createElement("div");
   document.body.append(host);
@@ -106,7 +114,7 @@ function setup() {
     host, client, quests,
     count: (id?: string) => paths.filter((path) => path === (id ? `/api/quests/${id}` : "/api/quests")).length,
     render: (children: ReactNode, live = true) => {
-      root.render(<QueryClientProvider client={client}>{live && <Live />}{children}</QueryClientProvider>);
+      root.render(createElement(QueryClientProvider, { client }, live && createElement(Live), children));
     },
   };
 }
@@ -145,7 +153,7 @@ test("a fresh board remounts after one second with rows, no busy state and no ne
 
 test("list and detail refetch on return at the five-minute freshness boundary without dropping cached data", async () => {
   const { host, client, render, count } = setup();
-  const observers = <>{page()}{page("one")}</>;
+  const observers = pages(null, "one");
   await act(async () => render(observers));
   await advance(1);
   const fetchedAt = client.getQueryState(["quests"])?.dataUpdatedAt;
@@ -169,7 +177,7 @@ test("the palette shares the cached list without polling and the list is retaine
   await advance(1);
   await act(async () => render(null));
   await advance(2000);
-  await act(async () => render(<CommandPalette onClose={() => undefined} onPick={() => undefined} />));
+  await act(async () => render(createElement(CommandPalette, { onClose: () => undefined, onPick: () => undefined })));
   const search = host.querySelector("dialog input");
   if (!search) throw new Error("Missing palette search");
   await act(async () => {
@@ -188,7 +196,7 @@ test("the palette shares the cached list without polling and the list is retaine
 
 test("change refreshes only the affected quest detail and ready reconciles all active quest queries", async () => {
   const { host, quests, render, count } = setup();
-  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await act(async () => render(pages(null, "one", "two")));
   await advance(1);
   await event("ready");
   await advance(50);
@@ -209,7 +217,7 @@ test("change refreshes only the affected quest detail and ready reconciles all a
 
 test("a fact-only daemon notice refreshes the visible board and affected detail while SSE is ready", async () => {
   const { host, quests, render, count } = setup();
-  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await act(async () => render(pages(null, "one", "two")));
   await advance(1);
   await event("ready");
   await advance(50);
@@ -226,9 +234,49 @@ test("a fact-only daemon notice refreshes the visible board and affected detail 
   expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
 });
 
+test.each([
+  { outputKeys: [], entity: "quest_facts", op: "delete" },
+  { outputKeys: ["pr.number"], entity: "step_outputs", op: "update" },
+])("removing a displayed fact from $entity refreshes the ready board and affected detail", async ({ outputKeys, entity, op }) => {
+  const store = new Store(":memory:", { outputKeys });
+  store.quests.insert({ id: "one", repoId: null, title: "Original quest", prompt: "Task", pipeline: "pipeline", at: 1 });
+  const url = "https://example.test/changes/42";
+  store.facts.set("one", "pr.number", 42);
+  store.facts.set("one", "pr.url", url);
+  const cdc = new ChangeBroadcaster(store);
+  const notices: unknown[] = [];
+  cdc.subscribe((changes) => {
+    notices.push(...changes);
+    source().send("change", JSON.stringify(changes));
+  });
+  const { host, render, count } = setup((id) => store.facts.all(id));
+  const unmount = cleanup;
+  cleanup = () => { unmount(); store.close(); };
+  const boardRow = () => host.querySelector('[data-nav-item="one"]')?.textContent;
+  const detailLink = () => [...host.querySelectorAll('[aria-label="Quest detail"] a')].find((link) => link.textContent === "Open PR");
+  await act(async () => render(pages(null, "one", "two")));
+  await advance(1);
+  await event("ready");
+  await advance(50);
+  await advance(1);
+  expect([count(), count("one"), count("two")]).toEqual([2, 2, 2]);
+  expect(boardRow()).toContain("PR #42");
+  expect(detailLink()?.getAttribute("href")).toBe(url);
+  store.facts.remove("one", "pr.number");
+  await act(async () => cdc.tick());
+  await advance(50);
+  await advance(1);
+  expect(isEventStreamReady()).toBe(true);
+  expect(boardRow()).toContain("Original quest");
+  expect(boardRow()).not.toContain("PR #42");
+  expect(detailLink()).toBeUndefined();
+  expect(notices).toEqual([expect.objectContaining({ entity, entity_id: "one", op })]);
+  expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
+});
+
 test("an ownerless cost notice updates visible costs and absorbs narrower invalidations in the same batch", async () => {
   const { host, quests, render, count } = setup();
-  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await act(async () => render(pages(null, "one", "two")));
   await advance(1);
   await event("ready");
   await advance(50);
@@ -245,7 +293,7 @@ test("an ownerless cost notice updates visible costs and absorbs narrower invali
 
 test("ready marks inactive quests stale while cached rows and same-quest details remain immediately usable", async () => {
   const { host, client, render, count } = setup();
-  await act(async () => render(<>{page()}{page("one")}</>));
+  await act(async () => render(pages(null, "one")));
   await advance(1);
   await act(async () => render(null));
   await event("ready");
@@ -253,7 +301,7 @@ test("ready marks inactive quests stale while cached rows and same-quest details
   expect([count(), count("one")]).toEqual([1, 1]);
   expect(client.getQueryState(["quests"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["quest", "one"])?.isInvalidated).toBe(true);
-  act(() => render(<>{page()}{page("one")}</>));
+  act(() => render(pages(null, "one")));
   expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("Original quest");
   expect(host.querySelector('[aria-label="Quest board"]')?.parentElement?.hasAttribute("aria-busy")).toBe(false);
   expect(host.querySelector('[aria-label="Quest detail"] h2')?.textContent).toBe("Original quest");
@@ -277,7 +325,7 @@ test("navigating to a cold quest never carries over the previous quest's actions
 
 test("list and detail poll every 45 seconds only when visible and awaiting a ready stream", async () => {
   const { render, count } = setup();
-  const observers = <>{page()}{page("one")}</>;
+  const observers = pages(null, "one");
   await act(async () => render(observers));
   await event("open");
   expect(isEventStreamReady()).toBe(false);

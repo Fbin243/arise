@@ -2,12 +2,13 @@ import { isRecord } from "./json";
 
 export const reconcileKeys: string[][] = [["quests"], ["quest"], ["timeline"], ["transcript"], ["watches"]];
 
-const questEntities = new Set(["quests", "quest_facts", "quest_steps"]);
+const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs"]);
 
 function keysFor(entity: string, change: Record<string, unknown>): string[][] {
-  const owner = change["questId"] ?? (questEntities.has(entity) ? change["entity_id"] : null);
+  const questData = questDataEntities.has(entity);
+  const owner = change["questId"] ?? (entity === "quests" || questData ? change["entity_id"] : null);
   const quest = typeof owner === "string" && owner !== "" ? [owner] : [];
-  if (entity === "quest_facts" || entity === "quest_steps") return [["quests"], ["quest", ...quest]];
+  if (questData) return [["quests"], ["quest", ...quest]];
   if (entity === "costs") return [["quests"], ["quest", ...quest], ["timeline", ...quest]];
   if (quest.length > 0 || entity === "quests" || entity === "quest_events" || entity === "step_transitions") {
     return [["quests"], ["quest", ...quest], ["timeline", ...quest], ["transcript", ...quest]];

@@ -102,4 +102,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   CATALOGS_SQL,
   OUTPUT_SNAPSHOTS_SQL,
   OUTPUT_FILES_SQL,
+  cdcTrigger("quest_facts", "delete", "quest_id"),
 ];

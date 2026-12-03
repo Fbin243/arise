@@ -51,3 +51,17 @@ test("neutral quest columns and renamed timeline events survive later migrations
   expect(store.quests.must(id)).toMatchObject({ ref: "arise/x", workdir: "/wt", published: 1 });
   store.close();
 });
+
+test("upgrading an existing store records deletions for the owning quest only when a fact is removed", () => {
+  const { file, raw } = dbBeforeLast();
+  raw.run("INSERT INTO quests(id, title, prompt, created_at, updated_at) VALUES ('q1', 't', 'p', 1, 1)");
+  raw.run(`INSERT INTO quest_facts(quest_id, key, value, updated_at) VALUES ('q1', 'ticket', '"T-1"', 1)`);
+  raw.close();
+  const store = new Store(file);
+  const mark = store.changes.latest();
+  store.facts.remove("q1", "ticket");
+  store.facts.remove("q1", "ticket");
+  expect(store.changes.since(mark)).toEqual([expect.objectContaining({ entity: "quest_facts", entity_id: "q1", op: "delete" })]);
+  expect(store.facts.get("q1", "ticket")).toBeUndefined();
+  store.close();
+});
