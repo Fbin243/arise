@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - OpenCode quota failures that carry the HTTP status only in the response body now switch to another provider account and continue the step instead of pausing the quest.
 - The compiled fixture daemon in the release verify job gets 25 seconds to become ready, so a loaded runner no longer fails the release.
+- The OpenCode version check at server launch waits up to 15 seconds instead of 5, so a slow cold start no longer fails the launch.
 
 ### Changed
 

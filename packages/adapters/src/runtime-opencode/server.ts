@@ -95,7 +95,7 @@ export class OwnedServer {
       env: this.env,
       stdout: "pipe",
       stderr: "ignore",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(15_000),
     });
     const version = executableVersion(await new Response(check.stdout).text());
     if ((await check.exited) !== 0) throw new Error("OpenCode version check exited unsuccessfully");
