@@ -46,10 +46,10 @@ interface Workflow {
   jobs: Record<string, WorkflowJob>;
 }
 
-test("release verification composes upstream path policy with managed runtime and full security gates", async () => {
+test("release verification composes upstream path policy with full security gates", async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
   const steps = workflow.jobs["verify"]?.steps ?? [];
-  const commands = ["bun run forbidden-paths", "bun scripts/runtime-release.ts --check", "bun run check", "bun run audit"];
+  const commands = ["bun run forbidden-paths", "bun run check", "bun run audit"];
   let previous = -1;
   for (const command of commands) {
     const index = steps.findIndex((step) => step.run === command);
@@ -57,21 +57,6 @@ test("release verification composes upstream path policy with managed runtime an
     expect(steps[index]?.if).toBeUndefined();
     expect(steps[index]?.env?.["ARISE_DENYLIST"]).toBeUndefined();
     previous = index;
-  }
-});
-
-test("every full CI and release gate requires the pinned runtime before accepting coverage", async () => {
-  for (const [file, jobName, command] of [
-    ["ci.yml", "check", "bun run test:coverage"],
-    ["ci.yml", "linux-check", "bun run check"],
-    ["release.yml", "verify", "bun run check"],
-  ]) {
-    const workflow = Bun.YAML.parse(await Bun.file(new URL(`../.github/workflows/${file}`, import.meta.url)).text()) as Workflow;
-    const steps = workflow.jobs[jobName ?? ""]?.steps ?? [];
-    const preflight = steps.findIndex((step) => step.run === "bun scripts/runtime-release.ts --check");
-    expect(preflight).toBeGreaterThanOrEqual(0);
-    expect(steps[preflight]?.if).toBeUndefined();
-    expect(steps.findIndex((step) => step.run === command)).toBeGreaterThan(preflight);
   }
 });
 

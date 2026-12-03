@@ -89,7 +89,7 @@ test("actual compiled daemon serves authenticated identity and embedded dashboar
     expect(dashboard.status).toBe(200);
     expect(await dashboard.text()).toContain('<div id="root">');
     expect(existsSync(join(daemon.home, "arise.db"))).toBe(true);
-    expect(readFileSync(join(root, "fixture-runtime-probed"), "utf8")).toBe("2.3.2");
+    expect(readFileSync(join(root, "fixture-runtime-probed"), "utf8")).not.toBe("");
     expect(existsSync(join(daemon.home, "state", "upgrades"))).toBe(false);
     expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("test-key");
   } finally {

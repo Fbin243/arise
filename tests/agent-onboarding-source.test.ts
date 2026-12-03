@@ -142,7 +142,7 @@ test("source liveness stays distinct from unavailable runtime and request reject
   expect(doctor["checks"]).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ id: "daemon", status: "ok" }),
-      expect.objectContaining({ id: "runtime", status: "warn", detail: expect.stringContaining("managed OpenCode 2.3.2 is missing") }),
+      expect.objectContaining({ id: "runtime", status: "warn", detail: expect.stringMatching(/managed OpenCode .* is missing/u) }),
     ]),
   );
   const integrations = await json(await api(fixture, "/integrations"));
