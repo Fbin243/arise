@@ -29,7 +29,10 @@ test("returns every saved models.dev rate independently of available runtime mod
   });
   expect(engine.store.catalogs.get("models.dev")?.payload).toEqual(rates);
   const runtime = await (await app.request("/api/models")).json();
-  expect(runtime).toEqual({ available: [{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }] });
+  expect(runtime).toEqual({
+    available: [{ ref: "anthropic/claude-haiku-5-5", provider: "anthropic", name: "Haiku" }],
+    errors: [],
+  });
 });
 
 test("saved model prices use the same API authentication as the other daemon routes", async () => {
