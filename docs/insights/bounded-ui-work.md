@@ -42,7 +42,9 @@ window, and recover its actual DOM range for highlighting. Nested indexes must
 own their ranges. Keep already loaded nested native content searchable.
 
 Do not serialize arbitrary records into search text: hidden credentials,
-password inputs and intentionally omitted reasoning must remain excluded.
+password inputs and intentionally hidden reasoning must remain excluded.
+Reasoning displayed in the quest transcript is searchable through the same
+explicit text projection as other visible transcript entries.
 Projections are pure functions of immutable item objects; replace an object when
 its displayed fields change so cached projections are invalidated.
 

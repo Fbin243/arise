@@ -15,15 +15,13 @@ import { formatDateTime } from "./time";
 import { activeTranscriptTurns, isTruncated, sessionLabel, statusMark, toolCategory, transcriptTurns, type RunningTranscriptAgent, type TranscriptTurn } from "./transcript";
 import {
   ghostButton,
-  toolNameTone,
   toolStatusTone,
-  transcriptBadge,
   transcriptBox,
   transcriptEmpty,
   transcriptEntry,
-  transcriptEntryTone,
   transcriptIoLabel,
   transcriptPre,
+  transcriptRowStyle,
   transcriptSummary,
   transcriptToolPre,
 } from "./ui";
@@ -49,14 +47,14 @@ interface EntryProps {
 
 function ToolContent({ entry, active, retainOnInactive, index, indexed, selected }: EntryProps & { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
   const running = active && entry.status === "running";
-  const status = toolStatusTone[entry.status];
   const category = toolCategory(entry.name);
+  const style = transcriptRowStyle(category, entry.status === "error");
   return (
-    <DeferredDetails className={`${transcriptEntry} ${transcriptEntryTone.tool}`} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
-        <span className={transcriptBadge[category]}>{category}</span>
-        <span data-find-document={`${index}:name`} className={entry.status === "error" ? status.name : toolNameTone[category]}>{entry.name}</span>
+    <DeferredDetails className={transcriptEntry} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
+        <span className={style.badge}>{category}</span>
+        <span data-find-document={`${index}:name`} className={style.title}>{entry.name}</span>
         <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted"><ExpandableText text={entry.summary || "Processing ..."} /></span>
-        <span className={status.mark}>{statusMark(entry.status)}</span>
+        <span className={toolStatusTone[entry.status]}>{statusMark(entry.status)}</span>
       </summary>}>
       <div className={transcriptIoLabel}>Input</div>
       <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input.trim() ? entry.input : "Processing ..."} /></pre>
@@ -68,39 +66,26 @@ function ToolContent({ entry, active, retainOnInactive, index, indexed, selected
 }
 
 function EntryContent({ entry, ...props }: EntryProps) {
-  const tone = `${transcriptEntry} ${transcriptEntryTone[entry.kind]}`;
-  switch (entry.kind) {
-    case "text":
-      return (
-        <div className={tone}>
-          <pre data-find-document={`${props.index}:text`} className={transcriptPre}><ExpandableText text={entry.text} /></pre>
-          <Truncated entry={entry} />
-        </div>
-      );
-    case "reasoning":
-      return null;
-    case "prompt":
-      return (
-        <DeferredDetails className={tone} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={transcriptSummary}>
-            <span className={transcriptBadge.prompt}>prompt</span>
-          </summary>}>
-          <pre data-find-document={`${props.index}:text`} className={`${transcriptPre} text-muted`}><ExpandableText text={entry.text} /></pre>
-          <Truncated entry={entry} />
-        </DeferredDetails>
-      );
-    case "tool":
-      return <ToolContent entry={entry} {...props} />;
-    case "error":
-      return (
-        <div className={tone}>
-          <pre data-find-document={`${props.index}:text`} className={transcriptPre}><ExpandableText text={entry.text} /></pre>
-        </div>
-      );
+  if (entry.kind === "tool") return <ToolContent entry={entry} {...props} />;
+  const style = transcriptRowStyle(entry.kind, entry.kind === "error");
+  const badge = entry.kind === "text" ? null : <span className={style.badge}>{entry.kind}</span>;
+  const content = (
+    <>
+      <pre data-find-document={`${props.index}:text`} className={`${transcriptPre} ${style.title}${entry.kind === "reasoning" ? " italic" : ""}`}><ExpandableText text={entry.text} /></pre>
+      <Truncated entry={entry} />
+    </>
+  );
+  if (entry.kind === "prompt") {
+    return (
+      <DeferredDetails className={`${transcriptEntry} text-dim`} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={transcriptSummary}>{badge}</summary>}>
+        {content}
+      </DeferredDetails>
+    );
   }
+  return <div className={transcriptEntry}>{badge}{content}</div>;
 }
 
 function Entry({ entry, ...props }: EntryProps) {
-  if (entry.kind === "reasoning") return null;
   return (
     <div data-transcript-entry={props.index} data-transcript-anchor={props.identity} data-page-find-indexed={props.indexed ? "" : undefined} className="mb-1 grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[auto_minmax(0,1fr)]">
       <time data-find-document={`${props.index}:time`} dateTime={new Date(entry.ts).toISOString()} className="pt-1 font-mono text-3xs whitespace-nowrap text-dim">
@@ -112,7 +97,6 @@ function Entry({ entry, ...props }: EntryProps) {
 }
 
 function entryText(entry: TranscriptEntry): string {
-  if (entry.kind === "reasoning") return "";
   if (entry.kind === "tool") return `${entry.name}\n${entry.summary}\n${entry.input}\n${entry.output}`;
   return entry.text;
 }
@@ -290,7 +274,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
   const selected = selection?.index ?? null;
   const revision = selection?.revision ?? 0;
-  const entries = useMemo(() => turn?.entries ?? session.entries.filter((entry) => entry.kind !== "reasoning"), [turn?.entries, session.entries]);
+  const entries = turn?.entries ?? session.entries;
   const rows = useMemo(() => transcriptRows(entries), [entries]);
   const { older, recent, newer } = useTranscriptWindow(rows, navigation?.following ?? true);
   const documents = useMemo(() => transcriptDocuments(entries), [entries]);

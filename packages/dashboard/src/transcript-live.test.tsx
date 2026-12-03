@@ -30,6 +30,71 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
+test("reasoning renders between live rows, supports expansion and is not colored by neighboring errors", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const thought = `${"a".repeat(310)}error considered${"b".repeat(310)}`;
+  const entries: TranscriptEntry[] = [
+    { ...tool, status: "completed" },
+    { kind: "reasoning", ts: 1200, text: thought, truncated: true },
+    { kind: "error", ts: 1300, text: "Standalone failure" },
+  ];
+  try {
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries }} active />));
+    expect([...container.querySelectorAll<HTMLElement>("[data-transcript-entry]")].map((row) => row.dataset["transcriptAnchor"])).toEqual([
+      "1100:tool:0", "1200:reasoning:0", "1300:error:0",
+    ]);
+    const row = container.querySelector("[data-transcript-entry='1']");
+    const badge = row?.querySelector("span");
+    const body = row?.querySelector("[data-find-document='1:text']");
+    expect(badge?.textContent).toBe("reasoning");
+    expect(badge?.classList.contains("text-muted")).toBe(true);
+    expect(body?.classList.contains("text-bad")).toBe(false);
+    expect(body?.textContent).not.toContain("error considered");
+    expect(row?.textContent).toContain("truncated");
+    await act(async () => row?.querySelector<HTMLButtonElement>("button[aria-label='Show full value']")?.click());
+    expect(body?.textContent).toBe(thought);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test("a failed read colors both the tool badge and name without changing its status mark or details", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const entries: TranscriptEntry[] = [{ ...tool, name: "read", status: "error", input: "file", output: "Permission denied" }];
+  try {
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries }} active />));
+    const details = container.querySelector<HTMLDetailsElement>("details details");
+    const summary = details?.querySelector("summary");
+    expect(summary?.firstElementChild?.textContent).toBe("tool");
+    expect(summary?.querySelector("[data-find-document='0:name']")?.classList.contains("text-bad")).toBe(true);
+    expect(summary?.firstElementChild?.classList.contains("text-bad")).toBe(true);
+    expect(summary?.lastElementChild?.textContent).toBe("✗");
+    expect(summary?.lastElementChild?.classList.contains("text-bad")).toBe(true);
+    expect(details?.open).toBe(false);
+    await act(async () => summary?.click());
+    expect(details?.querySelector("[data-find-document='0:input']")?.textContent).toBe("file");
+    expect(details?.querySelector("[data-find-document='0:output']")?.textContent).toBe("Permission denied");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test("a standalone error colors both its label and displayed text", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const entries: TranscriptEntry[] = [{ kind: "error", ts: 1200, text: "Disconnected" }];
+  try {
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries }} active />));
+    const row = container.querySelector("[data-transcript-entry='0']");
+    expect(row?.querySelector("span.text-bad")?.textContent).toBe("error");
+    expect(row?.querySelector("[data-find-document='0:text'].text-bad")?.textContent).toBe("Disconnected");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test("live sessions and tools open with running effects and replace missing input and output", async () => {
   const container = document.createElement("div");
   document.body.append(container);
