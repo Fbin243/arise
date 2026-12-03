@@ -5,6 +5,7 @@ import type { UpgradeActions } from "../../use-upgrade-actions";
 import { useVersion } from "../../use-version";
 import { upgradeApi, type UpgradeChannel, type UpgradeVersions } from "../../upgrade-api";
 import { authFailure } from "../../upgrade-model";
+import { ExternalLink } from "../ExternalLink";
 import { UpgradeReview } from "./UpgradeReview";
 
 type Installation = NonNullable<ReturnType<typeof useVersion>["identity"]>["installation"];
@@ -89,7 +90,7 @@ function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry
           ))}
         </select>
       </label>
-      {latest && <a href={latest.notesUrl} target="_blank" rel="noreferrer">Release notes: {latest.version}</a>}
+      {latest && <ExternalLink href={latest.notesUrl}>Release notes: {latest.version}</ExternalLink>}
     </div>
   );
 }

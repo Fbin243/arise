@@ -73,15 +73,20 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-test("quest detail is inline content with an always available Kanban back action", () => {
-  const client = new QueryClient();
-  const html = renderToStaticMarkup(<QueryClientProvider client={client}><Detail id="missing" onClose={() => undefined} /></QueryClientProvider>);
-  expect(html).toContain('aria-label="Quest detail"');
-  expect(html).toContain("Back to Kanban");
-  expect(html).not.toContain("<dialog");
-  expect(html).not.toContain("fixed");
-  expect(document.body.style.overflow).toBe("");
-  client.clear();
+test("quest detail is inline content with an always available Kanban back action", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><Detail id="missing" onClose={() => undefined} /></QueryClientProvider>));
+    expect(container.querySelector('[aria-label="Quest detail"]')).not.toBeNull();
+    expect(container.textContent).toContain("Back to Kanban");
+    expect(container.querySelector("dialog,.fixed")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+  }
 });
 
 test("timeline shows step elapsed time and accumulated retry costs in a single section", () => {

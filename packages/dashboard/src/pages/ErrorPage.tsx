@@ -1,5 +1,6 @@
 import { ActionLabel, Icon } from "../components/Icon";
 import { MessageDetails } from "../components/MessageDetails";
+import { ExternalLink } from "../components/ExternalLink";
 import { button, primaryButton } from "../ui";
 
 export type ErrorKind = "render" | "connection" | "not-found";
@@ -38,9 +39,9 @@ export function ErrorPage({ kind = "render", message, onRetry, onHome, busy = fa
             {onRetry && <button type="button" className={primaryButton} disabled={busy} onClick={onRetry}>
               <ActionLabel icon="refresh" label={busy ? "Trying again…" : "Try again"} showLabel />
             </button>}
-            <a href="#/quests" onClick={onHome} className={`${onRetry ? button : primaryButton} inline-flex items-center justify-center no-underline hover:no-underline`}>
+            <ExternalLink dashboard href="#/quests" onClick={onHome} className={`${onRetry ? button : primaryButton} inline-flex items-center justify-center no-underline hover:no-underline`}>
               <ActionLabel icon="back" label="Back to quests" showLabel />
-            </a>
+            </ExternalLink>
             {kind !== "not-found" && <button type="button" className={button} onClick={() => window.location.reload()}>
               <ActionLabel icon="reset" label="Reload dashboard" showLabel />
             </button>}

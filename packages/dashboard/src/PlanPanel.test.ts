@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import type { QuestDetail } from "./api";
-import * as markdown from "./components/Markdown";
+import * as markdown from "./markdown-content";
 import { PlanPanel } from "./PlanPanel";
 
 const window = new Window({ url: "http://quest.test" });
@@ -67,7 +67,7 @@ test("approval plans render Markdown with the quest prompt's external link behav
     expect(link?.textContent).toBe("Runbook");
     expect(link?.getAttribute("href")).toBe("https://example.com/runbook");
     expect(link?.getAttribute("target")).toBe("_blank");
-    expect(link?.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(link?.getAttribute("rel")?.split(" ").sort()).toEqual(["noopener", "noreferrer"]);
   } finally {
     await close();
   }
@@ -125,7 +125,7 @@ test("both modes share a focusable scroll area; a new revision resets the view b
 
 test("typing feedback and refreshing the same plan do not reparse a long preview", async () => {
   const { host, render, close } = harness();
-  const renderer = spyOn(markdown, "Markdown");
+  const renderer = spyOn(markdown, "markdownLinks");
   try {
     if (!quest.plan) throw new Error("Missing plan fixture");
     const plan = { ...quest.plan, text: `${source}\n\n${"A long plan paragraph.\n\n".repeat(1000)}` };

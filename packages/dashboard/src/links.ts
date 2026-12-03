@@ -1,3 +1,5 @@
+import { webAddress } from "./link-destination";
+
 export interface FactLink {
   key: string;
   label: string;
@@ -5,16 +7,6 @@ export interface FactLink {
 }
 
 const NAMES: Record<string, string> = { ticket: "Ticket", repo: "Repository", pr: "Pull request", mr: "Merge request" };
-
-function webUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
 
 function labelOf(name: string, facts: Record<string, unknown>): string {
   const base = NAMES[name] ?? name;
@@ -25,9 +17,8 @@ function labelOf(name: string, facts: Record<string, unknown>): string {
 export function factLinks(facts: Record<string, unknown>): FactLink[] {
   const links: FactLink[] = [];
   for (const [key, value] of Object.entries(facts)) {
-    if (!key.endsWith(".url")) continue;
-    const href = webUrl(value);
-    if (href === null) continue;
+    if (!key.endsWith(".url") || typeof value !== "string") continue;
+    const href = webAddress(value)?.href ?? value;
     const name = key.slice(0, -4);
     links.push({ key, label: labelOf(name, facts), href });
   }

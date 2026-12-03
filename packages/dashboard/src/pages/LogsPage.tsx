@@ -13,6 +13,8 @@ import { terminal } from "../ui";
 import { frameBatch } from "../frame-batch";
 import { Pager, usePaging } from "../components/Pager";
 import { usePageFindQuery } from "../page-find-state";
+import { LinkedText, RepositoryLinks } from "../components/LinkedText";
+import { repositoryContext } from "../repository-links";
 
 const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 const KEEP = 1000;
@@ -81,10 +83,12 @@ export const LogLine = memo(function LogLine({ entry: e, id, find }: { entry: Lo
     <div {...find} data-nav-item={id ?? String(e.ts)} className="flex gap-2 py-0.5">
       <time className="shrink-0 text-dim tabular-nums">{formatTime(e.ts)}</time>
       <span className={`w-11 shrink-0 uppercase ${levelTone[e.level]}`}>{e.level}</span>
-      <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
-        {e.msg}
-        {fields !== "" && <span className="text-dim"> {fields}</span>}
-      </span>
+      <RepositoryLinks.Provider value={repositoryContext(e.fields)}>
+        <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
+          <LinkedText text={e.msg} />
+          {fields !== "" && <span className="text-dim"> <LinkedText text={fields} /></span>}
+        </span>
+      </RepositoryLinks.Provider>
     </div>
   );
 });

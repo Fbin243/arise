@@ -1,5 +1,6 @@
 import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExpandableText } from "./components/ExpandableText";
+import { ExpandableMarkdown } from "./components/Markdown";
 import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
@@ -54,16 +55,16 @@ function ToolContent({ entry, active, retainOnInactive, index, indexed, selected
     <DeferredDetails className={transcriptEntry} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
         <span className={style.badge}>{category}</span>
         <span data-find-document={`${index}:name`} className={style.title}>{entry.name}</span>
-        <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted">{entry.summary.trim() && <ExpandableText text={entry.summary} />}</span>
+        <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted">{entry.summary.trim() && <ExpandableText text={entry.summary} links />}</span>
         {running ? <TypingIndicator /> : <span className={toolStatusTone[entry.status]}>{statusMark(entry.status)}</span>}
       </summary>}>
       {entry.input.trim() && <>
         <div className={transcriptIoLabel}>Input</div>
-        <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input} /></pre>
+        <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input} links /></pre>
       </>}
       {entry.output.trim() && <>
         <div className={transcriptIoLabel}>Output</div>
-        <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output} /></pre>
+        <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output} links /></pre>
       </>}
       <Truncated entry={entry} />
     </DeferredDetails>
@@ -76,7 +77,9 @@ function EntryContent({ entry, ...props }: EntryProps) {
   const badge = entry.kind === "text" ? null : <span className={style.badge}>{entry.kind}</span>;
   const content = (
     <>
-      <pre data-find-document={`${props.index}:text`} className={`${transcriptPre} ${style.title}${entry.kind === "reasoning" ? " italic" : ""}`}><ExpandableText text={entry.text} /></pre>
+      {entry.kind === "text"
+        ? <div data-find-document={`${props.index}:text`}><ExpandableMarkdown text={entry.text} selected={props.selected} /></div>
+        : <pre data-find-document={`${props.index}:text`} className={`${transcriptPre} ${style.title}${entry.kind === "reasoning" ? " italic" : ""}`}><ExpandableText text={entry.text} links /></pre>}
       <Truncated entry={entry} />
     </>
   );

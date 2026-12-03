@@ -19,6 +19,7 @@ import { EventsTable } from "./EventsTable";
 import { RegistryList } from "./RegistryList";
 import { useFindDocuments } from "../page-find-index";
 import * as pageFind from "../page-find";
+import { markdownSearchText } from "../markdown-content";
 
 const window = new Window({ url: "http://page-find.test/#/quests" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -107,31 +108,33 @@ test("live log index updates reuse normalized unchanged history", async () => {
 });
 
 test("indexed log search counts unmounted history and only reveals the selected result window", async () => {
+  const marker = `matching ${"https://example.test/guide"} marker`;
   const session: TranscriptSession = {
     sessionId: "large", agent: "builder", title: "Large history", created: 1, cost: 0,
     entries: Array.from({ length: 700 }, (_, index) => ({
       kind: "tool", ts: index + 1, name: "shell", summary: `Tool ${index}`,
-      input: `input ${index}`, output: index === 150 || index === 650 ? "matching marker" : `output ${index}`,
+      input: `input ${index}`, output: index === 150 || index === 650 ? marker : `output ${index}`,
       status: "completed", truncated: false,
     })),
   };
   await render(<main id="main"><TranscriptSessionView session={session} /></main>);
   expect(document.querySelectorAll("[data-find-document]")).toHaveLength(0);
   await key(document.body, "f", { metaKey: true });
-  await search("matching marker");
+  await search(marker);
   for (let attempt = 0; attempt < 10 && !document.querySelector("[data-find-document='150:output']"); attempt++) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
   }
   expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 2");
   expect(document.querySelectorAll("time").length).toBeLessThan(60);
-  expect(document.querySelector("[data-find-document='150:output']")?.textContent).toBe("matching marker");
+  expect(document.querySelector("[data-find-document='150:output']")?.textContent).toBe(marker);
+  expect(document.querySelector("[data-find-document='150:output'] a")?.getAttribute("href")).toBe("https://example.test/guide");
   await key(required("[data-page-find] input"), "Enter");
   for (let attempt = 0; attempt < 10 && !document.querySelector("[data-find-document='650:output']"); attempt++) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
   }
   expect(required("[data-page-find] [role=status]").textContent).toBe("2 / 2");
   expect(document.querySelectorAll("time").length).toBeLessThan(60);
-  expect(document.querySelector("[data-find-document='650:output']")?.textContent).toBe("matching marker");
+  expect(document.querySelector("[data-find-document='650:output']")?.textContent).toBe(marker);
   await key(required("[data-page-find]"), "k");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
   expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 2");
@@ -140,20 +143,54 @@ test("indexed log search counts unmounted history and only reveals the selected 
   await act(async () => { required("[data-find-document='150:summary']").closest("summary")?.click(); });
   expect(document.querySelector("[data-find-document='150:output']")).toBeNull();
   await key(document.body, "f", { metaKey: true });
-  await search("matching marker");
+  await search(marker);
   await act(async () => { await Bun.sleep(200); });
-  expect(document.querySelector("[data-find-document='150:output']")?.textContent).toBe("matching marker");
+  expect(document.querySelector("[data-find-document='150:output']")?.textContent).toBe(marker);
+});
+
+test("find counts and highlights deferred assistant Markdown across formatting and blocked references", async () => {
+  const phrase = "ready guide #33 today";
+  const message = `${"Earlier assistant notes. ".repeat(40)}\n\n**ready** [guide](https://example.test/secret) #33 *today*`;
+  const session: TranscriptSession = {
+    sessionId: "large-markdown", agent: "builder", title: "Large history", created: 1, cost: 0,
+    entries: Array.from({ length: 2000 }, (_, index) => ({
+      kind: "text", ts: index + 1, text: index === 40 || index === 1600 ? message : `Assistant ${index}`, truncated: false,
+    })),
+  };
+  await render(<main id="main"><TranscriptSessionView session={session} /></main>);
+  expect(document.querySelectorAll("[data-find-document]")).toHaveLength(0);
+  await key(document.body, "f", { metaKey: true });
+  await search(phrase);
+  for (let attempt = 0; attempt < 15 && !document.querySelector("[data-find-document='40:text']"); attempt++) {
+    await act(async () => { await Bun.sleep(80); });
+  }
+  expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 2");
+  const first = required<HTMLElement>("[data-find-document='40:text']");
+  for (let attempt = 0; attempt < 10 && !first.hasAttribute("data-page-find-current"); attempt++) {
+    await act(async () => { await Bun.sleep(80); });
+  }
+  expect(first.querySelector("button[data-inline-link]")?.textContent).toBe("#33");
+  expect(findInPage(first, phrase, true)[0]?.range?.toString()).toBe(phrase);
+  expect(first.hasAttribute("data-page-find-current")).toBe(true);
+  await key(required("[data-page-find] input"), "Enter");
+  for (let attempt = 0; attempt < 15 && !document.querySelector("[data-find-document='1600:text']"); attempt++) {
+    await act(async () => { await Bun.sleep(80); });
+  }
+  expect(required("[data-page-find] [role=status]").textContent).toBe("2 / 2");
+  expect(document.querySelectorAll("time").length).toBeLessThan(60);
+  expect(markdownSearchText(message)).not.toContain("example.test/secret");
 });
 
 test("indexed event search reaches hidden rows without mounting the entire event table", async () => {
+  const marker = "event #22 needle";
   const events = Array.from({ length: 1500 }, (_, index) => ({
     id: String(index), kind: "stage", ts: index + 1,
-    detail: index === 25 || index === 1200 ? "event needle" : `Event ${index}`,
+    detail: index === 25 || index === 1200 ? marker : `Event ${index}`,
   }));
   await render(<main id="main"><EventsTable events={events} /></main>);
   expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
   await key(document.body, "f", { metaKey: true });
-  await search("event needle");
+  await search(marker);
   for (let attempt = 0; attempt < 10 && !document.querySelector("[data-find-document='25:detail']"); attempt++) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
   }
@@ -164,15 +201,17 @@ test("indexed event search reaches hidden rows without mounting the entire event
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
   }
   expect(required("[data-page-find] [role=status]").textContent).toBe("2 / 2");
-  expect(document.querySelector("[data-find-document='1200:detail']")?.textContent).toBe("event needle");
+  const detail = required<HTMLElement>("[data-find-document='1200:detail']");
+  expect(detail.textContent).toBe(marker);
+  expect(findInPage(detail, marker, true)[0]?.range?.toString()).toBe(marker);
   expect(document.querySelectorAll("tbody tr").length).toBeLessThan(30);
   await key(required("[data-page-find] input"), "Escape");
   await act(async () => { required<HTMLElement>("#main summary").click(); });
   expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
   await key(document.body, "f", { metaKey: true });
-  await search("event needle");
+  await search(marker);
   await act(async () => { await Bun.sleep(200); });
-  expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe("event needle");
+  expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe(marker);
   await key(required("[data-page-find] input"), "Escape");
   await act(async () => { [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more earlier events"))?.click(); });
   expect(document.querySelectorAll("tbody tr").length).toBeGreaterThan(40);
