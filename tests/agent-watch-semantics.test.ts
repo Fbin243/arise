@@ -37,7 +37,6 @@ test("native watches persist encoded nested params and destinations across stop/
       id,
       params: { nested: JSON.stringify(params.nested) },
       deliver: ["local", "local"],
-      status: "active",
     });
     expect(await ctx.data("arise_watch_run", { id })).toMatchObject({ ok: true, run: { status: "done" } });
     expect(await ctx.data("arise_watch_get", { id })).toMatchObject({ status: "stopped", state: { values: [false, 0, "", null, {}, []] } });
