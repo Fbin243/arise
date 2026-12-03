@@ -4,38 +4,49 @@
   "ignore": ["scripts/sdk-api.snapshot.d.ts"],
   "workspaces": {
     ".": {
-      "project": ["scripts/**/*.ts"]
+      "project": ["scripts/**/*.ts"],
+      "entry": ["scripts/**/*.test.ts"]
     },
     "packages/sdk": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/core": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/adapters": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/client": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/builtins": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/server": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/cli": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/mcp": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/dashboard": {
       "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["tailwindcss"]
+      "ignoreDependencies": ["tailwindcss"],
+      "entry": ["src/**/*.test.{ts,tsx}"]
     },
     "packages/desktop": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.{ts,tsx}", "src/main.ts"]
     },
     "tests": {
       "entry": ["**/*.test.ts"],

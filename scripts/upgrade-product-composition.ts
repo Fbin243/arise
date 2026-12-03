@@ -44,6 +44,7 @@ function composeSource(source: string, releases: string): void {
     'import { ReleaseCatalog, type ReleaseSource, createGithubSource } from "./releases.js";',
     'import { ReleaseCatalog, type ReleaseSource } from "./releases.js";\nimport { fixtureSource as createGithubSource } from "./fixture-source.ts";',
   );
+  replace(join(source, "packages/server/src/boot/upgrade.ts"), "windowMs: 30_000,", "windowMs: 2000,");
   writeFileSync(
     join(dir, "fixture-source.ts"),
     `import { readFileSync, appendFileSync } from "node:fs";

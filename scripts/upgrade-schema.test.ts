@@ -246,7 +246,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
       expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
       expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-upgrade");
       expect(await (await fetch(daemon.url)).text()).toContain('<div id="root">');
-      await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 35_000);
+      await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 15_000);
       expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "running", integrity: "ok" });
       expect(project(readEvents(journalDir(daemon.home, id))).warnings).toEqual([]);
       expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("ephemeral-product-test");
