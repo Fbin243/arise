@@ -133,6 +133,7 @@ test("Skills keeps its 43-item count and State above compact results and reveals
   expect(preview?.classList.contains("truncate")).toBe(true);
   expect(preview?.classList.contains("min-w-0")).toBe(true);
   expect(preview?.hasAttribute("title")).toBe(false);
+  expect(preview?.getAttribute("aria-hidden")).toBe("true");
   const labelId = row?.getAttribute("aria-labelledby") ?? "";
   expect(document.getElementById(labelId)?.textContent).toBe("skill-1userdisabled");
   const problemsId = row?.getAttribute("aria-describedby") ?? "";
@@ -160,6 +161,7 @@ test("Skills keeps its 43-item count and State above compact results and reveals
   expect(expanded?.classList.contains("wrap-anywhere")).toBe(true);
   expect(expanded?.textContent).toBe(longDescription);
   expect(expanded?.closest('[aria-hidden="true"], [hidden]')).toBeNull();
+  expect(preview?.getAttribute("aria-hidden")).toBe("true");
   expect(window.location.hash).toBe("#/skills");
   await act(async () => disclosure?.click());
   expect(disclosure?.getAttribute("aria-expanded")).toBe("false");
@@ -203,6 +205,7 @@ test("Skills preserves paging, State filtering and search beyond the truncated p
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(1);
   expect(container.querySelector("[data-nav-item]")?.getAttribute("data-nav-item")).toBe("skill-1");
   expect(container.textContent).toContain("1 of 43");
+  expect(container.querySelector('[aria-label="Description for skill-1"]')?.getAttribute("aria-expanded")).toBe("false");
   expect(window.localStorage.getItem("arise.pageSize")).toBe("25");
 });
 
@@ -214,6 +217,7 @@ test("non-compact registries retain row padding, the description tooltip and unb
   expect(row?.classList.contains("py-2.5")).toBe(true);
   expect(row?.hasAttribute("aria-labelledby")).toBe(false);
   expect(row?.querySelector('[title="Helper · example/model"]')?.textContent).toBe("Helper · example/model");
+  expect(row?.querySelector('[title="Helper · example/model"]')?.hasAttribute("aria-hidden")).toBe(false);
   expect(row?.closest(".overflow-y-auto")).toBeNull();
   expect(container.querySelector('button[aria-label^="Description for"]')).toBeNull();
 });

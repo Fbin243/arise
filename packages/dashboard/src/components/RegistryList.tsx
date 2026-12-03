@@ -99,7 +99,8 @@ function RegistryRow({ entry, active, compact, description, mark, onSelect }: {
         {!entry.enabled && <EnabledBadge enabled={false} />}
       </span>
       {description !== undefined && (
-        <span className={`truncate font-mono text-2xs text-dim ${compact ? "w-full min-w-0" : ""}`} title={compact ? undefined : description}>
+        <span className={`truncate font-mono text-2xs text-dim ${compact ? "w-full min-w-0" : ""}`} title={compact ? undefined : description}
+          aria-hidden={compact || undefined} data-page-find-preview={compact ? "" : undefined}>
           {description}
         </span>
       )}

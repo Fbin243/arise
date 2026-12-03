@@ -90,16 +90,18 @@ interface Segment {
   end: number;
 }
 
-const EXCLUDED = "script,style,svg,textarea,input,select,.sr-only,[hidden],[inert],[aria-hidden=true],[data-page-find],[data-page-find-ignore]";
+const NON_SEARCHABLE = "script,style,svg,textarea,input,select,.sr-only,[hidden],[inert],[data-page-find],[data-page-find-ignore]";
+const EXCLUDED = `${NON_SEARCHABLE},[aria-hidden=true]`;
+const INDEXED_EXCLUDED = `${NON_SEARCHABLE},[aria-hidden=true]:not([data-page-find-preview])`;
 const BLOCKS = "p,pre,h1,h2,h3,h4,h5,h6,summary,td,th,li,dt,dd,label,button,div,section,article,main";
 
-function excluded(element: HTMLElement, root: HTMLElement, cache: Map<HTMLElement, boolean>): boolean {
+function excluded(element: HTMLElement, root: HTMLElement, cache: Map<HTMLElement, boolean>, selector = EXCLUDED): boolean {
   const known = cache.get(element);
   if (known !== undefined) return known;
   const style = getComputedStyle(element);
   const parent = element.parentElement;
-  const result = element.matches(EXCLUDED) || style.display === "none" || style.visibility === "hidden"
-    || (element !== root && parent !== null && excluded(parent, root, cache));
+  const result = element.matches(selector) || style.display === "none" || style.visibility === "hidden"
+    || (element !== root && parent !== null && excluded(parent, root, cache, selector));
   cache.set(element, result);
   return result;
 }
@@ -107,12 +109,13 @@ function excluded(element: HTMLElement, root: HTMLElement, cache: Map<HTMLElemen
 function textGroups(root: HTMLElement, indexed: boolean): Map<HTMLElement, Segment[]> {
   const groups = new Map<HTMLElement, Segment[]>();
   const cache = new Map<HTMLElement, boolean>();
+  const selector = indexed ? INDEXED_EXCLUDED : EXCLUDED;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node) {
     const element = node.parentElement;
     const owner = element?.closest("[data-page-find-indexed],[data-page-find-native]");
-    if (node instanceof Text && element && (indexed || !owner?.hasAttribute("data-page-find-indexed")) && !excluded(element, root, cache)) {
+    if (node instanceof Text && element && (indexed || !owner?.hasAttribute("data-page-find-indexed")) && !excluded(element, root, cache, selector)) {
       const block = element.closest<HTMLElement>(BLOCKS) ?? root;
       const segments = groups.get(block) ?? [];
       const start = segments.at(-1)?.end ?? 0;

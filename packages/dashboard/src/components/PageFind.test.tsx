@@ -304,7 +304,7 @@ test("finding a compact skill on another page reveals the match without resettin
   window.localStorage.setItem("arise.pageSize", "25");
   const items: EntryView[] = Array.from({ length: 43 }, (_, index) => ({
     id: `skill-${String(index + 1)}`, enabled: true, source: "user", origin: null, path: "/skills/SKILL.md",
-    problems: [], warnings: [], value: { description: index === 38 ? "Unique skill needle" : "Description" },
+    problems: [], warnings: [], value: { description: index === 38 ? `${"clipped".repeat(100)}\nUnique skill needle` : "Description" },
   }));
   await render(<main id="main"><RegistryList title="Skills" noun="skill" items={items} loading={false}
     selected={null} compact describe={(entry) => String(entry.value["description"])} onSelect={() => undefined} onNew={() => undefined} /></main>);
@@ -321,7 +321,9 @@ test("finding a compact skill on another page reveals the match without resettin
     await search("unique skill needle");
     await act(async () => { await Bun.sleep(150); });
     expect(required("#main .overflow-y-auto li [data-nav-item]").getAttribute("data-nav-item")).toBe("skill-26");
-    expect(required("li[data-page-find-current]").textContent).toContain("Unique skill needle");
+    expect(required('li[data-page-find-current] [aria-hidden="true"][data-page-find-expanded]').textContent).toContain("Unique skill needle");
+    expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 1");
+    expect(required('[aria-label="Description for skill-39"]').getAttribute("aria-expanded")).toBe("false");
     expect(offsets[0]).toBe(200);
     expect(scroller.scrollTop).toBe(400);
   } finally {

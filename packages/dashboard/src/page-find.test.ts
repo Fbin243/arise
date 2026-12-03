@@ -98,6 +98,17 @@ test("find detects changed ranges, reveals clipped text and selects textarea mat
   expect(samePageMatches(before, findInPage(root, "needle"))).toBe(false);
 });
 
+test("indexed range recovery includes only explicitly marked visible accessibility-hidden previews", () => {
+  const root = page(`<p aria-hidden="true" data-page-find-preview>visible needle</p>
+    <p aria-hidden="true">unmarked needle</p>
+    <p aria-hidden="true" data-page-find-preview hidden>hidden needle</p>
+    <div aria-hidden="true"><p aria-hidden="true" data-page-find-preview>nested needle</p></div>`);
+  expect(findInPage(root, "needle")).toEqual([]);
+  const matches = findInPage(root, "needle", true);
+  expect(matches.map((match) => match.element.textContent)).toEqual(["visible needle"]);
+  expect(matches[0]?.range?.toString()).toBe("needle");
+});
+
 test("find uses custom highlight ranges when supported and removes them on close", () => {
   const highlights = new Map<string, Set<Range>>();
   class TestHighlight extends Set<Range> {
