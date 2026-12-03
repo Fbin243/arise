@@ -22,6 +22,7 @@ import { createOpenCodeTranscript } from "./transcript.js";
 import { createOpenCodeTranscriptPages } from "./transcript-pages.js";
 import { contextMessages } from "../context-messages.js";
 import { sessionCost, type PriceMessage } from "./pricing.js";
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -194,6 +195,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private readonly owners = new Map<string, Owner>();
   private readonly touched = new Map<string, number>();
   private readonly sessions = new Map<string, string>();
+  private readonly systemPrompts = new Map<string, { agent: string; hash: string }>();
   private readonly activeSessions = new Set<string>();
   private readonly buffers = new Map<string, { push(item: AgentEvent): void }>();
   private readonly transcripts: ReturnType<typeof createOpenCodeTranscript>;
@@ -334,9 +336,7 @@ class OpenCodeSessions implements OpenCodeRuntime {
     this.buffers.set(sessionID, { push: (item) => stream.emit(item) });
     try {
       a.onSession?.(sessionID);
-      const system = a.binding.system.trim();
-      const prompt = responsePrompt(system === "" ? a.prompt : `${system}\n\n${a.prompt}`, a.outputSchema);
-      const promptId = await this.converse(a, req.owner, sessionID, prompt);
+      const promptId = await this.converse(a, req.owner, sessionID);
       const result = await this.resultOf(a, sessionID, promptId);
       stream.emit({ type: "cost", usd: result.costUsd, tokens: result.tokens });
       stream.emit({
@@ -353,11 +353,22 @@ class OpenCodeSessions implements OpenCodeRuntime {
     }
   }
 
-  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string, first: string): Promise<string> {
-    let text = first;
+  private async submitFirst(a: AgentRunArgs, sessionID: string) {
+    const system = a.binding.system.trim();
+    const hash = system === "" ? undefined : createHash("sha256").update(system).digest("hex");
+    const previous = this.systemPrompts.get(sessionID);
+    const prepend = hash !== undefined && (a.sessionId === undefined || previous?.agent !== a.agent || previous.hash !== hash);
+    const text = responsePrompt(prepend ? `${system}\n\n${a.prompt}` : a.prompt, a.outputSchema);
+    const prompt = await this.host.sessions.prompt({ sessionID, text });
+    if (prepend) this.systemPrompts.set(sessionID, { agent: a.agent, hash });
+    return prompt;
+  }
+
+  private async converse(a: AgentRunArgs, owner: Owner, sessionID: string): Promise<string> {
     for (let switches = 0; ; switches += 1) {
       delete owner.rotation;
-      const prompt = await this.host.sessions.prompt({ sessionID, text });
+      const prompt =
+        switches === 0 ? await this.submitFirst(a, sessionID) : await this.host.sessions.prompt({ sessionID, text: CONTINUE_TEXT });
       await waitPatiently(this.host, sessionID);
       const next = await owner.rotation;
       if (owner.provider === "claude-agent") return prompt.id;
@@ -371,7 +382,6 @@ class OpenCodeSessions implements OpenCodeRuntime {
         text: "Usage limit reached; switched account and continuing.",
         ts: Date.now(),
       });
-      text = CONTINUE_TEXT;
     }
   }
 
