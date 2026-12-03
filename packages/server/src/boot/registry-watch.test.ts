@@ -95,19 +95,26 @@ test("sustained YAML notifications cannot postpone reload until they stop", asyn
 }, 8000);
 
 test("attaches to newly created and replaced directories, and observes atomic file saves", async () => {
-  const { home, batches } = fixture({}, []);
+  const notifications = manualRegistryNotifications();
+  const { home, batches, errors } = fixture({ watch: notifications.watch }, []);
   const dir = join(home, "actions");
   mkdirSync(dir);
   writeFileSync(join(dir, "demo.action.yml"), "{}");
+  notifications.notify(home, "actions");
   await until(() => batches.length > 0);
-  expect(batches[0]).toContain("actions");
+  expect(batches[0]).toEqual(["actions", "actions/demo.action.yml"]);
   renameSync(dir, join(home, "old-actions"));
   mkdirSync(dir);
+  notifications.notify(home, "actions");
   await until(() => batches.length > 1);
+  expect(batches[1]).toEqual(["actions", "actions/demo.action.yml"]);
   writeFileSync(join(dir, ".editor.yaml"), "{}");
+  notifications.notify(dir, ".editor.yaml");
   renameSync(join(dir, ".editor.yaml"), join(dir, "demo.action.yml"));
+  notifications.notify(dir, "demo.action.yml");
   await until(() => batches.length > 2);
   expect(batches[2]).toEqual(["actions/demo.action.yml"]);
+  expect(errors).toEqual([]);
 });
 
 test("ignores unrelated paths and editor temps and cancels an already queued reload", async () => {

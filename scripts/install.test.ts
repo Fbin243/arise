@@ -296,9 +296,14 @@ describe("install.sh", () => {
     }
   });
 
-  it("rejects foreign ownership before publishing either file", () => {
-    const base = release("1.2.3");
-    for (const name of ["directory", "arise", ".arise-install.json"]) {
+  it.each(["directory", "arise", ".arise-install.json"])(
+    "rejects foreign ownership of %s before publishing either file",
+    (name) => {
+      const base = release("1.2.3");
+      const home = temp();
+      const runtimeDir = join(home, ".local/share/arise/runtime");
+      mkdirSync(runtimeDir, { recursive: true });
+      writeFileSync(join(runtimeDir, "opencode"), readFileSync(join(base, "runtime staging", "opencode")), { mode: 0o755 });
       const dir = temp();
       writeFileSync(join(dir, "arise"), "previous arise");
       writeFileSync(join(dir, ".arise-install.json"), "previous marker");
@@ -312,18 +317,22 @@ describe("install.sh", () => {
         { mode: 0o755 },
       );
       const result = install({
+        HOME: home,
         PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
         ARISE_RELEASE_BASE: `file://${base}`,
+        ARISE_OPENCODE_RELEASE_BASE: `file://${temp()}`,
         ARISE_VERSION: "1.2.3",
         ARISE_INSTALL_DIR: dir,
       });
       expect(result.exitCode).toBe(1);
-      expect(result.stderr.toString()).toContain("not user-owned");
+      expect(result.stdout.toString()).toContain("using OpenCode");
+      expect(result.stderr.toString()).toContain(`${name === "directory" ? "install directory" : path} is not user-owned`);
       expect(readFileSync(join(dir, "arise"), "utf8")).toBe("previous arise");
       expect(readFileSync(join(dir, ".arise-install.json"), "utf8")).toBe("previous marker");
       expect(readdirSync(dir).sort()).toEqual([".arise-install.json", "arise"]);
-    }
-  }, 30000);
+    },
+    30000,
+  );
 
   it("does not publish a marker or replace the previous binary when the executable check fails", () => {
     const base = release("1.2.3", true, "valid", "#!/bin/sh\nexit 1\n");
