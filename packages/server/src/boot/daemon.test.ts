@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import pino from "pino";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startDaemon, startTunnel } from "./daemon.js";
@@ -80,14 +80,23 @@ test("daemon restart updates context limits before launching a replacement owned
   const version = adapters.dependencies["@opencode/client"];
   try {
     mkdirSync(join(home, ".local/share/arise/runtime"), { recursive: true });
+    const serve = `${binary}-serve.ts`;
+    const probe = `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' '${version}'
+  exit 0
+fi
+exec "$0-bun" "$0-serve.ts" "$@"
+`;
+    writeFileSync(binary, probe, { mode: 0o700 });
+    const versionCheck = Bun.spawn([binary, "--version"], { stdout: "pipe", timeout: 5_000 });
+    const [reportedVersion, exitCode] = await Promise.all([new Response(versionCheck.stdout).text(), versionCheck.exited]);
+    expect(exitCode).toBe(0);
+    expect(reportedVersion.trim()).toBe(version);
+    symlinkSync(process.execPath, `${binary}-bun`);
     writeFileSync(
-      binary,
-      `#!${process.execPath}
-if (process.argv.includes("--version")) {
-  process.stdout.write(${JSON.stringify(version)});
-  process.exit(0);
-}
-const config = await Bun.file(process.env.OPENCODE_CONFIG_DIR + "/dcp.json").json();
+      serve,
+      `const config = await Bun.file(process.env.OPENCODE_CONFIG_DIR + "/dcp.json").json();
 await Bun.write(${JSON.stringify(captured)}, JSON.stringify({ pid: process.pid, config }));
 Bun.serve({
   hostname: "127.0.0.1",
@@ -97,7 +106,6 @@ Bun.serve({
     : new Response(null, { status: 404 }),
 });
 `,
-      { mode: 0o700 },
     );
     writeFileSync(config, "model: test/model\ncontextLimits: { default: 70000 }\n");
     const first = await startDaemon(vars);
