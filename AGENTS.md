@@ -33,6 +33,7 @@
 
 - Local feedback: `bun run test:fast` runs a curated smoke subset without coverage, daemon startup or binary builds; `bun run check:fast` adds lint, format check and workspace typecheck. Also run targeted regressions for changed behavior, even when outside the fast subset.
 - Full CI gates: `bun run check` and the separate `bun run desktop:check` job. Do not repeatedly run the full suite during local edit loops; use CI results to gate merge.
+- Native upgrade and recovery tests (compiled binaries, real daemons, serial): `bun run test:native`. They are excluded from `bun run test` and `bun run check` and run only in the release workflow; run them locally when changing `packages/server/src/upgrade`, signing or the compiled product.
 - Other commands: `bun run lint`, `bun run format`, `bun run format:check`, `bun run typecheck`, `bun test`, `bun run build`, `bun run forbidden-paths`.
 - Quality gate: `bun run knip` (unused exports, files, dependencies), `bun run sdk:api`, `bun run test:coverage`, `bun run coverage` (fixed floors: core 80, sdk 90, every other package 60, no exceptions), `bun run coverage:diff` (changed lines vs the merge-base with `main`).
 - CI only: `bun run audit` (runs `bun audit`, needs the network).
