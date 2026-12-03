@@ -1,6 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ActionLabel } from "./Icon";
-import { findStep } from "../yaml-steps";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, RegistryKind, Scope } from "../api";
@@ -8,7 +7,7 @@ import { useEditorDraft } from "../editor-draft";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { schemaFields } from "../schema-form";
-import { registryValidation } from "../registry-validation";
+import { pipelineGraphQuery, registryValidation } from "../registry-validation";
 import { useProtectDraft } from "../refresh-guard";
 import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, sysWindow } from "../ui";
@@ -26,7 +25,9 @@ export interface Template {
 }
 
 export interface EditorContext {
-  revealStep: (id: string) => void;
+  focusYaml: () => void;
+  readYaml: () => string;
+  updateYaml: (raw: string) => void;
 }
 
 interface Props {
@@ -79,6 +80,7 @@ function useSave(kind: RegistryKind, onSaved: (id: string) => void, acknowledge:
       const current = qc.setQueryData<EntryDetail>(["registry", "get", kind, res.id, scope.repo], res.entry);
       acknowledge(current ?? res.entry);
       void qc.invalidateQueries({ queryKey: ["registry", "list", kind] });
+      if (kind === "pipelines") void qc.invalidateQueries({ queryKey: pipelineGraphQuery(res.entry, scope.repo).queryKey, exact: true });
       onSaved(res.id);
     },
     onError: (err) => setProblems(problemsOf(err)),
@@ -107,24 +109,35 @@ function Body({ spec, draft, onChange, onJsonEdit }: {
   );
 }
 
-function useRevealStep(area: RefObject<HTMLTextAreaElement | null>, raw: string, mode: Mode, setMode: (mode: Mode) => void) {
-  const [pending, setPending] = useState<string | null>(null);
-  useEffect(() => {
-    const el = area.current;
-    if (pending === null || mode !== "raw" || el === null) return;
-    setPending(null);
-    const found = findStep(raw, pending);
-    if (found === null) return;
-    const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
-    el.scrollIntoView({ block: "nearest" });
-    el.focus({ preventScroll: true });
-    el.setSelectionRange(found.start, found.end);
-    el.scrollTop = Math.max(0, found.line * lineHeight - lineHeight * 2);
-  }, [area, pending, mode, raw]);
-  return useCallback((stepId: string) => {
+function useYamlActions(
+  area: RefObject<HTMLTextAreaElement | null>,
+  { raw, setRaw, setMode }: ReturnType<typeof useRegistryDraft>,
+): EditorContext {
+  const latest = useRef(raw);
+  const pendingFocus = useRef(false);
+  useLayoutEffect(() => {
+    latest.current = raw;
+    if (!pendingFocus.current || area.current === null) return;
+    pendingFocus.current = false;
+    area.current.focus();
+  });
+  const focusYaml = useCallback(() => {
+    if (area.current !== null) {
+      area.current.focus();
+      return;
+    }
+    pendingFocus.current = true;
     setMode("raw");
-    setPending(stepId);
-  }, [setMode]);
+  }, [area, setMode]);
+  return useMemo(() => ({
+    focusYaml,
+    readYaml: () => latest.current,
+    updateYaml: (next) => {
+      latest.current = next;
+      setRaw(next);
+      setMode("raw");
+    },
+  }), [focusYaml, setMode, setRaw]);
 }
 
 interface ActionDeps {
@@ -362,13 +375,13 @@ function RegistryFields({ kind, entry, model, area, before }: {
 export function RegistryEditor(props: Props) {
   const { kind, noun, entry, above, below, onSaved, onDeleted } = props;
   const model = useRegistryDraft(props);
-  const { id, scope, draft, raw, mode, setMode, spec, submit, save, validation } = model;
+  const { id, scope, draft, mode, setMode, spec, submit, save, validation } = model;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [copyId, setCopyId] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
-  const revealStep = useRevealStep(area, raw, mode, setMode);
-  const before = useMemo(() => entry && above?.(entry, { revealStep }), [entry, above, revealStep]);
+  const yaml = useYamlActions(area, model);
+  const before = useMemo(() => entry && above?.(entry, yaml), [entry, above, yaml]);
   const after = useMemo(() => entry && below?.(entry), [entry, below]);
   const actions = useEntryActions({
     kind,

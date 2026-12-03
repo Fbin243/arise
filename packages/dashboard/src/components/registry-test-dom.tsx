@@ -9,7 +9,8 @@ export async function registryTestDom() {
   for (const [key, value] of Object.entries({
     window, document: window.document, navigator: window.navigator, Event: window.Event,
     Element: window.Element, HTMLElement: window.HTMLElement, HTMLInputElement: window.HTMLInputElement,
-    Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true,
+    Node: window.Node, ResizeObserver: window.ResizeObserver, getComputedStyle: window.getComputedStyle.bind(window),
+    IS_REACT_ACT_ENVIRONMENT: true,
   })) {
     original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
