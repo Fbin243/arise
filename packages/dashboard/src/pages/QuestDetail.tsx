@@ -8,7 +8,8 @@ import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
 import { TranscriptPanel } from "../TranscriptPanel";
-import { PlanPanel } from "../PlanPanel";
+import { DecisionPanel } from "../DecisionPanel";
+import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FactsPanel } from "../components/FactsPanel";
@@ -55,12 +56,10 @@ function elapsedEnd(data: { stage: string; updatedAt: number; pause?: { reason: 
 
 interface Flags {
   pr: ReturnType<typeof prOf>;
-  planState: string | undefined;
   blocked: boolean;
   needsGuidance: boolean;
   paused: boolean;
   canPause: boolean;
-  canApprove: boolean;
 }
 
 function flagsOf(data: QuestDetail): Flags {
@@ -71,19 +70,17 @@ function flagsOf(data: QuestDetail): Flags {
   const paused = data.pause !== null && data.pause !== undefined;
   return {
     pr,
-    planState,
     blocked,
     needsGuidance: blocked && pr === null,
     paused,
     canPause: !paused && !blocked && data.lane !== "cleared" && data.stage !== "done",
-    canApprove: data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval),
   };
 }
 
 function useQuestActions(id: string, onRestart: () => void) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries();
-  const act = useMutation({ mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
+  const act = useMutation({ mutationFn: (a: "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
   const restart = useMutation({
     mutationFn: () => api.restartQuest(id),
     onSuccess: () => {
@@ -100,22 +97,16 @@ type QuestActions = ReturnType<typeof useQuestActions>;
 function ActionBar({
   data,
   flags,
-  actions: m,
-  onRestart,
+  controls,
 }: {
   data: QuestDetail;
   flags: Flags;
-  actions: QuestActions;
-  onRestart: () => void;
+  controls: { mutations: QuestActions; onRestart: () => void; hasDecision: boolean };
 }) {
-  const { pr, planState, blocked, paused, canPause, canApprove } = flags;
+  const { pr, blocked, paused, canPause } = flags;
+  const { mutations: m, onRestart, hasDecision } = controls;
   return (
     <div className={actions}>
-      {canApprove && (
-        <button type="button" className={primaryButton} onClick={() => m.act.mutate("approve")}>
-          <ActionLabel icon="approve" label={planState === "approval" ? "Approve plan" : "Approve"} showLabel />
-        </button>
-      )}
       {(blocked || paused) && (
         <button type="button" className={button} onClick={() => m.act.mutate("retry")}>
           <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
@@ -127,9 +118,11 @@ function ActionBar({
           <ActionLabel icon="reset" label="Restart from beginning" />
         </button>
       )}
-      <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
-        <ActionLabel icon="close" label="Reject" />
-      </button>
+      {!hasDecision && (
+        <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
+          <ActionLabel icon="close" label="Reject" />
+        </button>
+      )}
       <button type="button" className={dangerButton} onClick={() => m.act.mutate("stop")}>
         <ActionLabel icon="stop" label="Stop" />
       </button>
@@ -243,6 +236,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
   const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
+  const decision = useMemo(() => decisionOf(data), [data]);
   const activeAgents = useMemo(() => data.steps.flatMap((step) =>
     step.kind === "agent" && step.status === "running" && step.bot !== null
       ? [{ agent: step.bot, startedAt: step.enteredAt }]
@@ -258,8 +252,9 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
         <SessionIds data={data} />
         <Elapsed data={data} />
       </p>
-      {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
-      <ActionBar data={data} flags={flags} actions={m} onRestart={() => setConfirmRestart(true)} />
+      {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
+      {decision && <DecisionPanel key={decision.kind} id={data.id} decision={decision} />}
+      <ActionBar data={data} flags={flags} controls={{ mutations: m, onRestart: () => setConfirmRestart(true), hasDecision: decision !== null }} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
@@ -269,7 +264,6 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
       <SteerForm id={data.id} />
-      <PlanPanel data={data} />
       <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
