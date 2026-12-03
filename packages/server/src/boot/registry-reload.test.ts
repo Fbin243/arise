@@ -414,11 +414,12 @@ test("maintenance defers disk batches and shutdown cancels queued work", async (
 }, 10_000);
 
 test("a running pipeline keeps its captured steps while new runs see the reloaded definition", async () => {
+  const notifications = manualRegistryNotifications();
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const pipeline =
     "steps:\n  - { id: first, uses: script, with: { run: hold.sh } }\n  - { id: original, uses: script, needs: [first], with: { run: next.sh } }\n";
-  const f = fixture({ [PIPELINE_FILE]: pipeline });
+  const f = fixture({ [PIPELINE_FILE]: pipeline }, { watch: notifications.watch });
   const original = f.fake.ports.script.run.bind(f.fake.ports.script);
   spyOn(f.fake.ports.script, "run").mockImplementation(async (args) => {
     started.resolve();
@@ -435,6 +436,7 @@ test("a running pipeline keeps its captured steps while new runs see the reloade
       }),
     ]);
     write(f.home, PIPELINE_FILE, pipeline.replace("original", "updated"));
+    notifications.notify(join(f.home, dirname(PIPELINE_FILE)), basename(PIPELINE_FILE));
     expect((await attempts(f, 1))?.payload).toMatchObject({ applied: true });
     expect(f.engine.config.base.pipeline.definition(id).steps.map((step) => step.id)).toEqual(["first", "updated"]);
   } finally {
