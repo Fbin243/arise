@@ -26,8 +26,22 @@ export const EVENTS = {
   "github.deployment.failed": z.looseObject({ repo: z.string(), sha: z.string(), reason: z.string() }),
 };
 
-type AcceptCompletion = (state: "success" | "failure", observed: CheckCompletion) => boolean;
+type AcceptCompletion = (state: "success" | "failure", observed: (CheckCompletion & { name: string }) | undefined) => boolean;
+type EventKeys = WebhookParseContext["eventKeys"];
 const CHECKS_COMPLETED = "github.checks.completed";
+
+function hasPendingRetry(
+  checks: PrSnapshot["checks"],
+  prefix: string,
+  prior: (CheckCompletion & { name?: string | undefined }) | undefined,
+  eventKeys: EventKeys,
+): boolean {
+  const pending = checks.filter(({ state, id }) => state === "pending" && id !== undefined);
+  if (prior !== undefined && pending.some(({ id, name }) => id === prior.id || name === prior.name)) return true;
+  if (pending.length === 0) return false;
+  const labels = [...new Set(pending.map(({ name }) => name))];
+  return newestRecorded(eventKeys?.(CHECKS_COMPLETED, prefix, labels) ?? [], prefix) !== undefined;
+}
 
 function ciEvents(
   head: string,
@@ -36,7 +50,7 @@ function ciEvents(
   accepts: AcceptCompletion,
 ): EmittedEvent[] {
   const completion = latestCompletion(snap.checks, payload.state);
-  if (completion !== undefined && !accepts(payload.state, completion)) return [];
+  if (!accepts(payload.state, completion)) return [];
   const suffix = completion === undefined ? "" : `:${completion.id}:${completion.time}`;
   return [
     {
@@ -78,7 +92,7 @@ export function observeSnapshots() {
     repo: string,
     snap: PrSnapshot,
     ciOptional: boolean,
-    context: { saved?: unknown; eventKeys?: WebhookParseContext["eventKeys"]; requiredChecks?: readonly string[] } = {},
+    context: { saved?: unknown; eventKeys?: EventKeys; requiredChecks?: readonly string[] } = {},
   ) => {
     const head = `${repo}#${snap.number}@${snap.headSha}`;
     const required = [...new Set(context.requiredChecks)].sort();
@@ -86,6 +100,8 @@ export function observeSnapshots() {
     const entry = history(scope, context.saved);
     const events = eventsFromSnapshot(repo, snap, ciOptional, (outcome, observed) => {
       const prefix = `${head}:checks:${outcome}:`;
+      if (observed === undefined)
+        return outcome !== "failure" || !hasPendingRetry(snap.checks, prefix, entry.state.failure, context.eventKeys);
       const recorded = newestRecorded(context.eventKeys?.(CHECKS_COMPLETED, prefix, required) ?? [], prefix);
       return entry.accepts(outcome, observed, recorded);
     });

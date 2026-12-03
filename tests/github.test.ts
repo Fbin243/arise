@@ -303,7 +303,12 @@ describe("github webhook provider", () => {
 });
 
 describe("webhook delivery completes a waiting quest", () => {
-  it.each(["warm", "restarted after poll", "restarted after webhook"] as const)("shares the completion watermark: %s", async (mode) => {
+  it.each([
+    ["warm", false],
+    ["restarted after poll", false],
+    ["restarted after webhook", false],
+    ["restarted after webhook", true],
+  ] as const)("shares the completion watermark: %s (legacy status: %s)", async (mode, legacy) => {
     const { handleHook } = await import("@arise/server");
     process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";
     const h = await makeHarness({
@@ -311,8 +316,12 @@ describe("webhook delivery completes a waiting quest", () => {
       config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [lint, test]\n`,
     });
     const id = await h.questId();
-    const older = { name: "lint", id: 41, state: "failure" as const, completedAt: "2026-12-03T10:00:00Z" };
-    const newer = { ...older, name: "test", id: 42, completedAt: "2026-12-03T10:01:00Z" };
+    const older = {
+      name: "lint",
+      state: "failure" as const,
+      ...(legacy ? {} : { id: 41, completedAt: "2026-12-03T10:00:00Z" }),
+    };
+    const newer = { name: "test", state: "failure" as const, id: 42, completedAt: "2026-12-03T10:01:00Z" };
     const raw = JSON.stringify({ repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } });
     const hook = (delivery: string) =>
       handleHook(h.engine, "github", {

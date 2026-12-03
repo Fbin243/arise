@@ -2,7 +2,7 @@ import { z } from "@arise/sdk";
 import { type CheckCompletion, compareCompletions } from "./checks.js";
 
 const MAX_TRACKED_HEADS = 4096;
-const completionSchema = z.object({ id: z.number(), time: z.number() });
+const completionSchema = z.object({ id: z.number(), time: z.number(), name: z.string().optional() });
 const stateSchema = z.object({
   scope: z.string(),
   success: completionSchema.optional(),
@@ -55,7 +55,7 @@ export function completionHistory() {
     if (state.success !== undefined || state.failure !== undefined) remember(scope, state);
     return {
       state,
-      accepts(outcome: Outcome, observed: CheckCompletion, recorded?: CheckCompletion): boolean {
+      accepts(outcome: Outcome, observed: CheckCompletion & { name: string }, recorded?: CheckCompletion): boolean {
         if (isNewer(recorded, state[outcome])) {
           state[outcome] = recorded;
           remember(scope, state);
@@ -63,7 +63,7 @@ export function completionHistory() {
         const prior = state[outcome];
         if (prior !== undefined && compareCompletions(observed, prior) < 0) return false;
         state[outcome] = observed;
-        if (isNewer(observed, prior)) remember(scope, state);
+        if (prior?.name !== observed.name || isNewer(observed, prior)) remember(scope, state);
         return true;
       },
     };
