@@ -397,6 +397,7 @@ interface QuotaScenario {
   failed: number;
   switchTo: (report: number) => string | undefined;
   model?: string;
+  error?: { type: string; message: string; status?: number; response?: { body: string } };
 }
 
 async function quotaRun(scenario: QuotaScenario) {
@@ -431,7 +432,7 @@ async function quotaRun(scenario: QuotaScenario) {
     const data = {
       sessionID: "ses-1",
       assistantMessageID: `msg-${round}`,
-      error: { type: "provider", message: "usage_limit_reached", status: 429 },
+      error: scenario.error ?? { type: "provider", message: "usage_limit_reached", status: 429 },
     };
     for (const subscriber of subscribers) {
       subscriber.emit({ ...base, id: `retry-${round}`, type: "session.retry.scheduled", data: { ...data, attempt: 1, at: 1 } });
@@ -458,6 +459,15 @@ test("a quota failure with a switched credential re-prompts the same session onc
   expect(run.prompts[0]).toBe("hi");
   expect(run.prompts[1]).toContain("continue from where you stopped");
   expect(run.activity.filter((text) => text.startsWith("Usage limit"))).toEqual(["Usage limit reached; switched account and continuing."]);
+});
+
+test("an OpenCode provider.quota failure with the status only in the body still switches and continues", async () => {
+  const body = JSON.stringify({ type: "error", error: { type: "usage_limit_reached" }, status_code: 429 });
+  const error = { type: "provider.quota", message: "The usage limit has been reached", response: { body } };
+  const run = await quotaRun({ events: 1, failed: 1, switchTo: () => "profile-b", error });
+  expect(run.result).toMatchObject({ text: "hello from oc", sessionId: "ses-1" });
+  expect(run.reports).toEqual(["test:profile-a:undefined"]);
+  expect(run.prompts).toHaveLength(2);
 });
 
 test("a quota failure without a switch fails the run and replays nothing", async () => {

@@ -241,6 +241,23 @@ test("explicit quota errors rotate once per exhausted profile and leave other pr
   expect((await manager.list()).find((profile) => profile.id === "c")?.active).toBe(true);
 });
 
+test("OpenCode quota errors carrying the status only in the response body rotate profiles", async () => {
+  const body = JSON.stringify({
+    type: "error",
+    error: { type: "usage_limit_reached", message: "The usage limit has been reached" },
+    status_code: 429,
+  });
+  const error = { type: "provider.quota", message: "The usage limit has been reached", response: { body } };
+  expect(isQuotaError(error)).toBe(true);
+  expect(isQuotaError({ ...error, response: { body: JSON.stringify({ status_code: 401, error: { type: "usage_limit_reached" } }) } })).toBe(
+    false,
+  );
+  expect(isQuotaError({ type: "unknown", message: "usage_limit_reached", response: { body: "not json" } })).toBe(false);
+  const { manager, calls } = setup(unknownUsage);
+  await manager.prepare("openai", error);
+  expect(calls).toContain("POST /api/credential/b/activate");
+});
+
 test("concurrent failures from the old profile cannot exhaust the newly active profile", async () => {
   const { manager, calls } = setup(unknownUsage);
   const error = { type: "provider", message: "usage_limit_reached", status: 429 };

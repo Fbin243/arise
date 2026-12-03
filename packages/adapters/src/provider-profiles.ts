@@ -20,8 +20,22 @@ interface Selection {
 }
 const managers = new WeakMap<Host, ProviderProfiles>();
 
+function bodyStatus(body: string | undefined): number | undefined {
+  if (body === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (typeof parsed !== "object" || parsed === null) return undefined;
+    const { status_code, status } = parsed as { status_code?: unknown; status?: unknown };
+    const value = status_code ?? status;
+    return typeof value === "number" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isQuotaError(error: QuotaError): boolean {
-  if (error.status === undefined || ![400, 402, 403, 429].includes(error.status)) return false;
+  const status = error.status ?? bodyStatus(error.response?.body);
+  if (status === undefined || ![400, 402, 403, 429].includes(status)) return false;
   return /insufficient_quota|usage_limit_reached|quota_exceeded|billing_hard_limit_reached|credit balance is too low/i.test(
     `${error.type} ${error.message} ${error.response?.body ?? ""}`,
   );

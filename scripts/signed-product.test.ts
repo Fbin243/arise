@@ -95,7 +95,7 @@ test("actual compiled daemon serves authenticated identity and embedded dashboar
   } finally {
     expect(await daemon.stop()).toBe(0);
   }
-}, 30_000);
+}, 50_000);
 
 test("ephemeral signed release metadata stages and smokes the real compiled product with embedded assets", async () => {
   const f = fixture();

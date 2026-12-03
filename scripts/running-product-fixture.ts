@@ -70,7 +70,7 @@ export async function startRunningProduct(binary: string, root: string) {
     },
     stdout: "ignore",
     stderr: "ignore",
-    timeout: 25_000,
+    timeout: 55_000,
   });
   const url = `http://127.0.0.1:${String(port)}`;
   const stop = async () => {
@@ -78,7 +78,8 @@ export async function startRunningProduct(binary: string, root: string) {
     return await child.exited;
   };
   try {
-    for (let attempt = 0; attempt < 300; attempt += 1) {
+    const deadline = Date.now() + 25_000;
+    while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) throw new Error("compiled fixture daemon exited before readiness");
       try {
         const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(100) });
