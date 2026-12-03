@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquireFileMutex } from "@arise/core";
 import { createFileMutex, mutexIo } from "../../../../core/src/store/file-mutex.js";
@@ -26,7 +26,9 @@ async function wait(path: string): Promise<void> {
 }
 
 function record(value: unknown): void {
-  writeFileSync(result, JSON.stringify(value));
+  const pending = `${result}.tmp`;
+  writeFileSync(pending, JSON.stringify(value));
+  renameSync(pending, result);
 }
 
 async function hold(release: () => void): Promise<void> {
