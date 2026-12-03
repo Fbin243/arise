@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
 
+const VERSION_TIMEOUT_MS = 15_000;
+
 export function executableVersion(output: string): string {
   return output.trim().replace(/^opencode v(?=\d+\.\d+\.\d+$)/, "");
 }
@@ -95,10 +97,12 @@ export class OwnedServer {
       env: this.env,
       stdout: "pipe",
       stderr: "ignore",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(VERSION_TIMEOUT_MS),
+      killSignal: "SIGKILL",
     });
     const version = executableVersion(await new Response(check.stdout).text());
-    if ((await check.exited) !== 0) throw new Error("OpenCode version check exited unsuccessfully");
+    const exitCode = await check.exited;
+    if (exitCode !== 0) throw new Error(`OpenCode version check exited unsuccessfully (${check.signalCode ?? exitCode})`);
     if (version !== OPENCODE_VERSION) throw new OpenCodeVersionError(version);
     this.child = Bun.spawn([this.binary, "serve", "--hostname", "127.0.0.1", "--port", new URL(this.url).port], {
       cwd: this.options.root,
