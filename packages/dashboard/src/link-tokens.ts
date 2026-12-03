@@ -1,4 +1,4 @@
-const candidates = /(?<![\w@/])(?:[a-z][a-z\d+.-]*:\/\/|mailto:)[^\s<>"'`]*|(?<![\w/#!])(?:(?:PR|MR) )?[#!][1-9]\d*(?![\w/-])/gi;
+const candidates = /(?:^|[^\w@/])((?:[a-z][a-z\d+.-]*:\/\/|mailto:)[^\s<>"'`]*)|(?:^|[^\w/#!])((?:(?:PR|MR) )?[#!][1-9]\d*(?![\w/-]))/gi;
 
 function trimAddress(address: string): string {
   const pairs: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
@@ -24,10 +24,13 @@ export function linkTokens(text: string): LinkToken[] {
   const tokens: LinkToken[] = [];
   let offset = 0;
   for (const match of text.matchAll(candidates)) {
-    const target = match[0].includes(":") ? trimAddress(match[0]) : match[0];
-    if (match.index > offset) tokens.push({ text: text.slice(offset, match.index) });
+    const candidate = match[1] ?? match[2];
+    if (!candidate) continue;
+    const start = match.index + match[0].length - candidate.length;
+    const target = match[1] ? trimAddress(candidate) : candidate;
+    if (start > offset) tokens.push({ text: text.slice(offset, start) });
     tokens.push({ text: target, target });
-    offset = match.index + target.length;
+    offset = start + target.length;
   }
   if (offset < text.length) tokens.push({ text: text.slice(offset) });
   return tokens;

@@ -39,10 +39,10 @@ const components: Components = {
   img: ({ src, alt }) => <img src={typeof src === "string" && src ? src : undefined} alt={alt ?? ""} className="my-2 max-w-full" />,
 };
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text, clippedWord = false }: { text: string; clippedWord?: boolean }) {
   return (
     <div className="text-sm wrap-anywhere text-fg">
-      <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={components}>
+      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={components}>
         {text}
       </ReactMarkdown>
     </div>
@@ -53,9 +53,13 @@ export function ExpandableMarkdown({ text, selected }: { text: string; selected:
   const [expanded, setExpanded] = useState(false);
   useEffect(() => { if (selected > 0) setExpanded(true); }, [selected]);
   if (text.length <= 600 || expanded || selected > 0) return <Markdown text={text} />;
-  const end = text.lastIndexOf("\n\n", 300);
+  const previewLength = 300;
+  const prefix = text.slice(0, previewLength + 1);
+  const paragraphEnd = prefix.lastIndexOf("\n\n");
+  const wordEnd = prefix.search(/\s\S*$/u);
+  const end = paragraphEnd > 0 ? paragraphEnd : wordEnd;
   return <>
-    {end > 0 ? <Markdown text={text.slice(0, end)} /> : <p className="text-sm wrap-anywhere whitespace-pre-wrap">{text.slice(0, 300)}</p>}
+    <Markdown text={prefix.slice(0, end > 0 ? end : previewLength)} clippedWord={end <= 0} />
     <button type="button" className="cursor-pointer text-accent underline" onClick={() => setExpanded(true)}>Show full message</button>
   </>;
 }

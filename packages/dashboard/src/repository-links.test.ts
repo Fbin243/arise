@@ -47,3 +47,30 @@ test("literal tokens exclude trailing punctuation without changing the original 
     "https://example.com/Call(x)", "#123", "PR #7", "!42",
   ]);
 });
+
+test("token boundaries exclude embedded addresses and identifiers but preserve delimiters", () => {
+  const text = "#1,#2; PR #3 and MR !4; not x#5 /#6 ##7 !#8 #9x #10/x #11-y @https://bad.test /https://bad.test. [https://good.test] and (mailto:a@good.test), #12.";
+  const tokens = linkTokens(text);
+  expect(tokens.map(({ text: label }) => label).join("")).toBe(text);
+  expect(tokens.flatMap(({ target }) => target ? [target] : [])).toEqual([
+    "#1", "#2", "PR #3", "MR !4", "https://good.test", "mailto:a@good.test", "#12",
+  ]);
+  expect(linkTokens("https://good.test")).toEqual([{ text: "https://good.test", target: "https://good.test" }]);
+});
+
+test("validates links and repository evidence without the static URL parser", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(URL, "parse");
+  Reflect.deleteProperty(URL, "parse");
+  try {
+    expect(URL.parse).toBeUndefined();
+    const href = "https://github.com/team/tool/pull/3";
+    expect(linkDestination(href, false)).toEqual({ kind: "external", href });
+    expect(resolveReference("#3", repositoryContext({ "pr.url": href }))).toEqual({ href });
+    for (const invalid of ["https://[broken", "http://host:99999", "https://user@github.com/team/tool/pull/3", "https:///github.com", "https://exa\tmple.com"]) {
+      expect(linkDestination(invalid, false).kind).toBe("blocked");
+      expect(repositoryContext({ "pr.url": invalid })).toBeUndefined();
+    }
+  } finally {
+    if (descriptor) Object.defineProperty(URL, "parse", descriptor);
+  }
+});

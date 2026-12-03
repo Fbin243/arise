@@ -21,5 +21,6 @@ export function ExternalLink({ href = "", blockedReason, dashboard = false, chil
     }}>{children}</button>;
   }
   if (destination.kind === "blocked") return null;
-  return <a {...props} className={className} href={destination.href} target={destination.kind === "external" ? "_blank" : undefined} rel={destination.kind === "external" ? "noopener noreferrer" : undefined}>{children}</a>;
+  const externalTarget = typeof window !== "undefined" && "__ARISE_DESKTOP__" in window ? "arise-external" : "_blank";
+  return <a {...props} className={className} href={destination.href} target={destination.kind === "external" ? externalTarget : undefined} rel={destination.kind === "external" ? "noopener noreferrer" : undefined}>{children}</a>;
 }

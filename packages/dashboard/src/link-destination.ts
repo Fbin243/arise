@@ -12,8 +12,12 @@ function blocked(reason: string): LinkDestination {
 
 export function webAddress(value: string): URL | null {
   if (!/^https?:\/\/[^/\\]/i.test(value) || /[\s\\\p{Cc}]/u.test(value)) return null;
-  const url = URL.parse(value);
-  return url && !url.username && !url.password ? url : null;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 export function linkDestination(value: string, dashboard: boolean): LinkDestination {

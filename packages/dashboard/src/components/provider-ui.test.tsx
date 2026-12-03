@@ -312,7 +312,7 @@ test("desktop provider sign-in links use the native new-window handoff", async (
   Object.defineProperty(window, "__ARISE_DESKTOP__", { configurable: true, value: true });
   try {
     const { container } = await render(<ProviderSignInLink url="https://auth.openai.com/authorize" />);
-    expect(container.querySelector("a")?.target).toBe("_blank");
+    expect(container.querySelector("a")?.target).toBe("arise-external");
     expect(container.querySelector("a")?.href).toBe("https://auth.openai.com/authorize");
   } finally {
     Reflect.deleteProperty(window, "__ARISE_DESKTOP__");

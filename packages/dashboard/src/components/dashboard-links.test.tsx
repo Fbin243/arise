@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { act, createElement, type ReactNode } from "react";
 import { ExternalLink } from "./ExternalLink";
 import { LinkedText, RepositoryLinks } from "./LinkedText";
-import { Markdown } from "./Markdown";
+import { ExpandableMarkdown, Markdown } from "./Markdown";
 import { ToastProvider } from "./Toast";
 import { repositoryContext } from "../repository-links";
 import { LogLine } from "../pages/LogsPage";
@@ -65,7 +65,7 @@ for (const runtime of ["web", "desktop"]) {
       event.preventDefault();
     });
     await act(async () => guide.click());
-    expect(opened).toEqual([["_blank", address]]);
+    expect(opened).toEqual([[runtime === "desktop" ? "arise-external" : "_blank", address]]);
     expect(guide.rel).toBe("noopener noreferrer");
     const preferences = named<HTMLAnchorElement>("a", "Preferences");
     expect(preferences.target).toBe("");
@@ -87,6 +87,44 @@ test("Markdown links and text references share resolution without rewriting code
   ]);
   expect(container.querySelectorAll("pre").item(1).textContent).toBe("left  #5\n right");
   expect(container.querySelector("code")?.textContent).toBe("#7");
+});
+
+for (const cut of ["url", "named link", "reference"]) {
+  test(`assistant Markdown preview links complete destinations but not a cut-off ${cut}`, async () => {
+    const value = repositoryContext({ "pr.repo": "tools/demo" });
+    const intro = "[named](https://example.com/guide), #123, and https://example.com/bare. ";
+    const longUrl = `https://example.com/${"path".repeat(100)}`;
+    const valueAtCut = cut === "url" ? longUrl : cut === "reference" ? "#1234567890" : `[later](${longUrl})`;
+    const text = `${intro.padEnd(292, "x")} ${valueAtCut} ${"hidden tail ".repeat(40)}`;
+    await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
+    const destinations = () => [...container.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(destinations()).toEqual([
+      ["named", "https://example.com/guide"],
+      ["#123", "https://github.com/tools/demo/issues/123"],
+      ["https://example.com/bare", "https://example.com/bare"],
+    ]);
+    expect(container.textContent).not.toContain("hidden tail");
+    await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+    expect(destinations()).toHaveLength(4);
+    expect(container.textContent).toContain("hidden tail");
+  });
+}
+
+test("assistant Markdown preview shows a clipped single word without a partial link", async () => {
+  const text = `https://example.com/${"path".repeat(200)}`;
+  await render(<ExpandableMarkdown text={text} selected={0} />);
+  expect(container.textContent).toContain(text.slice(0, 300));
+  expect(container.querySelector("a")).toBeNull();
+  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  expect(named<HTMLAnchorElement>("a", text).href).toBe(text);
+});
+
+test("Markdown keeps punctuation outside email autolinks after decoding text", async () => {
+  await render(<Markdown text="Email &#40;first&#64;example.com&#41; and &#91;second&#64;example.com&#93;." />);
+  expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+    "mailto:first@example.com", "mailto:second@example.com",
+  ]);
+  expect(container.textContent).toBe("Email (first@example.com) and [second@example.com].");
 });
 
 test("blocked Markdown destinations never get hrefs and explain themselves on activation", async () => {
