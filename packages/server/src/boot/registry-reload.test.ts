@@ -245,11 +245,13 @@ test("an installed manifest error rejects the disk candidate without dropping li
 }, 20_000);
 
 test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {
-  const f = fixture();
+  const notifications = manualRegistryNotifications();
+  const f = fixture({}, { watch: notifications.watch });
   spyOn(f.engine.automation, "reconcile").mockImplementationOnce(() => {
     throw new Error("automation unavailable");
   });
   write(f.home, WATCHER_FILE, WATCHER);
+  notifications.notify(join(f.home, dirname(WATCHER_FILE)), basename(WATCHER_FILE));
   expect((await attempts(f, 1))?.payload).toMatchObject({
     applied: true,
     files: [WATCHER_FILE],
