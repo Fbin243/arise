@@ -1,4 +1,4 @@
-import { authFailure, reconnectDelay } from "./upgrade-model";
+import { authFailure, operationNotFound, reconnectDelay } from "./upgrade-model";
 import type { UpgradeOperation } from "./upgrade-api";
 
 interface UpgradeStream {
@@ -12,6 +12,7 @@ interface PollOptions {
   read: (id: string, signal: AbortSignal) => Promise<UpgradeOperation>;
   update: (operation: UpgradeOperation) => void;
   status: (message: string) => void;
+  missing?: () => void;
   now?: () => number;
   random?: () => number;
   schedule?: (run: () => void, delay: number) => ReturnType<typeof setTimeout>;
@@ -79,6 +80,7 @@ export function pollUpgrade(options: PollOptions): () => void {
       if (stopped) return;
       close();
       if (authFailure(error)) { options.status("Sign in again to monitor this operation. No upgrade will be submitted again."); return; }
+      if (operationNotFound(error)) { options.missing?.(); return; }
       options.status("Daemon restarting or unavailable; reconnecting…");
       queue(reconnectDelay(++attempts, (options.random ?? Math.random)()));
     } finally {

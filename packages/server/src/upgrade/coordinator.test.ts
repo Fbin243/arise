@@ -8,17 +8,18 @@ import { type CoordinatorDeps, UpgradeCoordinator } from "./coordinator.js";
 import { createIdentity } from "./identity.js";
 import type { Pinned } from "./inspection.js";
 import { Journal, journalDir, listOperations } from "./journal.js";
+import { MANIFEST_FILE, SIGNATURE_FILE } from "./metadata.js";
 import { readPlan } from "./plan.js";
 import { UpgradeService } from "./service.js";
 import { stagingPaths } from "./swap.js";
-import { sampleManifest } from "./test-support.js";
+import { sampleManifest, signedFixture } from "./test-support.js";
 
 const closers: (() => void)[] = [];
 afterEach(() => {
   for (const close of closers.splice(0)) close();
 });
 
-function fixture() {
+function fixture(signedOlder = false) {
   const ctx = setup();
   const root = realpathSync(ctx.dir);
   closers.push(() => {
@@ -40,18 +41,23 @@ function fixture() {
   const sha = (value: Uint8Array | string) => createHash("sha256").update(value).digest("hex");
   const asset = { ...sampleManifest().assets[0]!, size: bytes.length, sha256: sha(bytes), binarySha256: sha("NEW"), buildId: "build-new" };
   const manifest = sampleManifest({ assets: [asset] });
-  const identity = createIdentity(
+  const built = createIdentity(
     "assets",
     { kind: "standalone-binary", canApply: true, reason: "ok", destination: dest, manual: null },
     "boot",
   );
+  const identity = signedOlder ? { ...built, productVersion: "2.0.0" } : built;
+  const signed = signedFixture(manifest);
   const release = {
     version: "1.1.0",
     tag: "v1.1.0",
     prerelease: false,
     publishedAt: null,
     notesUrl: "https://example.test",
-    assets: [{ name: asset.name, size: bytes.length, url: "https://api.github.com/fixture" }],
+    assets: [
+      { name: asset.name, size: bytes.length, url: "https://api.github.com/fixture" },
+      ...[MANIFEST_FILE, SIGNATURE_FILE].map((name) => ({ name, size: 1, url: `https://api.github.com/${name}` })),
+    ],
   };
   const pinned: Pinned = {
     manifest,
@@ -101,10 +107,22 @@ function fixture() {
     enabled: true,
     drainMs: 100,
     activity: () => gate.activity(),
-    source: { list: () => Promise.resolve({ status: "ok", releases: [release], etag: undefined }), download: () => Promise.resolve(bytes) },
+    platform: "darwin",
+    arch: "arm64",
+    keys: signed.keys,
+    source: {
+      list: () => Promise.resolve({ status: "ok", releases: [release], etag: undefined }),
+      download: (file) => {
+        if (file.name === MANIFEST_FILE) return Promise.resolve(signed.bytes);
+        if (file.name === SIGNATURE_FILE) return Promise.resolve(new TextEncoder().encode(signed.signature));
+        return Promise.resolve(bytes);
+      },
+    },
   });
-  service.resolve = () => Promise.resolve({ pinned, view: pinned.view });
-  service.fingerprint = () => pinned.fingerprint;
+  if (!signedOlder) {
+    service.resolve = () => Promise.resolve({ pinned, view: pinned.view });
+    service.fingerprint = () => pinned.fingerprint;
+  }
   const deps: CoordinatorDeps = {
     home: ctx.home,
     apiBase: "http://127.0.0.1:7777",
@@ -135,10 +153,45 @@ function fixture() {
     const view = service.inspections.put(pinned);
     return { inspectionToken: view.token ?? "", confirm: view.digest, idempotencyKey: key };
   };
-  return { ...ctx, root, dest, state, deps, pinned, service, gate, coordinator, request };
+  return { ...ctx, root, dest, state, deps, pinned, service, gate, coordinator, request, identity };
 }
 
 describe("upgrade coordinator preparation", () => {
+  test.each([false, true])("revalidates a newer-only review when daemon advancement is %s", async (advanced) => {
+    const f = fixture(true);
+    f.identity.productVersion = "1.0.0";
+    const review = await f.service.inspect("1.1.0", "stable", false, true);
+    expect(review.canApply).toBe(true);
+    if (advanced) f.identity.productVersion = "2.0.0";
+    const result = await f.coordinator.apply({
+      inspectionToken: review.token ?? "",
+      confirm: review.digest,
+      idempotencyKey: "newer-only",
+    });
+    expect(result).toMatchObject(advanced ? { ok: false, code: "stale-inspection" } : { ok: true });
+    expect(f.state.handed).toBe(advanced ? 0 : 1);
+  });
+
+  test("revalidates and stages a signed explicitly selected older release only after confirmation", async () => {
+    const f = fixture(true);
+    const review = await f.service.inspect("1.1.0", "stable", false);
+    expect(review).toMatchObject({
+      canApply: true,
+      current: { version: "2.0.0" },
+      verification: { signed: true },
+      warnings: [{ code: "downgrade" }],
+    });
+    expect(listOperations(f.home)).toEqual([]);
+    expect(
+      await f.coordinator.apply({
+        inspectionToken: review.token ?? "",
+        confirm: review.digest,
+        idempotencyKey: "older",
+      }),
+    ).toMatchObject({ ok: true, reused: false });
+    expect(f.state.handed).toBe(1);
+  });
+
   test("requires policy, a live review and matching confirmation before writing an operation", async () => {
     const f = fixture();
     f.deps.enabled = false;

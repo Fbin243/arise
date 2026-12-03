@@ -18,9 +18,18 @@ export function saveOperation(id: string): string | null {
   }
 }
 
+export function forgetOperation(id: string): string | null {
+  try {
+    if (localStorage.getItem(OPERATION_KEY) === id) localStorage.removeItem(OPERATION_KEY);
+    return null;
+  } catch {
+    return "Could not clear the saved operation. It may reappear if you reload the dashboard.";
+  }
+}
+
 export function onOperationChange(receive: (id: string | null) => void): () => void {
   const listener = (event: StorageEvent) => {
-    if (event.key === OPERATION_KEY) receive(operationId());
+    if (event.key === OPERATION_KEY || event.key === null) receive(operationId());
   };
   window.addEventListener("storage", listener);
   return () => window.removeEventListener("storage", listener);

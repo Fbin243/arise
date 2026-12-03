@@ -1,17 +1,25 @@
 import { createHash } from "node:crypto";
-import { statfsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statfsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import semver from "semver";
+import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
 import { configurationFingerprint } from "./fingerprint.js";
 import { inventoryHome } from "./backup-scope.js";
-import { type CheckView, runCheck } from "./check.js";
+import { type CheckView, releaseProblem, runCheck } from "./check.js";
 import { collectPackFacts } from "./compatibility.js";
+import { fsyncPath, writeAtomic } from "./fsio.js";
 import type { Identity } from "./identity.js";
 import { type Activity, InspectionStore, type InspectionView, inspect } from "./inspection.js";
-import type { Channel } from "./metadata.js";
-import { ReleaseCatalog, type ReleaseSource, createGithubSource } from "./releases.js";
+import { type Channel, manifestChannel } from "./metadata.js";
+import { ReleaseCatalog, type ReleaseInfo, type ReleaseSource, createGithubSource } from "./releases.js";
 import { type Fetch, TOKEN_ENV } from "./source.js";
 import { binaryStamp } from "./swap.js";
 import { TRUSTED_RELEASE_KEYS, type TrustedKey } from "./trust.js";
+
+export const upgradePreferences = z.strictObject({ automaticChecks: z.boolean() });
+type Preferences = z.infer<typeof upgradePreferences>;
+const MAX_VERSIONS = 30;
 
 export interface UpgradeOptions {
   engine: QuestService;
@@ -73,7 +81,75 @@ export class UpgradeService {
     return runCheck({ identity: this.options.identity, catalog: this.catalog, platform: this.platform, arch: this.arch }, channel, force);
   }
 
-  resolve(target: string | undefined, channel: Channel): ReturnType<typeof inspect> {
+  async versions(channel: Channel, force: boolean) {
+    const catalog = await this.catalog.get(force);
+    if (!catalog.ok) return { status: "unavailable" as const, versions: [], checkedAt: null, reason: catalog.error };
+    const identity = this.options.identity();
+    const versions = catalog.releases
+      .filter((release) => channel === "prerelease" || releaseChannel(release) === "stable")
+      .sort((left, right) => semver.rcompare(left.version, right.version))
+      .slice(0, MAX_VERSIONS)
+      .map((release) => this.versionEntry(release, identity));
+    return {
+      status: catalog.stale ? ("stale" as const) : ("fresh" as const),
+      versions,
+      checkedAt: catalog.checkedAt,
+      reason: catalog.error,
+    };
+  }
+
+  private versionEntry(release: ReleaseInfo, identity: Identity) {
+    const compared = semver.compare(release.version, identity.productVersion);
+    const releaseIssue = releaseProblem(release, this.platform, this.arch);
+    const reason = releaseIssue ?? this.installationProblem(identity);
+    return {
+      version: release.version,
+      channel: releaseChannel(release),
+      notesUrl: release.notesUrl,
+      relation: versionRelation(compared),
+      available: reason === null,
+      reason,
+    };
+  }
+
+  private installationProblem(identity: Identity) {
+    if (!identity.installation.canApply) return { code: "unsupported-installation", message: identity.installation.reason };
+    if (!this.options.enabled) return { code: "upgrade-disabled", message: "Upgrades are disabled by daemon policy." };
+    if ((this.options.keys ?? TRUSTED_RELEASE_KEYS).length === 0) {
+      return { code: "no-trusted-keys", message: "This daemon has no trusted release signing keys." };
+    }
+    return null;
+  }
+
+  private get preferencesPath(): string {
+    return join(this.options.home, "state", "upgrade-preferences.json");
+  }
+
+  preferences(): Preferences {
+    try {
+      return upgradePreferences.parse(JSON.parse(readFileSync(this.preferencesPath, "utf8")));
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return { automaticChecks: false };
+      throw error;
+    }
+  }
+
+  setPreferences(value: Preferences): Preferences {
+    const parent = dirname(this.preferencesPath);
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    const temp = mkdtempSync(join(parent, ".upgrade-preferences-"));
+    try {
+      const file = join(temp, "preferences.json");
+      writeAtomic(file, JSON.stringify(value));
+      renameSync(file, this.preferencesPath);
+      fsyncPath(parent);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+    return value;
+  }
+
+  resolve(target: string | undefined, channel: Channel, newerOnly = false): ReturnType<typeof inspect> {
     return inspect(
       {
         identity: this.options.identity,
@@ -90,13 +166,22 @@ export class UpgradeService {
         enabled: this.options.enabled,
         drainMs: this.options.drainMs,
       },
-      { target, channel, preview: true },
+      { target, channel, preview: true, newerOnly },
     );
   }
 
-  async inspect(target: string | undefined, channel: Channel, preview: boolean): Promise<InspectionView> {
-    const result = await this.resolve(target, channel);
+  async inspect(target: string | undefined, channel: Channel, preview: boolean, newerOnly = false): Promise<InspectionView> {
+    const result = await this.resolve(target, channel, newerOnly);
     if (preview || result.pinned === undefined || !result.view.canApply) return result.view;
     return this.inspections.put(result.pinned);
   }
+}
+
+function releaseChannel(release: ReleaseInfo): Channel {
+  return release.prerelease ? "prerelease" : manifestChannel(release.version);
+}
+
+function versionRelation(compared: number): "older" | "current" | "newer" {
+  if (compared < 0) return "older";
+  return compared === 0 ? "current" : "newer";
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPENCODE_VERSION } from "./policy.js";
@@ -47,12 +47,7 @@ test("isolates global config, home and persistent state while leaving repository
   }
 });
 
-const fakeServer = `#!/usr/bin/env bun
-if (process.argv.includes("--version")) {
-  process.stdout.write(process.env.FAKE_BINARY_VERSION ?? "${OPENCODE_VERSION}");
-  process.exit(0);
-}
-if (process.env.FAKE_PID) await Bun.write(process.env.FAKE_PID, String(process.pid));
+const fakeServer = `if (process.env.FAKE_PID) await Bun.write(process.env.FAKE_PID, String(process.pid));
 const version = process.env.FAKE_VERSION_FILE
   ? (await Bun.file(process.env.FAKE_VERSION_FILE).text()).trim()
   : process.env.FAKE_VERSION ?? "${OPENCODE_VERSION}";
@@ -68,26 +63,41 @@ Bun.serve({
 `;
 
 test("accepts the official executable version label while requiring the exact authenticated API version", async () => {
-  const { dir, binary } = fakeBinary(fakeServer);
-  const server = await startOwnedServer({
-    root: join(dir, "runtime"),
-    binary,
-    env: { ...process.env, FAKE_BINARY_VERSION: `opencode v${OPENCODE_VERSION}\n` },
-    warn: () => undefined,
-  });
+  const { dir, binary } = fakeBinary();
+  const env = { ...process.env, PATH: "", FAKE_BINARY_VERSION: `opencode v${OPENCODE_VERSION}\n` };
   try {
-    expect(await pidOf(server)).toBeGreaterThan(0);
+    const server = await startOwnedServer({ root: join(dir, "runtime"), binary, env, warn: () => undefined });
+    try {
+      expect(await pidOf(server)).toBeGreaterThan(0);
+    } finally {
+      await server.close();
+    }
   } finally {
-    await server.close();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);
 
-function fakeBinary(body: string): { dir: string; binary: string } {
+function writeFakeServer(binary: string): void {
+  const bun = process.execPath.replaceAll("'", "'\\''");
+  writeFileSync(`${binary}.ts`, fakeServer);
+  writeFileSync(
+    binary,
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '%s\\n' "\${FAKE_BINARY_VERSION-${OPENCODE_VERSION}}"
+  exit 0
+fi
+exec '${bun}' "$0.ts" "$@"
+`,
+    { mode: 0o755 },
+  );
+}
+
+function fakeBinary(body?: string): { dir: string; binary: string } {
   const dir = mkdtempSync(join(tmpdir(), "arise-fake-opencode-"));
   const binary = join(dir, "opencode");
-  writeFileSync(binary, body);
-  chmodSync(binary, 0o755);
+  if (body === undefined) writeFakeServer(binary);
+  else writeFileSync(binary, body, { mode: 0o755 });
   return { dir, binary };
 }
 
@@ -98,7 +108,7 @@ async function pidOf(server: { url: string; headers: Record<string, string> }): 
 }
 
 test("starts a private authenticated server, restarts it after a crash and stops it on close", async () => {
-  const { dir, binary } = fakeBinary(fakeServer);
+  const { dir, binary } = fakeBinary();
   const warnings: string[] = [];
   const server = await startOwnedServer({
     root: join(dir, "runtime"),
@@ -124,7 +134,7 @@ test("starts a private authenticated server, restarts it after a crash and stops
 }, 30000);
 
 test("rejects a mismatched server version and terminates the child", async () => {
-  const { dir, binary } = fakeBinary(fakeServer);
+  const { dir, binary } = fakeBinary();
   const pidFile = join(dir, "pid");
   try {
     await expect(
@@ -152,8 +162,7 @@ test("uses the shared managed binary rather than a conflicting personal PATH bin
   ).rejects.toThrow("install the arise agent runtime");
   const managed = join(dir, ".local/share/arise/runtime");
   mkdirSync(managed, { recursive: true });
-  writeFileSync(join(managed, "opencode"), fakeServer);
-  chmodSync(join(managed, "opencode"), 0o755);
+  writeFakeServer(join(managed, "opencode"));
   const server = await startOwnedServer({
     root: join(dir, "runtime"),
     env: { ...process.env, HOME: dir, PATH: `${join(binary, "..")}:${process.env["PATH"]}` },
@@ -168,7 +177,7 @@ test("uses the shared managed binary rather than a conflicting personal PATH bin
 });
 
 test("refuses a mismatched executable before serving and rechecks every restart", async () => {
-  const { dir, binary } = fakeBinary(fakeServer);
+  const { dir, binary } = fakeBinary();
   try {
     await expect(
       startOwnedServer({
@@ -205,7 +214,7 @@ test("fails to start when the binary is missing or exits immediately", async () 
 }, 30000);
 
 test("requires a matching server API version again after a crash and kills an incompatible restart", async () => {
-  const { dir, binary } = fakeBinary(fakeServer);
+  const { dir, binary } = fakeBinary();
   const versionFile = join(dir, "version");
   const pidFile = join(dir, "pid");
   writeFileSync(versionFile, OPENCODE_VERSION);

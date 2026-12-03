@@ -23,6 +23,7 @@ export interface InspectionRequest {
   target: string | undefined;
   channel: Channel;
   preview: boolean;
+  newerOnly?: boolean;
 }
 
 export interface InspectionDeps {
@@ -65,6 +66,7 @@ export interface Pinned {
   asset: ManifestAsset;
   release: ReleaseInfo;
   fingerprint: string;
+  newerOnly?: boolean;
 }
 
 const MAX_METADATA = 256 * 1024;
@@ -151,8 +153,6 @@ function policyBlockers(deps: InspectionDeps, identity: Identity, release: Relea
   const blockers: Issue[] = [];
   const compared = semver.compare(release.version, identity.productVersion);
   if (compared === 0) blockers.push({ code: "already-current", message: `already running ${release.version}` });
-  if (compared < 0)
-    blockers.push({ code: "downgrade-blocked", message: "downgrades are not supported; restore a backup manually if you must go back" });
   if (!identity.installation.canApply) {
     blockers.push({
       code: "unsupported-installation",
@@ -203,6 +203,13 @@ export async function inspect(
   const picked = pick(request, catalog.releases);
   if (picked.release === undefined) return { pinned: undefined, view: empty(picked.issue ?? noRelease(request.target, request.channel)) };
   const release = picked.release;
+  const relation = semver.compare(release.version, identity.productVersion);
+  if ((relation < 0 && request.target === undefined) || (relation <= 0 && request.newerOnly === true)) {
+    return {
+      pinned: undefined,
+      view: empty({ code: "no-newer-release", message: "No newer release is available; select an exact version to downgrade." }),
+    };
+  }
   const policy = policyBlockers(deps, identity, release);
   const fetched = await fetchManifest(deps, release);
   const issues = {
@@ -210,6 +217,11 @@ export async function inspect(
     warnings: catalog.stale ? [{ code: "stale-catalog", message: "release data is stale; it is revalidated before applying" }] : [],
     packs: { blockers: 0, warnings: 0 },
   };
+  if (relation < 0)
+    issues.warnings.push({
+      code: "downgrade",
+      message: "This installs an older daemon. Features added since this release may no longer be available.",
+    });
   if ("code" in fetched) {
     issues.blockers.push(fetched);
     return { pinned: undefined, view: finish(context, issues, { release }, policy.noop) };
@@ -229,7 +241,17 @@ export async function inspect(
     { release, manifest: fetched.manifest, asset, keyId: fetched.keyId, room, fingerprint },
     policy.noop,
   );
-  const pinned = asset === undefined ? undefined : { view, manifest: fetched.manifest, asset, release, fingerprint };
+  const pinned =
+    asset === undefined
+      ? undefined
+      : {
+          view,
+          manifest: fetched.manifest,
+          asset,
+          release,
+          fingerprint,
+          newerOnly: request.newerOnly === true,
+        };
   return { pinned, view };
 }
 
@@ -274,6 +296,7 @@ function finish(
     fingerprint: facts.fingerprint ?? null,
     manifest: facts.manifest ?? null,
     keyId: facts.keyId ?? null,
+    newerOnly: request.newerOnly === true,
   });
   const issuesView = { ...issues };
   return {
