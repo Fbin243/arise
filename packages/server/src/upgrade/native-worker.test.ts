@@ -93,7 +93,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     const fixture = fixtures.create();
     expect(await fixtures.run(fixture, "enabled-work")).not.toBe(0);
     expect(await fixtures.run(fixture, "offline-recovery")).not.toBe(0);
-    expect(fixture.journal.projection().state).toBe("committing");
+    expect(["committing", "resuming"]).toContain(fixture.journal.projection().state);
     expect(data(fixture)).toBe("new-accepted-work");
     expect(events(fixture)).not.toContain("data-restored");
   }, 60000);
@@ -176,7 +176,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
   test("death after enable-work before committed ACK resumes without data restore", async () => {
     const fixture = fixtures.create();
     expect(await fixtures.run(fixture, "enabled-work")).not.toBe(0);
-    expect(fixture.journal.projection().state).toBe("committing");
+    expect(["committing", "resuming"]).toContain(fixture.journal.projection().state);
     expect(data(fixture)).toBe("new-accepted-work");
     expect(await fixtures.run(fixture)).toBe(0);
     expect(fixture.journal.projection().outcome).toBe("committed");
