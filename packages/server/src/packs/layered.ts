@@ -181,7 +181,8 @@ function combine<K extends RegistryKind>(
 }
 
 export function loadLayered(input: LayerInput): Layered {
-  const packs = discoverPacks(input);
+  const loadProblems: string[] = [];
+  const packs = discoverPacks(input, loadProblems);
   const active = packs.filter((pack) => pack.enabled && pack.tier !== "builtin");
   const builtin = packs.filter((pack) => pack.tier === "builtin");
   const plainLayers = [
@@ -198,7 +199,7 @@ export function loadLayered(input: LayerInput): Layered {
   ];
   const base = loadRegistriesUnchecked(plainLayers);
   const problems = [...base.problems, ...packs.flatMap((pack) => pack.problems)];
-  const loadProblems = [...base.problems, ...packs.flatMap((pack) => pack.loadProblems)];
+  loadProblems.push(...base.problems, ...packs.flatMap((pack) => pack.loadProblems));
   const diagnostics = [...base.diagnostics];
   const per: PerPack = new Map();
   for (const pack of active) {

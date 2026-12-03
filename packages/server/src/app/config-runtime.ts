@@ -315,7 +315,8 @@ export class ConfigRuntime {
     }
     const candidates = [base, ...repos];
     const problems = [...new Set(candidates.flatMap((candidate) => candidate.loaded.problems))];
-    if (candidates.some((candidate) => candidate.errors.length > 0)) return { applied: false, problems };
+    const errors = candidates.flatMap((candidate) => candidate.errors);
+    if (errors.length > 0) return { applied: false, problems: [...new Set([...problems, ...errors])] };
     this.applyBase(base.loaded);
     for (const candidate of repos) this.apply(candidate.rt, candidate.loaded);
     try {

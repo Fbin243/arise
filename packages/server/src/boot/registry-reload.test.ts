@@ -155,6 +155,15 @@ test("project schema and config errors block the entire candidate without treati
   expect(engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
 });
 
+function lockPack(home: string, id: string, version: string): void {
+  writeLock(join(home, "packs.lock"), {
+    lockVersion: 1,
+    packs: {
+      [id]: { version, source: id, commit: null, hash: hashTree(join(home, "packs", id, version)), dependencies: {}, explicit: true },
+    },
+  });
+}
+
 test("disk reload applies watcher edits despite unrelated disabled pack diagnostics", async () => {
   const id = "demo/unavailable";
   const version = "1.0.0";
@@ -162,12 +171,7 @@ test("disk reload applies watcher edits despite unrelated disabled pack diagnost
   const f = fixture({
     [`${directory}/arise-pack.yaml`]: `id: ${id}\nversion: ${version}\narise: '>=999'\nrequires: { integrations: [unavailable] }\n`,
   });
-  writeLock(join(f.home, "packs.lock"), {
-    lockVersion: 1,
-    packs: {
-      [id]: { version, source: id, commit: null, hash: hashTree(join(f.home, directory)), dependencies: {}, explicit: true },
-    },
-  });
+  lockPack(f.home, id, version);
   const problems = [expect.stringContaining("needs arise"), expect.stringContaining("requires integration unavailable")];
   expect(f.engine.reloadAll()).toEqual(expect.arrayContaining(problems));
   expect(f.engine.config.allPacks().find((pack) => pack.id === id)?.enabled).toBe(false);
@@ -184,6 +188,45 @@ test("disk reload applies watcher edits despite unrelated disabled pack diagnost
   });
   expect(f.engine.config.baseRegistries.watchers.get("demo-watch")?.value.run).toBe("poll.sh");
 });
+
+test("an installed manifest error rejects the disk candidate without dropping live pack definitions", async () => {
+  const id = "demo/installed";
+  const version = "1.0.0";
+  const directory = `packs/${id}/${version}`;
+  const manifestFile = `${directory}/arise-pack.yaml`;
+  const manifest = `id: ${id}\nversion: ${version}\narise: '*'\n`;
+  const f = fixture({ [manifestFile]: manifest, [`${directory}/watchers/from-pack.yaml`]: WATCHER });
+  lockPack(f.home, id, version);
+  expect(f.engine.reloadAll()).toEqual([]);
+  const before = f.engine.config.baseRegistries;
+  expect(before.watchers.get(`${id}:from-pack`)?.value.run).toBe("poll.sh");
+
+  const failures = [
+    { content: "[", error: "arise-pack.yaml:" },
+    { content: manifest.replace(version, "invalid"), error: "arise-pack.yaml: version:" },
+    { content: undefined, error: "arise-pack.yaml is missing" },
+  ];
+  for (const [i, failure] of failures.entries()) {
+    if (failure.content === undefined) rmSync(join(f.home, manifestFile));
+    else write(f.home, manifestFile, failure.content);
+    write(f.home, WATCHER_FILE, WATCHER.replace("poll.sh", `poll-${String(i)}.sh`));
+    expect((await attempts(f, i + 1))?.payload).toMatchObject({
+      applied: false,
+      problems: expect.arrayContaining([expect.stringContaining(`${join(f.home, manifestFile)}: pack ${id}@${version}: ${failure.error}`)]),
+    });
+    expect(f.engine.config.baseRegistries).toBe(before);
+    expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(false);
+  }
+  write(f.home, manifestFile, manifest);
+  write(f.home, WATCHER_FILE, WATCHER);
+  expect((await attempts(f, 4))?.payload).toMatchObject({ applied: true, problems: [] });
+  expect(f.engine.config.baseRegistries.watchers.has(`${id}:from-pack`)).toBe(true);
+  expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
+
+  write(f.home, manifestFile, "[");
+  expect(f.engine.reloadAll()).toEqual([]);
+  expect(f.engine.config.baseRegistries.watchers.has(`${id}:from-pack`)).toBe(false);
+}, 10_000);
 
 test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {
   const f = fixture();

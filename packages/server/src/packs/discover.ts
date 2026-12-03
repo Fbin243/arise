@@ -4,7 +4,7 @@ import type { Layer } from "@arise/core";
 import { satisfies } from "semver";
 import { z } from "zod";
 import { type IntegrationStates, integrationIssues } from "./integration-check.js";
-import { type Manifest, PACK_ID, readManifest, resolveConfig } from "./manifest.js";
+import { MANIFEST_FILE, type Manifest, PACK_ID, readManifest, resolveConfig } from "./manifest.js";
 import { type PackScope, installedPacks } from "./store.js";
 import { PackError, hashTree } from "./tree.js";
 
@@ -120,17 +120,27 @@ function builtinPacks(
   return out;
 }
 
-function installed(scope: PackScope, tier: PackTier, settings: PackSettings, apiVersion: number): LoadedPack[] {
+function installed(scope: PackScope, input: DiscoverInput, manifestProblems: string[] | undefined): LoadedPack[] {
   const out: LoadedPack[] = [];
   for (const pack of installedPacks(scope)) {
-    if (pack.manifest === undefined) continue;
+    if (pack.manifest === undefined) {
+      for (const problem of pack.problems) manifestProblems?.push(`${join(pack.dir, MANIFEST_FILE)}: ${problem}`);
+      continue;
+    }
     const tamper = pack.problems.length === 0 ? integrity(pack.dir, pack.entry.hash) : null;
     const problems = [...pack.problems, ...(tamper === null ? [] : [`pack ${pack.id}@${pack.version}: ${tamper}`])];
     out.push(
       settle(
-        { id: pack.id, version: pack.version, tier, dir: pack.dir, origin: originText(pack.id, pack.version), manifest: pack.manifest },
-        settings,
-        apiVersion,
+        {
+          id: pack.id,
+          version: pack.version,
+          tier: scope.kind,
+          dir: pack.dir,
+          origin: originText(pack.id, pack.version),
+          manifest: pack.manifest,
+        },
+        input.settings,
+        input.apiVersion,
         { load: problems },
       ),
     );
@@ -148,17 +158,15 @@ function checked(packs: LoadedPack[], states: IntegrationStates | undefined): Lo
   });
 }
 
-export function discoverPacks(input: DiscoverInput): LoadedPack[] {
+export function discoverPacks(input: DiscoverInput, manifestProblems?: string[]): LoadedPack[] {
   const { settings, apiVersion } = input;
   const project =
-    input.projectDir === null
-      ? []
-      : installed({ kind: "project", root: join(input.projectDir, ".arise") }, "project", settings, apiVersion);
+    input.projectDir === null ? [] : installed({ kind: "project", root: join(input.projectDir, ".arise") }, input, manifestProblems);
   const projectIds = new Set(project.map((pack) => pack.id));
   const user =
     input.home === null
       ? []
-      : installed({ kind: "user", root: input.home }, "user", settings, apiVersion).filter((pack) => !projectIds.has(pack.id));
+      : installed({ kind: "user", root: input.home }, input, manifestProblems).filter((pack) => !projectIds.has(pack.id));
   const builtin = builtinPacks(input.moduleLayers, settings, apiVersion, input.moduleStates).filter(
     (pack) => !projectIds.has(pack.id) && !user.some((other) => other.id === pack.id),
   );
