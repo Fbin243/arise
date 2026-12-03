@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { Store } from "@arise/core";
 import { createHmac } from "node:crypto";
 import { makeHarness } from "./harness.js";
 import { decideMerge } from "../packages/builtins/src/github/policy.js";
@@ -41,6 +42,10 @@ describe("merge policy", () => {
 
 describe("snapshot events", () => {
   const snap = createFakeGithub().pr;
+  const completionEvents = ["github.checks.completed", "github.ci.finished"];
+  const firstTime = "2026-12-03T10:00:00Z";
+  const nextTime = "2026-12-03T10:01:00Z";
+
   it("maps snapshots to idempotent events", () => {
     expect(eventsFromSnapshot("o/p", snap, false)).toEqual([]);
     const green = eventsFromSnapshot("o/p", { ...snap, ciState: "success" }, false);
@@ -63,6 +68,82 @@ describe("snapshot events", () => {
     ]);
     expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true)).toHaveLength(2);
   });
+
+  for (const state of ["failure", "success"] as const) {
+    it(`inserts both ${state} events once per completed attempt on the same head`, () => {
+      const store = new Store();
+      const check = { name: "test", id: 41, state, completedAt: firstTime };
+      const observe = (completedAt: string) =>
+        eventsFromSnapshot("o/p", { ...snap, ciState: state, checks: [{ ...check, completedAt }] }, false);
+      try {
+        for (const completedAt of [firstTime, nextTime]) {
+          const events = observe(completedAt);
+          expect(events.map((e) => e.name)).toEqual(completionEvents);
+          for (const event of events) {
+            expect(store.events.add({ ...event, source: "watcher" })).toMatchObject({
+              name: event.name,
+              key: event.key,
+              payload: { repo: "o/p", pr: 1, sha: "sha1", state },
+            });
+          }
+          for (const event of observe(completedAt)) {
+            expect(store.events.add({ ...event, source: "webhook" })).toBeUndefined();
+          }
+        }
+        for (const name of completionEvents) {
+          const rows = store.events.bus([name], 0);
+          expect(rows).toHaveLength(2);
+          expect(new Set(rows.map((row) => row.key)).size).toBe(2);
+        }
+      } finally {
+        store.close();
+      }
+    });
+  }
+
+  it("uses the latest matching completion and breaks timestamp ties by run ID, regardless of order", () => {
+    const state = "failure" as const;
+    const winner = { name: "test", id: 42, state, completedAt: nextTime };
+    const checks = [
+      { ...winner, id: 99, completedAt: firstTime },
+      { ...winner, id: 41 },
+      winner,
+      { ...winner, id: 50, state: "success" as const, completedAt: "2026-12-03T10:02:00Z" },
+      { ...winner, id: 51, state: "pending" as const, completedAt: "2026-12-03T10:02:00Z" },
+    ];
+    const keys = (items: typeof checks) => eventsFromSnapshot("o/p", { ...snap, ciState: state, checks: items }, false).map((e) => e.key);
+    expect(keys(checks)).toEqual(keys([winner]));
+    expect(keys(checks.toReversed())).toEqual(keys([winner]));
+    expect(keys([{ ...winner, id: 41 }])).not.toEqual(keys([winner]));
+    expect(keys([{ ...winner, completedAt: "invalid" }, winner])).toEqual(keys([winner]));
+  });
+
+  it("ignores newer non-required completions when required checks are configured", () => {
+    const required = { name: "test", id: 41, state: "failure" as const, completedAt: firstTime };
+    const unrelated = { ...required, name: "lint", id: 42, completedAt: nextTime };
+    const onlyRequired = withEffectiveCi({ ...snap, checks: [required] }, ["test"]);
+    const both = { ...snap, ciState: "failure" as const, checks: [required, unrelated] };
+    const events = eventsFromSnapshot("o/p", onlyRequired, false);
+    expect(eventsFromSnapshot("o/p", withEffectiveCi(both, ["test"]), false)).toEqual(events);
+    expect(eventsFromSnapshot("o/p", withEffectiveCi(both, []), false).map((e) => e.key)).not.toEqual(events.map((e) => e.key));
+  });
+
+  it("keeps the per-head keys when no completed run identifies the outcome", () => {
+    const failure = {
+      ...snap,
+      ciState: "failure" as const,
+      checks: [
+        { name: "status", state: "failure" as const },
+        { name: "running", state: "pending" as const, id: 41, completedAt: null },
+      ],
+    };
+    expect(eventsFromSnapshot("o/p", failure, false).map((e) => e.key)).toEqual(["o/p#1@sha1:checks:failure", "o/p#1@sha1:failure"]);
+    expect(eventsFromSnapshot("o/p", { ...snap, ciState: "none" }, true).map((e) => e.key)).toEqual([
+      "o/p#1@sha1:checks:success",
+      "o/p#1@sha1:success",
+    ]);
+  });
+
   it("derives status hints", () => {
     expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
     expect(hintOf({ ...snap, ciState: "failure" })).toEqual({ status: "ci_failed", lane: "waiting" });
@@ -236,10 +317,10 @@ describe("check evaluation", () => {
   it("collects runs, failed suites and statuses and splits out the review status", () => {
     const got = collectChecks(
       [
-        { name: "build", status: "completed", conclusion: "success" },
-        { name: "arise/review", status: "completed", conclusion: "success" },
-        { name: "test", status: "completed", conclusion: "failure", title: "2 failed" },
-        { name: "slow", status: "queued", conclusion: null },
+        { name: "build", status: "completed", conclusion: "success", id: 1, completed_at: "2026-12-03T10:00:00Z" },
+        { name: "arise/review", status: "completed", conclusion: "success", id: 2, completed_at: "2026-12-03T10:00:00Z" },
+        { name: "test", status: "completed", conclusion: "failure", title: "2 failed", id: 3, completed_at: "2026-12-03T10:00:00Z" },
+        { name: "slow", status: "queued", conclusion: null, id: 4, completed_at: null },
       ],
       [{ status: "completed", conclusion: "startup_failure", app: "github-actions" }],
       [
@@ -251,9 +332,9 @@ describe("check evaluation", () => {
     );
     expect(got.reviewOk).toBe(true);
     expect(got.checks).toEqual([
-      { name: "build", state: "success" },
-      { name: "test", state: "failure", detail: "failure: 2 failed" },
-      { name: "slow", state: "pending" },
+      { name: "build", state: "success", id: 1, completedAt: "2026-12-03T10:00:00Z" },
+      { name: "test", state: "failure", detail: "failure: 2 failed", id: 3, completedAt: "2026-12-03T10:00:00Z" },
+      { name: "slow", state: "pending", id: 4, completedAt: null },
       { name: "suite:github-actions", state: "failure" },
       { name: "ci/sim", state: "failure", detail: "no changelog" },
       { name: "ci/other", state: "success" },

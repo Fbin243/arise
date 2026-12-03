@@ -8,6 +8,8 @@ export interface CheckRunLike {
   status: string;
   conclusion: string | null;
   title?: string | null;
+  id: number;
+  completed_at: string | null;
 }
 
 export interface CheckSuiteLike {
@@ -16,7 +18,7 @@ export interface CheckSuiteLike {
   app: string;
 }
 
-export function runState(run: CheckRunLike): CheckState {
+export function runState(run: Pick<CheckRunLike, "name" | "status" | "conclusion">): CheckState {
   if (run.status !== "completed") return "pending";
   const c = run.conclusion ?? "";
   if (PASSED_CONCLUSIONS.includes(c)) return "success";
@@ -67,6 +69,17 @@ export function withEffectiveCi(snap: PrSnapshot, required: string[]): PrSnapsho
   return { ...snap, ciState: effectiveCi(snap, required), checks };
 }
 
+export function completionKey(checks: CheckInfo[], state: "success" | "failure"): string {
+  let latest: { id: number; time: number } | undefined;
+  for (const { id, completedAt, state: checkState } of checks) {
+    if (checkState !== state || id === undefined || completedAt == null) continue;
+    const time = Date.parse(completedAt);
+    if (!Number.isFinite(time)) continue;
+    if (latest === undefined || time > latest.time || (time === latest.time && id > latest.id)) latest = { id, time };
+  }
+  return latest === undefined ? "" : `:${latest.id}:${latest.time}`;
+}
+
 export function failedSummary(snap: Pick<PrSnapshot, "checks">): string {
   return snap.checks
     .filter((c) => c.state === "failure")
@@ -101,7 +114,7 @@ export function collectChecks(
   for (const r of runs) {
     if (r.name === reviewContext) continue;
     const state = runState(r);
-    checks.push(withDetail(r.name, state, detailOf(r.conclusion, r.title)));
+    checks.push({ ...withDetail(r.name, state, detailOf(r.conclusion, r.title)), id: r.id, completedAt: r.completed_at });
   }
   checks.push(...suiteFailures(suites));
   let reviewOk = false;

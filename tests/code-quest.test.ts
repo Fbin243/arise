@@ -138,6 +138,35 @@ describe("code-quest end to end", () => {
     expect(h.status(id)["merge"]).toBe("success");
   });
 
+  it("resolves the CI wait once for each failed completion on the same head", async () => {
+    const h = await makeHarness();
+    const id = await h.questId();
+    const watchKey = `quest:${id}:ci`;
+    expect(h.engine.store.watches.byKey(watchKey)).toMatchObject({ watcherId: "github.pr-status", status: "active" });
+    const failures = () => h.engine.store.transitions.list(id).filter((t) => t.stepId === "ci" && t.event === "outcome:fail");
+    const failed = { name: "test", state: "failure" as const, id: 41, completedAt: "2026-12-03T10:00:00Z" };
+    h.gh.pr.ciState = "failure";
+    h.gh.pr.checks = [failed];
+    await h.pollNow();
+    expect(failures()).toHaveLength(1);
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
+    expect(h.engine.store.facts.get(id, "pr.headSha")).toBe("sha1");
+    expect(h.status(id)["ci"]).toBe("wait");
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
+
+    await h.pollNow();
+    expect(failures()).toHaveLength(1);
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
+
+    h.gh.pr.checks = [{ ...failed, completedAt: "2026-12-03T10:01:00Z" }];
+    await h.pollNow();
+    expect(failures()).toHaveLength(2);
+    expect(h.engine.store.quests.must(id).stage).toBe("ci_wait");
+    expect(h.engine.store.facts.get(id, "pr.headSha")).toBe("sha1");
+    expect(h.status(id)["ci"]).toBe("wait");
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(3);
+  });
+
   it("nudges the implementer when changes are requested", async () => {
     const h = await makeHarness();
     await h.questId();

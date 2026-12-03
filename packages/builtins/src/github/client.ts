@@ -74,7 +74,14 @@ class OctokitClient implements GithubClient {
       octokit.paginate(octokit.pulls.listFiles, { ...s, pull_number: number, per_page: 100 }),
     ]);
     const collected = collectChecks(
-      checks.data.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, title: c.output?.title })),
+      checks.data.check_runs.map((c) => ({
+        name: c.name,
+        status: c.status,
+        conclusion: c.conclusion,
+        title: c.output?.title,
+        id: c.id,
+        completed_at: c.completed_at,
+      })),
       suites.data.check_suites.map((x) => ({ status: x.status, conclusion: x.conclusion, app: x.app?.slug ?? "unknown" })),
       status.data.statuses.map((x) => ({ context: x.context, state: x.state, description: x.description })),
       REVIEW_CONTEXT,

@@ -1,5 +1,5 @@
 import { type EmittedEvent, type StatusHint, z } from "@arise/sdk";
-import { failedSummary } from "./checks.js";
+import { completionKey, failedSummary } from "./checks.js";
 import type { PrSnapshot } from "./types.js";
 
 const base = { repo: z.string(), pr: z.coerce.number() };
@@ -32,13 +32,15 @@ export function eventsFromSnapshot(repo: string, snap: PrSnapshot, ciOptional: b
   const green = snap.ciState === "success" || (snap.ciState === "none" && ciOptional);
   if (green) {
     const payload = { ...common, state: "success" as const };
-    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:success` });
-    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:success` });
+    const completion = completionKey(snap.checks, payload.state);
+    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:success${completion}` });
+    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:success${completion}` });
   }
   if (snap.ciState === "failure") {
     const payload = { ...common, state: "failure" as const, failed: failedSummary(snap) };
-    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:failure` });
-    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:failure` });
+    const completion = completionKey(snap.checks, payload.state);
+    out.push({ name: "github.checks.completed", payload, key: `${id}@${snap.headSha}:checks:failure${completion}` });
+    out.push({ name: "github.ci.finished", payload, key: `${id}@${snap.headSha}:failure${completion}` });
   }
   if (snap.changesRequested) out.push({ name: "github.review.changes", payload: common, key: `${id}@${snap.headSha}:review` });
   if (snap.conflict) out.push({ name: "github.pr.conflict", payload: common, key: `${id}@${snap.headSha}:conflict` });
