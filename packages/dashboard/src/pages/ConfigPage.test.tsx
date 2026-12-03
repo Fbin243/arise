@@ -62,6 +62,42 @@ async function edit(container: ParentNode, raw: string) {
 }
 function saveButton(container: ParentNode) { return container.querySelector<HTMLButtonElement>('button[type="submit"]'); }
 
+test("Config validates unsaved YAML in its header without submitting or running server rules", async () => {
+  const { container, calls } = await render(() => config("model: user/default\n"));
+  const form = container.querySelector("form");
+  const header = form?.querySelector("header");
+  const validate = [...form?.querySelectorAll("button") ?? []].find((button) => button.textContent === "Validate");
+  expect([...form?.querySelectorAll("button") ?? []].map((button) => button.textContent)).toEqual(["Save", "Validate"]);
+  expect(header?.contains(saveButton(container))).toBe(true);
+  expect(header?.contains(validate ?? null)).toBe(true);
+  await edit(container, "- not a mapping");
+  await act(async () => validate?.click());
+  await settle();
+  const status = header?.querySelector('[role="status"]');
+  expect(status?.textContent).toContain("YAML must be a mapping");
+  await edit(container, "limits: { maxConcurrent: -1 }\n");
+  expect(status?.textContent).not.toContain("YAML must be a mapping");
+  await act(async () => validate?.click());
+  await settle();
+  expect(status?.textContent).toContain("Draft (browser)");
+  expect(status?.textContent).toContain("YAML syntax and mapping checked");
+  expect(calls.every((call) => call.method === "GET")).toBe(true);
+});
+
+test("Config validates its saved file without writing and labels server diagnostics", async () => {
+  const { container, calls } = await render((url) => url.pathname === "/api/registry/validate"
+    ? { ok: false, files: 1, problems: [{ path: "model", message: "Unknown model" }] }
+    : config("model: unknown/model\n"));
+  const validate = [...container.querySelectorAll<HTMLButtonElement>("form header button")].find((button) => button.textContent === "Validate");
+  await act(async () => validate?.click());
+  await settle();
+  expect(container.querySelector("form header [role=status]")?.textContent).toContain("Saved entry: Validation failed.");
+  expect(container.querySelector("form header [role=status]")?.textContent).toContain("model: Unknown model");
+  expect(calls.filter((call) => call.method !== "GET").map((call) => [call.method, call.url.pathname, call.body])).toEqual([
+    ["POST", "/api/registry/validate", { path: "/user/config.yaml" }],
+  ]);
+});
+
 test("Config renders one scoped YAML editor without schema forms and saves exact text", async () => {
   let raw = '# Config\nmodel: "test/default"\n';
   const { container, calls } = await render((_url, init) => {

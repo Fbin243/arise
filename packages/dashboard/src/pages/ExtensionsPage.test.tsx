@@ -4,7 +4,9 @@ import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
 import { act, type ReactNode } from "react";
 import { setHttpClient } from "../api";
+import { FactsPanel } from "../components/FactsPanel";
 import { ExtensionsPage } from "./ExtensionsPage";
+import { KeysPage } from "./KeysPage";
 
 const window = new Window({ url: "http://extensions.test/#/extensions" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -50,15 +52,19 @@ function integration(id: string, over: Record<string, unknown> = {}) {
   };
 }
 
-function serve(integrations: unknown[], packs: unknown[]) {
+function serve(integrations: unknown[], packs: unknown[], writes = new Map<string, unknown>()) {
   const methods: string[] = [];
   setHttpClient(createApiClient("http://extensions.test", async (request, init) => {
     methods.push(`${init?.method ?? "GET"} ${new URL(String(request)).pathname}`);
     const path = new URL(String(request)).pathname;
+    if (init?.body) writes.set(path, JSON.parse(String(init.body)));
     if (path === "/api/integrations") return Response.json({ items: integrations });
     if (path === "/api/packs") return Response.json({ packs, problems: [] });
     if (path === "/api/packs/outdated") return Response.json({ items: [] });
     if (path === "/api/packs/verify") return Response.json({ results: [] });
+    if (path === "/api/keys") return Response.json([]);
+    if (path === "/api/keys/TOKEN") return Response.json({ created: true, name: "TOKEN" });
+    if (path === "/api/quests/quest/facts") return Response.json({ changed: ["ready"] });
     return Response.json({});
   }));
   return methods;
@@ -76,6 +82,92 @@ async function render(node: ReactNode) {
 }
 
 const route = { tab: "extensions", id: null } as const;
+
+async function clickText(parent: ParentNode, label: string) {
+  const button = [...parent.querySelectorAll("button")].find((item) => item.textContent === label);
+  if (!button) throw new Error(`Missing ${label} button`);
+  await act(async () => button.click());
+}
+
+async function editField(parent: ParentNode, text: string, selector = "textarea") {
+  const field = parent.querySelector(selector);
+  if (!field) throw new Error(`Missing ${selector}`);
+  const prototype = field.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test("integration and pack config validate in their own headers and send only on Save", async () => {
+  const writes = new Map<string, unknown>();
+  serve(
+    [integration("code", { pack: { id: "arise/code", enabled: true, status: "active" } })],
+    [pack("arise/code", { tier: "builtin" })],
+    writes,
+  );
+  const page = await render(<ExtensionsPage route={route} />);
+  await clickText(page, "Config");
+  await clickText(page, "Pack config");
+  const integrationEditor = page.querySelector("[aria-label='code integration config editor']");
+  const packEditor = page.querySelector("[aria-label='arise/code pack config editor']");
+  if (!integrationEditor || !packEditor) throw new Error("Missing configuration editors");
+  for (const editor of [integrationEditor, packEditor]) {
+    expect([...editor.querySelectorAll("header button")].map((button) => button.textContent)).toEqual(["Save", "Validate"]);
+    await editField(editor, "[");
+    await clickText(editor, "Validate");
+    expect(editor.querySelector("header [role=status]")?.textContent).toContain("Draft (browser): Validation failed.");
+  }
+  await editField(integrationEditor, "[1]");
+  await editField(packEditor, "[1]");
+  await clickText(integrationEditor, "Validate");
+  await clickText(packEditor, "Validate");
+  expect(integrationEditor.querySelector("header [role=status]")?.textContent).toContain("JSON syntax checked");
+  expect(packEditor.querySelector("header [role=status]")?.textContent).toContain("JSON object");
+  await editField(packEditor, '{"limit":3}');
+  await clickText(packEditor, "Validate");
+  expect(packEditor.querySelector("header [role=status]")?.textContent).toContain("JSON object checked");
+  expect(writes.size).toBe(0);
+  await clickText(integrationEditor, "Save");
+  await clickText(packEditor, "Save");
+  expect(writes.get("/api/integrations/code/config")).toEqual({ value: [1] });
+  expect(writes.get("/api/packs/arise/code/settings")).toEqual({ config: { limit: 3 } });
+});
+
+test("Facts and Keys keep distinct submit and browser-only validation controls", async () => {
+  const writes = new Map<string, unknown>();
+  serve([], [], writes);
+  const page = await render(<><FactsPanel questId="quest" facts={{ ready: false }} /><KeysPage /></>);
+  await clickText(page, "Edit");
+  const facts = page.querySelector("form[aria-label='Facts editor']");
+  const key = page.querySelector("form[aria-label='Key editor']");
+  if (!facts || !key) throw new Error("Missing Facts or Keys editor");
+  for (const editor of [facts, key]) {
+    expect([...editor.querySelectorAll<HTMLButtonElement>("header button")].map((button) => [button.textContent, button.type])).toEqual([
+      ["Save", "submit"], ["Validate", "button"],
+    ]);
+  }
+  await editField(facts, "[]");
+  await clickText(facts, "Validate");
+  await clickText(key, "Validate");
+  expect(facts.querySelector("header [role=status]")?.textContent).toContain("Validation failed");
+  expect(key.querySelector("header [role=status]")?.textContent).toContain("valid environment variable name");
+  expect(key.querySelector("header [role=status]")?.textContent).toContain("non-empty, single-line value");
+  await editField(facts, '{"ready":true}');
+  await editField(key, " TOKEN ", "input:not([type=password])");
+  await editField(key, "test-value", "input[type=password]");
+  expect(key.querySelector("header [role=status]")?.textContent).toBe("");
+  await clickText(facts, "Validate");
+  await clickText(key, "Validate");
+  expect(facts.querySelector("header [role=status]")?.textContent).toContain("JSON object checked");
+  expect(key.querySelector("header [role=status]")?.textContent).toContain("Key name and value format checked");
+  expect(key.querySelector("header [role=status]")?.textContent).not.toContain("test-value");
+  expect(writes.size).toBe(0);
+  await clickText(facts, "Save");
+  await clickText(key, "Save");
+  expect(writes.get("/api/quests/quest/facts")).toEqual({ facts: { ready: true }, replace: true });
+  expect(writes.get("/api/keys/TOKEN")).toEqual({ value: "test-value" });
+});
 
 test("nests the bundled pack under its integration and lists only other packs below", async () => {
   serve(

@@ -12,6 +12,7 @@ interface Props {
   spec: FieldSpec;
   value: unknown;
   onChange: (value: unknown) => void;
+  onJsonEdit: (error: string | null | undefined) => void;
 }
 
 const fieldClass = `${field} w-full`;
@@ -67,8 +68,9 @@ function RefSelect({ spec, value, onChange }: Props) {
   );
 }
 
-function JsonField({ spec, value, onChange }: Props) {
-  const [text, setText] = useState(() => (value === undefined ? "" : JSON.stringify(value, null, 2)));
+function JsonField({ spec, value, onChange, onJsonEdit }: Props) {
+  const [initial] = useState(() => (value === undefined ? "" : JSON.stringify(value, null, 2)));
+  const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   return (
     <>
@@ -82,11 +84,14 @@ function JsonField({ spec, value, onChange }: Props) {
           setText(next);
           if (next.trim() === "") {
             setError(null);
+            onJsonEdit(next === initial ? undefined : null);
             onChange(undefined);
             return;
           }
           const parsed = parseJson(next);
           setError(parsed.ok ? null : parsed.error);
+          if (next === initial) onJsonEdit(undefined);
+          else onJsonEdit(parsed.ok ? null : parsed.error);
           if (parsed.ok) onChange(parsed.value);
         }}
       />

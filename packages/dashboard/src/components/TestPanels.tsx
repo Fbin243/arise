@@ -5,7 +5,6 @@ import { api, problemsOf } from "../api";
 import type { AgentTest, EntryDetail } from "../api";
 import { asStrings } from "../json";
 import { useScope } from "../scope";
-import { formatSchedule } from "../time";
 import { button, field, label, terminal } from "../ui";
 import { Badge, RankBadge } from "./Badge";
 import { ProblemList } from "./EmptyState";
@@ -28,22 +27,6 @@ function Out({ children }: { children: ReactNode }) {
 
 function Verdict({ ok, label: text }: { ok: boolean; label: string }) {
   return <Badge tone={ok ? "ok" : "bad"}>{text}</Badge>;
-}
-
-export function SkillTestPanel({ entry }: { entry: EntryDetail }) {
-  const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.testSkill(entry.id, scope.repo) });
-  return (
-    <Panel title="Check skill">
-      <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon="play" label="Run check" />
-        </button>
-        {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? `${String(run.data.bodyChars)} chars` : "empty body"} />}
-      </div>
-      {run.error && <ProblemList problems={problemsOf(run.error)} />}
-    </Panel>
-  );
 }
 
 function AgentBadges({ data }: { data: AgentTest }) {
@@ -167,57 +150,13 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   );
 }
 
-export function CronTestPanel({ entry }: { entry: EntryDetail }) {
-  const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.testCron(entry.id, scope.repo) });
-  return (
-    <Panel title="Validate cron job">
-      <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon="check" label="Validate" />
-        </button>
-        {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
-      </div>
-      {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && <ProblemList problems={run.data.problems} />}
-      {run.data && (
-        <ul className="m-0 list-none p-0 font-mono text-sm text-muted">
-          {(run.data.nextRuns ?? []).map((t) => (
-            <li key={t}>{formatSchedule(t)}</li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
-
-export function WebhookTestPanel({ entry }: { entry: EntryDetail }) {
-  const { scope } = useScope();
-  const run = useMutation({ mutationFn: () => api.validateWebhook(entry.id, scope.repo) });
-  return (
-    <Panel title="Validate webhook">
-      <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon="check" label="Validate" />
-        </button>
-        {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? "valid" : "invalid"} />}
-      </div>
-      {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && <ProblemList problems={run.data.problems} />}
-    </Panel>
-  );
-}
-
 export function ChannelTestPanel({ entry }: { entry: EntryDetail }) {
   const { scope } = useScope();
-  const check = useMutation({ mutationFn: (send: boolean) => api.testChannel(entry.id, scope.repo, send) });
+  const check = useMutation({ mutationFn: () => api.testChannel(entry.id, scope.repo, true) });
   return (
     <Panel title="Check channel">
       <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(false)}>
-          <ActionLabel icon="check" label="Validate" />
-        </button>
-        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(true)}>
+        <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate()}>
           <ActionLabel icon="send" label="Send test notification" showLabel />
         </button>
         {check.data && <Verdict ok={check.data.ok} label={check.data.ok ? "ok" : "failed"} />}

@@ -20,12 +20,10 @@ import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
 import { formatSchedule } from "../time";
 import { button, ghostButton, num, primaryButton, surface, table, tableBox, td, th } from "../ui";
-import { CronTestPanel } from "../components/TestPanels";
 import { OrphanInstances, TemplateInstances } from "../components/WatchInstances";
 import { WatchStartForm } from "../components/WatchStartForm";
 import { cronConfig } from "./registry-configs";
 
-const config = { ...cronConfig, below: (e: Parameters<typeof CronTestPanel>[0]["entry"]) => <CronTestPanel entry={e} /> };
 
 const statusTone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
   success: "ok",
@@ -306,11 +304,11 @@ export function CronPage({ route }: { route: Route }) {
         <PageTitle title="New cron job" actions={<Back onBack={() => setCreating(false)} />} />
         <RegistryEditor
           key="new"
-          kind={config.kind}
-          noun={config.noun}
+          kind={cronConfig.kind}
+          noun={cronConfig.noun}
           entry={null}
-          fields={config.fields}
-          template={config.template}
+          fields={cronConfig.fields}
+          template={cronConfig.template}
           onSaved={(id) => {
             setCreating(false);
             navigate("cron", id);
@@ -324,7 +322,7 @@ export function CronPage({ route }: { route: Route }) {
     return (
       <PageLayout>
         <PageTitle title={route.id} actions={<Back onBack={() => navigate("cron")} />} />
-        <RegistryDetail config={config} id={route.id} onDeleted={() => navigate("cron")} />
+        <RegistryDetail config={cronConfig} id={route.id} onDeleted={() => navigate("cron")} />
       </PageLayout>
     );
   }
