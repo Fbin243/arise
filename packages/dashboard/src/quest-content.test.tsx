@@ -112,7 +112,7 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     sessionId: "s", agent: "very-long-agent-name", title: "Work", created: 1, cost: 0,
     entries: [
       { kind: "text", ts: 1, text: "Older message", truncated: false },
-      { kind: "reasoning", ts: 2, text: "Private thought", truncated: false },
+      { kind: "reasoning", ts: 2, text: "Considered alternatives", truncated: false },
       { kind: "text", ts: 3, text: "first\nsecond", truncated: false },
       { kind: "text", ts: 4, text: "Latest message", truncated: false },
       { kind: "tool", ts: 5, name: "shell", summary: "Run tests", input: "bun test", output: "Tests passed", status: "completed", truncated: false },
@@ -120,7 +120,7 @@ test("unified logs keep tool input and output collapsed until explicitly expande
   };
   try {
     await act(async () => root.render(<TranscriptSessionView session={session} />));
-    expect(container.textContent).not.toContain("Private thought");
+    expect(container.textContent).not.toContain("Considered alternatives");
     expect(container.textContent).not.toContain("Older message");
     expect(container.querySelectorAll("time")).toHaveLength(0);
     await act(async () => container.querySelector("summary")?.click());
@@ -131,20 +131,27 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     const name = container.querySelector("summary[title]");
     expect(name?.className).toContain("truncate");
     expect(name?.className).toContain("whitespace-nowrap");
-    const older = [...container.querySelectorAll("details")].find((element) => element.querySelector("summary")?.textContent === "Earlier logs (1)");
+    const older = [...container.querySelectorAll("details")].find((element) => element.querySelector("summary")?.textContent === "Earlier logs (2)");
     if (!older) throw new Error("Missing older logs toggle");
     expect(older.open).toBe(false);
+    expect(older.querySelector("[data-transcript-anchor='2:reasoning:0']")).toBeNull();
     await act(async () => older.querySelector("summary")?.click());
     expect(older.open).toBe(true);
     expect(container.textContent).toContain("Older message");
-    expect(container.querySelectorAll("time")).toHaveLength(4);
+    const reasoning = older.querySelector("[data-transcript-anchor='2:reasoning:0']");
+    expect(reasoning?.querySelector("span")?.textContent).toBe("reasoning");
+    expect(reasoning?.querySelector("pre")?.textContent).toBe("Considered alternatives");
+    expect(container.querySelectorAll("time")).toHaveLength(5);
     const tool = [...container.querySelectorAll("details")].find((element) => element.querySelector(":scope > summary")?.textContent?.includes("Run tests"));
     expect(tool?.open).toBe(false);
     expect(tool?.querySelector("summary")?.textContent).toContain("Run tests");
     if (!tool) throw new Error("Missing tool details");
+    expect(tool.textContent).not.toContain("bun test");
+    expect(tool.textContent).not.toContain("Tests passed");
     await act(async () => tool.querySelector("summary")?.click());
     expect(tool.open).toBe(true);
-    expect(tool?.textContent).toContain("Tests passed");
+    expect(tool.textContent).toContain("bun test");
+    expect(tool.textContent).toContain("Tests passed");
   } finally {
     await act(async () => root.unmount());
     container.remove();
