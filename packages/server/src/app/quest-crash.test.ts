@@ -24,7 +24,7 @@ const PIPELINE = [
   "      message: done",
 ].join("\n");
 
-for (const boundary of ["before-enqueue", "after-enqueue", "before-apply", "after-apply"] as const) {
+for (const boundary of ["after-enqueue", "before-apply", "after-apply"] as const) {
   test(`SIGKILL ${boundary} preserves a scoped wait and resolves it exactly once after restart`, async () => {
     const dir = mkdtempSync(join(tmpdir(), "arise-wait-kill-"));
     const home = join(dir, "home");

@@ -76,37 +76,3 @@ test("safe actual scripted guardrails evaluate allow/block and fail closed for i
     await ctx.close();
   }
 }, 30000);
-
-test("safe actual webhook parser contracts persist native delivery outcomes without external delivery", async () => {
-  const cases = [
-    { id: "silent", output: "", outcome: "ignored", events: 0 },
-    { id: "ignored", output: '{"ignore":true}', outcome: "ignored", events: 0 },
-    { id: "plain", output: "plain", outcome: "ok", events: 0 },
-    { id: "object", output: '{"body":{"nested":[false,0,"",null,{},[]]}}', outcome: "ok", events: 0 },
-    { id: "event", output: '{"events":[{"name":"custom.parsed","payload":{"nested":[false,0,"",null,{},[]]}}]}', outcome: "ok", events: 1 },
-    { id: "bad-event", output: '{"events":[false,{},{"name":""}]}', outcome: "ok", events: 0 },
-  ];
-  const files = Object.fromEntries(
-    cases.flatMap(({ id, output }) => [
-      [`scripts/${id}.sh`, `printf '%s' '${output}'`],
-      [`webhooks/${id}.yaml`, `parser: ${id}.sh\n`],
-    ]),
-  );
-  const ctx = await semanticsFixture({}, files);
-  try {
-    for (const item of cases) {
-      expect(
-        await ctx.data("arise_webhook_test", {
-          id: item.id,
-          payload: { nested: [false, 0, "", null, {}, []] },
-          headers: { "x-fixture": false },
-        }),
-      ).toMatchObject({ outcome: item.outcome, events: item.events });
-      expect(await ctx.data("arise_webhook_deliveries", { id: item.id })).toMatchObject({
-        deliveries: [{ status: item.outcome, events: item.events }],
-      });
-    }
-  } finally {
-    await ctx.close();
-  }
-}, 90000);

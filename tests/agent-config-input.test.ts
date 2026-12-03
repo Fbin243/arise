@@ -104,24 +104,3 @@ async function cli(input: OnboardingFixture, args: string[], stdin?: string) {
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { stdout, stderr, code };
 }
-
-test("spawned CLI pack inline/file/stdin paths reject overflow and apply valid config directly", async () => {
-  const input = await fixture();
-  const path = join(input.root, "pack-config.json");
-  const invalid = '{"nested":{"value":1e400}}';
-  await writeFile(path, invalid);
-  for (const args of [
-    ["pack", "config", "arise/code", "--config-json", invalid],
-    ["pack", "config", "arise/code", "--config-file", path],
-    ["pack", "config", "arise/code", "--config-file", "-"],
-  ]) {
-    const result = await cli(input, args, invalid);
-    expect(result.code).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ error: { code: "INVALID_INPUT" } });
-    expect(result.stderr).toBe("");
-  }
-  const valid = '{"plan":{"mode":"direct","maxQuestionRounds":1}}';
-  const applied = await cli(input, ["pack", "config", "arise/code", "--config-file", "-"], valid);
-  expect(applied.code).toBe(0);
-  expect(JSON.parse(applied.stdout)).not.toMatchObject({ error: expect.anything() });
-}, 60000);

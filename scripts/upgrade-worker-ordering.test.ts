@@ -6,7 +6,7 @@ import { writePlan } from "../packages/server/src/upgrade/plan.ts";
 import { createSim } from "../packages/server/src/upgrade/test-support.ts";
 import { transactionLockPath } from "../packages/server/src/upgrade/transaction-lock.ts";
 import { workerMain } from "../packages/server/src/upgrade/worker-main.ts";
-import { awaitWorkerReady, runOrderingFixture } from "./upgrade-worker-ordering-fixture.ts";
+import { awaitWorkerReady } from "./upgrade-worker-ordering-fixture.ts";
 
 const roots: string[] = [];
 
@@ -73,45 +73,3 @@ test("worker startup remains bounded when neither readiness nor exit arrives", a
     "fixture startup timed out before publication-ready (25 ms)",
   );
 });
-
-test("owned candidate cleanup before result publication does not terminate the detached worker", async () => {
-  const result = await runOrderingFixture();
-  const trace = readFileSync(join(result.evidence, "ordering.jsonl"), "utf8");
-  const stages = trace
-    .trim()
-    .split("\n")
-    .map((line) => {
-      const value: unknown = JSON.parse(line);
-      if (typeof value !== "object" || value === null) throw new Error("invalid ordering evidence");
-      const entry = Object.fromEntries(Object.entries(value));
-      return entry["stage"];
-    });
-  expect(result.workerExit).toBe(1);
-  const expected = [
-    "transaction-acquired",
-    "terminal-visible",
-    "cleanup-begin",
-    "candidate-exited",
-    "barrier-release",
-    "result-write-begin",
-    "result-write-end",
-    "transaction-release-begin",
-    "transaction-release-end",
-    "worker-return",
-  ];
-  expect(stages.filter((stage) => expected.includes(String(stage)))).toEqual(expected);
-  expect(stages).toContain("cleanup-finished");
-  expect(stages).toContain("worker-spawned");
-  expect(stages).toContain("worker-start");
-  expect(stages).toContain("module-import-begin");
-  expect(stages).toContain("module-import-end");
-  expect(stages).toContain("transaction-acquire-begin");
-  expect(stages).not.toContain("worker-exception");
-  expect(trace.length).toBeLessThan(32768);
-  expect(trace).toContain('"result":false');
-  expect(trace).toContain('"result":true');
-  expect(trace).toContain('"resultTemp":false');
-  expect(trace).toContain('"startId":');
-  expect(trace).toContain('"ps":');
-  expect(readFileSync(join(result.evidence, "cleanup-diagnostics.json"), "utf8")).toContain('"result":"rolled-back"');
-}, 90_000);

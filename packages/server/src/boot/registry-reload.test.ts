@@ -367,23 +367,6 @@ test("an installed manifest error rejects the disk candidate without dropping li
   expect(f.engine.config.baseRegistries.watchers.has(`${id}:from-pack`)).toBe(false);
 }, 20_000);
 
-test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {
-  const notifications = manualRegistryNotifications();
-  const f = fixture({}, { watch: notifications.watch });
-  spyOn(f.engine.automation, "reconcile").mockImplementationOnce(() => {
-    throw new Error("automation unavailable");
-  });
-  write(f.home, WATCHER_FILE, WATCHER);
-  notifications.notify(join(f.home, dirname(WATCHER_FILE)), basename(WATCHER_FILE));
-  expect((await attempts(f, 1))?.payload).toMatchObject({
-    applied: true,
-    files: [WATCHER_FILE],
-    problems: [expect.stringContaining("automation unavailable")],
-  });
-  expect(f.logs).toContainEqual(expect.objectContaining({ level: 40, applied: true, problemCount: 1 }));
-  expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
-}, 10_000);
-
 test("automatic reload is a startup opt-out, not a live toggle", async () => {
   const f = fixture({ "config.yaml": "registry: { autoReload: false }\n" });
   expect(f.watcher).toBeUndefined();

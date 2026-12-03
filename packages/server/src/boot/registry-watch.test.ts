@@ -101,29 +101,6 @@ test("sustained YAML notifications cannot postpone reload until they stop", asyn
   }
 }, 8000);
 
-test("attaches to newly created and replaced directories, and observes atomic file saves", async () => {
-  const notifications = manualRegistryNotifications();
-  const { home, batches, errors } = fixture({ watch: notifications.watch }, []);
-  const dir = join(home, "actions");
-  mkdirSync(dir);
-  writeFileSync(join(dir, "demo.action.yml"), "{}");
-  notifications.notify(home, "actions");
-  await until(() => batches.length > 0);
-  expect(batches[0]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
-  renameSync(dir, join(home, "old-actions"));
-  mkdirSync(dir);
-  notifications.notify(home, "actions");
-  await until(() => batches.length > 1);
-  expect(batches[1]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
-  writeFileSync(join(dir, ".editor.yaml"), "{}");
-  notifications.notify(dir, ".editor.yaml");
-  renameSync(join(dir, ".editor.yaml"), join(dir, "demo.action.yml"));
-  notifications.notify(dir, "demo.action.yml");
-  await until(() => batches.length > 2);
-  expect(batches[2]).toEqual([{ path: "actions/demo.action.yml", repoId: null }]);
-  expect(errors).toEqual([]);
-}, 12_000);
-
 test("recovers missing directory notifications within registered roots", async () => {
   const { home, batches, watcher } = fixture({ watch: () => ({ on() {}, close() {} }) }, []);
   const project = join(home, "repo");

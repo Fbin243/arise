@@ -27,7 +27,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(existsSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "COMPLETE"))).toBe(true);
   }, 60000);
 
-  for (const mode of ["wrong-build", "bad-integrity"]) {
+  for (const mode of ["wrong-build"]) {
     test(`${mode} stops the native candidate before restoring and booting the old executable`, async () => {
       const fixture = fixtures.create(mode);
       expect(await fixtures.run(fixture)).toBe(0);

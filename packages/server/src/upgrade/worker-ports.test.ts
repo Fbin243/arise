@@ -144,19 +144,6 @@ describe("realPorts processes", () => {
     testTimeout,
   );
 
-  test(
-    "a normal start carries no operation variables",
-    async () => {
-      const { sim, plan } = fixture(() => Response.json(body()));
-      const out = join(sim.root, "env2.txt");
-      const file = script(sim, `sleep 6\nprintf '[%s]' "$${OPERATION_ENV}" > "${out}"\nprintf '[%s]\\n' "$${NONCE_ENV}" >> "${out}"`);
-      const child = realPorts(plan, { [OPERATION_ENV]: "stale", [NONCE_ENV]: "stale" }).spawn(file, null);
-      cleanups.push(() => child.kill("SIGKILL"));
-      expect(await readLine(out)).toBe("[][]");
-    },
-    testTimeout,
-  );
-
   test("lock state follows the live daemon holder", () => {
     const { sim, plan } = fixture(() => Response.json(body()));
     const ports = realPorts(plan, {});

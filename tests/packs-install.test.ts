@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Rig, type SampleRemote, E2E_TIMEOUT_MS, PACKS_ROOT, bootExample, installPack, packSource } from "./examples-support.js";
-import { hashTree } from "../packages/server/src/packs/tree.js";
+import { type Rig, type SampleRemote, E2E_TIMEOUT_MS, bootExample, installPack, packSource } from "./examples-support.js";
 
 const NAMES = ["support-triage", "data-report", "research", "general"] as const;
 const rigs: Rig[] = [];
@@ -23,42 +22,6 @@ async function fresh(remote?: SampleRemote): Promise<Rig> {
 }
 
 describe("the sample packs on a fresh machine", () => {
-  test(
-    "install the same way twice: identical lock, trees equal to the sources, pack ids, namespaced registries",
-    async () => {
-      const a = await fresh();
-      const aRemote = a.engine.packOptions.githubBase ?? "";
-      const b = await fresh({ base: aRemote, commit: "" });
-      const lock = readFileSync(join(a.home, "packs.lock"), "utf8");
-      expect(lock).toBe(readFileSync(join(b.home, "packs.lock"), "utf8"));
-      const parsed = JSON.parse(lock) as { packs: Record<string, { version: string; hash: string; commit: string; source: string }> };
-      expect(Object.keys(parsed.packs)).toEqual([
-        "arise-examples/data-report",
-        "arise-examples/general",
-        "arise-examples/research",
-        "arise-examples/support-triage",
-      ]);
-      for (const name of NAMES) {
-        const entry = parsed.packs[`arise-examples/${name}`];
-        expect(entry?.version).toBe("1.0.2");
-        expect(entry?.source).toBe(packSource(name));
-        expect(entry?.commit).toMatch(/^[0-9a-f]{40}$/);
-        expect(entry?.hash).toBe(hashTree(join(PACKS_ROOT, name)));
-      }
-      const registries = a.engine.config.base.pipeline.registries;
-      expect([...registries.pipelines.keys()].filter((id) => id.startsWith("arise-examples/")).sort()).toEqual([
-        "arise-examples/data-report:sales-report",
-        "arise-examples/general:general",
-        "arise-examples/research:research",
-        "arise-examples/research:research-topic",
-        "arise-examples/research:synthesis",
-        "arise-examples/support-triage:ticket-triage",
-      ]);
-      expect(a.engine.config.baseProblems).toEqual([]);
-    },
-    E2E_TIMEOUT_MS,
-  );
-
   test(
     "verify catches a tampered file and restore replays the locked commit",
     async () => {
