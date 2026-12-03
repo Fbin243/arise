@@ -1,5 +1,15 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { OpenCode } from "@opencode/client";
+import { OPENCODE_VERSION } from "./policy.js";
+import { executableVersion } from "./server.js";
+
+export function fixtureBinary() {
+  const binary = join(homedir(), ".local/share/arise/runtime/opencode");
+  const check = existsSync(binary) ? Bun.spawnSync([binary, "--version"]) : undefined;
+  return { binary, available: check?.exitCode === 0 && executableVersion(check.stdout.toString()) === OPENCODE_VERSION };
+}
 
 export async function startFixtureService(binary: string, root: string, home: string, inherited: NodeJS.ProcessEnv) {
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });

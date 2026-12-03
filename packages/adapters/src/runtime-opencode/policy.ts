@@ -59,7 +59,7 @@ export function skillName(skill: BoundSkill): string {
 }
 
 export function serverName(mcp: BoundMcp): string {
-  return `arise-${mcp.id.replace(/[^a-zA-Z0-9_-]/g, "_")}-${digest(mcp)}`;
+  return `arise-${mcp.id.replace(/[^a-zA-Z0-9-]/g, "-")}-${digest(mcp)}`;
 }
 
 function shellRules(binding: AgentBinding): Rule[] {
@@ -91,12 +91,23 @@ function canOptIn(action: string): boolean {
   return TOOL_CLASSES[action] === "safe" || ["shell", "webfetch", "websearch", "external_directory"].includes(action);
 }
 
+function allowRules(action: string): Rule[] {
+  const allow: Rule = { action, resource: "*", effect: "allow" };
+  if (action !== "read") return [allow];
+  return [
+    allow,
+    { action, resource: "*.env", effect: "deny" },
+    { action, resource: "*.env.*", effect: "deny" },
+    { action, resource: "*.env.example", effect: "allow" },
+  ];
+}
+
 function toggleRules(tools: Record<string, boolean>): Rule[] {
   const rules: Rule[] = [];
   for (const [action, enabled] of Object.entries(tools)) {
     if (action === "*") continue;
     if (!enabled) rules.push({ action: TOOL_CLASSES[action] === "edit" ? "edit" : action, resource: "*", effect: "deny" });
-    else if (canOptIn(action)) rules.push({ action, resource: "*", effect: "allow" });
+    else if (canOptIn(action)) rules.push(...allowRules(action));
   }
   return rules;
 }
@@ -106,7 +117,7 @@ export function permissions(profile: Profile): Rule[] {
   const rules: Rule[] = [{ action: "*", resource: "*", effect: "deny" }];
   if (tools["*"] !== false) {
     for (const [action, category] of Object.entries(TOOL_CLASSES)) {
-      if (category === "safe") rules.push({ action, resource: "*", effect: "allow" });
+      if (category === "safe") rules.push(...allowRules(action));
     }
   }
   return [

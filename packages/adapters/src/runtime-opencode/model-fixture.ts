@@ -1,3 +1,30 @@
+import type { Host } from "../opencode-client.js";
+
+export async function toolResult(host: Host, sessionId: string | undefined, tool: string) {
+  if (sessionId === undefined) throw new Error("missing fixture session");
+  const context = await host.sessions.context({ sessionID: sessionId });
+  const call = context
+    .flatMap((message) => (message.type === "assistant" ? message.content : []))
+    .findLast((part) => part.type === "tool" && part.name === tool);
+  return { status: call?.type === "tool" ? call.state.status : undefined, context: JSON.stringify(context) };
+}
+
+function toolNames(body: object): string[] {
+  if (!("tools" in body) || !Array.isArray(body.tools)) return [];
+  const names: string[] = [];
+  for (const entry of body.tools as unknown[]) {
+    const fn = typeof entry === "object" && entry !== null && "function" in entry ? entry.function : undefined;
+    if (typeof fn === "object" && fn !== null && "name" in fn && typeof fn.name === "string") names.push(fn.name);
+  }
+  return names;
+}
+
+export function parseRequest(text: string | undefined): { offered: string[]; prompt: string } {
+  const body: unknown = JSON.parse(text ?? "{}");
+  if (typeof body !== "object" || body === null) return { offered: [], prompt: "" };
+  return { offered: toolNames(body), prompt: "messages" in body ? JSON.stringify(body.messages) : "" };
+}
+
 function lastUserText(messages: unknown): string {
   if (!Array.isArray(messages)) return "";
   for (const message of [...messages].reverse() as unknown[]) {

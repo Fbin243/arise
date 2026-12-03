@@ -63,6 +63,31 @@ test("requires workspace write and uses the shared edit action for all mutations
   }
 });
 
+test("protects dotenv files whenever read is granted without reopening denied reads", () => {
+  for (const tools of [{}, { "*": false, read: true }]) {
+    const rules = permissions({ ...profile, tools });
+    expect(effect(rules, "read", "src/ordinary.txt")).toBe("allow");
+    expect(effect(rules, "read", "src/.env")).toBe("deny");
+    expect(effect(rules, "read", "src/.env.local")).toBe("deny");
+    expect(effect(rules, "read", "src/service.env")).toBe("deny");
+    expect(effect(rules, "read", "src/.env.example")).toBe("allow");
+  }
+  for (const tools of [{ "*": false }, { read: false }]) {
+    expect(effect(permissions({ ...profile, tools }), "read", ".env.example")).toBe("deny");
+  }
+});
+
+test("does not grant an unbound MCP server whose ID extends the bound action prefix", () => {
+  const bound = { id: "docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const name = serverName(bound);
+  const unbound = serverName({ ...bound, id: `${name.slice("arise-".length)}_other` });
+  const rules = permissions({ ...profile, binding: { ...profile.binding, mcps: [bound] } });
+  expect(effect(rules, `${name}_lookup`)).toBe("allow");
+  expect(effect(rules, `${unbound}_lookup`)).toBe("deny");
+  expect(unbound.startsWith(name)).toBe(true);
+  expect(unbound).not.toContain("_");
+});
+
 test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP tools/resources", () => {
   const skill = { id: "style", description: "", body: "Follow style", path: "/source" };
   const mcp = { id: "docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };

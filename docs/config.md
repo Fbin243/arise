@@ -179,7 +179,7 @@ OpenCode is the only installed runtime. Other runtime ids fail registry validati
 
 ### OpenCode permissions
 
-For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list`, todo tools and `compress`, then add only what the agent declares. The legacy `runtimeOptions.opencode.tools["*"]: false` also suppresses those default grants unless individually enabled. `"*": true` does not grant additional actions. Skill and MCP access can be denied with tool toggles, but enabled access still requires the corresponding bindings.
+For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list`, todo tools and `compress`, then add only what the agent declares. The `read` tool denies `*.env` and `*.env.*` files, except `*.env.example`. The legacy `runtimeOptions.opencode.tools["*"]: false` also suppresses those default grants unless individually enabled. `"*": true` does not grant additional actions. Skill and MCP access can be denied with tool toggles, but enabled access still requires the corresponding bindings.
 
 | Agent declares                                         | Effect                                                                                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
