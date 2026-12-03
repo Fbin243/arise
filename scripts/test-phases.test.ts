@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BENCHMARK = "packages/core/src/jobs/bench.test.ts";
+const OPENCODE_SERVER = "packages/adapters/src/runtime-opencode/server.test.ts";
 
 function fixture(cwd: string, file: string): void {
   const path = join(cwd, file);
@@ -16,10 +17,11 @@ function fixture(cwd: string, file: string): void {
   );
 }
 
-test("the benchmark runs exactly once outside the parallel phase and contributes coverage", () => {
+test("the benchmark and OpenCode server run in their isolated phases and contribute coverage", () => {
   const cwd = mkdtempSync(join(tmpdir(), "arise-test-phases-"));
   try {
     fixture(cwd, BENCHMARK);
+    fixture(cwd, OPENCODE_SERVER);
     fixture(cwd, "packages/server/src/app/quest-crash.test.ts");
     fixture(cwd, "regular.test.ts");
     const script = fileURLToPath(new URL("./test-phases.ts", import.meta.url));
@@ -31,6 +33,11 @@ test("the benchmark runs exactly once outside the parallel phase and contributes
     expect(report("subprocess")).not.toContain(source);
     expect(report("parallel")).not.toContain(source);
     expect(report("")).toContain(source);
+    const serverSource = "packages/adapters/src/runtime-opencode/fixture.ts";
+    expect(report("benchmark")).not.toContain(serverSource);
+    expect(report("subprocess")).toContain(serverSource);
+    expect(report("parallel")).not.toContain(serverSource);
+    expect(report("")).toContain(serverSource);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
