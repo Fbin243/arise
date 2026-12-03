@@ -38,6 +38,32 @@ export const markdownUrl: UrlTransform = (value, key, node) => {
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
+type MarkdownNode = ReturnType<typeof parser.parse> | ReturnType<typeof parser.parse>["children"][number];
+
+function spanningCodeStart(node: MarkdownNode, cutoff: number): number | undefined {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start !== undefined && start >= cutoff) return undefined;
+  if (end !== undefined && end <= cutoff) return undefined;
+  if (node.type === "inlineCode") return start;
+  if (!("children" in node)) return undefined;
+  for (const child of node.children) {
+    const found = spanningCodeStart(child, cutoff);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+export function markdownPreview(text: string, cutoff: number): string {
+  const prefix = text.slice(0, cutoff);
+  if (!prefix.includes("`")) return prefix;
+  const start = spanningCodeStart(parser.parse(text), cutoff);
+  if (start === undefined) return prefix;
+  const opener = /^`+/.exec(prefix.slice(start))?.[0];
+  if (!opener || start + opener.length >= cutoff) return prefix.slice(0, start);
+  return `${prefix} ${opener}`;
+}
+
 function collect(parent: Container, pieces: string[]): void {
   for (const child of parent.children) {
     if (child.type === "text") pieces.push(child.value);

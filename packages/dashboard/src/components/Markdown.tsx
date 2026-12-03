@@ -1,8 +1,8 @@
 import type { Components } from "react-markdown";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { markdownLinks, markdownUrl } from "../markdown-content";
+import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 
 const heading = "mt-4 mb-2 font-display font-semibold tracking-wide text-fg first:mt-0";
@@ -52,14 +52,19 @@ export const Markdown = memo(function Markdown({ text, clippedWord = false }: { 
 export function ExpandableMarkdown({ text, selected }: { text: string; selected: number }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => { if (selected > 0) setExpanded(true); }, [selected]);
-  if (text.length <= 600 || expanded || selected > 0) return <Markdown text={text} />;
-  const previewLength = 300;
-  const prefix = text.slice(0, previewLength + 1);
-  const paragraphEnd = prefix.lastIndexOf("\n\n");
-  const wordEnd = prefix.search(/\s\S*$/u);
-  const end = paragraphEnd > 0 ? paragraphEnd : wordEnd;
+  const collapsed = text.length > 600 && !expanded && selected <= 0;
+  const preview = useMemo(() => {
+    if (!collapsed) return;
+    const limit = 300;
+    const prefix = text.slice(0, limit + 1);
+    const paragraphEnd = prefix.lastIndexOf("\n\n");
+    const wordEnd = prefix.search(/\s\S*$/u);
+    const end = paragraphEnd > 0 ? paragraphEnd : wordEnd;
+    return { text: markdownPreview(text, end > 0 ? end : limit), clippedWord: end <= 0 };
+  }, [collapsed, text]);
+  if (!preview) return <Markdown text={text} />;
   return <>
-    <Markdown text={prefix.slice(0, end > 0 ? end : previewLength)} clippedWord={end <= 0} />
+    <Markdown text={preview.text} clippedWord={preview.clippedWord} />
     <button type="button" className="cursor-pointer text-accent underline" onClick={() => setExpanded(true)}>Show full message</button>
   </>;
 }

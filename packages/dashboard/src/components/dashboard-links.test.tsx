@@ -119,6 +119,32 @@ test("assistant Markdown preview shows a clipped single word without a partial l
   expect(named<HTMLAnchorElement>("a", text).href).toBe(text);
 });
 
+test("assistant Markdown preview keeps links and references inside a code span crossing the cutoff inert", async () => {
+  const value = repositoryContext({ "pr.repo": "tools/demo" });
+  const snippet = "https://example.com/in-code #321";
+  const text = `[guide](https://example.com/guide) #123 and \`\` ${snippet} ${"code tail ".repeat(80)}\`inside \`\` hidden prose`;
+  await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
+  const destinations = () => [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  const complete = ["https://example.com/guide", "https://github.com/tools/demo/issues/123"];
+  expect(destinations()).toEqual(complete);
+  expect(container.querySelector("code")?.textContent).toContain(snippet);
+  expect(container.textContent).not.toContain("hidden prose");
+  expect(container.querySelector("code")?.textContent?.length).toBeLessThan(300);
+  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  expect(destinations()).toEqual(complete);
+  expect(container.querySelector("code")?.textContent).toContain(snippet);
+  expect(container.textContent).toContain("hidden prose");
+});
+
+test("assistant Markdown preview does not treat unmatched or escaped backticks as code", async () => {
+  const value = repositoryContext({ "pr.repo": "tools/demo" });
+  const text = `\\\` escaped and \`\` unmatched https://example.com/prose #321 ${"prose ".repeat(120)}`;
+  await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
+  expect(container.querySelector("code")).toBeNull();
+  expect(named<HTMLAnchorElement>("a", "https://example.com/prose").href).toBe("https://example.com/prose");
+  expect(named<HTMLAnchorElement>("a", "#321").href).toBe("https://github.com/tools/demo/issues/321");
+});
+
 test("Markdown keeps punctuation outside email autolinks after decoding text", async () => {
   await render(<Markdown text="Email &#40;first&#64;example.com&#41; and &#91;second&#64;example.com&#93;." />);
   expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
