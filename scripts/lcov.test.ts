@@ -30,3 +30,13 @@ describe("lcov", () => {
     expect(percent({ hit: 0, total: 0 })).toBe(100);
   });
 });
+
+it("parseLcov merges repeated records of the same file by summing hits", () => {
+  const files = parseLcov("SF:a.ts\nDA:1,0\nDA:2,1\nend_of_record\nSF:a.ts\nDA:1,2\nDA:3,0\nend_of_record\n");
+  expect(files).toHaveLength(1);
+  expect([...(files[0]?.lines ?? [])]).toEqual([
+    [1, 2],
+    [2, 1],
+    [3, 0],
+  ]);
+});
