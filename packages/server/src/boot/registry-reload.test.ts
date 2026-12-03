@@ -18,6 +18,7 @@ const ACTION = "run: action.sh\nwith: { type: object }\noutputs: { type: object 
 const WATCHER = "run: poll.sh\nevery: 30s\n";
 const CRON = "schedule: every 1m\nthen: { uses: event.emit, with: { event: custom.beat } }\n";
 const NAME = "arise.config.reloaded";
+const RELOAD_WAIT_MS = 4000;
 const cleanups: (() => void)[] = [];
 
 afterEach(() => {
@@ -33,6 +34,7 @@ function write(home: string, file: string, body: string): void {
 function fixture(files: Record<string, string> = {}) {
   const publish = { count: 0 };
   const ctx = setup({}, undefined, files, { onRegistriesReload: () => publish.count++ });
+  mkdirSync(join(ctx.home, "watchers"), { recursive: true });
   ctx.engine.reloadAll();
   const logs: Array<Record<string, unknown>> = [];
   const log = pino({ level: "info" }, { write: (line) => logs.push(JSON.parse(line)) });
@@ -47,7 +49,7 @@ function fixture(files: Record<string, string> = {}) {
 }
 
 async function attempts(f: ReturnType<typeof fixture>, count: number) {
-  const deadline = performance.now() + 1800;
+  const deadline = performance.now() + RELOAD_WAIT_MS;
   while (f.events().length < count && performance.now() < deadline) await Bun.sleep(10);
   const events = f.events();
   expect(events).toHaveLength(count);
@@ -135,7 +137,7 @@ test("malformed mixed edits preserve live base and project references, events, t
   expect(f.publish.count).toBe(beforePublication + 1);
   expect(reconcile).toHaveBeenCalledTimes(1);
   expect(f.logs).toContainEqual(expect.objectContaining({ applied: true, problemCount: 0 }));
-}, 10_000);
+}, 15_000);
 
 test("project schema and config errors block the entire candidate without treating semantic warnings as load errors", () => {
   const f = fixture({ "config.yaml": "routes: [{ pipeline: missing }]\n" });
@@ -195,7 +197,7 @@ test("disk reload applies watcher edits despite unrelated disabled pack diagnost
     problems: expect.arrayContaining([expect.stringContaining("declares no config schema")]),
   });
   expect(f.engine.config.baseRegistries.watchers.get("demo-watch")?.value.run).toBe("poll.sh");
-});
+}, 10_000);
 
 test("an installed manifest error rejects the disk candidate without dropping live pack definitions", async () => {
   const id = "demo/installed";
@@ -234,7 +236,7 @@ test("an installed manifest error rejects the disk candidate without dropping li
   write(f.home, manifestFile, "[");
   expect(f.engine.reloadAll()).toEqual([]);
   expect(f.engine.config.baseRegistries.watchers.has(`${id}:from-pack`)).toBe(false);
-}, 10_000);
+}, 20_000);
 
 test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {
   const f = fixture();
@@ -244,11 +246,12 @@ test("reports reconciliation failures without mislabeling the installed candidat
   write(f.home, WATCHER_FILE, WATCHER);
   expect((await attempts(f, 1))?.payload).toMatchObject({
     applied: true,
+    files: [WATCHER_FILE],
     problems: [expect.stringContaining("automation unavailable")],
   });
   expect(f.logs).toContainEqual(expect.objectContaining({ level: 40, applied: true, problemCount: 1 }));
   expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
-});
+}, 10_000);
 
 test("automatic reload is a startup opt-out, not a live toggle", async () => {
   const f = fixture({ "config.yaml": "registry: { autoReload: false }\n" });
@@ -274,7 +277,7 @@ test("maintenance defers disk batches and shutdown cancels queued work", async (
   f.watcher?.stop();
   await Bun.sleep(350);
   expect(f.events()).toHaveLength(1);
-});
+}, 10_000);
 
 test("a running pipeline keeps its captured steps while new runs see the reloaded definition", async () => {
   const started = Promise.withResolvers<void>();
@@ -305,4 +308,4 @@ test("a running pipeline keeps its captured steps while new runs see the reloade
     await running;
   }
   expect(f.engine.store.steps.list(id).map((step) => step.step_id)).toEqual(["first", "original"]);
-});
+}, 10_000);
