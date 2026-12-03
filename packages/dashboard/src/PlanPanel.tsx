@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { ActionLabel } from "./components/Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { memo, useState } from "react";
 import { api, type PlanQuestion, type QuestDetail } from "./api";
-import { actions, button, field, option, planBox, planPre, planTitle, primaryButton, questionSet, reason } from "./ui";
+import { ActionLabel } from "./components/Icon";
+import { Markdown } from "./components/Markdown";
+import { actions, button, field, ghostButton, option, planBox, planPre, planTitle, primaryButton, questionSet, reason } from "./ui";
 
 interface Answer {
   part: string;
@@ -100,6 +101,33 @@ function QuestionForm({
   );
 }
 
+const PlanPreview = memo(function PlanPreview({ text, revision }: { text: string; revision: number }) {
+  const [raw, setRaw] = useState(false);
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className={planTitle}>Plan · revision {revision}</h3>
+        <button
+          type="button"
+          className={`${ghostButton} focus-visible:border-accent aria-pressed:border-accent aria-pressed:text-accent`}
+          aria-pressed={raw}
+          onClick={() => setRaw((previous) => !previous)}
+        >
+          Raw text
+        </button>
+      </div>
+      <div
+        role="region"
+        aria-label="Plan preview"
+        tabIndex={0}
+        className="min-w-0 max-w-full max-h-[min(60dvh,40rem)] overflow-y-auto border border-line bg-bg p-2.5 focus-visible:outline-accent"
+      >
+        {raw ? <pre className="text-sm whitespace-pre-wrap wrap-anywhere">{text}</pre> : <Markdown text={text} />}
+      </div>
+    </>
+  );
+});
+
 export function PlanPanel({ data }: { data: QuestDetail }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
@@ -114,7 +142,7 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
   if (plan.state === "asking") {
     return (
       <section className={planBox}>
-        <h3 className={planTitle}>Questions · round {plan.questionRounds}</h3>
+        <h3 className={`${planTitle} mb-3`}>Questions · round {plan.questionRounds}</h3>
         {plan.questions.length > 0 ? (
           <QuestionForm
             key={plan.questionRounds}
@@ -148,9 +176,8 @@ export function PlanPanel({ data }: { data: QuestDetail }) {
   }
   if (plan.state === "approval") {
     return (
-      <section className={planBox}>
-        <h3 className={planTitle}>Plan · revision {plan.revisionRounds}</h3>
-        <pre className={planPre}>{plan.text}</pre>
+      <section className={`${planBox} min-w-0`}>
+        <PlanPreview key={plan.revisionRounds} revision={plan.revisionRounds} text={plan.text ?? ""} />
         <textarea
           className={`${field} mt-2 min-h-18 w-full`}
           value={text}
