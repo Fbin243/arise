@@ -41,11 +41,11 @@ function skillCommand(options: AgentDistributionOptions, operation: "install" | 
 
 function connectionCommand(options: AgentDistributionOptions) {
   return defineCommand({
-    meta: { name: "connect", description: "Preview an explicit version-verified config merge or print a manual descriptor" },
+    meta: { name: "connect", description: "Preview an explicit config merge or print a manual descriptor" },
     args: {
       ...selectionArgs,
       config: { type: "string", description: "Explicit existing OpenCode JSON/JSONC config path" },
-      "client-version": { type: "string", description: "Exact installed client version; supported OpenCode schema is 2.3.2" },
+      "client-version": { type: "string", description: "Installed client version, recorded in the result" },
     },
     async run({ args }) {
       if (args.config !== undefined) {

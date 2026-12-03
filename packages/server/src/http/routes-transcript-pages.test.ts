@@ -54,7 +54,7 @@ const success: TranscriptPageResult = {
     consistency: "live",
     upstreamStorageBound: "unknown",
     upstreamBounded: "contract-only",
-    clientVersion: "2.3.2",
+    clientVersion: "1.0.0",
     serverVersionPolicy: "2.3.0",
     serverCompatibility: "unverified",
     privacy: "text-only-redacted",

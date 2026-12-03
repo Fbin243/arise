@@ -28,8 +28,6 @@ The prepared workflow is `.github/workflows/release.yml`. The operator confirmed
 
 ## CI enforcement and runner prerequisites
 
-The primary CI check, enabled Linux full check and release verification require `bun scripts/runtime-release.ts --check` before accepting the full suite. It checks the existing managed executable at `$HOME/.local/share/arise/runtime/opencode` against the exact SDK pin, including the official `opencode v` version label. It does not download, install or repair anything. Missing, mismatched or failing runtime prerequisites block the job instead of silently accepting the real-runtime suite's optional local skips. Provisioning an approved isolated, credential-free runner environment and controlled loopback acceptance remains an operator responsibility; the preflight is not that isolation or provenance proof.
-
 The primary Mac job also checks the generated config schema before coverage. All full-check jobs retain package floors and diff coverage. Diff coverage prefers fetched `origin/main`, falls back to local `main` for offline work, and fails if neither reference or its merge base is available. Complete checkout history is required; an absent local branch must not turn coverage into a successful skip. These workflow/source guards are locally regression-tested, not evidence that authorized CI has run on the final revision or that branch protection requires the jobs.
 
 ## Ordered release sequence

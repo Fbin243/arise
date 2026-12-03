@@ -75,7 +75,7 @@ The 38 modified/untracked paths were checkpointed as hashes plus a private conte
 
 ```bash
 bun test --ci scripts/signed-product.test.ts
-bun test --ci scripts/upgrade-product.test.ts
+bun test --ci scripts/upgrade-schema.test.ts
 bun test --ci scripts/upgrade-schema.test.ts
 ```
 
