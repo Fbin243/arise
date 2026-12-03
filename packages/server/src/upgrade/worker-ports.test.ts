@@ -89,6 +89,9 @@ describe("realPorts over HTTP", () => {
 });
 
 describe("realPorts processes", () => {
+  const waitMs = 30_000;
+  const testTimeout = 2 * waitMs + 5_000;
+
   function script(sim: ReturnType<typeof createSim>, text: string): string {
     const file = join(sim.root, "fake-daemon");
     writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
@@ -96,43 +99,63 @@ describe("realPorts processes", () => {
     return file;
   }
 
-  async function until(check: () => boolean): Promise<void> {
-    for (let i = 0; i < 100 && !check(); i++) await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  async function until<T>(read: () => T | undefined, description: string): Promise<T> {
+    const deadline = performance.now() + waitMs;
+    for (;;) {
+      const value = read();
+      if (value !== undefined) return value;
+      if (performance.now() >= deadline) throw new Error(`Timed out waiting for ${description}`);
+      await Bun.sleep(50);
+    }
   }
 
-  test("a maintenance daemon gets the operation and nonce, never the desktop parent, and runs detached with its own log", async () => {
-    const { sim, plan } = fixture(() => Response.json(body()));
-    const out = join(sim.root, "env.txt");
-    const pgid = join(sim.root, "group.txt");
-    const file = script(
-      sim,
-      `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nsleep 5`,
-    );
-    const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
-    const child = ports.spawn(file, "op1");
-    cleanups.push(() => child.kill("SIGKILL"));
-    await until(() => existsSync(out));
-    await until(() => existsSync(pgid) && readFileSync(pgid, "utf8").trim() !== "");
-    expect(readFileSync(pgid, "utf8").trim()).toBe(String(child.pid));
-    expect(readFileSync(out, "utf8").trim()).toBe(`${sim.home}|op1|nonce-1||daemon`);
-    expect(child.alive()).toBe(true);
-    expect(child.stopped?.()).toBe(false);
-    expect(ports.adopt(child.pid)).toBeUndefined();
-    child.kill("SIGTERM");
-    await until(() => !child.alive());
-    expect(existsSync(join(sim.home, "logs", "upgrade-op1.log"))).toBe(true);
-    expect(ports.adopt(2 ** 22 + 999)).toBeUndefined();
-    child.kill("SIGTERM");
-  });
+  function readLine(file: string): Promise<string> {
+    return until(() => {
+      const output = existsSync(file) ? readFileSync(file, "utf8") : "";
+      return output.endsWith("\n") ? output.trim() : undefined;
+    }, `complete daemon output at ${file}`);
+  }
 
-  test("a normal start carries no operation variables", async () => {
-    const { sim, plan } = fixture(() => Response.json(body()));
-    const out = join(sim.root, "env2.txt");
-    const file = script(sim, `echo "[$${OPERATION_ENV}][$${NONCE_ENV}]" > "${out}"`);
-    realPorts(plan, { [OPERATION_ENV]: "stale", [NONCE_ENV]: "stale" }).spawn(file, null);
-    await until(() => existsSync(out));
-    expect(readFileSync(out, "utf8").trim()).toBe("[][]");
-  });
+  test(
+    "a maintenance daemon gets the operation and nonce, never the desktop parent, and runs detached with its own log",
+    async () => {
+      const { sim, plan } = fixture(() => Response.json(body()));
+      const out = join(sim.root, "env.txt");
+      const pgid = join(sim.root, "group.txt");
+      const file = script(
+        sim,
+        `echo "$ARISE_HOME|$${OPERATION_ENV}|$${NONCE_ENV}|$ARISE_PARENT_PID|$1" > "${out}"\nps -o pgid= -p $$ > "${pgid}"\nexec sleep 60`,
+      );
+      const ports = realPorts(plan, { ARISE_PARENT_PID: "4242", EXTRA: "kept" });
+      const child = ports.spawn(file, "op1");
+      cleanups.push(() => child.kill("SIGKILL"));
+      const [env, group] = await Promise.all([readLine(out), readLine(pgid)]);
+      expect(group).toBe(String(child.pid));
+      expect(env).toBe(`${sim.home}|op1|nonce-1||daemon`);
+      expect(child.alive()).toBe(true);
+      expect(child.stopped?.()).toBe(false);
+      expect(ports.adopt(child.pid)).toBeUndefined();
+      child.kill("SIGTERM");
+      await until(() => child.stopped?.() || undefined, "the detached daemon process group to stop");
+      expect(existsSync(join(sim.home, "logs", "upgrade-op1.log"))).toBe(true);
+      expect(ports.adopt(2 ** 22 + 999)).toBeUndefined();
+      child.kill("SIGTERM");
+    },
+    testTimeout,
+  );
+
+  test(
+    "a normal start carries no operation variables",
+    async () => {
+      const { sim, plan } = fixture(() => Response.json(body()));
+      const out = join(sim.root, "env2.txt");
+      const file = script(sim, `sleep 6\nprintf '[%s]' "$${OPERATION_ENV}" > "${out}"\nprintf '[%s]\\n' "$${NONCE_ENV}" >> "${out}"`);
+      const child = realPorts(plan, { [OPERATION_ENV]: "stale", [NONCE_ENV]: "stale" }).spawn(file, null);
+      cleanups.push(() => child.kill("SIGKILL"));
+      expect(await readLine(out)).toBe("[][]");
+    },
+    testTimeout,
+  );
 
   test("lock state follows the live daemon holder", () => {
     const { sim, plan } = fixture(() => Response.json(body()));
