@@ -4,6 +4,41 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-03
+
+### Fixed
+
+- OpenCode quota failures that carry the HTTP status only in the response body now switch to another provider account and continue the step instead of pausing the quest.
+- The compiled fixture daemon in the release verify job gets 25 seconds to become ready, so a loaded runner no longer fails the release.
+
+### Changed
+
+- Dashboard refreshes registry, config and cron live without refetching (#98).
+- Dashboard renders the plan shown for approval as Markdown (#114).
+
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- OpenCode agents can use skills and tools they were not explicitly granted (#150).
+- DCP context limits are configurable per model (#109).
+- The daemon reloads `~/.arise` registry files when they are edited on disk (#138).
+- Long step output is written to quest files instead of being dropped (#113).
+- Live log shows agent reasoning, colors failed tools and shows a typing indicator for running tools (#94, #105).
+
+### Changed
+
+- Dashboard forms use one Save and one check button (#102); version and upgrade merge into one header button (#96); the skills list is compact (#101).
+- The Quests page caches longer and relies on SSE (#99).
+- The CLI no longer asks for interactive approval on every command.
+
+### Fixed
+
+- Step watch `quest.advance` runs, so quests no longer wait forever (#137).
+- claude-agent connect/external no longer returns 404 (#83).
+- Quest detail live log auto-scrolls to the latest entry (#84) and reveals grouped logs in anchored batches.
+- The CLI approval prompt no longer prints "Cannot call write after a stream was destroyed" (#90).
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
