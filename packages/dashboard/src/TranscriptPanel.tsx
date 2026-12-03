@@ -8,6 +8,7 @@ import { transcriptDocuments } from "./transcript-documents";
 import { useFindDocuments } from "./page-find-index";
 import { Collapsible } from "./components/Collapsible";
 import { LoadingIndicator } from "./components/EmptyState";
+import { TypingIndicator } from "./components/TypingIndicator";
 import { RuntimeQuestions } from "./RuntimeQuestions";
 import { DeferredDetails } from "./components/DeferredDetails";
 import { TranscriptNavigation, TranscriptViewport } from "./TranscriptViewport";
@@ -53,13 +54,17 @@ function ToolContent({ entry, active, retainOnInactive, index, indexed, selected
     <DeferredDetails className={transcriptEntry} active={running} busy={running} retainOnInactive={retainOnInactive} forceOpen={selected} indexed={indexed} text={`${entry.input}\n${entry.output}`} summary={<summary className={`${transcriptSummary} flex flex-wrap items-baseline gap-2`}>
         <span className={style.badge}>{category}</span>
         <span data-find-document={`${index}:name`} className={style.title}>{entry.name}</span>
-        <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted"><ExpandableText text={entry.summary || "Processing ..."} /></span>
-        <span className={toolStatusTone[entry.status]}>{statusMark(entry.status)}</span>
+        <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted">{entry.summary.trim() && <ExpandableText text={entry.summary} />}</span>
+        {running ? <TypingIndicator /> : <span className={toolStatusTone[entry.status]}>{statusMark(entry.status)}</span>}
       </summary>}>
-      <div className={transcriptIoLabel}>Input</div>
-      <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input.trim() ? entry.input : "Processing ..."} /></pre>
-      <div className={transcriptIoLabel}>Output</div>
-      <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output.trim() ? entry.output : "Processing ..."} /></pre>
+      {entry.input.trim() && <>
+        <div className={transcriptIoLabel}>Input</div>
+        <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input} /></pre>
+      </>}
+      {entry.output.trim() && <>
+        <div className={transcriptIoLabel}>Output</div>
+        <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output} /></pre>
+      </>}
       <Truncated entry={entry} />
     </DeferredDetails>
   );
@@ -295,7 +300,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
       </summary>}>
       {!turn && <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>}
-      {entries.length === 0 && <div className={transcriptEmpty}>{active ? "Processing ..." : "No entries"}</div>}
+      {entries.length === 0 && <div className={transcriptEmpty}>{active ? <TypingIndicator /> : "No entries"}</div>}
       {history}
       <HistoryDetails rows={newer} view={view} newer />
     </DeferredDetails>
