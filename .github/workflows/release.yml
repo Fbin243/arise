@@ -62,6 +62,9 @@ jobs:
         run: bun run forbidden-paths
       - run: bun run check
         timeout-minutes: 30
+      - name: native upgrade and recovery tests
+        run: bun run test:native
+        timeout-minutes: 15
       - run: bun run audit
   cli:
     needs: verify
