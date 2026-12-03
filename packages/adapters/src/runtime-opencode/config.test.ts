@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -206,6 +207,77 @@ test("keeps a linked DCP file and leaves the linked configuration untouched", ()
     new RuntimeConfig(root, () => undefined, undefined, customLimits);
     expect(readFileSync(path, "utf8")).toBe(legacy);
     expect(readFileSync(original, "utf8")).toBe(legacy);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function tokenLimit(value: number) {
+  return { default: { min: value, max: value }, byModel: {} };
+}
+
+function interruptDcpUpdate(root: string, stage: "prepare" | "payload" | "finalize"): void {
+  const rename = fs.renameSync;
+  let payloadPublished = false;
+  const path = join(root, "config", "dcp.json");
+  const fingerprint = join(root, "config", ".arise-dcp.sha256");
+  const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+    if (to === fingerprint && ((!payloadPublished && stage === "prepare") || (payloadPublished && stage === "finalize"))) {
+      throw new Error(`interrupted ${stage}`);
+    }
+    if (to === path && stage === "payload") throw new Error(`interrupted ${stage}`);
+    rename(from, to);
+    if (to === path) payloadPublished = true;
+  });
+  try {
+    expect(() => new RuntimeConfig(root, () => undefined, undefined, tokenLimit(70000))).toThrow(`interrupted ${stage}`);
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test.each(["prepare", "payload", "finalize"] as const)("recovers DCP ownership after interruption at %s", (stage) => {
+  const root = mkdtempSync(join(tmpdir(), "arise-dcp-interrupted-"));
+  try {
+    const config = new RuntimeConfig(root, () => undefined, undefined, tokenLimit(60000));
+    const path = join(config.directory, "dcp.json");
+    interruptDcpUpdate(root, stage);
+    expect(readFileSync(path, "utf8")).toContain(`"maxContextLimit":${stage === "finalize" ? 70000 : 60000}`);
+    new RuntimeConfig(root, () => undefined, undefined, tokenLimit(80000));
+    expect(readFileSync(path, "utf8")).toContain('"maxContextLimit":80000');
+    expect(readFileSync(join(config.directory, ".arise-dcp.sha256"), "utf8")).toMatch(/^[a-f0-9]{64}$/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each(["payload", "finalize"] as const)("preserves user edits after interruption at %s", (stage) => {
+  const root = mkdtempSync(join(tmpdir(), "arise-dcp-interrupted-edit-"));
+  try {
+    const config = new RuntimeConfig(root, () => undefined, undefined, tokenLimit(60000));
+    const path = join(config.directory, "dcp.json");
+    interruptDcpUpdate(root, stage);
+    const installed = readFileSync(path, "utf8");
+    const edit = installed.replaceAll(String(stage === "payload" ? 60000 : 70000), String(stage === "payload" ? 70000 : 60000));
+    expect(edit).not.toBe(installed);
+    writeFileSync(path, edit);
+    new RuntimeConfig(root, () => undefined, undefined, tokenLimit(80000));
+    expect(readFileSync(path, "utf8")).toBe(edit);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("finalizes ownership without replacing an already installed DCP payload", () => {
+  const root = mkdtempSync(join(tmpdir(), "arise-dcp-interrupted-noop-"));
+  try {
+    const config = new RuntimeConfig(root, () => undefined, undefined, tokenLimit(60000));
+    const path = join(config.directory, "dcp.json");
+    interruptDcpUpdate(root, "finalize");
+    const inode = statSync(path).ino;
+    new RuntimeConfig(root, () => undefined, undefined, tokenLimit(70000));
+    expect(statSync(path).ino).toBe(inode);
+    expect(readFileSync(join(config.directory, ".arise-dcp.sha256"), "utf8")).toMatch(/^[a-f0-9]{64}$/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

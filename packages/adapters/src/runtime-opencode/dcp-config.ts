@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { type BigIntStats, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { AriseConfig } from "@arise/core";
@@ -51,25 +51,48 @@ function isLegacy(contents: Buffer): boolean {
   }
 }
 
-function writePrivate(path: string, contents: string): void {
+function stagePrivate(path: string, contents: string, publish: (tmp: string) => void): void {
   const tmp = `${path}.${randomUUID()}.tmp`;
-  writeFileSync(tmp, contents, { mode: 0o600, flag: "wx" });
   try {
-    renameSync(tmp, path);
+    writeFileSync(tmp, contents, { mode: 0o600, flag: "wx" });
+    publish(tmp);
   } finally {
     rmSync(tmp, { force: true });
   }
 }
 
-function shouldReplace(path: string, fingerprint: string, desired: string): boolean {
-  const stat = lstatSync(path, { throwIfNoEntry: false });
-  if (stat === undefined) return true;
-  if (!stat.isFile()) return false;
+function writePrivate(path: string, contents: string): void {
+  stagePrivate(path, contents, (tmp) => renameSync(tmp, path));
+}
+
+function fileStamp(stat: BigIntStats, digest: string): string {
+  return `${stat.dev}:${stat.ino}:${stat.birthtimeNs}:${digest}`;
+}
+
+function publishDcp(path: string, fingerprint: string, desired: string, previous?: string): void {
+  const digest = hash(desired);
+  stagePrivate(path, desired, (tmp) => {
+    const next = fileStamp(lstatSync(tmp, { bigint: true }), digest);
+    writePrivate(fingerprint, `${previous ?? ""}\n${next}`);
+    renameSync(tmp, path);
+    writePrivate(fingerprint, digest);
+  });
+}
+
+function updateDcp(path: string, fingerprint: string, desired: string, stat: BigIntStats): void {
+  if (!stat.isFile()) return;
   const current = readFileSync(path);
-  if (current.equals(Buffer.from(desired))) return false;
-  if (isLegacy(current)) return desired !== LEGACY_TEXT;
-  if (!lstatSync(fingerprint, { throwIfNoEntry: false })?.isFile()) return false;
-  return hash(current) === readFileSync(fingerprint, "utf8");
+  const digest = hash(current);
+  const stamp = fileStamp(stat, digest);
+  const recorded = lstatSync(fingerprint, { throwIfNoEntry: false })?.isFile() ? readFileSync(fingerprint, "utf8") : "";
+  const pending = recorded.split("\n").includes(stamp);
+  if (current.equals(Buffer.from(desired))) {
+    if (pending) writePrivate(fingerprint, digest);
+    return;
+  }
+  const legacy = isLegacy(current);
+  if (legacy && desired === LEGACY_TEXT) return;
+  if (legacy || pending || recorded === digest) publishDcp(path, fingerprint, desired, stamp);
 }
 
 export function writeDcp(directory: string, limits: AriseConfig["contextLimits"] | undefined): void {
@@ -77,7 +100,7 @@ export function writeDcp(directory: string, limits: AriseConfig["contextLimits"]
   const path = join(directory, "dcp.json");
   const fingerprint = join(directory, ".arise-dcp.sha256");
   const desired = renderDcp(limits);
-  if (!shouldReplace(path, fingerprint, desired)) return;
-  writePrivate(path, desired);
-  writePrivate(fingerprint, hash(desired));
+  const stat = lstatSync(path, { throwIfNoEntry: false, bigint: true });
+  if (stat === undefined) publishDcp(path, fingerprint, desired);
+  else updateDcp(path, fingerprint, desired, stat);
 }

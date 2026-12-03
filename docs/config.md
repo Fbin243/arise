@@ -93,6 +93,8 @@ Restart the Arise daemon to apply changes. DCP 3.2.1 reads its settings during p
 
 In the owned runtime's configuration directory (`$ARISE_HOME/runtime/opencode/config` for the main server), Arise creates `dcp.json` if neither DCP file exists. It updates an existing `dcp.json` only if it matches the complete legacy Arise defaults (regardless of formatting and key order) or the fingerprint of the last Arise-generated file. Arise preserves `dcp.jsonc` and skips generation when it is present. It also preserves malformed JSON and edits to `dcp.json` that match neither the legacy defaults nor the fingerprint, even if the only edit to a fingerprinted file is formatting. To let YAML manage the limits again, back up and move your custom DCP files out of the owned configuration directory, then restart. Arise does not change DCP's own precedence for repository `.opencode/dcp.json(c)` files.
 
+If generation is interrupted, the next start can recover ownership and apply the current YAML limits. Recovery verifies both the file identity and its exact contents before treating an interrupted update as Arise-owned.
+
 ### Routes
 
 New work from the CLI, MCP, dashboard, a chat integration or a module passes through request ingress. The daemon resolves it to one pipeline or rejects it, recording `request.received` and the decision. Order of precedence:
