@@ -13,14 +13,12 @@ import { Pager, usePaging } from "../components/Pager";
 import { FilterSelect } from "../components/Page";
 import { EditButton, ManagedPage } from "../components/ManagedPage";
 import { matchesQuery } from "../filter";
-import { WebhookTestPanel } from "../components/TestPanels";
 import { parseJson } from "../json";
 import type { Route } from "../router";
 import { formatSchedule } from "../time";
 import { button, field, ghostButton, num, surface, table, tableBox, td, th } from "../ui";
 import { webhooksConfig } from "./registry-configs";
 
-const config = { ...webhooksConfig, below: (e: Parameters<typeof WebhookTestPanel>[0]["entry"]) => <WebhookTestPanel entry={e} /> };
 
 const tone: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
   ok: "ok",
@@ -131,7 +129,7 @@ function HookCard({ hook, find, triggers }: { hook: WebhookView; find: Record<st
           <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             <ActionLabel icon="list" label="Deliveries" />
           </button>
-          <EditButton config={config} id={hook.id} />
+          <EditButton config={webhooksConfig} id={hook.id} />
         </div>
       </div>
       <p className="font-mono text-sm wrap-anywhere text-muted">POST {hook.url ?? hook.route}</p>
@@ -223,7 +221,7 @@ function Hooks() {
 
 export function WebhooksPage({ route }: { route: Route }) {
   return (
-    <ManagedPage config={config} route={route}>
+    <ManagedPage config={webhooksConfig} route={route}>
       <Hooks />
     </ManagedPage>
   );

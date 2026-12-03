@@ -3,6 +3,7 @@ import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EditorLayout } from "../components/EditorLayout";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
@@ -10,8 +11,9 @@ import { FilterBar } from "../components/FilterBar";
 import { PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { matchesQuery } from "../filter";
+import { draftResult } from "../editor-validation";
 import { useToast } from "../components/Toast";
-import { dangerButton, field, fieldLabel, primaryButton, surface, sysWindow } from "../ui";
+import { dangerButton, field, fieldLabel, surface, sysWindow } from "../ui";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -21,6 +23,13 @@ function keyText(key: { name: string; redacted: string; length: number }): strin
 
 export function validKeyName(name: string): boolean {
   return NAME.test(name);
+}
+
+function keyProblems(name: string, value: string): string[] {
+  const problems: string[] = [];
+  if (!validKeyName(name.trim())) problems.push("Enter a valid environment variable name.");
+  if (value === "" || value.includes("\n")) problems.push("Enter a non-empty, single-line value.");
+  return problems;
 }
 
 export function KeysPage() {
@@ -56,16 +65,21 @@ export function KeysPage() {
   });
   const keys = (query.data ?? []).filter((k) => matchesQuery(text, k.name));
   const paging = usePaging(keys, "Keys", text, keyText);
-  const valid = validKeyName(name.trim()) && value !== "" && !value.includes("\n");
+  const checks = keyProblems(name, value);
+  const valid = checks.length === 0;
   return (
     <PageLayout>
       <PageTitle title="Keys" blurb="Stored in ~/.arise/.env. Values are write-only." />
-      <form
+      <EditorLayout
+        heading="Add or update key"
+        label="Key editor"
         className={`${sysWindow} flex flex-wrap items-end gap-3 p-4`}
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) set.mutate();
         }}
+        save={{ pending: set.isPending, disabled: !valid, saved: set.isSuccess && name === "" && value === "", failed: set.isError }}
+        validation={{ inputs: [name, value], check: () => draftResult(checks, "Key name and value format checked.") }}
       >
         <label className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
           <span className={fieldLabel}>Name</span>
@@ -87,10 +101,7 @@ export function KeysPage() {
             autoComplete="new-password"
           />
         </label>
-        <button type="submit" className={primaryButton} disabled={!valid || set.isPending}>
-          <ActionLabel icon="key" label="Set key" showLabel />
-        </button>
-      </form>
+      </EditorLayout>
       <ProblemList problems={problems} />
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={query.isPending} fallback={<Skeleton rows={3} />}>

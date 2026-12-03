@@ -2,13 +2,20 @@ import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
 import type { PackView } from "../../api";
 import { useJsonDraft } from "../../json-draft";
-import { parseJson } from "../../json";
+import { isRecord, parseJson } from "../../json";
 import { useScope } from "../../scope";
-import { button, field, hint } from "../../ui";
-import { ActionLabel } from "../Icon";
+import { field, hint } from "../../ui";
+import { draftResult } from "../../editor-validation";
+import { EditorLayout } from "../EditorLayout";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
 import { useRefreshExtensions } from "./refresh";
+
+function parsePackConfig(text: string) {
+  const parsed = parseJson(text);
+  if (!parsed.ok || !isRecord(parsed.value)) throw new Error("config must be a JSON object");
+  return Object.fromEntries(Object.entries(parsed.value));
+}
 
 export function PackConfigEditor({ pack }: { pack: PackView }) {
   const { scope } = useScope();
@@ -16,20 +23,26 @@ export function PackConfigEditor({ pack }: { pack: PackView }) {
   const toast = useToast();
   const { text, setText, changed } = useJsonDraft(pack.config);
   const save = useMutation({
-    mutationFn: () => {
-      const parsed = parseJson(text);
-      if (!parsed.ok || typeof parsed.value !== "object" || parsed.value === null || Array.isArray(parsed.value)) {
-        throw new Error("config must be a JSON object");
-      }
-      return api.savePackSettings(pack.id, scope, { config: Object.fromEntries(Object.entries(parsed.value)) });
-    },
+    mutationFn: (raw: string) => api.savePackSettings(pack.id, scope, { config: parsePackConfig(raw) }),
     onSuccess: () => {
       toast.push("ok", `Saved ${pack.id} config`);
       refresh();
     },
   });
   return (
-    <div className="flex flex-col gap-2">
+    <EditorLayout
+      heading="Pack config"
+      label={`${pack.id} pack config editor`}
+      className="flex min-w-0 flex-col gap-2"
+      save={{ onClick: () => save.mutate(text), pending: save.isPending, saved: save.isSuccess && text === save.variables, failed: save.isError }}
+      validation={{
+        inputs: [pack.id, text, scope.scope, scope.repo],
+        check: () => {
+          parsePackConfig(text);
+          return draftResult([], "JSON object checked; server rules were not checked.");
+        },
+      }}
+    >
       <textarea
         className={`${field} min-h-28 w-full font-mono`}
         value={text}
@@ -37,13 +50,8 @@ export function PackConfigEditor({ pack }: { pack: PackView }) {
         aria-label={`${pack.id} config`}
       />
       {pack.configSchema === null && <p className={hint}>This pack declares no config.</p>}
-      <div>
-        <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate()}>
-          <ActionLabel icon="save" label="Save config" />
-        </button>
-      </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
       {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}
-    </div>
+    </EditorLayout>
   );
 }

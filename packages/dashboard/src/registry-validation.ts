@@ -1,0 +1,90 @@
+import { type QueryClient, queryOptions, replaceEqualDeep } from "@tanstack/react-query";
+import { api, type EntryDetail, type RegistryKind, type Scope } from "./api";
+import { draftResult, type EditorValidation, savedEntry, validateSavedFile, validateYamlDraft, yamlProblems } from "./editor-validation";
+import { asString, type Json } from "./json";
+
+export function pipelineGraphQuery(entry: EntryDetail, repo: string | null) {
+  return queryOptions({
+    queryKey: ["registry", "test", "pipelines", entry.id, repo, entry.path],
+    queryFn: () => api.testPipeline(entry.id, repo),
+  });
+}
+
+function checkSaved(kind: RegistryKind, entry: EntryDetail, repo: string | null, client: QueryClient) {
+  switch (kind) {
+    case "pipelines":
+      return savedEntry(() => client.fetchQuery({ ...pipelineGraphQuery(entry, repo), staleTime: 0 }));
+    case "cron":
+      return savedEntry(() => api.testCron(entry.id, repo));
+    case "webhooks":
+      return savedEntry(() => api.validateWebhook(entry.id, repo));
+    case "channels":
+      return savedEntry(() => api.testChannel(entry.id, repo, false));
+    case "skills":
+      return savedEntry(async () => {
+        const skill = await api.testSkill(entry.id, repo);
+        const problems = skill.ok ? skill.problems : [...skill.problems, "Skill body is empty"];
+        return { ok: skill.ok && problems.length === 0, problems, detail: `Skill body: ${String(skill.bodyChars)} characters.` };
+      });
+    default:
+      return validateSavedFile(entry.path);
+  }
+}
+
+interface RegistryDraft {
+  id: string;
+  mode: "form" | "raw";
+  value: Json;
+  raw: string;
+  jsonEdits: ReadonlyMap<string, string | null>;
+}
+
+interface ValidationOptions {
+  kind: RegistryKind;
+  entry: EntryDetail | null;
+  scope: Scope;
+  draft: RegistryDraft;
+  sourceRaw: string;
+  sourceValue: Json;
+  client: QueryClient;
+}
+
+async function skillDraft(draft: RegistryDraft) {
+  if (draft.mode === "form") return asString(draft.value["body"]).trim() === "" ? ["Skill body is empty"] : [];
+  if (!/^---\r?\n/.test(draft.raw)) return draft.raw.trim() === "" ? ["Skill body is empty"] : [];
+  const frontmatter = /^---\r?\n([\s\S]*?)^---(?:\r?\n|$)/m.exec(draft.raw);
+  if (!frontmatter) return ["Skill frontmatter is missing its closing delimiter"];
+  const problems = await yamlProblems(frontmatter[1] ?? "", "document");
+  if (draft.raw.slice(frontmatter[0].length).trim() === "") problems.push("Skill body is empty");
+  return problems;
+}
+
+function formProblems(draft: RegistryDraft): string[] {
+  return [...draft.jsonEdits].flatMap(([field, error]) => error === null ? [] : [`${field}: ${error}`]);
+}
+
+function matchesSaved({ kind, draft, sourceRaw, sourceValue }: ValidationOptions): boolean {
+  if (draft.mode === "form") return draft.jsonEdits.size === 0 && replaceEqualDeep(sourceValue, draft.value) === sourceValue;
+  if (kind === "agents" && draft.value["system"] !== sourceValue["system"]) return false;
+  return draft.raw === sourceRaw;
+}
+
+async function checkDraft({ kind, draft }: ValidationOptions) {
+  const problems = draft.mode === "form" ? formProblems(draft) : [];
+  if (draft.id === "") problems.push("Enter an id");
+  if (kind === "skills") {
+    problems.push(...await skillDraft(draft));
+    return draftResult(problems, "Required input and skill body checked; server rules were not checked.");
+  }
+  if (draft.mode === "form") return draftResult(problems, "Required input and JSON field syntax checked; server rules were not checked.");
+  if (problems.length > 0) return draftResult(problems, "");
+  return validateYamlDraft(draft.raw, "null");
+}
+
+export function registryValidation(options: ValidationOptions): EditorValidation {
+  const { kind, entry, scope, draft, client } = options;
+  return {
+    inputs: [kind, entry, scope.scope, scope.repo, draft.id, draft.mode, draft.value, draft.raw, draft.jsonEdits],
+    check: () => entry !== null && matchesSaved(options) ? checkSaved(kind, entry, scope.repo, client) : checkDraft(options),
+  };
+}

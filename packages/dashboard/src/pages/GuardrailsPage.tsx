@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api, problemsOf, type GuardrailItem } from "../api";
 import { Badge } from "../components/Badge";
+import { EditorLayout } from "../components/EditorLayout";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { ActionLabel } from "../components/Icon";
@@ -10,6 +11,7 @@ import { Pager, usePaging } from "../components/Pager";
 import { Reveal } from "../components/Reveal";
 import { Panel } from "../components/TestPanels";
 import { useToast } from "../components/Toast";
+import { draftResult, validateSavedFile, validateYamlDraft } from "../editor-validation";
 import { GUARDRAIL_TEMPLATE, filterGuardrails, guardrailKey, guardrailStatus, guardrailText, isEditable } from "../guardrails-model";
 import { parseJson } from "../json";
 import { navigate, type Route } from "../router";
@@ -86,42 +88,57 @@ function Editor({ id, creating, onDone }: { id: string; creating: boolean; onDon
   const item = query.data;
   const editable = creating || (item !== undefined && isEditable(item));
   const text = draft ?? item?.raw ?? "";
+  const fields = (
+    <>
+      {creating && (
+        <input className={`${field} w-full max-w-sm font-mono`} aria-label="Guardrail id" placeholder="id" value={name} onChange={(e) => setName(e.target.value)} />
+      )}
+      {item !== undefined && !editable && <p className={hint}>{`Defined by ${item.origin}. Create a guardrail with the same id in your files to override it.`}</p>}
+      <textarea
+        className={`${field} w-full font-mono text-sm`}
+        rows={14}
+        aria-label="Guardrail YAML"
+        readOnly={!editable}
+        value={text}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      {save.error && <ProblemList problems={problemsOf(save.error)} />}
+      {toggle.error && <ProblemList problems={problemsOf(toggle.error)} />}
+      {remove.error && <ProblemList problems={problemsOf(remove.error)} />}
+    </>
+  );
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
       <Reveal loading={!creating && query.isPending} fallback={<Skeleton rows={6} />}>
-        {creating && (
-          <input className={`${field} w-full max-w-sm font-mono`} aria-label="Guardrail id" placeholder="id" value={name} onChange={(e) => setName(e.target.value)} />
-        )}
-        {item !== undefined && !editable && <p className={hint}>{`Defined by ${item.origin}. Create a guardrail with the same id in your files to override it.`}</p>}
-        <textarea
-          className={`${field} w-full font-mono text-sm`}
-          rows={14}
-          aria-label="Guardrail YAML"
-          readOnly={!editable}
-          value={text}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        {editable && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={primaryButton} disabled={save.isPending || (creating && name.trim() === "")} onClick={() => save.mutate()}>
-              <ActionLabel icon="save" label="Save" showLabel />
-            </button>
-            {!creating && item !== undefined && (
-              <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate(!item.enabled)}>
-                {item.enabled ? "Disable" : "Enable"}
-              </button>
+        {editable ? (
+          <EditorLayout
+            heading={creating ? "New guardrail" : id}
+            label="Guardrail editor"
+            className="flex min-w-0 flex-col gap-3"
+            secondary={!creating && item !== undefined && (
+              <>
+                <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate(!item.enabled)}>
+                  {item.enabled ? "Disable" : "Enable"}
+                </button>
+                <button type="button" className={dangerButton} disabled={remove.isPending} onClick={() => remove.mutate()}>
+                  <ActionLabel icon="delete" label="Delete" showLabel />
+                </button>
+              </>
             )}
-            {!creating && (
-              <button type="button" className={dangerButton} disabled={remove.isPending} onClick={() => remove.mutate()}>
-                <ActionLabel icon="delete" label="Delete" showLabel />
-              </button>
-            )}
-          </div>
-        )}
-        {save.error && <ProblemList problems={problemsOf(save.error)} />}
-        {toggle.error && <ProblemList problems={problemsOf(toggle.error)} />}
-        {remove.error && <ProblemList problems={problemsOf(remove.error)} />}
+            save={{ onClick: () => save.mutate(), pending: save.isPending, disabled: creating && name.trim() === "", saved: save.isSuccess, failed: save.isError }}
+            validation={{
+              inputs: [creating, name, item, text, scope.scope, scope.repo],
+              check: () => {
+                if (creating && name.trim() === "") return draftResult(["Enter a guardrail id"], "");
+                if (!creating && item !== undefined && text === item.raw) return validateSavedFile(item.path);
+                return validateYamlDraft(text, "none");
+              },
+            }}
+          >
+            {fields}
+          </EditorLayout>
+        ) : fields}
         {!creating && item !== undefined && <TestGuardrail key={item.id} id={item.id} on={item.on} />}
       </Reveal>
     </div>

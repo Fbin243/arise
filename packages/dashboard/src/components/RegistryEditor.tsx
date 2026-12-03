@@ -7,6 +7,7 @@ import type { EntryDetail, RegistryKind, Scope } from "../api";
 import type { FieldSpec } from "../fields";
 import { asString, getPath, setPath, unsetPath, type Json } from "../json";
 import { schemaFields } from "../schema-form";
+import { registryValidation } from "../registry-validation";
 import { useScope } from "../scope";
 import { button, dangerButton, field, fieldLabel, ghostButton, meta, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
@@ -15,6 +16,7 @@ import { Presence } from "./Presence";
 import { ProblemList, WarningList } from "./EmptyState";
 import { FieldInput } from "./FieldInput";
 import { useToast } from "./Toast";
+import { EditorLayout } from "./EditorLayout";
 
 export interface Template {
   value: Json;
@@ -61,8 +63,6 @@ function rawOf(entry: EntryDetail | null, template: Template): string {
 
 type Mode = "form" | "raw";
 
-const title = "min-w-0 font-display text-2xl leading-tight font-semibold tracking-[0.02em] wrap-anywhere";
-
 function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -82,18 +82,23 @@ function useSave(kind: RegistryKind, onSaved: (id: string) => void) {
   return { save, problems, setProblems };
 }
 
-const EditorField = memo(function EditorField({ spec, value, onChange }: {
-  spec: FieldSpec; value: unknown; onChange: (key: string, value: unknown) => void;
+type JsonEdit = (key: string, error: string | null | undefined) => void;
+
+const EditorField = memo(function EditorField({ spec, value, onChange, onJsonEdit }: {
+  spec: FieldSpec; value: unknown; onChange: (key: string, value: unknown) => void; onJsonEdit: JsonEdit;
 }) {
   const change = useCallback((next: unknown) => onChange(spec.key, next), [onChange, spec.key]);
+  const edit = useCallback((error: string | null | undefined) => onJsonEdit(spec.label, error), [onJsonEdit, spec.label]);
   const wide = spec.wide === true || ["textarea", "refs", "json", "map"].includes(spec.kind);
-  return <div className={wide ? "md:col-span-2" : ""}><FieldInput spec={spec} value={value} onChange={change} /></div>;
+  return <div className={wide ? "md:col-span-2" : ""}><FieldInput spec={spec} value={value} onChange={change} onJsonEdit={edit} /></div>;
 });
 
-function Body({ spec, draft, onChange }: { spec: FieldSpec[]; draft: Json; onChange: (key: string, value: unknown) => void }) {
+function Body({ spec, draft, onChange, onJsonEdit }: {
+  spec: FieldSpec[]; draft: Json; onChange: (key: string, value: unknown) => void; onJsonEdit: JsonEdit;
+}) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {spec.map((field) => <EditorField key={field.key} spec={field} value={getPath(draft, field.key)} onChange={onChange} />)}
+      {spec.map((field) => <EditorField key={field.key} spec={field} value={getPath(draft, field.key)} onChange={onChange} onJsonEdit={onJsonEdit} />)}
     </div>
   );
 }
@@ -171,8 +176,7 @@ function useEntryActions(d: ActionDeps) {
 
 type Actions = ReturnType<typeof useEntryActions>;
 
-interface HeaderProps {
-  heading: string;
+interface SecondaryProps {
   entry: EntryDetail | null;
   spec: FieldSpec[] | null;
   mode: Mode;
@@ -180,50 +184,40 @@ interface HeaderProps {
   onMode: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  saveAction: ReactNode;
 }
 
-function EditorHeader({ heading, entry, spec, mode, actions, onMode, onDuplicate, onDelete, saveAction }: HeaderProps) {
+function RegistrySecondary({ entry, spec, mode, actions, onMode, onDuplicate, onDelete }: SecondaryProps) {
   const builtin = entry?.source === "builtin";
   return (
-    <header className="flex flex-wrap items-center gap-2">
-      <h2 className={title}>{heading}</h2>
+    <>
       {entry && <SourceBadge source={entry.source} />}
       {entry && <EnabledBadge enabled={entry.enabled} />}
-      <span className="flex flex-wrap gap-2 sm:ml-auto">
-        {spec !== null && (
-          <button type="button" className={ghostButton} onClick={onMode} aria-pressed={mode === "raw"}>
-            <ActionLabel icon={mode === "form" ? "code" : "list"} label={mode === "form" ? "Raw YAML" : "Form"} />
+      {spec !== null && (
+        <button type="button" className={ghostButton} onClick={onMode} aria-pressed={mode === "raw"}>
+          <ActionLabel icon={mode === "form" ? "code" : "list"} label={mode === "form" ? "Raw YAML" : "Form"} />
+        </button>
+      )}
+      {entry && (
+        <>
+          <button type="button" className={button} disabled={actions.toggle.isPending} onClick={() => actions.toggle.mutate(!entry.enabled)}>
+            <ActionLabel icon="power" label={entry.enabled ? "Disable" : "Enable"} />
           </button>
-        )}
-        {entry && (
-          <>
-            <button
-              type="button"
-              className={button}
-              disabled={actions.toggle.isPending}
-              onClick={() => actions.toggle.mutate(!entry.enabled)}
-            >
-              <ActionLabel icon="power" label={entry.enabled ? "Disable" : "Enable"} />
-            </button>
-            <button type="button" className={button} onClick={onDuplicate}>
-              <ActionLabel icon="copy" label="Duplicate" />
-            </button>
-            <button
-              type="button"
-              data-delete=""
-              className={dangerButton}
-              disabled={builtin}
-              title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined}
-              onClick={onDelete}
-            >
-              <ActionLabel icon="delete" label="Delete" shortcutAction="delete" />
-            </button>
-          </>
-        )}
-        {saveAction}
-      </span>
-    </header>
+          <button type="button" className={button} onClick={onDuplicate}>
+            <ActionLabel icon="copy" label="Duplicate" />
+          </button>
+          <button
+            type="button"
+            data-delete=""
+            className={dangerButton}
+            disabled={builtin}
+            title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined}
+            onClick={onDelete}
+          >
+            <ActionLabel icon="delete" label="Delete" shortcutAction="delete" />
+          </button>
+        </>
+      )}
+    </>
   );
 }
 
@@ -272,8 +266,9 @@ function EditorDialogs(p: DialogsProps) {
   );
 }
 
-export function RegistryEditor({ kind, noun, entry, fields, template, above, below, onSaved, onDeleted }: Props) {
+function useRegistryDraft({ kind, noun, entry, fields, template, onSaved }: Props) {
   const { scope } = useScope();
+  const client = useQueryClient();
   const schema = useQuery({
     queryKey: ["registry", "schema", kind],
     queryFn: () => api.registrySchema(conceptOf(kind)),
@@ -281,18 +276,88 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
   });
   const spec = useMemo(() => fields ?? (schema.data === undefined ? null : schemaFields(schema.data)), [fields, schema.data]);
   const [newId, setNewId] = useState("");
-  const [mode, setMode] = useState<Mode>(fields === null ? "raw" : "form");
-  const [draft, setDraft] = useState<Json>(() => draftOf(entry, template));
-  const [raw, setRaw] = useState(() => rawOf(entry, template));
+  const [mode, updateMode] = useState<Mode>(fields === null ? "raw" : "form");
+  const sourceValue = draftOf(entry, template);
+  const sourceRaw = useMemo(() => rawOf(entry, template), [entry, template]);
+  const [draft, setDraft] = useState<Json>(sourceValue);
+  const [raw, setRaw] = useState(sourceRaw);
+  const [jsonEdits, setJsonEdits] = useState<ReadonlyMap<string, string | null>>(() => new Map());
+  const setMode = useCallback((next: Mode) => {
+    updateMode(next);
+    setJsonEdits((current) => current.size === 0 ? current : new Map());
+  }, []);
+  const { save, problems, setProblems } = useSave(kind, onSaved);
+  const id = entry ? entry.id : newId.trim();
+  const change = useCallback((key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value))), []);
+  const editJson = useCallback<JsonEdit>((key, error) => setJsonEdits((current) => {
+    const next = new Map(current);
+    if (error === undefined) next.delete(key);
+    else next.set(key, error);
+    return next;
+  }), []);
+  const submit = () => {
+    if (id === "") {
+      setProblems([`Enter an id for the new ${noun}`]);
+      return;
+    }
+    const system = kind === "agents" ? asString(draft["system"]) : undefined;
+    save.mutate({ id, body: mode === "raw" ? { raw, system: system === "" ? undefined : system } : { value: draft } });
+  };
+  const validation = registryValidation({ kind, entry, scope, draft: { id, mode, value: draft, raw, jsonEdits }, sourceRaw, sourceValue, client });
+  return { scope, spec, id, newId, setNewId, mode, setMode, draft, raw, setRaw, change, editJson, submit, save, problems, validation };
+}
+
+function RegistryFields({ kind, entry, model, area, before }: {
+  kind: RegistryKind; entry: EntryDetail | null; model: ReturnType<typeof useRegistryDraft>;
+  area: RefObject<HTMLTextAreaElement | null>; before: ReactNode;
+}) {
+  return (
+    <>
+      {entry && <p className={`${meta} -mt-2 break-all`}>{entry.path}</p>}
+      {!entry && (
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Id</span>
+          <input
+            className={`${field} font-mono`}
+            value={model.newId}
+            onChange={(e) => model.setNewId(e.target.value)}
+            placeholder="lowercase-with-dashes"
+          />
+        </label>
+      )}
+      {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
+      {entry && <WarningList warnings={entry.warnings} />}
+      {before}
+      {model.mode === "form" && model.spec !== null && <Body spec={model.spec} draft={model.draft} onChange={model.change} onJsonEdit={model.editJson} />}
+      {model.mode === "raw" && (
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>
+          <textarea
+            ref={area}
+            className={`${field} min-h-80 w-full resize-y font-mono text-sm`}
+            spellCheck={false}
+            rows={18}
+            value={model.raw}
+            onChange={(e) => model.setRaw(e.target.value)}
+          />
+        </label>
+      )}
+      <ProblemList problems={model.problems} />
+    </>
+  );
+}
+
+export function RegistryEditor(props: Props) {
+  const { kind, noun, entry, above, below, onSaved, onDeleted } = props;
+  const model = useRegistryDraft(props);
+  const { id, scope, draft, raw, mode, setMode, spec, submit, save, validation } = model;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [copyId, setCopyId] = useState("");
-  const { save, problems, setProblems } = useSave(kind, onSaved);
   const area = useRef<HTMLTextAreaElement>(null);
   const revealStep = useRevealStep(area, raw, mode, setMode);
   const before = useMemo(() => entry && above?.(entry, { revealStep }), [entry, above, revealStep]);
   const after = useMemo(() => entry && below?.(entry), [entry, below]);
-  const id = entry ? entry.id : newId.trim();
   const actions = useEntryActions({
     kind,
     id,
@@ -304,66 +369,17 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
     closeDelete: () => setConfirmDelete(false),
     closeCopy: () => setDuplicating(false),
   });
-  const change = useCallback((key: string, value: unknown) => setDraft((cur) => (value === undefined ? unsetPath(cur, key) : setPath(cur, key, value))), []);
-  const submit = () => {
-    if (id === "") {
-      setProblems([`Enter an id for the new ${noun}`]);
-      return;
-    }
-    const system = kind === "agents" ? asString(draft["system"]) : undefined;
-    save.mutate({ id, body: mode === "raw" ? { raw, system: system === "" ? undefined : system } : { value: draft } });
-  };
-  const saveAction = (
-    <button type="button" className="icon-action text-ok" disabled={save.isPending} onClick={submit}>
-      <ActionLabel icon={save.isPending ? "loader" : "saveAll"} label={save.isPending ? "Saving…" : "Save"} busy={save.isPending} />
-    </button>
-  );
   return (
-    <section className={`${sysWindow} flex min-w-0 flex-col gap-4 p-5 max-sm:px-3.5`} aria-label={`${noun} editor`}>
-      <EditorHeader
-        heading={entry ? entry.id : `New ${noun}`}
-        entry={entry}
-        spec={spec}
-        mode={mode}
-        actions={actions}
-        onMode={() => setMode(mode === "form" ? "raw" : "form")}
-        onDuplicate={() => setDuplicating(true)}
-        onDelete={() => setConfirmDelete(true)}
-        saveAction={saveAction}
-      />
-      {entry && <p className={`${meta} -mt-2 break-all`}>{entry.path}</p>}
-      {!entry && (
-        <label className="flex flex-col gap-1.5">
-          <span className={fieldLabel}>Id</span>
-          <input
-            className={`${field} font-mono`}
-            value={newId}
-            onChange={(e) => setNewId(e.target.value)}
-            placeholder="lowercase-with-dashes"
-          />
-        </label>
-      )}
-      {entry && entry.problems.length > 0 && <ProblemList problems={entry.problems} />}
-      {entry && <WarningList warnings={entry.warnings} />}
-      {before}
-      {mode === "form" && spec !== null && <Body spec={spec} draft={draft} onChange={change} />}
-      {mode === "raw" && (
-        <label className="flex flex-col gap-1.5">
-          <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>
-          <textarea
-            ref={area}
-            className={`${field} min-h-80 w-full resize-y font-mono text-sm`}
-            spellCheck={false}
-            rows={18}
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-          />
-        </label>
-      )}
-      <ProblemList problems={problems} />
-      <div className="-mx-5 flex flex-wrap items-center gap-3 border-t border-line px-5 pt-4 max-sm:-mx-3.5 max-sm:px-3.5">
-        {saveAction}
-      </div>
+    <EditorLayout
+      className={`${sysWindow} flex min-w-0 flex-col gap-4 p-5 max-sm:px-3.5`}
+      label={`${noun} editor`}
+      heading={entry?.id ?? `New ${noun}`}
+      secondary={<RegistrySecondary entry={entry} spec={spec} mode={mode} actions={actions}
+        onMode={() => setMode(mode === "form" ? "raw" : "form")} onDuplicate={() => setDuplicating(true)} onDelete={() => setConfirmDelete(true)} />}
+      save={{ onClick: submit, pending: save.isPending, saved: save.isSuccess, failed: save.isError }}
+      validation={validation}
+    >
+      <RegistryFields kind={kind} entry={entry} model={model} area={area} before={before} />
       {after}
       <EditorDialogs
         id={id}
@@ -376,6 +392,6 @@ export function RegistryEditor({ kind, noun, entry, fields, template, above, bel
         closeDelete={() => setConfirmDelete(false)}
         closeCopy={() => setDuplicating(false)}
       />
-    </section>
+    </EditorLayout>
   );
 }

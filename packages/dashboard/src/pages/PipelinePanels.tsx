@@ -10,6 +10,7 @@ import { Reveal } from "../components/Reveal";
 import { Panel } from "../components/TestPanels";
 import { useToast } from "../components/Toast";
 import { navigate } from "../router";
+import { pipelineGraphQuery } from "../registry-validation";
 import { useScope } from "../scope";
 import { findStep } from "../yaml-steps";
 import { field, primaryButton } from "../ui";
@@ -19,10 +20,7 @@ export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onRevea
   const raw = Object.entries(entry.files).find(([f]) => /\.ya?ml$/.test(f))?.[1] ?? "";
   const step = selected === null ? null : findStep(raw, selected);
   const { scope } = useScope();
-  const query = useQuery({
-    queryKey: ["registry", "test", "pipelines", entry.id, scope.repo, entry.path],
-    queryFn: () => api.testPipeline(entry.id, scope.repo),
-  });
+  const query = useQuery(pipelineGraphQuery(entry, scope.repo));
   return (
     <Panel title="Graph">
       <Reveal loading={query.isPending} fallback={<Skeleton rows={2} />}>
@@ -33,7 +31,7 @@ export function PipelineGraph({ entry, onReveal }: { entry: EntryDetail; onRevea
             className={`flex items-center gap-2 font-display text-2xs font-semibold tracking-[0.16em] uppercase ${query.data.ok ? "text-ok" : "text-bad"}`}
           >
             <span aria-hidden="true" className={`size-1.5 ${query.data.ok ? "bg-ok" : "bg-bad"}`} />
-            {query.data.ok ? "Valid pipeline" : "Pipeline has problems"}
+            {query.data.ok ? "Saved entry: Valid pipeline" : "Saved entry: Pipeline has problems"}
           </div>
           <ProblemList problems={query.data.problems} />
           <DagView

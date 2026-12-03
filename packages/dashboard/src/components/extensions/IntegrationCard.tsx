@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
 import type { ModuleView, PackView } from "../../api";
 import { anchorOf } from "../../extensions-model";
+import { draftResult } from "../../editor-validation";
 import { useJsonDraft } from "../../json-draft";
 import { parseJson } from "../../json";
 import { useFindReveal } from "../../page-find-state";
@@ -12,6 +13,7 @@ import { button, field, ghostButton, hint, surface } from "../../ui";
 import { Badge } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
+import { EditorLayout } from "../EditorLayout";
 import { useToast } from "../Toast";
 import { PackConfigEditor } from "./PackConfig";
 import { Provides, statusTone } from "./PackCard";
@@ -38,38 +40,47 @@ function Contributions({ ext }: { ext: ModuleView }) {
   );
 }
 
+function parseIntegrationConfig(text: string) {
+  const parsed = parseJson(text);
+  if (!parsed.ok) throw new Error("config is not valid JSON");
+  return parsed.value;
+}
+
 function IntegrationConfig({ ext }: { ext: ModuleView }) {
   const { scope } = useScope();
   const refresh = useRefreshExtensions();
   const toast = useToast();
   const { text, setText, changed } = useJsonDraft(ext.rawConfig);
   const save = useMutation({
-    mutationFn: () => {
-      const parsed = parseJson(text);
-      if (!parsed.ok) throw new Error("config is not valid JSON");
-      return api.saveIntegrationConfig(ext.id, scope, parsed.value);
-    },
+    mutationFn: (raw: string) => api.saveIntegrationConfig(ext.id, scope, parseIntegrationConfig(raw)),
     onSuccess: () => {
       toast.push("ok", `Saved ${ext.id} config`);
       refresh();
     },
   });
   return (
-    <div className="flex flex-col gap-2">
+    <EditorLayout
+      heading="Integration config"
+      label={`${ext.id} integration config editor`}
+      className="flex min-w-0 flex-col gap-2"
+      save={{ onClick: () => save.mutate(text), pending: save.isPending, saved: save.isSuccess && text === save.variables, failed: save.isError }}
+      validation={{
+        inputs: [ext.id, text, scope.scope, scope.repo],
+        check: () => {
+          parseIntegrationConfig(text);
+          return draftResult([], "JSON syntax checked; server rules were not checked.");
+        },
+      }}
+    >
       <textarea
         className={`${field} min-h-32 w-full font-mono`}
         value={text}
         onChange={(e) => setText(e.target.value)}
         aria-label={`${ext.id} config`}
       />
-      <div>
-        <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate()}>
-          <ActionLabel icon="save" label="Save config" />
-        </button>
-      </div>
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
       {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}
-    </div>
+    </EditorLayout>
   );
 }
 

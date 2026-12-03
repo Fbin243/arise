@@ -4,7 +4,7 @@ import type { Facet } from "../components/RegistryList";
 import { RegistryPage } from "../components/RegistryPage";
 import { rankOf } from "../rank";
 import { asString } from "../json";
-import { AgentTestPanel, McpTestPanel, SkillTestPanel, ToolTestPanel } from "../components/TestPanels";
+import { AgentTestPanel, McpTestPanel, ToolTestPanel } from "../components/TestPanels";
 import type { Route } from "../router";
 import { PipelineGraph, RunPipeline } from "./PipelinePanels";
 import { agentsConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig } from "./registry-configs";
@@ -28,7 +28,6 @@ const agents: RegistryConfig = {
     </>
   ),
 };
-const skills: RegistryConfig = { ...skillsConfig, below: (e) => <SkillTestPanel entry={e} /> };
 const mcps: RegistryConfig = { ...mcpsConfig, below: (e) => <McpTestPanel entry={e} /> };
 const tools: RegistryConfig = { ...toolsConfig, below: (e) => <ToolTestPanel entry={e} /> };
 const pipelines: RegistryConfig = {
@@ -46,7 +45,7 @@ export function AgentsPage({ route }: { route: Route }) {
 }
 
 export function SkillsPage({ route }: { route: Route }) {
-  return <RegistryPage config={skills} selected={route.id} />;
+  return <RegistryPage config={skillsConfig} selected={route.id} />;
 }
 
 export function McpPage({ route }: { route: Route }) {

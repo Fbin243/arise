@@ -5,8 +5,10 @@ import { api, problemsOf } from "../api";
 import { parseFacts } from "../facts";
 import { useToast } from "./Toast";
 import { Collapsible } from "./Collapsible";
-import { button, field, ghostButton, hint, reason } from "../ui";
+import { field, ghostButton, hint, reason } from "../ui";
 import { useFindReveal } from "../page-find-state";
+import { draftResult } from "../editor-validation";
+import { EditorLayout } from "./EditorLayout";
 
 export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId: string; facts: Record<string, unknown> }) {
   const qc = useQueryClient();
@@ -47,11 +49,18 @@ export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId
     >
       {!open && <p className={hint}>{Object.keys(facts).length} facts. Edit them as JSON to unstick a quest.</p>}
       {open && (
-        <form
-          className="flex flex-col gap-2"
+        <EditorLayout
+          heading="Edit facts"
+          label="Facts editor"
+          className="flex min-w-0 flex-col gap-2"
           onSubmit={(ev) => {
             ev.preventDefault();
             if (parsed.ok) save.mutate(parsed.facts);
+          }}
+          save={{ pending: save.isPending, disabled: !parsed.ok, failed: save.isError }}
+          validation={{
+            inputs: [questId, text],
+            check: () => draftResult(parsed.ok ? [] : [parsed.error], "JSON object checked."),
           }}
         >
           <textarea
@@ -63,10 +72,7 @@ export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId
           />
           {!parsed.ok && <span className={reason}>{parsed.error}</span>}
           <p className={hint}>Keys you remove are deleted. The edit is recorded on the timeline.</p>
-          <button type="submit" className={button} disabled={!parsed.ok || save.isPending}>
-            <ActionLabel icon="save" label="Save facts" />
-          </button>
-        </form>
+        </EditorLayout>
       )}
     </Collapsible>
   );

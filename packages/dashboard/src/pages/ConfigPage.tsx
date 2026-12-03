@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf, type ConfigView } from "../api";
-import { ActionButton } from "../components/ActionButton";
+import { EditorLayout } from "../components/EditorLayout";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
 import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { useScope } from "../scope";
+import { validateSavedFile, validateYamlDraft } from "../editor-validation";
 import { field, fieldLabel, hint, meta } from "../ui";
 
 function Editor({ view }: { view: ConfigView }) {
@@ -29,7 +30,17 @@ function Editor({ view }: { view: ConfigView }) {
     onError: (error) => setProblems(problemsOf(error)),
   });
   return (
-    <form className="flex min-w-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (dirty && !save.isPending) save.mutate(); }}>
+    <EditorLayout
+      heading="Config YAML"
+      label="Config editor"
+      className="flex min-w-0 flex-col gap-4"
+      onSubmit={(event) => { event.preventDefault(); if (dirty && !save.isPending) save.mutate(); }}
+      save={{ pending: save.isPending, disabled: !dirty, shortcuts: "Control+S Meta+S", saved: save.isSuccess && !dirty, failed: save.isError && problems.length > 0 }}
+      validation={{
+        inputs: [draft, saved, view.raw, view.path, view.exists, scope.scope, scope.repo],
+        check: () => !dirty && view.exists && draft === view.raw ? validateSavedFile(view.path) : validateYamlDraft(draft, "document"),
+      }}
+    >
       <p className={`${meta} break-all`}>{view.path}{view.exists ? "" : " (not created yet)"}</p>
       <label className="flex min-w-0 flex-col gap-2">
         <span className={fieldLabel}>Config YAML</span>
@@ -53,11 +64,8 @@ function Editor({ view }: { view: ConfigView }) {
       </label>
       <p className={hint}>Edits this file only. Inherited defaults are not included. YAML and config validation run before saving.</p>
       <ProblemList problems={problems} />
-      <div className="flex items-center gap-3">
-        <ActionButton type="submit" icon={save.isPending ? "loader" : "save"} label={save.isPending ? "Saving…" : "Save config"} aria-keyshortcuts="Control+S Meta+S" disabled={!dirty || save.isPending} />
-        <span className={hint} role="status">{dirty ? "Unsaved changes" : "No unsaved changes"}</span>
-      </div>
-    </form>
+      <span className={hint} role="status">{dirty ? "Unsaved changes" : "No unsaved changes"}</span>
+    </EditorLayout>
   );
 }
 
