@@ -9,7 +9,7 @@ compatibility: Arise API 1, config 1, protocol 2; inspect installed command and 
 
 ## Prerequisites
 
-Read the [pipelines reference](references/pipelines.md). Confirm `arise version`, CLI help, MCP schemas and target scope. Ask outcome, sample input/output, repo needs, trusted data/services, budget, failure behavior and human gates. Use arise-agent-bindings or arise-scripts-actions when those dependencies are needed.
+Read the [pipelines reference](references/pipelines.md) and, when agents hand work to each other, the [agent handoff reference](references/agent-handoff.md). Confirm `arise version`, CLI help, MCP schemas and target scope. Ask outcome, sample input/output, repo needs, trusted data/services, budget, failure behavior and human gates. Use arise-agent-bindings or arise-scripts-actions when those dependencies are needed.
 
 ## Infrastructure preflight
 
