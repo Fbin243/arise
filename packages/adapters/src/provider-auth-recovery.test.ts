@@ -92,7 +92,7 @@ function fixture(root: string) {
 }
 
 test("native worker 404 survives public connection status while unrelated save errors remain redacted", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-auth-diagnostics-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-auth-diagnostics-"));
   const state = fixture(root);
   try {
     const worker: Host = {
@@ -136,7 +136,7 @@ test("native worker 404 survives public connection status while unrelated save e
 });
 
 test("binding write failure during replacement preserves the original credential and routing", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-bind-replacement-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-bind-replacement-"));
   const state = fixture(root);
   const file = join(root, "native-accounts.json");
   try {
@@ -162,7 +162,7 @@ test("binding write failure during replacement preserves the original credential
 });
 
 test("failed old-credential removal rolls back the staged binding on disk and retains old auth", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-bind-rollback-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-bind-rollback-"));
   const state = fixture(root);
   const remove = state.host.credential.remove;
   state.host.credential.remove = async (input) => {

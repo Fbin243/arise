@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ClaudeAccounts } from "./claude-accounts.js";
 
 test("account identity and session pins survive restart without storing authentication", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-accounts-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-accounts-"));
   try {
     const accounts = new ClaudeAccounts(root);
     const directory = join(accounts.root, crypto.randomUUID(), "claude");
@@ -31,7 +31,7 @@ test("account identity and session pins survive restart without storing authenti
 });
 
 test("invalid persisted routing state fails closed", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-accounts-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-accounts-"));
   try {
     for (const value of [
       null,
@@ -50,7 +50,7 @@ test("invalid persisted routing state fails closed", async () => {
 });
 
 test("staged binding rollback persists atomically and never unbinds session-owned identities", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-staged-accounts-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-staged-accounts-"));
   const file = join(root, "native-accounts.json");
   try {
     const accounts = new ClaudeAccounts(root);

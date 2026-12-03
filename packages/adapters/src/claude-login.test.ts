@@ -107,7 +107,7 @@ test("status stream failure waits for process exit before owned directory cleanu
 });
 
 test("spawn failure removes only the newly allocated UUID directory and retries allocate fresh state", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-login-owned-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-login-owned-"));
   const historical = join(root, crypto.randomUUID(), "claude");
   await mkdir(historical, { recursive: true });
   const owned: string[] = [];
@@ -287,7 +287,7 @@ test("cancel, unsuccessful login and unavailable subscription never report succe
 });
 
 test("a failed native executable reports an actionable error without exposing command output", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "opencode", "arise-claude-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "arise-claude-test-"));
   try {
     await symlink("/usr/bin/false", join(directory, "claude"));
     await expect(createClaudeLogin({ PATH: directory, ANTHROPIC_API_KEY: "not-a-real-key" }).check()).rejects.toThrow(

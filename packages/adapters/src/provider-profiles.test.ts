@@ -74,7 +74,7 @@ test("native Claude entries cannot pretend to rotate independent accounts in a s
 });
 
 test("isolated Claude accounts never auto-rotate before new sessions or on quota errors", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-profiles-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-profiles-"));
   try {
     const accounts = new ClaudeAccounts(root);
     for (const id of ["a", "b"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));
@@ -113,7 +113,7 @@ test("isolated Claude accounts never auto-rotate before new sessions or on quota
 });
 
 test("legacy accounts, unverified namespaces and the off toggle cannot become native rotation candidates", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-profiles-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-profiles-"));
   try {
     const accounts = new ClaudeAccounts(root);
     accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
@@ -154,7 +154,7 @@ test("legacy accounts, unverified namespaces and the off toggle cannot become na
 });
 
 test("native quota requires manual selection even when another account has better available quota", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-ranking-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-ranking-"));
   try {
     const accounts = new ClaudeAccounts(root);
     for (const id of ["a", "b", "d"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));

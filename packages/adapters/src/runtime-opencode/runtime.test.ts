@@ -258,7 +258,7 @@ test("separates model variants when creating and resuming sessions", async () =>
 });
 
 test("native requests enter an account-scoped context and resumed sessions retain the original account", async () => {
-  const root = mkdtempSync(join(tmpdir(), "opencode", "arise-native-runtime-"));
+  const root = mkdtempSync(join(tmpdir(), "arise-native-runtime-"));
   try {
     const calls: string[] = [];
     const accounts = new ClaudeAccounts(root);
