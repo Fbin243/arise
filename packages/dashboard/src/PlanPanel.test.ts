@@ -1,7 +1,7 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
-import { act } from "react";
+import { act, createElement } from "react";
 import type { QuestDetail } from "./api";
 import * as markdown from "./components/Markdown";
 import { PlanPanel } from "./PlanPanel";
@@ -42,7 +42,9 @@ function harness() {
   const client = new QueryClient();
   return {
     host,
-    render: (data = quest) => act(async () => root.render(<QueryClientProvider client={client}><PlanPanel data={data} /></QueryClientProvider>)),
+    render: (data = quest) => act(async () => root.render(
+      createElement(QueryClientProvider, { client }, createElement(PlanPanel, { data })),
+    )),
     close: async () => {
       await act(async () => root.unmount());
       client.clear();
