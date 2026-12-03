@@ -1,4 +1,5 @@
 import type { Lane, TranscriptEntry } from "./api";
+import type { ToolCategory } from "./transcript";
 
 const motion = "transition-[border-color,background-color,color] duration-150 ease-sys";
 const control = `min-h-9 min-w-0 border px-3 py-1.5 text-md outline-none ${motion}`;
@@ -107,36 +108,30 @@ export const transcriptEmpty = "py-1.5 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
 export const transcriptToolPre = "my-1 border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
-export const transcriptEntryTone: Record<TranscriptEntry["kind"], string> = {
-  text: "text-fg",
-  reasoning: "text-muted italic",
-  prompt: "text-dim",
-  tool: "",
-  error: "text-bad",
-};
-
 const badge = "border px-1 text-3xs uppercase";
+type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"];
 
-export const transcriptBadge: Record<"tool" | "skill" | "mcp" | "agent" | "thought" | "prompt", string> = {
-  tool: `${badge} border-ok/40 text-ok`,
-  skill: `${badge} border-accent/50 text-accent`,
-  mcp: `${badge} border-warn/50 text-warn`,
-  agent: `${badge} border-fg/40 text-fg`,
-  thought: `${badge} border-muted/40 text-muted`,
-  prompt: `${badge} border-line text-dim`,
+const transcriptTones: Record<TranscriptPresentation, { border: string; label: string; title: string }> = {
+  tool: { border: "border-ok/40", label: "text-ok", title: "text-ok" },
+  skill: { border: "border-accent/50", label: "text-accent", title: "text-accent" },
+  mcp: { border: "border-warn/50", label: "text-warn", title: "text-warn" },
+  agent: { border: "border-fg/40", label: "text-fg", title: "text-fg" },
+  reasoning: { border: "border-muted/40", label: "text-muted", title: "text-muted" },
+  text: { border: "border-line", label: "text-dim", title: "text-fg" },
+  prompt: { border: "border-line", label: "text-dim", title: "text-muted" },
+  error: { border: "border-line", label: "text-dim", title: "text-fg" },
 };
 
-export const toolNameTone: Record<"tool" | "skill" | "mcp" | "agent", string> = {
-  tool: "text-ok",
-  skill: "text-accent",
-  mcp: "text-warn",
-  agent: "text-fg",
-};
+export function transcriptRowStyle(kind: TranscriptPresentation, error: boolean): { badge: string; title: string } {
+  if (error) return { badge: `${badge} border-bad/50 text-bad`, title: "text-bad" };
+  const { border, label, title } = transcriptTones[kind];
+  return { badge: `${badge} ${border} ${label}`, title };
+}
 
-export const toolStatusTone: Record<"completed" | "error" | "running", { name: string; mark: string }> = {
-  completed: { name: "text-ok", mark: "text-ok" },
-  error: { name: "text-bad", mark: "text-bad" },
-  running: { name: "text-ok", mark: "text-warn" },
+export const toolStatusTone: Record<Extract<TranscriptEntry, { kind: "tool" }>["status"], string> = {
+  completed: "text-ok",
+  error: "text-bad",
+  running: "text-warn",
 };
 
 export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;

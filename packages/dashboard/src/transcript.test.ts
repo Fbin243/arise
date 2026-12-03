@@ -30,6 +30,7 @@ describe("transcript helpers", () => {
       entries: [
         { kind: "prompt", ts: 1000, text: "Build", truncated: false },
         { kind: "text", ts: 1100, text: "Built", truncated: false },
+        { kind: "reasoning", ts: 1050, text: "Considered changes", truncated: false },
         { kind: "prompt", ts: 3000, text: "Repair", truncated: false },
         { kind: "text", ts: 3100, text: "Repaired", truncated: false },
       ],
@@ -43,28 +44,29 @@ describe("transcript helpers", () => {
       ["s1", 1, 1, 1000], ["s2", 2, 1, 2000], ["s1", 1, 2, 3000],
     ]);
     expect(turns.map((turn) => turn.entries.map((entry) => entry.kind))).toEqual([
-      ["prompt", "text"], ["prompt"], ["prompt", "text"],
+      ["prompt", "reasoning", "text"], ["prompt"], ["prompt", "text"],
     ]);
-    expect(builder.entries).toHaveLength(4);
+    expect(builder.entries.map((entry) => entry.ts)).toEqual([1000, 1100, 1050, 3000, 3100]);
     expect(transcriptTurns([reviewer, builder]).map((turn) => turn.id)).toEqual(turns.map((turn) => turn.id));
   });
 
-  it("keeps empty sessions, unprompted output and equal timestamps deterministic while hiding reasoning", () => {
+  it("keeps empty sessions, unprompted reasoning and equal timestamps deterministic", () => {
+    const reasoning: TranscriptEntry = { kind: "reasoning", ts: 1100, text: "Considered changes", truncated: false };
     const source: TranscriptSession = {
       ...session, entries: [
         { kind: "text", ts: 1300, text: "Later", truncated: false },
-        { kind: "reasoning", ts: 1100, text: "Private", truncated: false },
+        reasoning,
         { kind: "text", ts: 1200, text: "Earlier", truncated: false },
       ],
     };
     const turns = transcriptTurns([{ ...session, sessionId: "z", created: 2000 }, source]);
     expect(turns.map((turn) => turn.session.sessionId)).toEqual(["s1", "z"]);
-    expect(turns[0]?.entries.map((entry) => entry.ts)).toEqual([1200, 1300]);
+    expect(turns[0]?.entries.map((entry) => entry.ts)).toEqual([1100, 1200, 1300]);
     expect(turns[1]?.entries).toEqual([]);
     expect(turns[1]?.started).toBe(2000);
     expect(transcriptTurns([{ ...session, sessionId: "z" }, session]).map((turn) => turn.session.sessionId)).toEqual(["s1", "z"]);
     expect(transcriptTurns([])).toEqual([]);
-    expect(transcriptTurns([{ ...source, entries: [source.entries[1]].filter((entry) => entry !== undefined) }])[0]?.entries).toEqual([]);
+    expect(transcriptTurns([{ ...source, entries: [reasoning] }])[0]?.entries).toEqual([reasoning]);
   });
 
   it("detects truncation", () => {

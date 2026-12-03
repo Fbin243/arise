@@ -1,0 +1,20 @@
+import { expect, test } from "bun:test";
+import { transcriptRowStyle } from "./ui";
+
+test.each([
+  ["tool", "text-ok", "text-ok"],
+  ["skill", "text-accent", "text-accent"],
+  ["mcp", "text-warn", "text-warn"],
+  ["agent", "text-fg", "text-fg"],
+  ["reasoning", "text-muted", "text-muted"],
+  ["text", "text-dim", "text-fg"],
+  ["prompt", "text-dim", "text-muted"],
+  ["error", "text-dim", "text-fg"],
+] as const)("%s presentation overrides both tones only when explicitly failed", (kind, labelTone, titleTone) => {
+  const regular = transcriptRowStyle(kind, false);
+  expect(regular.badge.split(" ")).toContain(labelTone);
+  expect(regular.title).toBe(titleTone);
+  const failed = transcriptRowStyle(kind, true);
+  expect(failed.badge.split(" ").filter((part) => part.startsWith("text-") && part !== "text-3xs")).toEqual(["text-bad"]);
+  expect(failed.title).toBe("text-bad");
+});

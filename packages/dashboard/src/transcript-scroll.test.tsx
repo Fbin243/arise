@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./api";
-import { PageFindSources, type FindSource } from "./page-find-index";
+import { indexedMatches, PageFindSources, type FindSource } from "./page-find-index";
+import type { PageMatch } from "./page-find";
 
 const window = new Window({ url: "http://scroll.test" });
 const frames = new Map<number, FrameRequestCallback>();
@@ -19,7 +20,8 @@ class ResizeMock {
   unobserve() { resizes.delete(this.callback); }
 }
 for (const [key, value] of Object.entries({
-  window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+  window, document: window.document, Node: window.Node, NodeFilter: window.NodeFilter, Text: window.Text,
+  HTMLElement: window.HTMLElement, getComputedStyle: window.getComputedStyle.bind(window), IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -47,6 +49,7 @@ async function frame() {
 }
 
 const text = (index: number): TranscriptEntry => ({ kind: "text", ts: 1000 + index, text: `Line ${index}`, truncated: false });
+const mixedText = (index: number): TranscriptEntry => index % 2 === 0 ? text(index) : { kind: "reasoning", ts: 1000 + index, text: `Line ${index} reasoned`, truncated: false };
 const session: TranscriptSession = { sessionId: "s", agent: "builder", title: "Stream", created: 1000, cost: 0, entries: [] };
 const tool: TranscriptEntry = { kind: "tool", ts: 1000, name: "shell", summary: "Work", input: "", output: "Short output", status: "running", truncated: false };
 
@@ -160,7 +163,7 @@ test("transcript follows appends and growing output but preserves the visible en
 });
 
 test("5,000 appended lines keep a bounded DOM and follow again after manual and explicit returns", async () => {
-  const entries = Array.from({ length: 5000 }, (_, index) => text(index));
+  const entries = Array.from({ length: 5000 }, (_, index) => mixedText(index));
   const view = await mount([]);
   const rows = () => view.container.querySelectorAll<HTMLElement>("[data-transcript-entry]");
   const append = async (count: number) => {
@@ -173,15 +176,17 @@ test("5,000 appended lines keep a bounded DOM and follow again after manual and 
     for (let count = 250; count <= 1000; count += 250) {
       await append(count);
       expect(view.viewport.scrollTop).toBe(800 + count);
+      expect(rows()).toHaveLength(3);
     }
     await view.scroll(600);
-    const anchor = required(view.container, "[data-transcript-entry='998']");
+    const anchor = required(view.container, "[data-transcript-entry='997']");
+    expect(anchor.textContent).toContain("Line 997 reasoned");
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 710 - view.viewport.scrollTop, 500, 40);
     await view.scroll(610);
     for (let count = 1250; count <= 3000; count += 250) {
       await append(count);
       expect(view.viewport.scrollTop).toBe(610);
-      expect(view.container.querySelector("[data-transcript-entry='998']")).toBe(anchor);
+      expect(view.container.querySelector("[data-transcript-entry='997']")).toBe(anchor);
     }
     await view.scroll(3775);
     expect(view.jump()).toBeDefined();
@@ -201,7 +206,9 @@ test("5,000 appended lines keep a bounded DOM and follow again after manual and 
     expect(view.viewport.scrollTop).toBe(5650);
     await append(5000);
     expect(view.viewport.scrollTop).toBe(5800);
+    expect(rows()).toHaveLength(3);
     expect(rows().item(rows().length - 1).dataset["transcriptEntry"]).toBe("4999");
+    expect(rows().item(rows().length - 1).textContent).toContain("Line 4999 reasoned");
   } finally {
     await view.close();
   }
@@ -283,9 +290,10 @@ test("older logs prepend in batches and preserve the same row's offset, even whe
   }
 });
 
-test("10,000 grouped rows stay searchable without mounting hidden history", async () => {
-  const entries = Array.from({ length: 10_000 }, (_, index) => text(index));
+test("10,000 mixed grouped rows stay searchable without mounting hidden history", async () => {
+  const entries = Array.from({ length: 10_000 }, (_, index) => mixedText(index));
   const view = await mount(entries);
+  const search = (query: string) => new Promise<PageMatch[]>((resolve) => { indexedMatches(view.container, query, view.sources, resolve); });
   try {
     view.resize(1000);
     await frame();
@@ -299,12 +307,22 @@ test("10,000 grouped rows stay searchable without mounting hidden history", asyn
     expect(first.getBoundingClientRect().top).toBe(100);
     expect(view.jump()).toBeDefined();
     expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(28);
-    const match = [...view.sources].flatMap((source) => [...source.matches("Line 35")].flat())[0];
-    expect(match).toBeDefined();
+    expect(await search("Line")).toHaveLength(10_000);
+    expect(await search("reasoned")).toHaveLength(5000);
+    const query = "35 reasoned";
+    const matches = await search(query);
+    expect(matches).toHaveLength(100);
+    const match = matches.find((hit) => hit.identity === "35:text:5");
+    expect(match?.reveal).toBeDefined();
     expect(match?.target).toBeUndefined();
+    expect(match?.range).toBeNull();
     await act(async () => match?.reveal?.());
     expect(showMore(view.container)?.textContent).toBe("Show more logs (9947)");
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(53);
     const anchor = required(view.container, "[data-transcript-entry='35']");
+    const revealed = (await search(query)).find((hit) => hit.identity === match?.identity);
+    expect(revealed?.target).toBe(required(anchor, "[data-find-document='35:text']"));
+    expect([revealed?.start, revealed?.end, revealed?.range?.toString()]).toEqual([5, 16, query]);
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 400 - view.viewport.scrollTop, 500, 40);
     await view.scroll(310);
     const prompt: TranscriptEntry = { kind: "prompt", ts: 12_000, text: "Continue", truncated: false };

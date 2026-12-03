@@ -54,7 +54,7 @@ export function activeTranscriptTurns(turns: readonly TranscriptTurn[], agents: 
 }
 
 function sessionTurns(session: TranscriptSession, sessionNumber: number): TranscriptTurn[] {
-  const entries = session.entries.filter((entry) => entry.kind !== "reasoning").sort((a, b) => a.ts - b.ts);
+  const entries = [...session.entries].sort((a, b) => a.ts - b.ts);
   const groups: TranscriptEntry[][] = [[]];
   for (const entry of entries) {
     const current = groups[groups.length - 1];
