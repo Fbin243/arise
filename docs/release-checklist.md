@@ -82,7 +82,9 @@ Signed upgrade publication additionally requires the [tag-scoped signing and tru
 
 ### Runner and platform controls
 
-Mac-capable jobs use the registered `arise-mac-arm64` runner with labels `self-hosted`, `macOS`, `ARM64`, `arise`. One runner executes jobs serially. The repository variable `ARISE_MAC_RUNNER` overrides these labels as a nonempty JSON array; set it to `["macos-15"]` to restore hosted Apple silicon jobs without changing code. The initial job reads the variable directly; `scripts/release-config.ts` computes downstream runner selection, matrices and expected assets.
+Mac-capable jobs use the registered `arise-mac-arm64` runner with labels `self-hosted`, `macOS`, `ARM64`, `arise`. One runner executes jobs serially. The repository variable `ARISE_MAC_RUNNER` overrides these labels as a nonempty JSON array; set it to `["macos-15"]` to restore hosted Apple silicon jobs without changing code. On the first CI attempt and in release workflows, the initial job reads the variable directly; `scripts/release-config.ts` computes downstream runner selection, matrices and expected assets.
+
+Keep a self-hosted laptop awake with its lid open during checks. If the runner loses communication, rerun the CI workflow with **Re-run all jobs**. On a rerun, the primary check and the Mac jobs it schedules use GitHub-hosted `macos-15` so they can finish without the original runner. This does not change release runner selection or the CI eligibility rules for public repositories and fork PRs.
 
 Linux work is temporarily deferred to conserve hosted quota, not dropped:
 
