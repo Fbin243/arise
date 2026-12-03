@@ -62,7 +62,8 @@ export function loadRepoConfig(path: string, home?: string): { config: AriseConf
   const project = readCoreConfig(projectConfigPath(path));
   parseConfigObject(user);
   parseConfigObject(project);
-  const merged = deepMerge(user, project);
+  const { contextLimits: _projectContextLimits, ...projectSettings } = project;
+  const merged = deepMerge(user, projectSettings);
   const routes = mergeRoutes(user["routes"], project["routes"]);
   return parseConfigObject(routes.length === 0 ? merged : { ...merged, routes });
 }

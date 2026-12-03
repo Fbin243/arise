@@ -1,11 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
 import pino from "pino";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startDaemon, startTunnel } from "./daemon.js";
 import { bootConfig } from "./env.js";
 import { QuestService } from "../app/quest-service.js";
+import adapters from "../../../adapters/package.json";
 
 test("cloudflared is never started without explicit quick opt-in and only targets webhook ingress", async () => {
   const urls: string[] = [];
@@ -68,3 +69,64 @@ test("a watcher written during daemon activation becomes visible without another
     }
   }
 }, 10_000);
+
+test("daemon restart updates context limits before launching a replacement owned OpenCode server", async () => {
+  const home = mkdtempSync(join(tmpdir(), "arise-daemon-context-"));
+  const binary = join(home, ".local/share/arise/runtime/opencode");
+  const config = join(home, "config.yaml");
+  const installed = join(home, "runtime", "opencode", "config", "dcp.json");
+  const captured = join(home, "dcp-at-launch.json");
+  const vars = { ARISE_HOME: home, ARISE_PORT: "0", ARISE_WEBHOOK_PORT: "0", ARISE_LOG_LEVEL: "silent", GITHUB_TOKEN: "test", HOME: home };
+  const version = adapters.dependencies["@opencode/client"];
+  try {
+    mkdirSync(join(home, ".local/share/arise/runtime"), { recursive: true });
+    writeFileSync(
+      binary,
+      `#!${process.execPath}
+if (process.argv.includes("--version")) {
+  process.stdout.write(${JSON.stringify(version)});
+  process.exit(0);
+}
+const config = await Bun.file(process.env.OPENCODE_CONFIG_DIR + "/dcp.json").json();
+await Bun.write(${JSON.stringify(captured)}, JSON.stringify({ pid: process.pid, config }));
+Bun.serve({
+  hostname: "127.0.0.1",
+  port: Number(process.argv[process.argv.indexOf("--port") + 1]),
+  fetch: (request) => new URL(request.url).pathname === "/api/info"
+    ? Response.json({ version: ${JSON.stringify(version)} })
+    : new Response(null, { status: 404 }),
+});
+`,
+      { mode: 0o700 },
+    );
+    writeFileSync(config, "model: test/model\ncontextLimits: { default: 70000 }\n");
+    const first = await startDaemon(vars);
+    let firstPid: number;
+    try {
+      const launch = JSON.parse(readFileSync(captured, "utf8"));
+      firstPid = launch.pid;
+      expect(launch.config.compress).toMatchObject({ minContextLimit: 70000, maxContextLimit: 70000 });
+      writeFileSync(config, 'model: test/model\ncontextLimits:\n  default: { min: "10%", max: "90%" }\n  byModel: { test/model: 50000 }\n');
+      expect(first.service.reloadAll()).toEqual([]);
+      expect(JSON.parse(readFileSync(installed, "utf8")).compress).toMatchObject({ minContextLimit: 70000, maxContextLimit: 70000 });
+    } finally {
+      await first.stop();
+    }
+    expect(() => process.kill(firstPid, 0)).toThrow();
+    const second = await startDaemon(vars);
+    try {
+      const launch = JSON.parse(readFileSync(captured, "utf8"));
+      expect(launch.pid).not.toBe(firstPid);
+      expect(launch.config.compress).toMatchObject({
+        minContextLimit: "10%",
+        maxContextLimit: "90%",
+        modelMinLimits: { "test/model": 50000 },
+        modelMaxLimits: { "test/model": 50000 },
+      });
+    } finally {
+      await second.stop();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 30_000);

@@ -320,6 +320,121 @@
       },
       "additionalProperties": false
     },
+    "contextLimits": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "default": {
+          "default": 100000,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:[1-9][0-9]?|100)%$"
+                    }
+                  ]
+                },
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:[1-9][0-9]?|100)%$"
+                    }
+                  ]
+                }
+              },
+              "required": ["min", "max"],
+              "additionalProperties": false
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]?|100)%$"
+                }
+              ]
+            }
+          ]
+        },
+        "byModel": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^/\\s#]+(?:\\/[^/\\s#]+)+$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[1-9][0-9]?|100)%$"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[1-9][0-9]?|100)%$"
+                      }
+                    ]
+                  }
+                },
+                "required": ["min", "max"],
+                "additionalProperties": false
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:[1-9][0-9]?|100)%$"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "recovery": {
       "default": {},
       "type": "object",

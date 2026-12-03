@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AriseConfig } from "@arise/core";
 import type { BoundMcp, BoundSkill } from "@arise/sdk/ports";
 import { mcpConfig, type EnvLookup } from "../mcp-attach.js";
 import { agentName, permissions, serverName, skillName, type Profile } from "./policy.js";
+import { writeDcp } from "./dcp-config.js";
 
 const LOCKED = [{ action: "*", resource: "*", effect: "deny" }];
 const POLICIES = [
@@ -75,34 +77,14 @@ export class RuntimeConfig {
     root: string,
     private readonly lookup: EnvLookup,
     private readonly warn: (message: string) => void = () => undefined,
+    contextLimits?: AriseConfig["contextLimits"],
   ) {
     this.directory = join(root, "config");
     this.path = join(this.directory, "opencode.json");
     this.skillsDirectory = join(this.directory, "bound-skills");
     mkdirSync(this.skillsDirectory, { recursive: true, mode: 0o700 });
-    this.writeDcp();
+    writeDcp(this.directory, contextLimits);
     this.commit();
-  }
-
-  private writeDcp(): void {
-    const path = join(this.directory, "dcp.json");
-    if (existsSync(path) || existsSync(join(this.directory, "dcp.jsonc"))) return;
-    writeFileSync(
-      path,
-      JSON.stringify({
-        enabled: true,
-        autoUpdate: false,
-        compress: {
-          permission: "allow",
-          maxContextLimit: 100000,
-          minContextLimit: 100000,
-          summaryBuffer: false,
-          nudgeFrequency: 1,
-          nudgeForce: "strong",
-        },
-      }),
-      { mode: 0o600 },
-    );
   }
 
   replace(profiles: Profile[]): boolean {

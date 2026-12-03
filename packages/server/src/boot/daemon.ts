@@ -121,6 +121,7 @@ async function buildInfrastructure(vars: Vars): Promise<Infrastructure> {
   const pricing: Infrastructure["pricing"] = {};
   const runtime = await createOpenCodeRuntime({
     home: cfg.home,
+    contextLimits: userConfig.contextLimits,
     priceMessage: async (value) => pricing.messageCost?.(value),
     inheritedEnv: env.inherited(),
     warn: (message) => log.warn(message),
