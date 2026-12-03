@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useLiveQuery } from "../refresh-guard";
 import { useMemo, useState } from "react";
 import { api, type CompiledTrigger } from "../api";
 import { Badge } from "../components/Badge";
@@ -9,7 +9,6 @@ import { RegistryPage } from "../components/RegistryPage";
 import { Reveal } from "../components/Reveal";
 import { useDebouncedValue } from "../use-debounced-value";
 import { navigate, type Route } from "../router";
-import { useScope } from "../scope";
 import { ghostButton, hint, surface } from "../ui";
 import { derivedText, editTarget, filterDerived, isDerived, ORIGIN_FILTERS, thenUses, type OriginFilter } from "../triggers-model";
 import { triggersConfig } from "./registry-configs";
@@ -93,11 +92,9 @@ function DerivedList({ rows, waits }: { rows: CompiledTrigger[]; waits: number }
 }
 
 function Derived() {
-  const { scope } = useScope();
-  const query = useQuery({
-    queryKey: ["compiled-triggers", scope.repo],
+  const query = useLiveQuery({
+    queryKey: ["compiled-triggers"],
     queryFn: api.compiledTriggers,
-    refetchInterval: 15000,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter(isDerived), [query.data]);
   return (

@@ -16,6 +16,7 @@ import { anchorOf, groupExtensions, packMatches, packText } from "../extensions-
 import type { Route } from "../router";
 import { useScope } from "../scope";
 import { button, hint } from "../ui";
+import { RefreshBoundary, useLiveQuery } from "../refresh-guard";
 
 function SectionTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
@@ -40,16 +41,17 @@ function useReveal(route: Route, ready: boolean): void {
   }, [route.id, ready]);
 }
 
-export function ExtensionsPage({ route }: { route: Route }) {
+function ExtensionsContent({ route }: { route: Route }) {
   const { scope } = useScope();
   const [review, setReview] = useState<InspectionView | null>(null);
   const [text, setText] = useState("");
-  const integrations = useQuery({ queryKey: ["integrations", scope.repo], queryFn: () => api.integrations(scope.repo), refetchInterval: 15000 });
-  const packs = useQuery({ queryKey: ["packs", scope.repo], queryFn: () => api.packs(scope.repo), refetchInterval: 15000 });
+  const integrations = useLiveQuery({ queryKey: ["integrations", scope.repo], queryFn: () => api.integrations(scope.repo) });
+  const packs = useLiveQuery({ queryKey: ["packs", scope.repo], queryFn: () => api.packs(scope.repo) });
   const outdated = useQuery({
     queryKey: ["packs", "outdated", scope.scope, scope.repo],
     queryFn: () => api.outdatedPacks(scope),
     retry: false,
+    enabled: false,
   });
   const verify = useMutation({ mutationFn: () => api.verifyPacks(scope) });
   const items = integrations.data?.items;
@@ -120,4 +122,9 @@ export function ExtensionsPage({ route }: { route: Route }) {
       </Reveal>
     </PageLayout>
   );
+}
+
+export function ExtensionsPage({ route }: { route: Route }) {
+  const { scope } = useScope();
+  return <RefreshBoundary key={`${scope.scope}:${scope.repo}`}><ExtensionsContent route={route} /></RefreshBoundary>;
 }

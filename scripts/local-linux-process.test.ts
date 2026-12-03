@@ -25,7 +25,7 @@ test("commands are bounded by timeout and cancellation", async () => {
   const log = join(cwd, "command.log");
   try {
     await expect(loggedCommand({ args: [process.execPath, "-e", "setInterval(() => {}, 1000)"], cwd, log, timeoutMs: 50 })).rejects.toThrow(
-      "failed",
+      "timeout",
     );
     const controller = new AbortController();
     controller.abort();
@@ -129,20 +129,40 @@ test("stdout and stderr share one cap including existing log bytes", async () =>
   }
 });
 
-test("timeout kills the owned process group so descendants cannot hold log streams open", async () => {
+async function cancelWhenDescendantStarts(log: string, controller: AbortController): Promise<void> {
+  const deadline = performance.now() + 8_000;
+  while (!controller.signal.aborted) {
+    if (existsSync(log) && readFileSync(log, "utf8") === "descendant started") {
+      controller.abort();
+      return;
+    }
+    if (performance.now() >= deadline) throw new Error("descendant did not signal readiness");
+    await Bun.sleep(10);
+  }
+}
+
+test("cancellation kills the owned process group so descendants cannot hold log streams open", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "local-linux-descendant-test-"));
   const log = join(cwd, "command.log");
-  const script = [
-    'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 4000)"], {stdio: ["ignore", "inherit", "inherit"]});',
+  const finished = join(cwd, "finished");
+  const descendant = [
     'process.stdout.write("descendant started");',
+    `setTimeout(() => require("node:fs").writeFileSync(${JSON.stringify(finished)}, "survived"), 12_000);`,
+  ].join("\n");
+  const script = [
+    `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(descendant)}], {stdio: ["ignore", "inherit", "inherit"]});`,
     "setInterval(() => {}, 1000);",
   ].join("\n");
-  const started = performance.now();
+  const controller = new AbortController();
+  const command = loggedCommand({ args: [process.execPath, "-e", script], cwd, log, timeoutMs: 10_000 }, controller.signal);
+  const ready = cancelWhenDescendantStarts(log, controller);
   try {
-    await expect(loggedCommand({ args: [process.execPath, "-e", script], cwd, log, timeoutMs: 500 })).rejects.toThrow("timeout");
+    await Promise.all([expect(command).rejects.toThrow("cancelled"), ready]);
     expect(readFileSync(log, "utf8")).toBe("descendant started");
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(existsSync(finished)).toBe(false);
   } finally {
+    controller.abort();
+    await Promise.allSettled([command, ready]);
     rmSync(cwd, { recursive: true, force: true });
   }
-});
+}, 25_000);

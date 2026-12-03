@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, lstatSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { NativeFixtures, type NativeCase } from "./native-fixtures/support.js";
@@ -93,6 +93,21 @@ test("compiled legacy acquisition cannot race in-place promotion by competing re
     expect(lstatSync(gate).ino).toBe(inodes[index] ?? -1);
     expect(() => openSync(gate, "wx", 0o600)).toThrow();
   }
+}, 60_000);
+
+test("compiled mutex fixture publishes a complete result without modifying the previous result file", async () => {
+  const fixture = fixtures.create();
+  const path = join(fixture.control, "holder-result");
+  const previous = join(fixture.control, "previous-result");
+  const priorResult = JSON.stringify({ ok: false });
+  writeFileSync(path, priorResult);
+  linkSync(path, previous);
+  writeFileSync(join(fixture.control, "holder-release"), "release");
+
+  const child = start(fixture, "before-marker", "holder");
+  expect(await child.exited).toBe(0);
+  expect((await result(fixture, "holder")).ok).toBe(true);
+  expect(readFileSync(previous, "utf8")).toBe(priorResult);
 }, 60_000);
 
 for (const mode of ["before-marker", "after-marker", "empty-marker", "legacy-marker", "close-before", "close-after"]) {

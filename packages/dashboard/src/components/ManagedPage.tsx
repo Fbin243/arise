@@ -5,6 +5,8 @@ import { ghostButton, primaryButton } from "../ui";
 import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor } from "./RegistryEditor";
 import { RegistryDetail, type RegistryConfig } from "./RegistryPage";
+import { RefreshBoundary } from "../refresh-guard";
+import { useScope } from "../scope";
 
 function Back({ config, onBack }: { config: RegistryConfig; onBack: () => void }) {
   return (
@@ -22,7 +24,7 @@ export function EditButton({ config, id }: { config: RegistryConfig; id: string 
   );
 }
 
-export function ManagedPage({ config, route, children }: { config: RegistryConfig; route: Route; children: ReactNode }) {
+function ManagedContent({ config, route, children }: { config: RegistryConfig; route: Route; children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   if (creating) {
     return (
@@ -65,4 +67,9 @@ export function ManagedPage({ config, route, children }: { config: RegistryConfi
       {children}
     </PageLayout>
   );
+}
+
+export function ManagedPage(props: Parameters<typeof ManagedContent>[0]) {
+  const { scope } = useScope();
+  return <RefreshBoundary key={`${scope.scope}:${scope.repo}:${props.route.id}`}><ManagedContent {...props} /></RefreshBoundary>;
 }

@@ -5,6 +5,7 @@ import type { ModuleView, PackView } from "../../api";
 import { anchorOf } from "../../extensions-model";
 import { draftResult } from "../../editor-validation";
 import { useJsonDraft } from "../../json-draft";
+import { useProtectDraft } from "../../refresh-guard";
 import { parseJson } from "../../json";
 import { useFindReveal } from "../../page-find-state";
 import { navigate } from "../../router";
@@ -50,14 +51,16 @@ function IntegrationConfig({ ext }: { ext: ModuleView }) {
   const { scope } = useScope();
   const refresh = useRefreshExtensions();
   const toast = useToast();
-  const { text, setText, changed } = useJsonDraft(ext.rawConfig);
+  const { text, setText, changed, dirty, discard, acknowledge } = useJsonDraft(ext.rawConfig);
   const save = useMutation({
     mutationFn: (raw: string) => api.saveIntegrationConfig(ext.id, scope, parseIntegrationConfig(raw)),
-    onSuccess: () => {
+    onSuccess: (_res, submitted) => {
+      acknowledge(submitted);
       toast.push("ok", `Saved ${ext.id} config`);
       refresh();
     },
   });
+  useProtectDraft(dirty, save.isPending, discard);
   return (
     <EditorLayout
       heading="Integration config"
@@ -73,6 +76,7 @@ function IntegrationConfig({ ext }: { ext: ModuleView }) {
       }}
     >
       <textarea
+        disabled={save.isPending}
         className={`${field} min-h-32 w-full font-mono`}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -120,6 +124,7 @@ export function IntegrationCard({ ext, bundled }: { ext: ModuleView; bundled: Pa
     onSuccess: refresh,
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
+  useProtectDraft(false, set.isPending, () => setOpen(false));
   return (
     <li id={anchorOf(ext.id)} className={`${surface} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-center gap-2">

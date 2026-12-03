@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { EntryDetail, EntryView, RegistryKind } from "../api";
 import type { FieldSpec } from "../fields";
@@ -10,6 +9,7 @@ import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor, type EditorContext, type Template } from "./RegistryEditor";
 import { RegistryList, type Facet } from "./RegistryList";
 import { Reveal } from "./Reveal";
+import { RefreshBoundary, useLiveQuery } from "../refresh-guard";
 
 export interface RegistryConfig {
   tab: Tab;
@@ -28,15 +28,15 @@ export interface RegistryConfig {
 
 export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConfig; id: string; onDeleted: () => void }) {
   const { scope } = useScope();
-  const query = useQuery({
+  const query = useLiveQuery({
     queryKey: ["registry", "get", config.kind, id, scope.repo],
     queryFn: () => api.registryGet(config.kind, id, scope.repo),
   });
   return (
     <Reveal loading={query.isPending} fallback={<Skeleton rows={6} />}>
     {query.error && <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />}
-    {query.data && <RegistryEditor
-      key={`${id}:${scope.repo ?? "none"}`}
+    {query.data && !query.isPlaceholderData && <RegistryEditor
+      key={`${id}:${scope.scope}:${scope.repo ?? "none"}`}
       kind={config.kind}
       noun={config.noun}
       entry={query.data}
@@ -51,7 +51,7 @@ export function RegistryDetail({ config, id, onDeleted }: { config: RegistryConf
   );
 }
 
-export function RegistryPage({
+function RegistryContent({
   config,
   selected,
   actions,
@@ -64,7 +64,7 @@ export function RegistryPage({
 }) {
   const { scope } = useScope();
   const [creating, setCreating] = useState(false);
-  const list = useQuery({
+  const list = useLiveQuery({
     queryKey: ["registry", "list", config.kind, scope.repo],
     queryFn: () => api.registryList(config.kind, scope.repo),
   });
@@ -121,4 +121,9 @@ export function RegistryPage({
       {footer}
     </PageLayout>
   );
+}
+
+export function RegistryPage(props: Parameters<typeof RegistryContent>[0]) {
+  const { scope } = useScope();
+  return <RefreshBoundary key={`${scope.scope}:${scope.repo}`}><RegistryContent {...props} /></RefreshBoundary>;
 }

@@ -6,11 +6,15 @@ Configuration is strict YAML: unknown keys are errors. Use scripts for computati
 
 ### Automatic registry reload
 
-By default, the daemon watches `.yaml` and `.yml` files directly inside `ARISE_HOME/{watchers,pipelines,cron,actions,events}`. It batches creates, edits and deletes after 250 ms of quiet, with a one-second cap on batching during sustained writes. Maintenance defers batches until the daemon resumes. Project directories, `config.yaml` and other directories are not watched; for direct edits outside the watched directories, restart to load them explicitly.
+By default, the daemon watches configuration inputs under `ARISE_HOME` and every known repository's `.arise/` directory, including repositories added after startup. It watches `config.yaml` (including extension settings), registry YAML, agent Markdown alongside agent YAML, `skills/<id>/SKILL.md`, cron definitions, `packs.lock` and installed pack manifests. It does not recursively watch repositories or reload on unrelated files.
+
+Creates, edits, deletes and atomic saves are batched after 250 ms of quiet, with a one-second cap during sustained writes. A lightweight directory metadata check also picks up missed notifications for created or replaced configuration directories. Maintenance defers batches until the daemon resumes.
 
 If a candidate has a file-loading, YAML or schema error, the daemon keeps the entire last-known-good live registry. Correct the reported files and save again to retry. Semantic diagnostics are still reported. An in-flight pipeline run keeps its already captured steps; reload does not rewrite quest state.
 
-Each attempt is logged with the changed paths, problem count and whether it applied. The `arise.config.reloaded` bus event has source `disk` and payload fields `source`, `files`, `problems` and `applied`. Paths are relative to `ARISE_HOME`; when the filesystem cannot identify a file, a directory can be reported instead.
+Each attempt is logged with the changed paths, problem count and whether it applied. The `arise.config.reloaded` bus event has source `disk` and payload fields `source`, `files`, `problems` and `applied`. Home paths are relative to `ARISE_HOME`; project paths begin with `<repo-id>/.arise/`.
+
+The dashboard uses `/api/events` notices to refresh affected configuration, registry, cron and extension views. Invalid files remain available in raw editors while the daemon retains its last-known-good runtime. Automatic refresh does not replace an active edit: use **Updated, reload** to fetch the latest values, and confirm before discarding a draft. While disconnected from the event stream, visible settings views check every 45 seconds; remote pack update checks remain manual.
 
 To disable automatic reloads, set `registry.autoReload: false` in `ARISE_HOME/config.yaml`. Changing this setting in either direction requires a daemon restart.
 

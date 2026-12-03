@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ActionLabel } from "../components/Icon";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useLiveQuery } from "../refresh-guard";
 import { api, problemsOf } from "../api";
 import type { RoutePreview } from "../api";
 import { Badge } from "../components/Badge";
@@ -121,7 +122,7 @@ function TestRoute({ pipelines }: { pipelines: string[] }) {
 
 export function RoutesPage() {
   const { scope } = useScope();
-  const query = useQuery({ queryKey: ["routes", scope.repo], queryFn: () => api.routes(scope.repo), refetchInterval: 15000 });
+  const query = useLiveQuery({ queryKey: ["routes", scope.repo], queryFn: () => api.routes(scope.repo) });
   const rows = routeRows(query.data?.routes ?? []);
   const channels = query.data?.channels ?? [];
   return (

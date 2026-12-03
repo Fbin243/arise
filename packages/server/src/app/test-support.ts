@@ -96,5 +96,5 @@ export function setup(
       return await next();
     })
     .route("/", rawApp);
-  return { engine, rt, repo, app, rawApp, auth, fake, dir, home };
+  return { engine, rt, repo, app, rawApp, auth, fake, dir, home, cdc };
 }

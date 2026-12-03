@@ -23,12 +23,17 @@ export function configPathOf(t: Target): string {
 
 export function readConfig(engine: QuestService, t: Target) {
   const path = configPathOf(t);
-  const value = readYamlFile(path);
-  const effective =
-    t.repo === undefined ? loadConfigFile(userConfigPath(t.dir)).config : loadRepoConfig(t.repo.path, engine.home ?? undefined).config;
   const exists = existsSync(path);
   const raw = exists ? readFileSync(path, "utf8") : "";
-  return { scope: t.scope, repo: t.repo?.id ?? null, path, exists, raw, value, effective };
+  const view = { scope: t.scope, repo: t.repo?.id ?? null, path, exists, raw };
+  const effective = t.repo?.config ?? engine.config.baseConfig;
+  try {
+    if (t.repo === undefined) loadConfigFile(path);
+    else loadRepoConfig(t.repo.path, engine.home ?? undefined);
+    return { ...view, value: readYamlFile(path), effective, problems: [] };
+  } catch (error) {
+    return { ...view, value: {}, effective, problems: [error instanceof Error ? error.message : String(error)] };
+  }
 }
 
 export function writeConfig(engine: QuestService, t: Target, value: unknown): { path: string; reloadProblems: string[] } {

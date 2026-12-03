@@ -8,3 +8,13 @@ test("server refresh updates pristine config but never overwrites a dirty draft"
   expect(syncJsonDraft(dirty, "my draft")).toEqual({ base: "my draft", text: "my draft" });
   expect(syncJsonDraft(dirty, "old")).toBe(dirty);
 });
+
+test("acknowledgment skips the previous cached value and preserves edits made before the refetch", () => {
+  const saved = { base: "saved", text: "saved", awaiting: "old" };
+  expect(syncJsonDraft(saved, "old")).toBe(saved);
+  expect(syncJsonDraft(saved, "saved")).toEqual({ base: "saved", text: "saved" });
+  expect(syncJsonDraft(saved, "normalized")).toEqual({ base: "normalized", text: "normalized" });
+  const edited = { ...saved, text: "edited" };
+  expect(syncJsonDraft(edited, "old")).toBe(edited);
+  expect(syncJsonDraft(edited, "saved")).toEqual({ base: "saved", text: "edited" });
+});

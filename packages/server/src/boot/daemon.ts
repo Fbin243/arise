@@ -263,14 +263,17 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
 async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
   const service = await initializeOwned(infra, boot);
+  prepare(service, infra, boot !== undefined);
+  const cdc = new ChangeBroadcaster(service.store);
   let ready = false;
-  const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { ready: () => ready });
+  const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { cdc, ready: () => ready });
   try {
-    const daemon = await serveOwned({ infra, lock, boot, service, stopRegistryReload: () => registryReload?.stop() }, vars);
+    const daemon = await serveOwned({ infra, lock, boot, service, cdc, stopRegistryReload: () => registryReload?.stop() }, vars);
     ready = true;
     return daemon;
   } catch (error) {
     registryReload?.stop();
+    cdc.stop();
     throw error;
   }
 }
@@ -281,13 +284,13 @@ async function serveOwned(
     lock: Extract<Acquired, { ok: true }>;
     boot: BootUpgrade | undefined;
     service: QuestService;
+    cdc: ChangeBroadcaster;
     stopRegistryReload(): void;
   },
   vars: Vars,
 ): Promise<DaemonHandle> {
-  const { infra, lock, boot, service, stopRegistryReload } = startup;
+  const { infra, lock, boot, service, cdc, stopRegistryReload } = startup;
   const { cfg, log, runtime, moduleHost, otlp } = infra;
-  const cdc = new ChangeBroadcaster(service.store);
   const url = createPublicUrl();
   const watchdog = new Watchdog(
     service.recovery,
@@ -296,7 +299,6 @@ async function serveOwned(
   );
   const producers = producerControl({ service, watchdog, boot });
 
-  prepare(service, infra, boot !== undefined);
   cdc.start();
   bindModules({ infra, service, cdc, url });
   const hosts = new HostAllowlist(cfg.allowedHosts);
