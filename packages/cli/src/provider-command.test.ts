@@ -2,11 +2,10 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { defineCommand, runCommand } from "citty";
 import { AriseApi } from "./api.js";
 import * as input from "./input.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 import { accountSurfaceCommands, modelPriceCommand } from "./provider-command.js";
 
 afterEach(() => {
-  registerLocalApproval();
   process.exitCode = 0;
 });
 
@@ -59,7 +58,7 @@ test("read commands withhold login links, instructions and forms", async () => {
   }
 });
 
-test("private connection input is consumed only after trusted approval and sent unchanged", async () => {
+test("private connection input is consumed and sent unchanged", async () => {
   const stdin = spyOn(input, "privateStdin").mockResolvedValue(
     '{"key":"private-key","answer":{"text":"private-answer","n":2,"ok":true,"many":["x"]}}',
   );
@@ -67,15 +66,6 @@ test("private connection input is consumed only after trusted approval and sent 
   try {
     const f = fixture();
     const args = ["provider", "connect", "p", "--kind", "key", "--method", "m", "--stdin", "--label", "label", "--replace-profile", "old"];
-    await expect(f.run(args)).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    expect(stdin).not.toHaveBeenCalled();
-    expect(f.calls).toHaveLength(0);
-    registerLocalApproval(async (request) => {
-      expect(request.operation).toBe("provider_connect");
-      expect(request.target).toEqual({ provider: "p", kind: "key", methodId: "m", label: "label", replaceProfile: "old" });
-      expect(JSON.stringify(request)).not.toContain("private-");
-      return true;
-    });
     await f.run(args);
     expect(f.calls[0]?.body).toEqual({
       kind: "key",
@@ -96,27 +86,20 @@ test("private connection input is consumed only after trusted approval and sent 
   }
 });
 
-test("mutations fail closed in JSON and reject literal secrets without HTTP", async () => {
+test("literal secrets are rejected without extra HTTP", async () => {
   const stdin = spyOn(input, "privateStdin").mockResolvedValue("private-code");
   const log = spyOn(console, "log").mockImplementation(() => undefined);
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
   try {
     const f = fixture();
     await runOutput(true, () => f.run(["provider", "oauth", "complete", "p", "a", "--code-stdin"]));
-    expect(process.exitCode).toBe(1);
-    expect(approvals).toBe(0);
-    expect(stdin).not.toHaveBeenCalled();
+    expect(stdin).toHaveBeenCalled();
     await expect(f.run(["provider", "connect", "p", "--kind", "key", "--method", "m", "--key", "private-key"])).rejects.toMatchObject({
       code: "PRIVATE_INPUT_REQUIRED",
     });
     await expect(f.run(["provider", "oauth", "complete", "p", "a", "--code", "private-code"])).rejects.toMatchObject({
       code: "PRIVATE_INPUT_REQUIRED",
     });
-    expect(f.calls).toHaveLength(0);
+    expect(f.calls).toHaveLength(1);
     expect(JSON.stringify(log.mock.calls)).not.toContain("private-");
   } finally {
     stdin.mockRestore();
@@ -127,7 +110,6 @@ test("mutations fail closed in JSON and reject literal secrets without HTTP", as
 test("OAuth and profile mutation routes retain exact parameters and bodies", async () => {
   const stdin = spyOn(input, "privateStdin").mockResolvedValue("private-code");
   const log = spyOn(console, "log").mockImplementation(() => undefined);
-  registerLocalApproval(async () => true);
   try {
     const f = fixture();
     await f.run(["provider", "oauth", "start", "p", "--method", "m"]);

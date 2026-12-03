@@ -41,6 +41,7 @@ export interface StepRow {
   status: Exclude<StepStatus, "changes"> | "revise";
   attempts: number;
   detail: string | null;
+  outputFile: { reference: string; chars: number | null } | null;
   updatedAt: number | null;
   enteredAt: number | null;
   loops: { fail: number; revise: number; timeout: number };
@@ -71,6 +72,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       status: settledStatus(q, r?.status ?? "pending"),
       attempts: r?.attempts ?? 0,
       detail: r?.detail ?? null,
+      outputFile: r?.output_file ? { reference: r.output_file, chars: r.output_chars } : null,
       updatedAt: r?.updated_at ?? null,
       enteredAt: r?.entered_at ?? null,
       loops: {
@@ -95,6 +97,7 @@ export function questSteps(scope: StepsScope, questId: string): StepRow[] {
       status: settledStatus(q, r.status),
       attempts: r.attempts,
       detail: r.detail,
+      outputFile: r.output_file ? { reference: r.output_file, chars: r.output_chars } : null,
       updatedAt: r.updated_at,
       enteredAt: null,
       loops: { fail: 0, revise: 0, timeout: 0 },

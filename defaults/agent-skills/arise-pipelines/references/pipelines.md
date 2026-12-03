@@ -24,6 +24,6 @@ The `approval` action receives a message; a waiting decision is not a runtime fo
 
 ## Submission and validation
 
-The named `arise_request_submit` operation accepts full text/source/pipeline/facts/mode/key and other ingress fields, while `arise quest submit --input <json-file|-> --json` carries the full JSON body. Both require a trusted execution approval channel; JSON flags/hash alone cannot authorize. Pipeline test accepts an optional input object; `arise_pipeline_run` accepts facts but still requires repo.
+The named `arise_request_submit` operation accepts full text/source/pipeline/facts/mode/key and other ingress fields, while `arise quest submit --input <json-file|-> --json` carries the full JSON body. Both run immediately; ask the user before invoking them. Pipeline test accepts an optional input object; `arise_pipeline_run` accepts facts but still requires repo.
 
 Verify the example with approved save, authoring readback, schema/DAG validation, approved keyed submit, replay of that same key, exact quest completion and bounded observation on isolated no-provider data. This proves deterministic orchestration only, not runtime installation or autonomous instruction following. Sources: `packages/mcp/src/quest-tools.ts`, `packages/mcp/src/registry-tools.ts`, `packages/cli/src/quest-surface-command.ts`.

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { setup } from "./test-fixture.js";
 
 test("approved upgrade intent cannot invent availability on a legacy daemon or forward arbitrary release inputs", async () => {
-  const f = await setup({ options: { approve: async () => true }, reply: () => new Response("arise daemon") });
+  const f = await setup({ reply: () => new Response("arise daemon") });
   try {
     const result = await f.client.callTool({ name: "arise_upgrade_inspect", arguments: { preview: true } });
     expect(result.isError).toBe(true);
@@ -19,8 +19,8 @@ test("approved upgrade intent cannot invent availability on a legacy daemon or f
   }
 });
 
-test("upgrade mutations and network discovery are not read-only or implicitly authorized", async () => {
-  const f = await setup();
+test("upgrade mutations and network discovery are not read-only and are refused in read-only mode", async () => {
+  const f = await setup({ options: { readOnly: true } });
   try {
     const tools = (await f.client.listTools()).tools;
     for (const name of ["arise_upgrade_check", "arise_upgrade_inspect", "arise_upgrade_apply", "arise_upgrade_operation_cancel"]) {

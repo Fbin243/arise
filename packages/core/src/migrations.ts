@@ -9,6 +9,7 @@ import { WAIT_BINDINGS_SQL } from "./store/migrations/m21-wait-bindings.js";
 import { DROP_DEAD_TABLES_SQL } from "./store/migrations/m23-drop-dead-tables.js";
 import { CATALOGS_SQL } from "./store/migrations/m24-catalogs.js";
 import { OUTPUT_SNAPSHOTS_SQL } from "./store/migrations/m25-output-snapshots.js";
+import { OUTPUT_FILES_SQL } from "./store/migrations/m26-output-files.js";
 
 const QUEST_COLUMNS =
   "id, repo_id, title, prompt, slug, branch, worktree, stage, activity, terminated, completed, needs_human, needs_human_reason, session_id, fix_loops, pushed, created_at, started_at, updated_at, wait_since, pipeline";
@@ -100,4 +101,5 @@ INSERT OR IGNORE INTO quest_labels(quest_id, key, value)
   DROP_DEAD_TABLES_SQL,
   CATALOGS_SQL,
   OUTPUT_SNAPSHOTS_SQL,
+  OUTPUT_FILES_SQL,
 ];

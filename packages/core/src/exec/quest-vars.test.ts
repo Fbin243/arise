@@ -32,3 +32,21 @@ test("exposes quest fields, step outputs and event vars to templates", async () 
   expect(renderDeep("{{ event.body }}", questValues(d, questId))).toEqual({ n: 3 });
   expect(renderTemplate(d, questId, "{{ payload.body.n }} {{ body.n }}")).toBe("{{ payload.body.n }} {{ body.n }}");
 });
+
+test("engine file metadata takes precedence without modifying validated outputs and clears on reset", () => {
+  const store = new Store();
+  try {
+    const life = new Lifecycle(store);
+    const q = life.createQuest(null, "test", "p");
+    const d = { store, ports: makeFakePorts().ports } as EngineDeps;
+    store.outputs.snapshot(q, "s", 1, { file: "action-owned", value: 1 });
+    store.steps.project(q, "s", "success", { detail: "summary", file: "/home/quests/q/outputs/version.txt", chars: 11000 });
+    expect(renderTemplate(d, q, "{{steps.s.outputs.file}}")).toBe("/home/quests/q/outputs/version.txt");
+    expect(store.outputs.all(q)["s"]).toEqual({ file: "action-owned", value: 1 });
+    life.machine.step(q, "s", { type: "reset", cause: "restart" });
+    expect(questVars(d, q)["steps.s.outputs.file"]).toBe("");
+    expect(store.outputs.all(q)["s"]).toEqual({ file: "action-owned", value: 1 });
+  } finally {
+    store.close();
+  }
+});

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentCommand } from "./agent-command.js";
-import { distributeAgentSkills, type AgentDistributionOptions } from "./agent-distribution.js";
+import type { AgentDistributionOptions } from "./agent-distribution.js";
 import { runOutput } from "./output.js";
 
 test("agent command handlers record JSON results and verification failure is nonzero", async () => {
@@ -14,7 +14,6 @@ test("agent command handlers record JSON results and verification failure is non
   const options: AgentDistributionOptions = {
     roots: { user: root, project: join(root, "project"), source: join(root, "source") },
     executable: join(root, "bin/arise"),
-    authorize: async () => true,
     readSkills: async () => [{ name: "arise-setup", files: { "SKILL.md": "offline setup" } }],
   };
   try {
@@ -27,9 +26,7 @@ test("agent command handlers record JSON results and verification failure is non
     await runCommand(command, { rawArgs: ["skills", "verify", ...selected, "--json"] });
     expect(process.exitCode).toBe(1);
     process.exitCode = 0;
-    const preview = await distributeAgentSkills(options, { agent: "opencode", scope: "user", dest: join(root, "skills") }, "install");
-    if (!("approval" in preview)) throw new Error("Missing approval");
-    await runCommand(command, { rawArgs: ["skills", "install", ...selected, "--apply", "--approval", preview.approval, "--json"] });
+    await runCommand(command, { rawArgs: ["skills", "install", ...selected, "--apply", "--json"] });
     await runCommand(command, { rawArgs: ["skills", "verify", ...selected, "--json"] });
     await runCommand(command, { rawArgs: ["skills", "remove", ...selected, "--dry-run", "--json"] });
     expect(process.exitCode).toBe(0);
@@ -41,7 +38,7 @@ test("agent command handlers record JSON results and verification failure is non
   }
 });
 
-test("connect dispatch previews the exact verified adapter and JSON apply fails without trusted approval", async () => {
+test("connect dispatch previews the exact verified adapter and JSON apply writes the previewed change", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "arise connect command ")));
   const path = join(root, "opencode.jsonc");
   const content = '{\n  // fixture comment\n  "theme": "system"\n}\n';
@@ -60,15 +57,11 @@ test("connect dispatch previews the exact verified adapter and JSON apply fails 
     if (typeof line !== "string") throw new Error("Missing preview");
     const preview: unknown = JSON.parse(line);
     expect(preview).toMatchObject({ data: { changed: true, configPath: path } });
-    if (typeof preview !== "object" || preview === null || !("data" in preview)) throw new Error("Missing result");
-    const data = preview.data;
-    if (typeof data !== "object" || data === null || !("approval" in data) || typeof data.approval !== "string")
-      throw new Error("Missing hash");
-    const approval = data.approval;
-    await runOutput(true, () => runCommand(command, { rawArgs: [...selected, "--apply", "--approval", approval] }));
-    expect(process.exitCode).toBe(1);
     expect(await readFile(path, "utf8")).toBe(content);
-    expect(log.mock.calls[1]?.[0]).toContain("CONFIRMATION_REQUIRED");
+    await runOutput(true, () => runCommand(command, { rawArgs: [...selected, "--apply"] }));
+    expect(process.exitCode).not.toBe(1);
+    expect(await readFile(path, "utf8")).not.toBe(content);
+    expect(await readFile(path, "utf8")).toContain("arise");
     await expect(runCommand(command, { rawArgs: [...selected, "--agent", "other"] })).rejects.toThrow("--config requires");
     await expect(
       runCommand(command, { rawArgs: ["connect", "--agent", "opencode", "--scope", "user", "--client-version", "2.3.2"] }),

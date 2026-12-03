@@ -115,8 +115,8 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(recoveryError).toContain("offline recovery requires one operation id and explicit ARISE_HOME");
     const result = await client.callTool({ name: "arise_system_status", arguments: {} });
     expect(result.structuredContent).toEqual({ data: { ok: true, stop: false } });
-    const denied = await client.callTool({ name: "arise_system_resume", arguments: {} });
-    expect(denied.isError).toBe(true);
+    const resumed = await client.callTool({ name: "arise_system_resume", arguments: {} });
+    expect(resumed.isError).not.toBe(true);
     const token = (await Bun.file(join(fixture.ariseHome, "state/api-token")).text()).trim();
     const saved = await fetch(`http://127.0.0.1:${fixture.port}/api/pipelines/setup-smoke?scope=user`, {
       method: "PUT",

@@ -30,6 +30,21 @@ function remove(path: string, expected: ReturnType<typeof identity>): void {
   unlinkSync(path);
 }
 
+function openAppendLock(path: string): number {
+  const deadline = performance.now() + 1000;
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    try {
+      return openSync(path, "wx", 0o600);
+    } catch (error) {
+      if (!(error instanceof Error) || !("code" in error) || error.code !== "EEXIST") throw error;
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) throw error;
+      Atomics.wait(wait, 0, 0, Math.min(10, remaining));
+    }
+  }
+}
+
 export function acquireAppendLock(dir: string): () => void {
   const path = checkedPath(dir, "append.lock");
   const owner = Owner.parse({
@@ -38,7 +53,7 @@ export function acquireAppendLock(dir: string): () => void {
     token: randomUUID(),
     operation: validatedId(basename(dir)),
   });
-  const fd = openSync(path, "wx", 0o600);
+  const fd = openAppendLock(path);
   const stat = fstatSync(fd);
   try {
     writeFileSync(fd, JSON.stringify(owner));

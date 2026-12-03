@@ -8,7 +8,7 @@ Discover source toolchain versions from the checkout's package manifest. Discove
 
 The manual `arise agent connect` descriptor does not write client configuration. For explicit existing-file OpenCode configuration, compare the actual client version with the adapter evidence returned by preview; unsupported versions remain manual. Never guess default paths. A successful approved merge is not evidence the host reconnected. Verify connected tool discovery and authenticated system status separately.
 
-Registry save requires explicit scope; project scope requires a registered repository. Skills use raw SKILL.md, other kinds YAML; system is agents only. Registry test accepts a kind-specific input object and requires trusted execution approval. Full request submission uses `arise_request_submit` or `arise quest submit --input <json-file|-> --json`; `arise_start_quest` cannot select a pipeline. JSON flags and confirmation hashes cannot authorize themselves.
+Registry save requires explicit scope; project scope requires a registered repository. Skills use raw SKILL.md, other kinds YAML; system is agents only. Registry test accepts a kind-specific input object and executes configured scripts, so ask first. Full request submission uses `arise_request_submit` or `arise quest submit --input <json-file|-> --json`; `arise_start_quest` cannot select a pipeline. Submission runs immediately.
 
 Missing named CLI/MCP operations are unavailable workflows, not permission to use arbitrary HTTP, curl, a proxy, storage access or invented tools. Use constrained definition/script-file authoring only when the installed schema advertises it. Nested authoring paths remain unsupported. External-client setup and binary stdio require independent verification.
 

@@ -30,13 +30,13 @@ Before saving or enabling any pipeline, prove that every tool, runtime and servi
 4. Obtain consent for the exact definition and user/project scope. Save with MCP `arise_registry_save {kind:"pipelines",id,raw,scope,repo?}`; read back with `arise_registry_get`. Project writes need a registered repo. Never edit extracted defaults or immutable pack files.
 5. Run `arise config validate`, inspect relevant problems, and use `arise_registry_test {kind:"pipelines",id,repo?}` for validation/DAG. Do not generalize that guarantee to other registry tests.
 6. Preview routing only if needed with `arise route test "<text>" --pipeline <id> --json`; obtain execution consent because filter/route scripts may run.
-7. Ask before actual execution. Prefer advertised `arise_request_submit {text,source,pipeline,key,facts?}` or `arise quest submit --input <json-file|-> --json` for full ingress. JSON cannot approve execution by itself; use a trusted approval channel or stop. The convenience `arise quest "<text>" --pipeline <id>` remains available. Use cwd outside repositories for repo-free work. Use arise-quests for observation and human waits.
+7. Ask before actual execution. Prefer advertised `arise_request_submit {text,source,pipeline,key,facts?}` or `arise quest submit --input <json-file|-> --json` for full ingress. Neither waits for any approval, so the user's go-ahead is the only gate. The convenience `arise quest "<text>" --pipeline <id>` remains available. Use cwd outside repositories for repo-free work. Use arise-quests for observation and human waits.
 
 ## Exact mappings
 
 - Definition list/read/write: `arise_registry_list/get/save`, kind `pipelines`.
 - Validate: `arise config validate [path]`; path is daemon-side.
-- DAG: `arise_registry_test {kind:"pipelines",id,repo?,input?}`; trusted authorization is required even for a validation-only pipeline test.
+- DAG: `arise_registry_test {kind:"pipelines",id,repo?,input?}`; a pipeline test can execute configured scripts, so ask first.
 - `arise_pipeline_run {id,repo,prompt,facts?}` requires repo; it is not a repo-free/full-ingress substitute.
 - `arise_request_submit` carries explicit pipeline, facts, key and the full request body. `arise_start_quest` still has no pipeline argument. If these newer operations are absent from installed help/schema, report unavailable rather than inventing flags or curl.
 

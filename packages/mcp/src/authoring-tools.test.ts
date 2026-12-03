@@ -30,7 +30,7 @@ it.each([
   ],
   ["arise_script_file_delete", { scope: "user", id: "x.ts" }, "DELETE", "/script-files/x.ts", undefined],
 ] as const)("%s preserves authoring scope and body", async (...[name, args, method, path, body]) => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+  const { client, calls } = await setup();
   try {
     const result = await client.callTool({ name, arguments: args });
     expect(result.isError).not.toBe(true);
@@ -52,21 +52,6 @@ it.each([
   ["arise_definition_save", { scope: "user", kind: "actions", id: "a", raw: "", value: {} }],
   ["arise_script_file_list", { scope: "user", limit: 201 }],
 ] as const)("%s rejects unsafe authoring input before HTTP", async (name, args) => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
-  try {
-    expect((await client.callTool({ name, arguments: args })).isError).toBe(true);
-    expect(calls).toHaveLength(0);
-  } finally {
-    await client.close();
-  }
-});
-
-it.each([
-  ["arise_definition_save", { scope: "user", kind: "actions", id: "a", value: {} }],
-  ["arise_definition_delete", { scope: "user", kind: "events", id: "e" }],
-  ["arise_script_file_save", { scope: "user", id: "x.ts", content: "x", executable: true }],
-  ["arise_script_file_delete", { scope: "user", id: "x.ts" }],
-] as const)("%s requires independent approval", async (name, args) => {
   const { client, calls } = await setup();
   try {
     expect((await client.callTool({ name, arguments: args })).isError).toBe(true);

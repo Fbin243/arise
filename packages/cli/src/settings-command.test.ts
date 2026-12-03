@@ -2,12 +2,9 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { defineCommand, runCommand } from "citty";
 import { AriseApi } from "./api.js";
 import * as input from "./input.js";
-import { registerLocalApproval } from "./output.js";
 import { settingsCommands } from "./settings-command.js";
 
-afterEach(() => {
-  registerLocalApproval();
-});
+afterEach(() => {});
 
 function fixture() {
   const calls: { method: string; query: string; body: unknown }[] = [];
@@ -41,7 +38,7 @@ test("config reads preserve exact scope and schema responses", async () => {
   }
 });
 
-test("config replacement requires explicit valid scope and trusted nonsecret approval", async () => {
+test("config replacement requires explicit valid scope", async () => {
   const read = spyOn(input, "readInput").mockResolvedValue({ raw: "private-config-fixture" });
   const log = spyOn(console, "log").mockImplementation(() => undefined);
   try {
@@ -51,14 +48,7 @@ test("config replacement requires explicit valid scope and trusted nonsecret app
     await expect(f.run(["set", "--scope", "user", "--repo", "/repo", "--input", "-"])).rejects.toMatchObject({
       code: "INVALID_ARGUMENT",
     });
-    await expect(f.run(["set", "--scope", "user", "--input", "-"])).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
     expect(f.calls).toHaveLength(0);
-    registerLocalApproval(async (request) => {
-      expect(request.operation).toBe("config_replace");
-      expect(request.target).toMatchObject({ scope: "user" });
-      expect(JSON.stringify(request)).not.toContain("private-config-fixture");
-      return true;
-    });
     await f.run(["set", "--scope", "user", "--input", "-"]);
     expect(f.calls[0]?.body).toEqual({ raw: "private-config-fixture" });
     expect(f.calls[0]?.query).toBe("?scope=user");
