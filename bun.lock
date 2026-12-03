@@ -56,7 +56,7 @@
       "version": "1.2.0",
       "dependencies": {
         "@arise/sdk": "workspace:*",
-        "hono": "^4.13.20",
+        "hono": "^4.13.23",
       },
       "devDependencies": {
         "@arise/server": "workspace:*",
@@ -147,7 +147,7 @@
         "@opentelemetry/resources": "^3.1.1",
         "@opentelemetry/sdk-trace": "^3.1.1",
         "ajv": "^8.17.1",
-        "hono": "^4.13.20",
+        "hono": "^4.13.23",
         "pino": "^10.4.0",
         "semver": "^7.8.6",
         "yaml": "^2.6.0",
@@ -169,7 +169,7 @@
         "@arise/server": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@opencode/client": "2.4.2",
-        "hono": "^4.13.20",
+        "hono": "^4.13.23",
       },
     },
   },
@@ -867,7 +867,7 @@
 
     "hast-util-whitespace": ["hast-util-whitespace@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw=="],
 
-    "hono": ["hono@4.13.20", "", {}, "sha512-xo6gecEJQ+CjTtOUUbcLHE8CdRKMeF4qITe+DT+OhFnSUmZR/ZBa9XavAfiGh4HlukmlaHFdaK4dz5tkTYFNmA=="],
+    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
 
     "html-entities": ["html-entities@2.3.3", "", {}, "sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA=="],
 
