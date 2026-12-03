@@ -26,7 +26,7 @@ function worker(calls: string[], name: string): Host {
 }
 
 test("accounts reuse workers while concurrent async contexts remain independently pinned", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-workers-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-workers-"));
   try {
     const accounts = new ClaudeAccounts(root);
     const calls: string[] = [];
@@ -74,7 +74,7 @@ test("accounts reuse workers while concurrent async contexts remain independentl
 });
 
 test("worker startup failures are retryable, close partial workers, and reject unknown identities", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-workers-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-workers-"));
   try {
     const accounts = new ClaudeAccounts(root);
     accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
@@ -105,7 +105,7 @@ test("worker startup failures are retryable, close partial workers, and reject u
 });
 
 test("worker preparation and cleanup failures retain both causes and permit retry", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-workers-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-workers-"));
   try {
     const accounts = new ClaudeAccounts(root);
     accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));

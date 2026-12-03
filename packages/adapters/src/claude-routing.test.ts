@@ -35,7 +35,7 @@ function endpoint(name: string, calls: string[]): Host {
 }
 
 test("all native session operations route to their persisted account even outside the initiating request", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-routing-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-routing-"));
   try {
     const accounts = new ClaudeAccounts(root);
     const calls: string[] = [];
@@ -88,7 +88,7 @@ test("all native session operations route to their persisted account even outsid
 });
 
 test("an in-flight native wait never blocks abort routing to that same pinned account", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-abort-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-abort-"));
   const waiting = Promise.withResolvers<Response>();
   try {
     const accounts = new ClaudeAccounts(root);
@@ -130,7 +130,7 @@ test("an in-flight native wait never blocks abort routing to that same pinned ac
 });
 
 test("manual Claude activation selects B for new sessions while existing A sessions keep their pinned identity", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-manual-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-manual-"));
   try {
     const accounts = new ClaudeAccounts(root);
     for (const id of ["a", "b"]) accounts.bind(id, join(accounts.root, crypto.randomUUID(), "claude"));

@@ -95,12 +95,13 @@ test("a standalone error colors both its label and displayed text", async () => 
   }
 });
 
-test("live sessions and tools open with running effects and replace missing input and output", async () => {
+test("the live tool keeps the running dots on its summary line as details arrive", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const render = (entry: TranscriptEntry) => act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: [entry] }} active />));
   try {
-    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: [tool] }} active />));
+    await render({ ...tool, summary: "" });
     expect(container.querySelector("details")?.open).toBe(true);
     const details = container.querySelector<HTMLDetailsElement>("details details");
     expect(details?.open).toBe(true);
@@ -109,36 +110,71 @@ test("live sessions and tools open with running effects and replace missing inpu
     expect(details?.querySelector(".sys-loader")).toBeNull();
     expect(details?.parentElement?.classList.contains("grid-cols-1")).toBe(true);
     expect(details?.parentElement?.classList.contains("md:grid-cols-[auto_minmax(0,1fr)]")).toBe(true);
-    expect(container.textContent?.match(/Processing \.\.\./g)).toHaveLength(2);
+    const summary = details?.querySelector("summary");
+    const status = summary?.querySelector("span[role='status'][aria-label='Running']");
+    expect(status?.children).toHaveLength(3);
+    expect(status?.querySelectorAll(":scope > span[aria-hidden='true']")).toHaveLength(3);
     expect(container.textContent).not.toContain("$");
-    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: [{ ...tool, input: "Inspect", output: "Done", status: "completed" }] }} />));
-    expect(container.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    expect(container.querySelector("details")?.open).toBe(false);
-    expect(details?.isConnected).toBe(false);
-    expect(container.textContent).not.toContain("Processing ...");
-    await act(async () => container.querySelector("summary")?.click());
-    await act(async () => container.querySelector<HTMLElement>("details details summary")?.click());
-    expect(container.textContent).toContain("Done");
+    for (const snapshot of [
+      { ...tool, summary: "" },
+      { ...tool, summary: "", output: " \n" },
+      tool,
+      { ...tool, input: " Inspect\n" },
+      { ...tool, input: "\t", output: " Done " },
+      { ...tool, input: " Inspect\n", output: " Done " },
+    ]) {
+      await render(snapshot);
+      expect(summary?.querySelector("[role='status']")).toBe(status);
+      expect(summary?.textContent).toContain(snapshot.summary);
+      expect(details?.textContent).not.toContain("Processing ...");
+      expect(details?.textContent?.includes("Input")).toBe(Boolean(snapshot.input.trim()));
+      expect(details?.textContent?.includes("Output")).toBe(Boolean(snapshot.output.trim()));
+      expect(details?.querySelector("[data-find-document='0:input']")?.textContent).toBe(snapshot.input.trim() ? snapshot.input : undefined);
+      expect(details?.querySelector("[data-find-document='0:output']")?.textContent).toBe(snapshot.output.trim() ? snapshot.output : undefined);
+    }
+    await render({ ...tool, input: " Inspect\n", output: " Done ", status: "completed" });
+    expect(summary?.querySelector("[role='status']")).toBeNull();
+    expect(summary?.lastElementChild?.textContent).toBe("✓");
+    expect(details?.open).toBe(false);
+    await act(async () => summary?.click());
+    expect(details?.textContent).toContain("Input");
+    expect(details?.textContent).toContain("Output");
+    expect(details?.querySelector("[data-find-document='0:input']")?.textContent).toBe(" Inspect\n");
+    expect(details?.querySelector("[data-find-document='0:output']")?.textContent).toBe(" Done ");
   } finally {
     await act(async () => root.unmount());
     container.remove();
   }
 });
 
-test("empty sessions show Processing while live and historical unfinished tools do not animate", async () => {
+test("empty live session bodies show running dots while historical sessions keep static labels", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
   try {
     await act(async () => root.render(<TranscriptSessionView session={session} active />));
-    expect(container.textContent).toContain("Processing ...");
-    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries: [{ ...tool, input: " \n", output: "\t" }] }} />));
+    expect(container.querySelector("details > div > span[role='status'][aria-label='Running']")?.children).toHaveLength(3);
+    expect(container.querySelector("summary [data-log-running] .sys-loader")).not.toBeNull();
+    expect(container.textContent).not.toContain("Processing ...");
+    const entries: TranscriptEntry[] = [
+      { ...tool, summary: "", input: " \n", output: "\t" },
+      { ...tool, ts: 1200, status: "completed", input: "", output: " \n" },
+      { ...tool, ts: 1300, status: "error", input: "\t", output: "" },
+    ];
+    await act(async () => root.render(<TranscriptSessionView session={{ ...session, entries }} />));
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(0);
     expect(container.querySelector("details details")).toBeNull();
     await act(async () => container.querySelector("summary")?.click());
-    expect(container.querySelector<HTMLDetailsElement>("details details")?.open).toBe(false);
-    await act(async () => container.querySelector<HTMLElement>("details details summary")?.click());
-    expect(container.textContent?.match(/Processing \.\.\./g)).toHaveLength(2);
+    const tools = [...container.querySelectorAll<HTMLDetailsElement>("details details")];
+    expect(tools.map((details) => details.open)).toEqual([false, false, false]);
+    expect(tools.map((details) => details.querySelector("summary")?.lastElementChild?.textContent)).toEqual(["…", "✓", "✗"]);
+    await act(async () => {
+      for (const details of tools) details.querySelector("summary")?.click();
+    });
+    expect(container.querySelector("[role='status']")).toBeNull();
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container.textContent).not.toMatch(/Input|Output|Processing \.\.\./);
     await act(async () => root.render(<TranscriptSessionView session={session} />));
+    expect(container.querySelector("[role='status']")).toBeNull();
     expect(container.textContent).toContain("No entries");
   } finally {
     await act(async () => root.unmount());

@@ -65,7 +65,7 @@ function fakeResponse(name: string, path: string, method: string, active: string
 }
 
 test("owned workers receive isolated auth and runtime roots, preserve pins and expose native models and transcripts", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-host-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-host-"));
   try {
     const calls: string[] = [];
     const starts: { root: string; env: NodeJS.ProcessEnv }[] = [];
@@ -121,7 +121,7 @@ test("owned workers receive isolated auth and runtime roots, preserve pins and e
 
 for (const stage of ["startup", "credential", "external", "model", "shared", "lookup"]) {
   test(`model listings retain working providers after ${stage} failure and recover without cached diagnostics`, async () => {
-    const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-partial-"));
+    const root = await mkdtemp(join(tmpdir(), "arise-native-partial-"));
     const calls: string[] = [];
     let failing = true;
     let starts = 0;
@@ -171,7 +171,7 @@ for (const stage of ["startup", "credential", "external", "model", "shared", "lo
 }
 
 test("worker shutdown failure preserves the original setup failure as cause without logging secrets", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-cause-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-cause-"));
   const calls: string[] = [];
   const primary = new Error("private authentication output");
   const host = claudeHost(fakeHost("base", calls), {
@@ -205,7 +205,7 @@ test("worker shutdown failure preserves the original setup failure as cause with
 });
 
 test("worker setup errors are redacted and cleanup still closes the base runtime", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-host-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-host-"));
   try {
     const calls: string[] = [];
     const host = claudeHost(fakeHost("base", calls), {

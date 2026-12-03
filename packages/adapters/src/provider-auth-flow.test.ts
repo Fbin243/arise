@@ -133,7 +133,7 @@ test("replacement keeps old auth until successful completion, hides staged profi
 
 for (const stage of ["preparation", "registration", "rename", "rollback", "success"]) {
   test(`isolated login ${stage} validates runtime before persistence and transfers only saved directories`, async () => {
-    const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-validation-"));
+    const root = await mkdtemp(join(tmpdir(), "arise-native-validation-"));
     const removed: string[] = [];
     const order: string[] = [];
     const accounts = new ClaudeAccounts(root);
@@ -190,7 +190,7 @@ for (const stage of ["preparation", "registration", "rename", "rollback", "succe
 }
 
 test("cancelling a third isolated login retains both existing native accounts and the active account", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-auth-cancel-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-auth-cancel-"));
   try {
     const accounts = new ClaudeAccounts(root);
     let pending = false;
@@ -239,7 +239,7 @@ test("cancelling a third isolated login retains both existing native accounts an
 });
 
 test("isolated native authentication registers only a verified account namespace, never the shared external login", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-auth-flow-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-auth-flow-"));
   try {
     const accounts = new ClaudeAccounts(root);
     const directory = join(accounts.root, crypto.randomUUID(), "claude");
@@ -283,7 +283,7 @@ test("isolated native authentication registers only a verified account namespace
 });
 
 test("an isolated login cannot be saved without native runtime routing", async () => {
-  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-auth-unavailable-"));
+  const root = await mkdtemp(join(tmpdir(), "arise-native-auth-unavailable-"));
   try {
     const accounts = new ClaudeAccounts(root);
     const native = new ClaudeLogin(
