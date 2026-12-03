@@ -23,7 +23,7 @@ import {
 } from "@arise/core";
 import { API_VERSION } from "@arise/sdk/plugin";
 import { sourceRoots } from "../boot/assets.js";
-import { loadConfigFile, loadRepoConfig, userConfigPath } from "../infra/config-files.js";
+import { loadConfigFile, loadRepoConfig, projectConfigPath, userConfigPath } from "../infra/config-files.js";
 import type { LoadedPack } from "../packs/discover.js";
 import { type Resolved, resolveRegistries } from "../packs/resolve.js";
 import { guardrailEntry } from "../packs/guardrails.js";
@@ -63,6 +63,16 @@ export interface Loaded {
   set: ModuleSet;
   problems: string[];
   packs: LoadedPack[];
+}
+
+export interface ReloadResult {
+  applied: boolean;
+  problems: string[];
+}
+
+interface Staged {
+  loaded: Loaded;
+  errors: string[];
 }
 
 export interface RuntimeFactory {
@@ -107,7 +117,7 @@ export class ConfigRuntime {
     projectDir: string | null,
     set: ModuleSet,
     config: Pick<AriseConfig, "agents"> & Partial<Pick<AriseConfig, "routes" | "model" | "guardrails">>,
-    extraLayers: Layer[] = [],
+    options: { extraLayers?: Layer[]; eventProblems?: string[] } = {},
   ): Resolved {
     const resolved = resolveRegistries({
       home: this.o.home ?? null,
@@ -120,7 +130,7 @@ export class ConfigRuntime {
       agentOverrides: config.agents,
       model: config.model,
       apiVersion: API_VERSION,
-      extraLayers,
+      ...options,
     });
     const table = routeTable({ routes: config.routes ?? [] }, resolved.registries);
     const refs = guardrailRefReport(
@@ -236,21 +246,10 @@ export class ConfigRuntime {
 
   reloadBase(): void {
     const k = this.must();
-    this.baseConfig = this.loadBaseConfig();
-    this.baseSet = this.setFor(this.baseConfig);
-    const resolved = this.resolveFor(null, this.baseSet, this.baseConfig);
-    this.baseActions = resolved.actions;
-    this.baseRegistries = resolved.registries;
-    this.basePacks = resolved.packs;
-    this.baseProblems = resolved.problems;
+    const config = this.loadBaseConfig();
+    const set = this.setFor(config);
+    this.applyBase({ config, set, ...this.resolveFor(null, set, config) });
     reloadTriggers(k.store, this.baseRegistries);
-    if (this.baseRt !== undefined) {
-      this.baseRt.config = this.baseConfig;
-      this.baseRt.set = this.baseSet;
-      this.baseRt.problems = this.baseProblems;
-      this.baseRt.packs = this.basePacks;
-      this.baseRt.pipeline.reload(this.baseConfig, this.baseRegistries, this.baseActions);
-    }
   }
 
   loadFor(path: string): Loaded {
@@ -260,7 +259,10 @@ export class ConfigRuntime {
     return { config, registries: resolved.registries, actions: resolved.actions, set, problems: resolved.problems, packs: resolved.packs };
   }
 
-  reloadAll(): string[] {
+  reloadAll(): string[];
+  reloadAll(options: { atomic: true }): ReloadResult;
+  reloadAll(options?: { atomic: true }): string[] | ReloadResult {
+    if (options?.atomic) return this.reloadAtomic();
     this.reloadBase();
     const problems: string[] = this.baseProblems.map((p) => `base: ${p}`);
     for (const rt of this.repos.values()) {
@@ -276,6 +278,66 @@ export class ConfigRuntime {
     return problems;
   }
 
+  private stage(path: string | null): Staged {
+    const config = path === null ? this.loadBaseConfig() : loadRepoConfig(path, this.o.home).config;
+    const set = this.setFor(config, path);
+    const resolved = this.resolveFor(path, set, config, { eventProblems: [] });
+    return { loaded: { config, set, ...resolved }, errors: resolved.loadProblems };
+  }
+
+  private stageChecked(path: string | null): Staged {
+    try {
+      return this.stage(path);
+    } catch (error) {
+      const locations: string[] = [];
+      if (this.home !== null) locations.push(userConfigPath(this.home));
+      if (path !== null) locations.push(projectConfigPath(path));
+      throw new Error(`loading ${locations.join(" or ") || "base registry"}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private apply(rt: QuestRuntime, loaded: Loaded): void {
+    rt.config = loaded.config;
+    rt.set = loaded.set;
+    rt.problems = loaded.problems;
+    rt.packs = loaded.packs;
+    rt.pipeline.reload(loaded.config, loaded.registries, loaded.actions);
+  }
+
+  private reloadAtomic(): ReloadResult {
+    let base: Staged;
+    let repos: Array<Staged & { rt: RepoRuntime }>;
+    try {
+      base = this.stageChecked(null);
+      repos = [...this.repos.values()].map((rt) => ({ rt, ...this.stageChecked(rt.path) }));
+    } catch (error) {
+      return { applied: false, problems: [error instanceof Error ? error.message : String(error)] };
+    }
+    const candidates = [base, ...repos];
+    const problems = [...new Set(candidates.flatMap((candidate) => candidate.loaded.problems))];
+    const errors = candidates.flatMap((candidate) => candidate.errors);
+    if (errors.length > 0) return { applied: false, problems: [...new Set([...problems, ...errors])] };
+    this.applyBase(base.loaded);
+    for (const candidate of repos) this.apply(candidate.rt, candidate.loaded);
+    try {
+      reloadTriggers(this.must().store, this.allRegistries());
+      this.publishRegistries();
+    } catch (error) {
+      problems.push(`reconciling registry triggers or publication: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return { applied: true, problems };
+  }
+
+  private applyBase(loaded: Loaded): void {
+    this.baseConfig = loaded.config;
+    this.baseSet = loaded.set;
+    this.baseActions = loaded.actions;
+    this.baseRegistries = loaded.registries;
+    this.basePacks = loaded.packs;
+    this.baseProblems = loaded.problems;
+    if (this.baseRt !== undefined) this.apply(this.baseRt, loaded);
+  }
+
   private publishRegistries(): void {
     this.o.onRegistriesReload?.([this.baseRegistries, ...[...this.repos.values()].map((rt) => rt.pipeline.registries)]);
   }
@@ -289,12 +351,7 @@ export class ConfigRuntime {
   }
 
   private reloadRepo(rt: RepoRuntime): void {
-    const { config, registries, actions, set, problems, packs } = this.loadFor(rt.path);
-    rt.config = config;
-    rt.set = set;
-    rt.problems = problems;
-    rt.packs = packs;
-    rt.pipeline.reload(config, registries, actions);
+    this.apply(rt, this.loadFor(rt.path));
   }
 
   private allRegistries(): Parameters<typeof reloadTriggers>[1] {

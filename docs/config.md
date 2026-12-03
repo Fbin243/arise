@@ -2,7 +2,17 @@
 
 Use this reference to configure settings, agents, pipelines and automation. Start with [Setup](setup.md) for installation and model selection, or [Scripts](scripts.md) to write an executable extension.
 
-Configuration is strict YAML: unknown keys are errors. Use scripts for computation, not inline code in YAML. `arise init` creates configuration folders and editor schemas; `arise config validate [path]` validates a file or tree. Restart the daemon after direct file edits; API edits reload configuration.
+Configuration is strict YAML: unknown keys are errors. Use scripts for computation, not inline code in YAML. `arise init` creates configuration folders and editor schemas; `arise config validate [path]` validates a file or tree, but does not show whether it is live. API edits reload configuration.
+
+### Automatic registry reload
+
+By default, the daemon watches `.yaml` and `.yml` files directly inside `ARISE_HOME/{watchers,pipelines,cron,actions,events}`. It batches creates, edits and deletes after 250 ms of quiet, with a one-second cap on batching during sustained writes. Maintenance defers batches until the daemon resumes. Project directories, `config.yaml` and other directories are not watched; for direct edits outside the watched directories, restart to load them explicitly.
+
+If a candidate has a file-loading, YAML or schema error, the daemon keeps the entire last-known-good live registry. Correct the reported files and save again to retry. Semantic diagnostics are still reported. An in-flight pipeline run keeps its already captured steps; reload does not rewrite quest state.
+
+Each attempt is logged with the changed paths, problem count and whether it applied. The `arise.config.reloaded` bus event has source `disk` and payload fields `source`, `files`, `problems` and `applied`. Paths are relative to `ARISE_HOME`; when the filesystem cannot identify a file, a directory can be reported instead.
+
+To disable automatic reloads, set `registry.autoReload: false` in `ARISE_HOME/config.yaml`. Changing this setting in either direction requires a daemon restart.
 
 The generated definitions in `schemas/` and `GET /api/registry/schemas/:concept` describe authoring fields and action options. Runtime defaults, permissions and side effects also depend on the execution surface, as described below. Resolved API values can use numeric timing fields rather than YAML durations.
 

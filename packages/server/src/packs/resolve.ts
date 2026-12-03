@@ -18,6 +18,7 @@ export interface ResolveInput extends Omit<LayerInput, "settings"> {
   agentOverrides: Record<string, AgentOverride>;
   model?: string | undefined;
   settings?: LayerInput["settings"];
+  eventProblems?: string[];
 }
 
 export interface Resolved {
@@ -57,21 +58,22 @@ function restoreOrigins(merged: Registries["agents"], original: Registries["agen
 export function resolveRegistries(input: ResolveInput): Resolved {
   const read = input.settings === undefined ? readPackSettings(input.home, input.projectDir) : { settings: input.settings, problems: [] };
   const layered = loadLayered({ ...input, settings: read.settings });
-  const actions = new PackActions(input.set, layered.plainLayers, loadContributions(layered.packs));
+  const contributions = loadContributions(layered.packs, input.eventProblems);
+  const actions = new PackActions(input.set, layered.plainLayers, contributions, input.eventProblems);
   const agents = restoreOrigins(
     applyAgentOverrides(layered.registries.agents, input.agentOverrides, input.model),
     layered.registries.agents,
   );
   const registries: Registries = { ...layered.registries, agents };
   const ambiguous = [...layered.ambiguous, ...actions.ambiguous];
-  const loadProblems = [...read.problems, ...layered.problems, ...actions.problems];
+  const loadProblems = [...read.problems, ...layered.loadProblems, ...contributions.problems, ...new Set(input.eventProblems)];
   const semantic = withHints(validateRegistries(registries, actions.sets()), ambiguous);
   return {
     registries,
     diagnostics: layered.diagnostics,
     semantic,
     actions,
-    problems: [...loadProblems, ...semantic],
+    problems: [...read.problems, ...layered.problems, ...actions.problems, ...new Set(input.eventProblems), ...semantic],
     warnings: registryWarnings(registries),
     packs: layered.packs,
     ambiguous,

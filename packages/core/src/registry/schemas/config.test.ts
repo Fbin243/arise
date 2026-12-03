@@ -23,3 +23,15 @@ test("models are optional and no summarizer model is hardcoded", () => {
   });
   expect(ConfigSchema.safeParse({ model: "" }).success).toBe(false);
 });
+
+test("registry reload defaults on and can be disabled", () => {
+  expect(ConfigSchema.parse({}).registry.autoReload).toBe(true);
+  expect(ConfigSchema.parse({ registry: {} }).registry.autoReload).toBe(true);
+  expect(ConfigSchema.parse({ registry: { autoReload: false } }).registry.autoReload).toBe(false);
+});
+
+test("registry settings reject invalid types and unknown keys", () => {
+  for (const registry of [false, null, { autoReload: "false" }, { autoReload: 1 }, { unknown: true }]) {
+    expect(ConfigSchema.safeParse({ registry }).success).toBe(false);
+  }
+});

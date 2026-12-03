@@ -45,7 +45,7 @@ function semantic(engine: QuestService, root: string, only: string | undefined):
   try {
     const config =
       repo === undefined ? loadConfigFile(join(root, "config.yaml")).config : loadRepoConfig(repo.path, engine.home ?? undefined).config;
-    const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, config, extra);
+    const resolved = engine.config.resolveFor(repo?.path ?? null, repo?.set ?? engine.config.baseSet, config, { extraLayers: extra });
     located = [...resolved.diagnostics, ...locateProblems(resolved.semantic, resolved.registries)];
   } catch (error) {
     if (!(error instanceof ConceptFileError)) throw error;

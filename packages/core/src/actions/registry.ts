@@ -41,9 +41,10 @@ export class ActionRegistry {
   constructor(
     readonly set: ModuleSet = new ModuleSet([]),
     layers: Layer[] = [],
+    eventProblems?: string[],
   ) {
     for (const action of loadActionManifests(layers)) this.register(action);
-    this.declared = loadEventDecls(layers);
+    this.declared = loadEventDecls(layers, eventProblems);
   }
 
   eventDecl(name: string): EventDecl | undefined {

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parse } from "yaml";
 import { checkEntry } from "./check.js";
-import { unsupportedDirectories } from "./directories.js";
+import { filterRegistryArtifacts, isRegistryYaml, unsupportedDirectories } from "./directories.js";
 import type { RegistryKind, RegistryValues } from "./schemas/kinds.js";
 import { type ConfigProblem, type YamlSource, formatProblem, parseSource, problemAt } from "./yaml-source.js";
 
@@ -11,6 +11,7 @@ export type Source = "builtin" | "user" | "project";
 export interface Layer {
   dir: string;
   source: Source;
+  homeRegistry?: true;
 }
 
 export interface Entry<T> {
@@ -110,9 +111,9 @@ function skillFiles(root: string): RawFile[] {
     });
 }
 
-function yamlFiles(kind: RegistryKind, root: string): RawFile[] {
+function yamlFiles(kind: RegistryKind, root: string, filterArtifacts: boolean): RawFile[] {
   return listDir(root)
-    .filter((f) => [".yaml", ".yml"].includes(extname(f)))
+    .filter((f) => (filterArtifacts ? isRegistryYaml(f) : [".yaml", ".yml"].includes(extname(f))))
     .map((f) => {
       const id = basename(f, extname(f));
       const path = join(root, f);
@@ -126,7 +127,7 @@ function yamlFiles(kind: RegistryKind, root: string): RawFile[] {
 function rawFiles(kind: RegistryKind, layer: Layer): RawFile[] {
   const root = join(layer.dir, kind);
   if (kind === "skills") return skillFiles(root);
-  return yamlFiles(kind, root);
+  return yamlFiles(kind, root, filterRegistryArtifacts(layer, kind));
 }
 
 export function report(notes: Notes, problem: ConfigProblem): void {
@@ -211,7 +212,7 @@ export function standardLayers(
   integrationLayers: Layer[] = [],
 ): Layer[] {
   const layers: Layer[] = [{ dir: defaultsDir, source: "builtin" }, ...integrationLayers];
-  if (home !== null) layers.push({ dir: home, source: "user" });
+  if (home !== null) layers.push({ dir: home, source: "user", homeRegistry: true });
   if (projectDir !== null) layers.push({ dir: join(projectDir, ".arise"), source: "project" });
   return layers;
 }

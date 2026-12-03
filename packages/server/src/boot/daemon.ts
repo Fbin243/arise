@@ -49,6 +49,7 @@ import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 import { configureOpenCode } from "./opencode-config.js";
+import { startRegistryReload } from "./registry-reload.js";
 
 export interface DaemonHandle {
   service: QuestService;
@@ -260,8 +261,31 @@ export async function startDaemon(vars: Vars = readProcessEnv()): Promise<Daemon
 
 async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boot: BootUpgrade | undefined): Promise<DaemonHandle> {
   const infra = await buildInfrastructure(vars);
-  const { cfg, log, runtime, moduleHost, otlp } = infra;
   const service = await initializeOwned(infra, boot);
+  let ready = false;
+  const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, () => ready);
+  try {
+    const daemon = await serveOwned({ infra, lock, boot, service, stopRegistryReload: () => registryReload?.stop() }, vars);
+    ready = true;
+    return daemon;
+  } catch (error) {
+    registryReload?.stop();
+    throw error;
+  }
+}
+
+async function serveOwned(
+  startup: {
+    infra: Infrastructure;
+    lock: Extract<Acquired, { ok: true }>;
+    boot: BootUpgrade | undefined;
+    service: QuestService;
+    stopRegistryReload(): void;
+  },
+  vars: Vars,
+): Promise<DaemonHandle> {
+  const { infra, lock, boot, service, stopRegistryReload } = startup;
+  const { cfg, log, runtime, moduleHost, otlp } = infra;
   const cdc = new ChangeBroadcaster(service.store);
   const url = createPublicUrl();
   const watchdog = new Watchdog(
@@ -307,6 +331,7 @@ async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boo
       return tunnels.url();
     },
     async stop() {
+      stopRegistryReload();
       removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();
