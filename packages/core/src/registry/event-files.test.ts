@@ -18,6 +18,7 @@ test("loads events/<name>.yaml, later layers win, and invalid files are skipped"
     "events/foo.bar.yaml": FOO,
     "events/broken.yaml": "schema: { type: string }\n",
     "events/other.yaml": `id: mismatch\n${FOO}`,
+    "events/.scratch.yaml": "[",
   });
   const project = tree({
     "config.yaml": "configVersion: 1\n",
@@ -33,6 +34,10 @@ test("loads events/<name>.yaml, later layers win, and invalid files are skipped"
   expect(eventPayloadProblem(foo, { n: 1 })).toBeNull();
   expect(eventPayloadProblem(foo, { n: "x" })).toContain("n:");
   expect(loadEventDecls([{ dir: user, source: "user" }]).get("foo.bar")?.key).toBeUndefined();
+  const problems: string[] = [];
+  expect([...loadEventDecls([{ dir: user, source: "user" }], problems).keys()]).toEqual(["foo.bar"]);
+  expect(problems).toHaveLength(2);
+  expect(problems.join("\n")).toContain('id "mismatch" must match the file name "other"');
 });
 
 test("a declared payload schema reports the failing field", () => {

@@ -18,13 +18,13 @@ export interface ActionLoad {
   problems: string[];
 }
 
-export function loadContributions(packs: readonly LoadedPack[]): ActionLoad {
+export function loadContributions(packs: readonly LoadedPack[], eventProblems?: string[]): ActionLoad {
   const contributions: PackContribution[] = [];
   const problems: string[] = [];
   for (const pack of packs) {
     if (!pack.enabled) continue;
     try {
-      const probe = new ActionRegistry(new ModuleSet([]), [{ dir: pack.dir, source: pack.tier }]);
+      const probe = new ActionRegistry(new ModuleSet([]), [{ dir: pack.dir, source: pack.tier }], eventProblems);
       const actions = probe.all().filter((action) => !CORE_IDS.has(action.id));
       const events = new Map<string, EventDecl>();
       for (const name of probe.sets().events) {
@@ -45,13 +45,14 @@ export class PackActions extends ActionRegistry {
   private readonly packEvents = new Map<string, EventDecl>();
   private readonly references = new Map<string, string>();
 
-  constructor(set: ModuleSet, layers: Layer[], load: ActionLoad) {
+  constructor(set: ModuleSet, layers: Layer[], load: ActionLoad, eventProblems?: string[]) {
     super(
       new BuiltinReferences(
         set,
         load.contributions.map((contribution) => contribution.pack),
       ),
       layers,
+      eventProblems,
     );
     const overrides = new ActionRegistry(
       new ModuleSet([]),

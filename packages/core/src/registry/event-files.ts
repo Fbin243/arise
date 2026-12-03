@@ -4,6 +4,8 @@ import type { z } from "zod";
 import { jsonSchema } from "../actions/json-schema.js";
 import { readEventSchema } from "./concept-file.js";
 import type { Layer } from "./load.js";
+import { isRegistryYaml } from "./directories.js";
+import { formatProblem } from "./yaml-source.js";
 
 export interface EventDecl {
   id: string;
@@ -13,18 +15,23 @@ export interface EventDecl {
   schema: z.ZodType<Record<string, unknown>>;
 }
 
-export function loadEventDecls(layers: Layer[]): Map<string, EventDecl> {
+export function loadEventDecls(layers: Layer[], problems?: string[]): Map<string, EventDecl> {
   const decls = new Map<string, EventDecl>();
   for (const layer of layers) {
     const root = join(layer.dir, "events");
     if (!existsSync(root)) continue;
-    for (const file of readdirSync(root)
-      .filter((name) => /\.ya?ml$/.test(name))
-      .sort()) {
+    for (const file of readdirSync(root).filter(isRegistryYaml).sort()) {
       const path = join(root, file);
       const id = basename(file).replace(/\.ya?ml$/, "");
       const read = readEventSchema(path);
-      if (!read.ok || (read.value.id !== undefined && read.value.id !== id)) continue;
+      if (!read.ok) {
+        problems?.push(...read.problems.map(formatProblem));
+        continue;
+      }
+      if (read.value.id !== undefined && read.value.id !== id) {
+        problems?.push(`${path}: id "${read.value.id}" must match the file name "${id}"`);
+        continue;
+      }
       decls.set(id, { id, path, key: read.value.key, definition: read.value.schema, schema: jsonSchema(read.value.schema) });
     }
   }

@@ -13,7 +13,7 @@ import type {
 } from "@arise/core";
 import type { AppEnv } from "./env.js";
 import { AutomationService } from "./automation-service.js";
-import { ConfigRuntime, type RepoRuntime } from "./config-runtime.js";
+import { ConfigRuntime, type ReloadResult, type RepoRuntime } from "./config-runtime.js";
 import { API_VERSION } from "@arise/sdk/plugin";
 import { deliver } from "../infra/deliver.js";
 import { PackManager } from "../packs/manager.js";
@@ -177,10 +177,26 @@ export class QuestService {
     return this.kernel.options.env.get(name);
   }
 
-  reloadAll(): string[] {
+  reloadAll(): string[];
+  reloadAll(options: { atomic: true }): ReloadResult;
+  reloadAll(options?: { atomic: true }): string[] | ReloadResult {
+    if (options?.atomic) {
+      if (this.maintenance.active) return { applied: false, problems: ["automatic reload is blocked during maintenance"] };
+      const result = this.config.reloadAll(options);
+      if (result.applied) this.reconcileReload(result);
+      return result;
+    }
     const problems = this.config.reloadAll();
     this.automation.reconcile(this);
     return problems;
+  }
+
+  private reconcileReload(result: ReloadResult): void {
+    try {
+      this.automation.reconcile(this);
+    } catch (error) {
+      result.problems.push(`reconciling automation: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   async recover(): Promise<void> {

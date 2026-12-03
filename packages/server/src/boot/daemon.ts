@@ -49,6 +49,7 @@ import { createRuntimeRegistry } from "./runtime-setup.js";
 import { ensureApiToken, loadSecrets } from "./secrets.js";
 import { initializeService } from "./service.js";
 import { configureOpenCode } from "./opencode-config.js";
+import { startRegistryReload } from "./registry-reload.js";
 
 export interface DaemonHandle {
   service: QuestService;
@@ -299,6 +300,7 @@ async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boo
   announceUrl(url, `http://127.0.0.1:${cfg.webhookPort}`);
   if (boot === undefined) await activate();
   writePidFile(cfg.home, process.pid, cfg.parentPid);
+  const registryReload = startRegistryReload(cfg.home, service, log);
 
   return {
     service,
@@ -307,6 +309,7 @@ async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boo
       return tunnels.url();
     },
     async stop() {
+      registryReload?.stop();
       removePidFile(cfg.home, process.pid);
       service.automation.cron.stop();
       watchdog.stop();

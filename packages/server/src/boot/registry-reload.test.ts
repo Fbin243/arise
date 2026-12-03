@@ -1,0 +1,225 @@
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import pino from "pino";
+import { setup } from "../app/test-support.js";
+import { startRegistryReload } from "./registry-reload.js";
+
+const EVENT_FILE = "events/demo.event.yaml";
+const ACTION_FILE = "actions/demo.action.yml";
+const WATCHER_FILE = "watchers/demo-watch.yaml";
+const CRON_FILE = "cron/beat.yaml";
+const PIPELINE_FILE = "pipelines/snapshot.yaml";
+const EVENT = "schema: { type: object, required: [id], properties: { id: { type: string } } }\n";
+const ACTION = "run: action.sh\nwith: { type: object }\noutputs: { type: object }\n";
+const WATCHER = "run: poll.sh\nevery: 30s\n";
+const CRON = "schedule: every 1m\nthen: { uses: event.emit, with: { event: custom.beat } }\n";
+const NAME = "arise.config.reloaded";
+const cleanups: (() => void)[] = [];
+
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+});
+
+function write(home: string, file: string, body: string): void {
+  const path = join(home, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, body);
+}
+
+function fixture(files: Record<string, string> = {}) {
+  const publish = { count: 0 };
+  const ctx = setup({}, undefined, files, { onRegistriesReload: () => publish.count++ });
+  ctx.engine.reloadAll();
+  const logs: Array<Record<string, unknown>> = [];
+  const log = pino({ level: "info" }, { write: (line) => logs.push(JSON.parse(line)) });
+  const watcher = startRegistryReload(ctx.home, ctx.engine, log);
+  const events = () => ctx.engine.store.events.bus([NAME], 0);
+  cleanups.push(() => {
+    watcher?.stop();
+    ctx.engine.close();
+    rmSync(ctx.dir, { recursive: true, force: true });
+  });
+  return { ...ctx, watcher, events, logs, publish };
+}
+
+async function attempts(f: ReturnType<typeof fixture>, count: number) {
+  const deadline = performance.now() + 1800;
+  while (f.events().length < count && performance.now() < deadline) await Bun.sleep(10);
+  const events = f.events();
+  expect(events).toHaveLength(count);
+  return events.at(-1);
+}
+
+test("new on-disk watcher appears through the live HTTP API and actual CLI with the same home", async () => {
+  const f = fixture();
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: f.rawApp.fetch });
+  try {
+    expect(await (await f.app.request("/api/watchers")).json()).toEqual({ items: [] });
+    write(f.home, WATCHER_FILE, WATCHER);
+    expect(await attempts(f, 1)).toMatchObject({ payload: { applied: true, source: "disk" }, source: "disk" });
+    const response = await f.app.request("/api/watchers");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ items: [{ id: "demo-watch" }] });
+    const cli = new URL("../../../cli/src/main.ts", import.meta.url).pathname;
+    const result = Bun.spawn({
+      cmd: [process.execPath, cli, "watch", "watchers", "--json"],
+      cwd: f.dir,
+      env: { HOME: f.dir, ARISE_HOME: f.home, ARISE_API_URL: server.url.origin, ARISE_API_TOKEN: "test-api-token" },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5000,
+    });
+    const [code, stdout, stderr] = await Promise.all([
+      result.exited,
+      new Response(result.stdout).text(),
+      new Response(result.stderr).text(),
+    ]);
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+    expect(JSON.parse(stdout)).toMatchObject({ data: { items: [{ id: "demo-watch" }] } });
+  } finally {
+    await server.stop(true);
+  }
+}, 10_000);
+
+test("malformed mixed edits preserve live base and project references, events, triggers and automation until corrected", async () => {
+  const f = fixture({ [EVENT_FILE]: EVENT, [ACTION_FILE]: ACTION, [CRON_FILE]: CRON });
+  const { engine, rt } = f;
+  const before = engine.config.baseRegistries;
+  const beforeConfig = engine.config.baseConfig;
+  const beforeRepo = rt.pipeline.engineDeps;
+  const beforeDecl = engine.config.baseActions.eventDecl("demo.event");
+  const beforeAction = engine.config.baseActions.get("demo.action")?.def;
+  const beforeTriggers = engine.store.triggers.list();
+  const beforePublication = f.publish.count;
+  const reconcile = spyOn(engine.automation, "reconcile");
+  write(f.home, CRON_FILE, CRON.replace("1m", "2m"));
+  write(f.home, EVENT_FILE, "[");
+  write(f.home, ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
+  const rejected = await attempts(f, 1);
+  expect(rejected?.payload).toMatchObject({ source: "disk", files: [ACTION_FILE, CRON_FILE, EVENT_FILE], applied: false });
+  expect(rejected?.payload["problems"]).toEqual([expect.stringContaining(EVENT_FILE)]);
+  expect(f.logs).toContainEqual(expect.objectContaining({ applied: false, problemCount: 1 }));
+  expect(f.logs).toContainEqual(expect.objectContaining({ msg: expect.stringContaining("fix the listed problems") }));
+  expect(engine.config.baseRegistries).toBe(before);
+  expect(engine.config.baseConfig).toBe(beforeConfig);
+  expect(rt.pipeline.engineDeps).toBe(beforeRepo);
+  expect(engine.config.baseActions.eventDecl("demo.event")).toBe(beforeDecl);
+  expect(engine.config.baseActions.get("demo.action")?.def).toBe(beforeAction);
+  expect(() => engine.bus.emit("demo.event", { id: 1 })).toThrow("id:");
+  expect(engine.store.triggers.list()).toEqual(beforeTriggers);
+  expect(f.publish.count).toBe(beforePublication);
+  expect(reconcile).not.toHaveBeenCalled();
+
+  write(f.home, EVENT_FILE, EVENT.replace("string", "number"));
+  write(f.home, ACTION_FILE, "run: [");
+  expect((await attempts(f, 2))?.payload).toMatchObject({ applied: false, problems: [expect.stringContaining(ACTION_FILE)] });
+  expect(engine.config.baseActions.eventDecl("demo.event")).toBe(beforeDecl);
+
+  write(f.home, ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
+  expect((await attempts(f, 3))?.payload).toMatchObject({ applied: true, problems: [] });
+  expect(engine.config.baseRegistries).not.toBe(before);
+  expect(rt.pipeline.engineDeps).not.toBe(beforeRepo);
+  expect(engine.config.baseActions.get("demo.action")?.def).not.toBe(beforeAction);
+  expect(engine.bus.emit("demo.event", { id: 1 })?.name).toBe("demo.event");
+  expect(f.publish.count).toBe(beforePublication + 1);
+  expect(reconcile).toHaveBeenCalledTimes(1);
+  expect(f.logs).toContainEqual(expect.objectContaining({ applied: true, problemCount: 0 }));
+}, 10_000);
+
+test("project schema and config errors block the entire candidate without treating semantic warnings as load errors", () => {
+  const f = fixture({ "config.yaml": "routes: [{ pipeline: missing }]\n" });
+  const { engine, rt } = f;
+  const before = engine.config.baseRegistries;
+  write(f.home, WATCHER_FILE, WATCHER);
+  write(join(rt.path, ".arise"), "watchers/project.yaml", "run: 123\n");
+  expect(engine.reloadAll({ atomic: true })).toMatchObject({
+    applied: false,
+    problems: expect.arrayContaining([expect.stringContaining("watchers/project.yaml")]),
+  });
+  expect(engine.config.baseRegistries).toBe(before);
+  rmSync(join(rt.path, ".arise", "watchers", "project.yaml"));
+  write(join(rt.path, ".arise"), "config.yaml", "[");
+  expect(engine.reloadAll({ atomic: true })).toMatchObject({
+    applied: false,
+    problems: [expect.stringContaining(join(rt.path, ".arise", "config.yaml"))],
+  });
+  expect(engine.config.baseRegistries).toBe(before);
+  write(join(rt.path, ".arise"), "config.yaml", "{}");
+  expect(engine.reloadAll({ atomic: true })).toMatchObject({
+    applied: true,
+    problems: expect.arrayContaining([expect.stringContaining("missing")]),
+  });
+  expect(engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
+});
+
+test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {
+  const f = fixture();
+  spyOn(f.engine.automation, "reconcile").mockImplementationOnce(() => {
+    throw new Error("automation unavailable");
+  });
+  write(f.home, WATCHER_FILE, WATCHER);
+  expect((await attempts(f, 1))?.payload).toMatchObject({
+    applied: true,
+    problems: [expect.stringContaining("automation unavailable")],
+  });
+  expect(f.logs).toContainEqual(expect.objectContaining({ level: 40, applied: true, problemCount: 1 }));
+  expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
+});
+
+test("automatic reload is a startup opt-out, not a live toggle", async () => {
+  const f = fixture({ "config.yaml": "registry: { autoReload: false }\n" });
+  expect(f.watcher).toBeUndefined();
+  write(f.home, "config.yaml", "registry: { autoReload: true }\n");
+  write(f.home, WATCHER_FILE, WATCHER);
+  await Bun.sleep(400);
+  expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(false);
+  expect(f.events()).toEqual([]);
+});
+
+test("maintenance defers disk batches and shutdown cancels queued work", async () => {
+  const f = fixture();
+  expect(f.engine.maintenance.begin("fixture")).toBe(true);
+  expect(f.engine.reloadAll({ atomic: true })).toMatchObject({ applied: false });
+  write(f.home, WATCHER_FILE, WATCHER);
+  await Bun.sleep(400);
+  expect(f.events()).toEqual([]);
+  expect(await f.engine.maintenance.releaseAsync("fixture")).toBe(true);
+  expect((await attempts(f, 1))?.payload).toMatchObject({ applied: true });
+  write(f.home, WATCHER_FILE, "run: corrected.sh");
+  await Bun.sleep(40);
+  f.watcher?.stop();
+  await Bun.sleep(350);
+  expect(f.events()).toHaveLength(1);
+});
+
+test("a running pipeline keeps its captured steps while new runs see the reloaded definition", async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const pipeline =
+    "steps:\n  - { id: first, uses: script, with: { run: hold.sh } }\n  - { id: original, uses: script, needs: [first], with: { run: next.sh } }\n";
+  const f = fixture({ [PIPELINE_FILE]: pipeline });
+  const original = f.fake.ports.script.run.bind(f.fake.ports.script);
+  spyOn(f.fake.ports.script, "run").mockImplementation(async (args) => {
+    started.resolve();
+    await release.promise;
+    return original(args);
+  });
+  const id = f.engine.life.createQuest(null, "snapshot", "snapshot");
+  const running = f.engine.config.base.pipeline.run(id);
+  try {
+    await Promise.race([
+      started.promise,
+      Bun.sleep(1000).then(() => {
+        throw new Error("script did not start");
+      }),
+    ]);
+    write(f.home, PIPELINE_FILE, pipeline.replace("original", "updated"));
+    expect((await attempts(f, 1))?.payload).toMatchObject({ applied: true });
+    expect(f.engine.config.base.pipeline.definition(id).steps.map((step) => step.id)).toEqual(["first", "updated"]);
+  } finally {
+    release.resolve();
+    await running;
+  }
+  expect(f.engine.store.steps.list(id).map((step) => step.step_id)).toEqual(["first", "original"]);
+});

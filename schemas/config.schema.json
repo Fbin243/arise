@@ -427,6 +427,17 @@
       },
       "additionalProperties": false
     },
+    "registry": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "autoReload": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "modules": {
       "default": {},
       "type": "object",

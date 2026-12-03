@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parse } from "yaml";
 import { checkEntry } from "./check.js";
-import { unsupportedDirectories } from "./directories.js";
+import { isRegistryYaml, unsupportedDirectories } from "./directories.js";
 import type { RegistryKind, RegistryValues } from "./schemas/kinds.js";
 import { type ConfigProblem, type YamlSource, formatProblem, parseSource, problemAt } from "./yaml-source.js";
 
@@ -112,7 +112,7 @@ function skillFiles(root: string): RawFile[] {
 
 function yamlFiles(kind: RegistryKind, root: string): RawFile[] {
   return listDir(root)
-    .filter((f) => [".yaml", ".yml"].includes(extname(f)))
+    .filter((f) => isRegistryYaml(f))
     .map((f) => {
       const id = basename(f, extname(f));
       const path = join(root, f);

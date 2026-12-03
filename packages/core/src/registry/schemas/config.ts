@@ -81,6 +81,7 @@ export const ConfigSchema = z.strictObject({
   recovery: RecoverySchema.prefault({}),
   notify: z.strictObject({ locale: z.string().default("en") }).prefault({}),
   observability: ObservabilitySchema.prefault({}),
+  registry: z.strictObject({ autoReload: z.boolean().default(true) }).prefault({}),
   modules: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
 });
 

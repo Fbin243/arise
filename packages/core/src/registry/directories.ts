@@ -4,6 +4,10 @@ import type { ConfigProblem } from "./yaml-source.js";
 
 const REMOVED_DIRS: Record<string, string> = { bots: "agents", notifiers: "channels" };
 
+export function isRegistryYaml(name: string): boolean {
+  return /^[^.#~][^/\\]*\.ya?ml$/.test(name);
+}
+
 export function directoryProblem(path: string): ConfigProblem | undefined {
   const replacement = REMOVED_DIRS[basename(path)];
   if (replacement === undefined) return undefined;
