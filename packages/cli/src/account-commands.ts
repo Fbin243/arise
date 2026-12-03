@@ -1,5 +1,6 @@
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
+import { unwrap } from "@arise/client";
 import { CliError } from "./output.js";
 import { privateStdin } from "./input.js";
 import { modelPriceCommand } from "./provider-command.js";
@@ -23,6 +24,16 @@ async function loginOauth(client: AriseApi, provider: string, methodId: string):
   console.log(await waitOauth(client, provider, attempt.attemptId));
 }
 
+async function loginClaude(client: AriseApi): Promise<void> {
+  const { attempt } = await unwrap(
+    client.hc.api.providers[":id"].connect.$post({
+      param: { id: "claude-agent" },
+      json: { kind: "command", methodId: "claude-login" },
+    }),
+  );
+  if (attempt) console.log(attempt.instructions ?? "Continue Claude sign-in in the dashboard.");
+}
+
 export function modelCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "model", description: "List the models you can use" },
@@ -31,6 +42,7 @@ export function modelCommand(client: AriseApi) {
       if (rawArgs[0] === "prices") return;
       const view = await client.models();
       view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
+      view.errors.forEach((error) => console.error(`${error.provider}: ${error.message}`));
     },
   });
 }
@@ -62,6 +74,7 @@ export function loginCommand(client: AriseApi) {
         return;
       }
       const oauth = provider.methods.find((m) => m.kind === "oauth");
+      if (provider.id === "claude-agent") return loginClaude(client);
       if (oauth === undefined) throw new Error("no OAuth method; pass --key-stdin");
       await loginOauth(client, provider.id, oauth.id);
     },

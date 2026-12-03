@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ClaudeLogin, claudeLoginUrl, claudeSubscription, createClaudeLogin } from "./claude-login.js";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +71,78 @@ test("only official Claude subscription login is accepted and only official URLs
     claudeLoginUrl("https://claude.ai.evil.test/oauth/authorize https://console.anthropic.com/settings https://evil.test"),
   ).toBeUndefined();
   expect(claudeLoginUrl("https://[bad")).toBeUndefined();
+});
+
+test("failed spawn removes only its freshly allocated UUID namespace and preserves pre-existing history", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-login-owned-"));
+  try {
+    const history = crypto.randomUUID();
+    await mkdir(join(root, history, "claude"), { recursive: true });
+    await Bun.write(join(root, history, "claude", "history"), "preserved");
+    const native = createClaudeLogin({ PATH: "/missing/arise-test-binary" }, root);
+    expect(() => native.start()).toThrow("not available");
+    expect(await readdir(root)).toEqual([history]);
+    expect(await Bun.file(join(root, history, "claude", "history")).text()).toBe("preserved");
+    await native.close();
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("attempts clean failures, cancellation and shutdown but transfer committed namespaces", async () => {
+  const cleaned: string[] = [];
+  let next = 0;
+  let login = loginProcess();
+  const native = new ClaudeLogin(
+    (args) => (args[1] === "login" ? login.process : authenticated({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "pro" })),
+    () => `/owned/${++next}`,
+    (directory) => {
+      cleaned.push(directory);
+    },
+  );
+  const first = native.start();
+  expect(() => native.commit(first.attemptId)).toThrow("not complete");
+  login.finish(1);
+  await Bun.sleep(5);
+  expect(native.status(first.attemptId).status).toBe("failed");
+  expect(cleaned).toEqual(["/owned/1"]);
+  login = loginProcess();
+  const second = native.start();
+  await native.cancel(second.attemptId);
+  expect(cleaned).toEqual(["/owned/1", "/owned/2"]);
+  login = loginProcess();
+  const saved = native.start();
+  login.finish(0);
+  await Bun.sleep(5);
+  native.commit(saved.attemptId);
+  login = loginProcess();
+  native.start();
+  await native.close();
+  expect(cleaned).toEqual(["/owned/1", "/owned/2", "/owned/4"]);
+  expect(native.directory(saved.attemptId)).toBeUndefined();
+});
+
+test("cleanup failures remain retryable without rejecting an unobserved login promise", async () => {
+  const login = loginProcess();
+  let fail = true;
+  const native = new ClaudeLogin(
+    () => login.process,
+    () => "/owned/retry",
+    () => {
+      if (fail) throw new Error("Filesystem unavailable");
+    },
+  );
+  const attempt = native.start();
+  login.finish(1);
+  await Bun.sleep(5);
+  expect(native.status(attempt.attemptId)).toEqual({
+    status: "failed",
+    message: "Claude sign-in failed and its temporary namespace could not be removed. Retry cancellation.",
+  });
+  expect(native.directory(attempt.attemptId)).toBe("/owned/retry");
+  fail = false;
+  await native.cancel(attempt.attemptId);
+  expect(native.directory(attempt.attemptId)).toBeUndefined();
 });
 
 test("native login starts the official subscription command and becomes complete only after a verified subscription", async () => {

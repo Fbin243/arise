@@ -2,6 +2,8 @@ import type { ConnectionAttempt, OauthStatus, ProviderConnect } from "@arise/sdk
 import type { Host } from "./opencode-client.js";
 import { cancelConnection, connectProvider, connectionStatus } from "./provider-connect.js";
 import { providerProfiles } from "./provider-profiles.js";
+import { checkClaudeConnection } from "./claude-capability.js";
+import { connectClaudeExternal } from "./claude-connect.js";
 
 interface Pending {
   provider: string;
@@ -42,6 +44,9 @@ export class ProviderAuthFlow {
   }
 
   private async begin(provider: string, input: ProviderConnect): Promise<ConnectionAttempt | null> {
+    if (provider === "claude-agent" && ["claude-login", "claude-login-existing"].includes(input.methodId)) {
+      await (this.host.checkClaudeConnection?.() ?? checkClaudeConnection(this.host));
+    }
     const credentials = (await this.host.credential.list()).filter((item) => item.integrationID === provider);
     const old = credentials.find((item) => item.id === input.replaceProfile);
     if (input.replaceProfile && !old) throw new Error("Profile does not belong to this provider");
@@ -93,7 +98,7 @@ export class ProviderAuthFlow {
     }
     await this.host.claudeLogin?.check(directory);
     if (directory === undefined) {
-      await this.host.integration.connect.external({ integrationID: state.provider, methodID: "claude-login", label: state.staging });
+      await connectClaudeExternal(this.host, state.staging);
     } else {
       await this.host.credential.create({
         integrationID: state.provider,
@@ -121,6 +126,7 @@ export class ProviderAuthFlow {
     await this.host.credential.update({ credentialID: credential.id, label: state.label });
     if (state.restore) await this.host.credential.activate({ credentialID: state.restore });
     if (state.old) await providerProfiles(this.host).remove(state.provider, state.old);
+    if (state.native && state.attempt) this.host.claudeLogin?.commit(state.attempt.attemptId);
     this.unstage(state);
   }
 
@@ -174,10 +180,14 @@ export class ProviderAuthFlow {
       (entry) =>
         entry.integrationID === state.provider && entry.id !== state.old && (entry.label === state.staging || entry.id === state.created),
     );
-    for (const entry of fresh) await this.host.credential.remove({ credentialID: entry.id });
+    for (const entry of fresh) {
+      this.host.nativeAccounts?.unbind(entry.id);
+      await this.host.credential.remove({ credentialID: entry.id });
+    }
     if (fresh.some((entry) => entry.active) && state.previous && entries.some((entry) => entry.id === state.previous)) {
       await this.host.credential.activate({ credentialID: state.previous });
     }
+    if (state.native && state.attempt) await this.host.claudeLogin?.cancel(state.attempt.attemptId);
   }
 
   private clear(id: string, state: Pending, status: OauthStatus): void {

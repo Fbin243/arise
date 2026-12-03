@@ -8,6 +8,7 @@ import { createClaudeLogin, type ClaudeLogin } from "./claude-login.js";
 import { claudeHost } from "./claude-host.js";
 import type { ClaudeAccounts } from "./claude-accounts.js";
 import type { ClaudeHostSources } from "./profile-usage-host.js";
+import { checkClaudeConnection } from "./claude-capability.js";
 
 type Client = ReturnType<typeof RemoteClient.make>;
 export type Host = Client & {
@@ -23,6 +24,12 @@ export type Host = Client & {
   apply?: (profile?: Profile) => Promise<void>;
   knownServers?: () => string[];
   claudeLogin?: ClaudeLogin;
+  checkClaudeConnection?: () => Promise<void>;
+  modelListing?: (...args: Parameters<Client["model"]["list"]>) => Promise<{
+    location: Awaited<ReturnType<Client["model"]["list"]>>["location"];
+    data: Awaited<ReturnType<Client["model"]["list"]>>["data"];
+    errors: { provider: string; message: string }[];
+  }>;
   prepareProvider?: (provider: string) => Promise<string | undefined>;
   profileSettings?: ProfileSettingsStore;
   reportProviderQuota?: (
@@ -81,6 +88,7 @@ export async function connectService(options: {
       }
     },
   };
+  base.checkClaudeConnection = () => checkClaudeConnection(base);
   const host = options.accountWorker
     ? base
     : claudeHost(base, {

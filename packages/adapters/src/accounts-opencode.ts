@@ -19,18 +19,22 @@ function isConnected(connections: Integration["connections"]): boolean {
 
 export function createOpenCodeAccounts(host: Host): AccountsPort {
   const flow = new ProviderAuthFlow(host);
-  return {
-    async models() {
-      const res = await host.model.list({ types: ["chat"] });
-      const unique = new Map<string, ModelEntry>();
-      for (const m of res.data) {
-        const ref = `${m.providerID}/${m.modelID}`;
-        if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) {
-          unique.set(ref, { ref, provider: m.providerID, name: m.name, ...(m.cost ? { prices: m.cost } : {}) });
-        }
+  const modelListing: NonNullable<AccountsPort["modelListing"]> = async () => {
+    const res = host.modelListing
+      ? await host.modelListing({ types: ["chat"] })
+      : { ...(await host.model.list({ types: ["chat"] })), errors: [] };
+    const unique = new Map<string, ModelEntry>();
+    for (const m of res.data) {
+      const ref = `${m.providerID}/${m.modelID}`;
+      if (m.enabled && m.status !== "deprecated" && !unique.has(ref)) {
+        unique.set(ref, { ref, provider: m.providerID, name: m.name, ...(m.cost ? { prices: m.cost } : {}) });
       }
-      return [...unique.values()];
-    },
+    }
+    return { available: [...unique.values()], errors: res.errors };
+  };
+  return {
+    models: async () => (await modelListing()).available,
+    modelListing,
     async providers() {
       const res = await host.integration.list();
       return res.data.map(

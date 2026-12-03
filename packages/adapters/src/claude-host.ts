@@ -7,6 +7,9 @@ import { claudeRouting } from "./claude-routing.js";
 import { claudeEnvironment } from "./claude-environment.js";
 import { createClaudeLogin } from "./claude-login.js";
 import { defaultClaudeHostSources } from "./profile-usage-host.js";
+import { nativeModels } from "./claude-models.js";
+import { checkClaudeConnection } from "./claude-capability.js";
+import { connectClaudeExternal } from "./claude-connect.js";
 
 interface Options {
   root: string;
@@ -27,15 +30,22 @@ export function claudeHost(base: Host, options: Options): Host {
         try {
           const credentials = await worker.credential.list();
           if (!credentials.some((item) => item.integrationID === "claude-agent")) {
-            await worker.integration.connect.external({ integrationID: "claude-agent", methodID: "claude-login", label: "Native account" });
+            await connectClaudeExternal(worker, "Native account");
           }
           return worker;
         } catch (error) {
-          await worker.close();
+          try {
+            await worker.close();
+          } catch {
+            options.warn("claude-agent worker cleanup failed after setup failure");
+          }
           throw error;
         }
-      } catch {
-        throw new Error("The isolated Claude account runtime could not be prepared. Other accounts were not changed.");
+      } catch (cause) {
+        const status = httpStatus(cause);
+        const message = `claude-agent worker setup POST /api/integration/claude-agent/connect/external${status === undefined ? "" : ` HTTP ${status}`} could not be prepared. Other accounts were not changed.`;
+        options.warn(message);
+        throw new Error(message, { cause });
       }
     },
     (worker) => events.attach(worker),
@@ -43,6 +53,7 @@ export function claudeHost(base: Host, options: Options): Host {
   const routed = claudeRouting(base, workers);
   const login = createClaudeLogin(options.env, accounts.root);
   const sessions = { ...routed.sessions, list: nativeListing(base, workers, routed.sessions) };
+  const modelListing = nativeModels(base, workers, options.root);
   return {
     ...base,
     session: sessions,
@@ -50,7 +61,9 @@ export function claudeHost(base: Host, options: Options): Host {
     message: routed.message,
     permission: routed.permission,
     event: { subscribe: events.subscribe },
-    model: { ...base.model, list: nativeModels(base, workers) },
+    model: { ...base.model, list: modelListing },
+    modelListing,
+    checkClaudeConnection: () => checkClaudeConnection(base),
     claudeLogin: login,
     nativeAccounts: accounts,
     claudeUsageSources: (credential) => {
@@ -90,23 +103,12 @@ async function authenticated(login: NonNullable<Host["claudeLogin"]>, directory:
   }
 }
 
-function nativeModels(base: Host, workers: ClaudeWorkers): Host["model"]["list"] {
-  return async (input, request) => {
-    const credentials = await base.credential.list();
-    const active = credentials.find((item) => item.integrationID === "claude-agent" && item.active);
-    if (active === undefined || workers.accounts.directory(active.id) === undefined) return base.model.list(input, request);
-    const [shared, native] = await Promise.all([
-      base.model.list(input, request),
-      (await workers.worker(active.id)).model.list(input, request),
-    ]);
-    return {
-      ...shared,
-      data: [
-        ...shared.data.filter((item) => item.providerID !== "claude-agent"),
-        ...native.data.filter((item) => item.providerID === "claude-agent"),
-      ],
-    };
-  };
+function httpStatus(error: unknown, depth = 0): number | undefined {
+  if (depth > 4 || typeof error !== "object" || error === null) return undefined;
+  if ("status" in error && typeof error.status === "number") return error.status;
+  if ("response" in error) return httpStatus(error.response, depth + 1);
+  if ("cause" in error) return httpStatus(error.cause, depth + 1);
+  return undefined;
 }
 
 function nativeListing(base: Host, workers: ClaudeWorkers, sessions: Host["sessions"]): Host["sessions"]["list"] {

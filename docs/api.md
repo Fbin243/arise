@@ -235,7 +235,7 @@ Instances require a positive TTL and cadence of at least five seconds; defaults 
 - `GET /api/integrations/:id`: one integration.
 - `PATCH /api/integrations/:id`: `{ enabled }`; also removes a stale `enabled` from the bundled pack entry under `packs` in the same file. Response: `{ ok, reloadProblems, integration }`.
 - `PUT /api/integrations/:id/config`: `{ value }` (configuration object).
-- `GET /api/models`: `{ available }`.
+- `GET /api/models`: `{ available, errors }`. Provider-local failures return HTTP 200 with healthy models retained and safe `{ provider, message }` diagnostics in `errors`; a successful listing has `errors: []`. An unavailable isolated Claude worker never falls back to the shared Claude login. The SDK's optional `ProviderAuthPort.modelListing()` supplies this richer view; existing `models()` implementations remain array-compatible.
 - `GET /api/model-prices`: `{ source, fetchedAt, rates }` from the saved models.dev catalog, not a live refresh. No snapshot returns `fetchedAt: null` and empty rates; invalid saved data returns `503`. A timestamp is freshness evidence, not a guarantee prices remain current.
 - `GET /api/providers`: provider authentication state.
 - `POST /api/providers/:id/key`: `{ key }`.

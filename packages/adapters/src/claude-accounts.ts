@@ -50,11 +50,30 @@ export class ClaudeAccounts {
       throw new Error("Native namespace already belongs to another account");
     }
     this.state.accounts[credential] = directory;
-    this.save();
+    try {
+      this.save();
+    } catch (error) {
+      if (previous === undefined) delete this.state.accounts[credential];
+      else this.state.accounts[credential] = previous;
+      throw error;
+    }
   }
 
   directory(credential: string): string | undefined {
     return this.state.accounts[credential];
+  }
+
+  unbind(credential: string): void {
+    if (Object.values(this.state.sessions).includes(credential)) throw new Error("Native account has saved history");
+    const previous = this.state.accounts[credential];
+    if (previous === undefined) return;
+    delete this.state.accounts[credential];
+    try {
+      this.save();
+    } catch (error) {
+      if (previous !== undefined) this.state.accounts[credential] = previous;
+      throw error;
+    }
   }
 
   credential(session: string): string | undefined {

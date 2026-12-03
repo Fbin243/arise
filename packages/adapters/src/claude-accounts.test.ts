@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ClaudeAccounts } from "./claude-accounts.js";
@@ -25,6 +25,37 @@ test("account identity and session pins survive restart without storing authenti
     expect(() => accounts.bind("credential-one", second)).toThrow("cannot be changed");
     accounts.bind("two", second);
     expect(() => accounts.pin("session-one", "two")).toThrow("cannot be changed");
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("binding persistence failures are atomic and rollback cannot remove saved history", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-account-rollback-"));
+  try {
+    const accounts = new ClaudeAccounts(root);
+    const saved = join(accounts.root, crypto.randomUUID(), "claude");
+    const fresh = join(accounts.root, crypto.randomUUID(), "claude");
+    accounts.bind("saved", saved);
+    accounts.pin("history", "saved");
+    accounts.bind("fresh", fresh);
+    expect(() => accounts.unbind("saved")).toThrow("saved history");
+    const file = join(root, "native-accounts.json");
+    const state = await readFile(file, "utf8");
+    await rm(file);
+    await mkdir(file);
+    expect(() => accounts.bind("failed", join(accounts.root, crypto.randomUUID(), "claude"))).toThrow();
+    expect(accounts.directory("failed")).toBeUndefined();
+    expect(() => accounts.bind("saved", saved)).toThrow();
+    expect(accounts.directory("saved")).toBe(saved);
+    expect(() => accounts.unbind("fresh")).toThrow();
+    expect(accounts.directory("fresh")).toBe(fresh);
+    accounts.unbind("absent");
+    await rm(file, { recursive: true });
+    await writeFile(file, state);
+    accounts.unbind("fresh");
+    expect(new ClaudeAccounts(root).directory("fresh")).toBeUndefined();
+    expect(new ClaudeAccounts(root).credential("history")).toBe("saved");
   } finally {
     await rm(root, { recursive: true });
   }

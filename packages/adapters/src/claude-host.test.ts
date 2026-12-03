@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { claudeHost } from "./claude-host.js";
 import type { Host } from "./opencode-client.js";
+import { createOpenCodeAccounts } from "./accounts-opencode.js";
 
 type Event = ReturnType<Host["event"]["subscribe"]> extends AsyncIterable<infer Item> ? Item : never;
 
@@ -50,8 +51,8 @@ function fakeResponse(name: string, path: string, method: string, active: string
   if (path === "/api/model")
     return Response.json({
       data: [
-        { providerID: "claude-agent", modelID: name },
-        { providerID: "other", modelID: name },
+        { providerID: "claude-agent", modelID: name, name, enabled: true },
+        { providerID: "other", modelID: name, name, enabled: true },
       ],
     });
   if (path === "/api/session") {
@@ -133,12 +134,88 @@ test("worker setup errors are redacted and cleanup still closes the base runtime
     const accounts = host.nativeAccounts;
     if (accounts === undefined) throw new Error("Native routing missing");
     accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
-    await expect(host.withProvider?.("claude-agent", "a", async () => undefined)).rejects.toThrow("could not be prepared");
+    const failure = await host.withProvider?.("claude-agent", "a", async () => undefined).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    if (!(failure instanceof Error)) throw new Error("Missing setup failure");
+    expect(failure.message).toContain("could not be prepared");
+    expect(failure.cause).toEqual(new Error("fake-sensitive-value"));
     expect(calls.join(" ")).not.toContain("fake-sensitive-value");
     expect((await host.model.list()).data).toHaveLength(2);
     await host.close();
     expect(calls).toContain("base:close");
   } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("404 worker setup is provider-local, closes failed workers, preserves the client cause and retries cleanly", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-404-"));
+  const calls: string[] = [];
+  let fail = true;
+  const host = claudeHost(fakeHost("base", calls, "a"), {
+    root,
+    env: {},
+    warn: (message) => calls.push(message),
+    create: async () => {
+      const worker = fakeHost("worker", calls);
+      const request = Object.assign(async () => Response.json({ message: "never-log-this" }, { status: 404 }), {
+        preconnect: fetch.preconnect,
+      });
+      return fail
+        ? {
+            ...worker,
+            endpoint: { url: "http://worker.invalid", headers: {}, request },
+            close: async () => {
+              await worker.close();
+              throw new Error("cleanup-secret");
+            },
+          }
+        : worker;
+    },
+  });
+  try {
+    const accounts = host.nativeAccounts;
+    if (!accounts) throw new Error("Native accounts missing");
+    accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
+    const view = await createOpenCodeAccounts(host).modelListing?.();
+    expect(view?.available.map((model) => model.ref)).toEqual(["other/base"]);
+    expect(view?.errors.map((failure) => failure.provider)).toEqual(["claude-agent"]);
+    expect(calls).toContain("worker:close");
+    expect(calls.join(" ")).toContain("POST /api/integration/claude-agent/connect/external HTTP 404");
+    expect(calls.join(" ")).not.toMatch(/never-log-this|cleanup-secret/);
+    const error = await host.withProvider?.("claude-agent", "a", async () => undefined).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(Error);
+    if (!(error instanceof Error) || !(error.cause instanceof Error)) throw new Error("Missing client cause");
+    expect(error.cause.message).toBe("never-log-this");
+    expect(error.cause).toHaveProperty("status", 404);
+    fail = false;
+    const recovered = await createOpenCodeAccounts(host).modelListing?.();
+    expect(recovered?.errors).toEqual([]);
+    expect(recovered?.available.map((model) => model.ref)).toEqual(["other/base", "claude-agent/worker"]);
+    expect(await createOpenCodeAccounts(host).models()).toEqual(recovered?.available ?? []);
+  } finally {
+    await host.close();
+    await rm(root, { recursive: true });
+  }
+});
+
+test("native models survive a failed shared model request without advertising shared results", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-shared-"));
+  const calls: string[] = [];
+  const base = fakeHost("base", calls, "a");
+  base.model.list = async () => {
+    throw new Error("shared-secret");
+  };
+  const host = claudeHost(base, { root, env: {}, warn: (m) => calls.push(m), create: async () => fakeHost("worker", calls) });
+  try {
+    const accounts = host.nativeAccounts;
+    if (!accounts) throw new Error("Native accounts missing");
+    accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
+    const view = await createOpenCodeAccounts(host).modelListing?.();
+    expect(view?.available.map((model) => model.ref)).toEqual(["claude-agent/worker"]);
+    expect(view?.errors).toEqual([{ provider: "shared", message: "Shared provider models could not be listed." }]);
+  } finally {
+    await host.close();
     await rm(root, { recursive: true });
   }
 });

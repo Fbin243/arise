@@ -120,6 +120,12 @@ If a port is occupied, choose a free main port and webhook port with `ARISE_PORT
 
 These steps use the bundled OpenCode agents. Install the shared managed OpenCode 2.3.2 runtime first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
 
+Claude command sign-in (including `arise login claude-agent` and reuse of the shared host login) first verifies the runtime's external-connection endpoint and `claude-login` integration method. The pinned 2.3.2 runtime can advertise the endpoint in OpenAPI while the Claude integration itself returns 404; in that case sign-in is rejected before starting Claude Code or allocating an account directory. Use another provider rather than changing the runtime pin or repeatedly signing in. This check uses runtime metadata only, without reading credentials or launching a login.
+
+`arise model` keeps healthy model references on stdout and reports provider-local failures on stderr. Inspect `$ARISE_HOME/logs/daemon.log` for safe worker-setup diagnostics, including the operation, endpoint and HTTP status when available. Failed workers are closed and retried on a subsequent request; credentials, response bodies and login output are not written to these diagnostics.
+
+An isolated login owns only its newly created UUID namespace. Failure, cancellation, timeout, shutdown before saving, or failed profile finalization removes that temporary namespace. Successful finalization transfers ownership to the saved account; replacing or removing profiles does not sweep historical account directories or session bindings. The shared host login and pre-existing namespaces are never cleanup targets.
+
 1. Run `arise login` to **list** providers and connection state.
 2. For a provider with OAuth, run `arise login <provider-id>` and follow the sign-in instructions. For an API key, choose **Models** in the dashboard to open the **Providers** panel and save the key there, or add the provider's environment variable (such as `OPENAI_API_KEY`) to `$ARISE_HOME/.env` and restart the daemon. Keep `.env` mode `0600`. Avoid putting keys in shell history; the CLI's `--key` option takes a literal key.
 3. Run `arise model` and copy an available `provider/model` reference.

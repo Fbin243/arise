@@ -80,6 +80,7 @@ function setup(native?: ClaudeLogin, accounts?: ClaudeAccounts) {
     ...client,
     sessions: client.session,
     close: async () => undefined,
+    checkClaudeConnection: async () => undefined,
     ...(native ? { claudeLogin: native } : {}),
     ...(accounts
       ? {
@@ -127,6 +128,26 @@ test("replacement keeps old auth until successful completion, hides staged profi
   expect(fixture.calls.filter((call) => call === "DELETE /api/credential/old")).toHaveLength(1);
   await expect(fixture.flow.status("other", pending)).rejects.toThrow("another provider");
   expect(JSON.stringify(await fixture.manager.list())).not.toContain("fresh-secret");
+});
+
+test("both native login paths gate before commands, allocation or credential mutation", async () => {
+  const native = new ClaudeLogin(
+    () => {
+      throw new Error("Must not spawn");
+    },
+    () => {
+      throw new Error("Must not allocate");
+    },
+  );
+  const fixture = setup(native);
+  fixture.host.checkClaudeConnection = async () => {
+    throw new Error("Runtime incompatible: POST /api/integration/claude-agent/connect/external");
+  };
+  for (const methodId of ["claude-login", "claude-login-existing"]) {
+    await expect(fixture.flow.connect("claude-agent", { kind: "command", methodId })).rejects.toThrow("Runtime incompatible");
+  }
+  expect(fixture.calls).toEqual([]);
+  expect(fixture.credentials).toHaveLength(2);
 });
 
 test("cancelling a third isolated login retains both existing native accounts and the active account", async () => {
@@ -391,4 +412,69 @@ test("using an existing native session verifies the subscription without startin
   ).toBeNull();
   expect(fixture.credentials.find((credential) => credential.integrationID === "claude-agent")?.label).toBe("Existing Max");
   expect(commands.every((args) => args.join(" ") === "auth status --json")).toBe(true);
+});
+
+test.each(["label", "binding", "replacement"])("native %s failure rolls back and permits a clean retry", async (failure) => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-save-"));
+  const cleaned: string[] = [];
+  let next = 0;
+  const accounts = new ClaudeAccounts(root);
+  const native = new ClaudeLogin(
+    () => ({
+      stdout: new Blob(['{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}']).stream(),
+      stderr: new Blob([]).stream(),
+      exited: Promise.resolve(0),
+      kill() {
+        throw new Error("Completed process");
+      },
+    }),
+    () => {
+      next += 1;
+      return join(accounts.root, crypto.randomUUID(), "claude");
+    },
+    (directory) => {
+      cleaned.push(directory);
+    },
+  );
+  const fixture = setup(native, accounts);
+  try {
+    const first = await fixture.flow.connect("claude-agent", { kind: "command", methodId: "claude-login", label: "Saved" });
+    if (!first) throw new Error("Missing login");
+    await Bun.sleep(5);
+    expect((await fixture.flow.status("claude-agent", first)).status).toBe("complete");
+    const savedDirectory = accounts.directory("native");
+    const bind = accounts.bind.bind(accounts);
+    if (failure === "binding")
+      accounts.bind = () => {
+        throw new Error("Routing write failed");
+      };
+    fixture.fail(failure === "replacement" ? "DELETE /api/credential/native" : "PATCH /api/credential/native-3");
+    const failed = await fixture.flow.connect("claude-agent", {
+      kind: "command",
+      methodId: "claude-login",
+      ...(failure === "replacement" ? { replaceProfile: "native" } : {}),
+    });
+    if (!failed) throw new Error("Missing login");
+    await Bun.sleep(5);
+    const failedDirectory = native.directory(failed.attemptId);
+    if (!failedDirectory) throw new Error("Missing failed attempt directory");
+    expect((await fixture.flow.status("claude-agent", failed)).status).toBe("failed");
+    expect(cleaned).toContain(failedDirectory);
+    expect(accounts.directory("native-3")).toBeUndefined();
+    expect(accounts.directory("native")).toBe(savedDirectory);
+    expect(fixture.credentials.filter((item) => item.integrationID === "claude-agent").map((item) => item.id)).toEqual(["native"]);
+    expect(fixture.credentials.find((item) => item.integrationID === "claude-agent" && item.active)?.id).toBe("native");
+    fixture.fail("");
+    accounts.bind = bind;
+    const retry = await fixture.flow.connect("claude-agent", { kind: "command", methodId: "claude-login" });
+    if (!retry) throw new Error("Missing retry");
+    await Bun.sleep(5);
+    expect((await fixture.flow.status("claude-agent", retry)).status).toBe("complete");
+    await native.close();
+    expect(cleaned).not.toContain(savedDirectory);
+    expect(next).toBe(3);
+  } finally {
+    await native.close();
+    await rm(root, { recursive: true });
+  }
 });

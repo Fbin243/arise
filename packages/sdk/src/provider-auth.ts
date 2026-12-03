@@ -116,6 +116,7 @@ export interface OauthStatus {
 
 export interface ProviderAuthPort {
   models(): Promise<ModelEntry[]>;
+  modelListing?(): Promise<{ available: ModelEntry[]; errors: { provider: string; message: string }[] }>;
   providers(): Promise<ProviderEntry[]>;
   connectKey(provider: string, key: string): Promise<void>;
   startOauth(provider: string, methodId: string): Promise<OauthAttempt>;
