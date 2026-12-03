@@ -226,7 +226,7 @@ test("resends identical system text when the agent changes and sends changed tex
   }
 });
 
-test("resends system text when a fresh runtime resumes the same session", async () => {
+test("resends system text only on the first run after a fresh runtime resumes the same session", async () => {
   const first = await promptRecorder();
   try {
     await collectAgentRun(first.runtime, systemRequest);
@@ -237,7 +237,8 @@ test("resends system text when a fresh runtime resumes the same session", async 
   const second = await promptRecorder();
   try {
     await collectAgentRun(second.runtime, resumed);
-    expect(second.prompts).toEqual(["be careful\n\nhi"]);
+    await collectAgentRun(second.runtime, { ...resumed, runId: "r3", prompt: "follow-up task" });
+    expect(second.prompts).toEqual(["be careful\n\nhi", "follow-up task"]);
   } finally {
     await second.runtime.close();
   }
