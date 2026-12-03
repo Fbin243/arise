@@ -71,12 +71,15 @@ for (const operation of ["creation", "editing", "deletion"]) {
   }, 8000);
 }
 
-test("one burst of ten YAML notifications yields one reload with no delayed duplicate", async () => {
+test("one burst of ten YAML notifications yields one reload despite stalled writes", async () => {
   const notifications = manualRegistryNotifications();
   const { home, batches } = fixture({ watch: notifications.watch });
   const directory = join(home, "watchers");
   const names = Array.from({ length: 10 }, (_, index) => `w${String(index)}.yaml`);
-  for (const name of names) writeFileSync(join(directory, name), "{}");
+  for (const [index, name] of names.entries()) {
+    if (index === 5) Bun.sleepSync(125);
+    writeFileSync(join(directory, name), "{}");
+  }
   for (const name of names) notifications.notify(directory, name);
   await until(() => batches.length > 0, 4000);
   await Bun.sleep(1100);
