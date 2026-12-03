@@ -22,6 +22,8 @@ const subprocessFiles = [
   "tests/agent-onboarding-source.test.ts",
 ];
 
+const benchmarkFiles = ["packages/core/src/jobs/bench.test.ts"];
+
 const ignored = ["node_modules", "/target/", "/dist/", "/coverage/"];
 
 async function discover(): Promise<string[]> {
@@ -49,10 +51,11 @@ function runPhase(name: string, mode: string[], files: string[]): number {
   return run([...mode, ...base, ...dir, ...files.map((file) => `./${file}`)]);
 }
 
-const separate = new Set([...nativeFiles, ...subprocessFiles]);
+const separate = new Set([...nativeFiles, ...subprocessFiles, ...benchmarkFiles]);
 const phases = native
   ? [{ name: "native", mode: [], files: nativeFiles }]
   : [
+      { name: "benchmark", mode: ["--isolate"], files: benchmarkFiles },
       { name: "subprocess", mode: ["--isolate"], files: subprocessFiles },
       { name: "parallel", mode: ["--parallel=4"], files: (await discover()).filter((file) => !separate.has(file)) },
     ];
