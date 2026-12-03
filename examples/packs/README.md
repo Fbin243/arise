@@ -25,7 +25,7 @@ arise pack verify
 
 Substitute `data-report`, `research` or `support-triage` for general to test another pack. Their five YAML scenarios use fake agents and local HTTP stand-ins, not real model providers or external delivery services. Python-based samples need Python 3. Scripts are still unsandboxed, so test only reviewed code.
 
-Before a live install, complete that pack's prerequisites; installation activates its enabled cron, hooks and triggers. `pack add` shows scripts, permissions, secrets and binaries and asks for confirmation. Noninteractive `--yes` explicitly approves that trust request.
+Before a live install, complete that pack's prerequisites; installation activates its enabled cron, hooks and triggers. `pack add` shows scripts, permissions, secrets and binaries and then installs without prompting.
 
 Configure an available model in OpenCode for every sample agent. Config `agents.<id>.model` overrides an agent's file model, which overrides the global model. Replace sample provider/model names with models available to your account; see [OpenCode runtime](../../docs/setup.md#opencode-runtime).
 

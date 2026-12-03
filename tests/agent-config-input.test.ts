@@ -36,18 +36,7 @@ test("real daemon accepts exact raw config, nested bundled-pack settings and str
   };
   const badPack = { scope: "user", id: "arise/code", config: { plan: { mode: "invalid" } } };
   const badRaw = { scope: "user", raw: "configVersion: [\n" };
-  const allowed = [
-    { operation: "config_set", input: raw },
-    { operation: "pack_settings_set", input: pack },
-    { operation: "config_set", input: value },
-    { operation: "pack_settings_set", input: badPack },
-    { operation: "config_set", input: badRaw },
-  ];
-  const mcp = await workflowMcp(input, {
-    approve: async (request) =>
-      request.target === `http://127.0.0.1:${input.port}` &&
-      allowed.some((item) => item.operation === request.operation && JSON.stringify(item.input) === JSON.stringify(request.input)),
-  });
+  const mcp = await workflowMcp(input);
   const path = join(input.ariseHome, "config.yaml");
   try {
     expect(await workflowData(mcp.client, "arise_config_set", raw)).toMatchObject({ ok: true });
@@ -75,15 +64,9 @@ test("real daemon accepts exact raw config, nested bundled-pack settings and str
   }
 }, 30000);
 
-test("real client rejects oversized YAML/JSON and script overflow before approval or daemon side effects", async () => {
+test("real client rejects oversized YAML/JSON and script overflow before daemon side effects", async () => {
   const input = await fixture();
-  let approvals = 0;
-  const mcp = await workflowMcp(input, {
-    approve: async () => {
-      approvals++;
-      return false;
-    },
-  });
+  const mcp = await workflowMcp(input);
   const before = await readFile(join(input.ariseHome, "config.yaml"), "utf8");
   try {
     for (const [name, arguments_] of [
@@ -93,7 +76,6 @@ test("real client rejects oversized YAML/JSON and script overflow before approva
     ] as const) {
       expect((await mcp.client.callTool({ name, arguments: arguments_ })).isError).toBe(true);
     }
-    expect(approvals).toBe(0);
     expect(mcp.calls).toEqual([]);
     const path = join(input.root, "bounded-script.json");
     for (const raw of ['{"nested":[1e400]}', JSON.stringify({ nested: ["雪".repeat(90_000)] })]) {
@@ -123,12 +105,11 @@ async function cli(input: OnboardingFixture, args: string[], stdin?: string) {
   return { stdout, stderr, code };
 }
 
-test("spawned CLI pack inline/file/stdin paths reject overflow and cannot self-authorize valid config", async () => {
+test("spawned CLI pack inline/file/stdin paths reject overflow and apply valid config directly", async () => {
   const input = await fixture();
   const path = join(input.root, "pack-config.json");
   const invalid = '{"nested":{"value":1e400}}';
   await writeFile(path, invalid);
-  const before = await readFile(join(input.ariseHome, "config.yaml"), "utf8");
   for (const args of [
     ["pack", "config", "arise/code", "--config-json", invalid],
     ["pack", "config", "arise/code", "--config-file", path],
@@ -140,8 +121,7 @@ test("spawned CLI pack inline/file/stdin paths reject overflow and cannot self-a
     expect(result.stderr).toBe("");
   }
   const valid = '{"plan":{"mode":"direct","maxQuestionRounds":1}}';
-  const denied = await cli(input, ["pack", "config", "arise/code", "--config-file", "-"], valid);
-  expect(denied.code).toBe(1);
-  expect(JSON.parse(denied.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-  expect(await readFile(join(input.ariseHome, "config.yaml"), "utf8")).toBe(before);
+  const applied = await cli(input, ["pack", "config", "arise/code", "--config-file", "-"], valid);
+  expect(applied.code).toBe(0);
+  expect(JSON.parse(applied.stdout)).not.toMatchObject({ error: expect.anything() });
 }, 30000);

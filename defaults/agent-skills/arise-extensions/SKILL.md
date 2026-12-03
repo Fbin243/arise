@@ -16,7 +16,7 @@ Read the [extensions reference](references/extensions.md). Inspect `arise versio
 1. Inventory with `arise integration list`, `arise pack list` and `arise pack verify`. Extensions is their combined UI, not an additional runtime or `/extensions` API.
 2. Determine ownership: integrations own bundled enable state and module configuration; packs own bundled schema config and installed-pack enable state. A pack dependency never grants permission to enable an integration.
 3. For an install/update/restore, review pinned source, content changes, scripts, binaries, environment names, permissions, dependencies and scope. Inspection may download; pack tests execute unsandboxed code.
-4. Use only a supported review/confirmation workflow. Prefer explicit inspect/review then content-bound install. Combined CLI flows can be interactive; do not supply `--yes` automatically or treat it as a harmless convenience. If the client has no trusted human review channel, stop with action-needed rather than force installation.
+4. Use only a supported review/confirmation workflow. Prefer explicit inspect/review then content-bound install. `pack add`, `update` and `restore` install right after printing the review, so show the user the inspection (`pack inspect`) and get their go-ahead first.
 5. After explicit content/scope consent, apply only the reviewed change, preserve lock/config and inspect reload problems. Do not edit immutable installed files.
 6. For authoring use local `arise pack init`, then HTTP-backed validate/test against daemon-accessible paths. Fake-agent scenarios avoid provider calls but still execute scripts. Publication requires separate approval and committed reviewed content.
 

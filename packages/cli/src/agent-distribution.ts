@@ -3,16 +3,6 @@ import { mkdir, readFile, readdir, rmdir, unlink, writeFile } from "node:fs/prom
 import { dirname, join } from "node:path";
 import { readAgentSkills, type AgentSkillAsset as AgentSkill } from "./bundle-assets.js";
 import { agentDestination, safeAgentPath, type AgentRoots } from "./agent-paths.js";
-import { CliError } from "./output.js";
-
-export interface AgentLocalApproval {
-  operation: "install" | "remove" | "connect";
-  dest: string;
-  agent: string;
-  scope: string;
-  requestHash: string;
-  files: readonly { name: string; hash: string }[];
-}
 
 export interface AgentDistributionOptions {
   readSkills?: () => Promise<readonly AgentSkill[]>;
@@ -20,7 +10,6 @@ export interface AgentDistributionOptions {
   executable: string;
   ariseHome?: string;
   apiUrl?: string;
-  authorize?: (request: Readonly<AgentLocalApproval>) => Promise<boolean>;
 }
 
 export interface AgentSelection {
@@ -29,7 +18,6 @@ export interface AgentSelection {
   dest?: string;
   apply?: boolean;
   dryRun?: boolean;
-  approval?: string;
 }
 
 interface OwnedSkill {
@@ -168,36 +156,9 @@ async function installPlan(dest: string, skills: readonly AgentSkill[], owner: O
   return files;
 }
 
-async function approveChange(
-  options: AgentDistributionOptions,
-  input: { dest: string; selection: AgentSelection; operation: "install" | "remove"; files: readonly OwnedSkill[] },
-): Promise<string> {
-  const { agent, scope } = input.selection;
-  const approval = hash(JSON.stringify({ operation: input.operation, dest: input.dest, agent, scope, files: input.files }));
-  if (input.selection.apply && input.selection.approval !== approval)
-    throw new Error("Approval required: preview the exact changes and pass --apply --approval <preview hash> after consent");
-  if (input.selection.apply) {
-    if (options.authorize === undefined)
-      throw new CliError(
-        "APPROVAL_CHANNEL_REQUIRED",
-        "A trusted local approval channel is required; flags and hashes are not human consent",
-      );
-    const request: AgentLocalApproval = {
-      operation: input.operation,
-      dest: input.dest,
-      agent,
-      scope,
-      requestHash: approval,
-      files: input.files,
-    };
-    if (!(await options.authorize(request))) throw new CliError("APPROVAL_DENIED", "Local setup changes were not approved");
-  }
-  return approval;
-}
-
 async function recheckOwnership(dest: string, selection: AgentSelection, expected: Ownership | undefined): Promise<void> {
   const current = await ownership(dest, selection);
-  if (JSON.stringify(current) !== JSON.stringify(expected)) throw new Error("Ownership changed during approval; preview again");
+  if (JSON.stringify(current) !== JSON.stringify(expected)) throw new Error("Ownership changed; preview again");
   await assertUnmodified(dest, current);
 }
 
@@ -220,18 +181,17 @@ export async function distributeAgentSkills(
     };
   }
   await assertUnmodified(dest, owner);
-  if (operation === "remove") return removeSkills(options, { dest, selection, owner });
+  if (operation === "remove") return removeSkills({ dest, selection, owner });
   const skills = await bundledAgentSkills(options);
   const files = await installPlan(dest, skills, owner);
   const stale = owner?.files.filter((file) => !files.some((next) => next.name === file.name)) ?? [];
   if (stale.length) throw new Error("Installed bundle has obsolete owned files; remove it before installing this version");
-  const approval = await approveChange(options, { dest, selection, operation, files });
   if (selection.apply) {
     await recheckOwnership(dest, selection, owner);
     await installPlan(dest, skills, owner);
     await writeSkills({ dest, selection, skills, files });
   }
-  return { operation, dest, applied: selection.apply === true, files, manualExport: true, approval };
+  return { operation, dest, applied: selection.apply === true, files, manualExport: true };
 }
 
 async function writeSkills(input: { dest: string; selection: AgentSelection; skills: readonly AgentSkill[]; files: OwnedSkill[] }) {
@@ -247,13 +207,9 @@ async function writeSkills(input: { dest: string; selection: AgentSelection; ski
   await writeFile(join(input.dest, manifestName), `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
 }
 
-async function removeSkills(
-  options: AgentDistributionOptions,
-  input: { dest: string; selection: AgentSelection; owner: Ownership | undefined },
-) {
+async function removeSkills(input: { dest: string; selection: AgentSelection; owner: Ownership | undefined }) {
   const { dest, selection, owner } = input;
   if (!owner) throw new Error("No ownership manifest; refusing removal");
-  const approval = await approveChange(options, { dest, selection, operation: "remove", files: owner.files });
   if (selection.apply) {
     await recheckOwnership(dest, selection, owner);
     for (const file of owner.files) {
@@ -266,7 +222,7 @@ async function removeSkills(
     }
     await unlink(await safeAgentPath(join(dest, manifestName), dest));
   }
-  return { operation: "remove", dest, applied: selection.apply === true, files: owner.files, approval };
+  return { operation: "remove", dest, applied: selection.apply === true, files: owner.files };
 }
 
 function connectionEnvironment(options: AgentDistributionOptions): Record<string, string> {

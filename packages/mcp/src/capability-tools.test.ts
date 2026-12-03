@@ -12,18 +12,34 @@ test("every catalog operation has a real registered named MCP mapping", async ()
       expect(names.has(name)).toBe(true);
     }
     const result = await client.callTool({ name: "arise_capabilities", arguments: {} });
-    expect(result.structuredContent).toMatchObject({ data: { operations: expect.any(Array), approval: expect.any(String) } });
+    expect(result.structuredContent).toMatchObject({ data: { operations: expect.any(Array) } });
     expect(JSON.stringify(result)).toContain("nested_file_authoring");
   } finally {
     await client.close();
   }
 });
 
-test("dashboard login requires trusted approval and private output before any HTTP request", async () => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+test("dashboard login requires private output before any HTTP request", async () => {
+  const { client, calls } = await setup();
   try {
     expect((await client.callTool({ name: "arise_dashboard_login", arguments: {} })).isError).toBe(true);
     expect(calls).toHaveLength(0);
+  } finally {
+    await client.close();
+  }
+});
+
+test("step output reads the recorded output through the daemon endpoint", async () => {
+  const data = { text: `${"x".repeat(4001)}TAIL`, reference: "/home/quests/q/outputs/version.txt" };
+  const { client, calls } = await setup({ reply: () => Response.json(data) });
+  try {
+    const result = await client.callTool({ name: "arise_step_output", arguments: { id: "q", step: "build" } });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({ data });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.url.pathname).toBe("/api/quests/q/steps/build/output");
+    expect(calls[0]?.url.search).toBe("");
   } finally {
     await client.close();
   }
@@ -33,7 +49,6 @@ test("private login delivery never returns the one-use link in ordinary tool out
   const received: unknown[] = [];
   const { client } = await setup({
     options: {
-      approve: async () => true,
       target: "http://localhost:7777",
       deliverPrivate: async (request) => {
         received.push(request);

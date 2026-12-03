@@ -3,7 +3,7 @@ import { defineCommand } from "citty";
 import { z } from "zod";
 import type { AriseApi } from "./api.js";
 import { readInput } from "./input.js";
-import { recordResult, requirePrivateConfirmation } from "./output.js";
+import { recordResult } from "./output.js";
 import { runObservation } from "./stream-command.js";
 
 const operationId = z.string().regex(/^[A-Za-z0-9-]{3,64}$/);
@@ -32,12 +32,10 @@ function requestCommand(client: AriseApi, operation: "inspect" | "apply") {
       await result(async () => {
         if (operation === "inspect") {
           const json = inspectBody.parse(input);
-          await requirePrivateConfirmation("upgrade_inspect", json);
           await requireUpgradeCapability(client.hc);
           return unwrap(client.hc.api.upgrade.inspect.$post({ json }));
         }
         const json = applyBody.parse(input);
-        await requirePrivateConfirmation("upgrade_apply", json);
         await requireUpgradeCapability(client.hc);
         return unwrap(client.hc.api.upgrade.apply.$post({ json }));
       });
@@ -51,7 +49,6 @@ function operationCommand(client: AriseApi, cancel: boolean) {
     async run({ args }) {
       const param = { id: operationId.parse(args.id) };
       await result(async () => {
-        if (cancel) await requirePrivateConfirmation("upgrade_operation_cancel", param);
         await requireUpgradeCapability(client.hc);
         const resource = client.hc.api.upgrade.operations[":id"];
         return cancel ? unwrap(resource.cancel.$post({ param, json: {} })) : unwrap(resource.$get({ param }));
@@ -95,7 +92,6 @@ export function upgradeCommand(client: AriseApi) {
         },
         async run({ args }) {
           const query = { channel: channel.parse(args.channel), refresh: args.refresh ? ("true" as const) : ("false" as const) };
-          await requirePrivateConfirmation("upgrade_check", query);
           await result(async () => {
             await requireUpgradeCapability(client.hc);
             return unwrap(client.hc.api.upgrade.check.$get({ query }));

@@ -8,7 +8,7 @@ Sources: `docs/upgrading.md`, `packages/server/src/http/routes-upgrade.ts`, `pac
 
 Check accepts `channel: stable|prerelease` and optional refresh. Inspection accepts only optional target, channel and preview. Preview returns no apply token. Applicable non-preview inspection can return `token` and `digest`; apply accepts exactly `inspectionToken`, `confirm`, and `idempotencyKey`. Preserve the chosen key across uncertainty. No force, arbitrary path, command, URL, unsigned release or downgrade option exists.
 
-Discovery and inspection need explicit network authority. Apply and cancellation need a separate trusted content/origin-bound approval. Default MCP and JSON CLI fail closed without that channel. Server digest confirmation is not user authentication.
+Discovery and inspection need explicit network authority. Apply and cancellation need the user's separate go-ahead; no command prompts. The server digest confirmation is content binding, not user authentication.
 
 ## Observations
 

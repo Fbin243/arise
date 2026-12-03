@@ -18,35 +18,14 @@ export function nativeApi(app: { request: (request: Request) => Response | Promi
 }
 
 export async function nativeMcp(api: ApiClient, options: ServerOptions = {}) {
-  const expected: { operation: string; input: Record<string, unknown> }[] = [];
-  const approved: string[] = [];
-  const server = createServer(api, {
-    ...options,
-    target: "http://127.0.0.1:7777",
-    approve: async (request) => {
-      const item = expected.shift();
-      if (item === undefined || item.operation !== request.operation || request.target !== "http://127.0.0.1:7777") return false;
-      const input = request.input;
-      if (JSON.stringify(Object.entries(item.input).sort()) !== JSON.stringify(Object.entries(input).sort())) return false;
-      approved.push(item.operation);
-      return true;
-    },
-  });
+  const server = createServer(api, { ...options, target: "http://127.0.0.1:7777" });
   const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "native-semantics", version: "1" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
   return {
     client,
-    approved,
     data: (name: string, args: Record<string, unknown> = {}) => workflowData(client, name, args),
-    allow(operation: string, input: Record<string, unknown>) {
-      expected.push({ operation, input });
-    },
-    async write(name: string, operation: string, input: Record<string, unknown>) {
-      expected.push({ operation, input });
-      return workflowData(client, name, input);
-    },
     async close() {
       await client.close();
       await server.close();

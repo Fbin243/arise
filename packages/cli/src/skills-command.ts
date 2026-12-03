@@ -1,6 +1,6 @@
 import { defineCommand } from "citty";
 import { defaultSkillsDest, expandHome, formatImportReport, importSkills } from "./skills-import.js";
-import { recordResult, requirePrivateConfirmation } from "./output.js";
+import { recordResult } from "./output.js";
 
 const importCommand = defineCommand({
   meta: { name: "import", description: "Copy SKILL.md folders into ~/.arise/skills, rewriting old arise layout references" },
@@ -10,10 +10,9 @@ const importCommand = defineCommand({
     "dry-run": { type: "boolean", description: "print what would be copied and rewritten without writing" },
     force: { type: "boolean", description: "replace skills that already exist in the destination" },
   },
-  async run({ args }) {
+  run({ args }) {
     const dest = typeof args.dest === "string" ? expandHome(args.dest) : defaultSkillsDest();
     const opts = { source: expandHome(String(args.dir)), dest, dryRun: args["dry-run"] === true, force: args.force === true };
-    if (!opts.dryRun) await requirePrivateConfirmation("skills_import", opts);
     const report = importSkills(opts);
     recordResult(report);
     formatImportReport(report, opts).forEach((line) => console.log(line));

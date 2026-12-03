@@ -2,7 +2,7 @@ import { unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { objectValue, readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 import { commandScope } from "./registry-command.js";
 
 const scopeArgs = {
@@ -76,7 +76,6 @@ function packReviews(client: AriseApi) {
       args: { source: { type: "positional", required: true, description: "Explicit pack source" }, ...scopeArgs },
       async run({ args }) {
         const json = { source: args.source, ...commandScope(args.scope, args.repo, true) };
-        await requirePrivateConfirmation("pack_inspect", { json });
         printResult(await unwrap(api.inspect.$post({ json })));
       },
     }),
@@ -86,7 +85,6 @@ function packReviews(client: AriseApi) {
       async run({ args }) {
         packParam(args.id);
         const json = { id: args.id, ...commandScope(args.scope, args.repo, true) };
-        await requirePrivateConfirmation("pack_update_review", { json });
         printResult(await unwrap(api.update.$post({ json })));
       },
     }),
@@ -95,7 +93,6 @@ function packReviews(client: AriseApi) {
       args: scopeArgs,
       async run({ args }) {
         const json = commandScope(args.scope, args.repo, true);
-        await requirePrivateConfirmation("pack_restore_review", { json });
         printResult(await unwrap(api.restore.$post({ json })));
       },
     }),
@@ -112,7 +109,6 @@ function packPhases(client: AriseApi) {
         const body = tokenBody(await inputBody(args.input), true);
         if (body.confirm === undefined) throw new CliError("INVALID_INPUT", "confirm is required");
         const json = { token: body.token, confirm: body.confirm };
-        await requirePrivateConfirmation("pack_install", { json });
         printResult(await unwrap(api.install.$post({ json })));
       },
     }),
@@ -121,7 +117,6 @@ function packPhases(client: AriseApi) {
       args: inputArg,
       async run({ args }) {
         const json = { token: tokenBody(await inputBody(args.input), false).token };
-        await requirePrivateConfirmation("pack_cancel", { json });
         printResult(await unwrap(api.cancel.$post({ json })));
       },
     }),
@@ -147,7 +142,6 @@ export function packSurfaceCommands(client: AriseApi) {
         const param = packParam(args.id);
         const query = commandScope(args.scope, args.repo, true);
         const json = settingsBody(await inputBody(args.input));
-        await requirePrivateConfirmation("pack_settings_set", { param, query, json });
         printResult(await unwrap(api.settings.$put({ param, query, json })));
       },
     }),
@@ -164,7 +158,6 @@ function integrationChanges(client: AriseApi) {
         const param = { id: exactSegment(args.id) };
         const query = commandScope(args.scope, args.repo, true);
         const json = { enabled };
-        await requirePrivateConfirmation(enabled ? "integration_enable" : "integration_disable", { param, query, json });
         printResult(await unwrap(api.$patch({ param, query, json })));
       },
     });
@@ -180,7 +173,6 @@ function integrationChanges(client: AriseApi) {
         const body = await inputBody(args.input);
         keysOnly(body, ["value"]);
         const json = { value: objectValue(body["value"]) };
-        await requirePrivateConfirmation("integration_config_set", { param, query, json });
         printResult(await unwrap(api.config.$put({ param, query, json })));
       },
     }),

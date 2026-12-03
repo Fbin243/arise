@@ -175,6 +175,7 @@ export const api = {
   interrupt: (id: string) => unwrap(http().api.quests[":id"].interrupt.$post({ param: { id }, json: {} })),
   timeline: (id: string) => unwrap(http().api.quests[":id"].timeline.$get({ param: { id } })),
   retryStep: (id: string, step: string) => unwrap(http().api.quests[":id"].steps[":step"].retry.$post({ param: { id, step } })),
+  stepOutput: (id: string, step: string) => unwrap(http().api.quests[":id"].steps[":step"].output.$get({ param: { id, step } })),
   skipStep: (id: string, step: string, reason: string) =>
     unwrap(http().api.quests[":id"].steps[":step"].skip.$post({ param: { id, step }, json: { reason } })),
   gotoStep: (id: string, step: string, text: string) =>

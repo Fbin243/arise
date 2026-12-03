@@ -51,14 +51,18 @@ INSERT INTO messages (id, quest_id, target, body, idem_key, created_at) VALUES (
   );
   expect(db.query("SELECT * FROM change_log WHERE entity IN ('prs', 'verify_runs', 'messages')").all()).toHaveLength(3);
   const preservedTables = ["repos", "quests", "quest_steps"];
-  const before = preservedTables.map((table) => db.query(`SELECT * FROM ${table}`).all());
+  const preservedQueries = preservedTables.map((table) => {
+    const columns = db.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all();
+    return `SELECT ${columns.map(({ name }) => `"${name}"`).join(", ")} FROM ${table}`;
+  });
+  const before = preservedQueries.map((query) => db.query(query).all());
   const notices = db.query("SELECT * FROM change_log WHERE entity NOT IN ('prs', 'verify_runs', 'messages')").all();
 
   migrate(db);
 
   expect(deadObjects(db)).toEqual([]);
   expect(db.query("SELECT * FROM change_log").all()).toEqual(notices);
-  expect(preservedTables.map((table) => db.query(`SELECT * FROM ${table}`).all())).toEqual(before);
+  expect(preservedQueries.map((query) => db.query(query).all())).toEqual(before);
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.query("SELECT idx FROM _migrations ORDER BY idx").all()).toHaveLength(MIGRATIONS.length);
   db.run("UPDATE quests SET title = 'updated' WHERE id = 'q'");

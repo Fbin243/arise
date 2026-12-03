@@ -64,19 +64,8 @@ test("every documented MCP name including shorthand suffixes is discoverable ove
   }
 });
 
-test("documented registry test input reaches HTTP unchanged while writes fail closed without trusted approval", async () => {
-  const denied = await setup();
-  try {
-    const result = await denied.client.callTool({
-      name: "arise_registry_save",
-      arguments: { kind: "triggers", id: "example", raw: "enabled: false", scope: "user" },
-    });
-    expect(result.isError).toBe(true);
-    expect(denied.calls).toEqual([]);
-  } finally {
-    await denied.client.close();
-  }
-  const approved = await setup({ options: { approve: async () => true } });
+test("documented registry test input reaches HTTP unchanged", async () => {
+  const approved = await setup();
   try {
     const input = { payload: { action: "fixture" }, headers: { "x-fixture": "nonsecret" } };
     const result = await approved.client.callTool({

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import { setup } from "./test-fixture.js";
-import type { ApprovalRequest } from "./tools.js";
 
 const request = {
   text: "task",
@@ -80,7 +79,7 @@ const writes = [
 
 describe("MCP typed HTTP bodies", () => {
   it.each(writes)("%s preserves the full native body", async (name, args, path, body) => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError).not.toBe(true);
@@ -103,38 +102,12 @@ describe("MCP typed HTTP bodies", () => {
     ["arise_stop", {}, "stop", {}],
     ["arise_retry", {}, "restart", {}],
     ["arise_restart", { fromStart: true }, "restart", { fromStart: true }],
-  ] as const)("%s retains compatibility semantics and approval sees full IDs", async (name, extra, path, body) => {
-    const approvals: ApprovalRequest[] = [];
-    const { client, calls } = await setup({
-      options: {
-        approve: (approval) => {
-          approvals.push(approval);
-          return Promise.resolve(true);
-        },
-      },
-    });
+  ] as const)("%s retains compatibility semantics and resolves full IDs", async (name, extra, path, body) => {
+    const { client, calls } = await setup();
     try {
       expect((await client.callTool({ name, arguments: { id: "1234", ...extra } })).isError).not.toBe(true);
       expect(calls.at(-1)?.url.pathname).toBe(`/api/quests/12345678-full%2Fquest/${path}`);
       expect(calls.at(-1)?.body).toEqual(body);
-      if (path !== "stop") expect(approvals[0]?.input["id"]).toBe("12345678-full/quest");
-    } finally {
-      await client.close();
-    }
-  });
-
-  it("approval cannot mutate the accepted body and denial never reaches HTTP", async () => {
-    const { client, calls } = await setup({
-      options: {
-        approve: (approval) => {
-          Object.assign(approval.input, { id: "other" });
-          return Promise.resolve(false);
-        },
-      },
-    });
-    try {
-      expect((await client.callTool({ name: "arise_quest_restart", arguments: { id: "q" } })).isError).toBe(true);
-      expect(calls).toHaveLength(0);
     } finally {
       await client.close();
     }

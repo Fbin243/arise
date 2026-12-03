@@ -191,22 +191,20 @@ describe("packs api", () => {
     expect(bad.status).toBe(422);
   });
 
-  test("authorized MCP uses native local-fixture inspect update restore and one-use installation tokens", async () => {
+  test("MCP uses native local-fixture inspect update restore and one-use installation tokens", async () => {
     const ctx = setup();
     const mcp = await nativeMcp(ctx.api);
     try {
       remote(ctx.f, "acme/hello", [{ files: helloFiles(), tag: "v1.0.0" }]);
-      const inspection = await mcp.write("arise_pack_inspect", "pack_inspect", { scope: "user", source: "github:acme/hello@v1.0.0" });
+      const inspection = await mcp.data("arise_pack_inspect", { scope: "user", source: "github:acme/hello@v1.0.0" });
       const token = inspection["token"];
       if (typeof token !== "string") throw new Error("Missing native inspection token");
       const bad = { token, confirm: "wrong-token" };
-      mcp.allow("pack_install", bad);
       expect((await mcp.client.callTool({ name: "arise_pack_install", arguments: bad })).isError).toBe(true);
-      expect(await mcp.write("arise_pack_install", "pack_install", { token, confirm: token })).toMatchObject({
+      expect(await mcp.data("arise_pack_install", { token, confirm: token })).toMatchObject({
         installed: ["acme/hello@1.0.0"],
       });
       const reused = { token, confirm: token };
-      mcp.allow("pack_install", reused);
       expect((await mcp.client.callTool({ name: "arise_pack_install", arguments: reused })).structuredContent).toMatchObject({
         error: { httpStatus: 404 },
       });
@@ -215,27 +213,26 @@ describe("packs api", () => {
       runGit(repo, "add", "-A");
       runGit(repo, "commit", "-q", "-m", "fixture-update");
       runGit(repo, "tag", "v1.1.0");
-      const update = await mcp.write("arise_pack_update_review", "pack_update_review", { scope: "user", id: "acme/hello" });
+      const update = await mcp.data("arise_pack_update_review", { scope: "user", id: "acme/hello" });
       const updateToken = update["token"];
       if (typeof updateToken !== "string") throw new Error("Missing native update inspection");
-      expect(await mcp.write("arise_pack_install", "pack_install", { token: updateToken, confirm: updateToken })).toMatchObject({
+      expect(await mcp.data("arise_pack_install", { token: updateToken, confirm: updateToken })).toMatchObject({
         installed: ["acme/hello@1.1.0"],
       });
       expect(await mcp.data("arise_pack_get", { id: "acme/hello" })).toMatchObject({ version: "1.1.0" });
-      expect(await mcp.write("arise_pack_restore_review", "pack_restore_review", { scope: "user" })).toEqual({ upToDate: true });
+      expect(await mcp.data("arise_pack_restore_review", { scope: "user" })).toEqual({ upToDate: true });
       rmSync(installDir(ctx.f.user, "acme/hello", "1.1.0"), { recursive: true, force: true });
-      const restoration = await mcp.write("arise_pack_restore_review", "pack_restore_review", { scope: "user" });
+      const restoration = await mcp.data("arise_pack_restore_review", { scope: "user" });
       const restoreToken = restoration["token"];
       if (typeof restoreToken !== "string") throw new Error("Missing native restoration inspection");
-      expect(await mcp.write("arise_pack_install", "pack_install", { token: restoreToken, confirm: restoreToken })).toMatchObject({
+      expect(await mcp.data("arise_pack_install", { token: restoreToken, confirm: restoreToken })).toMatchObject({
         installed: ["acme/hello@1.1.0"],
       });
       expect(await mcp.data("arise_pack_verify", { scope: "user" })).toMatchObject({ results: [{ id: "acme/hello", ok: true }] });
-      const cancelled = await mcp.write("arise_pack_inspect", "pack_inspect", { scope: "user", source: "github:acme/hello@v1.0.0" });
+      const cancelled = await mcp.data("arise_pack_inspect", { scope: "user", source: "github:acme/hello@v1.0.0" });
       const cancelledToken = cancelled["token"];
       if (typeof cancelledToken !== "string") throw new Error("Missing cancellation inspection");
-      expect(await mcp.write("arise_pack_cancel", "pack_cancel", { token: cancelledToken })).toMatchObject({ ok: true });
-      mcp.allow("pack_install", { token: cancelledToken, confirm: cancelledToken });
+      expect(await mcp.data("arise_pack_cancel", { token: cancelledToken })).toMatchObject({ ok: true });
       expect(
         (await mcp.client.callTool({ name: "arise_pack_install", arguments: { token: cancelledToken, confirm: cancelledToken } })).isError,
       ).toBe(true);

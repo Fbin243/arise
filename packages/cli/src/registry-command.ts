@@ -2,7 +2,7 @@ import { unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 import { registryExtraCommands } from "./surface-extras-command.js";
 
 const kinds = ["agents", "skills", "tools", "mcps", "pipelines", "channels", "triggers", "cron", "webhooks"] as const;
@@ -88,7 +88,6 @@ function registryChanges(client: AriseApi) {
           args: entryArgs,
           async run({ args }) {
             const query = commandScope(args.scope, args.repo, true);
-            if (name === "enable") await requirePrivateConfirmation("registry_enable", { ...args, query });
             print(
               await unwrap(api[kindOf(args.kind)][":id"].$patch({ param: { id: args.id }, query, json: { enabled: name === "enable" } })),
             );
@@ -101,7 +100,6 @@ function registryChanges(client: AriseApi) {
       args: entryArgs,
       async run({ args }) {
         const query = commandScope(args.scope, args.repo, true);
-        await requirePrivateConfirmation("registry_delete", { ...args, query });
         print(await unwrap(api[kindOf(args.kind)][":id"].$delete({ param: { id: args.id }, query })));
       },
     }),
