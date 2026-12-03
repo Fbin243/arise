@@ -10,3 +10,14 @@ test("Store implements StorePort with jobs, subscriptions, triggers and semaphor
   expect(store.semaphores.held("global", 0)).toBe(0);
   store.close();
 });
+
+test("event keys match an exact name and literal case-sensitive prefix", () => {
+  const store = new Store();
+  for (const key of ["a[?*]:1", "a[?*]:2", "abc:3", "A[?*]:4"]) store.events.add({ name: "custom.a", key, source: "test", payload: {} });
+  store.events.add({ name: "custom.b", key: "a[?*]:3", source: "test", payload: {} });
+  store.events.add({ name: "custom.a", source: "test", payload: {} });
+  expect(store.eventKeys("custom.a", "a[?*]:").sort()).toEqual(["a[?*]:1", "a[?*]:2"]);
+  expect(store.eventKeys("custom.a", "")).toHaveLength(4);
+  expect(store.eventKeys("custom.a", "missing")).toEqual([]);
+  store.close();
+});

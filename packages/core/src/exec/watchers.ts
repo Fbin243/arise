@@ -50,6 +50,7 @@ export async function runWatcher(
     repoPath: scope.repoPath,
     quest: scope.questId === undefined ? undefined : questOf(d, scope.questId),
     now: Date.now(),
+    eventKeys: (name, prefix) => (Object.hasOwn(entry.ext.def?.events ?? {}, name) ? d.store.eventKeys(name, prefix) : []),
   });
   let emitted = 0;
   for (const ev of out.events) {

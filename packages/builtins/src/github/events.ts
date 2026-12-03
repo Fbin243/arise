@@ -1,6 +1,6 @@
 import { type EmittedEvent, type StatusHint, z } from "@arise/sdk";
 import { type CheckCompletion, failedSummary, latestCompletion } from "./checks.js";
-import { completionHistory } from "./completions.js";
+import { completionHistory, newestRecorded } from "./completions.js";
 import type { PrSnapshot } from "./types.js";
 
 const base = { repo: z.string(), pr: z.coerce.number() };
@@ -27,6 +27,7 @@ export const EVENTS = {
 };
 
 type AcceptCompletion = (state: "success" | "failure", observed: CheckCompletion | undefined) => boolean;
+const CHECKS_COMPLETED = "github.checks.completed";
 
 function ciEvents(
   head: string,
@@ -38,7 +39,7 @@ function ciEvents(
   if (!accepts(payload.state, completion)) return [];
   const suffix = completion === undefined ? "" : `:${completion.id}:${completion.time}`;
   return [
-    { name: "github.checks.completed", payload, key: `${head}:checks:${payload.state}${suffix}` },
+    { name: CHECKS_COMPLETED, payload, key: `${head}:checks:${payload.state}${suffix}` },
     { name: "github.ci.finished", payload, key: `${head}:${payload.state}${suffix}` },
   ];
 }
@@ -68,9 +69,19 @@ export function eventsFromSnapshot(
 
 export function observeSnapshots() {
   const history = completionHistory();
-  return (repo: string, snap: PrSnapshot, ciOptional: boolean, saved?: unknown) => {
-    const entry = history(`${repo}#${snap.number}@${snap.headSha}`, saved);
-    const events = eventsFromSnapshot(repo, snap, ciOptional, entry.accepts);
+  return (
+    repo: string,
+    snap: PrSnapshot,
+    ciOptional: boolean,
+    context: { saved?: unknown; eventKeys?: ((name: string, prefix: string) => string[]) | undefined } = {},
+  ) => {
+    const head = `${repo}#${snap.number}@${snap.headSha}`;
+    const entry = history(head, context.saved);
+    const events = eventsFromSnapshot(repo, snap, ciOptional, (outcome, observed) => {
+      const prefix = `${head}:checks:${outcome}:`;
+      const recorded = newestRecorded(context.eventKeys?.(CHECKS_COMPLETED, prefix) ?? [], prefix);
+      return entry.accepts(outcome, observed, recorded);
+    });
     return { events, state: entry.state };
   };
 }

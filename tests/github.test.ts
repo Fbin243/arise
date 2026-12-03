@@ -151,12 +151,35 @@ describe("snapshot events", () => {
     const initial = observeSnapshots()("o/p", failed, false);
     const restored = observeSnapshots();
     const stale = { ...failed, checks: [older], changesRequested: true };
-    expect(restored("o/p", stale, false, initial.state).events.map((event) => event.name)).toEqual(["github.review.changes"]);
+    const context = { saved: initial.state };
+    expect(restored("o/p", stale, false, context).events.map((event) => event.name)).toEqual(["github.review.changes"]);
     expect(restored("o/p", { ...failed, checks: [] }, false).events).toEqual([]);
-    expect(restored("o/p", { ...failed, headSha: "sha2", checks: [older] }, false, initial.state).events).toHaveLength(2);
+    expect(restored("o/p", { ...failed, headSha: "sha2", checks: [older] }, false, context).events).toHaveLength(2);
     const green = { ...failed, ciState: "success" as const, checks: [{ ...older, state: "success" as const }] };
     expect(restored("o/p", green, false).events).toHaveLength(2);
     expect(restored("o/p", failed, false).events).toEqual(initial.events);
+  });
+
+  it("restores the newest recorded completion for the requested head and outcome", () => {
+    const stale = {
+      ...snap,
+      ciState: "failure" as const,
+      checks: [{ name: "test", state: "failure" as const, id: 41, completedAt: nextTime }],
+    };
+    const prefix = "o/p#1@sha1:checks:failure:";
+    const eventKeys = (name: string, requested: string) => {
+      expect([name, requested]).toEqual(["github.checks.completed", prefix]);
+      return [
+        `${prefix}42:${Date.parse(nextTime)}`,
+        `${prefix}99:${Date.parse(firstTime)}`,
+        `${prefix}malformed`,
+        `${prefix}${"9".repeat(309)}:0`,
+        `o/p#1@sha2:checks:failure:49:${Date.parse(nextTime)}`,
+      ];
+    };
+    const result = observeSnapshots()("o/p", stale, false, { eventKeys });
+    expect(result.events).toEqual([]);
+    expect(result.state).toMatchObject({ failure: { id: 42, time: Date.parse(nextTime) } });
   });
 
   it("derives status hints", () => {
@@ -236,10 +259,10 @@ describe("github webhook provider", () => {
 });
 
 describe("webhook delivery completes a waiting quest", () => {
-  it("shares the completion watermark between the watcher and webhook", async () => {
+  it.each(["warm", "restarted after poll", "restarted after webhook"] as const)("shares the completion watermark: %s", async (mode) => {
     const { handleHook } = await import("@arise/server");
     process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";
-    const h = await makeHarness();
+    const h = await makeHarness({ persistent: mode !== "warm" });
     const id = await h.questId();
     const older = { name: "lint", id: 41, state: "failure" as const, completedAt: "2026-12-03T10:00:00Z" };
     const newer = { ...older, name: "test", id: 42, completedAt: "2026-12-03T10:01:00Z" };
@@ -257,12 +280,23 @@ describe("webhook delivery completes a waiting quest", () => {
     const failures = () => h.engine.store.transitions.list(id).filter((t) => t.stepId === "ci" && t.event === "outcome:fail");
     h.gh.pr.ciState = "failure";
     h.gh.pr.checks = [older, newer];
-    await h.pollNow();
+    if (mode === "restarted after webhook") {
+      expect(await hook("first-completion")).toMatchObject({ status: 200, events: 2 });
+      await h.settle();
+    } else {
+      await h.pollNow();
+    }
     expect(failures()).toHaveLength(1);
 
+    if (mode !== "warm") h.restart();
+    if (mode === "restarted after poll") {
+      expect(h.engine.store.watches.byKey(`quest:${id}:ci`)?.state).toMatchObject({ completion: { failure: { id: 42 } } });
+    }
     h.gh.pr.checks = [older, { ...newer, state: "pending", completedAt: null }];
     expect(await hook("retry-pending")).toMatchObject({ status: 200, events: 0 });
+    await h.settle();
     expect(failures()).toHaveLength(1);
+    expect(h.status(id)["ci"]).toBe("wait");
 
     h.gh.pr.checks = [older, { ...newer, completedAt: "2026-12-03T10:02:00Z" }];
     expect(await hook("retry-completed")).toMatchObject({ status: 200, events: 2 });
@@ -271,6 +305,7 @@ describe("webhook delivery completes a waiting quest", () => {
     await h.pollNow();
     expect(failures()).toHaveLength(2);
     expect(h.status(id)["ci"]).toBe("wait");
+    h.engine.close();
   });
 
   it("a signed check_suite delivery emits github.ci.finished and merges", async () => {

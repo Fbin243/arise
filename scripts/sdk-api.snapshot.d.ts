@@ -355,6 +355,7 @@ export interface WatcherInput<O = unknown, C = unknown> {
     repoPath: string | undefined;
     quest: ProbeContext["quest"];
     now: number;
+    eventKeys?(name: string, prefix: string): string[];
 }
 export type WatcherRunInput<O = unknown, C = unknown> = {
     params: O;
@@ -421,6 +422,7 @@ export interface WebhookParseContext<C = unknown> {
     env(name: string): string | undefined;
     repos(): ClientRepo[];
     warn(message: string): void;
+    eventKeys?(name: string, prefix: string): string[];
 }
 export interface WebhookParse {
     deliveryId?: string;

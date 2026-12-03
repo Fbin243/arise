@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- A new GitHub CI completion on the same pull request head wakes a waiting quest without treating repeated observations as new attempts.
+- A new GitHub CI completion on the same pull request head wakes a waiting quest. Repeated or older completions do not wake it, even when a webhook arrives before the first poll after a daemon restart.
 
 ## [1.3.1] - 2026-12-03
 

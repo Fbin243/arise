@@ -34,6 +34,7 @@ export interface WebhookParseContext<C = unknown> {
   env(name: string): string | undefined;
   repos(): ClientRepo[];
   warn(message: string): void;
+  eventKeys?(name: string, prefix: string): string[];
 }
 
 export interface WebhookParse {

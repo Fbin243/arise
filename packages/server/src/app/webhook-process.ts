@@ -114,6 +114,7 @@ export async function parsed(engine: QuestService, input: DeliveryInput, view: H
         warn: (text) => {
           errors.push(text);
         },
+        eventKeys: (name, prefix) => (Object.hasOwn(provider.ext.def?.events ?? {}, name) ? engine.store.eventKeys(name, prefix) : []),
       },
     );
     const next = { ...view, repo: res.repoPath ?? "" };

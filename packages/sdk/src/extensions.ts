@@ -50,6 +50,7 @@ export interface WatcherInput<O = unknown, C = unknown> {
   repoPath: string | undefined;
   quest: ProbeContext["quest"];
   now: number;
+  eventKeys?(name: string, prefix: string): string[];
 }
 
 export type WatcherRunInput<O = unknown, C = unknown> = {
@@ -82,6 +83,7 @@ export function defineWatcher<O, C = unknown>(watcher: Watcher<O, C>): Watcher {
         repoPath: input.repoPath,
         quest: input.quest,
         now: input.now ?? Date.now(),
+        ...(input.eventKeys === undefined ? {} : { eventKeys: input.eventKeys }),
       });
     },
   };

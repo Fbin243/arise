@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { CatalogsRepo } from "./catalogs.js";
 import { AgentSessionsRepo } from "./agent-sessions.js";
 import { ChangesRepo } from "./changes.js";
@@ -90,6 +91,19 @@ export class Store implements StorePort {
 
   id(): string {
     return randomUUID();
+  }
+
+  eventKeys(name: string, prefix: string): string[] {
+    const pattern = `${prefix.replaceAll("[", "[[]").replaceAll("?", "[?]").replaceAll("*", "[*]")}*`;
+    const rows = this.db.all(
+      this.db.qb
+        .selectFrom("events")
+        .select("key")
+        .where("name", "=", name)
+        .where("key", "is not", null)
+        .where(sql<boolean>`key GLOB ${pattern}`),
+    );
+    return rows.flatMap(({ key }) => (key === null ? [] : [key]));
   }
 
   inTransaction(): boolean {

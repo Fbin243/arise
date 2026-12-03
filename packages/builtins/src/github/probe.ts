@@ -32,7 +32,10 @@ export function prStatusWatcher(clientOf: ClientFactory, observe = observeSnapsh
         ctx.quest.facts.set("pr.approved", snap.approved);
         ctx.quest.hint(snap.merged ? null : hintOf(snap));
       }
-      const { events, state } = observe(repo, snap, config.merge.ciOptional, ctx.state["completion"]);
+      const { events, state } = observe(repo, snap, config.merge.ciOptional, {
+        saved: ctx.state["completion"],
+        eventKeys: ctx.eventKeys,
+      });
       return { events, state: { ...ctx.state, completion: state } };
     },
   });
