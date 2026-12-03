@@ -145,6 +145,19 @@ test("assistant Markdown preview does not treat unmatched or escaped backticks a
   expect(named<HTMLAnchorElement>("a", "#321").href).toBe("https://github.com/tools/demo/issues/321");
 });
 
+test("assistant Markdown preview keeps links after an unmatched backtick in a finished paragraph", async () => {
+  const value = repositoryContext({ "pr.repo": "tools/demo" });
+  const text = `An unmatched \` before https://example.com/prose and #321.\n\n${"hidden prose ".repeat(180)}\``;
+  await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
+  const destinations = () => [...container.querySelectorAll("a")].map((a) => a.href);
+  const links = ["https://example.com/prose", "https://github.com/tools/demo/issues/321"];
+  expect(destinations()).toEqual(links);
+  expect(container.querySelectorAll("code")).toHaveLength(0);
+  expect(container.textContent).not.toContain("hidden prose");
+  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  expect(destinations()).toEqual(links);
+});
+
 test("assistant Markdown previews bound parsing even when a huge hidden tail contains a code closer", async () => {
   const value = repositoryContext({ "pr.repo": "tools/demo" });
   const guide = "[guide](https://example.com/guide)";
