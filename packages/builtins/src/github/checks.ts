@@ -69,15 +69,25 @@ export function withEffectiveCi(snap: PrSnapshot, required: string[]): PrSnapsho
   return { ...snap, ciState: effectiveCi(snap, required), checks };
 }
 
-export function completionKey(checks: CheckInfo[], state: "success" | "failure"): string {
-  let latest: { id: number; time: number } | undefined;
+export interface CheckCompletion {
+  id: number;
+  time: number;
+}
+
+export function compareCompletions(a: CheckCompletion, b: CheckCompletion): number {
+  return a.time - b.time || a.id - b.id;
+}
+
+export function latestCompletion(checks: CheckInfo[], state: "success" | "failure"): CheckCompletion | undefined {
+  let latest: CheckCompletion | undefined;
   for (const { id, completedAt, state: checkState } of checks) {
     if (checkState !== state || id === undefined || completedAt == null) continue;
     const time = Date.parse(completedAt);
     if (!Number.isFinite(time)) continue;
-    if (latest === undefined || time > latest.time || (time === latest.time && id > latest.id)) latest = { id, time };
+    const completion = { id, time };
+    if (latest === undefined || compareCompletions(completion, latest) > 0) latest = completion;
   }
-  return latest === undefined ? "" : `:${latest.id}:${latest.time}`;
+  return latest;
 }
 
 export function failedSummary(snap: Pick<PrSnapshot, "checks">): string {

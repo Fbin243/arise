@@ -3,7 +3,7 @@ import { Store } from "@arise/core";
 import { createHmac } from "node:crypto";
 import { makeHarness } from "./harness.js";
 import { decideMerge } from "../packages/builtins/src/github/policy.js";
-import { eventsFromSnapshot, hintOf } from "../packages/builtins/src/github/events.js";
+import { eventsFromSnapshot, hintOf, observeSnapshots } from "../packages/builtins/src/github/events.js";
 import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
 import { GithubConfigSchema } from "../packages/builtins/src/github/config.js";
 import { createFakeGithub } from "./harness.js";
@@ -144,6 +144,21 @@ describe("snapshot events", () => {
     ]);
   });
 
+  it("keeps a saved completion watermark across observer recreation without suppressing other heads or outcomes", () => {
+    const older = { name: "lint", id: 41, state: "failure" as const, completedAt: firstTime };
+    const newer = { ...older, name: "test", id: 42, completedAt: nextTime };
+    const failed = { ...snap, ciState: "failure" as const, checks: [older, newer] };
+    const initial = observeSnapshots()("o/p", failed, false);
+    const restored = observeSnapshots();
+    const stale = { ...failed, checks: [older], changesRequested: true };
+    expect(restored("o/p", stale, false, initial.state).events.map((event) => event.name)).toEqual(["github.review.changes"]);
+    expect(restored("o/p", { ...failed, checks: [] }, false).events).toEqual([]);
+    expect(restored("o/p", { ...failed, headSha: "sha2", checks: [older] }, false, initial.state).events).toHaveLength(2);
+    const green = { ...failed, ciState: "success" as const, checks: [{ ...older, state: "success" as const }] };
+    expect(restored("o/p", green, false).events).toHaveLength(2);
+    expect(restored("o/p", failed, false).events).toEqual(initial.events);
+  });
+
   it("derives status hints", () => {
     expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
     expect(hintOf({ ...snap, ciState: "failure" })).toEqual({ status: "ci_failed", lane: "waiting" });
@@ -221,6 +236,43 @@ describe("github webhook provider", () => {
 });
 
 describe("webhook delivery completes a waiting quest", () => {
+  it("shares the completion watermark between the watcher and webhook", async () => {
+    const { handleHook } = await import("@arise/server");
+    process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";
+    const h = await makeHarness();
+    const id = await h.questId();
+    const older = { name: "lint", id: 41, state: "failure" as const, completedAt: "2026-12-03T10:00:00Z" };
+    const newer = { ...older, name: "test", id: 42, completedAt: "2026-12-03T10:01:00Z" };
+    const raw = JSON.stringify({ repository: { full_name: "o/proj" }, check_suite: { pull_requests: [{ number: 1 }] } });
+    const hook = (delivery: string) =>
+      handleHook(h.engine, "github", {
+        headers: {
+          "x-github-event": "check_suite",
+          "x-github-delivery": delivery,
+          "x-hub-signature-256": signatureOf("hooksecret", raw),
+        },
+        raw,
+        wait: true,
+      });
+    const failures = () => h.engine.store.transitions.list(id).filter((t) => t.stepId === "ci" && t.event === "outcome:fail");
+    h.gh.pr.ciState = "failure";
+    h.gh.pr.checks = [older, newer];
+    await h.pollNow();
+    expect(failures()).toHaveLength(1);
+
+    h.gh.pr.checks = [older, { ...newer, state: "pending", completedAt: null }];
+    expect(await hook("retry-pending")).toMatchObject({ status: 200, events: 0 });
+    expect(failures()).toHaveLength(1);
+
+    h.gh.pr.checks = [older, { ...newer, completedAt: "2026-12-03T10:02:00Z" }];
+    expect(await hook("retry-completed")).toMatchObject({ status: 200, events: 2 });
+    await h.settle();
+    expect(failures()).toHaveLength(2);
+    await h.pollNow();
+    expect(failures()).toHaveLength(2);
+    expect(h.status(id)["ci"]).toBe("wait");
+  });
+
   it("a signed check_suite delivery emits github.ci.finished and merges", async () => {
     const { handleHook } = await import("@arise/server");
     process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";

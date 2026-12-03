@@ -8,6 +8,7 @@ export interface WatcherScope {
   questId?: string;
   repoPath?: string;
   source: string;
+  state?: Record<string, unknown>;
 }
 
 export interface WatcherRun {
@@ -42,7 +43,7 @@ export async function runWatcher(
   const out = await entry.def.run({
     protocol: "watch",
     params,
-    state: {},
+    state: scope.state ?? {},
     config: entry.ext.config,
     ports: d.ports,
     env: d.env,

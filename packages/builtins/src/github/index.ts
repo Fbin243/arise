@@ -1,7 +1,7 @@
 import { API_VERSION, type Module } from "@arise/sdk";
 import { lazyClientFactory } from "./client.js";
 import { GithubConfigSchema } from "./config.js";
-import { EVENTS } from "./events.js";
+import { EVENTS, observeSnapshots } from "./events.js";
 import { githubHooks } from "./hooks.js";
 import { prStatusWatcher } from "./probe.js";
 import { setupGithub } from "./setup.js";
@@ -10,6 +10,7 @@ import type { BuiltinService } from "../service.js";
 import type { ClientFactory } from "./types.js";
 
 export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()): Module {
+  const observe = observeSnapshots();
   return {
     id: "github",
     apiVersion: API_VERSION,
@@ -18,10 +19,10 @@ export function createGithubModule(clientOf: ClientFactory = lazyClientFactory()
     requiredEnv: ["GITHUB_TOKEN"],
     outputs: ["pr.number", "pr.repo"],
     actions: [openPrAction(clientOf), mergeAction(clientOf)],
-    watchers: [prStatusWatcher(clientOf)],
+    watchers: [prStatusWatcher(clientOf, observe)],
     events: EVENTS,
     webhooks: {
-      "github.hooks": githubHooks(clientOf),
+      "github.hooks": githubHooks(clientOf, observe),
     },
   };
 }

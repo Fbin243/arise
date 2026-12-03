@@ -167,6 +167,33 @@ describe("code-quest end to end", () => {
     expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(3);
   });
 
+  it("does not wake CI for an older failure while a newer check is retrying", async () => {
+    const h = await makeHarness();
+    const id = await h.questId();
+    const older = { name: "lint", state: "failure" as const, id: 41, completedAt: "2026-12-03T10:00:00Z" };
+    const newer = { name: "test", state: "failure" as const, id: 42, completedAt: "2026-12-03T10:01:00Z" };
+    const failures = () => h.engine.store.transitions.list(id).filter((t) => t.stepId === "ci" && t.event === "outcome:fail");
+    h.gh.pr.ciState = "failure";
+    h.gh.pr.checks = [older, newer];
+    await h.pollNow();
+    expect(failures()).toHaveLength(1);
+    expect(h.status(id)["ci"]).toBe("wait");
+    expect(h.engine.store.watches.byKey(`quest:${id}:ci`)?.state).toMatchObject({ completion: { failure: { id: 42 } } });
+
+    h.gh.pr.checks = [older, { ...newer, id: 43, state: "pending", completedAt: null }];
+    await h.pollNow();
+    expect(failures()).toHaveLength(1);
+    expect(h.status(id)["ci"]).toBe("wait");
+    expect(h.engine.store.watches.byKey(`quest:${id}:ci`)).toMatchObject({ status: "active" });
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(2);
+
+    h.gh.pr.checks = [older, { ...newer, id: 43, completedAt: "2026-12-03T10:02:00Z" }];
+    await h.pollNow();
+    expect(failures()).toHaveLength(2);
+    expect(h.status(id)["ci"]).toBe("wait");
+    expect(h.fake.calls.filter((c) => c === "agent:implementer")).toHaveLength(3);
+  });
+
   it("nudges the implementer when changes are requested", async () => {
     const h = await makeHarness();
     await h.questId();
