@@ -12,15 +12,20 @@ export interface Rate {
 
 export function parseLcov(text: string): FileCoverage[] {
   const files: FileCoverage[] = [];
+  const byFile = new Map<string, FileCoverage>();
   let current: FileCoverage | undefined;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (line.startsWith("SF:")) {
-      current = { file: line.slice("SF:".length), lines: new Map() };
-      files.push(current);
+      const file = line.slice("SF:".length);
+      current = byFile.get(file) ?? { file, lines: new Map() };
+      if (!byFile.has(file)) {
+        byFile.set(file, current);
+        files.push(current);
+      }
     } else if (line.startsWith("DA:") && current !== undefined) {
       const [no, hits] = line.slice("DA:".length).split(",");
-      current.lines.set(Number(no), Number(hits));
+      current.lines.set(Number(no), (current.lines.get(Number(no)) ?? 0) + Number(hits));
     }
   }
   return files;
