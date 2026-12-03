@@ -7,6 +7,7 @@ interface Navigation {
   readingTurn: string | undefined;
   readingEntry: (turn: string | undefined) => string | undefined;
   pause: (reason?: "find") => void;
+  revealOlder: (button: HTMLButtonElement, first: string) => void;
 }
 
 export const TranscriptNavigation = createContext<Navigation | null>(null);
@@ -15,7 +16,7 @@ interface Anchor {
   turn: string | undefined;
   entry: string | undefined;
   offset: number;
-  element: HTMLElement;
+  element?: HTMLElement;
 }
 
 function firstVisibleTurn(turns: HTMLCollection, top: number) {
@@ -30,8 +31,8 @@ function firstVisibleTurn(turns: HTMLCollection, top: number) {
   return start;
 }
 
-function visibleEntry(turn: Element, bounds: DOMRect): Anchor | null {
-  for (const element of turn.querySelectorAll<HTMLElement>("[data-transcript-anchor]")) {
+function visibleEntry(turn: Element, bounds: DOMRect, selector = "[data-transcript-anchor]"): Anchor | null {
+  for (const element of turn.querySelectorAll<HTMLElement>(selector)) {
     const rect = element.getBoundingClientRect();
     if (rect.bottom <= bounds.top || rect.top >= bounds.bottom || rect.height === 0) continue;
     return {
@@ -58,7 +59,7 @@ function visibleAnchor(viewport: HTMLElement): Anchor | null {
 }
 
 function anchorTarget(viewport: HTMLElement, anchor: Anchor) {
-  if (viewport.contains(anchor.element)) return anchor.element;
+  if (anchor.element && viewport.contains(anchor.element)) return anchor.element;
   const turns = viewport.querySelectorAll<HTMLElement>("[data-transcript-turn]");
   const turn = [...turns].find((element) => element.dataset["transcriptTurn"] === anchor.turn);
   if (!turn) return;
@@ -80,6 +81,7 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const anchor = useRef<Anchor | null>(null);
   const top = useRef(0);
   const finding = useRef(false);
+  const revealing = useRef(false);
   const follow = useRef(true);
   const [following, setFollowing] = useState(true);
   const [jumpRevision, setJumpRevision] = useState(0);
@@ -126,6 +128,17 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     setFollow(false);
     schedule();
   }, [capture, schedule, setFollow]);
+  const revealOlder = useCallback((button: HTMLButtonElement, first: string) => {
+    const node = viewport.current;
+    const group = button.closest("[data-transcript-turn]");
+    const turn = group?.getAttribute("data-transcript-turn");
+    if (!node || !group || !turn) return;
+    anchor.current = visibleEntry(group, node.getBoundingClientRect(), "[data-transcript-entry]") ?? { turn, entry: first, offset: 0 };
+    revealing.current = true;
+    setReadingTurn(turn);
+    setFollow(false);
+    schedule();
+  }, [schedule, setFollow]);
   const onScroll = () => {
     const node = viewport.current;
     if (!open || !node || node.scrollTop === top.current) return;
@@ -136,7 +149,7 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     }
     top.current = node.scrollTop;
     const nearTail = maximum - node.scrollTop <= 24;
-    const next = nearTail && !finding.current;
+    const next = nearTail && !finding.current && !revealing.current;
     capture(next ? null : node);
     setFollow(next);
     schedule();
@@ -144,6 +157,7 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const jump = () => {
     const node = viewport.current;
     if (!node) return;
+    revealing.current = false;
     capture(null);
     setJumpRevision((revision) => revision + 1);
     setFollow(true);
@@ -154,15 +168,15 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const current = anchor.current;
     return current?.turn === turn ? current?.entry : undefined;
   }, []);
-  return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump };
+  return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump };
 }
 
 export function TranscriptViewport({ open, live, children }: { open: boolean; live: boolean; children: ReactNode }) {
-  const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump } = useTranscriptScroll(open, children);
+  const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, revealOlder, onScroll, jump } = useTranscriptScroll(open, children);
   const wasLive = useRef(live);
   useLayoutEffect(() => { if (live) wasLive.current = true; }, [live]);
   const tailRevealRevision = jumpRevision + Number(live || wasLive.current);
-  const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause }), [following, tailRevealRevision, readingTurn, readingEntry, pause]);
+  const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder }), [following, tailRevealRevision, readingTurn, readingEntry, pause, revealOlder]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
       <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>

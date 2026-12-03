@@ -175,6 +175,59 @@ function HistoryDetails({ rows, view, newer = false }: { rows: Row[]; view: RowV
   );
 }
 
+function olderRows(rows: Row[], active: boolean) {
+  const byIdentity = new Map<string, Row>();
+  const positions = new Map<number, number>();
+  const running: Row[] = [];
+  for (const [position, row] of rows.entries()) {
+    byIdentity.set(row.identity, row);
+    positions.set(row.index, position);
+    if (active && row.entry.kind === "tool" && row.entry.status === "running") running.push(row);
+  }
+  return { byIdentity, positions, running };
+}
+
+function GroupedRows({ older, recent, view }: { older: Row[]; recent: Row[]; view: RowView }) {
+  const navigation = useContext(TranscriptNavigation);
+  const [revealed, setRevealed] = useState<string[]>([]);
+  const { active } = view;
+  const { byIdentity, positions, running } = useMemo(() => olderRows(older, active), [older, active]);
+  const selected = view.selected === null ? undefined : positions.get(view.selected);
+  const search = selected === undefined ? [] : older.slice(Math.max(0, selected - 12), selected + 13);
+  const visible = new Set([...running, ...search]);
+  for (const identity of [...revealed, view.anchor]) {
+    const row = identity === undefined ? undefined : byIdentity.get(identity);
+    if (row) visible.add(row);
+  }
+  const hidden = older.length - visible.size;
+  const ordered = [...visible, ...recent].sort((a, b) => a.index - b.index);
+  return (
+    <>
+      {hidden > 0 && <button type="button" className={ghostButton} onClick={(event) => {
+        const batch: string[] = [];
+        for (let index = older.length - 1; index >= 0 && batch.length < 25; index--) {
+          const row = older[index];
+          if (row && !visible.has(row)) batch.push(row.identity);
+        }
+        const first = batch.at(-1);
+        if (!first) return;
+        navigation?.revealOlder(event.currentTarget, first);
+        setRevealed((previous) => [...previous, ...batch]);
+      }}>Show more logs ({hidden})</button>}
+      {ordered.map((row) => renderRow(row, view))}
+    </>
+  );
+}
+
+function groupLabel(turn: TranscriptTurn, sessionId: string) {
+  const { agent, title } = turn.session;
+  const prefix = `${agent}:`;
+  const trimmed = title.trim();
+  const name = trimmed.toLowerCase() === agent.toLowerCase() ? "" : trimmed;
+  const subject = agent && name.toLowerCase().startsWith(prefix.toLowerCase()) ? name.slice(prefix.length).trim() : name;
+  return [agent, subject, sessionId, `Session ${turn.sessionNumber}`, `Turn ${turn.turnNumber}`, formatTime(turn.started)].filter(Boolean).join(" · ");
+}
+
 function pausedWindow(rows: Row[], previous: Row[]) {
   const first = previous[0];
   if (!first) return { older: [], recent: [], newer: rows };
@@ -246,19 +299,20 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
     setSelection((previous) => ({ index: Number(key.split(":")[0]), revision: (previous?.revision ?? 0) + 1 }));
   });
   const text = useMemo(() => entries.map(entryText).join("\n"), [entries]);
-  const label = sessionLabel({ ...session, created: turn?.started ?? session.created }, formatTime);
+  const shortId = session.sessionId.length > 8 ? `${session.sessionId.slice(0, 8)}…` : session.sessionId;
+  const label = turn ? groupLabel(turn, shortId) : sessionLabel(session, formatTime);
+  const tooltip = turn && shortId !== session.sessionId ? groupLabel(turn, session.sessionId) : label;
   const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id) };
+  const history = turn ? <GroupedRows older={older} recent={recent} view={view} /> : <><HistoryDetails rows={older} view={view} />{recent.map((row) => renderRow(row, view))}</>;
   return (
-    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={label}>
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={tooltip}>
         {turn && <span className="shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
       </summary>}>
-      {turn && <div className="mb-1 font-mono text-xs text-dim">{turn.turnNumber > 1 ? `Continued session ${turn.sessionNumber}` : `Session ${turn.sessionNumber}`} · Turn {turn.turnNumber}</div>}
-      <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>
+      {!turn && <div className="pb-1 font-mono text-xs break-all text-dim select-all">session {session.sessionId}</div>}
       {entries.length === 0 && <div className={transcriptEmpty}>{active ? "Processing ..." : "No entries"}</div>}
-      <HistoryDetails rows={older} view={view} />
-      {recent.map((row) => renderRow(row, view))}
+      {history}
       <HistoryDetails rows={newer} view={view} newer />
     </DeferredDetails>
   );
