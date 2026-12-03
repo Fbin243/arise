@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { RegistryWatch } from "./registry-watch.js";
 
 const DIRECTORIES = ["watchers", "pipelines", "cron", "actions", "events"];
@@ -106,20 +107,27 @@ test("ignores unrelated paths and editor temps and cancels an already queued rel
 });
 
 test("reports filesystem failures and rescans a directory on missing filenames", async () => {
-  const { errors, batches } = fixture({
-    watch(path, options, listener) {
-      if (path.endsWith("/events")) throw new Error("cannot watch events");
-      const watcher = watch(path, options, listener);
-      if (path.endsWith("/actions")) {
+  const { home, errors, batches } = fixture({
+    watch(path, _options, listener) {
+      const directory = basename(path);
+      if (directory === "events") throw new Error("cannot watch events");
+      const events = new EventEmitter();
+      if (directory === "actions") {
         queueMicrotask(() => {
-          watcher.emit("error", new Error("watch failed"));
+          events.emit("error", new Error("watch failed"));
           listener("rename", null);
         });
       }
-      return watcher;
+      return {
+        on: events.on.bind(events),
+        close() {
+          events.emit("close");
+        },
+      };
     },
   });
+  writeFileSync(join(home, "actions", "recovered.yml"), "{}");
   await until(() => batches.length > 0);
-  expect(batches[0]).toEqual(["actions"]);
+  expect(batches).toEqual([["actions", "actions/recovered.yml"]]);
   expect(errors.map(String)).toEqual(["Error: cannot watch events", "Error: watch failed"]);
 });

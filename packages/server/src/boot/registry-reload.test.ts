@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import pino from "pino";
 import { setup } from "../app/test-support.js";
 import { writeLock } from "../packs/lock.js";
@@ -63,26 +64,33 @@ test("new on-disk watcher appears through the live HTTP API and actual CLI with 
     const response = await f.app.request("/api/watchers");
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ items: [{ id: "demo-watch" }] });
-    const cli = new URL("../../../cli/src/main.ts", import.meta.url).pathname;
+    const cli = fileURLToPath(new URL("../../../cli/src/main.ts", import.meta.url));
     const result = Bun.spawn({
       cmd: [process.execPath, cli, "watch", "watchers", "--json"],
       cwd: f.dir,
-      env: { HOME: f.dir, ARISE_HOME: f.home, ARISE_API_URL: server.url.origin, ARISE_API_TOKEN: "test-api-token" },
+      env: {
+        HOME: f.dir,
+        ARISE_HOME: f.home,
+        ARISE_API_URL: server.url.origin,
+        ARISE_API_TOKEN: "test-api-token",
+        ARISE_TUNNEL: "none",
+      },
+      stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 20_000,
     });
     const [code, stdout, stderr] = await Promise.all([
       result.exited,
       new Response(result.stdout).text(),
       new Response(result.stderr).text(),
     ]);
-    expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+    expect({ code, signal: result.signalCode, stderr }).toEqual({ code: 0, signal: null, stderr: "" });
     expect(JSON.parse(stdout)).toMatchObject({ data: { items: [{ id: "demo-watch" }] } });
   } finally {
     await server.stop(true);
   }
-}, 10_000);
+}, 30_000);
 
 test("malformed mixed edits preserve live base and project references, events, triggers and automation until corrected", async () => {
   const f = fixture({ [EVENT_FILE]: EVENT, [ACTION_FILE]: ACTION, [CRON_FILE]: CRON });

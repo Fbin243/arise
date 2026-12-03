@@ -1,20 +1,26 @@
-import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
+import { readdirSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 import { HOME_REGISTRY_DIRECTORIES, isRegistryYaml } from "@arise/core";
 
 const DEBOUNCE_MS = 250;
 const MAX_BATCH_MS = 1000;
 
+interface WatchHandle {
+  on(event: "error", listener: (error: Error) => void): void;
+  on(event: "close", listener: () => void): void;
+  close(): void;
+}
+
 interface WatchOptions {
   home: string;
   reload(files: string[]): void;
   report(path: string, error: unknown): void;
   ready?(): boolean;
-  watch?: (path: string, options: { persistent: boolean }, listener: (type: string, name: string | null) => void) => FSWatcher;
+  watch?: (path: string, options: { persistent: boolean }, listener: (type: string, name: string | null) => void) => WatchHandle;
 }
 
 interface Registration {
-  watcher: FSWatcher;
+  watcher: WatchHandle;
   identity: string;
 }
 
@@ -22,7 +28,7 @@ export class RegistryWatch {
   private readonly paths = new Set<string>();
   private readonly children = new Map<string, Registration>();
   private readonly snapshots = new Map<string, Map<string, string>>();
-  private readonly parent: FSWatcher | undefined;
+  private readonly parent: WatchHandle | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private startedAt = 0;
   private closed = false;
@@ -45,9 +51,9 @@ export class RegistryWatch {
     this.children.clear();
   }
 
-  private open(path: string, change: (name: string | null) => void): FSWatcher | undefined {
+  private open(path: string, change: (name: string | null) => void): WatchHandle | undefined {
     try {
-      const watcher = (this.options.watch ?? watch)(path, { persistent: false }, (_, name) => {
+      const watcher: WatchHandle = (this.options.watch ?? watch)(path, { persistent: false }, (_, name) => {
         if (!this.closed) change(name);
       });
       watcher.on("error", (error) => {
