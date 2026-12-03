@@ -56,6 +56,10 @@ function required<T extends HTMLElement>(host: HTMLElement, selector: string): T
   return node;
 }
 
+function showMore(host: HTMLElement) {
+  return [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more logs"));
+}
+
 function geometry(viewport: HTMLElement, height = 1000) {
   Object.defineProperties(viewport, {
     clientHeight: { get: () => 200, configurable: true },
@@ -243,28 +247,68 @@ test("delayed layout updates coalesce, collapse cancels work, and quest changes 
   }
 });
 
-test("history expansion and page-find do not follow the tail across a new turn or completion", async () => {
-  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+test("older logs prepend in batches and preserve the same row's offset, even when the button disappears", async () => {
+  const view = await mount(Array.from({ length: 55 }, (_, index) => text(index)));
+  try {
+    await frame();
+    const group = required(view.container, "[data-log-turn] > details[open]");
+    const anchor = required(group, "[data-transcript-entry='52']");
+    const rows = () => [...group.querySelectorAll("[data-transcript-entry]")];
+    const button = () => showMore(group);
+    const offset = () => anchor.getBoundingClientRect().top - view.viewport.getBoundingClientRect().top;
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 910 + rows().indexOf(anchor) * 20 + (button() ? 24 : 0) - view.viewport.scrollTop, 500, 20);
+    required(group, "summary").getBoundingClientRect = () => new window.DOMRect(0, 105, 500, 20);
+    const initial = offset();
+    expect(group.textContent).not.toContain("Earlier logs");
+    expect(rows()).toHaveLength(3);
+    for (const [hidden, mounted] of [[52, 28], [27, 53], [2, 55]]) {
+      const more = button();
+      expect(more?.textContent).toBe(`Show more logs (${hidden})`);
+      expect(rows()[0]?.previousElementSibling === more).toBe(true);
+      await act(async () => more?.click());
+      await frame();
+      expect(rows()).toHaveLength(mounted ?? 0);
+      expect(rows().at(-3) === anchor).toBe(true);
+      expect(offset()).toBe(initial);
+      expect(view.jump()).toBeDefined();
+    }
+    expect(button()).toBeUndefined();
+    await view.scroll(view.viewport.scrollHeight - view.viewport.clientHeight);
+    expect(view.jump()).toBeDefined();
+    await act(async () => view.jump()?.click());
+    await frame();
+    expect(view.jump()).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("10,000 grouped rows stay searchable without mounting hidden history", async () => {
+  const entries = Array.from({ length: 10_000 }, (_, index) => text(index));
   const view = await mount(entries);
   try {
     view.resize(1000);
     await frame();
-    const earlier = required(view.container, "[data-transcript-anchor='older']");
-    await act(async () => earlier.click());
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+    const more = showMore(view.container);
+    expect(more?.textContent).toBe("Show more logs (9997)");
+    await act(async () => more?.click());
+    const first = required(view.container, "[data-transcript-entry='9972']");
+    first.getBoundingClientRect = () => new window.DOMRect(0, 970 - view.viewport.scrollTop, 500, 20);
     await frame();
+    expect(first.getBoundingClientRect().top).toBe(100);
     expect(view.jump()).toBeDefined();
     expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(28);
-    const more = [...view.container.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more earlier logs"));
-    await act(async () => more?.click());
-    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(53);
     const match = [...view.sources].flatMap((source) => [...source.matches("Line 35")].flat())[0];
+    expect(match).toBeDefined();
     expect(match?.target).toBeUndefined();
     await act(async () => match?.reveal?.());
+    expect(showMore(view.container)?.textContent).toBe("Show more logs (9947)");
     const anchor = required(view.container, "[data-transcript-entry='35']");
     anchor.getBoundingClientRect = () => new window.DOMRect(0, 400 - view.viewport.scrollTop, 500, 40);
     await view.scroll(310);
-    const prompt: TranscriptEntry = { kind: "prompt", ts: 2000, text: "Continue", truncated: false };
-    await view.update([...entries, prompt, { ...tool, ts: 2001 }]);
+    const prompt: TranscriptEntry = { kind: "prompt", ts: 12_000, text: "Continue", truncated: false };
+    await view.update([...entries, prompt, { ...tool, ts: 12_001 }]);
     await frame();
     expect(view.container.querySelectorAll("[data-log-turn]")).toHaveLength(2);
     expect(view.container.querySelector("[data-log-running]")).not.toBeNull();
@@ -338,6 +382,7 @@ test("a completing tool keeps its open output and reader position while paused",
     expect(view.container.querySelector("[data-transcript-entry='0']")).toBe(anchor);
     expect(anchor.querySelector("details")?.hasAttribute("aria-busy")).toBe(false);
     expect(anchor.querySelector("[data-find-document='0:output']")?.textContent).toBe("Final output");
+    expect(showMore(view.container)?.textContent).toBe("Show more logs (97)");
   } finally {
     await view.close();
   }

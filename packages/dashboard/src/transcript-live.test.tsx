@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { TranscriptPanel, TranscriptSessionView } from "./TranscriptPanel";
 import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./api";
+import { formatDateTime } from "./time";
 
 const window = new Window({ url: "http://transcript.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -85,7 +86,7 @@ test("live log turns order a reused session after review and only the latest tur
   const root = createRoot(container);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const sessions: TranscriptSession[] = [
-    { ...session, entries: [
+    { ...session, sessionId: "s1-long-session-identifier", title: "builder: Work", entries: [
       { kind: "prompt", ts: 1000, text: "Build", truncated: false },
       { ...tool, input: "old" },
       { kind: "prompt", ts: 3000, text: "Repair", truncated: false },
@@ -95,7 +96,7 @@ test("live log turns order a reused session after review and only the latest tur
   ];
   client.setQueryData(["transcript", "q"], { sessions });
   setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
-  const render = (running: boolean) => <QueryClientProvider client={client}><TranscriptPanel questId="q" running={running} activeSessionId="s1" /></QueryClientProvider>;
+  const render = (running: boolean) => <QueryClientProvider client={client}><TranscriptPanel questId="q" running={running} activeSessionId="s1-long-session-identifier" /></QueryClientProvider>;
   try {
     await act(async () => root.render(render(true)));
     const turns = [...container.querySelectorAll("[data-log-turn]")];
@@ -105,8 +106,13 @@ test("live log turns order a reused session after review and only the latest tur
     expect(turns.map((turn) => turn.querySelector("summary")?.textContent)).toEqual([
       expect.stringContaining("#1"), expect.stringContaining("#2"), expect.stringContaining("#3"),
     ]);
-    expect(turns.map((turn) => turn.getAttribute("data-log-session"))).toEqual(["s1", "s2", "s1"]);
-    expect(turns[2]?.textContent).toContain("Continued session 1");
+    expect(turns.map((turn) => turn.getAttribute("data-log-session"))).toEqual(["s1-long-session-identifier", "s2", "s1-long-session-identifier"]);
+    const summary = turns[2]?.querySelector("summary");
+    expect(summary?.textContent?.match(/builder/g)).toHaveLength(1);
+    expect(summary?.textContent).toContain(`builder · Work · s1-long-… · Session 1 · Turn 2 · ${formatDateTime(3000)}`);
+    expect(summary?.getAttribute("title")).toContain("s1-long-session-identifier");
+    expect(turns[2]?.textContent?.match(/Session 1/g)).toHaveLength(1);
+    expect(turns[2]?.textContent).not.toContain("s1-long-session-identifier");
     expect(turns.map((turn) => turn.querySelector("details")?.open)).toEqual([false, false, true]);
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
     expect(container.textContent).not.toContain("$12");
@@ -149,9 +155,12 @@ test("new turns from polling expand automatically and running older tools remain
     expect(container.querySelector("[data-log-turn='1'] details")?.getAttribute("open")).toBeNull();
     const current = container.querySelector("[data-log-turn='2']");
     expect(current?.querySelector("details")?.getAttribute("open")).not.toBeNull();
-    const history = [...(current?.querySelectorAll("details") ?? [])].find((details) => details.querySelector(":scope > summary")?.textContent === "Earlier logs (2)");
-    expect(history?.open).toBe(true);
-    expect(history?.querySelector<HTMLDetailsElement>("details[aria-busy='true']")?.open).toBe(true);
+    expect(current?.querySelector<HTMLDetailsElement>("[data-transcript-entry='1'] details[aria-busy='true']")?.open).toBe(true);
+    expect(current?.querySelector("button")?.textContent).toBe("Show more logs (1)");
+    expect(current?.querySelector("[data-transcript-entry='0']")).toBeNull();
+    await act(async () => current?.querySelector("button")?.click());
+    expect(current?.querySelector("[data-transcript-entry='0']")).not.toBeNull();
+    expect(current?.querySelector("button")).toBeNull();
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());
