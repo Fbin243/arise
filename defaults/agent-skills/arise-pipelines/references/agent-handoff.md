@@ -2,6 +2,8 @@
 
 Agents never talk to each other. A pipeline relays one step's result into the next step's prompt, so what you relay and how decides cost and quality.
 
+Compatibility: API 1, config 1, protocol 2. Sources: `docs/config.md` (Pipelines, Expressions and templates), `packages/cli/src/main.ts`.
+
 ## Relay structured outputs, not `detail`
 
 - `{{ detail }}` is the step's text sliced to 2000 characters (`OUTPUT_LIMIT` in the agent action). Long feedback is silently cut.
@@ -20,7 +22,7 @@ Agents never talk to each other. A pipeline relays one step's result into the ne
 
 ## Keep prompts short
 
-- Do not embed a diff or a plan on every round. Agents keep their own session per quest (since 1.2.0), so they already hold earlier context.
+- Do not embed a diff or a plan on every round. Agents keep their own session per quest, so they already hold earlier context.
 - Tell the reviewer to run `git diff origin/main...HEAD` itself and give the reviewer agent read-only shell patterns: `permissions: { workspace: read, shell: ["git diff*", "git log*", "git show*", "git status*"] }`. `permissions.shell` is a list of allowed command patterns.
 - Skip the `repo.diff` step when no step reads its `diff` output.
 
