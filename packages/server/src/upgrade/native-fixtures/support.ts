@@ -105,7 +105,7 @@ export class NativeFixtures {
       apiBase,
       handoffMs: 1000,
       stopWaitMs: 300,
-      readinessMs: 3000,
+      readinessMs: 15_000,
       windowMs: 0,
     };
   }

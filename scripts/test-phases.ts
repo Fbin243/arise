@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
 
@@ -10,6 +10,7 @@ const serialFiles = [
   "scripts/signed-product.test.ts",
   "scripts/upgrade-schema.test.ts",
   "tests/agent-installer.test.ts",
+  "tests/agent-onboarding-boundaries.test.ts",
 ];
 
 const ignored = ["node_modules", "/target/", "/dist/", "/coverage/"];
@@ -22,23 +23,21 @@ async function discover(): Promise<string[]> {
   return found.sort();
 }
 
-function run(args: string[]): number {
-  const result = Bun.spawnSync([process.execPath, "test", ...args], { stdio: ["inherit", "inherit", "inherit"] });
+function run(testArgs: string[]): number {
+  const result = Bun.spawnSync([process.execPath, "test", ...testArgs], { stdio: ["inherit", "inherit", "inherit"] });
   return result.exitCode;
 }
 
-const extra = process.argv.slice(2);
+const args = process.argv.slice(2);
+const native = args.includes("--native");
+const extra = args.filter((arg) => arg !== "--native");
 const coverage = extra.includes("--coverage");
 const serial = new Set(serialFiles);
-const parallelFiles = (await discover()).filter((file) => !serial.has(file));
 const base = ["--timeout", "60000", ...extra];
-const dir = (name: string): string[] => (coverage ? ["--coverage-dir", join("coverage", name)] : []);
 if (coverage) rmSync("coverage", { recursive: true, force: true });
-const parallelCode = run(["--parallel", ...base, ...dir("parallel"), ...parallelFiles.map((file) => `./${file}`)]);
-const serialCode = run([...base, ...dir("serial"), ...serialFiles.map((file) => `./${file}`)]);
-if (coverage) {
-  mkdirSync("coverage", { recursive: true });
-  const merged = ["parallel", "serial"].map((name) => readFileSync(join("coverage", name, "lcov.info"), "utf8"));
-  writeFileSync(join("coverage", "lcov.info"), merged.join("\n"));
-}
-process.exit(parallelCode === 0 && serialCode === 0 ? 0 : 1);
+const coverageDir = (name: string): string[] => (coverage ? ["--coverage-dir", join("coverage", name)] : []);
+const files = native ? serialFiles : (await discover()).filter((file) => !serial.has(file));
+const mode = native ? [] : ["--parallel"];
+const code = run([...mode, ...base, ...coverageDir("run"), ...files.map((file) => `./${file}`)]);
+if (coverage) writeFileSync(join("coverage", "lcov.info"), readFileSync(join("coverage", "run", "lcov.info"), "utf8"));
+process.exit(code === 0 ? 0 : 1);
