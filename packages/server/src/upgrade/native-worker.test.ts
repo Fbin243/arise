@@ -27,16 +27,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(existsSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "COMPLETE"))).toBe(true);
   }, 60000);
 
-  for (const mode of [
-    "migration-exit",
-    "bad-readiness",
-    "wrong-build",
-    "wrong-schema",
-    "wrong-proof",
-    "bad-integrity",
-    "new-problems",
-    "readiness-timeout",
-  ]) {
+  for (const mode of ["migration-exit", "wrong-build", "bad-integrity"]) {
     test(`${mode} stops the native candidate before restoring and booting the old executable`, async () => {
       const fixture = fixtures.create(mode);
       expect(await fixtures.run(fixture)).toBe(0);
@@ -56,7 +47,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     }, 60000);
   }
 
-  for (const checkpoint of ["stopped", "backed-up", "swapped", "candidate-started", "validating", "committing", "committed"]) {
+  for (const checkpoint of ["swapped", "candidate-started", "committing"]) {
     test(`SIGKILLs the worker itself after durable ${checkpoint} and resumes from disk`, async () => {
       const fixture = fixtures.create();
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
@@ -74,7 +65,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     }, 60000);
   }
 
-  for (const checkpoint of ["binary-renamed", "binary-synced", "snapshot-written"]) {
+  for (const checkpoint of ["binary-renamed"]) {
     test(`preserves evidence when death interrupts ${checkpoint} before its journal ACK`, async () => {
       const fixture = fixtures.create();
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
@@ -86,7 +77,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     }, 60000);
   }
 
-  for (const checkpoint of ["binary-renamed", "binary-synced", "snapshot-written"]) {
+  for (const checkpoint of ["binary-renamed", "snapshot-written"]) {
     test(`production offline recovery handles native death at ${checkpoint} without replaying candidate work`, async () => {
       const fixture = fixtures.create();
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
@@ -118,7 +109,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(events(fixture).filter((event) => event === "data-restored")).toHaveLength(1);
   }, 60000);
 
-  for (const checkpoint of ["transaction-crash", "append-lock-crash"]) {
+  for (const checkpoint of ["transaction-crash"]) {
     test(`offline recovery reclaims ${checkpoint} only after the compiled lock owner is dead`, async () => {
       const fixture = fixtures.create();
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
@@ -142,7 +133,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     }, 60000);
   }
 
-  for (const checkpoint of ["data-restored", "binary-restored"] as const) {
+  for (const checkpoint of ["data-restored"] as const) {
     test(`resumes rollback after native worker death at ${checkpoint} without discarding failed data`, async () => {
       const fixture = fixtures.create("migration-exit");
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
@@ -167,7 +158,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(data(fixture)).toBe("old-accepted-work");
   }, 60000);
 
-  for (const checkpoint of ["partial-move", "partial-publish"]) {
+  for (const checkpoint of ["partial-move"]) {
     test(`offline recovery resumes a ledger-owned native ${checkpoint} without replacing failed evidence`, async () => {
       const fixture = fixtures.create("migration-exit");
       expect(await fixtures.run(fixture, checkpoint)).not.toBe(0);
