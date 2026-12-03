@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { integrationSurfaceCommands, packSurfaceCommands } from "./extension-command.js";
-import { outputClient, registerLocalApproval } from "./output.js";
+import { outputClient } from "./output.js";
 import { packCommand, parseJsonObject } from "./pack-command.js";
 
 const root = await mkdtemp(join(tmpdir(), "arise-config-input-"));
@@ -25,7 +25,6 @@ const client = outputClient(
 );
 const log = spyOn(console, "log").mockImplementation(() => undefined);
 afterEach(() => {
-  registerLocalApproval();
   calls.length = 0;
   log.mockClear();
   process.exitCode = 0;
@@ -57,34 +56,20 @@ test("inline syntax errors do not reflect private JSON contents", () => {
   expect(String(failure)).not.toContain("private-fixture-value");
 });
 
-test.each(["pack", "integration"])("%s bounded body parser rejects nested overflow before approval or HTTP", async (kind) => {
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
+test.each(["pack", "integration"])("%s bounded body parser rejects nested overflow before HTTP", async (kind) => {
   const path = await file(kind === "pack" ? '{"config":{"nested":[1e400]}}' : '{"value":{"nested":[1e400]}}');
   const command = { subCommands: kind === "pack" ? packSurfaceCommands(client) : integrationSurfaceCommands(client) };
   const args = kind === "pack" ? ["settings-set", "owner/name"] : ["config-set", "code"];
   await expect(runCommand(command, { rawArgs: [...args, "--scope", "user", "--input", path] })).rejects.toMatchObject({
     code: "INVALID_INPUT",
   });
-  expect(approvals).toBe(0);
   expect(calls).toEqual([]);
 });
 
-test("inline and file pack configs retain equal finite nested values through authenticated real HTTP and trusted approval", async () => {
+test("inline and file pack configs retain equal finite nested values through authenticated real HTTP", async () => {
   const config = { nested: [{ values: [false, 0, "", null, { unicode: "雪" }] }], empty: {}, max: 1e308 };
   const raw = JSON.stringify(config);
   const path = await file(raw);
-  const decisions: unknown[] = [];
-  registerLocalApproval(async (request) => {
-    decisions.push(request);
-    expect(request.operation).toBe("packSettings");
-    expect(request.target).toEqual(["owner/name", { enabled: false, config }, {}]);
-    expect(calls).toHaveLength(decisions.length - 1);
-    return true;
-  }, connection.origin);
   for (const input of [
     ["--config-json", raw],
     ["--config-file", path],
@@ -96,5 +81,4 @@ test("inline and file pack configs retain equal finite nested values through aut
       authorization: "Bearer fixture-token",
     });
   }
-  expect(decisions).toHaveLength(2);
 });

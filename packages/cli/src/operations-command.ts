@@ -2,7 +2,7 @@ import { redactDiagnostics, unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { privateStdin } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 import { logObservationArgs, logStreamCommand, runLogObservation } from "./stream-command.js";
 
 export function operationsCommands(client: AriseApi) {
@@ -149,7 +149,6 @@ function keyCommands(client: AriseApi) {
         meta: { name: "set", description: "Set a credential using private redirected stdin" },
         args: { name, stdin: { type: "boolean", required: true, description: "Read private stdin" } },
         async run({ args }) {
-          await requirePrivateConfirmation("key_set", args.name);
           printResult(await unwrap(api[":name"].$put({ param: { name: args.name }, json: { value: await privateStdin() } })));
         },
       }),
@@ -157,7 +156,6 @@ function keyCommands(client: AriseApi) {
         meta: { name: "delete", description: "Delete an exact key" },
         args: { name },
         async run({ args }) {
-          await requirePrivateConfirmation("key_delete", args.name);
           printResult(await unwrap(api[":name"].$delete({ param: { name: args.name } })));
         },
       }),

@@ -4,9 +4,9 @@ This document addresses the **external supervising agent**, not an Arise runtime
 
 ## 1. Authority and stop rules
 
-Inspect first. Ask before installing software, editing durable configuration, starting processes, downloading untrusted packs, executing scripts, enabling automation, spending provider money, publishing or writing to external services. Show the exact target, scope and effects. Preserve existing work. A model-supplied confirmation flag is not human consent.
+Inspect first. Obtain owner authority before installing software, editing durable configuration, starting processes, downloading untrusted packs, executing unreviewed scripts, enabling automation, spending provider money, publishing or writing to external services. Honor explicit task authority without repeatedly asking for routine command approval. Show the exact target, scope and effects. Preserve existing work.
 
-Stop when credentials, required authority, a supported platform, an approval channel or a verified artifact is unavailable. Report the exact checkpoint and continuation, not “setup complete.” Never ask for keys or OAuth codes in ordinary chat. Use a private client card, local terminal or dashboard. Read-only metadata is not OS isolation: daemon credentials grant full API authority.
+Stop when credentials, required authority, a supported platform or a verified artifact is unavailable. Report the exact checkpoint and continuation, not “setup complete.” Never ask for keys or OAuth codes in ordinary chat. Use a private client card, local terminal or dashboard. Read-only metadata is not OS isolation: daemon credentials grant full API authority.
 
 ## 2. Read a private pinned copy
 
@@ -54,13 +54,17 @@ Choose the client explicitly. Inspect its installed version and supported config
 
 Use `arise agent connect` for a manual connection descriptor. Unsupported/unverified client adapters are print-only, not permission to guess a JSON/JSONC/TOML layout. Preserve unrelated MCP entries. Show the proposed client change, obtain consent, and use the host's supported settings UI or verified format adapter. A printed descriptor or successful file write does not prove the host connected: reload/reconnect and make an authenticated read in a new session if required.
 
-The verified configuration adapter supports exactly OpenCode **2.3.2**, currently matching the managed runtime/client pin. This schema evidence does not establish runtime permission/isolation or host reconnect acceptance. It requires an explicit existing JSON/JSONC file, not a guessed default path. Preview with `arise agent connect --agent opencode --scope user --config /absolute/existing/opencode.jsonc --client-version 2.3.2 --dry-run --json`. It preserves unrelated bytes/comments and refuses conflicting entries, unsafe paths or changed files. Apply requires the preview hash plus trusted local authorization; JSON never prompts and a hash alone cannot authorize a write. No real-host reconnect acceptance has been performed.
+The verified configuration adapter supports exactly OpenCode **2.3.2**, currently matching the managed runtime/client pin. This schema evidence does not establish runtime permission/isolation or host reconnect acceptance. It requires an explicit existing JSON/JSONC file, not a guessed default path. Preview with `arise agent connect --agent opencode --scope user --config /absolute/existing/opencode.jsonc --client-version 2.3.2 --dry-run --json`. It preserves unrelated bytes/comments and refuses conflicting entries, unsafe paths or changed files. Add `--apply` to write the previewed change; it runs without any further confirmation. No real-host reconnect acceptance has been performed.
 
-Use `arise agent skills list` to inspect the shipped external skill bundle. Installation requires explicit client, scope and approved destination. Preview first; apply only after approval. These are external administrative skills, separate from runtime `skills import`. Verify checksums after installation; refuse modified/unowned conflicts rather than silently overwriting them. Custom destinations and unsupported clients require manual placement. See the command's actual help for the required flags.
+Use `arise agent skills list` to inspect the shipped external skill bundle. Installation requires explicit client, scope and approved destination. Preview first with `--dry-run`; `--apply` writes without further confirmation. These are external administrative skills, separate from runtime `skills import`. Verify checksums after installation; refuse modified/unowned conflicts rather than silently overwriting them. Custom destinations and unsupported clients require manual placement. See the command's actual help for the required flags.
 
-MCP risk hints are advisory. High-risk operations without a trusted host approval channel fail closed; an opaque challenge or `confirm: true` does not prove consent. Continue through the user's local terminal/dashboard where supported, or stop with an action-needed checkpoint. Do not bypass this using direct HTTP from the agent. CLI JSON is useful for supported reads; a `CONFIRMATION_REQUIRED` error is not a successful write.
+MCP risk hints are advisory and no MCP tool or CLI command waits for an approval channel. The only MCP gate is the `readOnly` server option, which refuses every mutation except the emergency stop. Do not use direct HTTP from the agent to bypass a read-only server.
 
-CLI JSON object file/stdin and inline pack configuration inputs are capped at 262144 UTF-8 bytes and reject numeric overflow. File/stdin decoding rejects malformed UTF-8; stdin must be redirected. MCP ordinary tool arguments have the same byte cap on their JSON serialization, including selectors and raw YAML strings, before approval or HTTP. Raw YAML remains byte-preserving and is semantically validated by the daemon; this frontend bound does not replace native schema validation. Private credential delivery and script-file content have separate contracts.
+CLI JSON object file/stdin and inline pack configuration inputs are capped at 262144 UTF-8 bytes and reject numeric overflow. File/stdin decoding rejects malformed UTF-8; stdin must be redirected. MCP ordinary tool arguments have the same byte cap on their JSON serialization, including selectors and raw YAML strings, before HTTP. Raw YAML remains byte-preserving and is semantically validated by the daemon; this frontend bound does not replace native schema validation. Private credential delivery and script-file content have separate contracts.
+
+### CLI authority
+
+Every CLI command runs without an approval callback, terminal prompt or configured grant, in human and JSON modes. `script test` executes code but does not apply returned orchestration effects; route previews can execute routing/filter scripts. Neither is parse-only. Review the scripts and their permissions before invoking them. See [CLI commands run without approval](setup.md#cli-commands-run-without-approval).
 
 ## 8. Explain the two-minute glossary
 
@@ -101,7 +105,7 @@ For later scripts use protocol **2 only**. Shell steps do not use the JSON scrip
 
 ## 12. Preview, consent and submit
 
-There is no universal side-effect-free pipeline dry run. Validation, a route preview and actual execution have different guarantees; routing/filter and script tests may execute code. Ask before previews that execute trusted code.
+There is no universal side-effect-free pipeline dry run. Validation, a route preview and actual execution have different guarantees; routing/filter and script tests execute code when configured. CLI previews need no approval callback, but must stay within owner-authorized script execution.
 
 After reviewing the deterministic pipeline and obtaining execution authority, submit through the supported request frontend with full text/source, explicit pipeline, no repo and a fresh idempotency key. Preserve the complete accepted quest ID. The corresponding request body is:
 
@@ -109,7 +113,7 @@ After reviewing the deterministic pipeline and obtaining execution authority, su
 { "text": "Verify local setup", "source": "cli", "pipeline": "setup-smoke", "key": "replace-with-a-fresh-setup-key" }
 ```
 
-If the frontend requests a trusted approval channel and none exists, stop for the local user to perform the reviewed action; do not auto-approve or use another transport to evade the gate. For provider steps, first complete private credential setup, discover available models and obtain explicit budget approval. A webhook test never proves production signature/admission verification.
+For provider steps, first complete private credential setup, discover available models and obtain explicit budget approval. A webhook test never proves production signature/admission verification.
 
 ## 13. Observe and explain
 
@@ -127,4 +131,4 @@ Record only nonsecret pin/version, executable, home, ports, asset/client configu
 
 Global STOP prevents work; it is not process shutdown. Shut down only the temporary process this guide started. Remove only owned temporary directories after consent; preserve durable configuration and user-modified skills. Keep the initial failure evidence redacted and bounded; use [Recovery](recovery.md), [API](api.md) and [Setup](setup.md) for diagnosis.
 
-For maintenance, use the capability-gated [reviewed upgrade workflow](upgrading.md). Mounted routes do not establish signer trust or apply readiness. Preserve native blockers, obtain separate trusted approval for discovery, inspection, apply and cancellation, and never approve migrations automatically. Source installations still require manual maintenance.
+For maintenance, use the capability-gated [reviewed upgrade workflow](upgrading.md). Mounted routes do not establish signer trust or apply readiness. Preserve native blockers, obtain the owner's explicit go-ahead before discovery, inspection, apply and cancellation, and never approve migrations automatically. Source installations still require manual maintenance.

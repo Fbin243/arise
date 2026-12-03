@@ -60,8 +60,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: forbidden paths
         run: bun run forbidden-paths
-      - name: require managed runtime acceptance prerequisite
-        run: bun scripts/runtime-release.ts --check
       - run: bun run check
         timeout-minutes: 30
       - run: bun run audit

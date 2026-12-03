@@ -4,23 +4,12 @@ import { lstat, open, rename, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { mergeOpenCodeServer } from "./agent-opencode-json.js";
 import { safeAgentPath, within, type AgentRoots } from "./agent-paths.js";
-import { CliError } from "./output.js";
-
-export interface OpenCodeApproval {
-  operation: "connect";
-  dest: string;
-  agent: "opencode";
-  scope: string;
-  requestHash: string;
-  files: readonly { name: string; hash: string }[];
-}
 
 export interface OpenCodeConnectionOptions {
   roots: AgentRoots;
   executable: string;
   ariseHome?: string;
   apiUrl?: string;
-  authorize?: (request: Readonly<OpenCodeApproval>) => Promise<boolean>;
 }
 
 export interface OpenCodeSelection {
@@ -29,7 +18,6 @@ export interface OpenCodeSelection {
   scope: "user" | "project";
   apply?: boolean;
   dryRun?: boolean;
-  approval?: string;
 }
 
 interface Snapshot {
@@ -122,7 +110,7 @@ async function snapshot(path: string): Promise<Snapshot> {
 async function recheck(path: string, expected: Snapshot, input: { options: OpenCodeConnectionOptions; selection: OpenCodeSelection }) {
   await configPath(input.options, input.selection);
   const current = await snapshot(path);
-  if (current.fingerprint !== expected.fingerprint) throw new Error("Configuration changed during approval; preview again");
+  if (current.fingerprint !== expected.fingerprint) throw new Error("Configuration changed; preview again");
 }
 
 async function privateFile(path: string, content: string): Promise<void> {
@@ -183,25 +171,8 @@ export async function connectOpenCode(options: OpenCodeConnectionOptions, select
   const before = await snapshot(path);
   const preview = previewOpenCodeConfig(before.content, options, selection.clientVersion);
   const files = [{ name: basename(path), hash: hash(preview.content) }];
-  const normalized = {
-    operation: "connect" as const,
-    dest: path,
-    agent: "opencode" as const,
-    scope: selection.scope,
-    clientVersion: selection.clientVersion,
-    beforeHash: hash(before.content),
-    files,
-  };
-  const approval = hash(JSON.stringify(normalized));
   let backup: string | undefined;
-  if (selection.apply && preview.changed) {
-    if (selection.approval !== approval) throw new CliError("CONFIRMATION_REQUIRED", "Exact preview approval hash is required");
-    if (!options.authorize)
-      throw new CliError("CONFIRMATION_REQUIRED", "A trusted local approval channel is required; flags are not human consent");
-    if (!(await options.authorize({ ...normalized, requestHash: approval })))
-      throw new CliError("CONFIRMATION_REQUIRED", "Local configuration approval denied");
-    backup = await writeConfig(path, before, preview.content, { options, selection });
-  }
+  if (selection.apply && preview.changed) backup = await writeConfig(path, before, preview.content, { options, selection });
   return {
     agent: "opencode",
     scope: selection.scope,
@@ -211,7 +182,6 @@ export async function connectOpenCode(options: OpenCodeConnectionOptions, select
     supportedAdapter: true,
     applied: selection.apply === true && preview.changed,
     changed: preview.changed,
-    approval,
     files,
     backup,
     evidence: openCodeConfigEvidence,

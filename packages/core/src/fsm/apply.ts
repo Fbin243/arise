@@ -1,5 +1,6 @@
 import type { PauseInfo } from "../recovery/policy.js";
 import type { Store } from "../store/index.js";
+import { OutputFiles, outputSummary } from "../output-files.js";
 import { stopChildren } from "./children.js";
 import { forgetsChildren, transition } from "./transition.js";
 import type { DeferredEffect, Effect, StepEvent, StepState, TransitionCtx } from "./types.js";
@@ -60,6 +61,7 @@ export class StepMachine {
   constructor(
     private readonly store: Store,
     private readonly hooks: MachineHooks,
+    private readonly outputs = new OutputFiles(null),
   ) {}
 
   state(questId: string, stepId: string): StepState {
@@ -92,7 +94,7 @@ export class StepMachine {
     const { store, hooks } = this;
     switch (effect.type) {
       case "project":
-        store.steps.set(questId, stepId, effect.status, effect.detail);
+        store.steps.project(questId, stepId, effect.status, this.outputs.project(questId, effect.detail));
         return;
       case "counter":
         store.stepState.setCounter(questId, stepId, effect.kind, effect.value);
@@ -107,7 +109,7 @@ export class StepMachine {
         hooks.pauseClock(questId);
         return;
       case "timeline":
-        hooks.timeline(questId, effect.kind, effect.detail);
+        hooks.timeline(questId, effect.kind, outputSummary(effect.detail));
         return;
       case "rerun":
         store.stepState.setRerun(questId, effect.on);

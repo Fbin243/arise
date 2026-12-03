@@ -8,17 +8,7 @@ import { formatInspection, formatOutdated, formatPack, formatPublish, formatTest
 import { scaffoldPack } from "./pack-scaffold.js";
 import { flagValues } from "./script-command.js";
 import { parseInputObject, readInput } from "./input.js";
-import { CliError, jsonMode, recordResult } from "./output.js";
-
-export type Ask = (question: string) => boolean;
-
-function defaultAsk(question: string): boolean {
-  if (jsonMode())
-    throw new CliError("CONFIRMATION_REQUIRED", "Pack installation requires trusted human confirmation", { needsConfirm: true });
-  if (!process.stdin.isTTY) return false;
-  const answer = prompt(`${question} [y/N]`);
-  return answer !== null && /^y(es)?$/i.test(answer.trim());
-}
+import { recordResult } from "./output.js";
 
 const projectArgs = {
   project: { type: "boolean", description: "use the current git repository's .arise/ instead of ~/.arise" },
@@ -33,27 +23,13 @@ export function scopeOf(args: Record<string, unknown>): PackScopeArgs {
   return { scope: "project", repo };
 }
 
-async function confirmed(client: AriseApi, view: InspectionView, args: Record<string, unknown>, ask: Ask): Promise<boolean> {
+async function apply(client: AriseApi, view: InspectionView): Promise<void> {
   for (const line of formatInspection(view)) console.log(line);
   if (view.problems.length > 0) {
     await client.cancelPack(view.token);
     process.exitCode = 1;
-    return false;
+    return;
   }
-  const ok =
-    args["yes"] === true ||
-    ask(`Install ${view.packs.map((pack) => `${pack.id}@${pack.version}`).join(", ")} and run its scripts with your permissions?`);
-  if (!ok) {
-    await client.cancelPack(view.token);
-    console.log(args["yes"] === true ? "cancelled" : "not confirmed; pass --yes to confirm without a prompt");
-    process.exitCode = 1;
-    return false;
-  }
-  return true;
-}
-
-async function apply(client: AriseApi, view: InspectionView, args: Record<string, unknown>, ask: Ask): Promise<void> {
-  if (!(await confirmed(client, view, args, ask))) return;
   const done = await client.installPack(view.token, view.token);
   console.log(`installed ${done.installed.join(", ")}`);
   for (const problem of done.reloadProblems) console.log(`warning: ${problem}`);
@@ -71,7 +47,6 @@ function sourceArg(value: unknown): string {
 }
 
 const dirPositional = { dir: { type: "positional", required: false, description: "pack directory (default: .)" } } as const;
-const yesArg = { yes: { type: "boolean", description: "confirm the trust prompt without asking" } } as const;
 
 export function parseJsonObject(json: string): Record<string, unknown> {
   return parseInputObject(json);
@@ -139,29 +114,29 @@ function packTools(client: AriseApi) {
   };
 }
 
-function packInstalls(client: AriseApi, ask: Ask) {
+function packInstalls(client: AriseApi) {
   return {
     add: defineCommand({
       meta: { name: "add", description: "Install a pack: github:owner/repo[/subdir]@ref, git+https://…, a local path or a tarball URL" },
-      args: { source: { type: "positional", required: true, description: "pack source" }, ...projectArgs, ...yesArg },
+      args: { source: { type: "positional", required: true, description: "pack source" }, ...projectArgs },
       async run({ args }) {
-        await apply(client, await client.inspectPack(sourceArg(args["source"]), scopeOf(args)), args, ask);
+        await apply(client, await client.inspectPack(sourceArg(args["source"]), scopeOf(args)));
       },
     }),
     restore: defineCommand({
       meta: { name: "restore", description: "Install the packs recorded in packs.lock exactly as locked" },
-      args: { ...projectArgs, ...yesArg },
+      args: { ...projectArgs },
       async run({ args }) {
         const view = await client.inspectPackRestore(scopeOf(args));
         if ("upToDate" in view) console.log("everything in packs.lock is already installed");
-        else await apply(client, view, args, ask);
+        else await apply(client, view);
       },
     }),
     update: defineCommand({
-      meta: { name: "update", description: "Show what changed in a pack (manifest and scripts) and update it after you confirm" },
-      args: { id: { type: "positional", required: true, description: "pack id owner/name" }, ...projectArgs, ...yesArg },
+      meta: { name: "update", description: "Show what changed in a pack (manifest and scripts) and update it" },
+      args: { id: { type: "positional", required: true, description: "pack id owner/name" }, ...projectArgs },
       async run({ args }) {
-        await apply(client, await client.inspectPackUpdate(text(args["id"]), scopeOf(args)), args, ask);
+        await apply(client, await client.inspectPackUpdate(text(args["id"]), scopeOf(args)));
       },
     }),
     remove: defineCommand({
@@ -262,13 +237,13 @@ function packSearch(client: AriseApi) {
   });
 }
 
-export function packCommand(client: AriseApi, ask: Ask = defaultAsk) {
+export function packCommand(client: AriseApi) {
   return defineCommand({
     meta: { name: "pack", description: "Build, share and install packs (agents, pipelines, actions, watchers, … from git)" },
     subCommands: {
       init: packInit(),
       ...packTools(client),
-      ...packInstalls(client, ask),
+      ...packInstalls(client),
       ...packViews(client),
       ...packSurfaceCommands(client),
       config: packConfig(client),

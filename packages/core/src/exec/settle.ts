@@ -58,8 +58,8 @@ async function route(s: Settling, effect: RouteEffect): Promise<boolean> {
     ...(own ? { scope: { step: step.id, outcome: effect.outcome } } : {}),
   });
   if (!ok) return false;
-  for (const sid of dependentsOf(def, rule.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "loop" });
   const prompt = await renderTemplate(d, questId, rule.prompt, { detail: effect.detail });
+  for (const sid of dependentsOf(def, rule.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "loop" });
   inputs.set(rule.goto, rule.checkpoint === undefined ? { prompt } : { prompt, checkpoint: rule.checkpoint });
   return true;
 }

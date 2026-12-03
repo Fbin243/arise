@@ -4,7 +4,7 @@ import { setup } from "./test-fixture.js";
 
 describe("MCP registry HTTP fidelity", () => {
   it.each(REGISTRY_KINDS)("gets and saves full scoped %s entries", async (kind) => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       const id = "namespace/item:%2F";
       await client.callTool({ name: "arise_registry_get", arguments: { kind, id, repo: "repo one" } });
@@ -26,7 +26,7 @@ describe("MCP registry HTTP fidelity", () => {
   });
 
   it("preserves test input bodies, pipeline facts and full accepted IDs", async () => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       await client.callTool({
         name: "arise_registry_test",
@@ -60,7 +60,7 @@ describe("MCP registry HTTP fidelity", () => {
   });
 
   it("rejects mixed entry representations, agent-only system and project scope without repo", async () => {
-    const { client, calls } = await setup({ options: { approve: async () => true } });
+    const { client, calls } = await setup();
     try {
       for (const args of [
         { kind: "agents", id: "a", scope: "user", raw: "raw", value: {} },

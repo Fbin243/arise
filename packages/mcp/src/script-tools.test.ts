@@ -7,7 +7,7 @@ it.each(["step", "cron", "webhook", "notify", "watch", "guardrail", "route"])(
   "tests %s scripts with the complete execution body",
   async (kind) => {
     const output = { ok: true, result: { kind, accepted: true }, elapsed: 0.1 };
-    const { client, calls } = await setup({ options: { approve: async () => true }, reply: () => Response.json(output) });
+    const { client, calls } = await setup({ reply: () => Response.json(output) });
     try {
       const body = { run: "script.sh", kind, repo: "repo", args: ["a", "b"], timeoutSec: 20, input: { event: "test" } };
       const result = await client.callTool({ name: "arise_script_test", arguments: body });
@@ -29,7 +29,7 @@ it.each([
   { run: "a", kind: "step", env: { "BAD-NAME": secretRef } },
   { run: "a", kind: "other" },
 ])("rejects invalid script arguments without HTTP %#", async (args) => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+  const { client, calls } = await setup();
   try {
     expect((await client.callTool({ name: "arise_script_test", arguments: args })).isError).toBe(true);
     expect(calls).toHaveLength(0);
@@ -38,10 +38,10 @@ it.each([
   }
 });
 
-it("resolves one-use private environment references only after approval and withholds execution output", async () => {
+it("resolves one-use private environment references and withholds execution output", async () => {
   const secret = "fixture-private-env";
   const { client, calls } = await setup({
-    options: { approve: async () => true, consumeSecret: async () => secret },
+    options: { consumeSecret: async () => secret },
     reply: () => Response.json({ ok: true, result: { kind: "step", output: secret }, stdout: secret, stderr: secret }),
   });
   try {
@@ -58,8 +58,8 @@ it("resolves one-use private environment references only after approval and with
   }
 });
 
-it.each([false, true])("fails closed without private broker (approval %s)", async (approved) => {
-  const { client, calls } = await setup({ options: { approve: async () => approved } });
+it("fails closed without private broker", async () => {
+  const { client, calls } = await setup();
   try {
     expect(
       (await client.callTool({ name: "arise_script_test", arguments: { run: "a", kind: "step", env: { KEY: secretRef } } })).isError,
@@ -73,7 +73,7 @@ it.each([false, true])("fails closed without private broker (approval %s)", asyn
 it("does not reflect private script errors", async () => {
   const secret = "private-environment";
   const { client } = await setup({
-    options: { approve: async () => true, consumeSecret: async () => secret },
+    options: { consumeSecret: async () => secret },
     reply: () => Response.json({ error: secret, reasons: [secret] }, { status: 422 }),
   });
   try {

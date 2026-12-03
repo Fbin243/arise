@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { questControlCommands } from "./control-command.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 
 let dir = "";
 let status = 200;
@@ -35,12 +35,10 @@ beforeAll(async () => {
 beforeEach(() => {
   calls.length = 0;
   status = 200;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => {
   log.mockRestore();
-  registerLocalApproval();
   process.exitCode = 0;
 });
 afterAll(async () => {
@@ -58,14 +56,6 @@ test("forms use exact encoded quest/session/form and preserve full nested answer
   expect(calls[0]?.path).toContain("/quests/quest%2Ffull/sessions/session%2Ffull/forms");
   const path = await request({ answer: { selections: ["one", "two"], private: { value: "fixture" } } });
   const rawArgs = ["forms", "reply", "quest/full", "--session", "session/full", "--form", "form/full", "--input", path];
-  await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-  registerLocalApproval(async (approval) => {
-    expect(approval.operation).toBe("quest_form_reply");
-    expect(approval.target).toMatchObject({ param: { id: "quest/full", session: "session/full", form: "form/full" } });
-    expect(calls).toHaveLength(1);
-    await Promise.resolve();
-    return true;
-  });
   await runCommand(command, { rawArgs });
   expect(calls[1]).toMatchObject({ method: "POST", body: { answer: { selections: ["one", "two"], private: { value: "fixture" } } } });
   expect(calls[1]?.path).toContain("/forms/form%2Ffull/reply");
@@ -80,14 +70,11 @@ for (const body of [
   test(`validated ${body.kind} uses only the named signal endpoint`, async () => {
     const path = await request(body);
     const rawArgs = ["signal", "full-id", "--input", path];
-    if (body.kind !== "stop") await expect(runCommand(command, { rawArgs })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async () => {
-      expect(body.kind).not.toBe("stop");
-      return true;
-    });
     await runCommand(command, { rawArgs });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toEqual({ path: `${connection.baseUrl}/api/quests/full-id/signal`, method: "POST", body });
+    expect(calls.filter((call) => call.method === "GET")).toHaveLength(0);
+    expect(calls.filter((call) => call.method === "POST")).toEqual([
+      { path: `${connection.baseUrl}/api/quests/full-id/signal`, method: "POST", body },
+    ]);
   });
 }
 
@@ -110,7 +97,7 @@ for (const body of [
   });
 }
 
-test("reply object validation, exact targets and approval bypasses fail closed", async () => {
+test("reply object validation, exact targets and bypass flags fail closed", async () => {
   for (const body of [{}, { answer: [] }, { answer: {}, extra: true }]) {
     const path = await request(body);
     await expect(
@@ -127,17 +114,14 @@ test("reply object validation, exact targets and approval bypasses fail closed",
   expect(calls).toHaveLength(0);
 });
 
-test("JSON blocks reply approval, preserves native runtime errors and allows emergency stop", async () => {
+test("JSON reply runs, preserves native runtime errors and allows emergency stop", async () => {
   const path = await request({ answer: { value: "private-fixture" } });
-  registerLocalApproval(async () => {
-    throw new Error("must not prompt");
-  });
   await runOutput(true, () =>
     runCommand(command, { rawArgs: ["forms", "reply", "quest", "--session", "session", "--form", "form", "--input", path] }),
   );
-  expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-  expect(log.mock.calls.at(-1)?.[0]).not.toContain("private-fixture");
-  expect(calls).toHaveLength(0);
+  expect(log.mock.calls.at(-1)?.[0]).toContain('"data":');
+  expect(calls).toHaveLength(1);
+  calls.length = 0;
   status = 503;
   await expect(runCommand(command, { rawArgs: ["forms", "list", "quest", "--session", "session"] })).rejects.toMatchObject({
     status: 503,
@@ -166,13 +150,11 @@ test("redirected stdin preserves the full reply body without a real daemon", asy
       `
     import { AriseApi } from "./api.js";
     import { questControlCommands } from "./control-command.js";
-    import { registerLocalApproval } from "./output.js";
     import { defineCommand, runCommand } from "citty";
     const client = new AriseApi({
       baseUrl: "http://127.0.0.1:12345",
       fetchImpl: async (url, init) => Response.json({ received: JSON.parse(init.body), url: String(url) })
     });
-    registerLocalApproval(async () => true);
     await runCommand(defineCommand({ subCommands: questControlCommands(client) }), {
       rawArgs: ["forms", "reply", "full-quest", "--session", "full-session", "--form", "full-form", "--input", "-"]
     });

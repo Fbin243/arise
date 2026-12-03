@@ -6,8 +6,6 @@ import { jsonSchema } from "./json-schema.js";
 import { outputValidator } from "../runtime/result.js";
 import type { AgentRunOutput } from "@arise/sdk/plugin";
 
-const OUTPUT_LIMIT = 2000;
-
 function promptOf(
   ctx: { input: { prompt: string } | undefined; quest: { sessionId: string | null } },
   write: boolean,
@@ -19,10 +17,10 @@ function promptOf(
 
 function finishAgent(ctx: { with: { outputs?: Record<string, unknown> | undefined } }, result: AgentRunOutput) {
   const { text, output } = result;
-  if (ctx.with.outputs === undefined) return outcome("success", text.slice(0, OUTPUT_LIMIT), { text });
+  if (ctx.with.outputs === undefined) return outcome("success", text, { text });
   try {
     if (output === undefined) throw new Error("runtime did not return a validated structured value");
-    return outcome("success", text.slice(0, OUTPUT_LIMIT), jsonSchema(ctx.with.outputs).parse(output));
+    return outcome("success", text, jsonSchema(ctx.with.outputs).parse(output));
   } catch (error) {
     throw new PolicyError(`invalid structured agent output: ${error instanceof Error ? error.message : String(error)}`, false);
   }

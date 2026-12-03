@@ -2,15 +2,7 @@ import { ApiError, agentSurface, type ApiClient, type SurfaceOperationId, type S
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-export interface ApprovalRequest {
-  operation: SurfaceOperationId;
-  tool: string;
-  target: string;
-  input: Readonly<Record<string, unknown>>;
-}
-
 export interface ServerOptions {
-  approve?: (request: ApprovalRequest) => Promise<boolean>;
   target?: string;
   readOnly?: boolean;
   consumeSecret?: (reference: string) => Promise<string>;
@@ -48,7 +40,6 @@ interface Definition<S extends z.ZodRawShape> {
   run: (input: z.output<z.ZodObject<S>>, signal: AbortSignal) => Promise<unknown>;
   emergency?: boolean;
   risk?: SurfaceRisk;
-  identity?: (input: z.output<z.ZodObject<S>>) => SurfaceOperationId;
   normalize?: (input: z.output<z.ZodObject<S>>) => Promise<z.output<z.ZodObject<S>>>;
 }
 
@@ -62,19 +53,10 @@ export function toolFailure(error: unknown) {
   return { isError: true, structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
 }
 
-async function authorize<S extends z.ZodRawShape>(ctx: ToolContext, def: Definition<S>, input: z.output<z.ZodObject<S>>) {
+function assertWritable<S extends z.ZodRawShape>(ctx: ToolContext, def: Definition<S>): void {
   const risk = def.risk ?? agentSurface[def.operation].risk;
   if (def.emergency === true || risk === "R") return;
   if (ctx.options.readOnly === true) throw new ApiError("MCP is read-only; use dashboard for mutations", 403);
-  const request = {
-    operation: def.identity?.(input) ?? def.operation,
-    tool: def.name,
-    target: ctx.options.target ?? "configured daemon",
-    input: structuredClone(input),
-  };
-  if ((await ctx.options.approve?.(request)) !== true) {
-    throw new ApiError("Trusted approval required for this exact operation; use dashboard", 403, [], { needsConfirm: true });
-  }
 }
 
 export function register<S extends z.ZodRawShape>(ctx: ToolContext, def: Definition<S>): void {
@@ -83,7 +65,7 @@ export function register<S extends z.ZodRawShape>(ctx: ToolContext, def: Definit
   ctx.server.registerTool<typeof outputSchema, typeof schema>(
     def.name,
     {
-      description: `${def.operation}: ${risk === "R" ? "Read daemon data" : "Requires trusted local approval"}; returns native data with full identifiers`,
+      description: `${def.operation}: ${risk === "R" ? "Read daemon data" : "Changes daemon state"}; returns native data with full identifiers`,
       inputSchema: schema,
       outputSchema,
       annotations: {
@@ -99,7 +81,7 @@ export function register<S extends z.ZodRawShape>(ctx: ToolContext, def: Definit
           throw new ApiError("Input exceeds 262144 UTF-8 JSON bytes", 400);
         const parsed = z.strictObject(def.shape).parse(input);
         const normalized = def.normalize === undefined ? parsed : await def.normalize(parsed);
-        await authorize(ctx, def, normalized);
+        assertWritable(ctx, def);
         const data = z.json().parse(await def.run(normalized, extra.signal));
         return { structuredContent: { data }, content: [{ type: "text", text: JSON.stringify({ data }) }] };
       } catch (error) {

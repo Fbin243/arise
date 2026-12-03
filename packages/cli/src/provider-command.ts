@@ -2,7 +2,7 @@ import { ApiError, unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { objectValue, privateStdin } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 
 const providerArg = { type: "positional", required: true, description: "Exact provider id" } as const;
 const attemptArgs = {
@@ -97,8 +97,6 @@ function connectCommand(client: AriseApi) {
         throw new CliError("PRIVATE_INPUT_REQUIRED", "Credentials and answers require private stdin");
       const kind = kindOf(args.kind);
       if (kind === "key" && args.stdin !== true) throw new CliError("PRIVATE_INPUT_REQUIRED", "Key connections require private stdin");
-      const target = { provider: args.provider, kind, methodId: args.method, label: args.label, replaceProfile: args["replace-profile"] };
-      await requirePrivateConfirmation("provider_connect", target);
       const privateInput = args.stdin === true ? await connectInput() : {};
       if (kind === "key" && !privateInput.key?.trim()) throw new CliError("INVALID_INPUT", "Private stdin must contain a nonempty key");
       const json = { kind, methodId: args.method, label: args.label, replaceProfile: args["replace-profile"], ...privateInput };
@@ -149,7 +147,6 @@ function connectionCommands(client: AriseApi) {
       args: definitions,
       async run({ args }) {
         const param = { id: args.provider, kind: attemptKind(args.kind), attempt: args.attempt };
-        await requirePrivateConfirmation("provider_cancel", param);
         await safeCall(() => unwrap(route.$delete({ param })));
         print({ ok: true });
       },
@@ -167,7 +164,6 @@ function oauthCommand(client: AriseApi) {
         async run({ args }) {
           const param = { id: args.provider };
           const json = { methodId: args.method };
-          await requirePrivateConfirmation("provider_oauth_start", { ...param, ...json });
           print(safeAttempt(await safeCall(() => unwrap(api.$post({ param, json })))));
         },
       }),
@@ -187,7 +183,6 @@ function oauthCommand(client: AriseApi) {
         async run({ args }) {
           if (args.code !== undefined) throw new CliError("PRIVATE_INPUT_REQUIRED", "Completion codes require private stdin");
           const param = { id: args.provider, attempt: args.attempt };
-          await requirePrivateConfirmation("provider_oauth_complete", param);
           const json = args["code-stdin"] === true ? { code: await privateStdin() } : {};
           await safeCall(() => unwrap(api[":attempt"].complete.$post({ param, json })));
           print({ ok: true });
@@ -222,7 +217,6 @@ function profileCommand(client: AriseApi) {
               if (args["auto-switch"] !== "true" && args["auto-switch"] !== "false")
                 throw new CliError("INVALID_ARGUMENT", "auto-switch must be true or false");
               const json = { autoSwitch: args["auto-switch"] === "true" };
-              await requirePrivateConfirmation("profile_settings", json);
               print(await safeCall(() => unwrap(api["provider-profiles"].settings.$put({ json }))));
             },
           }),
@@ -239,7 +233,6 @@ function profileChanges(client: AriseApi) {
       args: profileArgs,
       async run({ args }) {
         const param = { id: args.provider, profile: args.profile };
-        await requirePrivateConfirmation("profile_activate", param);
         print(await safeCall(() => unwrap(api.activate.$post({ param }))));
       },
     }),
@@ -248,7 +241,6 @@ function profileChanges(client: AriseApi) {
       async run({ args }) {
         const param = { id: args.provider, profile: args.profile };
         const json = { label: args.label };
-        await requirePrivateConfirmation("profile_rename", { ...param, ...json });
         print(await safeCall(() => unwrap(api.$patch({ param, json }))));
       },
     }),
@@ -256,7 +248,6 @@ function profileChanges(client: AriseApi) {
       args: profileArgs,
       async run({ args }) {
         const param = { id: args.provider, profile: args.profile };
-        await requirePrivateConfirmation("profile_delete", param);
         print(await safeCall(() => unwrap(api.$delete({ param }))));
       },
     }),

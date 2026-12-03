@@ -49,7 +49,7 @@ it.each([
   ["provider_profile_settings_get", {}, "/provider-profiles/settings"],
   ["provider_connection_get", { id: "p", kind: "command", attempt: "a" }, "/providers/p/connection/command/a"],
 ] as const)("%s returns native authenticated HTTP reads", async (name, args, path) => {
-  const { client, calls } = await setup({ options: { approve: async () => true } });
+  const { client, calls } = await setup();
   try {
     const result = await client.callTool({ name: `arise_${name}`, arguments: args });
     expect(result.isError).not.toBe(true);

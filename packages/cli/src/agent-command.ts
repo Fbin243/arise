@@ -7,8 +7,7 @@ const selectionArgs = {
   agent: { type: "string", required: true, description: "Explicit external client name; unsupported versions use manual export" },
   scope: { type: "string", required: true, description: "Explicit user or project scope" },
   dest: { type: "string", description: "Explicit absolute skill export directory inside the selected scope root" },
-  apply: { type: "boolean", description: "Approve the previewed local filesystem changes" },
-  approval: { type: "string", description: "Exact preview hash approved by the user; required with --apply" },
+  apply: { type: "boolean", description: "Write the previewed local filesystem changes" },
   "dry-run": { type: "boolean", description: "Preview only; never write files" },
   json: { type: "boolean", description: "Print one JSON result" },
 } as const;
@@ -31,7 +30,6 @@ function skillCommand(options: AgentDistributionOptions, operation: "install" | 
           ...(args.dest === undefined ? {} : { dest: args.dest }),
           apply: args.apply === true,
           dryRun: args["dry-run"] === true,
-          ...(args.approval === undefined ? {} : { approval: args.approval }),
         },
         operation,
       );
@@ -61,7 +59,6 @@ function connectionCommand(options: AgentDistributionOptions) {
             scope: args.scope,
             apply: args.apply === true,
             dryRun: args["dry-run"] === true,
-            ...(args.approval === undefined ? {} : { approval: args.approval }),
           }),
         );
         return;
