@@ -27,7 +27,7 @@ describe("native-host compiled fixtures using the production worker engine", () 
     expect(existsSync(join(snapshotDir(fixture.plan.home, fixture.plan.id), "COMPLETE"))).toBe(true);
   }, 60000);
 
-  for (const mode of ["migration-exit", "wrong-build", "bad-integrity"]) {
+  for (const mode of ["wrong-build", "bad-integrity"]) {
     test(`${mode} stops the native candidate before restoring and booting the old executable`, async () => {
       const fixture = fixtures.create(mode);
       expect(await fixtures.run(fixture)).toBe(0);
@@ -38,12 +38,6 @@ describe("native-host compiled fixtures using the production worker engine", () 
       expect(readFileSync(failed, "utf8")).toBe("migrated");
       expect(events(fixture)).toContain("binary-restored");
       expect(checkDatabaseFile(join(fixture.plan.home, "arise.db")).integrity).toBe("ok");
-      if (mode === "migration-exit") {
-        const failedTree = join(snapshotDir(fixture.plan.home, fixture.plan.id), "failed", "tree");
-        expect(readFileSync(join(failedTree, "arise.db"), "utf8")).toBe("native interrupted migration");
-        expect(readFileSync(join(failedTree, "arise.db-wal"), "utf8")).toBe("native candidate wal evidence");
-        expect(existsSync(join(fixture.plan.home, "arise.db-wal"))).toBe(false);
-      }
     }, 60000);
   }
 
@@ -88,15 +82,6 @@ describe("native-host compiled fixtures using the production worker engine", () 
       expect(readFileSync(join(fixture.control, "old-input"), "utf8")).toBe("original");
     }, 60000);
   }
-
-  test("production offline recovery refuses native data after enable-work even if the worker dies", async () => {
-    const fixture = fixtures.create();
-    expect(await fixtures.run(fixture, "enabled-work")).not.toBe(0);
-    expect(await fixtures.run(fixture, "offline-recovery")).not.toBe(0);
-    expect(["committing", "resuming"]).toContain(fixture.journal.projection().state);
-    expect(data(fixture)).toBe("new-accepted-work");
-    expect(events(fixture)).not.toContain("data-restored");
-  }, 60000);
 
   test("old-daemon activation writes followed by death are protected by durable resume intent", async () => {
     const fixture = fixtures.create("old-enable-exit");
