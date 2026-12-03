@@ -8,7 +8,8 @@ import type { Host } from "../opencode-client.js";
 import { createOpenCodeRuntime } from "./runtime.js";
 import { ClaudeAccounts } from "../claude-accounts.js";
 import { UsageMessageSchema } from "../models-catalog.js";
-import { permissions, type Rule, skillName } from "./policy.js";
+import { permissions, skillName } from "./policy.js";
+import { recordSessionHost } from "./runtime-host-fixture.js";
 
 interface LiveEvent {
   type: string;
@@ -186,56 +187,53 @@ test("yields live events before the run finishes", async () => {
   await runtime.close();
 });
 
-function recordingHost(calls: string[], extra: Partial<Host> = {}, rules?: Rule[][]): Host {
-  const base = fakeHost();
-  return {
-    ...base,
-    sessions: {
-      ...base.sessions,
-      create: async (input: { agent: string; permissions: Rule[] }) => {
-        rules?.push(input.permissions);
-        calls.push(`create:${input.agent}:${input.permissions[0]?.action}`);
-        return { id: "ses-1" };
-      },
-      switchAgent: async (input: { agent: string }) => void calls.push(`switchAgent:${input.agent}`),
-      update: async (input: { permissions: Rule[] }) => {
-        rules?.push(input.permissions);
-        calls.push("update");
-      },
-      switchModel: async () => void calls.push("switchModel"),
-    },
-    ...extra,
-  } as unknown as Host;
+function recordingHost(calls: string[], extra?: Partial<Host>): Host {
+  return recordSessionHost(fakeHost(), calls, extra).host;
 }
 
-test("creates a session with its current policy and explicit prompt, then replaces that policy on reuse", async () => {
+test("creates a session with its current policy and metadata, then replaces them before prompting on reuse", async () => {
   const calls: string[] = [];
-  const rules: Rule[][] = [];
-  const prompts: string[] = [];
+  const questId = "12345678-quest";
   const skill = { id: "s", description: "", body: "SKILL BODY", path: "/s" };
-  const writer = { id: "writer", binding: { ...binding, system: "  be careful  ", skills: [skill] } };
-  const host = recordingHost(calls, {}, rules);
-  const originalPrompt = host.sessions.prompt;
-  host.sessions.prompt = async (input) => {
-    prompts.push(input.text);
-    return originalPrompt(input);
-  };
+  const tool = { id: "t", description: "", command: "test-tool", args: [], env: {} };
+  const mcp = { id: "m", description: "", command: "test-mcp", args: [], env: {}, headers: {} };
+  const writer = { id: "writer", binding: { ...binding, system: "  be careful  ", skills: [skill], tools: [tool], mcps: [mcp] } };
+  const { host, creates, updates, prompts, promptAgents } = recordSessionHost(fakeHost(), calls);
   const runtime = await createOpenCodeRuntime({ host });
   try {
-    const created = await collectAgentRun(runtime, { ...req, prompt: "task", binding: writer.binding });
-    await collectAgentRun(runtime, { ...req, runId: "r2", sessionId: created.sessionId, agent: "reviewer" });
+    const created = await collectAgentRun(runtime, { ...req, questId, step: "draft", prompt: "task", binding: writer.binding });
+    const reused = await collectAgentRun(runtime, {
+      ...req,
+      questId,
+      runId: "r2",
+      sessionId: created.sessionId,
+      agent: "reviewer",
+      step: "review",
+    });
+    expect(reused.sessionId).toBe(created.sessionId);
     expect(calls).toEqual(["create:arise-writer:*", "switchAgent:arise-reviewer", "update", "switchModel"]);
     expect(prompts).toEqual(["be careful\n\ntask", "hi"]);
-    expect(rules).toEqual([permissions(writer), permissions({ id: "reviewer", binding })]);
-    expect(rules[0]).toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
-    expect(rules[1]).not.toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
+    expect(promptAgents).toEqual(["writer", "reviewer"]);
+    expect(creates[0]?.title).toBe("writer:12345678");
+    expect(creates[0]?.metadata).toEqual({ questId, agent: "writer", step: "draft", skills: ["s"], tools: ["t"], mcps: ["m"] });
+    expect(updates).toEqual([
+      {
+        sessionID: "ses-1",
+        title: "quest:12345678",
+        metadata: { questId, agent: "reviewer", step: "review", skills: [], tools: [], mcps: [] },
+        permissions: permissions({ id: "reviewer", binding }),
+      },
+    ]);
+    expect(creates[0]?.permissions).toEqual(permissions(writer));
+    expect(creates[0]?.permissions).toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
+    expect(updates[0]?.permissions).not.toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
   } finally {
     await runtime.close();
   }
 });
 
 test("separates model variants when creating and resuming sessions", async () => {
-  const host = recordingHost([]);
+  const { host, updates } = recordSessionHost(fakeHost(), []);
   const models: unknown[] = [];
   const create = host.sessions.create;
   host.sessions.create = async (input) => {
@@ -254,6 +252,10 @@ test("separates model variants when creating and resuming sessions", async () =>
       { providerID: "test", id: "fake", variant: "medium" },
       { providerID: "test", id: "fake", variant: "high" },
       { providerID: "test", id: "fake" },
+    ]);
+    expect(updates.map(({ title, metadata }) => [title, metadata?.["agent"], metadata?.["step"]])).toEqual([
+      ["quest:q", "writer", null],
+      ["quest:q", "writer", null],
     ]);
   } finally {
     await runtime.close();

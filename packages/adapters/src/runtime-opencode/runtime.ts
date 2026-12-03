@@ -232,26 +232,28 @@ class OpenCodeSessions implements OpenCodeRuntime {
   private async sessionFor(a: AgentRunArgs, profile: Profile): Promise<string> {
     const model = splitModel(a.model);
     const rules = permissions(profile);
+    const prefix = a.questId.slice(0, 8);
+    const metadata = {
+      questId: a.questId,
+      agent: a.agent,
+      step: a.step ?? null,
+      skills: a.binding.skills.map((x) => x.id),
+      tools: a.binding.tools.map((x) => x.id),
+      mcps: a.binding.mcps.map((x) => x.id),
+    };
     if (a.sessionId !== undefined) {
       await this.host.sessions.switchAgent({ sessionID: a.sessionId, agent: agentName(a.agent) });
-      await this.host.sessions.update({ sessionID: a.sessionId, permissions: rules });
+      await this.host.sessions.update({ sessionID: a.sessionId, title: `quest:${prefix}`, metadata, permissions: rules });
       await this.host.sessions.switchModel({ sessionID: a.sessionId, model });
       return a.sessionId;
     }
     const created = await this.host.sessions.create({
-      title: `${a.agent}:${a.questId.slice(0, 8)}`,
+      title: `${a.agent}:${prefix}`,
       model,
       agent: agentName(a.agent),
       permissions: rules,
       location: { directory: a.directory },
-      metadata: {
-        questId: a.questId,
-        agent: a.agent,
-        step: a.step ?? null,
-        skills: a.binding.skills.map((x) => x.id),
-        tools: a.binding.tools.map((x) => x.id),
-        mcps: a.binding.mcps.map((x) => x.id),
-      },
+      metadata,
     });
     return created.id;
   }
