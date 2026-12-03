@@ -10,6 +10,7 @@ const serialFiles = [
   "scripts/signed-product.test.ts",
   "scripts/upgrade-schema.test.ts",
   "tests/agent-installer.test.ts",
+  "tests/agent-onboarding-boundaries.test.ts",
 ];
 
 const ignored = ["node_modules", "/target/", "/dist/", "/coverage/"];

@@ -15,7 +15,7 @@
     "@arise/sdk": "workspace:*",
     "@arise/server": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@opencode/client": "2.3.2",
+    "@opencode/client": "2.4.2",
     "hono": "^4.13.20"
   }
 }
