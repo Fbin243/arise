@@ -3,6 +3,18 @@ import type { AriseApi } from "./api.js";
 import { CliError } from "./output.js";
 import { privateStdin } from "./input.js";
 import { modelPriceCommand } from "./provider-command.js";
+import { loginClaude } from "./claude-login-command.js";
+
+async function loginProvider(client: AriseApi, provider: Awaited<ReturnType<AriseApi["providers"]>>[number]): Promise<void> {
+  const command = provider.methods.find((m) => m.kind === "command" || m.kind === "external");
+  if (provider.id === "claude-agent" && command !== undefined) {
+    await loginClaude(client, provider.id, { kind: command.kind as "command" | "external", id: command.id });
+    return;
+  }
+  const oauth = provider.methods.find((m) => m.kind === "oauth");
+  if (oauth === undefined) throw new Error("no OAuth method; pass --key-stdin");
+  await loginOauth(client, provider.id, oauth.id);
+}
 
 async function waitOauth(client: AriseApi, provider: string, attempt: string): Promise<string> {
   for (let i = 0; i < 100; i++) {
@@ -31,6 +43,7 @@ export function modelCommand(client: AriseApi) {
       if (rawArgs[0] === "prices") return;
       const view = await client.models();
       view.available.forEach((m) => console.log(`${m.ref}  ${m.name}`));
+      view.errors.forEach((error) => console.error(`Warning: ${error.provider}: ${error.message}`));
     },
   });
 }
@@ -61,9 +74,7 @@ export function loginCommand(client: AriseApi) {
         console.log("connected");
         return;
       }
-      const oauth = provider.methods.find((m) => m.kind === "oauth");
-      if (oauth === undefined) throw new Error("no OAuth method; pass --key-stdin");
-      await loginOauth(client, provider.id, oauth.id);
+      await loginProvider(client, provider);
     },
   });
 }

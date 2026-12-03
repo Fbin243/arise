@@ -688,6 +688,13 @@ export interface ModelEntry {
         };
     }[];
 }
+export interface ModelListing {
+    available: ModelEntry[];
+    errors: {
+        provider: string;
+        message: string;
+    }[];
+}
 export interface LoginMethod {
     id: string;
     kind: "key" | "oauth" | "command" | "external" | "env";
@@ -790,6 +797,7 @@ export interface OauthStatus {
 }
 export interface ProviderAuthPort {
     models(): Promise<ModelEntry[]>;
+    listModels?(): Promise<ModelListing>;
     providers(): Promise<ProviderEntry[]>;
     connectKey(provider: string, key: string): Promise<void>;
     startOauth(provider: string, methodId: string): Promise<OauthAttempt>;

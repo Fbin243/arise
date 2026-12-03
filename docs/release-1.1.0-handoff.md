@@ -26,7 +26,7 @@ product fixture timed out: worker cleanup
 waitUntil → launchUpgradeProduct.stop → test cleanup
 ```
 
-The original stack pointed to `scripts/upgrade-product-running.ts:78` before cleanup-body extraction. The unchanged wait is now inside `stopUpgradeProduct`. Its deadline remains 15,000 ms; the product test deadline remains 90,000 ms. The environment was Darwin arm64, Bun 1.4.4, Node compatibility version v26.3.0, isolated fixture homes and a fixture runtime reporting 2.3.2.
+The original stack pointed to `scripts/upgrade-product-running.ts:78` before cleanup-body extraction. The unchanged wait is now inside `stopUpgradeProduct`. Its deadline remains 15,000 ms; the product test deadline remains 90,000 ms. The environment was Darwin arm64, Bun 1.4.4, Node compatibility version v26.3.0, isolated fixture homes and a fixture runtime rather than a live provider-backed runtime.
 
 That first failure's fixture tree was already removed by its existing `afterAll`; no worker/process/transaction evidence can be recovered from it. A schema cleanup timeout was also independently reported. Passing isolated retries do not explain either historical failure and are not a root-cause fix.
 

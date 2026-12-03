@@ -9,12 +9,13 @@ import type { Host } from "./opencode-client.js";
 
 type Event = ReturnType<Host["event"]["subscribe"]> extends AsyncIterable<infer Item> ? Item : never;
 
-function fakeHost(name: string, calls: string[], active = ""): Host {
+function fakeHost(name: string, calls: string[], active = "", failure?: { path: string; status: number }): Host {
   const events = createEventStream<Event>();
   const request: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const path = new URL(String(input)).pathname;
       calls.push(`${name}:${init?.method ?? "GET"}:${path}`);
+      if (path === failure?.path) return new Response("fake-sensitive-value", { status: failure.status });
       return fakeResponse(name, path, init?.method ?? "GET", active);
     },
     { preconnect: fetch.preconnect },
@@ -115,6 +116,91 @@ test("owned workers receive isolated auth and runtime roots, preserve pins and e
     expect(calls).toContain("base:close");
   } finally {
     await rm(root, { recursive: true });
+  }
+});
+
+for (const stage of ["startup", "credential", "external", "model", "shared", "lookup"]) {
+  test(`model listings retain working providers after ${stage} failure and recover without cached diagnostics`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-partial-"));
+    const calls: string[] = [];
+    let failing = true;
+    let starts = 0;
+    const failure = { path: "/api/credential", status: 503 };
+    const base = fakeHost("base", calls, "a", stage === "lookup" || stage === "shared" ? failure : undefined);
+    if (stage === "shared") failure.path = "/api/model";
+    const host = claudeHost(base, {
+      root,
+      env: {},
+      warn: (message) => calls.push(message),
+      create: async () => {
+        starts += 1;
+        if (stage === "startup" && failing) throw new Error("fake-sensitive-value");
+        const path = stage === "credential" ? "/api/credential" : "/api/integration/claude-agent/connect/external";
+        const worker = fakeHost(
+          "worker",
+          calls,
+          "",
+          failing && ["credential", "external"].includes(stage) ? { path, status: 404 } : undefined,
+        );
+        if (stage === "model") {
+          const original = worker.model.list;
+          worker.model.list = (...args) => (failing ? Promise.reject(new Error("fake-sensitive-value")) : original(...args));
+        }
+        return worker;
+      },
+    });
+    try {
+      host.nativeAccounts?.bind("a", join(root, "native-accounts", crypto.randomUUID(), "claude"));
+      const result = await host.listModels?.();
+      expect(result?.errors).toHaveLength(1);
+      expect(result?.data.map((model) => model.providerID)).toEqual(stage === "shared" ? ["claude-agent"] : ["other"]);
+      expect(JSON.stringify(result?.errors)).not.toContain("fake-sensitive-value");
+      expect(calls.join(" ")).not.toContain("fake-sensitive-value");
+      if (stage === "external") expect(result?.errors[0]?.message).toContain("HTTP 404");
+      failing = false;
+      failure.path = "/never";
+      expect((await host.listModels?.())?.errors).toEqual([]);
+      expect((await host.model.list()).data).toHaveLength(2);
+      expect(starts).toBeGreaterThan(0);
+      if (["credential", "external"].includes(stage)) expect(calls).toContain("worker:close");
+    } finally {
+      await host.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("worker shutdown failure preserves the original setup failure as cause without logging secrets", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-cause-"));
+  const calls: string[] = [];
+  const primary = new Error("private authentication output");
+  const host = claudeHost(fakeHost("base", calls), {
+    root,
+    env: {},
+    warn: (message) => calls.push(message),
+    create: async () => ({
+      ...fakeHost("worker", calls),
+      credential: {
+        ...fakeHost("credential", calls).credential,
+        list: async () => {
+          throw primary;
+        },
+      },
+      close: async () => {
+        throw new Error("private shutdown output");
+      },
+    }),
+  });
+  try {
+    host.nativeAccounts?.bind("a", join(root, "native-accounts", crypto.randomUUID(), "claude"));
+    const error = await host.withProvider?.("claude-agent", "a", async () => undefined).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(Error);
+    const setup = error instanceof Error ? error.cause : undefined;
+    expect(setup instanceof Error ? setup.cause : undefined).toBe(primary);
+    expect(calls.join(" ")).not.toContain("private");
+  } finally {
+    await host.close();
+    await rm(root, { recursive: true, force: true });
   }
 });
 

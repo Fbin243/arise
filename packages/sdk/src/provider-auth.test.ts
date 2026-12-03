@@ -1,5 +1,25 @@
 import { expect, test } from "bun:test";
-import type { ConnectionAttempt, LoginMethod, ModelEntry, ProviderConnect, ProviderProfile } from "./provider-auth.js";
+import type {
+  ConnectionAttempt,
+  LoginMethod,
+  ModelEntry,
+  ModelListing,
+  ProviderAuthPort,
+  ProviderConnect,
+  ProviderProfile,
+} from "./provider-auth.js";
+
+test("model listing is additive and carries partial errors without changing legacy models", async () => {
+  const listing: ModelListing = {
+    available: [{ ref: "p/m", provider: "p", name: "Model" }],
+    errors: [{ provider: "unavailable", message: "Sign in again" }],
+  };
+  const legacy: Pick<ProviderAuthPort, "models" | "listModels"> = { models: async () => listing.available };
+  expect(await legacy.models()).toEqual(listing.available);
+  expect(legacy.listModels).toBeUndefined();
+  legacy.listModels = async () => listing;
+  expect(await legacy.listModels()).toEqual(listing);
+});
 
 test("model contracts preserve optional base and context token rates", () => {
   const model: ModelEntry = {

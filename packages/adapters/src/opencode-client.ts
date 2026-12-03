@@ -14,6 +14,8 @@ export type Host = Client & {
   sessions: Client["session"];
   endpoint?: { url: string; headers: Record<string, string>; request: typeof fetch };
   nativeAccounts?: ClaudeAccounts;
+  listModels?: () => Promise<Awaited<ReturnType<Client["model"]["list"]>> & { errors: { provider: string; message: string }[] }>;
+  prepareNative?: (directory: string) => Promise<void>;
   nativeAuth?: (credential: string) => Promise<boolean>;
   claudeUsageSources?: (credential: string) => ClaudeHostSources;
   withProvider?: <T>(provider: string, credential: string | undefined, run: () => Promise<T>) => Promise<T>;

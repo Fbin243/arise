@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { OpenCode } from "@opencode/client";
 import { ClaudeLogin } from "./claude-login.js";
 import { createOpenCodeAccounts } from "./accounts-opencode.js";
+import type { Host } from "./opencode-client.js";
 
-function setup(response: unknown, native?: ClaudeLogin) {
+function setup(response: unknown, native?: ClaudeLogin, listModels?: Host["listModels"]) {
   const calls: { path: string; method: string; body: unknown }[] = [];
   const credentials: { id: string; integrationID: string; label: string; active: boolean; value: { type: "key"; key: string } }[] = [];
   function recordCredential(path: string, init?: RequestInit) {
@@ -41,6 +42,7 @@ function setup(response: unknown, native?: ClaudeLogin) {
       sessions: client.session,
       close: async () => undefined,
       ...(native ? { claudeLogin: native } : {}),
+      ...(listModels ? { listModels } : {}),
     }),
     calls,
     credentials,
@@ -67,6 +69,19 @@ test("lists enabled current models with all runtime price tiers and deduplicates
     { ref: "p/empty", provider: "p", name: "Model", prices: [] },
   ]);
   expect(calls[0]?.path).toBe("/api/model");
+});
+
+test("typed listing preserves request errors and legacy model mapping through recovery", async () => {
+  let errors = [{ provider: "claude-agent", message: "/api/model failed (HTTP 503)" }];
+  const { accounts } = setup([], undefined, async () => ({
+    location: { directory: "/fixture" },
+    data: [],
+    errors,
+  }));
+  expect(await accounts.listModels?.()).toEqual({ available: [], errors });
+  expect(await accounts.models()).toEqual([]);
+  errors = [];
+  expect(await accounts.listModels?.()).toEqual({ available: [], errors: [] });
 });
 
 test("preserves every method, every OAuth ID, forms and environment names", async () => {

@@ -18,7 +18,7 @@ No CLI command asks for approval, a terminal confirmation or a configured grant,
 - **Desktop app:** macOS 13+ (Apple silicon or Intel), or Linux x64 with WebKitGTK 4.1 and glibc 2.35+ (Ubuntu 22.04 or equivalent). See [Desktop app](desktop.md) for system packages and unsigned-build warnings.
 - **Source:** Git and [Bun](https://bun.sh) 1.4+; `package.json` pins Bun 1.4.4 for development and CI.
 - **Repository workflows:** Git on the daemon's `PATH`. The bundled `code-quest` also needs a GitHub repository, push credentials and `GITHUB_TOKEN` or an authenticated `gh` CLI for its GitHub steps.
-- **Agent runtime prerequisite:** [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Install the arise-managed 2.3.2 binary, pinned to the SDK client, and configure a model provider separately. See [OpenCode runtime](#opencode-runtime).
+- **Agent runtime prerequisite:** [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Install the arise-managed binary pinned to the SDK client dependency, and configure a model provider separately. See [OpenCode runtime](#opencode-runtime).
 - **Scripts:** install the interpreters your scripts need. Non-executable `.js`, `.mjs` and `.ts` files use Bun; `.py` uses Python 3, `.sh` uses Bash and `.rb` uses Ruby. Executable scripts use their own interpreter.
 - **Optional webhook tunnel:** `cloudflared` for `ARISE_TUNNEL=quick`.
 
@@ -118,7 +118,7 @@ If a port is occupied, choose a free main port and webhook port with `ARISE_PORT
 
 ## Connect a provider and choose a model
 
-These steps use the bundled OpenCode agents. Install the shared managed OpenCode 2.3.2 runtime first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
+These steps use the bundled OpenCode agents. Install the shared managed OpenCode runtime matching this checkout's client dependency first; if the daemon was already running, restart it. Personal OpenCode logins are not reused.
 
 1. Run `arise login` to **list** providers and connection state.
 2. For a provider with OAuth, run `arise login <provider-id>` and follow the sign-in instructions. For an API key, choose **Models** in the dashboard to open the **Providers** panel and save the key there, or add the provider's environment variable (such as `OPENAI_API_KEY`) to `$ARISE_HOME/.env` and restart the daemon. Keep `.env` mode `0600`. Avoid putting keys in shell history; the CLI's `--key` option takes a literal key.
@@ -253,7 +253,9 @@ The binary is shared at `$HOME/.local/share/arise/runtime/opencode`, independent
 
 Run `bun run runtime:install` from a source checkout, or the helper from a verified release archive as shown above. The helper downloads official OpenCode release assets and verifies their `SHA256SUMS` entry and exact `--version` before an atomic replacement. An exact matching existing runtime is reused offline. x64 uses the baseline build; Linux selects musl when its loader is present, otherwise glibc. `ARISE_OPENCODE_RELEASE_BASE` can select a trusted mirror with the same release layout; checksum verification is not publisher authentication. Symlink runtime destinations are refused.
 
-The exact `@opencode/client` dependency in `packages/adapters/package.json` is the single version source (currently 2.3.2). The daemon rejects mismatches both before launching and through `/api/info` on every health check, including restarts; unknown tools stay denied. Different arise revisions requiring different runtime versions cannot use one shared binary concurrently without a version conflict: align their versions, reinstall the shared runtime and restart their daemons.
+The exact `@opencode/client` dependency in `packages/adapters/package.json` is the single version source. The daemon rejects mismatches both before launching and through `/api/info` on every health check, including restarts; unknown tools stay denied. Different arise revisions requiring different runtime versions cannot use one shared binary concurrently without a version conflict: align their versions, reinstall the shared runtime and restart their daemons.
+
+Claude sign-in and model discovery report isolated runtime failures without hiding other providers. See [Claude account recovery and reproduction evidence](claude-account-recovery.md).
 
 ## Local data
 

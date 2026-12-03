@@ -8,6 +8,7 @@ import { ClaudeAccounts } from "./claude-accounts.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import type { Host } from "./opencode-client.js";
 
 function setup(native?: ClaudeLogin, accounts?: ClaudeAccounts) {
   let status: OauthStatus = { status: "pending" };
@@ -76,7 +77,7 @@ function setup(native?: ClaudeLogin, accounts?: ClaudeAccounts) {
       { preconnect: fetch.preconnect },
     ),
   });
-  const host = {
+  const host: Host = {
     ...client,
     sessions: client.session,
     close: async () => undefined,
@@ -84,6 +85,7 @@ function setup(native?: ClaudeLogin, accounts?: ClaudeAccounts) {
     ...(accounts
       ? {
           nativeAccounts: accounts,
+          prepareNative: async () => undefined,
           withProvider: <T>(_provider: string, _credential: string | undefined, run: () => Promise<T>) => run(),
         }
       : {}),
@@ -128,6 +130,64 @@ test("replacement keeps old auth until successful completion, hides staged profi
   await expect(fixture.flow.status("other", pending)).rejects.toThrow("another provider");
   expect(JSON.stringify(await fixture.manager.list())).not.toContain("fresh-secret");
 });
+
+for (const stage of ["preparation", "registration", "rename", "rollback", "success"]) {
+  test(`isolated login ${stage} validates runtime before persistence and transfers only saved directories`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-validation-"));
+    const removed: string[] = [];
+    const order: string[] = [];
+    const accounts = new ClaudeAccounts(root);
+    const directory = join(accounts.root, crypto.randomUUID(), "claude");
+    const native = new ClaudeLogin(
+      () => ({
+        stdout: new Blob(['{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}']).stream(),
+        stderr: new Blob([]).stream(),
+        exited: Promise.resolve(0),
+        kill: () => {
+          throw new Error("Process already finished");
+        },
+      }),
+      () => directory,
+      (owned) => removed.push(owned),
+    );
+    const fixture = setup(native, accounts);
+    fixture.host.prepareNative = async (owned) => {
+      order.push("prepare");
+      expect(owned).toBe(directory);
+      expect(fixture.calls).not.toContain("POST /api/credential");
+      if (stage === "rollback") {
+        fixture.fail("GET /api/credential");
+        throw new Error("Preparation failed before rollback");
+      }
+      if (stage === "preparation") throw new Error("Endpoint unavailable (HTTP 404)");
+    };
+    if (stage === "registration") fixture.fail("POST /api/credential");
+    if (stage === "rename") fixture.fail("PATCH /api/credential/native");
+    try {
+      const attempt = await fixture.flow.connect("claude-agent", { kind: "command", methodId: "claude-login" });
+      if (attempt === null) throw new Error("Expected native attempt");
+      await Bun.sleep(5);
+      if (stage === "rollback") {
+        await expect(fixture.flow.status("claude-agent", attempt)).rejects.toThrow();
+        expect((await fixture.flow.status("claude-agent", attempt)).status).toBe("failed");
+        expect(fixture.manager.connecting.size).toBe(0);
+      } else {
+        const result = await fixture.flow.status("claude-agent", attempt);
+        expect(result.status).toBe(stage === "success" ? "complete" : "failed");
+      }
+      expect(order).toEqual(["prepare"]);
+      await fixture.flow.cancel("claude-agent", attempt);
+      await native.close();
+      expect(removed).toEqual(stage === "success" ? [] : [directory]);
+      expect(accounts.directory("native")).toBe(stage === "success" ? directory : undefined);
+      expect(fixture.credentials.filter((entry) => entry.integrationID === "claude-agent")).toHaveLength(stage === "success" ? 1 : 0);
+      if (stage === "preparation") expect(fixture.calls).not.toContain("POST /api/credential");
+    } finally {
+      await native.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
 
 test("cancelling a third isolated login retains both existing native accounts and the active account", async () => {
   const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-auth-cancel-"));
