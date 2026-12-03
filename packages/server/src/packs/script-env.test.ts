@@ -21,6 +21,7 @@ function loaded(dir: string): LoadedPack {
     warnings: [],
     config: { queue: "vip" },
     problems: [],
+    loadProblems: [],
   };
 }
 

@@ -25,7 +25,7 @@ test("loads events/<name>.yaml, later layers win, and invalid files are skipped"
     "events/foo.bar.yaml": "schema:\n  type: object\n  properties:\n    n: { type: number }\n",
   });
   const decls = loadEventDecls([
-    { dir: user, source: "user" },
+    { dir: user, source: "user", homeRegistry: true },
     { dir: project, source: "project" },
   ]);
   expect([...decls.keys()]).toEqual(["foo.bar"]);
@@ -35,9 +35,10 @@ test("loads events/<name>.yaml, later layers win, and invalid files are skipped"
   expect(eventPayloadProblem(foo, { n: "x" })).toContain("n:");
   expect(loadEventDecls([{ dir: user, source: "user" }]).get("foo.bar")?.key).toBeUndefined();
   const problems: string[] = [];
-  expect([...loadEventDecls([{ dir: user, source: "user" }], problems).keys()]).toEqual(["foo.bar"]);
+  expect([...loadEventDecls([{ dir: user, source: "user", homeRegistry: true }], problems).keys()]).toEqual(["foo.bar"]);
   expect(problems).toHaveLength(2);
   expect(problems.join("\n")).toContain('id "mismatch" must match the file name "other"');
+  expect(problems.join("\n")).not.toContain(".scratch.yaml");
 });
 
 test("a declared payload schema reports the failing field", () => {
@@ -48,4 +49,10 @@ test("a declared payload schema reports the failing field", () => {
   expect(eventPayloadProblem(decl, { id: "a" })).toBeNull();
   expect(eventPayloadProblem(decl, {})).toContain("id");
   expect(eventPayloadProblem(decl, { id: "a", extra: 1 })).toContain("extra");
+});
+
+test("project event discovery preserves dot-prefixed declarations", () => {
+  const dir = tree({ "events/.internal.yaml": FOO });
+  expect(loadEventDecls([{ dir, source: "project" }]).has(".internal")).toBe(true);
+  expect(loadEventDecls([{ dir, source: "user", homeRegistry: true }]).has(".internal")).toBe(false);
 });

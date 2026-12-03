@@ -30,6 +30,7 @@ export interface LoadedPack {
   enabled: boolean;
   config: Record<string, unknown>;
   problems: string[];
+  loadProblems: string[];
   warnings: string[];
 }
 
@@ -63,18 +64,26 @@ function integrity(dir: string, hash: string): string | null {
 }
 
 function settle(
-  pack: Omit<LoadedPack, "enabled" | "config" | "problems" | "warnings">,
+  pack: Omit<LoadedPack, "enabled" | "config" | "problems" | "loadProblems" | "warnings">,
   settings: PackSettings,
   apiVersion: number,
-  extra: string[],
+  extra: { load?: string[]; status?: string[] },
 ): LoadedPack {
   const setting = settings[pack.id];
   const resolved = resolveConfig(pack.manifest, setting?.config ?? {});
-  const problems = [...extra, ...resolved.problems.map((problem) => `pack ${pack.id}: ${problem}`)];
+  const loadProblems = [...(extra.load ?? []), ...resolved.problems.map((problem) => `pack ${pack.id}: ${problem}`)];
+  const problems = [...(extra.status ?? []), ...loadProblems];
   if (!satisfies(`${String(apiVersion)}.0.0`, pack.manifest.arise)) {
     problems.push(`pack ${pack.id}@${pack.version} needs arise ${pack.manifest.arise}, this daemon implements API ${String(apiVersion)}`);
   }
-  return { ...pack, enabled: setting?.enabled !== false && problems.length === 0, config: resolved.value, problems, warnings: [] };
+  return {
+    ...pack,
+    enabled: setting?.enabled !== false && problems.length === 0,
+    config: resolved.value,
+    problems,
+    loadProblems,
+    warnings: [],
+  };
 }
 
 function builtinPacks(
@@ -104,7 +113,7 @@ function builtinPacks(
         },
         effective,
         apiVersion,
-        state?.problems ?? [],
+        { status: state?.problems ?? [] },
       ),
     );
   }
@@ -122,7 +131,7 @@ function installed(scope: PackScope, tier: PackTier, settings: PackSettings, api
         { id: pack.id, version: pack.version, tier, dir: pack.dir, origin: originText(pack.id, pack.version), manifest: pack.manifest },
         settings,
         apiVersion,
-        problems,
+        { load: problems },
       ),
     );
   }

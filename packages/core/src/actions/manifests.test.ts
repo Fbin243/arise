@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { caps } from "@arise/sdk/plugin";
 import { tree } from "../test-support.js";
-import { loadActionManifests, manifestAction } from "./manifests.js";
+import { loadActionManifests, manifestAction, manifestSchemas } from "./manifests.js";
 
 test("loads a file-declared action from YAML", () => {
   const dir = tree({
@@ -96,4 +96,12 @@ test("a manifest file with a protocol key is rejected", () => {
     "scripts/echo.py": "print('ok')\n",
   });
   expect(() => loadActionManifests([{ dir, source: "user" }])).toThrow();
+});
+
+test("only home action discovery skips editor artifacts", () => {
+  const dir = tree({ "actions/.draft.yaml": "[" });
+  const home = [{ dir, source: "user", homeRegistry: true }] as const;
+  expect(loadActionManifests([...home])).toEqual([]);
+  expect(manifestSchemas([...home])).toEqual([]);
+  expect(() => loadActionManifests([{ dir, source: "project" }])).toThrow(".draft.yaml");
 });

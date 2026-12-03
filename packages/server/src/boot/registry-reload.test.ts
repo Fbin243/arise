@@ -3,6 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import pino from "pino";
 import { setup } from "../app/test-support.js";
+import { writeLock } from "../packs/lock.js";
+import { hashTree } from "../packs/tree.js";
 import { startRegistryReload } from "./registry-reload.js";
 
 const EVENT_FILE = "events/demo.event.yaml";
@@ -151,6 +153,36 @@ test("project schema and config errors block the entire candidate without treati
     problems: expect.arrayContaining([expect.stringContaining("missing")]),
   });
   expect(engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
+});
+
+test("disk reload applies watcher edits despite unrelated disabled pack diagnostics", async () => {
+  const id = "demo/unavailable";
+  const version = "1.0.0";
+  const directory = `packs/${id}/${version}`;
+  const f = fixture({
+    [`${directory}/arise-pack.yaml`]: `id: ${id}\nversion: ${version}\narise: '>=999'\nrequires: { integrations: [unavailable] }\n`,
+  });
+  writeLock(join(f.home, "packs.lock"), {
+    lockVersion: 1,
+    packs: {
+      [id]: { version, source: id, commit: null, hash: hashTree(join(f.home, directory)), dependencies: {}, explicit: true },
+    },
+  });
+  const problems = [expect.stringContaining("needs arise"), expect.stringContaining("requires integration unavailable")];
+  expect(f.engine.reloadAll()).toEqual(expect.arrayContaining(problems));
+  expect(f.engine.config.allPacks().find((pack) => pack.id === id)?.enabled).toBe(false);
+  write(f.home, WATCHER_FILE, WATCHER);
+  expect((await attempts(f, 1))?.payload).toMatchObject({ applied: true, problems: expect.arrayContaining(problems) });
+  expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(true);
+  expect(f.engine.config.allPacks().find((pack) => pack.id === id)?.enabled).toBe(false);
+
+  write(f.home, "config.yaml", `packs: { '${id}': { config: { unexpected: true } } }\n`);
+  write(f.home, WATCHER_FILE, WATCHER.replace("poll.sh", "another.sh"));
+  expect((await attempts(f, 2))?.payload).toMatchObject({
+    applied: false,
+    problems: expect.arrayContaining([expect.stringContaining("declares no config schema")]),
+  });
+  expect(f.engine.config.baseRegistries.watchers.get("demo-watch")?.value.run).toBe("poll.sh");
 });
 
 test("reports reconciliation failures without mislabeling the installed candidate as rejected", async () => {

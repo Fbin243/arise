@@ -1,8 +1,7 @@
 import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
-import { isRegistryYaml } from "@arise/core";
+import { HOME_REGISTRY_DIRECTORIES, isRegistryYaml } from "@arise/core";
 
-const DIRECTORIES = ["watchers", "pipelines", "cron", "actions", "events"] as const;
 const DEBOUNCE_MS = 250;
 const MAX_BATCH_MS = 1000;
 
@@ -30,7 +29,7 @@ export class RegistryWatch {
 
   constructor(private readonly options: WatchOptions) {
     this.parent = this.open(options.home, (name) => this.refreshChildren(name));
-    for (const directory of DIRECTORIES) {
+    for (const directory of HOME_REGISTRY_DIRECTORIES) {
       this.refresh(directory);
       this.snapshots.set(directory, this.snapshot(directory));
     }
@@ -73,7 +72,7 @@ export class RegistryWatch {
   }
 
   private refreshChildren(name: string | null): void {
-    for (const directory of DIRECTORIES) {
+    for (const directory of HOME_REGISTRY_DIRECTORIES) {
       if (name && name !== directory) continue;
       const changed = this.refresh(directory);
       if (changed || !name) this.queue(directory);
@@ -118,7 +117,7 @@ export class RegistryWatch {
   }
 
   private changedFiles(): string[] {
-    for (const directory of DIRECTORIES) {
+    for (const directory of HOME_REGISTRY_DIRECTORIES) {
       const prev = this.snapshots.get(directory);
       const next = this.snapshot(directory);
       for (const [name, stamp] of next) if (prev?.get(name) !== stamp) this.paths.add(`${directory}/${name}`);

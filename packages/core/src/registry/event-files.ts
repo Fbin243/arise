@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { jsonSchema } from "../actions/json-schema.js";
 import { readEventSchema } from "./concept-file.js";
 import type { Layer } from "./load.js";
-import { isRegistryYaml } from "./directories.js";
+import { filterRegistryArtifacts, isRegistryYaml } from "./directories.js";
 import { formatProblem } from "./yaml-source.js";
 
 export interface EventDecl {
@@ -20,7 +20,11 @@ export function loadEventDecls(layers: Layer[], problems?: string[]): Map<string
   for (const layer of layers) {
     const root = join(layer.dir, "events");
     if (!existsSync(root)) continue;
-    for (const file of readdirSync(root).filter(isRegistryYaml).sort()) {
+    const filterArtifacts = filterRegistryArtifacts(layer, "events");
+    const files = readdirSync(root)
+      .filter((file) => (filterArtifacts ? isRegistryYaml(file) : /\.ya?ml$/.test(file)))
+      .sort();
+    for (const file of files) {
       const path = join(root, file);
       const id = basename(file).replace(/\.ya?ml$/, "");
       const read = readEventSchema(path);

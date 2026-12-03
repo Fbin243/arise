@@ -12,7 +12,7 @@ import { resolveRun } from "../script/protocol.js";
 import { jsonSchema } from "./json-schema.js";
 import { parseSource, problemAt } from "../registry/yaml-source.js";
 import { readFileSync } from "node:fs";
-import { isRegistryYaml } from "../registry/directories.js";
+import { filterRegistryArtifacts, isRegistryYaml } from "../registry/directories.js";
 
 const CAPABILITIES: ReadonlyMap<string, Capability<unknown>> = new Map([...Object.values(caps), kernel].map((cap) => [cap.id, cap]));
 
@@ -56,12 +56,17 @@ function actionFromFile(path: string, root: string): ActionDefinition {
   }
 }
 
+function actionFiles(layer: Layer, root: string): string[] {
+  const filterArtifacts = filterRegistryArtifacts(layer, "actions");
+  return readdirSync(root).filter((file) => (filterArtifacts ? isRegistryYaml(file) : /\.ya?ml$/.test(file)));
+}
+
 export function loadActionManifests(layers: Layer[]): ActionDefinition[] {
   const actions = new Map<string, ActionDefinition>();
   for (const layer of layers) {
     const root = join(layer.dir, "actions");
     if (!existsSync(root)) continue;
-    for (const file of readdirSync(root).filter(isRegistryYaml).sort()) {
+    for (const file of actionFiles(layer, root).sort()) {
       const path = join(root, file);
       const action = actionFromFile(path, layer.dir);
       actions.set(action.id, action);
@@ -75,7 +80,7 @@ export function manifestSchemas(layers: Layer[]): Array<{ id: string; with: Reco
   for (const layer of layers) {
     const root = join(layer.dir, "actions");
     if (!existsSync(root)) continue;
-    for (const file of readdirSync(root).filter(isRegistryYaml)) {
+    for (const file of actionFiles(layer, root)) {
       const read = readActionFile(join(root, file));
       const id = basename(file).replace(/\.ya?ml$/, "");
       if (read.ok && ACTION_ID.test(id)) out.set(id, { id, with: read.value.with });

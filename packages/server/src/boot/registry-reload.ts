@@ -6,11 +6,12 @@ export function startRegistryReload(
   home: string,
   service: QuestService,
   log: Pick<pino.Logger, "info" | "warn">,
+  ready: () => boolean = () => true,
 ): RegistryWatch | undefined {
   if (!service.config.baseConfig.registry.autoReload) return undefined;
   return new RegistryWatch({
     home,
-    ready: () => !service.maintenance.active,
+    ready: () => ready() && !service.maintenance.active,
     reload(files) {
       const { applied, problems } = service.reloadAll({ atomic: true });
       const payload = { source: "disk", files, applied, problems };

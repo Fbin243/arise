@@ -66,7 +66,7 @@ export function resolveRegistries(input: ResolveInput): Resolved {
   );
   const registries: Registries = { ...layered.registries, agents };
   const ambiguous = [...layered.ambiguous, ...actions.ambiguous];
-  const loadProblems = [...read.problems, ...layered.problems, ...contributions.problems, ...new Set(input.eventProblems)];
+  const loadProblems = [...read.problems, ...layered.loadProblems, ...contributions.problems, ...new Set(input.eventProblems)];
   const semantic = withHints(validateRegistries(registries, actions.sets()), ambiguous);
   return {
     registries,

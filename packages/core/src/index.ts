@@ -44,7 +44,7 @@ export { manifestSchemas } from "./actions/manifests.js";
 export { eventPayloadProblem, type EventDecl } from "./registry/event-files.js";
 export { validateFile, validateTree, conceptOfPath, type ValidateReport } from "./registry/validate-tree.js";
 export { ConceptFileError, parseGuardrail, readGuardrail } from "./registry/concept-file.js";
-export { isRegistryYaml } from "./registry/directories.js";
+export { HOME_REGISTRY_DIRECTORIES, isRegistryYaml } from "./registry/directories.js";
 export { guardrailRefReport, type GuardrailLookup, type GuardrailRefReport } from "./registry/guardrail-refs.js";
 export { lowerGuardrail, GUARDRAIL_POINTS } from "./registry/schemas/guardrail.js";
 export { locateProblems } from "./registry/semantic.js";

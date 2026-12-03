@@ -41,6 +41,7 @@ test("loaded pack content drift is detected without changing its version or lock
       enabled: true,
       config: {},
       problems: [],
+      loadProblems: [],
       warnings: [],
     });
     const first = configurationFingerprint(ctx.engine, ctx.home);

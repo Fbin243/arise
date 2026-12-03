@@ -29,6 +29,7 @@ export interface Ambiguity {
 export interface Layered {
   registries: Registries;
   problems: string[];
+  loadProblems: string[];
   diagnostics: ConfigProblem[];
   packs: LoadedPack[];
   plainLayers: Layer[];
@@ -197,6 +198,7 @@ export function loadLayered(input: LayerInput): Layered {
   ];
   const base = loadRegistriesUnchecked(plainLayers);
   const problems = [...base.problems, ...packs.flatMap((pack) => pack.problems)];
+  const loadProblems = [...base.problems, ...packs.flatMap((pack) => pack.loadProblems)];
   const diagnostics = [...base.diagnostics];
   const per: PerPack = new Map();
   for (const pack of active) {
@@ -204,6 +206,7 @@ export function loadLayered(input: LayerInput): Layered {
     const loaded = loadRegistriesUnchecked([layer]);
     per.set(pack.id, { registries: loaded.registries });
     problems.push(...loaded.problems);
+    loadProblems.push(...loaded.problems);
     diagnostics.push(...loaded.diagnostics);
   }
   const ctx: CombineContext = { registries: base.registries, builtin, active, per };
@@ -232,5 +235,5 @@ export function loadLayered(input: LayerInput): Layered {
     watchers: folded.watchers.registry,
   };
   const ambiguous = Object.values(folded).flatMap((f) => f.ambiguous);
-  return { registries, problems, diagnostics, packs, plainLayers, ambiguous };
+  return { registries, problems, loadProblems, diagnostics, packs, plainLayers, ambiguous };
 }

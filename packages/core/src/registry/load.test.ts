@@ -30,6 +30,16 @@ test("loads current entries without a marker and excludes disabled entries", () 
   expect(enabledValues(loaded.registries.pipelines).map((p) => p.id)).toEqual(["p"]);
 });
 
+test("filters editor artifacts only in watched home directories", () => {
+  const home = tree({ "agents/.internal.yaml": "model: p/m\n", "watchers/.draft.yaml": "[" });
+  const project = tree({ ".arise/watchers/.internal.yaml": "run: poll.sh\nevery: 30s\n" });
+  const loaded = loadRegistriesUnchecked(standardLayers(home, project, "/nonexistent"));
+  expect(loaded.problems).toEqual([]);
+  expect(loaded.registries.agents.get(".internal")?.value.model).toBe("p/m");
+  expect(loaded.registries.watchers.get(".internal")?.source).toBe("project");
+  expect(loaded.registries.watchers.has(".draft")).toBe(false);
+});
+
 test("reports mapping errors and id mismatches regardless of marker", () => {
   const badCfg = tree({ "config.yaml": ":\n", "agents/a.yaml": "model: p/m\n" });
   const loaded = loadRegistriesUnchecked(standardLayers(badCfg, null, "/nonexistent"));
