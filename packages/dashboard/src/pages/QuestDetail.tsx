@@ -18,6 +18,7 @@ import { QuestProgress } from "../components/QuestProgress";
 import { QuestTimeline } from "../components/QuestTimeline";
 import { Markdown } from "../components/Markdown";
 import { factLinks } from "../links";
+import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
 import {
   actions,
@@ -287,7 +288,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
 });
 
 export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { data, error } = useQuery({ queryKey: ["quest", id], queryFn: () => api.quest(id) });
+  const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
   return (
     <section aria-label="Quest detail" className="min-w-0">
       <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>

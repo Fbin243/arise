@@ -1,0 +1,283 @@
+import { afterAll, afterEach, expect, jest, test } from "bun:test";
+import { createApiClient } from "@arise/client";
+import { environmentManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Window } from "happy-dom";
+import { act, type ReactNode } from "react";
+import { type QuestDetail, setHttpClient } from "../api";
+import { CommandPalette } from "../components/CommandPalette";
+import { useLiveUpdates } from "../live";
+import { isEventStreamReady } from "../sse";
+import { QuestsPage } from "./QuestsPage";
+
+const window = new Window({ url: "http://quest-freshness.test" });
+class Source extends window.EventTarget {
+  static instances: Source[] = [];
+  closed = false;
+  constructor(readonly url: string) {
+    super();
+    Source.instances.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+  send(type: string, data = "") {
+    this.dispatchEvent(new window.MessageEvent(type, { data }));
+  }
+}
+
+const saved = new Map<string, PropertyDescriptor | undefined>();
+for (const [key, value] of Object.entries({
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  EventSource: Source,
+  IS_REACT_ACT_ENVIRONMENT: true,
+})) {
+  saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+}
+const { createRoot } = await import("react-dom/client");
+const serverEnvironment = environmentManager.isServer();
+const visibility = { value: "visible", configurable: true };
+let cleanup = () => undefined;
+
+afterEach(async () => {
+  await act(cleanup);
+  Source.instances = [];
+  Reflect.deleteProperty(document, "visibilityState");
+  jest.useRealTimers();
+  environmentManager.setIsServer(() => serverEnvironment);
+});
+afterAll(async () => {
+  for (const [key, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+  await window.happyDOM.close();
+});
+
+function quest(id: string, title: string): QuestDetail {
+  return {
+    id, title, repoId: "repo", branch: null, slug: id, stage: "done", activity: "inactive",
+    status: "done", lane: "cleared", needsHumanReason: null, worktree: null, pause: null,
+    progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0,
+    startedAt: null, updatedAt: 0, sessions: [], sessionId: null, prompt: "Task", pipeline: "pipeline",
+    route: null, events: [], costs: [], steps: [],
+  };
+}
+
+function Live() {
+  useLiveUpdates();
+  return null;
+}
+
+function page(id: string | null = null) {
+  return <QuestsPage route={{ tab: "quests", id }} />;
+}
+
+function setup() {
+  jest.useFakeTimers();
+  environmentManager.setIsServer(() => false);
+  Object.defineProperty(document, "visibilityState", visibility);
+  document.documentElement.setAttribute("data-motion", "reduce");
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } });
+  const paths: string[] = [];
+  const quests = new Map([["one", quest("one", "Original quest")], ["two", quest("two", "Other quest")]]);
+  setHttpClient(createApiClient(window.location.origin, async (input) => {
+    const { pathname } = new URL(String(input));
+    paths.push(pathname);
+    if (pathname === "/api/quests") return Response.json([...quests.values()]);
+    if (pathname.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
+    if (pathname.endsWith("/forms")) return Response.json({ forms: [] });
+    if (pathname.endsWith("/transcript")) return Response.json({ sessions: [] });
+    return Response.json(quests.get(pathname.split("/").at(-1) ?? "") ?? []);
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  cleanup = () => { root.unmount(); client.clear(); host.remove(); };
+  return {
+    host, client, quests,
+    count: (id?: string) => paths.filter((path) => path === (id ? `/api/quests/${id}` : "/api/quests")).length,
+    render: (children: ReactNode, live = true) => {
+      root.render(<QueryClientProvider client={client}>{live && <Live />}{children}</QueryClientProvider>);
+    },
+  };
+}
+
+function source() {
+  const [stream] = Source.instances;
+  if (!stream || stream.url !== "/api/events") throw new Error("Missing dashboard event stream");
+  return stream;
+}
+
+async function advance(ms: number) {
+  await act(async () => { jest.advanceTimersByTime(ms); });
+}
+
+async function event(type: string, data?: string) {
+  await act(async () => source().send(type, data));
+}
+
+function visibilityTo(state: "visible" | "hidden") {
+  Object.defineProperty(document, "visibilityState", { ...visibility, value: state });
+  window.dispatchEvent(new window.Event("visibilitychange"));
+}
+
+test("a fresh board remounts after one second with rows, no busy state and no new request", async () => {
+  const { host, render, count } = setup();
+  await act(async () => render(page()));
+  await advance(1);
+  expect(count()).toBe(1);
+  await act(async () => render(null));
+  await advance(2000);
+  await act(async () => render(page()));
+  expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("Original quest");
+  expect(host.querySelector("[aria-busy]")).toBeNull();
+  expect(count()).toBe(1);
+});
+
+test("list and detail refetch on return at the five-minute freshness boundary without dropping cached data", async () => {
+  const { host, client, render, count } = setup();
+  const observers = <>{page()}{page("one")}</>;
+  await act(async () => render(observers));
+  await advance(1);
+  const fetchedAt = client.getQueryState(["quests"])?.dataUpdatedAt;
+  if (fetchedAt === undefined) throw new Error("Missing quest list fetch");
+  await act(async () => render(null));
+  await advance(fetchedAt + 299_999 - Date.now());
+  await act(async () => render(observers));
+  expect([count(), count("one")]).toEqual([1, 1]);
+  await act(async () => render(null));
+  await advance(1);
+  act(() => render(observers));
+  expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("Original quest");
+  expect(host.querySelector('[aria-label="Quest detail"] h2')?.textContent).toBe("Original quest");
+  expect([count(), count("one")]).toEqual([2, 2]);
+  await act(async () => {});
+});
+
+test("the palette shares the cached list without polling and the list is retained for ten inactive minutes", async () => {
+  const { host, client, render, count } = setup();
+  await act(async () => render(page()));
+  await advance(1);
+  await act(async () => render(null));
+  await advance(2000);
+  await act(async () => render(<CommandPalette onClose={() => undefined} onPick={() => undefined} />));
+  const search = host.querySelector("dialog input");
+  if (!search) throw new Error("Missing palette search");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(search, "Original quest");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.textContent).toContain("Original quest");
+  await advance(45_000);
+  expect(count()).toBe(1);
+  await act(async () => render(null));
+  await advance(599_999);
+  expect(client.getQueryData(["quests"])).toBeDefined();
+  await advance(1);
+  expect(client.getQueryData(["quests"])).toBeUndefined();
+});
+
+test("change refreshes only the affected quest detail and ready reconciles all active quest queries", async () => {
+  const { host, quests, render, count } = setup();
+  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await advance(1);
+  await event("ready");
+  await advance(50);
+  expect([count(), count("one"), count("two")]).toEqual([2, 2, 2]);
+  quests.set("one", quest("one", "Changed quest"));
+  await event("change", JSON.stringify([{ entity: "quests", entity_id: "one" }]));
+  await advance(50);
+  await advance(1);
+  expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("Changed quest");
+  expect(host.querySelector('[aria-label="Quest detail"] h2')?.textContent).toBe("Changed quest");
+  expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
+  await event("error");
+  await event("ready");
+  await advance(50);
+  expect([count(), count("one"), count("two")]).toEqual([4, 4, 3]);
+  expect(Source.instances).toHaveLength(1);
+});
+
+test("ready marks inactive quests stale while cached rows and same-quest details remain immediately usable", async () => {
+  const { host, client, render, count } = setup();
+  await act(async () => render(<>{page()}{page("one")}</>));
+  await advance(1);
+  await act(async () => render(null));
+  await event("ready");
+  await advance(50);
+  expect([count(), count("one")]).toEqual([1, 1]);
+  expect(client.getQueryState(["quests"])?.isInvalidated).toBe(true);
+  expect(client.getQueryState(["quest", "one"])?.isInvalidated).toBe(true);
+  act(() => render(<>{page()}{page("one")}</>));
+  expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("Original quest");
+  expect(host.querySelector('[aria-label="Quest board"]')?.parentElement?.hasAttribute("aria-busy")).toBe(false);
+  expect(host.querySelector('[aria-label="Quest detail"] h2')?.textContent).toBe("Original quest");
+  await advance(1);
+  expect([count(), count("one")]).toEqual([2, 2]);
+});
+
+test("navigating to a cold quest never carries over the previous quest's actions", async () => {
+  const { host, render, count } = setup();
+  await act(async () => render(page("one")));
+  await advance(1);
+  expect(Boolean(host.querySelector('button [title="Stop"]'))).toBe(true);
+  act(() => render(page("two")));
+  expect(Boolean(host.querySelector('button [title="Stop"]'))).toBe(false);
+  expect(host.textContent).not.toContain("Original quest");
+  await act(async () => {});
+  await advance(1);
+  expect(host.querySelector('[aria-label="Quest detail"] h2')?.textContent).toBe("Other quest");
+  expect([count("one"), count("two")]).toEqual([1, 1]);
+});
+
+test("list and detail poll every 45 seconds only when visible and awaiting a ready stream", async () => {
+  const { render, count } = setup();
+  const observers = <>{page()}{page("one")}</>;
+  await act(async () => render(observers));
+  await event("open");
+  expect(isEventStreamReady()).toBe(false);
+  await advance(44_999);
+  expect([count(), count("one")]).toEqual([1, 1]);
+  await advance(1);
+  expect([count(), count("one")]).toEqual([2, 2]);
+  await advance(45_000);
+  expect([count(), count("one")]).toEqual([3, 3]);
+  await act(async () => visibilityTo("hidden"));
+  await advance(45_000);
+  expect([count(), count("one")]).toEqual([3, 3]);
+  await act(async () => visibilityTo("visible"));
+  await event("ready");
+  await advance(50);
+  expect([count(), count("one")]).toEqual([4, 4]);
+  await advance(45_000);
+  expect([count(), count("one")]).toEqual([4, 4]);
+  await event("error");
+  await advance(44_999);
+  expect([count(), count("one")]).toEqual([4, 4]);
+  await advance(1);
+  expect([count(), count("one")]).toEqual([5, 5]);
+  await event("ready");
+  await advance(50);
+  const stream = source();
+  expect(isEventStreamReady()).toBe(true);
+  await act(async () => render(observers, false));
+  expect(stream.closed).toBe(true);
+  expect(isEventStreamReady()).toBe(false);
+  await event("ready");
+  expect(isEventStreamReady()).toBe(false);
+  await advance(45_000);
+  expect([count(), count("one")]).toEqual([7, 7]);
+  await act(async () => render(null, false));
+  await advance(90_000);
+  expect([count(), count("one")]).toEqual([7, 7]);
+  expect(Source.instances).toHaveLength(1);
+});
