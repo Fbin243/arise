@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const BENCHMARK = "packages/core/src/jobs/bench.test.ts";
 const SUBPROCESS_TESTS = [
   "packages/adapters/src/runtime-opencode/server.test.ts",
+  "packages/adapters/src/script-runner.test.ts",
   "packages/server/src/app/quest-crash.test.ts",
   "packages/server/src/upgrade/worker-ports.test.ts",
   "tests/packs-research.test.ts",
@@ -49,4 +50,4 @@ test("benchmark and subprocess suites stay out of the parallel phase and contrib
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
-});
+}, 60_000);

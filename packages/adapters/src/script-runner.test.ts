@@ -36,9 +36,8 @@ describe("script runner", () => {
   });
 
   it("caps the captured output", async () => {
-    const r = await run.run({ ...base, path: script("big.sh", '#!/bin/sh\nhead -c 50000 /dev/zero | tr "\\0" x\n'), maxOutputBytes: 1000 });
-    expect(r.stdout).toHaveLength(1000);
-    expect(r.truncated).toBe(true);
+    const r = await run.run({ ...base, path: script("big.sh", "#!/bin/sh\nprintf '%050000d' 0\n"), maxOutputBytes: 1000 });
+    expect(r).toEqual({ exitCode: 0, stdout: "0".repeat(1000), stderr: "", timedOut: false, truncated: true });
   });
 
   it("runs non-executable scripts through their interpreter and resolves PATH commands", async () => {
