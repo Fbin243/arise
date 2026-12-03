@@ -33,7 +33,7 @@ function namedTools(text: string): Set<string> {
 
 test("shipped skills use product contracts instead of development milestones or editorial version pins", async () => {
   const files = await documents();
-  expect(files).toHaveLength(20);
+  expect(files).toHaveLength(21);
   for (const { path, text } of files) {
     expect(text, path).not.toMatch(developmentAuthority);
     expect(path).not.toMatch(/-v\d+\.md$/);
