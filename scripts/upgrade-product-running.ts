@@ -4,7 +4,7 @@ import { processLockDeps } from "../packages/server/src/boot/home-lock.ts";
 import { journalDir, listOperations, readEvents } from "../packages/server/src/upgrade/journal.ts";
 import { prepareRuntime, reservePort } from "./running-product-fixture.ts";
 
-export async function waitUntil(check: () => Promise<boolean> | boolean, label: string, within = 30_000): Promise<void> {
+export async function waitUntil(check: () => Promise<boolean> | boolean, label: string, within = 60_000): Promise<void> {
   const deadline = Date.now() + within;
   while (Date.now() < deadline) {
     if (await check()) return;

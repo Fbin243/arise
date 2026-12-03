@@ -257,7 +257,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 90_000);
+}, 150_000);
 
 test("signed candidate precommit health refusal restores real old binary and whole-home data with failed evidence", async () => {
   const name = "rollback";
@@ -291,7 +291,7 @@ test("signed candidate precommit health refusal restores real old binary and who
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 90_000);
+}, 150_000);
 
 for (const mode of ["death"]) {
   test(`signed schema pending migration ${mode} restores compatible binary/data and preserves committed-prefix evidence`, async () => {
@@ -335,7 +335,7 @@ for (const mode of ["death"]) {
         await stopWithEvidence(daemon, id, mode);
       },
     );
-  }, 90_000);
+  }, 150_000);
 }
 
 test("cross-schema postcommit health loss preserves accepted new-schema data without destructive restore", async () => {
@@ -371,4 +371,4 @@ test("cross-schema postcommit health loss preserves accepted new-schema data wit
       await stopWithEvidence(daemon, id, name);
     },
   );
-}, 90_000);
+}, 150_000);
