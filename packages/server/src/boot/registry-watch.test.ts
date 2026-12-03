@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { manualRegistryNotifications } from "./registry-watch-fixture.js";
 import { RegistryWatch } from "./registry-watch.js";
 
 const DIRECTORIES = ["watchers", "pipelines", "cron", "actions", "events"];
@@ -43,11 +44,13 @@ function fixture(
 for (const operation of ["creation", "editing", "deletion"]) {
   test(`observes YAML ${operation} in all five directories across reload batches`, async () => {
     const files = DIRECTORIES.map((dir, i) => `${dir}/definition.${i % 2 === 0 ? "yaml" : "yml"}`).sort();
-    const { home, batches, errors } = fixture({}, DIRECTORIES, operation === "creation" ? [] : files);
+    const notifications = manualRegistryNotifications();
+    const { home, batches, errors } = fixture({ watch: notifications.watch }, DIRECTORIES, operation === "creation" ? [] : files);
     const change = (file: string) => {
       const path = join(home, file);
       if (operation === "deletion") rmSync(path);
       else writeFileSync(path, "{enabled: false}");
+      notifications.notify(dirname(path), basename(path));
     };
     const [first, ...rest] = files;
     if (!first) throw new Error("Missing registry file fixture");

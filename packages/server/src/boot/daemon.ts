@@ -263,7 +263,7 @@ async function startOwned(vars: Vars, lock: Extract<Acquired, { ok: true }>, boo
   const infra = await buildInfrastructure(vars);
   const service = await initializeOwned(infra, boot);
   let ready = false;
-  const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, () => ready);
+  const registryReload = startRegistryReload(infra.cfg.home, service, infra.log, { ready: () => ready });
   try {
     const daemon = await serveOwned({ infra, lock, boot, service, stopRegistryReload: () => registryReload?.stop() }, vars);
     ready = true;

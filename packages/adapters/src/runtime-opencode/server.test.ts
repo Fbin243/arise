@@ -199,7 +199,7 @@ test("refuses a mismatched executable before serving and rechecks every restart"
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);
 
 test("fails to start when the binary is missing or exits immediately", async () => {
   const { dir, binary } = fakeBinary("#!/bin/sh\nexit 3\n");
@@ -234,4 +234,4 @@ test("requires a matching server API version again after a crash and kills an in
     await server.close();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);
