@@ -112,7 +112,7 @@ test("live log turns order a reused session after review and only the latest tur
     expect(container.textContent).not.toContain("$12");
     await act(async () => root.render(render(false)));
     expect(container.querySelectorAll("[data-log-running]")).toHaveLength(0);
-    expect(turns[2]?.querySelector("details")?.open).toBe(false);
+    expect(turns.map((turn) => turn.querySelector("details")?.open)).toEqual([false, false, true]);
     expect(container.textContent).not.toContain("Review");
   } finally {
     await act(async () => root.unmount());
