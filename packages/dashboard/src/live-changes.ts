@@ -2,7 +2,7 @@ import { isRecord } from "./json";
 
 export const reconcileKeys: string[][] = [["quests"], ["quest"], ["timeline"], ["transcript"], ["watches"]];
 
-const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs"]);
+const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs", "step_state"]);
 
 function keysFor(entity: string, change: Record<string, unknown>): string[][] {
   const questData = questDataEntities.has(entity);

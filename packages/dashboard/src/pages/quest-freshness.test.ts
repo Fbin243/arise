@@ -3,8 +3,9 @@ import { createApiClient } from "@arise/client";
 import { environmentManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act, createElement, Fragment, type ReactNode } from "react";
+import { displayOf } from "../../../core/src/lifecycle";
 import { Store } from "../../../core/src/store/index";
-import { ChangeBroadcaster } from "../../../server/src/infra/cdc";
+import { type Change, ChangeBroadcaster } from "../../../server/src/infra/cdc";
 import { type QuestDetail, setHttpClient } from "../api";
 import { CommandPalette } from "../components/CommandPalette";
 import { useLiveUpdates } from "../live";
@@ -87,7 +88,7 @@ function pages(...ids: (string | null)[]) {
   return createElement(Fragment, null, ...ids.map(page));
 }
 
-function setup(readFacts?: (id: string) => Record<string, unknown>) {
+function setup(project: (q: QuestDetail) => object = (q) => q) {
   jest.useFakeTimers();
   environmentManager.setIsServer(() => false);
   Object.defineProperty(document, "visibilityState", visibility);
@@ -95,16 +96,15 @@ function setup(readFacts?: (id: string) => Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } });
   const paths: string[] = [];
   const quests = new Map([["one", quest("one", "Original quest")], ["two", quest("two", "Other quest")]]);
-  const withFacts = (q: QuestDetail) => readFacts ? { ...q, facts: readFacts(q.id) } : q;
   setHttpClient(createApiClient(window.location.origin, async (input) => {
     const { pathname } = new URL(String(input));
     paths.push(pathname);
-    if (pathname === "/api/quests") return Response.json([...quests.values()].map(withFacts));
+    if (pathname === "/api/quests") return Response.json([...quests.values()].map(project));
     if (pathname.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
     if (pathname.endsWith("/forms")) return Response.json({ forms: [] });
     if (pathname.endsWith("/transcript")) return Response.json({ sessions: [] });
     const q = quests.get(pathname.split("/").at(-1) ?? "");
-    return Response.json(q ? withFacts(q) : []);
+    return Response.json(q ? project(q) : []);
   }));
   const host = document.createElement("div");
   document.body.append(host);
@@ -123,6 +123,19 @@ function source() {
   const [stream] = Source.instances;
   if (!stream || stream.url !== "/api/events") throw new Error("Missing dashboard event stream");
   return stream;
+}
+
+function setupStore(store: Store, project: (q: QuestDetail) => object) {
+  const cdc = new ChangeBroadcaster(store);
+  const notices: Change[] = [];
+  const unsubscribe = cdc.subscribe((changes) => {
+    notices.push(...changes);
+    source().send("change", JSON.stringify(changes));
+  });
+  const rig = setup(project);
+  const unmount = cleanup;
+  cleanup = () => { unsubscribe(); unmount(); store.close(); };
+  return { ...rig, cdc, notices };
 }
 
 async function advance(ms: number) {
@@ -243,15 +256,7 @@ test.each([
   const url = "https://example.test/changes/42";
   store.facts.set("one", "pr.number", 42);
   store.facts.set("one", "pr.url", url);
-  const cdc = new ChangeBroadcaster(store);
-  const notices: unknown[] = [];
-  cdc.subscribe((changes) => {
-    notices.push(...changes);
-    source().send("change", JSON.stringify(changes));
-  });
-  const { host, render, count } = setup((id) => store.facts.all(id));
-  const unmount = cleanup;
-  cleanup = () => { unmount(); store.close(); };
+  const { host, render, count, cdc, notices } = setupStore(store, (q) => ({ ...q, facts: store.facts.all(q.id) }));
   const boardRow = () => host.querySelector('[data-nav-item="one"]')?.textContent;
   const detailLink = () => [...host.querySelectorAll('[aria-label="Quest detail"] a')].find((link) => link.textContent === "Open PR");
   await act(async () => render(pages(null, "one", "two")));
@@ -271,6 +276,33 @@ test.each([
   expect(boardRow()).not.toContain("PR #42");
   expect(detailLink()).toBeUndefined();
   expect(notices).toEqual([expect.objectContaining({ entity, entity_id: "one", op })]);
+  expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
+});
+
+test("a status hint alone updates the board lane and affected detail while SSE is ready", async () => {
+  const store = new Store(":memory:");
+  store.quests.insert({ id: "one", repoId: null, title: "Original quest", prompt: "Task", pipeline: "pipeline", at: 1 });
+  const { host, render, count, cdc, notices } = setupStore(store, (q) => q.id === "one" ? { ...q, ...displayOf(store, q.id) } : q);
+  const card = () => host.querySelector('[data-nav-item="one"]');
+  const detailStatus = () => host.querySelector('[aria-label="Quest detail"] header span')?.textContent;
+  await act(async () => render(pages(null, "one", "two")));
+  await advance(1);
+  await event("ready");
+  await advance(50);
+  await advance(1);
+  expect([count(), count("one"), count("two")]).toEqual([2, 2, 2]);
+  expect(card()?.closest("section")?.getAttribute("aria-label")).toBe("Hunting");
+  expect(card()?.textContent).toContain("idle");
+  expect(detailStatus()).toBe("idle");
+  store.stepState.setHint("one", { status: "review_requested", lane: "needs_you" });
+  await act(async () => cdc.tick());
+  await advance(50);
+  await advance(1);
+  expect(isEventStreamReady()).toBe(true);
+  expect(notices).toEqual([expect.objectContaining({ entity: "step_state", entity_id: "one", questId: null, op: "insert" })]);
+  expect(card()?.closest("section")?.getAttribute("aria-label")).toBe("Penalty zone");
+  expect(card()?.textContent).toContain("review requested");
+  expect(detailStatus()).toBe("review requested");
   expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
 });
 
