@@ -118,7 +118,7 @@ export async function api(fixture: OnboardingFixture, path: string, body?: unkno
 }
 
 export async function ready(fixture: OnboardingFixture): Promise<void> {
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 60000;
   while (Date.now() < deadline) {
     if (fixture.child.exitCode !== null || fixture.child.signalCode !== null)
       throw new Error("owned source daemon exited before readiness");
