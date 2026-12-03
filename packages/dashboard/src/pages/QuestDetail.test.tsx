@@ -7,6 +7,7 @@ import { setHttpClient, type QuestDetail, type TranscriptSession } from "../api"
 import * as transcript from "../transcript";
 import { Detail } from "./QuestDetail";
 import { ToastProvider } from "../components/Toast";
+import { decisionView, session } from "./quest-detail-fixture";
 
 const window = new Window({ url: "http://quest.test" });
 const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -35,10 +36,6 @@ const quest: QuestDetail = {
   plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
   sessions: ["session"], sessionId: "session", prompt: "Task", pipeline: "pipeline", route: null,
   events: [], costs: [], steps: [],
-};
-const session: TranscriptSession = {
-  sessionId: "session", agent: "builder", title: "Work", created: 1, cost: 0,
-  entries: Array.from({ length: 2000 }, (_, index) => ({ kind: "text", ts: index + 1, text: `Log ${index}`, truncated: false })),
 };
 
 async function edit(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -83,40 +80,6 @@ for (const [label, path, body] of [
       await view.close();
     }
   });
-}
-
-async function decisionView(data: QuestDetail, post: (request: Request) => Promise<Response>) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  let refreshes = 0;
-  client.setQueryData(["quest", "q"], data);
-  client.setQueryData(["transcript", "q"], { sessions: [session] });
-  client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
-  setHttpClient(createApiClient("http://quest.test", async (input, init) => {
-    const request = new Request(input, init);
-    if (request.method === "POST") return post(request);
-    if (request.url.endsWith("/transcript")) return Response.json({ sessions: [session] });
-    if (request.url.endsWith("/forms")) return Response.json({ forms: [] });
-    if (request.url.endsWith("/timeline")) return Response.json({ transitions: [], costs: [] });
-    refreshes += 1;
-    return Response.json(client.getQueryData(["quest", "q"]));
-  }));
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  await act(async () => root.render(<QueryClientProvider client={client}><Detail id="q" onClose={() => undefined} /></QueryClientProvider>));
-  return {
-    host,
-    refreshes: () => refreshes,
-    update: (next: QuestDetail) => act(async () => {
-      client.setQueryData(["quest", "q"], next);
-      await Bun.sleep(10);
-    }),
-    close: async () => {
-      await act(async () => root.unmount());
-      client.clear();
-      host.remove();
-    },
-  };
 }
 
 function decisionButton(host: HTMLElement, label: string) {
@@ -178,29 +141,48 @@ test("plan changes preserve a draft on failure and serialize all panel decisions
   }
 });
 
+function dispatchDecision(control: HTMLButtonElement) {
+  if (control.type === "submit") control.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  else control.click();
+}
+
 for (const [first, second, path, body] of [
   ["Approve", "Stop", "/api/quests/q/decide", { choice: "approve" }],
   ["Reject", "Stop", "/api/quests/q/stop", { reason: "rejected by human" }],
   ["Stop", "Approve", "/api/quests/q/stop", {}],
+  ["Approve", "Re-arise", "/api/quests/q/decide", { choice: "approve" }],
+  ["Re-arise", "Approve", "/api/quests/q/restart", {}],
+  ["Approve", "Restart", "/api/quests/q/decide", { choice: "approve" }],
+  ["Restart", "Approve", "/api/quests/q/restart", { fromStart: true }],
 ] as const) {
   test(`${first} blocks a concurrent ${second} across the toolbar and panel`, async () => {
     const reply = Promise.withResolvers<Response>();
     const calls: unknown[] = [];
-    const view = await decisionView(planApproval, async (request) => {
+    const confirmed = first === "Restart" || second === "Restart";
+    const blocked = confirmed || first === "Re-arise" || second === "Re-arise";
+    const data = blocked ? {
+      ...quest,
+      facts: { "pr.number": 19, "pr.url": "https://example.org/pr/19" },
+      steps: [{ ...gate("merge", 40, 50), kind: "github.merge", status: "halted" as const }],
+    } : planApproval;
+    const view = await decisionView(data, async (request) => {
       calls.push([new URL(request.url).pathname, await request.json()]);
       return reply.promise;
     });
     try {
+      if (confirmed) await clickDecision(decisionButton(view.host, "Restart from beginning"));
       const start = decisionButton(view.host, first);
       const competing = decisionButton(view.host, second);
       expect(start.disabled || competing.disabled).toBe(false);
-      await act(async () => { start.click(); competing.click(); });
-      await clickDecision(competing);
+      await act(async () => { dispatchDecision(start); dispatchDecision(competing); });
+      await act(async () => { dispatchDecision(competing); await Bun.sleep(30); });
       expect(calls).toEqual([[path, body]]);
       expect(competing.disabled).toBe(true);
-      const result = first === "Stop" ? Response.json({ ok: true }) : Response.json({ error: "Unavailable" }, { status: 503 });
+      if (blocked) expect(decisionButton(view.host, "Restart from beginning").disabled).toBe(true);
+      const result = first === "Stop" || first === "Restart" ? Response.json({ ok: true }) : Response.json({ error: "Unavailable" }, { status: 503 });
       await act(async () => { reply.resolve(result); await Bun.sleep(30); });
       expect(competing.disabled).toBe(false);
+      if (first === "Restart") expect(view.host.querySelector('dialog[data-state="open"]')).toBeNull();
     } finally {
       reply.resolve(Response.json({ ok: true }));
       await view.close();

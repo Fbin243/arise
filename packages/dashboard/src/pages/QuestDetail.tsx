@@ -77,68 +77,61 @@ function flagsOf(data: QuestDetail): Flags {
   };
 }
 
-function useQuestActions(id: string, onRestart: () => void) {
-  const qc = useQueryClient();
-  const refresh = () => void qc.invalidateQueries();
-  const retry = useMutation({ mutationFn: () => api.retry(id), onSuccess: refresh });
-  const restart = useMutation({
-    mutationFn: () => api.restartQuest(id),
-    onSuccess: () => {
-      onRestart();
-      refresh();
-    },
-  });
-  const pauseQuest = useMutation({ mutationFn: () => api.pause(id), onSuccess: refresh });
-  return { retry, restart, pauseQuest };
-}
+const lockedActions = { stop: api.stop, reject: api.reject, retry: api.retry, restart: api.restartQuest };
+type LockedAction = keyof typeof lockedActions;
 
-type QuestActions = ReturnType<typeof useQuestActions>;
-
-function useTermination(id: string, lock: SubmissionLock) {
+function useLockedAction(id: string, lock: SubmissionLock, onRestart: () => void) {
   const client = useQueryClient();
-  const termination = useMutation({
-    mutationFn: (action: "stop" | "reject") => api.act(id, action),
-    onSuccess: () => client.invalidateQueries(),
+  const mutation = useMutation({
+    mutationFn: (action: LockedAction) => lockedActions[action](id),
+    onSuccess: (_result, action) => {
+      if (action === "restart") onRestart();
+      return client.invalidateQueries();
+    },
     onSettled: lock.release,
   });
-  return (action: "stop" | "reject") => {
-    if (lock.acquire()) termination.mutate(action);
+  return (action: LockedAction) => {
+    if (lock.acquire()) mutation.mutate(action);
   };
 }
 
 function ActionBar({
   data,
   flags,
-  controls,
+  hasDecision,
   lock,
 }: {
   data: QuestDetail;
   flags: Flags;
-  controls: { mutations: QuestActions; onRestart: () => void; hasDecision: boolean };
+  hasDecision: boolean;
   lock: SubmissionLock;
 }) {
   const { pr, blocked, paused, canPause } = flags;
-  const { mutations: m, onRestart, hasDecision } = controls;
-  const terminate = useTermination(data.id, lock);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const closeRestart = () => setConfirmRestart(false);
+  const submit = useLockedAction(data.id, lock, closeRestart);
+  const client = useQueryClient();
+  const pause = useMutation({ mutationFn: () => api.pause(data.id), onSuccess: () => client.invalidateQueries() });
   return (
+    <>
     <div className={actions}>
       {(blocked || paused) && (
-        <button type="button" className={button} onClick={() => m.retry.mutate()}>
+        <button type="button" className={button} disabled={lock.pending} onClick={() => submit("retry")}>
           <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
         </button>
       )}
-      {canPause && <PauseButton pending={m.pauseQuest.isPending} onPause={() => m.pauseQuest.mutate()} />}
+      {canPause && <PauseButton pending={pause.isPending} onPause={() => pause.mutate()} />}
       {(blocked || paused) && (
-        <button type="button" className={ghostButton} onClick={onRestart}>
+        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => setConfirmRestart(true)}>
           <ActionLabel icon="reset" label="Restart from beginning" />
         </button>
       )}
       {!hasDecision && (
-        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => terminate("reject")}>
+        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => submit("reject")}>
           <ActionLabel icon="close" label="Reject" />
         </button>
       )}
-      <button type="button" className={dangerButton} disabled={lock.pending} onClick={() => terminate("stop")}>
+      <button type="button" className={dangerButton} disabled={lock.pending} onClick={() => submit("stop")}>
         <ActionLabel icon="stop" label="Stop" />
       </button>
       {pr && (
@@ -148,6 +141,19 @@ function ActionBar({
       )}
       {data.sessionId && <ExternalLink href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</ExternalLink>}
     </div>
+    <Presence show={confirmRestart}>
+      <ConfirmDialog
+        title="Restart from the beginning?"
+        confirmLabel="Restart"
+        danger
+        disabled={lock.pending}
+        onConfirm={() => submit("restart")}
+        onCancel={closeRestart}
+      >
+        <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+      </ConfirmDialog>
+    </Presence>
+    </>
   );
 }
 
@@ -247,8 +253,6 @@ function SessionIds({ data }: { data: QuestDetail }) {
 }
 
 const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
-  const [confirmRestart, setConfirmRestart] = useState(false);
-  const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
   const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
   const decision = useMemo(() => decisionOf(data), [data]);
@@ -269,8 +273,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </p>
       {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
       <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
-        <ActionBar data={data} flags={flags} lock={lock}
-          controls={{ mutations: m, onRestart: () => setConfirmRestart(true), hasDecision: decision !== null }} />
+        <ActionBar data={data} flags={flags} lock={lock} hasDecision={decision !== null} />
       )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
@@ -286,18 +289,6 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       <Collapsible title="Events">
         <EventsTable events={data.events} />
       </Collapsible>
-      <Presence show={confirmRestart}>
-        <ConfirmDialog
-          title="Restart from the beginning?"
-          confirmLabel="Restart"
-          danger
-          disabled={m.restart.isPending}
-          onConfirm={() => m.restart.mutate()}
-          onCancel={() => setConfirmRestart(false)}
-        >
-          <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
-        </ConfirmDialog>
-      </Presence>
     </RepositoryLinks.Provider>
   );
 });
