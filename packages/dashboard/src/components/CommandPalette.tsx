@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { RegistryKind } from "../api";
 import { stepIndex } from "../dropdown";
 import { itemEntries, staticEntries, visibleEntries, type PaletteEntry, type PaletteItem } from "../palette";
+import { questListOptions } from "../quest-queries";
 import { useScope } from "../scope";
 import { useSettings } from "../settings-store";
 import { effectiveBindings } from "../shortcuts";
@@ -26,7 +27,7 @@ const KINDS: { kind: RegistryKind; tab: Tab; noun: string }[] = [
 
 function useItems(): PaletteItem[] {
   const { scope } = useScope();
-  const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests });
+  const quests = useQuery(questListOptions);
   const lists = useQueries({
     queries: KINDS.map((k) => ({
       queryKey: ["registry", "list", k.kind, scope.repo],

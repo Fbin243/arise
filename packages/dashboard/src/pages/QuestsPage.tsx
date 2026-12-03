@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useQuery } from "@tanstack/react-query";
-import { api, type Lane, type Quest } from "../api";
+import type { Lane, Quest } from "../api";
 import { matchesQuery } from "../filter";
 import { LANES } from "../lanes";
+import { questListOptions, useQuestFallback } from "../quest-queries";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
@@ -87,7 +88,7 @@ const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.br
 
 function QuestList({ view, onView }: ViewProps) {
   const { scope } = useScope();
-  const quests = useQuery({ queryKey: ["quests"], queryFn: api.quests, refetchInterval: 15000 });
+  const quests = useQuery({ ...questListOptions, ...useQuestFallback() });
   const [query, setQuery] = useState("");
   const [lane, setLane] = useState<LaneFilter>("all");
   const all = quests.data ?? [];

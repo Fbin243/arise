@@ -2,6 +2,20 @@ import { isRecord } from "./json";
 
 export const reconcileKeys: string[][] = [["quests"], ["quest"], ["timeline"], ["transcript"], ["watches"]];
 
+const questDataEntities = new Set(["quest_facts", "quest_steps", "step_outputs", "step_state"]);
+
+function keysFor(entity: string, change: Record<string, unknown>): string[][] {
+  const questData = questDataEntities.has(entity);
+  const owner = change["questId"] ?? (entity === "quests" || questData ? change["entity_id"] : null);
+  const quest = typeof owner === "string" && owner !== "" ? [owner] : [];
+  if (questData) return [["quests"], ["quest", ...quest]];
+  if (entity === "costs") return [["quests"], ["quest", ...quest], ["timeline", ...quest]];
+  if (quest.length > 0 || entity === "quests" || entity === "quest_events" || entity === "step_transitions") {
+    return [["quests"], ["quest", ...quest], ["timeline", ...quest], ["transcript", ...quest]];
+  }
+  return [];
+}
+
 export function changeKeys(data: string): string[][] {
   let parsed: unknown;
   try {
@@ -15,13 +29,7 @@ export function changeKeys(data: string): string[][] {
   for (const change of parsed) {
     if (!isRecord(change) || typeof change["entity"] !== "string") return reconcileKeys;
     const entity = change["entity"];
-    const questId = change["questId"] ?? (entity === "quests" ? change["entity_id"] : null);
-    if (typeof questId === "string") {
-      add(["quests"]);
-      for (const key of ["quest", "timeline", "transcript"]) add([key, questId]);
-    } else if (entity === "quest_events" || entity === "step_transitions") {
-      for (const key of ["quests", "quest", "timeline", "transcript"]) add([key]);
-    }
+    for (const key of keysFor(entity, change)) add(key);
     if (entity === "watch_instances" || entity === "watch_runs") add(["watches"]);
   }
   return [...keys.values()];

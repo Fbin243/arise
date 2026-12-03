@@ -16,6 +16,7 @@ interface WorkflowJob {
   environment?: string;
   if?: string;
   needs?: string | string[];
+  "runs-on"?: string;
   steps: WorkflowStep[];
   strategy?: { matrix: string };
 }
@@ -90,6 +91,15 @@ test("only macOS CI confirms isolated slow starts without raising its startup li
   ]);
   const release = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
   expect(release).not.toContain("--confirm-slow-startup");
+});
+
+test("retrying the primary CI check moves it and downstream Mac jobs off the original runner", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  const check = ci.jobs["check"];
+  const runner = `github.run_attempt != '1' && '["macos-15"]' || vars.ARISE_MAC_RUNNER`;
+  expect(check?.["runs-on"]).toBe(`\${{ fromJSON(${runner} || '["self-hosted","macOS","ARM64","arise"]') }}`);
+  expect(check?.steps.find((step) => step.run === "bun scripts/release-config.ts ci")?.env?.["ARISE_MAC_RUNNER"]).toBe(`\${{ ${runner} }}`);
+  expect(ciConfig({ ARISE_MAC_RUNNER: '["macos-15"]' })["ci_matrix"]).toBe('{"include":[{"os":["macos-15"]}]}');
 });
 
 for (const [file, jobName, commands] of [

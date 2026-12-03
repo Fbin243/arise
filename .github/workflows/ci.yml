@@ -13,7 +13,7 @@ jobs:
     if: >-
       (github.event.repository.private || vars.ARISE_MAC_RUNNER == '["macos-15"]') &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ fromJSON(vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
+    runs-on: ${{ fromJSON(github.run_attempt != '1' && '["macos-15"]' || vars.ARISE_MAC_RUNNER || '["self-hosted","macOS","ARM64","arise"]') }}
     timeout-minutes: 45
     outputs:
       ci_matrix: ${{ steps.config.outputs.ci_matrix }}
@@ -28,7 +28,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - id: config
         env:
-          ARISE_MAC_RUNNER: ${{ vars.ARISE_MAC_RUNNER }}
+          ARISE_MAC_RUNNER: ${{ github.run_attempt != '1' && '["macos-15"]' || vars.ARISE_MAC_RUNNER }}
           LINUX_CI: ${{ vars.ARISE_LINUX_CI }}
         run: bun scripts/release-config.ts ci
       - run: bun run lint
