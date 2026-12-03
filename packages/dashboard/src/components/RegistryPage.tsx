@@ -21,6 +21,7 @@ export interface RegistryConfig {
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
   facet?: Facet;
+  compact?: boolean;
   above?: (entry: EntryDetail, ctx: EditorContext) => ReactNode;
   below?: (entry: EntryDetail) => ReactNode;
 }
@@ -88,6 +89,7 @@ export function RegistryPage({
           describe={config.describe}
           mark={config.mark}
           facet={config.facet}
+          compact={config.compact}
           onSelect={select}
           onNew={() => {
             setCreating(true);

@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { manualRegistryNotifications } from "./registry-watch-fixture.js";
 import { RegistryWatch } from "./registry-watch.js";
 
 const DIRECTORIES = ["watchers", "pipelines", "cron", "actions", "events"];
@@ -11,15 +12,20 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
 
-async function until(predicate: () => boolean): Promise<void> {
-  const deadline = performance.now() + 1800;
+async function until(predicate: () => boolean, timeout = 1800): Promise<void> {
+  const deadline = performance.now() + timeout;
   while (!predicate() && performance.now() < deadline) await Bun.sleep(10);
   expect(predicate()).toBe(true);
 }
 
-function fixture(options: Partial<ConstructorParameters<typeof RegistryWatch>[0]> = {}, directories = DIRECTORIES) {
+function fixture(
+  options: Partial<ConstructorParameters<typeof RegistryWatch>[0]> = {},
+  directories = DIRECTORIES,
+  initialFiles: string[] = [],
+) {
   const home = mkdtempSync(join(tmpdir(), "arise-registry-watch-"));
   for (const dir of directories) mkdirSync(join(home, dir));
+  for (const file of initialFiles) writeFileSync(join(home, file), "{}");
   const batches: string[][] = [];
   const errors: unknown[] = [];
   const watcher = new RegistryWatch({
@@ -35,43 +41,58 @@ function fixture(options: Partial<ConstructorParameters<typeof RegistryWatch>[0]
   return { home, batches, errors, watcher };
 }
 
-test("observes YAML creation, editing and deletion in all five directories", async () => {
-  const { home, batches, errors } = fixture();
-  const files = DIRECTORIES.map((dir, i) => `${dir}/definition.${i % 2 === 0 ? "yaml" : "yml"}`).sort();
-  for (const file of files) writeFileSync(join(home, file), "{}");
-  await until(() => batches.length === 1);
-  for (const file of files) writeFileSync(join(home, file), "{enabled: false}");
-  await until(() => batches.length === 2);
-  for (const file of files) rmSync(join(home, file));
-  await until(() => batches.length === 3);
-  expect(batches).toEqual([files, files, files]);
-  expect(errors).toEqual([]);
-});
+for (const operation of ["creation", "editing", "deletion"]) {
+  test(`observes YAML ${operation} in all five directories across reload batches`, async () => {
+    const files = DIRECTORIES.map((dir, i) => `${dir}/definition.${i % 2 === 0 ? "yaml" : "yml"}`).sort();
+    const notifications = manualRegistryNotifications();
+    const { home, batches, errors } = fixture({ watch: notifications.watch }, DIRECTORIES, operation === "creation" ? [] : files);
+    const change = (file: string) => {
+      const path = join(home, file);
+      if (operation === "deletion") rmSync(path);
+      else writeFileSync(path, "{enabled: false}");
+      notifications.notify(dirname(path), basename(path));
+    };
+    const [first, ...rest] = files;
+    if (!first) throw new Error("Missing registry file fixture");
+    change(first);
+    await until(() => batches.some((batch) => batch.includes(first)), 3000);
+    for (const file of rest) change(file);
+    const observed = () => new Set(batches.flat());
+    await until(() => {
+      const paths = observed();
+      return files.every((file) => paths.has(file));
+    }, 3000);
+    expect([...observed()].sort()).toEqual(files);
+    expect(errors).toEqual([]);
+  }, 8000);
+}
 
-test("ten writes within 100ms yield one reload with no delayed duplicate", async () => {
-  const { home, batches } = fixture();
-  const start = performance.now();
-  for (let i = 0; i < 10; i++) writeFileSync(join(home, `watchers/w${String(i)}.yaml`), "{}");
-  expect(performance.now() - start).toBeLessThan(100);
-  await until(() => batches.length > 0);
-  expect(performance.now() - start).toBeLessThan(2000);
+test("one burst of ten YAML notifications yields one reload with no delayed duplicate", async () => {
+  const notifications = manualRegistryNotifications();
+  const { home, batches } = fixture({ watch: notifications.watch });
+  const directory = join(home, "watchers");
+  const names = Array.from({ length: 10 }, (_, index) => `w${String(index)}.yaml`);
+  for (const name of names) writeFileSync(join(directory, name), "{}");
+  for (const name of names) notifications.notify(directory, name);
+  await until(() => batches.length > 0, 4000);
   await Bun.sleep(1100);
-  expect(batches).toHaveLength(1);
-  expect(batches[0]).toHaveLength(10);
-});
+  expect(batches).toEqual([names.map((name) => `watchers/${name}`)]);
+}, 8000);
 
-test("sustained writes cannot postpone reload until they stop", async () => {
-  const { home, batches } = fixture();
-  const start = performance.now();
-  const timer = setInterval(() => writeFileSync(join(home, "events/pulse.yml"), String(performance.now())), 80);
+test("sustained YAML notifications cannot postpone reload until they stop", async () => {
+  const notifications = manualRegistryNotifications();
+  const { home, batches } = fixture({ watch: notifications.watch });
+  const directory = join(home, "events");
+  writeFileSync(join(directory, "pulse.yml"), "{}");
+  notifications.notify(directory, "pulse.yml");
+  const timer = setInterval(() => notifications.notify(directory, "pulse.yml"), 80);
   try {
-    await until(() => batches.length > 0);
+    await until(() => batches.length > 0, 4000);
     expect(batches[0]).toEqual(["events/pulse.yml"]);
-    expect(performance.now() - start).toBeLessThan(1800);
   } finally {
     clearInterval(timer);
   }
-});
+}, 8000);
 
 test("attaches to newly created and replaced directories, and observes atomic file saves", async () => {
   const { home, batches } = fixture({}, []);

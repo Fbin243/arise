@@ -1,12 +1,13 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
 import { setup } from "../app/test-support.js";
 import { writeLock } from "../packs/lock.js";
 import { hashTree } from "../packs/tree.js";
 import { startRegistryReload } from "./registry-reload.js";
+import { manualRegistryNotifications } from "./registry-watch-fixture.js";
 
 const EVENT_FILE = "events/demo.event.yaml";
 const ACTION_FILE = "actions/demo.action.yml";
@@ -31,14 +32,14 @@ function write(home: string, file: string, body: string): void {
   writeFileSync(path, body);
 }
 
-function fixture(files: Record<string, string> = {}) {
+function fixture(files: Record<string, string> = {}, options?: Parameters<typeof startRegistryReload>[3]) {
   const publish = { count: 0 };
   const ctx = setup({}, undefined, files, { onRegistriesReload: () => publish.count++ });
   mkdirSync(join(ctx.home, "watchers"), { recursive: true });
   ctx.engine.reloadAll();
   const logs: Array<Record<string, unknown>> = [];
   const log = pino({ level: "info" }, { write: (line) => logs.push(JSON.parse(line)) });
-  const watcher = startRegistryReload(ctx.home, ctx.engine, log);
+  const watcher = startRegistryReload(ctx.home, ctx.engine, log, options);
   const events = () => ctx.engine.store.events.bus([NAME], 0);
   cleanups.push(() => {
     watcher?.stop();
@@ -95,7 +96,12 @@ test("new on-disk watcher appears through the live HTTP API and actual CLI with 
 }, 30_000);
 
 test("malformed mixed edits preserve live base and project references, events, triggers and automation until corrected", async () => {
-  const f = fixture({ [EVENT_FILE]: EVENT, [ACTION_FILE]: ACTION, [CRON_FILE]: CRON });
+  const notifications = manualRegistryNotifications();
+  const f = fixture({ [EVENT_FILE]: EVENT, [ACTION_FILE]: ACTION, [CRON_FILE]: CRON }, { watch: notifications.watch });
+  const save = (file: string, body: string) => {
+    write(f.home, file, body);
+    notifications.notify(join(f.home, dirname(file)), basename(file));
+  };
   const { engine, rt } = f;
   const before = engine.config.baseRegistries;
   const beforeConfig = engine.config.baseConfig;
@@ -105,9 +111,9 @@ test("malformed mixed edits preserve live base and project references, events, t
   const beforeTriggers = engine.store.triggers.list();
   const beforePublication = f.publish.count;
   const reconcile = spyOn(engine.automation, "reconcile");
-  write(f.home, CRON_FILE, CRON.replace("1m", "2m"));
-  write(f.home, EVENT_FILE, "[");
-  write(f.home, ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
+  save(CRON_FILE, CRON.replace("1m", "2m"));
+  save(EVENT_FILE, "[");
+  save(ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
   const rejected = await attempts(f, 1);
   expect(rejected?.payload).toMatchObject({ source: "disk", files: [ACTION_FILE, CRON_FILE, EVENT_FILE], applied: false });
   expect(rejected?.payload["problems"]).toEqual([expect.stringContaining(EVENT_FILE)]);
@@ -123,12 +129,12 @@ test("malformed mixed edits preserve live base and project references, events, t
   expect(f.publish.count).toBe(beforePublication);
   expect(reconcile).not.toHaveBeenCalled();
 
-  write(f.home, EVENT_FILE, EVENT.replace("string", "number"));
-  write(f.home, ACTION_FILE, "run: [");
+  save(ACTION_FILE, "run: [");
+  save(EVENT_FILE, EVENT.replace("string", "number"));
   expect((await attempts(f, 2))?.payload).toMatchObject({ applied: false, problems: [expect.stringContaining(ACTION_FILE)] });
   expect(engine.config.baseActions.eventDecl("demo.event")).toBe(beforeDecl);
 
-  write(f.home, ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
+  save(ACTION_FILE, ACTION.replace("action.sh", "changed.sh"));
   expect((await attempts(f, 3))?.payload).toMatchObject({ applied: true, problems: [] });
   expect(engine.config.baseRegistries).not.toBe(before);
   expect(rt.pipeline.engineDeps).not.toBe(beforeRepo);
@@ -262,6 +268,26 @@ test("automatic reload is a startup opt-out, not a live toggle", async () => {
   expect(f.engine.config.baseRegistries.watchers.has("demo-watch")).toBe(false);
   expect(f.events()).toEqual([]);
 });
+
+test("disk changes queued before startup readiness apply when the daemon becomes ready", async () => {
+  const notifications = manualRegistryNotifications();
+  const checked = Promise.withResolvers<void>();
+  let ready = false;
+  const options = {
+    watch: notifications.watch,
+    ready: () => {
+      checked.resolve();
+      return ready;
+    },
+  };
+  const f = fixture({}, options);
+  write(f.home, WATCHER_FILE, WATCHER);
+  notifications.notify(join(f.home, "watchers"), basename(WATCHER_FILE));
+  await checked.promise;
+  expect(f.events()).toEqual([]);
+  ready = true;
+  expect((await attempts(f, 1))?.payload).toMatchObject({ applied: true, files: [WATCHER_FILE] });
+}, 10_000);
 
 test("maintenance defers disk batches and shutdown cancels queued work", async () => {
   const f = fixture();

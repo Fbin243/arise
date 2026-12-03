@@ -2,16 +2,19 @@ import type pino from "pino";
 import type { QuestService } from "../app/quest-service.js";
 import { RegistryWatch } from "./registry-watch.js";
 
+type ReloadOptions = Pick<ConstructorParameters<typeof RegistryWatch>[0], "ready" | "watch">;
+
 export function startRegistryReload(
   home: string,
   service: QuestService,
   log: Pick<pino.Logger, "info" | "warn">,
-  ready: () => boolean = () => true,
+  options: ReloadOptions = {},
 ): RegistryWatch | undefined {
   if (!service.config.baseConfig.registry.autoReload) return undefined;
   return new RegistryWatch({
     home,
-    ready: () => ready() && !service.maintenance.active,
+    ...options,
+    ready: () => options.ready?.() !== false && !service.maintenance.active,
     reload(files) {
       const { applied, problems } = service.reloadAll({ atomic: true });
       const payload = { source: "disk", files, applied, problems };
