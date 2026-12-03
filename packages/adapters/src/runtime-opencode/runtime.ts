@@ -30,6 +30,7 @@ import { claudeQuota } from "../claude-quota.js";
 import { createRuntimeForms } from "./forms.js";
 import { readResult } from "./read-result.js";
 import { responsePrompt } from "./result.js";
+import type { AriseConfig } from "@arise/core";
 
 export interface OpenCodeRuntimeOptions {
   priceMessage?: PriceMessage;
@@ -38,6 +39,7 @@ export interface OpenCodeRuntimeOptions {
   env?: (name: string) => string | undefined;
   inheritedEnv?: NodeJS.ProcessEnv;
   home?: string;
+  contextLimits?: AriseConfig["contextLimits"] | undefined;
   warn?: (message: string) => void;
 }
 
@@ -470,6 +472,7 @@ async function connectOrDegrade(opts: OpenCodeRuntimeOptions): Promise<Host> {
       env: opts.inheritedEnv ?? {},
       lookup: opts.env ?? (() => undefined),
       warn: opts.warn ?? (() => undefined),
+      contextLimits: opts.contextLimits,
       settingsFile: join(opts.home ?? join(homedir(), ".arise"), "state", "profile-settings.json"),
     });
   } catch (error) {

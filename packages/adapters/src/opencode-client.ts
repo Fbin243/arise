@@ -1,4 +1,5 @@
 import { OpenCode as RemoteClient } from "@opencode/client";
+import type { AriseConfig } from "@arise/core";
 import { RuntimeConfig } from "./runtime-opencode/config.js";
 import { startOwnedServer } from "./runtime-opencode/server.js";
 import type { Profile } from "./runtime-opencode/policy.js";
@@ -41,8 +42,9 @@ export async function connectService(options: {
   warn: (message: string) => void;
   settingsFile?: string;
   accountWorker?: boolean;
+  contextLimits?: AriseConfig["contextLimits"] | undefined;
 }): Promise<Host> {
-  const config = new RuntimeConfig(options.root, options.lookup, options.warn);
+  const config = new RuntimeConfig(options.root, options.lookup, options.warn, options.contextLimits);
   const server = await startOwnedServer(options);
   const longPollFetch: typeof globalThis.fetch = Object.assign(
     async (input: Parameters<typeof globalThis.fetch>[0], init?: RequestInit) => {

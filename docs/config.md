@@ -66,6 +66,7 @@ Additional top-level keys:
 - `summarizer.model`: model used for summaries and branch naming, falling back to `model`. Without either, logs are truncated without an LLM and branch naming uses its non-LLM fallback.
 - `limits.byLabel.<key>.<value>`: optional positive `maxConcurrent` and `maxCostPerDayUsd`; no label limits by default.
 - `limits.semaphores`: optional positive `global` and per-id maps `agent`, `model`, `runtime` for agent-run concurrency. Maps default to `{}`; no global semaphore limit is set by default.
+- `contextLimits`: daemon-wide [OpenCode context limits](#opencode-context-limits).
 - `recovery`: retry, restart and watchdog settings; see [Recovery](recovery.md).
 - `observability.otlp`: `enabled` (default `false`), optional `endpoint`, `serviceName` (default `arise`), `headerEnv` (HTTP header to secret-variable name, default `{}`). Restart after exporter changes.
 - `modules.<id>`: built-in integration settings, default `{}`. `GET /api/integrations` reports state, contributions and problems, not configuration schemas. Bundled pack details expose their `configSchema` through `GET /api/packs/:owner/:name`.
@@ -73,6 +74,26 @@ Additional top-level keys:
 `agents` defaults to `{}`; `summarizer.model` is unset. Cost limits depend on reported or estimated usage costs, not provider-side spending restrictions. Messages without usage and without a reported cost are excluded.
 
 Pack declarations and settings also live in `config.yaml`; see [Packs](packs.md). Use pack settings commands or endpoints for API edits to `packs`, not the general config PUT endpoint.
+
+### OpenCode context limits
+
+Set `contextLimits` in `$ARISE_HOME/config.yaml`. Project configuration does not override it. These limits configure Dynamic Context Pruning (DCP) for Arise-owned OpenCode servers, including managed account workers. They do not modify personal OpenCode servers or change a model's context window.
+
+```yaml
+contextLimits:
+  default: { min: 60000, max: 100000 }
+  byModel:
+    anthropic/claude-sonnet-4-5: { min: "50%", max: "80%" }
+    openai/gpt-5: 80000
+```
+
+Use positive integer token counts or quoted whole percentages (`"1%"` to `"100%"`) of the model's context window. A single value sets both bounds. For a pair, use the same unit for both bounds and set `min` no higher than `max`. Models without an exact `provider/model` override inherit the default pair. If `default` is omitted, both bounds are 100,000 tokens; remove `contextLimits` to restore that default and clear all model overrides.
+
+Restart the Arise daemon to apply changes. DCP 3.2.1 reads its settings during plugin setup and keeps them for its hooks, so saving YAML or reloading registries is not enough. Arise stops the owned server through its normal shutdown path and writes the settings before launching the replacement.
+
+In the owned runtime's configuration directory (`$ARISE_HOME/runtime/opencode/config` for the main server), Arise creates `dcp.json` if neither DCP file exists. It updates an existing `dcp.json` only if it matches the complete legacy Arise defaults (regardless of formatting and key order) or the fingerprint of the last Arise-generated file. Arise preserves `dcp.jsonc` and skips generation when it is present. It also preserves malformed JSON and edits to `dcp.json` that match neither the legacy defaults nor the fingerprint, even if the only edit to a fingerprinted file is formatting. To let YAML manage the limits again, back up and move your custom DCP files out of the owned configuration directory, then restart. Arise does not change DCP's own precedence for repository `.opencode/dcp.json(c)` files.
+
+If generation is interrupted, the next start can recover ownership and apply the current YAML limits. Recovery verifies both the file identity and its exact contents before treating an interrupted update as Arise-owned.
 
 ### Routes
 

@@ -26,11 +26,12 @@ test("repository layers are validated before merging and preserve current settin
   mkdirSync(home);
   const project = join(repo, ".arise", "config.yaml");
   const user = join(home, "config.yaml");
-  writeFileSync(user, "workspace: { base: trunk }\nlimits: { maxConcurrent: 3 }\n");
-  writeFileSync(project, "workspace: { keep: true }\n");
+  writeFileSync(user, "workspace: { base: trunk }\nlimits: { maxConcurrent: 3 }\ncontextLimits: { default: 20000 }\n");
+  writeFileSync(project, 'workspace: { keep: true }\ncontextLimits: { default: { min: "10%", max: "75%" } }\n');
   expect(loadRepoConfig(repo, home).config).toMatchObject({
     workspace: { base: "trunk", keep: true },
     limits: { maxConcurrent: 3 },
+    contextLimits: { default: { min: 20000, max: 20000 }, byModel: {} },
   });
   expect(loadRepoConfig(repo).config.workspace).toEqual({ base: "main", keep: true });
   writeFileSync(user, "workspace: { baseBranch: trunk }\n");

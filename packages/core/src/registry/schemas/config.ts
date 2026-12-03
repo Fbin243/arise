@@ -64,6 +64,27 @@ const ObservabilitySchema = z.strictObject({
     .prefault({}),
 });
 
+const ContextLimitSchema = z.union([z.number().int().positive(), z.string().regex(/^(?:[1-9][0-9]?|100)%$/)]);
+
+function limitMagnitude(value: z.output<typeof ContextLimitSchema>): number {
+  return typeof value === "number" ? value : Number(value.slice(0, -1));
+}
+
+const ContextBoundsSchema = z.strictObject({ min: ContextLimitSchema, max: ContextLimitSchema }).superRefine(({ min, max }, ctx) => {
+  if (typeof min !== typeof max) {
+    ctx.addIssue({ code: "custom", path: ["max"], message: "min and max must both use tokens or both use percentages" });
+  } else if (limitMagnitude(min) > limitMagnitude(max)) {
+    ctx.addIssue({ code: "custom", path: ["max"], message: "max must be greater than or equal to min" });
+  }
+});
+const ContextEntrySchema = z
+  .union([ContextBoundsSchema, ContextLimitSchema])
+  .transform((entry) => (typeof entry === "object" ? entry : { min: entry, max: entry }));
+const ContextLimitsSchema = z.strictObject({
+  default: ContextEntrySchema.prefault(100000),
+  byModel: z.record(z.string().regex(/^[^/\s#]+(?:\/[^/\s#]+)+$/, "expected a provider/model identifier"), ContextEntrySchema).default({}),
+});
+
 export const ConfigSchema = z.strictObject({
   configVersion: z
     .literal(CONFIG_VERSION, {
@@ -78,6 +99,7 @@ export const ConfigSchema = z.strictObject({
   workspace: z.strictObject({ base: z.string().default("main"), keep: z.boolean().default(false) }).prefault({}),
   summarizer: z.strictObject({ model: z.string().min(1).optional() }).prefault({}),
   limits: LimitsSchema.prefault({}),
+  contextLimits: ContextLimitsSchema.prefault({}),
   recovery: RecoverySchema.prefault({}),
   notify: z.strictObject({ locale: z.string().default("en") }).prefault({}),
   observability: ObservabilitySchema.prefault({}),
