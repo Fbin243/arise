@@ -49,8 +49,18 @@ export class ClaudeAccounts {
     if (Object.entries(this.state.accounts).some(([id, existing]) => id !== credential && existing === directory)) {
       throw new Error("Native namespace already belongs to another account");
     }
-    this.state.accounts[credential] = directory;
-    this.save();
+    const accounts = { ...this.state.accounts, [credential]: directory };
+    this.save({ ...this.state, accounts });
+    this.state.accounts = accounts;
+  }
+
+  unbind(credential: string): void {
+    if (this.directory(credential) === undefined) return;
+    if (Object.values(this.state.sessions).includes(credential)) throw new Error("Native account still owns sessions");
+    const accounts = { ...this.state.accounts };
+    delete accounts[credential];
+    this.save({ ...this.state, accounts });
+    this.state.accounts = accounts;
   }
 
   directory(credential: string): string | undefined {
@@ -84,10 +94,10 @@ export class ClaudeAccounts {
     if (!/^[0-9a-f-]{36}\/claude$/.test(path)) throw new Error("Native account namespace is outside the owned account root");
   }
 
-  private save(): void {
+  private save(state = this.state): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const temporary = `${this.file}.${crypto.randomUUID()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(this.state), { mode: 0o600 });
+    writeFileSync(temporary, JSON.stringify(state), { mode: 0o600 });
     renameSync(temporary, this.file);
   }
 }

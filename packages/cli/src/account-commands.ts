@@ -3,18 +3,12 @@ import type { AriseApi } from "./api.js";
 import { CliError } from "./output.js";
 import { privateStdin } from "./input.js";
 import { modelPriceCommand } from "./provider-command.js";
-import { unwrap } from "@arise/client";
+import { loginClaude } from "./claude-login-command.js";
 
 async function loginProvider(client: AriseApi, provider: Awaited<ReturnType<AriseApi["providers"]>>[number]): Promise<void> {
   const command = provider.methods.find((m) => m.kind === "command" || m.kind === "external");
   if (provider.id === "claude-agent" && command !== undefined) {
-    const result = await unwrap(
-      client.hc.api.providers[":id"].connect.$post({
-        param: { id: provider.id },
-        json: { kind: command.kind as "command" | "external", methodId: command.id },
-      }),
-    );
-    console.log(result.attempt === null ? "connected" : `Sign-in started: ${result.attempt.attemptId}. Continue in the dashboard.`);
+    await loginClaude(client, provider.id, { kind: command.kind as "command" | "external", id: command.id });
     return;
   }
   const oauth = provider.methods.find((m) => m.kind === "oauth");

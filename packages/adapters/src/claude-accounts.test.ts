@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ClaudeAccounts } from "./claude-accounts.js";
@@ -44,6 +44,32 @@ test("invalid persisted routing state fails closed", async () => {
       await writeFile(join(root, "native-accounts.json"), JSON.stringify(value));
       expect(() => new ClaudeAccounts(root)).toThrow();
     }
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("staged binding rollback persists atomically and never unbinds session-owned identities", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-staged-accounts-"));
+  const file = join(root, "native-accounts.json");
+  try {
+    const accounts = new ClaudeAccounts(root);
+    const directory = join(accounts.root, crypto.randomUUID(), "claude");
+    accounts.bind("staged", directory);
+    await rename(file, `${file}.backup`);
+    await mkdir(file);
+    expect(() => accounts.unbind("staged")).toThrow();
+    expect(accounts.directory("staged")).toBe(directory);
+    await rm(file, { recursive: true });
+    await rename(`${file}.backup`, file);
+    accounts.unbind("staged");
+    accounts.unbind("missing");
+    expect(accounts.directory("staged")).toBeUndefined();
+    expect(new ClaudeAccounts(root).directory("staged")).toBeUndefined();
+    accounts.bind("saved", directory);
+    accounts.pin("session", "saved");
+    expect(() => accounts.unbind("saved")).toThrow("still owns sessions");
+    expect(accounts.directory("saved")).toBe(directory);
   } finally {
     await rm(root, { recursive: true });
   }

@@ -3,6 +3,7 @@ import type { Host } from "./opencode-client.js";
 import { cancelConnection, connectProvider, connectionStatus } from "./provider-connect.js";
 import { providerProfiles } from "./provider-profiles.js";
 import { connectClaude } from "./claude-preparation.js";
+import { ClaudeRuntimeError } from "./claude-diagnostics.js";
 
 interface Pending {
   provider: string;
@@ -14,7 +15,16 @@ interface Pending {
   native: boolean;
   created?: string;
   nativeConnected?: boolean;
+  bound?: string;
   attempt?: ConnectionAttempt;
+}
+
+function failedSave(error: unknown): OauthStatus {
+  return {
+    status: "failed",
+    message:
+      error instanceof ClaudeRuntimeError ? error.message : "The new authentication could not be saved. The previous profile was kept.",
+  };
 }
 
 export class ProviderAuthFlow {
@@ -96,7 +106,13 @@ export class ProviderAuthFlow {
       throw new Error("Isolated native account routing is unavailable. The previous profile was kept.");
     }
     if (directory === undefined) await this.host.claudeLogin?.check();
-    if (directory !== undefined) await this.host.prepareNative?.(directory);
+    if (directory !== undefined) {
+      try {
+        await this.host.prepareNative?.(directory);
+      } catch (cause) {
+        throw new ClaudeRuntimeError("/api/integration/claude-agent/connect/external", cause);
+      }
+    }
     if (directory === undefined) {
       await connectClaude(this.host, state.staging);
     } else {
@@ -124,12 +140,13 @@ export class ProviderAuthFlow {
     providerProfiles(this.host).connecting.add(credential.id);
     await this.host.credential.update({ credentialID: credential.id, label: state.label });
     if (state.restore) await this.host.credential.activate({ credentialID: state.restore });
-    if (state.old) await providerProfiles(this.host).remove(state.provider, state.old);
     if (directory !== undefined && state.attempt !== undefined) {
       if (this.host.claudeLogin?.status(state.attempt.attemptId).status !== "complete") throw new Error("Claude sign-in was cancelled");
       this.host.nativeAccounts?.bind(credential.id, directory);
-      this.host.claudeLogin?.retain(state.attempt.attemptId);
+      state.bound = credential.id;
     }
+    if (state.old) await providerProfiles(this.host).remove(state.provider, state.old);
+    if (state.bound !== undefined && state.attempt !== undefined) this.host.claudeLogin?.retain(state.attempt.attemptId);
     this.unstage(state);
   }
 
@@ -164,11 +181,8 @@ export class ProviderAuthFlow {
         } else {
           await this.save(state);
         }
-      } catch {
-        const failed: OauthStatus = {
-          status: "failed",
-          message: "The new authentication could not be saved. The previous profile was kept.",
-        };
+      } catch (error) {
+        const failed = failedSave(error);
         try {
           await this.rollback(state);
         } finally {
@@ -191,7 +205,11 @@ export class ProviderAuthFlow {
     try {
       await this.rollbackCredentials(state);
     } finally {
-      if (state.native && state.attempt !== undefined) await this.host.claudeLogin?.cancel(state.attempt.attemptId);
+      try {
+        if (state.bound !== undefined) this.host.nativeAccounts?.unbind(state.bound);
+      } finally {
+        if (state.native && state.attempt !== undefined) await this.host.claudeLogin?.cancel(state.attempt.attemptId);
+      }
     }
   }
 

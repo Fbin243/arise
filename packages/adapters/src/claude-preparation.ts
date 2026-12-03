@@ -46,7 +46,7 @@ export async function validateClaude(create: () => Promise<Host>, warn: (message
   } catch (cause) {
     const message = providerFailure("/api/integration/claude-agent/connect/external", cause);
     warn(message);
-    throw new Error(message, { cause });
+    throw new ClaudeRuntimeError("/api/integration/claude-agent/connect/external", cause);
   }
   await worker.close();
 }

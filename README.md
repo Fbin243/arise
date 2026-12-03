@@ -8,7 +8,7 @@ Use the web dashboard, CLI, HTTP API, MCP server or chat channels. Extend arise 
 
 macOS or Linux; Windows is not supported. Prebuilt CLI and desktop bundles need neither Bun nor a source checkout. Source installs need [Bun](https://bun.sh) 1.4+; repository workflows need Git.
 
-An agent runtime is required for installation; [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Arise pins OpenCode 2.3.2 to the same version as its SDK client, in one user-level installation shared by all projects and instances, separate from your personal `opencode` on `PATH`. A model provider must be configured separately. Script interpreters have their own [requirements](docs/setup.md#requirements).
+An agent runtime is required for installation; [OpenCode](https://opencode.ai) is recommended and currently the only supported runtime. Arise pins OpenCode to the exact `@opencode/client` dependency, in one user-level installation shared by all projects and instances, separate from your personal `opencode` on `PATH`. A model provider must be configured separately. Script interpreters have their own [requirements](docs/setup.md#requirements).
 
 ## Install
 

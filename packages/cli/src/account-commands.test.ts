@@ -47,6 +47,7 @@ for (const kind of ["command", "external"]) {
               methods: [{ id: "claude-login", kind }],
             },
           ]);
+        if (init?.method !== "POST") return Response.json({ status: "complete" });
         expect(JSON.parse(String(init?.body))).toEqual({ kind, methodId: "claude-login" });
         return Response.json({ attempt: kind === "external" ? null : { kind, attemptId: "id", instructions: "private auth output" } });
       },
@@ -55,9 +56,12 @@ for (const kind of ["command", "external"]) {
     console.log = (line: unknown) => lines.push(line);
     try {
       await runCommand(loginCommand(client), { rawArgs: ["claude-agent"] });
-      expect(paths).toEqual(["/api/providers", "/api/providers/claude-agent/connect"]);
+      const expected = ["/api/providers", "/api/providers/claude-agent/connect"];
+      if (kind === "command") expected.push("/api/providers/claude-agent/connection/command/id");
+      expect(paths).toEqual(expected);
       expect(lines.join(" ")).not.toContain("private auth output");
       expect(lines.join(" ")).toContain(kind === "external" ? "connected" : "Sign-in started");
+      expect(lines.at(-1)).toBe("connected");
     } finally {
       console.log = log;
     }
