@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
 
-const serialFiles = [
+const nativeFiles = [
   "packages/server/src/http/routes-packs.test.ts",
   "packages/server/src/upgrade/failure-order.test.ts",
   "packages/server/src/upgrade/native-recovery-competition.test.ts",
@@ -11,6 +11,15 @@ const serialFiles = [
   "scripts/upgrade-schema.test.ts",
   "tests/agent-installer.test.ts",
   "tests/agent-onboarding-boundaries.test.ts",
+];
+
+const subprocessFiles = [
+  "packages/server/src/app/quest-crash.test.ts",
+  "packages/server/src/packs/resolve.test.ts",
+  "scripts/upgrade-worker-ordering.test.ts",
+  "tests/agent-config-input.test.ts",
+  "tests/agent-nested-input.test.ts",
+  "tests/agent-onboarding-source.test.ts",
 ];
 
 const ignored = ["node_modules", "/target/", "/dist/", "/coverage/"];
@@ -32,12 +41,24 @@ const args = process.argv.slice(2);
 const native = args.includes("--native");
 const extra = args.filter((arg) => arg !== "--native");
 const coverage = extra.includes("--coverage");
-const serial = new Set(serialFiles);
 const base = ["--timeout", "60000", ...extra];
 if (coverage) rmSync("coverage", { recursive: true, force: true });
-const coverageDir = (name: string): string[] => (coverage ? ["--coverage-dir", join("coverage", name)] : []);
-const files = native ? serialFiles : (await discover()).filter((file) => !serial.has(file));
-const mode = native ? [] : ["--parallel"];
-const code = run([...mode, ...base, ...coverageDir("run"), ...files.map((file) => `./${file}`)]);
-if (coverage) writeFileSync(join("coverage", "lcov.info"), readFileSync(join("coverage", "run", "lcov.info"), "utf8"));
-process.exit(code === 0 ? 0 : 1);
+
+function runPhase(name: string, mode: string[], files: string[]): number {
+  const dir = coverage ? ["--coverage-dir", join("coverage", name)] : [];
+  return run([...mode, ...base, ...dir, ...files.map((file) => `./${file}`)]);
+}
+
+const separate = new Set([...nativeFiles, ...subprocessFiles]);
+const phases = native
+  ? [{ name: "native", mode: [], files: nativeFiles }]
+  : [
+      { name: "subprocess", mode: ["--isolate"], files: subprocessFiles },
+      { name: "parallel", mode: ["--parallel=4"], files: (await discover()).filter((file) => !separate.has(file)) },
+    ];
+const codes = phases.map(({ name, mode, files }) => runPhase(name, mode, files));
+if (coverage) {
+  const reports = phases.map(({ name }) => readFileSync(join("coverage", name, "lcov.info"), "utf8"));
+  writeFileSync(join("coverage", "lcov.info"), reports.join("\n"));
+}
+process.exit(codes.every((code) => code === 0) ? 0 : 1);
