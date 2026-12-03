@@ -23,6 +23,7 @@ export interface InspectionRequest {
   target: string | undefined;
   channel: Channel;
   preview: boolean;
+  newerOnly?: boolean;
 }
 
 export interface InspectionDeps {
@@ -65,6 +66,7 @@ export interface Pinned {
   asset: ManifestAsset;
   release: ReleaseInfo;
   fingerprint: string;
+  newerOnly?: boolean;
 }
 
 const MAX_METADATA = 256 * 1024;
@@ -201,8 +203,8 @@ export async function inspect(
   const picked = pick(request, catalog.releases);
   if (picked.release === undefined) return { pinned: undefined, view: empty(picked.issue ?? noRelease(request.target, request.channel)) };
   const release = picked.release;
-  const older = semver.lt(release.version, identity.productVersion);
-  if (older && request.target === undefined) {
+  const relation = semver.compare(release.version, identity.productVersion);
+  if ((relation < 0 && request.target === undefined) || (relation <= 0 && request.newerOnly === true)) {
     return {
       pinned: undefined,
       view: empty({ code: "no-newer-release", message: "No newer release is available; select an exact version to downgrade." }),
@@ -215,7 +217,7 @@ export async function inspect(
     warnings: catalog.stale ? [{ code: "stale-catalog", message: "release data is stale; it is revalidated before applying" }] : [],
     packs: { blockers: 0, warnings: 0 },
   };
-  if (older)
+  if (relation < 0)
     issues.warnings.push({
       code: "downgrade",
       message: "This installs an older daemon. Features added since this release may no longer be available.",
@@ -239,7 +241,17 @@ export async function inspect(
     { release, manifest: fetched.manifest, asset, keyId: fetched.keyId, room, fingerprint },
     policy.noop,
   );
-  const pinned = asset === undefined ? undefined : { view, manifest: fetched.manifest, asset, release, fingerprint };
+  const pinned =
+    asset === undefined
+      ? undefined
+      : {
+          view,
+          manifest: fetched.manifest,
+          asset,
+          release,
+          fingerprint,
+          newerOnly: request.newerOnly === true,
+        };
   return { pinned, view };
 }
 
@@ -284,6 +296,7 @@ function finish(
     fingerprint: facts.fingerprint ?? null,
     manifest: facts.manifest ?? null,
     keyId: facts.keyId ?? null,
+    newerOnly: request.newerOnly === true,
   });
   const issuesView = { ...issues };
   return {

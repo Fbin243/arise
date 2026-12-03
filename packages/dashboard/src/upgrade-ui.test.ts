@@ -186,7 +186,7 @@ test("exact stable and opted-in prerelease selections review only, including an 
   await tick();
   await choose(container, rc.version);
   expect(inspected).toEqual([
-    { target: older.version, channel: "stable" }, { target: newer.version, channel: "stable" }, { target: rc.version, channel: "prerelease" },
+    { target: older.version, channel: "stable" }, { target: newer.version, channel: "stable", newerOnly: true }, { target: rc.version, channel: "prerelease" },
   ]);
   expect(applied).toBe(0);
   expect(banner(container)).toBeNull();
@@ -415,7 +415,46 @@ test("operation storage rejects invalid ids and never clears a different operati
   expect(operationId()).toBe("new-operation");
 });
 
-test("disabled operation storage degrades without persisting review secrets", () => {
+test("a version change reloads catalog eligibility before offering Upgrade again", async () => {
+  let version = "1.1.0";
+  let reads = 0;
+  const { container, client } = await mount(h(Surface), (url) => {
+    if (url.endsWith("/version")) return Response.json({ ...identityFixture(), productVersion: version });
+    if (url.includes("/upgrade/versions")) {
+      reads += 1;
+      return Response.json({ status: "fresh", checkedAt: null, versions: [version === "1.1.0" ? newer : { ...newer, relation: "older" }] });
+    }
+    return defaultResponse(url);
+  });
+  await click(container, "v1.1.0");
+  expect(findButton(container, "Upgrade")).toBeDefined();
+  version = "1.3.0";
+  await act(async () => { await client.refetchQueries({ queryKey: ["version"] }); });
+  await tick();
+  expect(reads).toBe(2);
+  expect(findButton(container, "Upgrade")).toBeUndefined();
+  expect(options(container).querySelector(`option[value="${newer.version}"]`)).toBeDefined();
+});
+
+test("acknowledging a pruned operation restores the version picker without verifying the result", async () => {
+  saveOperation("pruned-operation");
+  const { container } = await mount(h(Surface), (url) => url.includes("/operations/")
+    ? Response.json({ code: "operation-not-found", error: "unknown operation" }, { status: 404 })
+    : defaultResponse(url));
+  await click(container, "v1.1.0");
+  expect(options(container).disabled).toBe(true);
+  expect(banner(container)?.textContent).toContain("Its result could not be verified");
+  expect(findButton(container, "Reload dashboard")).toBeUndefined();
+  await click(container, "Acknowledge missing operation");
+  expect(operationId()).toBeNull();
+  expect(banner(container)).toBeNull();
+  expect(options(container).disabled).toBe(false);
+});
+
+test.each(["aborted", "committed"] as const)("blocked storage does not prevent finishing a %s upgrade", async (outcome) => {
+  let reloads = 0;
+  const locationDescriptor = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { reload: () => { reloads += 1; } } });
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true, value: {
       getItem: () => { throw new Error("disabled"); },
@@ -423,10 +462,27 @@ test("disabled operation storage degrades without persisting review secrets", ()
     },
   });
   try {
-    expect(operationId()).toBeNull();
-    expect(saveOperation("operation-fixture")).toContain("storage is unavailable");
-    expect(forgetOperation("operation-fixture")).toContain("Could not clear");
+    const { container } = await mount(h(Surface), (url) => {
+      if (url.endsWith("/inspect")) return Response.json(reviewFixture());
+      if (url.endsWith("/apply")) return Response.json({ operationId: "operation-fixture" });
+      if (url.includes("/operations/")) return Response.json(operationFixture({ state: outcome, outcome }));
+      return defaultResponse(url);
+    });
+    await click(container, "v1.1.0");
+    await click(container, "Upgrade");
+    await click(container, "Confirm upgrade");
+    expect(banner(container)?.textContent).toContain("storage is unavailable");
+    if (outcome === "committed") {
+      await click(container, "Verify running build");
+      await click(container, "Reload dashboard");
+    } else await click(container, "Acknowledge result");
+    expect(banner(container)).toBeNull();
+    expect(container.textContent).toContain("Could not clear the saved operation");
+    expect(options(container).disabled).toBe(false);
+    expect(reloads).toBe(outcome === "committed" ? 1 : 0);
   } finally {
+    if (locationDescriptor) Object.defineProperty(globalThis, "location", locationDescriptor);
+    else Reflect.deleteProperty(globalThis, "location");
     Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: browser.localStorage });
   }
 });

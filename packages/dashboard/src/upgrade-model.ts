@@ -34,6 +34,10 @@ export function authFailure(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }
 
+export function operationNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404 && error.code === "operation-not-found";
+}
+
 export function reconnectDelay(attempt: number, random: number): number {
   return Math.min(10_000, 1000 * 2 ** Math.min(attempt, 4)) * (0.8 + random * 0.2);
 }

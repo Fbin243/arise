@@ -157,7 +157,9 @@ describe("upgrade operation HTTP contract", () => {
   test("snapshots, cancellation boundary and machine errors are stable", async () => {
     const f = fixture();
     f.journal.append("inspected", { target: "1.1.0" });
-    expect((await f.app.request("/api/upgrade/operations/unknown", { headers: f.headers })).status).toBe(404);
+    const missing = await f.app.request("/api/upgrade/operations/unknown", { headers: f.headers });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ code: "operation-not-found" });
     const snap = await f.app.request("/api/upgrade/operations/op1", { headers: f.headers });
     expect(await snap.json()).toMatchObject({ id: "op1", state: "inspected", seq: 1, outcome: null });
     const cancel = await f.app.request("/api/upgrade/operations/op1/cancel", { method: "POST", headers: f.headers, body: "{}" });

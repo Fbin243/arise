@@ -39,8 +39,9 @@ export function upgradeOperationRoutes(coordinator: UpgradeCoordinator | undefin
   return new Hono()
     .get("/upgrade/operations/:id", valid("param", operationParam), (c) => {
       c.header("cache-control", "no-store");
-      const operation = coordinator?.operation(c.req.valid("param").id);
-      if (operation === undefined) return c.json({ error: "unknown operation", code: "not-found" }, 404);
+      if (coordinator === undefined) return c.json({ error: "upgrade coordinator is unavailable", code: "upgrade-unavailable" }, 503);
+      const operation = coordinator.operation(c.req.valid("param").id);
+      if (operation === undefined) return c.json({ error: "unknown operation", code: "operation-not-found" }, 404);
       return c.json(operation);
     })
     .post("/upgrade/operations/:id/cancel", valid("param", operationParam), valid("json", emptyBody), async (c) => {

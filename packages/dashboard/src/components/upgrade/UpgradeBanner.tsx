@@ -3,7 +3,9 @@ import { button } from "../../ui";
 import { UpgradeProgress } from "./UpgradeProgress";
 
 export function UpgradeBanner({ actions }: { actions: UpgradeActions }) {
-  if (actions.id === null && !actions.recovery) return null;
+  if (actions.id === null && !actions.recovery) {
+    return actions.cleanupWarning ? <p className="px-6 py-2 text-sm" role="alert">{actions.cleanupWarning}</p> : null;
+  }
   return (
     <aside aria-label="Arise upgrade operation" className="border-b border-line bg-bg-2 px-6 py-2 text-sm max-md:px-3.5">
       {actions.error && <p role="alert">{actions.error}</p>}

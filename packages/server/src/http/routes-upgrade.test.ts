@@ -97,10 +97,35 @@ function appWith(installation: Installation, offline = false, home?: string) {
     upgrade,
   });
   const headers = { authorization: "Bearer tok", "content-type": "application/json" };
-  return { app, headers, calls, upgrade, catalog, dir };
+  return { app, headers, calls, upgrade, catalog, dir, identity };
 }
 
+it("rejects a stale default target after the daemon advances, but permits explicit inspection", async () => {
+  const { app, headers, calls, identity } = appWith(standalone);
+  const listed = await app.request("/api/upgrade/versions", { headers });
+  expect(await listed.json()).toMatchObject({ versions: [{ version: "1.1.0", relation: "newer" }] });
+  const inspect = async (payload: object) =>
+    (await app.request("/api/upgrade/inspect", { method: "POST", headers, body: JSON.stringify(payload) })).json();
+  expect(await inspect({ target: "1.1.0", newerOnly: true })).toMatchObject({ canApply: true });
+  const downloads = calls.download;
+  identity.productVersion = "1.2.0";
+  expect(await inspect({ target: "1.1.0", newerOnly: true })).toMatchObject({
+    canApply: false,
+    token: null,
+    blockers: [{ code: "no-newer-release" }],
+  });
+  expect(calls.download).toBe(downloads);
+  expect(await inspect({ target: "1.1.0" })).toMatchObject({ canApply: true, warnings: [{ code: "downgrade" }] });
+});
+
 const preferencesPath = "/api/upgrade/preferences";
+
+it("does not report an operation missing when the coordinator is unavailable", async () => {
+  const { app, headers } = appWith(standalone);
+  const response = await app.request("/api/upgrade/operations/saved-operation", { headers });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "upgrade-unavailable" });
+});
 
 describe("dashboard upgrade endpoints", () => {
   it("authenticates read and write routes and validates the channel, refresh and boolean", async () => {

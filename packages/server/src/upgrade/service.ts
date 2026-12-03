@@ -149,7 +149,7 @@ export class UpgradeService {
     return value;
   }
 
-  resolve(target: string | undefined, channel: Channel): ReturnType<typeof inspect> {
+  resolve(target: string | undefined, channel: Channel, newerOnly = false): ReturnType<typeof inspect> {
     return inspect(
       {
         identity: this.options.identity,
@@ -166,12 +166,12 @@ export class UpgradeService {
         enabled: this.options.enabled,
         drainMs: this.options.drainMs,
       },
-      { target, channel, preview: true },
+      { target, channel, preview: true, newerOnly },
     );
   }
 
-  async inspect(target: string | undefined, channel: Channel, preview: boolean): Promise<InspectionView> {
-    const result = await this.resolve(target, channel);
+  async inspect(target: string | undefined, channel: Channel, preview: boolean, newerOnly = false): Promise<InspectionView> {
+    const result = await this.resolve(target, channel, newerOnly);
     if (preview || result.pinned === undefined || !result.view.canApply) return result.view;
     return this.inspections.put(result.pinned);
   }

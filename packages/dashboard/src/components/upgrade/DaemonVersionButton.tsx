@@ -27,9 +27,9 @@ function useUpgradePreferences() {
   return { query, save };
 }
 
-function useVersions(channel: UpgradeChannel, open: boolean, automatic: boolean) {
+function useVersions(channel: UpgradeChannel, open: boolean, automatic: boolean, version: string | undefined) {
   const client = useQueryClient();
-  const key = ["upgrade-versions", channel] as const;
+  const key = ["upgrade-versions", channel, version] as const;
   const query = useQuery({
     queryKey: key,
     queryFn: () => upgradeApi.versions(channel),
@@ -73,7 +73,8 @@ function ReleasePicker({ versions, disabled, actions }: { versions: VersionEntry
   const inspect = (entry: VersionEntry) => actions.inspect(entry.version, entry.channel);
   return (
     <div className="grid gap-2">
-      {latest && <button className={`${button} justify-self-start`} type="button" disabled={disabled} onClick={() => inspect(latest)}>Upgrade</button>}
+      {latest && <button className={`${button} justify-self-start`} type="button" disabled={disabled}
+        onClick={() => actions.inspect(latest.version, latest.channel, true)}>Upgrade</button>}
       <label className="grid gap-1">
         Select a release
         <select className={field} value="" disabled={disabled || versions.length === 0} onChange={(event) => {
@@ -117,7 +118,7 @@ export function DaemonVersionButton({ actions }: { actions: UpgradeActions }) {
   const dialog = useId();
   const preferences = useUpgradePreferences();
   const automatic = !preferences.query.isError && preferences.query.data?.automaticChecks === true;
-  const versions = useVersions(channel, open, automatic);
+  const versions = useVersions(channel, open, automatic, identity?.productVersion);
   const installation = identity?.installation;
   return (
     <div ref={anchor} className="relative" onBlur={(event) => {

@@ -9,19 +9,20 @@ export function useUpgradeActions() {
   const [pending, setPending] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [error, setError] = useState("");
+  const [cleanupWarning, setCleanupWarning] = useState("");
   const [id, setId] = useState(operationId);
   const lock = useRef(false);
   const key = useRef("");
   useEffect(() => onOperationChange(setId), []);
 
-  const inspect = async (target: string, channel: UpgradeChannel) => {
+  const inspect = async (target: string, channel: UpgradeChannel, newerOnly?: true) => {
     if (lock.current || recovery || id !== null) return;
     lock.current = true;
     setPending(true);
     setReview(undefined);
     setError("");
     try {
-      const next = await upgradeApi.inspect(target, channel);
+      const next = await upgradeApi.inspect(target, channel, newerOnly);
       key.current = crypto.randomUUID();
       setReview(next);
     } catch (cause) {
@@ -39,6 +40,7 @@ export function useUpgradeActions() {
     setError("");
     try {
       const result = await upgradeApi.apply({ inspectionToken: review.token, confirm: review.digest, idempotencyKey: key.current });
+      setCleanupWarning("");
       setError(saveOperation(result.operationId) ?? "");
       setId(result.operationId);
       setReview(undefined);
@@ -55,17 +57,15 @@ export function useUpgradeActions() {
   const maySubmit = () => recovery || (id === null && review !== undefined && confirmable(review, Date.now()));
   const dismiss = (operation: string) => {
     const failure = forgetOperation(operation);
-    if (failure === null) {
-      setId((current) => current === operation ? null : current);
-      setError("");
-    }
-    return failure;
+    setCleanupWarning(failure ?? "");
+    setId((current) => current === operation ? null : current);
+    setError("");
   };
   const resetReview = () => { setReview(undefined); setError(""); };
   const report = (cause: unknown) => setError(cause instanceof Error ? cause.message : "Upgrade request failed");
   return {
-    review, pending, recovery, error, id, dismiss, resetReview,
-    inspect: (target: string, channel: UpgradeChannel) => { inspect(target, channel).catch(report); },
+    review, pending, recovery, error, cleanupWarning, id, dismiss, resetReview,
+    inspect: (target: string, channel: UpgradeChannel, newerOnly?: true) => { inspect(target, channel, newerOnly).catch(report); },
     confirm: () => { confirm().catch(report); },
   };
 }

@@ -10,6 +10,7 @@ const inspectBody = z.strictObject({
   target: z.string().trim().min(1).optional(),
   channel: channel.optional(),
   preview: z.boolean().optional(),
+  newerOnly: z.boolean().optional(),
 });
 const applyBody = z.strictObject({
   inspectionToken: z.string().min(1).max(128),
@@ -48,7 +49,7 @@ export function upgradeRoutes(service: UpgradeService, coordinator?: UpgradeCoor
     .post("/upgrade/inspect", valid("json", inspectBody), async (c) => {
       const body = c.req.valid("json");
       c.header("cache-control", "no-store");
-      return c.json(await service.inspect(body.target, body.channel ?? "stable", body.preview ?? false));
+      return c.json(await service.inspect(body.target, body.channel ?? "stable", body.preview ?? false, body.newerOnly));
     })
     .post("/upgrade/apply", valid("json", applyBody), async (c) => {
       c.header("cache-control", "no-store");

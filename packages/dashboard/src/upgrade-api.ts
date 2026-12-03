@@ -13,7 +13,8 @@ export const upgradeApi = {
     unwrap(http().api.upgrade.versions.$get({ query: { channel, refresh: refresh ? "true" : "false" } })),
   preferences: () => unwrap(http().api.upgrade.preferences.$get()),
   setPreferences: (automaticChecks: boolean) => unwrap(http().api.upgrade.preferences.$put({ json: { automaticChecks } })),
-  inspect: (target: string, channel: UpgradeChannel) => unwrap(http().api.upgrade.inspect.$post({ json: { target, channel } })),
+  inspect: (target: string, channel: UpgradeChannel, newerOnly?: true) =>
+    unwrap(http().api.upgrade.inspect.$post({ json: { target, channel, ...(newerOnly && { newerOnly }) } })),
   apply: (json: ApplyBody) => unwrap(http().api.upgrade.apply.$post({ json })),
   operation: (id: string, signal?: AbortSignal) =>
     unwrap(http().api.upgrade.operations[":id"].$get({ param: { id } }, { init: { signal } })),

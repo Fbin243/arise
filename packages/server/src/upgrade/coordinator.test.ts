@@ -153,10 +153,25 @@ function fixture(signedOlder = false) {
     const view = service.inspections.put(pinned);
     return { inspectionToken: view.token ?? "", confirm: view.digest, idempotencyKey: key };
   };
-  return { ...ctx, root, dest, state, deps, pinned, service, gate, coordinator, request };
+  return { ...ctx, root, dest, state, deps, pinned, service, gate, coordinator, request, identity };
 }
 
 describe("upgrade coordinator preparation", () => {
+  test.each([false, true])("revalidates a newer-only review when daemon advancement is %s", async (advanced) => {
+    const f = fixture(true);
+    f.identity.productVersion = "1.0.0";
+    const review = await f.service.inspect("1.1.0", "stable", false, true);
+    expect(review.canApply).toBe(true);
+    if (advanced) f.identity.productVersion = "2.0.0";
+    const result = await f.coordinator.apply({
+      inspectionToken: review.token ?? "",
+      confirm: review.digest,
+      idempotencyKey: "newer-only",
+    });
+    expect(result).toMatchObject(advanced ? { ok: false, code: "stale-inspection" } : { ok: true });
+    expect(f.state.handed).toBe(advanced ? 0 : 1);
+  });
+
   test("revalidates and stages a signed explicitly selected older release only after confirmation", async () => {
     const f = fixture(true);
     const review = await f.service.inspect("1.1.0", "stable", false);

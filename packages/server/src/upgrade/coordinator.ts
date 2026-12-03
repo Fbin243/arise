@@ -152,7 +152,7 @@ export class UpgradeCoordinator {
   private async revalidate(pinned: Pinned): Promise<ApplyResult | undefined> {
     const catalog = await this.d.service.catalog.revalidate();
     if (!catalog.ok || catalog.stale) return refuse(503, "release-unavailable", "the release catalog could not be revalidated online");
-    const fresh = await this.d.service.resolve(pinned.view.target?.version, pinned.view.channel);
+    const fresh = await this.d.service.resolve(pinned.view.target?.version, pinned.view.channel, pinned.newerOnly);
     if (fresh.pinned === undefined || fresh.view.digest !== pinned.view.digest || !fresh.view.canApply) {
       return refuse(409, "stale-inspection", "release, installation or configuration changed since the review; inspect again");
     }
