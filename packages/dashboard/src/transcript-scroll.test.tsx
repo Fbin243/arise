@@ -192,6 +192,7 @@ test("5,000 appended lines keep a bounded DOM and follow again after manual and 
       expect(view.viewport.scrollTop).toBe(500);
     }
     await act(async () => view.jump()?.click());
+    await frame();
     expect(view.viewport.scrollTop).toBe(5650);
     await append(5000);
     expect(view.viewport.scrollTop).toBe(5800);
@@ -336,6 +337,69 @@ test("a completing tool keeps its open output and reader position while paused",
     expect(view.container.querySelector("[data-transcript-entry='0']")).toBe(anchor);
     expect(anchor.querySelector("details")?.hasAttribute("aria-busy")).toBe(false);
     expect(anchor.querySelector("[data-find-document='0:output']")?.textContent).toBe("Final output");
+  } finally {
+    await view.close();
+  }
+});
+
+test("paused recent rows keep their identity and offset across out-of-order inserts", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const anchor = required(view.container, "[data-transcript-entry='97']");
+    let position = 320;
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 100 + position - view.viewport.scrollTop, 500, 40);
+    await view.scroll(300);
+    const inserted = Array.from({ length: 100 }, (_, index) => ({ ...text(100 + index), ts: 1097.5 }));
+    await view.update([...entries, ...inserted]);
+    position += 40;
+    view.resize(1040);
+    await frame();
+    expect(view.container.querySelector("[data-transcript-entry='97']") === anchor).toBe(true);
+    expect(anchor.textContent).toContain("Line 97");
+    expect(anchor.getBoundingClientRect().top).toBe(120);
+    expect(view.viewport.scrollTop).toBe(340);
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+    const match = [...view.sources].flatMap((source) => [...source.matches("Line 150")].flat())[0];
+    expect(match?.target).toBeUndefined();
+    await act(async () => match?.reveal?.());
+    expect(view.container.querySelector("[data-find-document='148:text']")?.textContent).toBe("Line 150");
+    expect(view.container.querySelectorAll("[data-transcript-entry]").length).toBeLessThanOrEqual(28);
+  } finally {
+    await view.close();
+  }
+});
+
+test.each([false, true])("jump to latest reveals the final line after completion (new turn: %s)", async (newTurn) => {
+  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const anchor = required(view.container, "[data-transcript-entry='97']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 420 - view.viewport.scrollTop, 500, 40);
+    await view.scroll(300);
+    const prompt: TranscriptEntry = { kind: "prompt", ts: 1100, text: "Final turn", truncated: false };
+    await view.update(newTurn ? [...entries, prompt, text(101)] : [...entries, text(100)]);
+    await act(async () => view.render("q", false));
+    await frame();
+    const selector = newTurn ? "[data-log-turn='2'] [data-transcript-entry='1']" : "[data-transcript-entry='100']";
+    expect(view.container.querySelector(selector)).toBeNull();
+    expect(view.viewport.scrollTop).toBe(300);
+    await act(async () => view.jump()?.click());
+    const final = required(view.container, selector);
+    expect(final.closest("details")?.open).toBe(true);
+    expect(final.textContent).toContain(newTurn ? "Line 101" : "Line 100");
+    final.getBoundingClientRect = () => new window.DOMRect(0, 1280 - view.viewport.scrollTop, 500, 40);
+    view.resize(1240);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1040);
+    expect(final.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.viewport.getBoundingClientRect().bottom);
+    expect(final.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.viewport.getBoundingClientRect().top);
+    expect(view.jump()).toBeUndefined();
+    expect(view.container.querySelector(selector) === final).toBe(true);
   } finally {
     await view.close();
   }

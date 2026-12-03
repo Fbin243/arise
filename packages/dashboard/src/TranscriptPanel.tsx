@@ -149,9 +149,9 @@ function renderRow(row: Row, view: RowView) {
 function History({ rows, running, view, newer }: { rows: Row[]; running: Row[]; view: RowView; newer: boolean }) {
   const navigation = useContext(TranscriptNavigation);
   const [limit, setLimit] = useState(25);
-  const selected = view.selected === null ? null : view.selected - (rows[0]?.index ?? 0);
-  const start = selected === null ? Math.max(0, newer ? 0 : rows.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
-  const end = selected === null ? Math.min(rows.length, start + limit) : Math.min(rows.length, selected + Math.floor(limit / 2) + 1);
+  const selected = view.selected === null ? -1 : rows.findIndex((row) => row.index === view.selected);
+  const start = selected === -1 ? Math.max(0, newer ? 0 : rows.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
+  const end = selected === -1 ? Math.min(rows.length, start + limit) : Math.min(rows.length, selected + Math.floor(limit / 2) + 1);
   const visible = new Map(rows.slice(start, end).map((row) => [row.index, row]));
   for (const row of running) visible.set(row.index, row);
   const anchor = view.anchor ? rows.find((row) => row.identity === view.anchor) : undefined;
@@ -165,33 +165,39 @@ function HistoryDetails({ rows, view, newer = false }: { rows: Row[]; view: RowV
   const text = useMemo(() => rows.map(({ entry }) => entryText(entry)).join("\n"), [rows]);
   const running = useMemo(() => view.active ? rows.filter(({ entry }) => entry.kind === "tool" && entry.status === "running") : [], [rows, view.active]);
   if (rows.length === 0) return null;
-  const selected = view.selected !== null && view.selected >= (rows[0]?.index ?? 0) && view.selected <= (rows.at(-1)?.index ?? -1) ? view.selected : null;
+  const selected = view.selected !== null && rows.some((row) => row.index === view.selected);
   return (
-    <DeferredDetails className="mb-2" indexed={view.indexed} forceOpen={selected === null ? 0 : view.revision} text={text} active={running.length > 0} retainOnInactive={view.retainOnInactive} summary={
+    <DeferredDetails className="mb-2" indexed={view.indexed} forceOpen={selected ? view.revision : 0} text={text} active={running.length > 0} retainOnInactive={view.retainOnInactive} summary={
       <summary data-transcript-anchor={newer ? "newer" : "older"} className={transcriptSummary} onClick={() => navigation?.pause()}>{newer ? "Newer logs" : "Earlier logs"} ({rows.length})</summary>
     }>
-      <History rows={rows} running={running} view={{ ...view, selected }} newer={newer} />
+      <History rows={rows} running={running} view={view} newer={newer} />
     </DeferredDetails>
   );
 }
 
-function windowEnd(rows: Row[], boundary: Row | undefined) {
-  if (!boundary) return rows.length;
-  if (rows[boundary.index]?.identity === boundary.identity) return boundary.index + 1;
-  const index = rows.findIndex((row) => row.identity === boundary.identity);
-  return index === -1 ? Math.min(boundary.index + 1, rows.length) : index + 1;
+function pausedWindow(rows: Row[], previous: Row[]) {
+  const first = previous[0];
+  if (!first) return { older: [], recent: [], newer: rows };
+  const kept = new Set(previous.map((row) => row.identity));
+  const start = rows[first.index]?.identity === first.identity ? first.index : rows.findIndex((row) => kept.has(row.identity));
+  const split = start < 0 ? first.index : start;
+  const tail = rows.slice(split);
+  return {
+    older: rows.slice(0, split),
+    recent: tail.filter((row) => kept.has(row.identity)),
+    newer: tail.filter((row) => !kept.has(row.identity)),
+  };
 }
 
 function useTranscriptWindow(rows: Row[], following: boolean) {
-  const boundary = useRef(rows.at(-1));
-  const end = following ? rows.length : windowEnd(rows, boundary.current);
+  const previous = useRef<Row[]>([]);
+  const window = useMemo(() => following
+    ? { older: rows.slice(0, Math.max(0, rows.length - 3)), recent: rows.slice(-3), newer: [] }
+    : pausedWindow(rows, previous.current), [rows, following]);
   useLayoutEffect(() => {
-    if (following || boundary.current === undefined) boundary.current = rows.at(-1);
-  }, [following, rows]);
-  return useMemo(() => {
-    const start = Math.max(0, end - 3);
-    return { older: rows.slice(0, start), recent: rows.slice(start, end), newer: rows.slice(end) };
-  }, [rows, end]);
+    if (following) previous.current = window.recent;
+  }, [following, window.recent]);
+  return window;
 }
 
 function useTurnRetention(active: boolean, turn: string | undefined) {
@@ -208,12 +214,14 @@ interface SessionProps {
   session: TranscriptSession;
   active?: boolean;
   turn?: TranscriptTurn & { order: number };
+  isTail?: boolean;
 }
 
 function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
   const a = previous.turn?.entries ?? previous.session.entries;
   const b = next.turn?.entries ?? next.session.entries;
   return previous.active === next.active
+    && previous.isTail === next.isTail
     && previous.session.sessionId === next.session.sessionId && previous.session.agent === next.session.agent
     && previous.session.title === next.session.title && previous.session.created === next.session.created
     && previous.turn?.order === next.turn?.order && previous.turn?.started === next.turn?.started
@@ -221,10 +229,11 @@ function sameSessionView(previous: SessionProps, next: SessionProps): boolean {
     && a.length === b.length && a.every((entry, index) => entry === b[index]);
 }
 
-export const TranscriptSessionView = memo(function TranscriptSessionView({ session, active = false, turn }: SessionProps) {
+export const TranscriptSessionView = memo(function TranscriptSessionView({ session, active = false, turn, isTail }: SessionProps) {
   const root = useRef<HTMLDetailsElement>(null);
   const navigation = useContext(TranscriptNavigation);
-  const retainOnInactive = useTurnRetention(active, turn?.id);
+  const retainForReading = useTurnRetention(active, turn?.id);
+  const revealRevision = isTail && navigation?.following ? navigation.jumpRevision : 0;
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
   const selected = selection?.index ?? null;
   const revision = selection?.revision ?? 0;
@@ -238,9 +247,9 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   });
   const text = useMemo(() => entries.map(entryText).join("\n"), [entries]);
   const label = sessionLabel({ ...session, created: turn?.started ?? session.created }, formatTime);
-  const view = { active, indexed, selected, revision, retainOnInactive, anchor: navigation?.readingEntry(turn?.id) };
+  const view = { active, indexed, selected, revision, retainOnInactive: retainForReading, anchor: navigation?.readingEntry(turn?.id) };
   return (
-    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} retainOnInactive={retainOnInactive} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={label}>
+    <DeferredDetails detailsRef={root} indexed={indexed} forceOpen={revision} revealRevision={revealRevision} retainOnInactive={retainForReading} className={`min-w-0 ${active ? "border-l-2 border-accent bg-accent/5 pl-2" : ""}`} active={active} busy={active} text={text} summary={<summary data-transcript-anchor="summary" onClick={() => navigation?.pause()} className="flex cursor-pointer items-center gap-2 truncate whitespace-nowrap py-1 text-accent" title={label}>
         {turn && <span className="shrink-0 font-mono text-xs text-dim">#{turn.order}</span>}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {active && <span data-log-running="" className="shrink-0"><LoadingIndicator label="Running" /></span>}
@@ -267,6 +276,7 @@ const Body = memo(function Body({ questId, sessions, activeSessionId, activeAgen
   const active = useMemo(() => activeTranscriptTurns(turns, activeAgents, activeSessionId), [turns, activeAgents, activeSessionId]);
   if (sessions.length === 0) return <div className={transcriptEmpty}>Waiting for logs…</div>;
   const latest = new Map(turns.map((turn) => [turn.session.sessionId, turn.id]));
+  const tail = turns.findLast((turn) => turn.entries.length > 0)?.id;
   return (
     <div className={transcriptBox}>
       <p className="mb-2 text-xs text-dim">Conversation order · oldest first · a new prompt starts a turn, not necessarily a retry.</p>
@@ -274,7 +284,7 @@ const Body = memo(function Body({ questId, sessions, activeSessionId, activeAgen
         {turns.map((turn, index) => (
           <li key={turn.id} data-transcript-turn={turn.id} data-log-turn={index + 1} data-log-session={turn.session.sessionId} className="min-w-0 py-1">
             {latest.get(turn.session.sessionId) === turn.id && <RuntimeQuestions questId={questId} sessionId={turn.session.sessionId} active={active.has(turn.id)} />}
-            <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={active.has(turn.id)} />
+            <TranscriptSessionView session={turn.session} turn={{ ...turn, order: index + 1 }} active={active.has(turn.id)} isTail={turn.id === tail} />
           </li>
         ))}
       </ol>

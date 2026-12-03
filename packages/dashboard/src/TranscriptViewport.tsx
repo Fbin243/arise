@@ -3,6 +3,7 @@ import { ghostButton } from "./ui";
 
 interface Navigation {
   following: boolean;
+  jumpRevision: number;
   readingTurn: string | undefined;
   readingEntry: (turn: string | undefined) => string | undefined;
   pause: (reason?: "find") => void;
@@ -81,6 +82,7 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const finding = useRef(false);
   const follow = useRef(true);
   const [following, setFollowing] = useState(true);
+  const [jumpRevision, setJumpRevision] = useState(0);
   const [readingTurn, setReadingTurn] = useState<string>();
   const capture = useCallback((node: HTMLElement | null) => {
     anchor.current = node ? visibleAnchor(node) : null;
@@ -142,9 +144,8 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   const jump = () => {
     const node = viewport.current;
     if (!node) return;
-    node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight);
-    top.current = node.scrollTop;
     capture(null);
+    setJumpRevision((revision) => revision + 1);
     setFollow(true);
     node.focus({ preventScroll: true });
     schedule();
@@ -153,12 +154,12 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
     const current = anchor.current;
     return current?.turn === turn ? current?.entry : undefined;
   }, []);
-  return { viewport, body, following, readingTurn, readingEntry, pause, onScroll, jump };
+  return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump };
 }
 
 export function TranscriptViewport({ open, children }: { open: boolean; children: ReactNode }) {
-  const { viewport, body, following, readingTurn, readingEntry, pause, onScroll, jump } = useTranscriptScroll(open, children);
-  const navigation = useMemo(() => ({ following, readingTurn, readingEntry, pause }), [following, readingTurn, readingEntry, pause]);
+  const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump } = useTranscriptScroll(open, children);
+  const navigation = useMemo(() => ({ following, jumpRevision, readingTurn, readingEntry, pause }), [following, jumpRevision, readingTurn, readingEntry, pause]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
       <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
