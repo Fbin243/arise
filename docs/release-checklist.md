@@ -119,7 +119,7 @@ Without `--host`, `build:binary` compiles all four targets into `dist/arise-<tar
 
 `binary:smoke` builds the host binary unless `--no-build` is set. `--binary=<path>` tests another file; `--idle=<seconds>` sets the idle interval before memory measurement. It starts the daemon in an empty directory with a temporary home, free ports, a minimal `PATH` without OpenCode or `gh`, and a dummy GitHub token. It checks version, `/api/health`, dashboard HTML, the `code-quest` pipeline and the `github` webhook, then reports executable size, startup time and resident memory.
 
-Budgets in `scripts/perf-budget.json` are 2000 ms startup, 250 MB resident memory and 120 MB executable size. `--startup-ms`, `--rss-mb` and `--binary-mb` override individual budgets. Ordinary binary-smoke CI on macOS and Linux uses a 5000 ms startup limit; the release workflow uses the committed limit.
+Budgets in `scripts/perf-budget.json` are 2000 ms startup, 250 MB resident memory and 120 MB executable size. `--startup-ms`, `--rss-mb` and `--binary-mb` override individual budgets. Ordinary binary-smoke CI on macOS and Linux uses a 5000 ms startup limit. macOS CI uses `--confirm-slow-startup`: if startup time is the only failed check, two consecutive fresh starts must pass every check within the existing budgets. A second slow start or any functional, memory or size failure fails the job. Linux CI and the release workflow remain single-sample gates; the release workflow uses the committed limit.
 
 For desktop builds, see [Building from source](desktop.md#building-from-source).
 

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { bytesToMb, checkBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import { describe, expect, it, mock } from "bun:test";
+import { bytesToMb, checkBudgets, checkSmokeBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 
 const budgets = { startupMs: 2000, rssMb: 250, binaryMb: 120 };
 
@@ -35,5 +35,59 @@ describe("binary metrics", () => {
     expect(readBudgets('{"startupMs":1,"rssMb":2,"binaryMb":3}')).toEqual({ startupMs: 1, rssMb: 2, binaryMb: 3 });
     expect(() => readBudgets('{"startupMs":1}')).toThrow("budget rssMb must be a number");
     expect(() => readBudgets("null")).toThrow("must be an object");
+  });
+});
+
+describe("startup budget confirmation", () => {
+  const ciBudgets = { ...budgets, startupMs: 5000 };
+  const normal = { startupMs: 2685, rssMb: 99.2, binaryMb: 89.9 };
+  const slow = { ...normal, startupMs: 5100.4 };
+  const startupProblem = "startup 5100.4ms exceeds the budget of 5000ms";
+
+  it("accepts the observed slow macOS sample only after two in-budget starts", async () => {
+    const measure = mock(async () => normal).mockResolvedValueOnce(slow);
+    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual([]);
+    expect(measure).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects a repeated slow start even after an in-budget confirmation", async () => {
+    const measure = mock(async () => slow)
+      .mockResolvedValueOnce(slow)
+      .mockResolvedValueOnce(normal);
+    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual([startupProblem]);
+    expect(measure).toHaveBeenCalledTimes(3);
+  });
+
+  it("takes one sample when confirmation is off or the first start is in budget", async () => {
+    const strict = mock(async () => slow);
+    expect(await checkSmokeBudgets(strict, ciBudgets, false)).toEqual([startupProblem]);
+    expect(strict).toHaveBeenCalledTimes(1);
+    const passing = mock(async () => normal);
+    expect(await checkSmokeBudgets(passing, ciBudgets, true)).toEqual([]);
+    expect(passing).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry size or memory failures even when startup was also slow", async () => {
+    const measure = mock(async () => ({ ...slow, rssMb: 300, binaryMb: 121 }));
+    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual([
+      startupProblem,
+      "rss 300.0MB exceeds the budget of 250MB",
+      "binary size 121.0MB exceeds the budget of 120MB",
+    ]);
+    expect(measure).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops confirmation if a later sample exceeds the memory budget", async () => {
+    const measure = mock(async () => ({ ...normal, rssMb: 300 })).mockResolvedValueOnce(slow);
+    expect(await checkSmokeBudgets(measure, ciBudgets, true)).toEqual(["rss 300.0MB exceeds the budget of 250MB"]);
+    expect(measure).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a failed health or functional check", async () => {
+    const measure = mock(async () => {
+      throw new Error("dashboard index was not served");
+    });
+    await expect(checkSmokeBudgets(measure, ciBudgets, true)).rejects.toThrow("dashboard index was not served");
+    expect(measure).toHaveBeenCalledTimes(1);
   });
 });

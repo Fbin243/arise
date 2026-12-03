@@ -80,6 +80,18 @@ test("the primary CI gate preserves every full-check coverage and schema command
   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
 });
 
+test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
+  const smoke = (ci.jobs["binary"]?.steps ?? []).filter((step) => step.run?.startsWith("bun run binary:smoke "));
+  const command = "bun run binary:smoke --no-build --idle=10 --startup-ms=5000";
+  expect(smoke.map(({ if: condition, run }) => ({ if: condition, run }))).toEqual([
+    { if: "runner.os == 'macOS'", run: `${command} --confirm-slow-startup` },
+    { if: "runner.os == 'Linux'", run: command },
+  ]);
+  const release = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
+  expect(release).not.toContain("--confirm-slow-startup");
+});
+
 for (const [file, jobName, commands] of [
   ["ci.yml", "desktop-check", ["cargo --version", "cargo clippy --version", "cargo fmt --version"]],
   ["release.yml", "desktop", ["cargo --version", 'rustup target list --installed | grep -qx "$TRIPLE"']],
