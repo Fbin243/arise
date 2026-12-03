@@ -13,7 +13,10 @@ export function useLiveUpdates(): void {
       if (timer !== undefined || pending.size === 0) return;
       timer = setTimeout(() => {
         timer = undefined;
-        for (const key of pending.values()) void qc.invalidateQueries({ queryKey: key });
+        for (const key of pending.values()) {
+          if (key.length > 1 && pending.has(JSON.stringify([key[0]]))) continue;
+          void qc.invalidateQueries({ queryKey: key });
+        }
         pending.clear();
       }, 50);
     };

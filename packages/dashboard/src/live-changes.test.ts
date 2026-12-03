@@ -30,3 +30,20 @@ test("deleted child records without a remaining owner reconcile quest queries", 
     ["quests"], ["quest"], ["timeline"], ["transcript"],
   ]);
 });
+
+test("facts and step notices identify the quest by entity ID rather than a child row ID", () => {
+  expect(changeKeys(JSON.stringify([
+    { entity: "quest_facts", entity_id: "one", questId: null },
+    { entity: "quest_steps", entity_id: "two", questId: null },
+  ]))).toEqual([["quests"], ["quest", "one"], ["quest", "two"]]);
+  expect(changeKeys('[{"entity":"quest_facts","entity_id":null,"questId":null}]')).toEqual([["quests"], ["quest"]]);
+});
+
+test("cost notices use the explicit owner or reconcile without mistaking a cost row ID for a quest", () => {
+  expect(changeKeys('[{"entity":"costs","entity_id":"row","questId":"one"}]')).toEqual([
+    ["quests"], ["quest", "one"], ["timeline", "one"],
+  ]);
+  expect(changeKeys('[{"entity":"costs","entity_id":"row","questId":null}]')).toEqual([
+    ["quests"], ["quest"], ["timeline"],
+  ]);
+});

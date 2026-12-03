@@ -207,6 +207,42 @@ test("change refreshes only the affected quest detail and ready reconciles all a
   expect(Source.instances).toHaveLength(1);
 });
 
+test("a fact-only daemon notice refreshes the visible board and affected detail while SSE is ready", async () => {
+  const { host, quests, render, count } = setup();
+  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await advance(1);
+  await event("ready");
+  await advance(50);
+  await advance(1);
+  expect([count(), count("one"), count("two")]).toEqual([2, 2, 2]);
+  const url = "https://example.test/changes/42";
+  quests.set("one", { ...quest("one", "Original quest"), facts: { "pr.number": 42, "pr.url": url } });
+  await event("change", JSON.stringify([{ seq: 1, entity: "quest_facts", entity_id: "one", op: "update", ts: Date.now(), questId: null }]));
+  await advance(50);
+  await advance(1);
+  expect(isEventStreamReady()).toBe(true);
+  expect(host.querySelector('[data-nav-item="one"]')?.textContent).toContain("PR #42");
+  expect(host.querySelector('[aria-label="Quest detail"] a[target="_blank"]')?.getAttribute("href")).toBe(url);
+  expect([count(), count("one"), count("two")]).toEqual([3, 3, 2]);
+});
+
+test("an ownerless cost notice updates visible costs and absorbs narrower invalidations in the same batch", async () => {
+  const { host, quests, render, count } = setup();
+  await act(async () => render(<>{page()}{page("one")}{page("two")}</>));
+  await advance(1);
+  await event("ready");
+  await advance(50);
+  expect([count(), count("one"), count("two")]).toEqual([2, 2, 2]);
+  quests.set("one", { ...quest("one", "Original quest"), costUsd: 1.25 });
+  await event("change", JSON.stringify([{ seq: 1, entity: "quest_facts", entity_id: "one", op: "update", ts: Date.now(), questId: null }]));
+  await event("change", JSON.stringify([{ seq: 2, entity: "costs", entity_id: "cost-row", op: "insert", ts: Date.now(), questId: null }]));
+  await advance(50);
+  await advance(1);
+  expect(host.querySelector('[data-nav-item="one"] [title="$1.25"]')?.textContent).toBe("$1.25");
+  expect(host.querySelector('[aria-label="Quest detail"]')?.textContent).toContain("$1.25");
+  expect([count(), count("one"), count("two")]).toEqual([3, 3, 3]);
+});
+
 test("ready marks inactive quests stale while cached rows and same-quest details remain immediately usable", async () => {
   const { host, client, render, count } = setup();
   await act(async () => render(<>{page()}{page("one")}</>));
