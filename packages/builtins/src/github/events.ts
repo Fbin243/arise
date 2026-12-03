@@ -1,4 +1,4 @@
-import { type EmittedEvent, type StatusHint, z } from "@arise/sdk";
+import { type EmittedEvent, type StatusHint, type WebhookParseContext, z } from "@arise/sdk";
 import { type CheckCompletion, failedSummary, latestCompletion } from "./checks.js";
 import { completionHistory, newestRecorded } from "./completions.js";
 import type { PrSnapshot } from "./types.js";
@@ -26,7 +26,7 @@ export const EVENTS = {
   "github.deployment.failed": z.looseObject({ repo: z.string(), sha: z.string(), reason: z.string() }),
 };
 
-type AcceptCompletion = (state: "success" | "failure", observed: CheckCompletion | undefined) => boolean;
+type AcceptCompletion = (state: "success" | "failure", observed: CheckCompletion) => boolean;
 const CHECKS_COMPLETED = "github.checks.completed";
 
 function ciEvents(
@@ -36,10 +36,15 @@ function ciEvents(
   accepts: AcceptCompletion,
 ): EmittedEvent[] {
   const completion = latestCompletion(snap.checks, payload.state);
-  if (!accepts(payload.state, completion)) return [];
+  if (completion !== undefined && !accepts(payload.state, completion)) return [];
   const suffix = completion === undefined ? "" : `:${completion.id}:${completion.time}`;
   return [
-    { name: CHECKS_COMPLETED, payload, key: `${head}:checks:${payload.state}${suffix}` },
+    {
+      name: CHECKS_COMPLETED,
+      payload,
+      key: `${head}:checks:${payload.state}${suffix}`,
+      ...(completion === undefined ? {} : { keyLabel: completion.name }),
+    },
     { name: "github.ci.finished", payload, key: `${head}:${payload.state}${suffix}` },
   ];
 }
@@ -73,13 +78,15 @@ export function observeSnapshots() {
     repo: string,
     snap: PrSnapshot,
     ciOptional: boolean,
-    context: { saved?: unknown; eventKeys?: ((name: string, prefix: string) => string[]) | undefined } = {},
+    context: { saved?: unknown; eventKeys?: WebhookParseContext["eventKeys"]; requiredChecks?: readonly string[] } = {},
   ) => {
     const head = `${repo}#${snap.number}@${snap.headSha}`;
-    const entry = history(head, context.saved);
+    const required = [...new Set(context.requiredChecks)].sort();
+    const scope = required.length === 0 ? head : JSON.stringify([head, required]);
+    const entry = history(scope, context.saved);
     const events = eventsFromSnapshot(repo, snap, ciOptional, (outcome, observed) => {
       const prefix = `${head}:checks:${outcome}:`;
-      const recorded = newestRecorded(context.eventKeys?.(CHECKS_COMPLETED, prefix) ?? [], prefix);
+      const recorded = newestRecorded(context.eventKeys?.(CHECKS_COMPLETED, prefix, required) ?? [], prefix);
       return entry.accepts(outcome, observed, recorded);
     });
     return { events, state: entry.state };

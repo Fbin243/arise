@@ -35,6 +35,7 @@ export function prStatusWatcher(clientOf: ClientFactory, observe = observeSnapsh
       const { events, state } = observe(repo, snap, config.merge.ciOptional, {
         saved: ctx.state["completion"],
         eventKeys: ctx.eventKeys,
+        requiredChecks: config.merge.requiredChecks,
       });
       return { events, state: { ...ctx.state, completion: state } };
     },

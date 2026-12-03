@@ -19,6 +19,26 @@ test("stores events without notifying until publish, and dedupes by key", () => 
   expect(seen.filter((s) => s.startsWith("a:"))).toHaveLength(1);
 });
 
+test("labels keyed events without changing the payload, publishing duplicates, or overwriting an existing label", () => {
+  const store = new Store();
+  const bus = new EventBus(store);
+  const published: string[] = [];
+  bus.afterEmit = (event) => {
+    published.push(event.id);
+    if (event.key === "job:2") expect(store.eventKeys("custom.a", "job:", ["second"])).toEqual(["job:2"]);
+  };
+  const first = bus.emit("custom.a", { value: 1 }, { key: "job:1" });
+  expect(bus.emit("custom.a", { value: 2 }, { key: "job:1", keyLabel: "first" })).toBeUndefined();
+  expect(bus.emit("custom.a", {}, { key: "job:1", keyLabel: "ignored" })).toBeUndefined();
+  const second = bus.emit("custom.a", {}, { key: "job:2", keyLabel: "second" });
+  expect(store.events.byKey("custom.a", "job:1")?.payload).toEqual({ value: 1 });
+  expect(store.eventKeys("custom.a", "job:", ["first"])).toEqual(["job:1"]);
+  expect(store.eventKeys("custom.a", "job:", ["ignored"])).toEqual([]);
+  if (first === undefined || second === undefined) throw new Error("missing keyed events");
+  expect(published).toEqual([first.id, second.id]);
+  store.close();
+});
+
 test("validates payloads and records a failing listener as an error to retry", () => {
   const bus = new EventBus(new Store());
   bus.validate = (name) => (name === "custom.bad" ? "nope" : null);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Store } from "@arise/core";
 import { createHmac } from "node:crypto";
-import { makeHarness } from "./harness.js";
+import { DIRECT, makeHarness } from "./harness.js";
 import { decideMerge } from "../packages/builtins/src/github/policy.js";
 import { eventsFromSnapshot, hintOf, observeSnapshots } from "../packages/builtins/src/github/events.js";
 import { githubHooks, signatureOf, verifySignature } from "../packages/builtins/src/github/hooks.js";
@@ -144,6 +144,47 @@ describe("snapshot events", () => {
     ]);
   });
 
+  it("uses fallback keys even after recording an identified green completion", () => {
+    const store = new Store();
+    const green = {
+      ...snap,
+      ciState: "success" as const,
+      checks: [{ name: "test", id: 41, state: "success" as const, completedAt: firstTime }],
+    };
+    for (const event of observeSnapshots()("o/p", green, true).events) store.addEvent({ ...event, source: "webhook" }, event.keyLabel);
+    const eventKeys = (name: string, prefix: string, labels?: readonly string[]) => store.eventKeys(name, prefix, labels);
+    const observe = observeSnapshots();
+    const noChecks = { ...snap, ciState: "none" as const };
+    const events = observe("o/p", noChecks, true, { eventKeys }).events;
+    expect(events.map((event) => event.key)).toEqual(["o/p#1@sha1:checks:success", "o/p#1@sha1:success"]);
+    for (const event of events) expect(store.events.add({ ...event, source: "webhook" })).toBeDefined();
+    for (const event of observe("o/p", noChecks, true, { eventKeys }).events) {
+      expect(store.events.add({ ...event, source: "watcher" })).toBeUndefined();
+    }
+    store.close();
+  });
+
+  it("restores only completions relevant to the current required checks after a cold start", () => {
+    const store = new Store();
+    const test = { name: "test", id: 41, state: "failure" as const, completedAt: firstTime };
+    const lint = { ...test, name: "lint", id: 42, completedAt: nextTime };
+    const failed = { ...snap, ciState: "failure" as const, checks: [test, lint] };
+    const initial = observeSnapshots()("o/p", failed, false);
+    for (const event of initial.events) store.addEvent({ ...event, source: "webhook" }, event.keyLabel);
+    const eventKeys = (name: string, prefix: string, labels?: readonly string[]) => store.eventKeys(name, prefix, labels);
+    const requiredChecks = ["test"];
+    const context = { eventKeys, requiredChecks, saved: initial.state };
+    const observed = observeSnapshots()("o/p", withEffectiveCi(failed, requiredChecks), false, context);
+    expect(observed.events.map((event) => event.name)).toEqual(completionEvents);
+    for (const event of observed.events) expect(store.addEvent({ ...event, source: "webhook" }, event.keyLabel)).toBeDefined();
+    const retrying = { ...failed, checks: [test, { ...lint, id: 43, state: "pending" as const, completedAt: null }] };
+    const expanded = ["test", "lint"];
+    expect(observeSnapshots()("o/p", withEffectiveCi(retrying, expanded), false, { eventKeys, requiredChecks: expanded }).events).toEqual(
+      [],
+    );
+    store.close();
+  });
+
   it("keeps a saved completion watermark across observer recreation without suppressing other heads or outcomes", () => {
     const older = { name: "lint", id: 41, state: "failure" as const, completedAt: firstTime };
     const newer = { ...older, name: "test", id: 42, completedAt: nextTime };
@@ -153,7 +194,10 @@ describe("snapshot events", () => {
     const stale = { ...failed, checks: [older], changesRequested: true };
     const context = { saved: initial.state };
     expect(restored("o/p", stale, false, context).events.map((event) => event.name)).toEqual(["github.review.changes"]);
-    expect(restored("o/p", { ...failed, checks: [] }, false).events).toEqual([]);
+    expect(restored("o/p", { ...failed, checks: [] }, false).events.map((event) => event.key)).toEqual([
+      "o/p#1@sha1:checks:failure",
+      "o/p#1@sha1:failure",
+    ]);
     expect(restored("o/p", { ...failed, headSha: "sha2", checks: [older] }, false, context).events).toHaveLength(2);
     const green = { ...failed, ciState: "success" as const, checks: [{ ...older, state: "success" as const }] };
     expect(restored("o/p", green, false).events).toHaveLength(2);
@@ -262,7 +306,10 @@ describe("webhook delivery completes a waiting quest", () => {
   it.each(["warm", "restarted after poll", "restarted after webhook"] as const)("shares the completion watermark: %s", async (mode) => {
     const { handleHook } = await import("@arise/server");
     process.env["ARISE_WEBHOOK_SECRET"] = "hooksecret";
-    const h = await makeHarness({ persistent: mode !== "warm" });
+    const h = await makeHarness({
+      persistent: mode !== "warm",
+      config: `${DIRECT}  github:\n    merge:\n      requiredChecks: [lint, test]\n`,
+    });
     const id = await h.questId();
     const older = { name: "lint", id: 41, state: "failure" as const, completedAt: "2026-12-03T10:00:00Z" };
     const newer = { ...older, name: "test", id: 42, completedAt: "2026-12-03T10:01:00Z" };

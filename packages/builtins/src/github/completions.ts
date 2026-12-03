@@ -55,13 +55,12 @@ export function completionHistory() {
     if (state.success !== undefined || state.failure !== undefined) remember(scope, state);
     return {
       state,
-      accepts(outcome: Outcome, observed: CheckCompletion | undefined, recorded?: CheckCompletion): boolean {
+      accepts(outcome: Outcome, observed: CheckCompletion, recorded?: CheckCompletion): boolean {
         if (isNewer(recorded, state[outcome])) {
           state[outcome] = recorded;
           remember(scope, state);
         }
         const prior = state[outcome];
-        if (observed === undefined) return prior === undefined;
         if (prior !== undefined && compareCompletions(observed, prior) < 0) return false;
         state[outcome] = observed;
         if (isNewer(observed, prior)) remember(scope, state);

@@ -11,6 +11,7 @@ export interface EmittedEvent {
   name: string;
   payload: Record<string, unknown>;
   key?: string;
+  keyLabel?: string;
 }
 
 export interface ProbeContext<O = unknown, C = unknown> {
@@ -34,7 +35,7 @@ export interface WebhookParseContext<C = unknown> {
   env(name: string): string | undefined;
   repos(): ClientRepo[];
   warn(message: string): void;
-  eventKeys?(name: string, prefix: string): string[];
+  eventKeys?(name: string, prefix: string, labels?: readonly string[]): string[];
 }
 
 export interface WebhookParse {

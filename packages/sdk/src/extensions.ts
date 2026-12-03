@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { EmittedEvent, ProbeContext } from "./integration.js";
+import type { EmittedEvent, ProbeContext, WebhookParseContext } from "./integration.js";
 import type { Signal } from "./signals.js";
 import type { NotifyEvent, Ports } from "./port-types.js";
 import type { AgentRuntime } from "./runtime.js";
@@ -50,7 +50,7 @@ export interface WatcherInput<O = unknown, C = unknown> {
   repoPath: string | undefined;
   quest: ProbeContext["quest"];
   now: number;
-  eventKeys?(name: string, prefix: string): string[];
+  eventKeys?: WebhookParseContext["eventKeys"];
 }
 
 export type WatcherRunInput<O = unknown, C = unknown> = {

@@ -310,7 +310,7 @@ export interface EventStream<T> {
 export declare function createEventStream<T>(): EventStream<T>;
 // ---- extensions.d.ts ----
 import { z } from "zod";
-import type { EmittedEvent, ProbeContext } from "./integration.js";
+import type { EmittedEvent, ProbeContext, WebhookParseContext } from "./integration.js";
 import type { Signal } from "./signals.js";
 import type { NotifyEvent, Ports } from "./port-types.js";
 import type { AgentRuntime } from "./runtime.js";
@@ -355,7 +355,7 @@ export interface WatcherInput<O = unknown, C = unknown> {
     repoPath: string | undefined;
     quest: ProbeContext["quest"];
     now: number;
-    eventKeys?(name: string, prefix: string): string[];
+    eventKeys?: WebhookParseContext["eventKeys"];
 }
 export type WatcherRunInput<O = unknown, C = unknown> = {
     params: O;
@@ -398,6 +398,7 @@ export interface EmittedEvent {
     name: string;
     payload: Record<string, unknown>;
     key?: string;
+    keyLabel?: string;
 }
 export interface ProbeContext<O = unknown, C = unknown> {
     options: O;
@@ -422,7 +423,7 @@ export interface WebhookParseContext<C = unknown> {
     env(name: string): string | undefined;
     repos(): ClientRepo[];
     warn(message: string): void;
-    eventKeys?(name: string, prefix: string): string[];
+    eventKeys?(name: string, prefix: string, labels?: readonly string[]): string[];
 }
 export interface WebhookParse {
     deliveryId?: string;

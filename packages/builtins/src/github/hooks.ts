@@ -94,7 +94,12 @@ export function githubHooks(clientOf: ClientFactory, observe = observeSnapshots(
       const client = clientOf(ctx.env);
       for (const n of prNumbers(event, p)) {
         const snap = withEffectiveCi(await client.getPr(repoPath, n), ctx.config.merge.requiredChecks);
-        events.push(...observe(full, snap, ctx.config.merge.ciOptional, { eventKeys: ctx.eventKeys }).events);
+        events.push(
+          ...observe(full, snap, ctx.config.merge.ciOptional, {
+            eventKeys: ctx.eventKeys,
+            requiredChecks: ctx.config.merge.requiredChecks,
+          }).events,
+        );
       }
       return { ...base, events };
     },

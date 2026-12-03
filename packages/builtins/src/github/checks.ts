@@ -78,13 +78,13 @@ export function compareCompletions(a: CheckCompletion, b: CheckCompletion): numb
   return a.time - b.time || a.id - b.id;
 }
 
-export function latestCompletion(checks: CheckInfo[], state: "success" | "failure"): CheckCompletion | undefined {
-  let latest: CheckCompletion | undefined;
-  for (const { id, completedAt, state: checkState } of checks) {
+export function latestCompletion(checks: CheckInfo[], state: "success" | "failure"): (CheckCompletion & { name: string }) | undefined {
+  let latest: (CheckCompletion & { name: string }) | undefined;
+  for (const { id, name, completedAt, state: checkState } of checks) {
     if (checkState !== state || id === undefined || completedAt == null) continue;
     const time = Date.parse(completedAt);
     if (!Number.isFinite(time)) continue;
-    const completion = { id, time };
+    const completion = { id, time, name };
     if (latest === undefined || compareCompletions(completion, latest) > 0) latest = completion;
   }
   return latest;

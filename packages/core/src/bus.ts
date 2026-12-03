@@ -24,18 +24,21 @@ export class EventBus {
   emit(
     name: string,
     payload: Record<string, unknown>,
-    opts: { id?: string; key?: string; source?: string; repoId?: string } = {},
+    opts: { id?: string; key?: string; keyLabel?: string; source?: string; repoId?: string } = {},
   ): BusEvent | undefined {
     const source = opts.source ?? "core";
     const problem = routingEventProblem(name, payload, source) ?? this.validate(name, payload, opts.repoId, source);
     if (problem !== null) throw new Error(`event ${name}: ${problem}`);
-    const event = this.store.events.add({
-      ...(opts.id === undefined ? {} : { id: opts.id }),
-      name,
-      payload,
-      source: opts.source ?? "core",
-      ...(opts.key === undefined ? {} : { key: opts.key }),
-    });
+    const event = this.store.addEvent(
+      {
+        ...(opts.id === undefined ? {} : { id: opts.id }),
+        name,
+        payload,
+        source,
+        ...(opts.key === undefined ? {} : { key: opts.key }),
+      },
+      opts.keyLabel,
+    );
     if (event !== undefined && !this.store.inTransaction()) this.afterEmit?.(event);
     return event;
   }
