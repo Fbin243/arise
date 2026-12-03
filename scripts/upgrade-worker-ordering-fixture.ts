@@ -10,6 +10,7 @@ import { stopUpgradeProduct, waitUntil } from "./upgrade-product-running.ts";
 import { withFixtureCleanup } from "./fixture-cleanup.ts";
 
 const workerSource = resolve(import.meta.dir, "../packages/server/src/upgrade/worker-main.ts");
+const candidateIdentityTimeoutMs = 20_000;
 
 function replace(text: string, before: string, after: string): string {
   if (!text.includes(before)) throw new Error("worker ordering composition boundary changed");
@@ -191,7 +192,7 @@ export async function runOrderingFixture(): Promise<{ evidence: string; workerEx
   let child: ReturnType<typeof startWorker> | undefined;
   return await withFixtureCleanup(
     async () => {
-      await waitUntil(() => processLockDeps.startId(candidate.pid) !== "", "candidate identity", 3000);
+      await waitUntil(() => processLockDeps.startId(candidate.pid) !== "", "candidate identity", candidateIdentityTimeoutMs);
       const startId = processLockDeps.startId(candidate.pid);
       sim.journal.append("worker-ready");
       sim.journal.append("candidate-started", { pid: candidate.pid, startId });

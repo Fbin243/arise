@@ -5,7 +5,7 @@ import { makeFakePorts } from "@arise/core";
 import type { ScriptRunResult } from "@arise/sdk/ports";
 import { createEnv } from "../../app/env.js";
 import { QuestService } from "../../app/quest-service.js";
-import { manifestText, writeTree } from "../test-support.js";
+import { manifestText, runGit, writeTree } from "../test-support.js";
 import { E2E_TIMEOUT_MS, IntegrationTasks, RepositoryFixtures, closeIntegrationTests } from "./integration-support.js";
 
 const engines: QuestService[] = [];
@@ -29,7 +29,9 @@ test(
       await catalog.seed("first", ["github:acme/hello@v1"]);
       const first = catalog.fixture("first");
       const second = catalog.fixture("first");
-      expect(realpathSync(join(first.base, "acme/hello.git"))).toBe(realpathSync(join(catalog.base("second"), "acme/hello.git")));
+      const remote = join(first.base, "acme/hello.git");
+      expect(realpathSync(remote)).toBe(realpathSync(join(catalog.base("second"), "acme/hello.git")));
+      expect(runGit(remote, "rev-parse", "--is-bare-repository")).toBe("true");
       expect(first.home).not.toBe(second.home);
       expect(first.manager).not.toBe(second.manager);
       expect(readFileSync(join(first.home, "packs.lock"), "utf8")).toBe(readFileSync(join(second.home, "packs.lock"), "utf8"));

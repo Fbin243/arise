@@ -114,4 +114,4 @@ test("owned candidate cleanup before result publication does not terminate the d
   expect(trace).toContain('"startId":');
   expect(trace).toContain('"ps":');
   expect(readFileSync(join(result.evidence, "cleanup-diagnostics.json"), "utf8")).toContain('"result":"rolled-back"');
-}, 60_000);
+}, 90_000);

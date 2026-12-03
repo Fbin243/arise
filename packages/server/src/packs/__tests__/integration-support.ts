@@ -8,7 +8,7 @@ export const E2E_TIMEOUT_MS = 40_000;
 
 function repositorySnapshot(dir: string, commits: readonly Commit[]): void {
   mkdirSync(dir, { recursive: true });
-  runGit(dir, "init", "-q", "-b", "main");
+  runGit(dir, "init", "--bare", "-q", "-b", "main");
   const data = (value: string) => `data ${String(Buffer.byteLength(value))}\n${value}\n`;
   const stream = commits
     .map((commit, index) => {
@@ -30,7 +30,6 @@ function repositorySnapshot(dir: string, commits: readonly Commit[]): void {
     env: { ...readProcessEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" },
   });
   if (imported.exitCode !== 0) throw new Error(`fixture import failed: ${imported.stderr.toString()}`);
-  runGit(dir, "reset", "--hard", "-q", "HEAD");
 }
 
 export class RepositoryFixtures {
