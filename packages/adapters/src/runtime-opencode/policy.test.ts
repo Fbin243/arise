@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
-import { agentName, permissions, serverName, skillName, TOOL_CLASSES, toolObserver } from "./policy.js";
+import { createHash } from "node:crypto";
+import { agentName, permissions, type Rule, serverName, skillName, TOOL_CLASSES, toolObserver } from "./policy.js";
 import { profile } from "./test-profile.js";
+
+function matches(pattern: string, value: string): boolean {
+  const regex = pattern
+    .split("*")
+    .map((part) => part.split("?").map(RegExp.escape).join("."))
+    .join(".*");
+  return new RegExp(`^${regex}$`).test(value) || (pattern.endsWith(" *") && pattern.slice(0, -2) === value);
+}
+
+function effect(rules: Rule[], action: string, resource = "*"): Rule["effect"] | undefined {
+  return rules.findLast((rule) => matches(rule.action, action) && matches(rule.resource, resource))?.effect;
+}
 
 test("classifies the documented tools and utilities", () => {
   const documented = [
@@ -32,93 +45,143 @@ test("classifies the documented tools and utilities", () => {
   expect(agentName("reader")).toBe("arise-reader");
 });
 
-test("leaves undeclared permissions to the runtime", () => {
-  expect(permissions(profile)).toEqual([{ action: "edit", resource: "*", effect: "deny" }]);
+test("denies by default without tool options and grants only safe actions for workspace read", () => {
+  const rules = permissions(profile);
+  expect(rules[0]).toEqual({ action: "*", resource: "*", effect: "deny" });
+  for (const [action, category] of Object.entries(TOOL_CLASSES)) {
+    expect([action, effect(rules, action)]).toEqual([action, category === "safe" ? "allow" : "deny"]);
+  }
+  expect(effect(rules, "unknown_future_tool")).toBe("deny");
+  expect(effect(rules, "external_directory", "/outside/*")).toBe("deny");
 });
 
-test("derives edit access from workspace permission so read never grants edit", () => {
-  const read = permissions({ ...profile, binding: { ...profile.binding, permissions: { workspace: "read" } } });
-  const write = permissions({ ...profile, binding: { ...profile.binding, permissions: { workspace: "write" } } });
-  expect(read).toContainEqual({ action: "edit", resource: "*", effect: "deny" });
-  expect(read).not.toContainEqual({ action: "edit", resource: "*", effect: "allow" });
-  expect(write).toContainEqual({ action: "edit", resource: "*", effect: "allow" });
-  expect(write).not.toContainEqual({ action: "edit", resource: "*", effect: "deny" });
+test("requires workspace write and uses the shared edit action for all mutations", () => {
+  const writer = { ...profile, binding: { ...profile.binding, permissions: { workspace: "write" as const } } };
+  expect(effect(permissions(writer), "edit", "file.txt")).toBe("allow");
+  for (const alias of ["edit", "write", "patch"]) {
+    const read = permissions({ ...profile, tools: { [alias]: true } });
+    const write = permissions({ ...writer, tools: { [alias]: false, edit: alias !== "edit" } });
+    expect(effect(read, "edit", "file.txt")).toBe("deny");
+    expect(effect(write, "edit", "file.txt")).toBe("deny");
+    expect(write.some(({ action }) => action === "write" || action === "patch")).toBe(false);
+  }
 });
 
-test("an explicit edit toggle still overrides the workspace default", () => {
-  const rules = permissions({ ...profile, tools: { edit: true } });
-  expect(rules.slice(-2)).toEqual([
-    { action: "edit", resource: "*", effect: "deny" },
-    { action: "edit", resource: "*", effect: "allow" },
-  ]);
+test("protects dotenv files whenever read is granted without reopening denied reads", () => {
+  for (const tools of [{}, { "*": false, read: true }]) {
+    const rules = permissions({ ...profile, tools });
+    expect(effect(rules, "read", "src/ordinary.txt")).toBe("allow");
+    expect(effect(rules, "read", "src/.env")).toBe("deny");
+    expect(effect(rules, "read", "src/.env.local")).toBe("deny");
+    expect(effect(rules, "read", "src/service.env")).toBe("deny");
+    expect(effect(rules, "read", "src/.env.example")).toBe("allow");
+  }
+  for (const tools of [{ "*": false }, { read: false }]) {
+    expect(effect(permissions({ ...profile, tools }), "read", ".env.example")).toBe("deny");
+  }
+});
+
+test("does not grant an unbound MCP server whose ID extends the bound action prefix", () => {
+  const bound = { id: "docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const name = serverName(bound);
+  const unbound = serverName({ ...bound, id: `${name.slice("arise-".length)}_other` });
+  const rules = permissions({ ...profile, binding: { ...profile.binding, mcps: [bound] } });
+  expect(effect(rules, `${name}_lookup`)).toBe("allow");
+  expect(effect(rules, `${unbound}_lookup`)).toBe("deny");
+  expect(unbound.startsWith(name)).toBe(true);
+  expect(unbound).not.toContain("_");
+});
+
+test("preserves legacy exact and wildcard denials for renamed bound MCP servers", () => {
+  const mcp = { id: "private_docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const hash = createHash("sha256").update(JSON.stringify(mcp)).digest("hex").slice(0, 16);
+  const legacy = `arise-private_docs-${hash}`;
+  const current = serverName(mcp);
+  const bound = { ...profile, binding: { ...profile.binding, mcps: [mcp] } };
+  const rules = permissions({
+    ...bound,
+    tools: { [`${legacy}_delete`]: false, "arise-private_?ocs-*_export_*": false, [`${legacy}_lookup`]: true },
+  });
+  expect(effect(rules, `${current}_delete`)).toBe("deny");
+  expect(effect(rules, `${current}_export_daily`)).toBe("deny");
+  expect(effect(rules, `${current}_daily_export`)).toBe("allow");
+  expect(effect(rules, `${current}_lookup`)).toBe("allow");
+  expect(effect(rules, `${legacy}_lookup`)).toBe("deny");
+  const blocked = permissions({ ...bound, tools: { [`${legacy}_*`]: false } });
+  expect(effect(blocked, `${current}_lookup`)).toBe("deny");
+  expect(effect(blocked, "opencode_list_mcp_resources", current)).toBe("allow");
 });
 
 test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP tools/resources", () => {
   const skill = { id: "style", description: "", body: "Follow style", path: "/source" };
   const mcp = { id: "docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const otherServer = serverName({ ...mcp, headers: { token: "different" } });
+  const name = serverName(mcp);
   const rules = permissions({
     ...profile,
     binding: {
       ...profile.binding,
-      permissions: { workspace: "write" },
+      permissions: { workspace: "write", shell: ["git diff *"] },
       skills: [skill],
       tools: [{ id: "test", description: "", command: "bun", args: ["test"], env: {} }],
       mcps: [mcp],
     },
-    tools: { edit: true, webfetch: true, websearch: true, shell: false, external_directory: false },
+    tools: {
+      "*": false,
+      glob: true,
+      skill: true,
+      webfetch: true,
+      websearch: true,
+      "arise-*": true,
+      [`${otherServer}_lookup`]: true,
+      opencode_list_mcp_resources: true,
+      opencode_read_mcp_resource: true,
+    },
   });
-  expect(rules).toContainEqual({ action: "edit", resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "shell", resource: "bun test *", effect: "allow" });
-  expect(rules).not.toContainEqual({ action: "shell", resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
-  expect(rules).toContainEqual({ action: `${serverName(mcp)}_*`, resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "opencode_read_mcp_resource", resource: `${serverName(mcp)}:*`, effect: "allow" });
-  expect(rules).toContainEqual({ action: "webfetch", resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "websearch", resource: "*", effect: "allow" });
-  expect(rules).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
-  expect(skillName({ ...skill, body: "other" })).not.toBe(skillName(skill));
-  expect(serverName({ ...mcp, headers: { token: "different" } })).not.toBe(serverName(mcp));
+  expect(rules[0]).toEqual({ action: "*", resource: "*", effect: "deny" });
+  expect(effect(rules, "edit", "file.txt")).toBe("allow");
+  expect(effect(rules, "read", "file.txt")).toBe("deny");
+  expect(effect(rules, "glob", "*.txt")).toBe("allow");
+  expect(effect(rules, "shell", "bun test")).toBe("allow");
+  expect(effect(rules, "shell", "git diff --stat")).toBe("allow");
+  expect(effect(rules, "shell", "bun run build")).toBe("deny");
+  expect(effect(rules, "skill", skillName(skill))).toBe("allow");
+  expect(effect(rules, "skill", skill.id)).toBe("deny");
+  expect(effect(rules, "skill", skillName({ ...skill, body: "other" }))).toBe("deny");
+  expect(effect(rules, `${name}_lookup`)).toBe("allow");
+  expect(effect(rules, `${otherServer}_lookup`)).toBe("deny");
+  expect(effect(rules, "opencode_list_mcp_resources", name)).toBe("allow");
+  expect(effect(rules, "opencode_list_mcp_resources", otherServer)).toBe("deny");
+  expect(effect(rules, "opencode_read_mcp_resource", `${name}:fixture://a/b`)).toBe("allow");
+  expect(effect(rules, "opencode_read_mcp_resource", `${otherServer}:fixture://a/b`)).toBe("deny");
+  expect(effect(rules, "webfetch", "https://example.test")).toBe("allow");
+  expect(effect(rules, "websearch", "example")).toBe("allow");
 });
 
-test("opts into unrestricted shell for one profile without changing other restrictions", () => {
-  const granted = permissions({ ...profile, tools: { shell: true } });
-  expect(granted).toContainEqual({ action: "shell", resource: "*", effect: "allow" });
-  expect(granted).toEqual([
-    { action: "edit", resource: "*", effect: "deny" },
-    { action: "shell", resource: "*", effect: "allow" },
-  ]);
-  expect(permissions(profile)).not.toContainEqual({ action: "shell", resource: "*", effect: "allow" });
-  expect(permissions({ ...profile, tools: { shell: false } })).not.toContainEqual({
-    action: "shell",
-    resource: "*",
-    effect: "allow",
+test("preserves shell and external directory opt-ins and explicit skill, MCP and safe-action denials", () => {
+  const skill = { id: "style", description: "", body: "Follow style", path: "/source" };
+  const mcp = { id: "docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const mcpActions = { [`${serverName(mcp)}_*`]: false, opencode_list_mcp_resources: false, opencode_read_mcp_resource: false };
+  const granted = permissions({
+    ...profile,
+    binding: { ...profile.binding, skills: [skill], mcps: [mcp] },
+    tools: { shell: true, external_directory: true, read: false, skill: false, ...mcpActions },
   });
+  expect(effect(granted, "shell", "bun run build")).toBe("allow");
+  expect(effect(granted, "external_directory", "/outside/*")).toBe("allow");
+  expect(effect(granted, "read", "file.txt")).toBe("deny");
+  expect(effect(granted, "skill", skillName(skill))).toBe("deny");
+  expect(effect(granted, `${serverName(mcp)}_lookup`)).toBe("deny");
+  expect(effect(granted, "opencode_list_mcp_resources", serverName(mcp))).toBe("deny");
+  expect(effect(granted, "opencode_read_mcp_resource", `${serverName(mcp)}:fixture://a`)).toBe("deny");
 });
 
-test("applies arbitrary agent permission overrides last, including disabled baseline tools", () => {
+test("cannot opt into unbound or forbidden capabilities through broad or arbitrary overrides", () => {
   const rules = permissions({
     ...profile,
-    tools: { external_directory: true, subagent: true, execute: true, question: true, read: false, custom_tool: true },
+    tools: { "*": true, skill: true, subagent: true, execute: true, question: true, custom_tool: true },
   });
-  expect(rules.slice(-6)).toEqual([
-    { action: "external_directory", resource: "*", effect: "allow" },
-    { action: "subagent", resource: "*", effect: "allow" },
-    { action: "execute", resource: "*", effect: "allow" },
-    { action: "question", resource: "*", effect: "allow" },
-    { action: "read", resource: "*", effect: "deny" },
-    { action: "custom_tool", resource: "*", effect: "allow" },
-  ]);
-  expect(permissions(profile)).toEqual([{ action: "edit", resource: "*", effect: "deny" }]);
-});
-
-test("supports explicit deny defaults before declared capabilities and individual overrides", () => {
-  const rules = permissions({ ...profile, tools: { "*": false, read: true, edit: false } });
-  expect(rules).toEqual([
-    { action: "*", resource: "*", effect: "deny" },
-    { action: "edit", resource: "*", effect: "deny" },
-    { action: "read", resource: "*", effect: "allow" },
-    { action: "edit", resource: "*", effect: "deny" },
-  ]);
+  expect(rules).toEqual(permissions(profile));
 });
 
 test("warns once for unknown names without treating configured MCP tools as unknown", () => {
@@ -141,7 +204,7 @@ test("emits tool args verbatim so a placeholder never matches a real command", (
   expect(rules.some((rule) => rule.resource === "echo hello *")).toBe(false);
 });
 
-test("emits one allow rule per permissions.shell pattern without a wildcard rule", () => {
+test("emits one allow rule per permissions.shell pattern without a shell-wide grant", () => {
   const withShell = (shell: string[]) => ({
     ...profile,
     binding: { ...profile.binding, permissions: { workspace: "read" as const, shell } },
@@ -153,7 +216,7 @@ test("emits one allow rule per permissions.shell pattern without a wildcard rule
   ]);
   expect(permissions(withShell([])).some((rule) => rule.action === "shell")).toBe(false);
   const denied = permissions({ ...withShell(["git *"]), tools: { shell: false } });
-  expect(denied.at(-1)).toEqual({ action: "shell", resource: "*", effect: "deny" });
+  expect(effect(denied, "shell", "git diff")).toBe("deny");
   const tool = { id: "t", description: "", command: "bun", args: ["test"], env: {} };
   const both = permissions({ ...withShell(["git *"]), binding: { ...withShell(["git *"]).binding, tools: [tool] } });
   expect(both.filter((rule) => rule.action === "shell").map((rule) => rule.resource)).toEqual(["bun test *", "git *"]);

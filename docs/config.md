@@ -179,7 +179,7 @@ OpenCode is the only installed runtime. Other runtime ids fail registry validati
 
 ### OpenCode permissions
 
-For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list` and todo tools, then add only what the agent declares.
+For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a prompt hint. Rules are generated per agent as `arise-<id>`: deny everything, then allow `read`, `glob`, `grep`, `list`, todo tools and `compress`, then add only what the agent declares. The `read` tool denies `*.env` and `*.env.*` files, except `*.env.example`. The legacy `runtimeOptions.opencode.tools["*"]: false` also suppresses those default grants unless individually enabled. `"*": true` does not grant additional actions. Skill and MCP access can be denied with tool toggles, but enabled access still requires the corresponding bindings.
 
 | Agent declares                                         | Effect                                                                                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -193,6 +193,8 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 | nothing                                                | `subagent`, `execute`, `browser`, `question` and `generate_image` are always denied                                                   |
 
 Generated policy also denies session rename/move and worktree create/list/remove by action name. In previously tested OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents. This historical observation does not establish acceptance against the runtime pinned by the current client dependency; do not assume filesystem confinement.
+
+Generated MCP server names use hyphens instead of underscores, which separate the server and tool names in an action. Explicit deny toggles written against legacy names still block the matching actions for bound servers.
 
 `permissions.shell` replaces `tools/` for allowlisting commands. A tool `{command: bun, args: [run, lint]}` becomes `permissions.shell: ["bun run lint *"]`. Patterns are OpenCode prefix patterns, not a sandbox: the allowed command can still write files, use the network and read the environment, and arguments after `*` are not checked. How OpenCode treats chained commands (`;`, `&&`, `|`, `$(...)`) under a prefix pattern is unverified, so registry warnings flag patterns containing them. Avoid broad patterns such as `bash *`, `sh *`, `python *` or `node *`, which run arbitrary code. `runtimeOptions.opencode.tools.shell: false` still denies all shell, and `true` makes every pattern redundant.
 

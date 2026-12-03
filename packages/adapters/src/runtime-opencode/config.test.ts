@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { RuntimeConfig, render } from "./config.js";
 import { profile } from "./test-profile.js";
-import { serverName, skillName } from "./policy.js";
+import { permissions, serverName, skillName } from "./policy.js";
 
 const mcp = { id: "docs", description: "", url: "https://example.test", args: [], env: {}, headers: {} };
 const skill = { id: "style", description: "Style", body: "Use tabs", path: "/unused" };
 
-test("renders locked defaults, disabled built-ins and explicit profiles", () => {
+test("renders locked defaults and starts an agent's rules with deny even without tool options", () => {
   const rendered = render(
     { profiles: [{ ...profile, binding: { ...profile.binding, mcps: [mcp] } }], skills: [], mcps: [] },
     "/skills",
@@ -27,8 +27,10 @@ test("renders locked defaults, disabled built-ins and explicit profiles", () => 
   expect(config["skills"]).toEqual(["/skills"]);
   expect(config["agents"]).toMatchObject({
     "arise-locked": { permissions: [{ action: "*", resource: "*", effect: "deny" }] },
+    "arise-complete": { permissions: [{ action: "*", resource: "*", effect: "deny" }] },
     "arise-reader": { model: "test/model", mode: "primary" },
   });
+  expect(config["agents"]).toHaveProperty("arise-reader.permissions.0", { action: "*", resource: "*", effect: "deny" });
   expect(config["permissions"]).toBeUndefined();
   expect(config["mcp"]).toEqual({ servers: { [serverName(mcp)]: { type: "remote", url: mcp.url, headers: {} } } });
 });
@@ -106,8 +108,9 @@ test("defaults DCP to a private 100K context threshold and grants compression to
       },
     });
     expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(permissions(profile)).toContainEqual({ action: "compress", resource: "*", effect: "allow" });
     expect(render({ profiles: [profile], skills: [], mcps: [] }, "/skills", () => undefined).config["agents"]).toMatchObject({
-      "arise-reader": { permissions: [{ action: "edit", resource: "*", effect: "deny" }] },
+      "arise-reader": { permissions: permissions(profile) },
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

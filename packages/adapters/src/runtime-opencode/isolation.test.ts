@@ -1,37 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectAgentRun } from "@arise/core";
 import type { AgentBinding } from "@arise/sdk/ports";
 import { connectService, type Host } from "../opencode-client.js";
-import { mcpFixture, modelFixture } from "./model-fixture.js";
+import { mcpFixture, modelFixture, parseRequest, toolResult } from "./model-fixture.js";
 import { seedDcp } from "./plugin-fixture.js";
 import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, type Profile } from "./policy.js";
 import { createOpenCodeRuntime, type OpenCodeRuntime } from "./runtime.js";
-import { executableVersion } from "./server.js";
-import { startFixtureService } from "./service-fixture.js";
+import { fixtureBinary, startFixtureService } from "./service-fixture.js";
 
-function toolNames(body: object): string[] {
-  if (!("tools" in body) || !Array.isArray(body.tools)) return [];
-  const names: string[] = [];
-  for (const entry of body.tools as unknown[]) {
-    const fn = typeof entry === "object" && entry !== null && "function" in entry ? entry.function : undefined;
-    if (typeof fn === "object" && fn !== null && "name" in fn && typeof fn.name === "string") names.push(fn.name);
-  }
-  return names;
-}
-
-function parseRequest(text: string | undefined): { offered: string[]; prompt: string } {
-  const body: unknown = JSON.parse(text ?? "{}");
-  if (typeof body !== "object" || body === null) return { offered: [], prompt: "" };
-  return { offered: toolNames(body), prompt: "messages" in body ? JSON.stringify(body.messages) : "" };
-}
-
-const binary = join(homedir(), ".local/share/arise/runtime/opencode");
-const versionCheck = existsSync(binary) ? Bun.spawnSync([binary, "--version"]) : undefined;
-const installed = versionCheck?.exitCode === 0 ? executableVersion(versionCheck.stdout.toString()) : "";
-const available = installed === OPENCODE_VERSION;
+const { binary, available } = fixtureBinary();
 
 function seed(home: string, mcpUrl: string): void {
   const skill = (dir: string, name: string) => {
@@ -110,10 +90,15 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   const controlMcp = mcpFixture();
   const privateMcp = mcpFixture();
   const skill = { id: "style", description: "Style guide", body: "SKILL_BODY_SENTINEL", path: "/source" };
-  const mcp = { id: "private", description: "", url: privateMcp.url, args: [], env: {}, headers: {} };
+  const otherSkill = { ...skill, id: "format", description: "Format guide", body: "OTHER_BODY_SENTINEL" };
+  const mcp = { id: "private_docs", description: "", url: privateMcp.url, args: [], env: {}, headers: {} };
+  const siblingMcp = { ...mcp, id: `${serverName(mcp).slice("arise-".length)}_other` };
   const base: AgentBinding = { system: "", permissions: { workspace: "read" }, skills: [], tools: [], mcps: [] };
   const restricted = { "*": false, read: true, glob: true, grep: true, compress: true, execute: false };
   const reader: Profile = { id: "reader", model: "fixture/fixture", binding: base, tools: restricted };
+  const empty: Profile = { id: "empty", model: "fixture/fixture", binding: base };
+  const single: Profile = { ...empty, id: "single", binding: { ...base, skills: [skill] } };
+  const sibling: Profile = { ...empty, id: "other", binding: { ...base, skills: [otherSkill], mcps: [siblingMcp] } };
   const writer: Profile = {
     id: "writer",
     model: "fixture/fixture",
@@ -179,7 +164,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
       settingsFile: join(root, "state", "profile-settings.json"),
     });
     runtime = await createOpenCodeRuntime({ host, warn: (message) => warnings.push(message) });
-    runtime.configure([reader, writer, runner]);
+    runtime.configure([reader, writer, runner, empty, single, sibling]);
   }, 60000);
 
   afterAll(async () => {
@@ -315,13 +300,60 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   }, 60000);
 
   test("workspace access alone decides edit when no tool toggles are declared", async () => {
-    const denied = join(root, "runtime-default-read.txt");
-    await attempt({ ...reader, id: "runtime-default-read", tools: { execute: false } }, "write", { path: denied, content: "x" });
+    const denied = join(directory, "runtime-default-read.txt");
+    await attempt(empty, "write", { path: denied, content: "x" });
     expect(existsSync(denied)).toBe(false);
     const path = join(directory, "runtime-default-write.txt");
-    const open = { ...writer, id: "runtime-default-write", tools: { execute: false } };
+    const open = { ...empty, id: "runtime-default-write", binding: { ...base, permissions: { workspace: "write" as const } } };
     await attempt(open, "write", { path, content: "x" });
     expect(readFileSync(path, "utf8")).toBe("x");
+  }, 60000);
+
+  test("reads ordinary and example files but not protected dotenv files when no options are declared", async () => {
+    const fixtures = [
+      ["ordinary.txt", "completed"],
+      [".env.example", "completed"],
+      [".env", "error"],
+      [".env.local", "error"],
+    ] as const;
+    for (const [filename, status] of fixtures) {
+      const path = join(directory, filename);
+      const content = `ARISE_FIXTURE=${crypto.randomUUID()}`;
+      writeFileSync(path, content);
+      const { offered, sessionId } = await attempt(empty, "read", { path });
+      const result = await toolResult(host, sessionId, "read");
+      expect(offered).toContain("read");
+      expect([filename, result.status]).toEqual([filename, status]);
+      expect(result.context.includes(content)).toBe(status === "completed");
+    }
+  }, 60000);
+  test("offers and loads only bound skills with no tool options, even when both skills are installed", async () => {
+    const load = async (profile: Profile, id: string) => {
+      const result = await attempt(profile, "skill", { id });
+      return { ...result, ...(await toolResult(host, result.sessionId, "skill")) };
+    };
+    const denied = await Promise.all([load(empty, skillName(skill)), load(empty, skillName(otherSkill))]);
+    const catalog = JSON.stringify(await host.skill.list({ location: { directory } }));
+    expect(catalog).toContain(skillName(skill));
+    expect(catalog).toContain(skillName(otherSkill));
+    for (const result of denied) {
+      expect(result.offered).not.toContain("skill");
+      expect(result.prompt).not.toContain(skillName(skill));
+      expect(result.prompt).not.toContain(skillName(otherSkill));
+      expect(result.status).toBe("error");
+      expect(result.context).not.toContain(skill.body);
+      expect(result.context).not.toContain(otherSkill.body);
+    }
+    const allowed = await load(single, skillName(skill));
+    expect(allowed.offered).toContain("skill");
+    expect(allowed.prompt).toContain(skillName(skill));
+    expect(allowed.prompt).not.toContain(skillName(otherSkill));
+    expect(allowed.status).toBe("completed");
+    expect(allowed.context).toContain(skill.body);
+    const unbound = await load(single, skillName(otherSkill));
+    expect(unbound.offered).toContain("skill");
+    expect(unbound.context).not.toContain(otherSkill.body);
+    expect(unbound.status).toBe("error");
   }, 60000);
 
   test("blocks undeclared skills and exposes declared ones only to their agent", async () => {
@@ -348,6 +380,11 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
     const own = await attempt(writer, tool, {});
     expect(own.offered).toContain(tool);
     expect(privateMcp.calls()).toBe(1);
+    const siblingTool = `${serverName(siblingMcp)}_lookup`;
+    expect((await attempt(writer, siblingTool, {})).offered).not.toContain(siblingTool);
+    expect(privateMcp.calls()).toBe(1);
+    expect((await attempt(sibling, siblingTool, {})).offered).toContain(siblingTool);
+    expect(privateMcp.calls()).toBe(2);
     expect(foreignMcp.hits()).toBe(0);
   }, 60000);
 
