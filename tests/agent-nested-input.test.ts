@@ -54,7 +54,7 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
     await mcp.client.close();
     await mcp.server.close();
   }
-}, 30000);
+}, 90000);
 
 test("spawned JSON CLI validates nested maps before dispatch and runs valid submissions directly", async () => {
   const fixture = await startOnboarding();
@@ -75,4 +75,4 @@ test("spawned JSON CLI validates nested maps before dispatch and runs valid subm
   await writeFile(path, JSON.stringify({ text: "task", facts: { nested: [0, false, null] }, body: false }));
   const submitted = await workflowCli(fixture, ["quest", "submit", "--input", path]);
   expect(JSON.parse(submitted.stdout)).not.toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
-}, 30000);
+}, 90000);

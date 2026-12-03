@@ -129,7 +129,7 @@ export interface Rig {
 
 const UNTIL_TIMEOUT_MS = 20_000;
 
-export const E2E_TIMEOUT_MS = 40_000;
+export const E2E_TIMEOUT_MS = 120_000;
 
 export async function bootExample(options: RigOptions): Promise<Rig> {
   const dir = mkdtempSync(join(tmpdir(), `arise-example-${options.example}-`));

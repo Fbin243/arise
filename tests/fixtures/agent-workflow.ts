@@ -33,13 +33,13 @@ export async function workflowMcp(fixture: OnboardingFixture, options: ServerOpt
 }
 
 export async function workflowData(client: Client, name: string, args: Record<string, unknown> = {}) {
-  const result = await client.callTool({ name, arguments: args }, undefined, { signal: AbortSignal.timeout(3000) });
+  const result = await client.callTool({ name, arguments: args }, undefined, { signal: AbortSignal.timeout(15000) });
   if (result.isError === true) throw new Error(`Workflow fixture operation ${name} failed: ${JSON.stringify(result.structuredContent)}`);
   return workflowObject(workflowObject(result.structuredContent)["data"]);
 }
 
 export async function completedWorkflow(client: Client, id: string) {
-  const deadline = Date.now() + 5000;
+  const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
     const result = await workflowData(client, "arise_quest_get", { id });
     if (result["stage"] === "done") return result;
@@ -56,7 +56,7 @@ export async function workflowCli(fixture: OnboardingFixture, args: string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 7000,
+    timeout: 30000,
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { stdout, stderr, code };

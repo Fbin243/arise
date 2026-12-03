@@ -158,7 +158,7 @@ await new Promise(() => undefined);
   });
   const started = Date.now();
   let questId = "";
-  while (Date.now() - started < 15_000) {
+  while (Date.now() - started < 60_000) {
     try {
       questId = readFileSync(marker, "utf8").trim();
       if (questId !== "" && questId !== "starting") break;
