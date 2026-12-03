@@ -7,6 +7,9 @@ import { claudeRouting } from "./claude-routing.js";
 import { claudeEnvironment } from "./claude-environment.js";
 import { createClaudeLogin } from "./claude-login.js";
 import { defaultClaudeHostSources } from "./profile-usage-host.js";
+import { providerFailure } from "./claude-diagnostics.js";
+import { claudeModels } from "./claude-models.js";
+import { prepareClaude, validateClaude } from "./claude-preparation.js";
 
 interface Options {
   root: string;
@@ -23,19 +26,14 @@ export function claudeHost(base: Host, options: Options): Host {
     accounts,
     async (directory) => {
       try {
-        const worker = await options.create({ root: join(dirname(directory), "runtime"), env: claudeEnvironment(options.env, directory) });
-        try {
-          const credentials = await worker.credential.list();
-          if (!credentials.some((item) => item.integrationID === "claude-agent")) {
-            await worker.integration.connect.external({ integrationID: "claude-agent", methodID: "claude-login", label: "Native account" });
-          }
-          return worker;
-        } catch (error) {
-          await worker.close();
-          throw error;
-        }
-      } catch {
-        throw new Error("The isolated Claude account runtime could not be prepared. Other accounts were not changed.");
+        return await prepareClaude(
+          await options.create({ root: join(dirname(directory), "runtime"), env: claudeEnvironment(options.env, directory) }),
+          options.warn,
+        );
+      } catch (cause) {
+        const message = `The isolated Claude account runtime could not be prepared. ${providerFailure("/api/integration/claude-agent/connect/external", cause)}`;
+        options.warn(message);
+        throw new Error(message, { cause });
       }
     },
     (worker) => events.attach(worker),
@@ -43,6 +41,7 @@ export function claudeHost(base: Host, options: Options): Host {
   const routed = claudeRouting(base, workers);
   const login = createClaudeLogin(options.env, accounts.root);
   const sessions = { ...routed.sessions, list: nativeListing(base, workers, routed.sessions) };
+  const listModels = claudeModels(base, workers, options.warn, options.root);
   return {
     ...base,
     session: sessions,
@@ -50,7 +49,13 @@ export function claudeHost(base: Host, options: Options): Host {
     message: routed.message,
     permission: routed.permission,
     event: { subscribe: events.subscribe },
-    model: { ...base.model, list: nativeModels(base, workers) },
+    model: { ...base.model, list: listModels },
+    listModels: () => listModels({ types: ["chat"] }),
+    prepareNative: (directory) =>
+      validateClaude(
+        () => options.create({ root: join(dirname(directory), "runtime"), env: claudeEnvironment(options.env, directory) }),
+        options.warn,
+      ),
     claudeLogin: login,
     nativeAccounts: accounts,
     claudeUsageSources: (credential) => {
@@ -88,25 +93,6 @@ async function authenticated(login: NonNullable<Host["claudeLogin"]>, directory:
   } catch {
     return false;
   }
-}
-
-function nativeModels(base: Host, workers: ClaudeWorkers): Host["model"]["list"] {
-  return async (input, request) => {
-    const credentials = await base.credential.list();
-    const active = credentials.find((item) => item.integrationID === "claude-agent" && item.active);
-    if (active === undefined || workers.accounts.directory(active.id) === undefined) return base.model.list(input, request);
-    const [shared, native] = await Promise.all([
-      base.model.list(input, request),
-      (await workers.worker(active.id)).model.list(input, request),
-    ]);
-    return {
-      ...shared,
-      data: [
-        ...shared.data.filter((item) => item.providerID !== "claude-agent"),
-        ...native.data.filter((item) => item.providerID === "claude-agent"),
-      ],
-    };
-  };
 }
 
 function nativeListing(base: Host, workers: ClaudeWorkers, sessions: Host["sessions"]): Host["sessions"]["list"] {

@@ -42,7 +42,11 @@ export class ClaudeWorkers {
       this.attach(host);
       return host;
     } catch (error) {
-      await host.close();
+      try {
+        await host.close();
+      } catch (cause) {
+        throw new Error("Native runtime preparation and cleanup failed", { cause: new AggregateError([error, cause], "Runtime failures") });
+      }
       throw error;
     }
   }

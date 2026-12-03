@@ -103,3 +103,34 @@ test("worker startup failures are retryable, close partial workers, and reject u
     await rm(root, { recursive: true });
   }
 });
+
+test("worker preparation and cleanup failures retain both causes and permit retry", async () => {
+  const root = await mkdtemp(join(tmpdir(), "opencode", "arise-native-workers-"));
+  try {
+    const accounts = new ClaudeAccounts(root);
+    accounts.bind("a", join(accounts.root, crypto.randomUUID(), "claude"));
+    const primary = new Error("preparation");
+    const cleanup = new Error("cleanup");
+    const pool = new ClaudeWorkers(
+      accounts,
+      async () => ({
+        ...worker([], "a"),
+        apply: async () => {
+          throw primary;
+        },
+        close: async () => {
+          throw cleanup;
+        },
+      }),
+      () => undefined,
+    );
+    const error = await pool.worker("a").catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(Error);
+    if (!(error instanceof Error) || !(error.cause instanceof AggregateError)) throw new Error("Missing aggregate cause");
+    expect(error.cause.errors).toEqual([primary, cleanup]);
+    await expect(pool.worker("a")).rejects.toThrow("preparation and cleanup");
+    await pool.close();
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});

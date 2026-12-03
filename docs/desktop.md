@@ -115,7 +115,7 @@ You never need the app. With the daemon running (`arise daemon`), `arise dashboa
 
 ## OpenCode
 
-The desktop bundle does not download or install an agent runtime automatically. Before using agents, install the shared arise-managed OpenCode 2.3.2 runtime using `bun run runtime:install` from a source checkout, or the helper in a verified new CLI release archive; see [Setup](setup.md#opencode-runtime). The app can start without it for diagnosis: the dashboard shows a setup banner, `arise doctor` warns, and agent steps fail. A personal OpenCode on `PATH` is not a substitute. After installation use **Restart daemon** from the tray. Provider login remains separate from your personal OpenCode login.
+The desktop bundle does not download or install an agent runtime automatically. Before using agents, install the shared arise-managed OpenCode runtime matching the client dependency using `bun run runtime:install` from a source checkout, or the helper in a verified new CLI release archive; see [Setup](setup.md#opencode-runtime). The app can start without it for diagnosis: the dashboard shows a setup banner, `arise doctor` warns, and agent steps fail. A personal OpenCode on `PATH` is not a substitute. After installation use **Restart daemon** from the tray. Provider login remains separate from your personal OpenCode login.
 
 ## Troubleshooting
 

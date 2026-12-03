@@ -59,6 +59,8 @@ The primary Mac job also checks the generated config schema before coverage. All
 | Escaped descendants and external supervisors          | Fixture ownership and managed shutdown do not establish containment of escaped/unmanaged processes                                       | Restrict claims to proven managed ownership; require supervised containment acceptance before expanding support                                 |
 | Other architectures/filesystems                       | Build availability is not execution evidence; unknown/network filesystem policies remain fail-closed                                     | Do not enable broad platform/support claims without native evidence; retain refusal/manual guidance                                             |
 
+The 2.3.2 runtime row is historical evidence for that exact fixture, not acceptance of the current dependency-derived runtime pin.
+
 These are release recommendations, not new runtime capabilities or an automatic platform allowlist. Until production trust, required approvals and exact-revision gates are complete, keep automatic production release acceptance closed.
 
 ## Safe browser and desktop prerequisites

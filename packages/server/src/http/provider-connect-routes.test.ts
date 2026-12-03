@@ -32,8 +32,21 @@ function setup(extended = true) {
       calls.push(args);
     };
   }
-  return { app: accountRoutes(accounts), calls };
+  return { app: accountRoutes(accounts), calls, accounts };
 }
+
+test("model listing returns HTTP 200 partial results with per-request diagnostics and legacy fallback", async () => {
+  const { app, accounts } = setup();
+  expect(await (await app.request("/models")).json()).toEqual({ available: [], errors: [] });
+  const available = [{ ref: "working/model", provider: "working", name: "Model" }];
+  let errors = [{ provider: "claude-agent", message: "External connection failed (HTTP 404)" }];
+  accounts.listModels = async () => ({ available, errors });
+  const partial = await app.request("/models");
+  expect(partial.status).toBe(200);
+  expect(await partial.json()).toEqual({ available, errors });
+  errors = [];
+  expect(await (await app.request("/models")).json()).toEqual({ available, errors: [] });
+});
 
 test("new connection endpoint forwards method and all form answer types", async () => {
   const { app, calls } = setup();

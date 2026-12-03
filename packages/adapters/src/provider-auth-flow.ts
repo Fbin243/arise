@@ -2,6 +2,7 @@ import type { ConnectionAttempt, OauthStatus, ProviderConnect } from "@arise/sdk
 import type { Host } from "./opencode-client.js";
 import { cancelConnection, connectProvider, connectionStatus } from "./provider-connect.js";
 import { providerProfiles } from "./provider-profiles.js";
+import { connectClaude } from "./claude-preparation.js";
 
 interface Pending {
   provider: string;
@@ -88,12 +89,16 @@ export class ProviderAuthFlow {
 
   private async registerNative(state: Pending): Promise<void> {
     const directory = state.attempt === undefined ? undefined : this.host.claudeLogin?.directory(state.attempt.attemptId);
-    if (directory !== undefined && (this.host.nativeAccounts === undefined || this.host.withProvider === undefined)) {
+    if (
+      directory !== undefined &&
+      (this.host.nativeAccounts === undefined || this.host.withProvider === undefined || this.host.prepareNative === undefined)
+    ) {
       throw new Error("Isolated native account routing is unavailable. The previous profile was kept.");
     }
-    await this.host.claudeLogin?.check(directory);
+    if (directory === undefined) await this.host.claudeLogin?.check();
+    if (directory !== undefined) await this.host.prepareNative?.(directory);
     if (directory === undefined) {
-      await this.host.integration.connect.external({ integrationID: state.provider, methodID: "claude-login", label: state.staging });
+      await connectClaude(this.host, state.staging);
     } else {
       await this.host.credential.create({
         integrationID: state.provider,
@@ -116,11 +121,15 @@ export class ProviderAuthFlow {
     if (!credential) throw new Error("Connected profile not found");
     state.created = credential.id;
     const directory = state.attempt === undefined ? undefined : this.host.claudeLogin?.directory(state.attempt.attemptId);
-    if (directory !== undefined) this.host.nativeAccounts?.bind(credential.id, directory);
     providerProfiles(this.host).connecting.add(credential.id);
     await this.host.credential.update({ credentialID: credential.id, label: state.label });
     if (state.restore) await this.host.credential.activate({ credentialID: state.restore });
     if (state.old) await providerProfiles(this.host).remove(state.provider, state.old);
+    if (directory !== undefined && state.attempt !== undefined) {
+      if (this.host.claudeLogin?.status(state.attempt.attemptId).status !== "complete") throw new Error("Claude sign-in was cancelled");
+      this.host.nativeAccounts?.bind(credential.id, directory);
+      this.host.claudeLogin?.retain(state.attempt.attemptId);
+    }
     this.unstage(state);
   }
 
@@ -150,25 +159,43 @@ export class ProviderAuthFlow {
         : await connectionStatus(this.host, provider, attempt);
     if (state && status.status === "complete") {
       try {
-        await this.save(state);
+        if (state.native && this.host.claudeLogin) {
+          await this.host.claudeLogin.persist(attempt.attemptId, () => this.save(state));
+        } else {
+          await this.save(state);
+        }
       } catch {
-        await this.rollback(state);
         const failed: OauthStatus = {
           status: "failed",
           message: "The new authentication could not be saved. The previous profile was kept.",
         };
-        this.clear(attempt.attemptId, state, failed);
+        try {
+          await this.rollback(state);
+        } finally {
+          this.clear(attempt.attemptId, state, failed);
+        }
         return failed;
       }
       this.clear(attempt.attemptId, state, status);
     } else if (state && status.status !== "pending") {
-      await this.rollback(state);
-      this.clear(attempt.attemptId, state, status);
+      try {
+        await this.rollback(state);
+      } finally {
+        this.clear(attempt.attemptId, state, status);
+      }
     }
     return status;
   }
 
   private async rollback(state: Pending): Promise<void> {
+    try {
+      await this.rollbackCredentials(state);
+    } finally {
+      if (state.native && state.attempt !== undefined) await this.host.claudeLogin?.cancel(state.attempt.attemptId);
+    }
+  }
+
+  private async rollbackCredentials(state: Pending): Promise<void> {
     const entries = await this.host.credential.list();
     const fresh = entries.filter(
       (entry) =>
@@ -209,8 +236,11 @@ export class ProviderAuthFlow {
     if (state?.native && this.host.claudeLogin) await this.host.claudeLogin.cancel(attempt.attemptId);
     else await cancelConnection(this.host, provider, attempt);
     if (state) {
-      await this.rollback(state);
-      this.clear(attempt.attemptId, state, { status: "expired" });
+      try {
+        await this.rollback(state);
+      } finally {
+        this.clear(attempt.attemptId, state, { status: "expired" });
+      }
     }
   }
 }
