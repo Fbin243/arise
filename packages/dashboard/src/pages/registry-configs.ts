@@ -39,6 +39,7 @@ export const skillsConfig: RegistryConfig = {
   kind: "skills",
   title: "Skills",
   noun: "skill",
+  compact: true,
   describe: (e) => asString(e.value["description"]),
   fields: [
     { key: "name", label: "name", kind: "text" },

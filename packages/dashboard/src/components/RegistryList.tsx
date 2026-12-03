@@ -1,7 +1,7 @@
-import { useCallback, useState, type ReactNode } from "react";
-import { ActionLabel } from "./Icon";
+import { useCallback, useId, useState, type ReactNode } from "react";
+import { ActionLabel, Icon } from "./Icon";
 import type { EntryView } from "../api";
-import { field } from "../ui";
+import { field, iconButton } from "../ui";
 import { matchesQuery } from "../filter";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { EmptyState, Skeleton } from "./EmptyState";
@@ -28,6 +28,7 @@ interface Props {
   describe?: (entry: EntryView) => string;
   mark?: (entry: EntryView) => ReactNode;
   facet?: Facet;
+  compact?: boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
 }
@@ -55,7 +56,54 @@ function RegistrySearch({ noun, query, onQuery, onNew }: {
   </div>;
 }
 
-export function RegistryList({ title, noun, items, loading, selected, describe, mark, facet, onSelect, onNew }: Props) {
+function DescriptionDisclosure({ name, description }: { name: string; description: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  return <>
+    <button type="button" className={`${iconButton} mr-1 self-center focus-visible:-outline-offset-2`}
+      aria-label={`Description for ${name}`} aria-expanded={expanded} aria-controls={expanded ? id : undefined}
+      onClick={() => setExpanded((open) => !open)}>
+      <Icon name={expanded ? "down" : "right"} />
+    </button>
+    {expanded && <p id={id} className="col-span-full min-w-0 px-3 pt-1 pb-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap text-muted">
+      {description}
+    </p>}
+  </>;
+}
+
+function RegistryRow({ entry, active, compact, description, mark, onSelect }: {
+  entry: EntryView; active: boolean; compact: boolean; description?: string; mark?: ReactNode; onSelect: (id: string) => void;
+}) {
+  const layout = compact ? "min-w-0 gap-0 py-1 focus-visible:-outline-offset-2" : "gap-1 border-b border-b-line py-2.5";
+  return <>
+    <button
+      type="button"
+      data-nav-item={entry.id}
+      data-nav-preview=""
+      aria-current={active ? "true" : undefined}
+      onClick={() => onSelect(entry.id)}
+      className={`flex w-full cursor-pointer flex-col border-l-2 px-3 text-left transition-colors duration-150 ${layout} ${active ? "border-l-accent bg-accent/8" : "border-l-transparent hover:bg-panel"} ${entry.enabled ? "" : "opacity-55"}`}
+    >
+      <span className={`flex min-w-0 max-w-full items-center gap-2 ${compact ? "w-full [&>span:not(.font-medium)]:shrink-0" : ""}`}>
+        {mark}
+        <span className={`min-w-0 flex-1 truncate font-medium ${active ? "text-accent" : ""}`} title={entry.id}>
+          {entry.id}
+        </span>
+        <SourceBadge source={entry.source} />
+        {!entry.enabled && <EnabledBadge enabled={false} />}
+      </span>
+      {description !== undefined && (
+        <span className={`truncate font-mono text-2xs text-dim ${compact ? "w-full min-w-0" : ""}`} title={compact ? undefined : description}>
+          {description}
+        </span>
+      )}
+      {entry.problems.length > 0 && <span className="text-xs text-bad">{String(entry.problems.length)} problem(s)</span>}
+    </button>
+    {compact && description && <DescriptionDisclosure name={entry.id} description={description} />}
+  </>;
+}
+
+export function RegistryList({ title, noun, items, loading, selected, describe, mark, facet, compact = false, onSelect, onNew }: Props) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<EntryFilter>("all");
   const all = items ?? [];
@@ -86,42 +134,20 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           </span>
         </div>
       )}
-      <Reveal loading={loading} fallback={<Skeleton />}>
-      {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
-      {shown.length > 0 && (
-        <ul ref={paging.findRef} className="m-0 flex list-none flex-col border-t border-line p-0">
-          {paging.rows.map((e) => {
-            const active = e.id === selected;
-            return (
-              <li key={e.id} {...paging.findProps(e)}>
-                <button
-                  type="button"
-                  data-nav-item={e.id}
-                  data-nav-preview=""
-                  aria-current={active ? "true" : undefined}
-                  onClick={() => onSelect(e.id)}
-                  className={`flex w-full cursor-pointer flex-col gap-1 border-b border-l-2 border-b-line px-3 py-2.5 text-left transition-colors duration-150 ${active ? "border-l-accent bg-accent/8" : "border-l-transparent hover:bg-panel"} ${e.enabled ? "" : "opacity-55"}`}
-                >
-                  <span className="flex min-w-0 max-w-full items-center gap-2">
-                    {mark?.(e)}
-                    <span className={`min-w-0 flex-1 truncate font-medium ${active ? "text-accent" : ""}`} title={e.id}>
-                      {e.id}
-                    </span>
-                    <SourceBadge source={e.source} />
-                    {!e.enabled && <EnabledBadge enabled={false} />}
-                  </span>
-                  {describe && (
-                    <span className="truncate font-mono text-2xs text-dim" title={describe(e)}>
-                      {describe(e)}
-                    </span>
-                  )}
-                  {e.problems.length > 0 && <span className="text-xs text-bad">{String(e.problems.length)} problem(s)</span>}
-                </button>
+      <Reveal loading={loading} fallback={<Skeleton />}
+        className={compact ? "min-w-0 max-h-[min(28rem,55dvh)] overflow-y-auto *:grid-cols-1" : undefined}>
+        {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
+        {shown.length > 0 && (
+          <ul ref={paging.findRef} className="m-0 flex list-none flex-col border-t border-line p-0">
+            {paging.rows.map((e) => (
+              <li key={e.id} {...paging.findProps(e)}
+                className={compact ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] border-b border-line" : undefined}>
+                <RegistryRow entry={e} active={e.id === selected} compact={compact} description={describe?.(e)}
+                  mark={mark?.(e)} onSelect={onSelect} />
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
       </Reveal>
       <Pager {...paging.pager} />
     </section>
