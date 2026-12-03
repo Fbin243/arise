@@ -33,6 +33,21 @@ export function checkBudgets(metrics: Metrics, budgets: Budgets): string[] {
   );
 }
 
+export async function checkSmokeBudgets(
+  measure: (sample: number) => Promise<Metrics>,
+  budgets: Budgets,
+  confirmSlowStartup: boolean,
+): Promise<string[]> {
+  const first = await measure(1);
+  const problems = checkBudgets(first, budgets);
+  if (!confirmSlowStartup || first.startupMs <= budgets.startupMs || problems.length !== 1) return problems;
+  for (const sample of [2, 3]) {
+    const confirmation = checkBudgets(await measure(sample), budgets);
+    if (confirmation.length > 0) return confirmation;
+  }
+  return [];
+}
+
 export function overrideBudgets(budgets: Budgets, overrides: Partial<Record<keyof Budgets, string | undefined>>): Budgets {
   const pick = (key: keyof Budgets): number => {
     const raw = overrides[key];

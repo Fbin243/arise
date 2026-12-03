@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,12 +23,22 @@ const server = Bun.serve({
       ]);
     if (path === "/api/quests/missing") return Response.json({ error: "not found", problems: ["missing quest"] }, { status: 404 });
     if (path === "/api/status") return Response.json({ stopped: true });
+    if (path === "/api/repos" && request.method === "POST") return Response.json({ name: "fixture-repo" });
     if (path === "/api/registry/entries/cron") return Response.json({ items: [{ id: "nightly" }] });
     if (path === "/api/packs/a/b/settings") return Response.json({ path: "/fixture/config.yaml", reloadProblems: ["warning"] });
     if (path === "/api/providers") return Response.json([]);
     return Response.json({ ok: true, id: "full-untruncated-quest-id", items: [] });
   },
 });
+
+const env = {
+  HOME: home,
+  ARISE_HOME: home,
+  ARISE_API_URL: server.url.origin,
+  ARISE_API_TOKEN: "fixture-local-token",
+  ARISE_TUNNEL: "none",
+  PATH: "",
+};
 
 afterAll(() => {
   server.stop(true);
@@ -37,14 +47,7 @@ afterAll(() => {
 
 async function run(args: string[], stdin?: string) {
   const process = Bun.spawn([Bun.which("bun") ?? Bun.argv[0] ?? "bun", cli, ...args], {
-    env: {
-      HOME: home,
-      ARISE_HOME: home,
-      ARISE_API_URL: server.url.origin,
-      ARISE_API_TOKEN: "fixture-local-token",
-      ARISE_TUNNEL: "none",
-      PATH: "",
-    },
+    env,
     stdout: "pipe",
     stderr: "pipe",
     stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
@@ -56,6 +59,39 @@ async function run(args: string[], stdin?: string) {
   ]);
   return { stdout, stderr, exitCode };
 }
+
+test("repo add registers a resolved path without prompting or printing terminal errors", async () => {
+  const before = calls.length;
+  const cwd = realpathSync(home);
+  const { promise: drained, resolve: finish } = Promise.withResolvers<void>();
+  let output = "";
+  const child = Bun.spawn([process.execPath, cli, "repo", "add", "./fixture-repo"], {
+    cwd,
+    env,
+    timeout: 5_000,
+    killSignal: "SIGKILL",
+    terminal: {
+      data(_terminal, bytes) {
+        output += Buffer.from(bytes).toString();
+      },
+      exit() {
+        finish();
+      },
+    },
+  });
+  try {
+    const [exitCode] = await Promise.all([child.exited, drained]);
+    expect({ exitCode, output: output.replaceAll("\r\n", "\n") }).toEqual({
+      exitCode: 0,
+      output: "registered fixture-repo\n",
+    });
+    expect(calls.slice(before)).toEqual([
+      { method: "POST", path: "/api/repos", body: JSON.stringify({ path: join(cwd, "fixture-repo") }) },
+    ]);
+  } finally {
+    child.terminal?.close();
+  }
+}, 10_000);
 
 test("spawned existing and named read commands produce one native JSON result", async () => {
   const status = await run(["status", "--json"]);

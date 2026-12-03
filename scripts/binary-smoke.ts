@@ -1,7 +1,7 @@
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bytesToMb, checkBudgets, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
+import { bytesToMb, checkSmokeBudgets, type Metrics, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
 import { stopSmokeProcess } from "./smoke-process.ts";
 
@@ -37,6 +37,16 @@ async function healthy(at: number): Promise<boolean> {
   }
 }
 
+async function waitForHealth(port: number, daemon: Bun.Subprocess, started: number, logPath: string): Promise<number> {
+  const deadline = started + 20000;
+  while (!(await healthy(port))) {
+    if (daemon.exitCode !== null) fail(`daemon exited with ${String(daemon.exitCode)}: ${readFileSync(logPath, "utf8")}`);
+    if (performance.now() > deadline) fail("daemon did not become healthy within 20s");
+    await Bun.sleep(25);
+  }
+  return performance.now() - started;
+}
+
 async function authed(at: number, token: string, route: string): Promise<string> {
   const res = await fetch(`http://127.0.0.1:${String(at)}${route}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -69,68 +79,72 @@ console.log(version.stdout.toString().trim());
 
 if (Bun.which("opencode", { PATH: BARE_PATH }) !== null) fail(`opencode is installed in ${BARE_PATH}; the smoke must run without it`);
 
-const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
-const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
-const port = freePort();
-const webhookPort = freePort();
-const started = performance.now();
-const log = openSync(join(home, "smoke.log"), "w");
-const daemon = Bun.spawn([binary, "daemon"], {
-  cwd,
-  env: {
-    ...inherited(Bun.env),
-    HOME: home,
-    ARISE_HOME: home,
-    ARISE_PORT: String(port),
-    ARISE_WEBHOOK_PORT: String(webhookPort),
-    ARISE_TUNNEL: "none",
-    GITHUB_TOKEN: "smoke-token",
-    PATH: BARE_PATH,
-  },
-  stdout: log,
-  stderr: log,
-});
-let failure: string | undefined;
-try {
-  const deadline = started + 20000;
-  while (!(await healthy(port))) {
-    if (daemon.exitCode !== null) fail(`daemon exited with ${String(daemon.exitCode)}: ${readFileSync(join(home, "smoke.log"), "utf8")}`);
-    if (performance.now() > deadline) fail("daemon did not become healthy within 20s");
-    await Bun.sleep(25);
-  }
-  const startupMs = performance.now() - started;
+async function measureDaemon(port: number, home: string, daemon: Bun.Subprocess, started: number): Promise<Metrics> {
+  const startupMs = await waitForHealth(port, daemon, started, join(home, "smoke.log"));
   const index = await (await fetch(`http://127.0.0.1:${String(port)}/`, { signal: AbortSignal.timeout(5000) })).text();
   if (!index.includes('id="root"')) fail("dashboard index was not served");
   const token = readFileSync(join(home, "state", "api-token"), "utf8").trim();
   if (!(await authed(port, token, "/api/pipelines")).includes('"code-quest"')) fail("registry has no code-quest pipeline");
   if (!(await authed(port, token, "/api/webhooks")).includes('"github"')) fail("registry has no github webhook");
   await Bun.sleep(idleMs);
-  const metrics = { startupMs, rssMb: rssMb(daemon.pid), binaryMb: bytesToMb(statSync(binary).size) };
+  return { startupMs, rssMb: rssMb(daemon.pid), binaryMb: bytesToMb(statSync(binary).size) };
+}
+
+async function sampleSmoke(sample: number): Promise<Metrics> {
+  if (sample > 1) console.log(`confirming startup budget with fresh daemon (${sample - 1}/2)`);
+  const home = mkdtempSync(join(tmpdir(), "arise-smoke-"));
+  const cwd = mkdtempSync(join(tmpdir(), "arise-smoke-cwd-"));
+  const port = freePort();
+  const webhookPort = freePort();
+  const log = openSync(join(home, "smoke.log"), "w");
+  const started = performance.now();
+  let daemon: Bun.Subprocess | undefined;
+  try {
+    daemon = Bun.spawn([binary, "daemon"], {
+      cwd,
+      env: {
+        ...inherited(Bun.env),
+        HOME: home,
+        ARISE_HOME: home,
+        ARISE_PORT: String(port),
+        ARISE_WEBHOOK_PORT: String(webhookPort),
+        ARISE_TUNNEL: "none",
+        GITHUB_TOKEN: "smoke-token",
+        PATH: BARE_PATH,
+      },
+      stdout: log,
+      stderr: log,
+    });
+    const metrics = await measureDaemon(port, home, daemon, started);
+    reportSample(metrics);
+    return metrics;
+  } finally {
+    try {
+      if (daemon !== undefined) await stopSmokeProcess(daemon);
+    } finally {
+      closeSync(log);
+      rmSync(home, { recursive: true, force: true });
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  }
+}
+
+function reportSample(metrics: Metrics): void {
   console.log(
     `binary ${metrics.binaryMb.toFixed(1)} MB, startup ${metrics.startupMs.toFixed(0)} ms, rss ${metrics.rssMb.toFixed(1)} MB after ${String(idleMs / 1000)}s idle`,
   );
-  const problems = checkBudgets(
-    metrics,
-    overrideBudgets(readBudgets(readFileSync(join(root, "scripts/perf-budget.json"), "utf8")), {
-      startupMs: flag("startup-ms"),
-      rssMb: flag("rss-mb"),
-      binaryMb: flag("binary-mb"),
-    }),
-  );
+}
+
+try {
+  const budgets = overrideBudgets(readBudgets(readFileSync(join(root, "scripts/perf-budget.json"), "utf8")), {
+    startupMs: flag("startup-ms"),
+    rssMb: flag("rss-mb"),
+    binaryMb: flag("binary-mb"),
+  });
+  const problems = await checkSmokeBudgets(sampleSmoke, budgets, args.includes("--confirm-slow-startup"));
   if (problems.length > 0) fail(problems.join("; "));
 } catch (error) {
-  failure = error instanceof Error ? error.message : String(error);
-} finally {
-  try {
-    await stopSmokeProcess(daemon);
-  } finally {
-    closeSync(log);
-    rmSync(home, { recursive: true, force: true });
-    rmSync(cwd, { recursive: true, force: true });
-  }
-}
-if (failure !== undefined) {
-  console.error(`binary smoke failed: ${failure}`);
+  console.error(`binary smoke failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 }
 console.log("binary smoke ok");
