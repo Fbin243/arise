@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const cli = fileURLToPath(new URL("../../packages/cli/src/main.ts", import.meta.url));
@@ -51,7 +51,18 @@ async function ports(): Promise<[number, number]> {
   return [main, webhook];
 }
 
-export async function startOnboarding(command: readonly string[] = [process.execPath, cli]): Promise<OnboardingFixture> {
+async function seedOnboarding(ariseHome: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [path, content] of Object.entries(files)) {
+    const target = join(ariseHome, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+}
+
+export async function startOnboarding(
+  command: readonly string[] = [process.execPath, cli],
+  files: Readonly<Record<string, string>> = {},
+): Promise<OnboardingFixture> {
   if (Bun.which("opencode", { PATH: systemPath }) !== null || Bun.which("gh", { PATH: systemPath }) !== null)
     throw new Error("isolated system PATH unexpectedly contains an optional integration client");
   const root = await realpath(await mkdtemp(join(tmpdir(), "arise onboarding ")));
@@ -65,6 +76,12 @@ export async function startOnboarding(command: readonly string[] = [process.exec
     ),
   );
   await Promise.all([writeFile(existingConfig, onboardingConfig), writeFile(join(ariseHome, "config.yaml"), onboardingConfig)]);
+  try {
+    await seedOnboarding(ariseHome, files);
+  } catch (error) {
+    await rm(root, { recursive: true, force: true });
+    throw error;
+  }
   const env = {
     HOME: home,
     XDG_CONFIG_HOME: join(home, "xdg-config"),
