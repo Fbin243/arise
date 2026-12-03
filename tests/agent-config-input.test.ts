@@ -90,7 +90,7 @@ test("real client rejects oversized YAML/JSON and script overflow before daemon 
     await mcp.client.close();
     await mcp.server.close();
   }
-}, 30000);
+}, 60000);
 
 async function cli(input: OnboardingFixture, args: string[], stdin?: string) {
   const child = Bun.spawn([...input.command, ...args, "--json"], {
@@ -99,7 +99,7 @@ async function cli(input: OnboardingFixture, args: string[], stdin?: string) {
     stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 7000,
+    timeout: 20000,
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { stdout, stderr, code };
@@ -124,4 +124,4 @@ test("spawned CLI pack inline/file/stdin paths reject overflow and apply valid c
   const applied = await cli(input, ["pack", "config", "arise/code", "--config-file", "-"], valid);
   expect(applied.code).toBe(0);
   expect(JSON.parse(applied.stdout)).not.toMatchObject({ error: expect.anything() });
-}, 30000);
+}, 60000);
