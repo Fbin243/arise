@@ -233,7 +233,7 @@ export const TranscriptSessionView = memo(function TranscriptSessionView({ sessi
   const root = useRef<HTMLDetailsElement>(null);
   const navigation = useContext(TranscriptNavigation);
   const retainForReading = useTurnRetention(active, turn?.id);
-  const revealRevision = isTail && navigation?.following ? navigation.jumpRevision : 0;
+  const revealRevision = isTail && navigation?.following ? navigation.tailRevealRevision : 0;
   const [selection, setSelection] = useState<{ index: number; revision: number } | null>(null);
   const selected = selection?.index ?? null;
   const revision = selection?.revision ?? 0;
@@ -324,7 +324,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
       }
     >
       {error && <div className="py-1.5 text-bad">{error.message}</div>}
-      <TranscriptViewport key={questId} open={open}>
+      <TranscriptViewport key={questId} open={open} live={running}>
         {!data && !error && <div className={transcriptEmpty}>Loading logs…</div>}
         {data && <Body questId={questId} sessions={data.sessions} activeSessionId={running ? activeSessionId : null} activeAgents={running ? activeAgents : undefined} />}
       </TranscriptViewport>

@@ -71,7 +71,7 @@ function geometry(viewport: HTMLElement, height = 1000) {
   };
 }
 
-async function mount(entries?: TranscriptEntry[]) {
+async function mount(entries?: TranscriptEntry[], initiallyRunning = true) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -79,7 +79,7 @@ async function mount(entries?: TranscriptEntry[]) {
   const sources = new Set<FindSource>();
   if (entries) client.setQueryData(["transcript", "q"], { sessions: [{ ...session, entries }] });
   setHttpClient(createApiClient("http://scroll.test", async () => Response.json({ forms: [], sessions: [] })));
-  const render = (questId = "q", running = true) => root.render(<QueryClientProvider client={client}><PageFindSources.Provider value={sources}><TranscriptPanel questId={questId} running={running} activeSessionId="s" /></PageFindSources.Provider></QueryClientProvider>);
+  const render = (questId = "q", running = initiallyRunning) => root.render(<QueryClientProvider client={client}><PageFindSources.Provider value={sources}><TranscriptPanel questId={questId} running={running} activeSessionId="s" /></PageFindSources.Provider></QueryClientProvider>);
   await act(async () => render());
   const viewport = container.querySelector<HTMLElement>("[aria-label='Transcript output']");
   if (!viewport) {
@@ -109,6 +109,7 @@ async function mount(entries?: TranscriptEntry[]) {
     close: async () => {
       await act(async () => root.unmount());
       client.clear();
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
       container.remove();
     },
   };
@@ -400,6 +401,54 @@ test.each([false, true])("jump to latest reveals the final line after completion
     expect(final.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.viewport.getBoundingClientRect().top);
     expect(view.jump()).toBeUndefined();
     expect(view.container.querySelector(selector) === final).toBe(true);
+  } finally {
+    await view.close();
+  }
+});
+
+test.each([false, true])("following keeps the final line visible through completion (late new turn: %s)", async (lateTurn) => {
+  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(800);
+    const prompt: TranscriptEntry = { kind: "prompt", ts: 1100, text: "Final turn", truncated: false };
+    const selector = lateTurn ? "[data-log-turn='2'] [data-transcript-entry='1']" : "[data-transcript-entry='100']";
+    if (!lateTurn) await view.update([...entries, text(100)]);
+    const beforeCompletion = view.container.querySelector(selector);
+    if (!lateTurn) expect(beforeCompletion?.textContent).toContain("Line 100");
+    await act(async () => view.render("q", false));
+    if (lateTurn) await view.update([...entries, prompt, text(101)]);
+    const final = required(view.container, selector);
+    if (!lateTurn) expect(final === beforeCompletion).toBe(true);
+    expect(final.textContent).toContain(lateTurn ? "Line 101" : "Line 100");
+    expect(final.closest("details")?.open).toBe(true);
+    expect(view.container.querySelectorAll("[data-log-turn] > details[open]")).toHaveLength(1);
+    final.getBoundingClientRect = () => new window.DOMRect(0, 1280 - view.viewport.scrollTop, 500, 40);
+    view.resize(1240);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1040);
+    expect(final.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.viewport.getBoundingClientRect().bottom);
+    expect(final.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.viewport.getBoundingClientRect().top);
+    expect(view.jump()).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("opening an already completed quest does not expand its tail automatically", async () => {
+  const view = await mount([text(0)], false);
+  try {
+    await frame();
+    expect(view.container.querySelector("[data-log-turn] details")?.hasAttribute("open")).toBe(false);
+    expect(view.container.querySelector("[data-transcript-entry]")).toBeNull();
+    await act(async () => view.render("q", true));
+    await act(async () => view.render("q", false));
+    expect(view.container.querySelector("[data-transcript-entry]")?.textContent).toContain("Line 0");
+    await view.update([text(1)], "other");
+    await act(async () => view.render("other", false));
+    expect(view.container.querySelector("[data-log-turn] details")?.hasAttribute("open")).toBe(false);
   } finally {
     await view.close();
   }

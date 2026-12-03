@@ -3,7 +3,7 @@ import { ghostButton } from "./ui";
 
 interface Navigation {
   following: boolean;
-  jumpRevision: number;
+  tailRevealRevision: number;
   readingTurn: string | undefined;
   readingEntry: (turn: string | undefined) => string | undefined;
   pause: (reason?: "find") => void;
@@ -157,9 +157,12 @@ function useTranscriptScroll(open: boolean, content: ReactNode) {
   return { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump };
 }
 
-export function TranscriptViewport({ open, children }: { open: boolean; children: ReactNode }) {
+export function TranscriptViewport({ open, live, children }: { open: boolean; live: boolean; children: ReactNode }) {
   const { viewport, body, following, jumpRevision, readingTurn, readingEntry, pause, onScroll, jump } = useTranscriptScroll(open, children);
-  const navigation = useMemo(() => ({ following, jumpRevision, readingTurn, readingEntry, pause }), [following, jumpRevision, readingTurn, readingEntry, pause]);
+  const wasLive = useRef(live);
+  useLayoutEffect(() => { if (live) wasLive.current = true; }, [live]);
+  const tailRevealRevision = jumpRevision + Number(live || wasLive.current);
+  const navigation = useMemo(() => ({ following, tailRevealRevision, readingTurn, readingEntry, pause }), [following, tailRevealRevision, readingTurn, readingEntry, pause]);
   return (
     <TranscriptNavigation.Provider value={navigation}>
       <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
