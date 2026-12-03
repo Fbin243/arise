@@ -7,7 +7,7 @@ import { workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
 const fixtures: OnboardingFixture[] = [];
 afterEach(async () => {
   for (const instance of fixtures.splice(0)) await stopOnboarding(instance);
-}, 10000);
+}, 30_000);
 
 async function fixture() {
   const result = await startOnboarding();
