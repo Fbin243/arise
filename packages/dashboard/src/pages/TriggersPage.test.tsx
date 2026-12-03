@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
 import { ScopeProvider } from "../scope";
+import { changeMatcher } from "../live-changes";
+import { RefreshScheduler } from "../live-scheduler";
 import { TriggersPage } from "./TriggersPage";
 
 const window = new Window({ url: "http://triggers.test" });
@@ -87,7 +89,7 @@ async function render(count: number) {
   await act(async () => {
     await Bun.sleep(40);
   });
-  return { container, calls };
+  return { container, calls, client, setCount: (value: number) => { count = value; } };
 }
 
 test("renders only one page of 5000 generated triggers, read only, and never writes", async () => {
@@ -111,4 +113,21 @@ test("shows an empty hint when nothing is generated", async () => {
   const { container } = await render(0);
   expect(container.textContent).toContain("No generated triggers");
   expect(container.textContent).not.toContain("mine");
+});
+
+test("a project cron edit refreshes the mounted default-scope compiled triggers", async () => {
+  const { container, calls, client, setCount } = await render(0);
+  const scheduler = new RefreshScheduler(client, () => true);
+  try {
+    expect(container.textContent).toContain("No generated triggers");
+    setCount(1);
+    await act(async () => {
+      scheduler.request(changeMatcher('[{"entity":"registry","kind":"cron","entity_id":"job-0","repoId":"project"}]'));
+      await Bun.sleep(30);
+    });
+    expect(container.textContent).toContain("Generated from other files (read only) (1)");
+    expect(calls.filter((call) => call.path === "/api/compiled-triggers")).toHaveLength(2);
+  } finally {
+    scheduler.stop();
+  }
 });

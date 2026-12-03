@@ -48,7 +48,8 @@ function configMatches(key: QueryKey, change: Record<string, unknown>): boolean 
 }
 
 function derivedMatches(key: QueryKey, repo: unknown): boolean {
-  if (key[0] === "compiled-triggers" || key[0] === "routes" || key[0] === "guardrails") return scopeMatches(repo, key[1]);
+  if (key[0] === "compiled-triggers") return true;
+  if (key[0] === "routes" || key[0] === "guardrails") return scopeMatches(repo, key[1]);
   if (key[0] === "guardrail") return scopeMatches(repo, key[2]);
   return key[0] === "cron" || key[0] === "watchers" || (key[0] === "webhooks" && key.length === 1);
 }
@@ -62,9 +63,9 @@ function registryDependents(key: QueryKey, change: Record<string, unknown>): boo
       if (key[0] === "guardrail") return scopeMatches(repo, key[2]) && (typeof id !== "string" || id === "" || key[1] === id);
       return key[0] === "guardrails" && scopeMatches(repo, key[1]);
     case "watchers": return key[0] === "watchers" || (key[0] === "cron" && key.length === 1);
-    case "webhooks": return (key[0] === "webhooks" && key.length === 1) || (key[0] === "compiled-triggers" && scopeMatches(repo, key[1]));
-    case "cron": case "triggers": return key[0] === "compiled-triggers" && scopeMatches(repo, key[1]);
-    case "pipelines": return (key[0] === "routes" || key[0] === "compiled-triggers") && scopeMatches(repo, key[1]);
+    case "webhooks": return (key[0] === "webhooks" && key.length === 1) || key[0] === "compiled-triggers";
+    case "cron": case "triggers": return key[0] === "compiled-triggers";
+    case "pipelines": return key[0] === "compiled-triggers" || (key[0] === "routes" && scopeMatches(repo, key[1]));
     case "actions": case "events":
       return (key[0] === "cron" || key[0] === "webhooks" || key[0] === "compiled-triggers") &&
         fallbackKey(key) && derivedMatches(key, repo);
@@ -105,7 +106,7 @@ function matchChange(change: Record<string, unknown>): Match {
     case "config": return (key) => configMatches(key, change);
     case "extensions": return (key) => (key[0] === "integrations" || key[0] === "packs") &&
       fallbackKey(key) && scopeMatches(change["repoId"], key[1]);
-    case "cron": return (key) => cronMatches(key, cronKey(change));
+    case "cron": return (key) => key[0] === "compiled-triggers" || cronMatches(key, cronKey(change));
     case "cron_runs": return (key) => {
       const job = change["jobKey"];
       if (typeof job === "string" && job.startsWith("watch:")) {
@@ -113,7 +114,8 @@ function matchChange(change: Record<string, unknown>): Match {
       }
       return cronMatches(key, job);
     };
-    case "watch_instances": case "watch_runs": return (key) => key[0] === "watches";
+    case "watch_instances": return (key) => key[0] === "watches" || (key[0] === "cron" && key.length === 1);
+    case "watch_runs": return (key) => key[0] === "watches";
     default: return () => false;
   }
 }

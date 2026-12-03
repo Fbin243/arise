@@ -109,6 +109,37 @@ test("filesystem SSE publishes scoped atomic edits, invalid raw files and deleti
   expect(f.events()).toHaveLength(3);
 });
 
+test("successful project config notice is readable from the API immediately", async () => {
+  const f = fixture();
+  const dir = join(f.dir, "project-config");
+  mkdirSync(dir);
+  const repo = f.engine.config.registerRepo(dir);
+  const next = await streamOf(f);
+  write(join(dir, ".arise"), "config.yaml", "model: fresh/model\n");
+  expect(await next()).toContain(`"repoId":"${repo.id}","applied":true,"entity":"config"`);
+  const response = await f.app.request(`/api/config?scope=project&repo=${repo.id}`);
+  expect(await response.json()).toMatchObject({ raw: "model: fresh/model\n", effective: { model: "fresh/model" } });
+});
+
+test("installed manifest notice is published after the packs API serves the updated metadata", async () => {
+  const id = "demo/metadata";
+  const version = "1.0.0";
+  const path = `packs/${id}/${version}/arise-pack.yaml`;
+  const manifest = `id: ${id}\nversion: ${version}\narise: '*'\n`;
+  const f = fixture({ [path]: `${manifest}description: Before\n` });
+  lockPack(f.home, id, version);
+  expect(f.engine.reloadAll()).toEqual([]);
+  const next = await streamOf(f);
+  const initial = await f.app.request(`/api/packs/${id}`);
+  expect(await initial.json()).toMatchObject({ description: "Before" });
+  write(f.home, `${path}.tmp`, `${manifest}description: After\n`);
+  renameSync(join(f.home, `${path}.tmp`), join(f.home, path));
+  lockPack(f.home, id, version);
+  expect(await next()).toContain('"repoId":null,"applied":true,"entity":"extensions"');
+  const response = await f.app.request(`/api/packs/${id}`);
+  expect(await response.json()).toMatchObject({ id, description: "After" });
+});
+
 test("cron run inserts and completions identify their job on SSE", async () => {
   const f = fixture();
   const next = await streamOf(f);

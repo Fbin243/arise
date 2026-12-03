@@ -9,7 +9,6 @@ import { RegistryPage } from "../components/RegistryPage";
 import { Reveal } from "../components/Reveal";
 import { useDebouncedValue } from "../use-debounced-value";
 import { navigate, type Route } from "../router";
-import { useScope } from "../scope";
 import { ghostButton, hint, surface } from "../ui";
 import { derivedText, editTarget, filterDerived, isDerived, ORIGIN_FILTERS, thenUses, type OriginFilter } from "../triggers-model";
 import { triggersConfig } from "./registry-configs";
@@ -93,9 +92,8 @@ function DerivedList({ rows, waits }: { rows: CompiledTrigger[]; waits: number }
 }
 
 function Derived() {
-  const { scope } = useScope();
   const query = useLiveQuery({
-    queryKey: ["compiled-triggers", scope.repo],
+    queryKey: ["compiled-triggers"],
     queryFn: api.compiledTriggers,
   });
   const rows = useMemo(() => (query.data?.items ?? []).filter(isDerived), [query.data]);

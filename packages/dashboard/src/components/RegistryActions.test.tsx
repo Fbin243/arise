@@ -3,7 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
 import { act, type ReactNode, useState } from "react";
-import { setHttpClient, type EntryDetail, type EntryView } from "../api";
+import { api, setHttpClient, type EntryDetail, type EntryView } from "../api";
+import { RefreshBoundary, useLiveQuery } from "../refresh-guard";
+import { RefreshScheduler } from "../live-scheduler";
+import { changeMatcher } from "../live-changes";
 import { CronPage } from "../pages/CronPage";
 import { agentsConfig, channelsConfig, cronConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig, webhooksConfig } from "../pages/registry-configs";
 import { PipelineGraph } from "../pages/PipelinePanels";
@@ -19,7 +22,8 @@ const window = new Window({ url: "http://registry.test" });
 const original = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window, document: window.document, navigator: window.navigator, Event: window.Event,
-  HTMLElement: window.HTMLElement, HTMLInputElement: window.HTMLInputElement, IS_REACT_ACT_ENVIRONMENT: true,
+  Element: window.Element, HTMLElement: window.HTMLElement, HTMLInputElement: window.HTMLInputElement,
+  Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -36,6 +40,10 @@ afterAll(async () => {
 });
 
 async function render(children: ReactNode) {
+  return (await mount(children)).container;
+}
+
+async function mount(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const container = document.createElement("div");
   document.body.append(container);
@@ -43,7 +51,7 @@ async function render(children: ReactNode) {
   cleanup = () => { root.unmount(); client.clear(); container.remove(); };
   await act(async () => root.render(<QueryClientProvider client={client}>{children}</QueryClientProvider>));
   await act(async () => { await Bun.sleep(20); });
-  return container;
+  return { container, client };
 }
 
 function buttons(container: ParentNode, label: string) {
@@ -486,7 +494,7 @@ test("editing an existing entry after a save does not leave a stale Saved status
   setHttpClient(createApiClient("http://registry.test", async (_input, init) => {
     if (init?.method !== "PUT") return Response.json({});
     writes.push(JSON.parse(String(init.body)));
-    return Response.json({ id: entry.id, scope: "user", reloadProblems: [] });
+    return Response.json({ id: entry.id, scope: "user", reloadProblems: [], entry: fixture(entry.id, "steps: []\n") });
   }));
   const container = await render(<ToastProvider><RegistryEditor kind={kind} noun={noun} fields={fields} template={template}
     entry={entry} onSaved={() => undefined} onDeleted={() => undefined} /></ToastProvider>);
@@ -529,3 +537,99 @@ test("registry details adopt pristine changes without remounting and retain a di
   await act(async () => buttons(container, "Update source")[0]?.click());
   expect(area.value).toBe("local");
 });
+
+async function typeValue(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = input.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+  await act(async () => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.blur();
+  });
+}
+
+async function reloadDraft(container: ParentNode) {
+  await act(async () => buttons(container, "Updated, reload")[0]?.click());
+  expect(container.textContent).toContain("Discard unsaved changes?");
+  await act(async () => {
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Discard and reload");
+    expect(confirm).toBeDefined();
+    confirm?.click();
+    await Bun.sleep(25);
+  });
+}
+
+test("dirty agent forms defer matching skill options until explicitly reloaded", async () => {
+  let id = "first-skill";
+  let reads = 0;
+  setHttpClient(createApiClient("http://registry.test", async (input) => {
+    if (new URL(String(input)).pathname !== "/api/skills") return Response.json({});
+    reads++;
+    return Response.json({ items: [{ id }] });
+  }));
+  const { container, client } = await mount(<RefreshBoundary>
+    <RegistryEditor kind="agents" noun="agent" entry={detail("demo", "")} template={agentsConfig.template}
+      fields={[{ key: "model", label: "Model name", kind: "text" }, { key: "skills", label: "Skills", kind: "refs", refKind: "skills" }]}
+      onSaved={() => undefined} onDeleted={() => undefined} />
+  </RefreshBoundary>);
+  const input = container.querySelector("input");
+  if (!input) throw new Error("Missing agent field");
+  const scheduler = new RefreshScheduler(client, () => true);
+  try {
+    expect(buttons(container, id)).toHaveLength(1);
+    await typeValue(input, "draft");
+    id = "new-skill";
+    await act(async () => scheduler.request(changeMatcher('[{"entity":"registry","kind":"skills","entity_id":"new-skill"}]')));
+    expect(reads).toBe(1);
+    expect(buttons(container, "first-skill")).toHaveLength(1);
+    expect(buttons(container, id)).toHaveLength(0);
+    await reloadDraft(container);
+    expect(reads).toBe(2);
+    expect(buttons(container, id)).toHaveLength(1);
+    expect(buttons(container, "first-skill")).toHaveLength(0);
+  } finally {
+    scheduler.stop();
+  }
+});
+
+function StructuredCron() {
+  const query = useLiveQuery({ queryKey: ["registry", "get", "cron", "demo", null], queryFn: () => api.registryGet("cron", "demo", null) });
+  return query.data && <RegistryEditor kind="cron" noun="job" entry={query.data} template={pipelinesConfig.template}
+    fields={[{ key: "then", label: "Then", kind: "json" }]} onSaved={() => undefined} onDeleted={() => undefined} />;
+}
+
+for (const invalid of [true, false]) {
+  test(`structured cron field ${invalid ? "protects invalid text after blur and discards it explicitly" : "adopts live pristine values in place"}`, async () => {
+    let action = "first";
+    let reads = 0;
+    setHttpClient(createApiClient("http://registry.test", async (input) => {
+      if (new URL(String(input)).pathname !== "/api/cron/demo") return Response.json({});
+      reads++;
+      return Response.json({ ...detail("demo", ""), doc: { then: { uses: action } } });
+    }));
+    const { container, client } = await mount(<RefreshBoundary><StructuredCron /></RefreshBoundary>);
+    const area = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Then"]');
+    if (!area) throw new Error("Missing structured field");
+    expect(area.value).toContain("first");
+    const scheduler = new RefreshScheduler(client, () => true);
+    try {
+      if (invalid) await typeValue(area, "{broken");
+      action = "next";
+      await act(async () => {
+        scheduler.request(changeMatcher('[{"entity":"registry","kind":"cron","entity_id":"demo"}]'));
+        await Bun.sleep(25);
+      });
+      if (invalid) {
+        expect(document.activeElement).not.toBe(area);
+        expect(reads).toBe(1);
+        expect(area.value).toBe("{broken");
+        await reloadDraft(container);
+      }
+      expect(reads).toBe(2);
+      expect(container.querySelector('textarea[aria-label="Then"]')).toBe(area);
+      expect(area.value).toContain("next");
+    } finally {
+      scheduler.stop();
+    }
+  });
+}

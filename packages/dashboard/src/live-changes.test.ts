@@ -32,7 +32,18 @@ test("run changes refresh the cron list and only the relevant history", () => {
   expect(matches(["cron"])).toBe(true);
   expect(matches(["cron", "runs", "r:demo"])).toBe(true);
   expect(matches(["cron", "runs", "s:demo"])).toBe(false);
+  expect(matches(["compiled-triggers"])).toBe(false);
   expect(changeMatcher('[{"entity":"cron_runs"}]')(["cron", "runs", "s:demo"])).toBe(true);
+});
+
+test("global derived triggers include project edits without broadening scoped routes", () => {
+  const key = ["compiled-triggers"];
+  expect(changeMatcher('[{"entity":"cron","repoId":"r"}]')(key)).toBe(true);
+  expect(changeMatcher('[{"entity":"config","repoId":"r"}]')(key)).toBe(true);
+  const pipeline = changeMatcher('[{"entity":"registry","kind":"pipelines","repoId":"r"}]');
+  expect(pipeline(key)).toBe(true);
+  expect(pipeline(["routes", "r"])).toBe(true);
+  expect(pipeline(["routes", null])).toBe(false);
 });
 
 test("malformed notices reconcile local reads without remote checks; unrelated valid entities are ignored", () => {

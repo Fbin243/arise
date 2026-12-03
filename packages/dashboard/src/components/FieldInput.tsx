@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { FieldSpec } from "../fields";
 import { asNumber, asString, asStringMap, asStrings, listToText, mapToText, parseJson, textToList, textToMap } from "../json";
@@ -7,6 +6,7 @@ import { useScope } from "../scope";
 import { Dropdown } from "./Dropdown";
 import { ModelSelect } from "./ModelSelect";
 import { field, fieldLabel, hint } from "../ui";
+import { useLiveQuery, useProtectDraft } from "../refresh-guard";
 
 interface Props {
   spec: FieldSpec;
@@ -20,12 +20,12 @@ const fieldClass = `${field} w-full`;
 function useRefOptions(spec: FieldSpec): string[] {
   const { scope } = useScope();
   const kind = spec.refKind;
-  const { data } = useQuery({
+  const { data, isPlaceholderData } = useLiveQuery({
     queryKey: ["registry", "list", kind, scope.repo],
     queryFn: () => api.registryList(kind ?? "agents", scope.repo),
     enabled: kind !== undefined,
   });
-  return (data?.items ?? []).map((e) => e.id);
+  return isPlaceholderData ? [] : (data?.items ?? []).map((e) => e.id);
 }
 
 function Refs({ spec, value, onChange }: Props) {
@@ -69,33 +69,36 @@ function RefSelect({ spec, value, onChange }: Props) {
 }
 
 function JsonField({ spec, value, onChange, onJsonEdit }: Props) {
-  const [initial] = useState(() => (value === undefined ? "" : JSON.stringify(value, null, 2)));
-  const [text, setText] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  const source = JSON.stringify(value, null, 2) ?? "";
+  const [input, setInput] = useState<{ text: string; parsed: string; base: string; error: string | null } | null>(null);
+  const current = input !== null && (input.error !== null || input.parsed === source) ? input : null;
+  if (input !== current) setInput(current);
+  useProtectDraft(current !== null && (current.error !== null || current.text !== source), false, () => {
+    setInput(null);
+    onJsonEdit(undefined);
+  });
   return (
     <>
       <textarea
         className={`${fieldClass} font-mono text-sm`}
         rows={spec.rows ?? 4}
-        value={text}
+        value={current?.text ?? source}
         aria-label={spec.label}
         onChange={(e) => {
           const next = e.target.value;
-          setText(next);
-          if (next.trim() === "") {
-            setError(null);
-            onJsonEdit(next === initial ? undefined : null);
-            onChange(undefined);
-            return;
+          const base = current?.base ?? source;
+          const parsed = next.trim() === "" ? { ok: true as const, value: undefined } : parseJson(next);
+          const error = parsed.ok ? null : parsed.error;
+          onJsonEdit(next === base ? undefined : error);
+          if (parsed.ok) {
+            setInput({ text: next, parsed: JSON.stringify(parsed.value, null, 2) ?? "", base, error: null });
+            onChange(parsed.value);
+          } else {
+            setInput({ text: next, parsed: source, base, error: parsed.error });
           }
-          const parsed = parseJson(next);
-          setError(parsed.ok ? null : parsed.error);
-          if (next === initial) onJsonEdit(undefined);
-          else onJsonEdit(parsed.ok ? null : parsed.error);
-          if (parsed.ok) onChange(parsed.value);
         }}
       />
-      {error && <span className="text-xs text-bad">{error}</span>}
+      {current?.error && <span className="text-xs text-bad">{current.error}</span>}
     </>
   );
 }

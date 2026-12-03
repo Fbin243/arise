@@ -194,6 +194,38 @@ function liveFixture() {
 
 const cronChange = '[{"entity":"cron","repoId":null,"entity_id":"demo"},{"entity":"cron_runs","jobKey":"demo"}]';
 
+test("watch instance creation and deletion refresh only the cron list without a run notice", async () => {
+  const { clock, client, source } = liveFixture();
+  let items: { id: string }[] = [];
+  const requests: string[] = [];
+  setHttpClient(createApiClient("http://performance.test", async (input) => {
+    const path = new URL(String(input)).pathname;
+    requests.push(path);
+    return Response.json({ items: path === "/api/cron" ? items : [] });
+  }));
+  const jobs = new QueryObserver(client, { queryKey: ["cron"], queryFn: api.cron });
+  const history = new QueryObserver(client, { queryKey: ["cron", "runs", "demo"], queryFn: () => api.cronRuns("demo") });
+  const offJobs = jobs.subscribe(() => undefined);
+  const offHistory = history.subscribe(() => undefined);
+  try {
+    await Promise.all([jobs.refetch(), history.refetch()]);
+    items = [{ id: "watch:instance" }];
+    source.send("change", '[{"entity":"watch_instances","entity_id":"instance","op":"insert"}]');
+    await Bun.sleep(0);
+    expect(jobs.getCurrentResult().data?.items.map(({ id }) => id)).toEqual(["watch:instance"]);
+    clock.advance(REFRESH_WINDOW);
+    items = [];
+    source.send("change", '[{"entity":"watch_instances","entity_id":"instance","op":"delete"}]');
+    await Bun.sleep(0);
+    expect(jobs.getCurrentResult().data?.items).toEqual([]);
+    expect(requests.filter((path) => path === "/api/cron")).toHaveLength(3);
+    expect(requests.filter((path) => path !== "/api/cron")).toHaveLength(1);
+  } finally {
+    offJobs();
+    offHistory();
+  }
+});
+
 test("10k cron rows retain identity through sustained overlapping SSE bursts and bound actual HTTP requests", async () => {
   const { clock, client, source, stop } = liveFixture();
   const requests: string[] = [];

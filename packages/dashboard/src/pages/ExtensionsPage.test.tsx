@@ -227,3 +227,42 @@ test("a bundled pack has no switch of its own and 300 installed packs mount one 
   expect(mounted).toBeLessThan(300);
   expect(page.querySelector("[aria-label='Search packs']")).not.toBeNull();
 });
+
+test("a saved integration draft stays visible during a delayed integrations refetch", async () => {
+  let finish: ((config: unknown) => void) | undefined;
+  let saved = false;
+  setHttpClient(createApiClient("http://extensions.test", async (request, init) => {
+    const path = new URL(String(request)).pathname;
+    if (path === "/api/integrations/code/config" && init?.method === "PUT") {
+      saved = true;
+      return Response.json({ ok: true, reloadProblems: [], integration: integration("code", { rawConfig: { value: "saved" } }) });
+    }
+    if (path === "/api/integrations") {
+      const rawConfig = saved ? await new Promise((resolve) => { finish = resolve; }) : { value: "old" };
+      return Response.json({ items: [integration("code", { rawConfig })] });
+    }
+    return Response.json({ packs: [], problems: [] });
+  }));
+  const page = await render(<ExtensionsPage route={route} />);
+  const buttonOf = (text: string) => [...page.querySelectorAll("button")].find((button) => button.textContent === text);
+  await act(async () => buttonOf("Config")?.click());
+  const area = page.querySelector("textarea");
+  if (!area) throw new Error("Missing config editor");
+  expect(area.value).toContain("old");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(area, '{"value":"saved"}');
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    buttonOf("Save")?.click();
+    await Bun.sleep(20);
+  });
+  expect(finish).toBeDefined();
+  expect(area.value).toBe('{"value":"saved"}');
+  await act(async () => {
+    finish?.({ value: "saved" });
+    await Bun.sleep(20);
+  });
+  expect(page.querySelector("textarea")).toBe(area);
+  expect(JSON.parse(area.value)).toEqual({ value: "saved" });
+});
