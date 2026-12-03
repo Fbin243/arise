@@ -1,4 +1,4 @@
-import { type WatchInstance, type WatchOrigin, resolveEvery, resolveParams } from "@arise/core";
+import { STEP_WATCH, type WatchInstance, type WatchOrigin, resolveEvery, resolveParams } from "@arise/core";
 import { BUILTIN_TARGETS } from "@arise/sdk/protocol";
 import type { QuestService } from "./quest-service.js";
 import { HttpError } from "./registry-store.js";
@@ -78,7 +78,7 @@ export function watchView(engine: QuestService, i: WatchInstance) {
   return {
     ...i,
     short: i.id.slice(0, 8),
-    watcherKnown: findWatcher(engine, i.watcherId, i.questId) !== undefined,
+    watcherKnown: i.watcherId === STEP_WATCH || findWatcher(engine, i.watcherId, i.questId) !== undefined,
     questTitle: quest?.title ?? null,
     running: engine.automation.watches.isRunning(i.id),
     nextRunAt,

@@ -1,4 +1,4 @@
-import { JOB_CRON, JOB_WATCH, type CronOptions, type JobSpec, type WatchOptions } from "@arise/core";
+import { JOB_CRON, JOB_WATCH, STEP_WATCH, type CronOptions, type JobSpec, type WatchOptions } from "@arise/core";
 import { cronJobs } from "./cron-jobs.js";
 import { createCronDispatch } from "./cron-exec.js";
 import type { QuestService } from "./quest-service.js";
@@ -19,6 +19,7 @@ export function watchOptions(engine: QuestService): WatchOptions {
   return {
     execute: createWatchExecutor(engine),
     active: (i) => {
+      if (i.watcherId === STEP_WATCH) return true;
       const yaml = findWatcher(engine, i.watcherId, i.questId);
       if (yaml !== undefined) return yaml.entry.enabled;
       const q = i.questId === null ? undefined : engine.store.quests.get(i.questId);
