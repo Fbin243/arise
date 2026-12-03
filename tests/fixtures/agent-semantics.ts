@@ -3,10 +3,17 @@ import { workflowData, workflowMcp } from "./agent-workflow.js";
 import type { ServerOptions } from "../../packages/mcp/src/tools.js";
 import { join } from "node:path";
 
-export async function semanticsFixture(options: ServerOptions = {}) {
-  const fixture = await startOnboarding();
-  await ready(fixture);
-  const mcp = await workflowMcp(fixture, options);
+export async function semanticsFixture(options: ServerOptions = {}, files: Readonly<Record<string, string>> = {}) {
+  const fixture = await startOnboarding(undefined, files);
+  const mcp = await (async () => {
+    try {
+      await ready(fixture);
+      return await workflowMcp(fixture, options);
+    } catch (error) {
+      await stopOnboarding(fixture);
+      throw error;
+    }
+  })();
   return {
     ...mcp,
     fixture,

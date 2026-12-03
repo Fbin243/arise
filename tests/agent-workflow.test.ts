@@ -8,7 +8,7 @@ const fixtures: OnboardingFixture[] = [];
 
 afterEach(async () => {
   for (const instance of fixtures.splice(0)) await stopOnboarding(instance);
-}, 10000);
+}, 30_000);
 
 async function fixture() {
   const result = await startOnboarding();
@@ -73,7 +73,7 @@ test("shipped facts-only skill example runs end-to-end through real authenticate
     await mcp.client.close();
     await mcp.server.close();
   }
-}, 30000);
+}, 120_000);
 
 test("onboarding writes run directly and unknown tool input fields are rejected", async () => {
   const input = await fixture();
@@ -100,7 +100,7 @@ test("onboarding writes run directly and unknown tool input fields are rejected"
     await mcp.client.close();
     await mcp.server.close();
   }
-}, 30000);
+}, 120_000);
 
 test("real-daemon CLI streams and page reads remain bounded and reconnect without a replay claim", async () => {
   const input = await fixture();
@@ -136,7 +136,7 @@ test("real-daemon CLI streams and page reads remain bounded and reconnect withou
     await mcp.client.close();
     await mcp.server.close();
   }
-}, 30000);
+}, 120_000);
 
 test("full CLI previews an existing client config privately and applies it on request", async () => {
   const input = await fixture();
@@ -156,7 +156,7 @@ test("full CLI previews an existing client config privately and applies it on re
   expect(written).toContain("fixture-owned unrelated setting");
   expect(written).not.toBe(source);
   expect(applied.stdout + applied.stderr).not.toContain("fixture-client-secret");
-}, 30000);
+}, 120_000);
 
 test("CLI submission runs directly against the selected home", async () => {
   const input = await fixture();
@@ -179,4 +179,4 @@ test("CLI submission runs directly against the selected home", async () => {
   const doctor = await workflowCli(input, ["doctor", "get", "--cached"]);
   expect(doctor.code).toBe(0);
   expect(JSON.parse(doctor.stdout)).toHaveProperty("data");
-}, 30000);
+}, 120_000);

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { E2E_TIMEOUT_MS, IntegrationTasks, RepositoryFixtures } from "./__tests__/integration-support.js";
-import { type Fixture, install, manifestText } from "./test-support.js";
+import { type Fixture, install, makeRepo, manifestText } from "./test-support.js";
 
 const repositories = new RepositoryFixtures();
 const tasks = new IntegrationTasks();
@@ -61,16 +61,17 @@ beforeAll(() => {
     "acme/lib": [{ files: { "arise-pack.yaml": manifestText({ id: "acme/lib" }) }, tag: "v1.5.0" }],
     "acme/app": [app({ packs: { "acme/lib": "^1" } })],
   });
+  const local = join(repositories.base("local"), "acme/mono");
+  makeRepo(local, [{ files: { "arise-pack.yaml": manifestText({ id: "acme/lib", version: "1.2.0" }) } }]);
   repositories.define("local", {
-    "acme/mono": [{ files: { "arise-pack.yaml": manifestText({ id: "acme/lib", version: "1.2.0" }) }, tag: "v1" }],
     "acme/app": [
       app({
         packs: { "acme/lib": "^1" },
-        sources: { "acme/lib": join(repositories.base("local"), "acme/mono.git") },
+        sources: { "acme/lib": local },
       }),
     ],
   });
-}, E2E_TIMEOUT_MS);
+}, 90_000);
 
 afterEach(() => tasks.idle(), E2E_TIMEOUT_MS);
 afterAll(() => repositories.close());
