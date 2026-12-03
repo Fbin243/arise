@@ -3,7 +3,7 @@ import { unwrap } from "@arise/client";
 import { defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { objectValue, readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 
 type Kind = "actions" | "events" | "watchers";
 type Operation = "list" | "get" | "save" | "delete";
@@ -98,10 +98,8 @@ async function executeDefinition(client: AriseApi, operation: Operation, args: A
   if (operation === "get") return unwrap(resource[":id"].$get({ param, query }));
   if (operation === "save") {
     const json = await definitionInput(args);
-    await requirePrivateConfirmation("definition_save", { param, query, json });
     return unwrap(resource[":id"].$put({ param, query, json }));
   }
-  await requirePrivateConfirmation("definition_delete", { param, query });
   return unwrap(resource[":id"].$delete({ param, query }));
 }
 
@@ -113,10 +111,8 @@ async function executeFile(client: AriseApi, operation: Operation, args: Args): 
   if (operation === "get") return unwrap(resource[":id"].$get({ param, query }));
   if (operation === "save") {
     const json = await fileInput(args);
-    await requirePrivateConfirmation("script_file_save", { param, query, json });
     return unwrap(resource[":id"].$put({ param, query, json }));
   }
-  await requirePrivateConfirmation("script_file_delete", { param, query });
   return unwrap(resource[":id"].$delete({ param, query }));
 }
 

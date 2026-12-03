@@ -8,6 +8,7 @@ import { limitNote } from "../progress";
 import { Badge, type BadgeTone } from "./Badge";
 import { useToast } from "./Toast";
 import { button, dangerButton, field, ghostButton, muted, panelHeader } from "../ui";
+import { StepOutput } from "./StepOutput";
 
 const tone: Record<QuestStep["status"], BadgeTone> = {
   pending: "neutral",
@@ -85,6 +86,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
       </summary>
       <StepFacts step={step} limit={limit} />
       {step.detail && <p className="mb-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted">{step.detail}</p>}
+      {step.outputFile && <StepOutput key={`${questId}:${step.id}:${step.outputFile.reference}`} questId={questId} stepId={step.id} reference={step.outputFile.reference} />}
       {step.kind !== null && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={button} disabled={locked || retry.isPending} onClick={() => retry.mutate()}>

@@ -34,7 +34,6 @@ async function fixture() {
       `import {runCommand} from ${JSON.stringify(pathToFileURL(cittyPath).href)};`,
       `const options=${JSON.stringify(options)};`,
       'options.readSkills=async()=>[{name:"arise-setup",files:{"SKILL.md":"offline skill","references/offline.md":"reference"}}];',
-      "options.authorize=async()=>true;",
       "await runOutput(true,()=>runCommand(agentCommand(options),{rawArgs:process.argv.slice(2)}));",
     ].join("\n"),
   );
@@ -53,32 +52,18 @@ async function run(input: Awaited<ReturnType<typeof fixture>>, args: string[]) {
   return { body, stdout, stderr, code };
 }
 
-test("spawned offline CLI emits one JSON document and installs only after content-bound approval", async () => {
+test("spawned offline CLI emits one JSON document and installs on apply", async () => {
   const input = await fixture();
   const args = ["skills", "install", "--agent", "opencode", "--scope", "user", "--dest", input.dest, "--json"];
   const preview = await run(input, args);
   expect(preview.code).toBe(0);
   expect(preview.body).toMatchObject({ data: { applied: false, manualExport: true } });
   expect(preview.stdout.trim().split("\n")).toHaveLength(1);
-  const parsed: unknown = JSON.parse(preview.stdout);
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !("data" in parsed) ||
-    typeof parsed.data !== "object" ||
-    parsed.data === null ||
-    !("approval" in parsed.data) ||
-    typeof parsed.data.approval !== "string"
-  )
-    throw new Error("No approval");
-  const applied = await run(input, [...args, "--apply", "--approval", parsed.data.approval]);
+  const applied = await run(input, [...args, "--apply"]);
   expect(applied.body).toMatchObject({ data: { applied: true } });
   expect(applied.stderr).toBe("");
   const verified = await run(input, ["skills", "verify", "--agent", "opencode", "--scope", "user", "--dest", input.dest, "--json"]);
   expect(verified.body).toMatchObject({ data: { ok: true } });
-  const denied = await run(input, [...args, "--apply"]);
-  expect(denied.code).toBe(1);
-  expect(denied.body).toMatchObject({ error: { code: "CLI_ERROR" } });
   expect(await Bun.file(join(input.home, ".config/opencode/opencode.json")).exists()).toBe(false);
 });
 

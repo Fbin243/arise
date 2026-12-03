@@ -7,6 +7,7 @@ export const questSurface = {
   quest_get: op("GET", "/api/quests/:id", "R"),
   quest_activity: op("GET", "/api/quests/:id/activity", "R"),
   quest_steps: op("GET", "/api/quests/:id/steps", "R"),
+  step_output: op("GET", "/api/quests/:id/steps/:step/output", "R"),
   quest_timeline: op("GET", "/api/quests/:id/timeline", "R"),
   quest_transcript: op("GET", "/api/quests/:id/transcript", "R"),
   request_submit: op("POST", "/api/requests", "X"),

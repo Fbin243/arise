@@ -4,6 +4,14 @@ For guided external-agent onboarding, read [Set up Arise with an external agent]
 
 Install arise, open its dashboard and run a first quest. Choose the CLI, desktop app or source checkout; they use the same daemon and local data.
 
+## CLI commands run without approval
+
+No CLI command asks for approval, a terminal confirmation or a configured grant, in human or `--json` mode. Every command runs as soon as it is invoked; validation, authentication and server safeguards still apply.
+
+`script test` **executes the script** with its interpreter, environment and permissions. It parses the result but does not apply returned orchestration effects. Route previews do not create quests or call the LLM router, but configured routing/filter scripts can execute. Neither command is parse-only or an OS sandbox; review scripts before using them.
+
+`pack add`, `pack update` and `pack restore` print what they will install (scripts, permissions, secrets, binaries) and then install it. A pack with blocking problems is cancelled and exits nonzero. `worktree use` still needs `--yes` when the quest is running or the worktree is dirty, because the daemon reports that as a safety conflict.
+
 ## Requirements
 
 - **Prebuilt CLI:** macOS or Linux, arm64 or x64. Neither Bun nor a source checkout is required.

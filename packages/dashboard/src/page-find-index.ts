@@ -4,6 +4,7 @@ import { findInPage, findText, searchText, type PageMatch, type TextMatch } from
 export interface FindDocument {
   key: string;
   text: string;
+  offset?: number;
 }
 
 export interface FindSource {
@@ -51,14 +52,14 @@ export function indexedMatches(root: HTMLElement, query: string, sources: Set<Fi
 export function useFindDocuments(
   root: RefObject<HTMLElement | null>,
   documents: FindDocument[],
-  reveal: (key: string) => void,
+  reveal: (key: string, match: TextMatch) => void,
 ): boolean {
   const sources = useContext(PageFindSources);
   const cache = useRef(new Map<string, IndexedDocument>());
   const indexed = useMemo<IndexedDocument[]>(() => {
     const next = documents.map((document) => {
       const previous = cache.current.get(document.key);
-      if (previous?.text === document.text) return previous;
+      if (previous?.text === document.text) return { ...previous, offset: document.offset };
       return { ...document, folded: searchText(document.text), cached: null };
     });
     cache.current = new Map(next.map((document) => [document.key, document]));
@@ -83,9 +84,10 @@ export function useFindDocuments(
           if (document.cached?.query !== needle) document.cached = { query: needle, matches: findText(document.text, query) };
           const target = targets.get(document.key);
           const rendered = target ? findInPage(target, query, true) : [];
+          const ranges = new Map(rendered.map((match) => [match.start + (document.offset ?? 0), match.range]));
           yield document.cached.matches.map((match, index) => ({
-            ...match, element, target, range: rendered[index]?.range ?? null, control: null,
-            order, identity: `${document.key}:${match.start}`, reveal: () => state.current.reveal(document.key),
+            ...match, element, target, range: (document.offset === undefined ? rendered[index]?.range : ranges.get(match.start)) ?? null, control: null,
+            order, identity: `${document.key}:${match.start}`, reveal: () => state.current.reveal(document.key, match),
           }));
         }
       },

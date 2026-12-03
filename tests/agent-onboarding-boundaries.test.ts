@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
 import { completedWorkflow, workflowCli, workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { ApprovalRequest } from "../packages/mcp/src/tools.js";
 
 const fixtures: OnboardingFixture[] = [];
 
@@ -65,23 +64,11 @@ async function waiting(client: Client, id: string) {
   throw new Error(`Approval fixture did not reach its human boundary: ${JSON.stringify(observed)}`);
 }
 
-test("real onboarding remains at the approval boundary until a separate exact-target fixture policy permits the decision", async () => {
+test("real onboarding remains at the approval step until the quest decision is sent", async () => {
   const fixture = await start();
-  const origin = `http://127.0.0.1:${fixture.port}`;
   const saved = { kind: "pipelines", id: "approval-boundary", scope: "user", value: gated };
   const request = { text: "Verify approval boundary", source: "fixture", pipeline: saved.id, key: "approval-boundary-once" };
-  const approved: ApprovalRequest[] = [];
-  const setup = await workflowMcp(fixture, {
-    approve: async (approval) => {
-      approved.push(approval);
-      const expected = approval.operation === "registry_pipelines_save" ? saved : request;
-      return (
-        approval.target === origin &&
-        ["registry_pipelines_save", "request_submit"].includes(approval.operation) &&
-        JSON.stringify(approval.input) === JSON.stringify(expected)
-      );
-    },
-  });
+  const setup = await workflowMcp(fixture);
   try {
     expect(await workflowData(setup.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
     const accepted = await workflowData(setup.client, "arise_request_submit", request);
@@ -99,19 +86,13 @@ test("real onboarding remains at the approval boundary until a separate exact-ta
       ],
     });
     const decision = { id, choice: "approve", note: "Exact isolated fixture authority" };
-    const before = setup.calls.length;
-    const denied = await setup.client.callTool({ name: "arise_quest_decide", arguments: decision });
-    expect(denied.isError).toBe(true);
-    expect(denied.structuredContent).toMatchObject({ error: { needsConfirm: true, httpStatus: 403 } });
-    expect(setup.calls).toHaveLength(before);
     const blocked = await workflowData(setup.client, "arise_quest_get", { id });
     expect(blocked["stage"]).toBe("gate");
     expect(blocked["facts"]).not.toHaveProperty("authorized");
     expect(blocked["events"]).toEqual(
       expect.arrayContaining([expect.objectContaining({ kind: "approval_requested", detail: "Continue the isolated fixture?" })]),
     );
-    expect(approved.at(-1)).toMatchObject({ operation: "quest_decide", target: origin, input: decision });
-    await approveExact(fixture, decision);
+    expect(await workflowData(setup.client, "arise_quest_decide", decision)).toEqual({ ok: true });
     expect(await completedWorkflow(setup.client, id)).toMatchObject({
       id,
       status: "cleared",
@@ -124,19 +105,3 @@ test("real onboarding remains at the approval boundary until a separate exact-ta
     await setup.server.close();
   }
 }, 30000);
-
-async function approveExact(fixture: OnboardingFixture, decision: { id: string; choice: string; note: string }) {
-  const trusted = await workflowMcp(fixture, {
-    approve: async (approval) =>
-      approval.target === `http://127.0.0.1:${fixture.port}` &&
-      approval.operation === "quest_decide" &&
-      JSON.stringify(approval.input) === JSON.stringify(decision),
-  });
-  try {
-    expect(await workflowData(trusted.client, "arise_quest_decide", decision)).toEqual({ ok: true });
-    expect(trusted.calls).toEqual([{ method: "POST", path: `/api/quests/${decision.id}/decide` }]);
-  } finally {
-    await trusted.client.close();
-    await trusted.server.close();
-  }
-}

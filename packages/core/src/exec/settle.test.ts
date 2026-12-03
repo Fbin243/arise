@@ -5,6 +5,7 @@ import { setup } from "../recovery/test-support.js";
 import type { StepResult } from "../fsm/types.js";
 import { captureTelemetry } from "../telemetry/test-support.js";
 import { type Inputs, settle } from "./settle.js";
+import { readFileSync } from "node:fs";
 
 const CONFIG = "recovery:\n  retry: { max: 2, backoffSec: [1, 2] }\n  quotaCooldownMin: 5\n  maxQuotaPauses: 1\n";
 const PIPELINE = [
@@ -58,6 +59,50 @@ async function rig(pipelineYaml = PIPELINE) {
   };
   return { t, dropped, run, cap };
 }
+
+it("preserves complete detail and captures file references before resets for fail and revise routes", async () => {
+  for (const kind of ["fail", "revise"] as const) {
+    for (const conditional of [false, true]) {
+      const yaml = PIPELINE.replace("      fail:", `      ${kind}:${conditional ? '\n        when: "facts.reroute == true"' : ""}`).replace(
+        'prompt: "fix: {{detail}}"',
+        'prompt: "fix: {{detail}} file: {{steps.check.outputs.file}}"',
+      );
+      const { t, run } = await rig(yaml);
+      t.store.facts.set(t.questId, "reroute", true);
+      const inputs: Inputs = new Map();
+      const text = `${"x".repeat(11000)}COMPLETE-TAIL`;
+      expect(await run("check", outcome(conditional ? "success" : kind, text), inputs)).toBe(true);
+      const prompt = inputs.get("build")?.prompt ?? "";
+      expect(prompt).toStartWith(`fix: ${text} file: `);
+      const file = prompt.slice(`fix: ${text} file: `.length);
+      expect(readFileSync(file, "utf8")).toBe(text);
+      expect(t.store.steps.list(t.questId).find((s) => s.step_id === "check")?.output_file).toBeNull();
+    }
+  }
+});
+
+it("persists a bounded summary with recoverable tail without changing stored action outputs", async () => {
+  const { t, run } = await rig();
+  const text = `${"x".repeat(11000)}TAIL`;
+  t.store.outputs.snapshot(t.questId, "build", 1, { validated: text, file: "user-value" });
+  expect(await run("build", outcome("success", text))).toBe(true);
+  const row = t.store.steps.list(t.questId).find((s) => s.step_id === "build");
+  expect(row?.detail?.length).toBeLessThanOrEqual(4000);
+  expect(row?.detail).toEndWith(`... (truncated, ${String(text.length)} chars)`);
+  expect(readFileSync(row?.output_file ?? "", "utf8")).toBe(text);
+  expect(t.store.outputs.all(t.questId)["build"]).toEqual({ validated: text, file: "user-value" });
+});
+
+it("passes agent-sized detail above the former 2000-character cut intact to routing prompts", async () => {
+  for (const size of [2001, 3000, 4000]) {
+    const { t, run } = await rig();
+    const inputs: Inputs = new Map();
+    const text = `${"x".repeat(size - 4)}TAIL`;
+    expect(await run("check", outcome("fail", text), inputs)).toBe(true);
+    expect(inputs.get("build")?.prompt).toBe(`fix: ${text}`);
+    expect(t.store.steps.list(t.questId).find((s) => s.step_id === "check")?.output_file).toBeNull();
+  }
+});
 
 describe("settle", () => {
   it("marks success, clears counters and emits the step event", async () => {

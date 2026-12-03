@@ -108,7 +108,7 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
 function runningStep(bot: string, enteredAt: number): QuestDetail["steps"][number] {
   return {
     id: "review", kind: "agent", stage: "review", bot, status: "running", enteredAt,
-    needs: [], on: {}, attempts: 2, detail: null, updatedAt: enteredAt,
+    needs: [], on: {}, attempts: 2, detail: null, outputFile: null, updatedAt: enteredAt,
     loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
   };
 }

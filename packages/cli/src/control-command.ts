@@ -2,7 +2,7 @@ import { unwrap } from "@arise/client";
 import { type SubCommandsDef, defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { objectValue, readInput } from "./input.js";
-import { CliError, recordResult, requirePrivateConfirmation } from "./output.js";
+import { CliError, recordResult } from "./output.js";
 
 type Args = Record<string, unknown>;
 type Signal = Parameters<AriseApi["hc"]["api"]["quests"][":id"]["signal"]["$post"]>[0]["json"];
@@ -104,7 +104,6 @@ export function questControlCommands(client: AriseApi): SubCommandsDef {
             const value = await readInput(args.input);
             controlKeys(value, ["answer"]);
             const json = { answer: objectValue(value["answer"]) };
-            await requirePrivateConfirmation("quest_form_reply", { param, json });
             controlResult(await unwrap(forms[":form"].reply.$post({ param, json })));
           },
         }),
@@ -117,7 +116,6 @@ export function questControlCommands(client: AriseApi): SubCommandsDef {
         controlSafety(args);
         const param = { id: controlText(args.id, "quest") };
         const json = signalInput(await readInput(args.input), param.id);
-        if (json.kind !== "stop") await requirePrivateConfirmation("quest_signal", { param, json });
         controlResult(await unwrap(client.hc.api.quests[":id"].signal.$post({ param, json })));
       },
     }),
