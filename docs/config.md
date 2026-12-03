@@ -194,6 +194,8 @@ For `runtime: opencode`, OpenCode enforces what an agent may do; none of it is a
 
 Generated policy also denies session rename/move and worktree create/list/remove by action name. In previously tested OpenCode 2.3.0, worktree removal uses the `edit` permission instead, so it can still be offered to workspace-write agents. This historical observation does not establish acceptance against the runtime pinned by the current client dependency; do not assume filesystem confinement.
 
+Generated MCP server names use hyphens instead of underscores, which separate the server and tool names in an action. Explicit deny toggles written against legacy names still block the matching actions for bound servers.
+
 `permissions.shell` replaces `tools/` for allowlisting commands. A tool `{command: bun, args: [run, lint]}` becomes `permissions.shell: ["bun run lint *"]`. Patterns are OpenCode prefix patterns, not a sandbox: the allowed command can still write files, use the network and read the environment, and arguments after `*` are not checked. How OpenCode treats chained commands (`;`, `&&`, `|`, `$(...)`) under a prefix pattern is unverified, so registry warnings flag patterns containing them. Avoid broad patterns such as `bash *`, `sh *`, `python *` or `node *`, which run arbitrary code. `runtimeOptions.opencode.tools.shell: false` still denies all shell, and `true` makes every pattern redundant.
 
 These are OpenCode tool permissions, **not an OS sandbox**: a declared shell command or MCP process can write files or access the network even when workspace access is `read`. Denying `external_directory` does not confine every subprocess to the worktree.

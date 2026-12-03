@@ -102,6 +102,37 @@ function allowRules(action: string): Rule[] {
   ];
 }
 
+function globSuffixes(pattern: string, prefix: string): string[] {
+  let offsets = new Set([0]);
+  for (const char of prefix) {
+    const next = new Set<number>();
+    for (let offset of offsets) {
+      while (pattern[offset] === "*") {
+        next.add(offset);
+        offset += 1;
+      }
+      if (pattern[offset] === char || pattern[offset] === "?") next.add(offset + 1);
+    }
+    offsets = next;
+    if (offsets.size === 0) break;
+  }
+  return Array.from(offsets, (offset) => pattern.slice(offset));
+}
+
+function legacyMcpPrefixes(mcps: BoundMcp[]): { legacy: string; current: string }[] {
+  return mcps.flatMap((mcp) => {
+    const current = `${serverName(mcp)}_`;
+    const legacy = `arise-${mcp.id.replace(/[^a-zA-Z0-9_-]/g, "_")}-${digest(mcp)}_`;
+    return legacy === current ? [] : [{ legacy, current }];
+  });
+}
+
+function legacyMcpDenials(action: string, prefixes: ReturnType<typeof legacyMcpPrefixes>): Rule[] {
+  return prefixes.flatMap(({ legacy, current }) =>
+    globSuffixes(action, legacy).map((suffix): Rule => ({ action: current + suffix, resource: "*", effect: "deny" })),
+  );
+}
+
 function toggleRules(tools: Record<string, boolean>): Rule[] {
   const rules: Rule[] = [];
   for (const [action, enabled] of Object.entries(tools)) {
@@ -110,6 +141,11 @@ function toggleRules(tools: Record<string, boolean>): Rule[] {
     else if (canOptIn(action)) rules.push(...allowRules(action));
   }
   return rules;
+}
+
+function legacyToggleRules(tools: Record<string, boolean>, mcps: BoundMcp[]): Rule[] {
+  const prefixes = legacyMcpPrefixes(mcps);
+  return Object.entries(tools).flatMap(([action, enabled]) => (!enabled && action !== "*" ? legacyMcpDenials(action, prefixes) : []));
 }
 
 export function permissions(profile: Profile): Rule[] {
@@ -127,6 +163,7 @@ export function permissions(profile: Profile): Rule[] {
     ...binding.skills.map((skill): Rule => ({ action: "skill", resource: skillName(skill), effect: "allow" })),
     ...mcpRules(binding.mcps),
     ...toggleRules(tools),
+    ...legacyToggleRules(tools, binding.mcps),
   ];
 }
 

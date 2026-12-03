@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { agentName, permissions, type Rule, serverName, skillName, TOOL_CLASSES, toolObserver } from "./policy.js";
 import { profile } from "./test-profile.js";
 
 function matches(pattern: string, value: string): boolean {
-  const regex = pattern.split("*").map(RegExp.escape).join(".*");
+  const regex = pattern
+    .split("*")
+    .map((part) => part.split("?").map(RegExp.escape).join("."))
+    .join(".*");
   return new RegExp(`^${regex}$`).test(value) || (pattern.endsWith(" *") && pattern.slice(0, -2) === value);
 }
 
@@ -86,6 +90,26 @@ test("does not grant an unbound MCP server whose ID extends the bound action pre
   expect(effect(rules, `${unbound}_lookup`)).toBe("deny");
   expect(unbound.startsWith(name)).toBe(true);
   expect(unbound).not.toContain("_");
+});
+
+test("preserves legacy exact and wildcard denials for renamed bound MCP servers", () => {
+  const mcp = { id: "private_docs", description: "", url: "https://example.test/mcp", args: [], env: {}, headers: {} };
+  const hash = createHash("sha256").update(JSON.stringify(mcp)).digest("hex").slice(0, 16);
+  const legacy = `arise-private_docs-${hash}`;
+  const current = serverName(mcp);
+  const bound = { ...profile, binding: { ...profile.binding, mcps: [mcp] } };
+  const rules = permissions({
+    ...bound,
+    tools: { [`${legacy}_delete`]: false, "arise-private_?ocs-*_export_*": false, [`${legacy}_lookup`]: true },
+  });
+  expect(effect(rules, `${current}_delete`)).toBe("deny");
+  expect(effect(rules, `${current}_export_daily`)).toBe("deny");
+  expect(effect(rules, `${current}_daily_export`)).toBe("allow");
+  expect(effect(rules, `${current}_lookup`)).toBe("allow");
+  expect(effect(rules, `${legacy}_lookup`)).toBe("deny");
+  const blocked = permissions({ ...bound, tools: { [`${legacy}_*`]: false } });
+  expect(effect(blocked, `${current}_lookup`)).toBe("deny");
+  expect(effect(blocked, "opencode_list_mcp_resources", current)).toBe("allow");
 });
 
 test("maps edits, exact command prefixes, skills, web opt-ins and scoped MCP tools/resources", () => {
