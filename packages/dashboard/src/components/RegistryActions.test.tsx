@@ -104,13 +104,9 @@ async function settle() {
 
 const longDescription = `A multiline skill description\n${"unbroken".repeat(80)}\nfindable-tail-marker`;
 const skillsFixture: EntryView[] = Array.from({ length: 43 }, (_, index) => ({
-  id: `skill-${String(index + 1)}`,
-  source: "user",
-  enabled: index !== 0,
-  origin: null,
+  id: `skill-${String(index + 1)}`, source: "user", enabled: index !== 0, origin: null,
   path: `/skills/skill-${String(index + 1)}/SKILL.md`,
-  problems: index === 0 ? ["Invalid skill"] : [],
-  warnings: [],
+  problems: index === 0 ? ["Invalid skill"] : [], warnings: [],
   value: { description: index === 0 ? longDescription : "Short description" },
 }));
 
@@ -134,10 +130,8 @@ test("Skills keeps its 43-item count and State above compact results and reveals
   expect(preview?.classList.contains("min-w-0")).toBe(true);
   expect(preview?.hasAttribute("title")).toBe(false);
   expect(preview?.getAttribute("aria-hidden")).toBe("true");
-  const labelId = row?.getAttribute("aria-labelledby") ?? "";
-  expect(document.getElementById(labelId)?.textContent).toBe("skill-1userdisabled");
-  const problemsId = row?.getAttribute("aria-describedby") ?? "";
-  expect(document.getElementById(problemsId)?.textContent).toBe("1 problem(s)");
+  expect(document.getElementById(row?.getAttribute("aria-labelledby") ?? "")?.textContent).toBe("skill-1userdisabled");
+  expect(document.getElementById(row?.getAttribute("aria-describedby") ?? "")?.textContent).toBe("1 problem(s)");
 
   const results = row?.closest(".overflow-y-auto");
   const state = container.querySelector('[aria-label="State"]');
@@ -186,16 +180,13 @@ test("Skills preserves paging, State filtering and search beyond the truncated p
   expect(results.scrollTop).toBe(0);
   expect(container.textContent).toContain("43 total");
   await act(async () => state?.click());
-  const disabled = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((node) => node.textContent?.endsWith("Disabled"));
-  expect(disabled).toBeDefined();
-  await act(async () => disabled?.click());
+  const option = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((node) => node.textContent?.endsWith(label));
+  await act(async () => option("Disabled")?.click());
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(1);
   expect(container.querySelector("[data-nav-item]")?.getAttribute("data-nav-item")).toBe("skill-1");
   expect(container.textContent).toContain("1 of 43");
   await act(async () => state?.click());
-  const all = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((node) => node.textContent?.endsWith("All"));
-  expect(all).toBeDefined();
-  await act(async () => all?.click());
+  await act(async () => option("All")?.click());
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(25);
   const input = container.querySelector('input[type="search"]');
   await act(async () => {
