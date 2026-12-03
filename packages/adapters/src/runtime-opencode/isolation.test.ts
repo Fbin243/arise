@@ -110,10 +110,13 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   const controlMcp = mcpFixture();
   const privateMcp = mcpFixture();
   const skill = { id: "style", description: "Style guide", body: "SKILL_BODY_SENTINEL", path: "/source" };
+  const otherSkill = { ...skill, id: "format", description: "Format guide", body: "OTHER_BODY_SENTINEL" };
   const mcp = { id: "private", description: "", url: privateMcp.url, args: [], env: {}, headers: {} };
   const base: AgentBinding = { system: "", permissions: { workspace: "read" }, skills: [], tools: [], mcps: [] };
   const restricted = { "*": false, read: true, glob: true, grep: true, compress: true, execute: false };
   const reader: Profile = { id: "reader", model: "fixture/fixture", binding: base, tools: restricted };
+  const empty: Profile = { id: "empty", model: "fixture/fixture", binding: base };
+  const single: Profile = { ...empty, id: "single", binding: { ...base, skills: [skill] } };
   const writer: Profile = {
     id: "writer",
     model: "fixture/fixture",
@@ -179,7 +182,7 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
       settingsFile: join(root, "state", "profile-settings.json"),
     });
     runtime = await createOpenCodeRuntime({ host, warn: (message) => warnings.push(message) });
-    runtime.configure([reader, writer, runner]);
+    runtime.configure([reader, writer, runner, empty, single, { ...empty, id: "other", binding: { ...base, skills: [otherSkill] } }]);
   }, 60000);
 
   afterAll(async () => {
@@ -315,13 +318,47 @@ describe.skipIf(!available)("real OpenCode isolated runtime", () => {
   }, 60000);
 
   test("workspace access alone decides edit when no tool toggles are declared", async () => {
-    const denied = join(root, "runtime-default-read.txt");
-    await attempt({ ...reader, id: "runtime-default-read", tools: { execute: false } }, "write", { path: denied, content: "x" });
+    const denied = join(directory, "runtime-default-read.txt");
+    await attempt(empty, "write", { path: denied, content: "x" });
     expect(existsSync(denied)).toBe(false);
     const path = join(directory, "runtime-default-write.txt");
-    const open = { ...writer, id: "runtime-default-write", tools: { execute: false } };
+    const open = { ...empty, id: "runtime-default-write", binding: { ...base, permissions: { workspace: "write" as const } } };
     await attempt(open, "write", { path, content: "x" });
     expect(readFileSync(path, "utf8")).toBe("x");
+  }, 60000);
+
+  test("offers and loads only bound skills with no tool options, even when both skills are installed", async () => {
+    const load = async (profile: Profile, id: string) => {
+      const result = await attempt(profile, "skill", { id });
+      if (result.sessionId === undefined) throw new Error("missing fixture session");
+      const context = await host.sessions.context({ sessionID: result.sessionId });
+      const call = context
+        .flatMap((message) => (message.type === "assistant" ? message.content : []))
+        .findLast((part) => part.type === "tool" && part.name === "skill");
+      return { ...result, status: call?.type === "tool" ? call.state.status : undefined, context: JSON.stringify(context) };
+    };
+    const denied = await Promise.all([load(empty, skillName(skill)), load(empty, skillName(otherSkill))]);
+    const catalog = JSON.stringify(await host.skill.list({ location: { directory } }));
+    expect(catalog).toContain(skillName(skill));
+    expect(catalog).toContain(skillName(otherSkill));
+    for (const result of denied) {
+      expect(result.offered).not.toContain("skill");
+      expect(result.prompt).not.toContain(skillName(skill));
+      expect(result.prompt).not.toContain(skillName(otherSkill));
+      expect(result.status).toBe("error");
+      expect(result.context).not.toContain(skill.body);
+      expect(result.context).not.toContain(otherSkill.body);
+    }
+    const allowed = await load(single, skillName(skill));
+    expect(allowed.offered).toContain("skill");
+    expect(allowed.prompt).toContain(skillName(skill));
+    expect(allowed.prompt).not.toContain(skillName(otherSkill));
+    expect(allowed.status).toBe("completed");
+    expect(allowed.context).toContain(skill.body);
+    const unbound = await load(single, skillName(otherSkill));
+    expect(unbound.offered).toContain("skill");
+    expect(unbound.context).not.toContain(otherSkill.body);
+    expect(unbound.status).toBe("error");
   }, 60000);
 
   test("blocks undeclared skills and exposes declared ones only to their agent", async () => {

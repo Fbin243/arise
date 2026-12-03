@@ -76,24 +76,47 @@ function editRule(binding: AgentBinding): Rule {
   return { action: "edit", resource: "*", effect: binding.permissions.workspace === "write" ? "allow" : "deny" };
 }
 
-export function permissions(profile: Profile): Rule[] {
-  const rules: Rule[] = [];
-  const all = profile.tools?.["*"];
-  if (all !== undefined) rules.push({ action: "*", resource: "*", effect: all ? "allow" : "deny" });
-  rules.push(...shellRules(profile.binding), editRule(profile.binding));
-  for (const skill of profile.binding.skills) rules.push({ action: "skill", resource: skillName(skill), effect: "allow" });
-  for (const mcp of profile.binding.mcps) {
+function mcpRules(mcps: BoundMcp[]): Rule[] {
+  return mcps.flatMap((mcp) => {
     const name = serverName(mcp);
-    rules.push(
+    return [
       { action: `${name}_*`, resource: "*", effect: "allow" },
       { action: "opencode_list_mcp_resources", resource: name, effect: "allow" },
       { action: "opencode_read_mcp_resource", resource: `${name}:*`, effect: "allow" },
-    );
-  }
-  for (const [action, enabled] of Object.entries(profile.tools ?? {})) {
-    if (action !== "*") rules.push({ action, resource: "*", effect: enabled ? "allow" : "deny" });
+    ];
+  });
+}
+
+function canOptIn(action: string): boolean {
+  return TOOL_CLASSES[action] === "safe" || ["shell", "webfetch", "websearch", "external_directory"].includes(action);
+}
+
+function toggleRules(tools: Record<string, boolean>): Rule[] {
+  const rules: Rule[] = [];
+  for (const [action, enabled] of Object.entries(tools)) {
+    if (action === "*") continue;
+    if (!enabled) rules.push({ action: TOOL_CLASSES[action] === "edit" ? "edit" : action, resource: "*", effect: "deny" });
+    else if (canOptIn(action)) rules.push({ action, resource: "*", effect: "allow" });
   }
   return rules;
+}
+
+export function permissions(profile: Profile): Rule[] {
+  const { binding, tools = {} } = profile;
+  const rules: Rule[] = [{ action: "*", resource: "*", effect: "deny" }];
+  if (tools["*"] !== false) {
+    for (const [action, category] of Object.entries(TOOL_CLASSES)) {
+      if (category === "safe") rules.push({ action, resource: "*", effect: "allow" });
+    }
+  }
+  return [
+    ...rules,
+    editRule(binding),
+    ...shellRules(binding),
+    ...binding.skills.map((skill): Rule => ({ action: "skill", resource: skillName(skill), effect: "allow" })),
+    ...mcpRules(binding.mcps),
+    ...toggleRules(tools),
+  ];
 }
 
 export function toolObserver(warn: (message: string) => void, knownMcp: () => string[]) {

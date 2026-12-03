@@ -8,6 +8,7 @@ import type { Host } from "../opencode-client.js";
 import { createOpenCodeRuntime } from "./runtime.js";
 import { ClaudeAccounts } from "../claude-accounts.js";
 import { UsageMessageSchema } from "../models-catalog.js";
+import { permissions, type Rule, skillName } from "./policy.js";
 
 interface LiveEvent {
   type: string;
@@ -185,50 +186,52 @@ test("yields live events before the run finishes", async () => {
   await runtime.close();
 });
 
-function recordingHost(calls: string[], extra: Partial<Host> = {}): Host {
+function recordingHost(calls: string[], extra: Partial<Host> = {}, rules?: Rule[][]): Host {
   const base = fakeHost();
   return {
     ...base,
     sessions: {
       ...base.sessions,
-      create: async (input: { agent: string; permissions: { action: string }[] }) => {
+      create: async (input: { agent: string; permissions: Rule[] }) => {
+        rules?.push(input.permissions);
         calls.push(`create:${input.agent}:${input.permissions[0]?.action}`);
         return { id: "ses-1" };
       },
       switchAgent: async (input: { agent: string }) => void calls.push(`switchAgent:${input.agent}`),
-      update: async (input: { permissions: { action: string }[] }) => void calls.push(`update:${input.permissions.length > 0}`),
+      update: async (input: { permissions: Rule[] }) => {
+        rules?.push(input.permissions);
+        calls.push("update");
+      },
       switchModel: async () => void calls.push("switchModel"),
     },
     ...extra,
   } as unknown as Host;
 }
 
-test("creates sessions on the arise agent with its permissions and sends only the explicit system prompt", async () => {
+test("creates a session with its current policy and explicit prompt, then replaces that policy on reuse", async () => {
   const calls: string[] = [];
+  const rules: Rule[][] = [];
   const prompts: string[] = [];
-  const host = recordingHost(calls, {});
+  const skill = { id: "s", description: "", body: "SKILL BODY", path: "/s" };
+  const writer = { id: "writer", binding: { ...binding, system: "  be careful  ", skills: [skill] } };
+  const host = recordingHost(calls, {}, rules);
   const originalPrompt = host.sessions.prompt;
   host.sessions.prompt = async (input) => {
     prompts.push(input.text);
     return originalPrompt(input);
   };
   const runtime = await createOpenCodeRuntime({ host });
-  await collectAgentRun(runtime, {
-    ...req,
-    prompt: "task",
-    binding: { ...binding, system: "  be careful  ", skills: [{ id: "s", description: "", body: "SKILL BODY", path: "/s" }] },
-  });
-  expect(calls).toEqual(["create:arise-writer:edit"]);
-  expect(prompts).toEqual(["be careful\n\ntask"]);
-  await runtime.close();
-});
-
-test("switches agent and permissions when a session is reused by another agent", async () => {
-  const calls: string[] = [];
-  const runtime = await createOpenCodeRuntime({ host: recordingHost(calls) });
-  await collectAgentRun(runtime, { ...req, sessionId: "ses-1", agent: "reviewer" });
-  expect(calls).toEqual(["switchAgent:arise-reviewer", "update:true", "switchModel"]);
-  await runtime.close();
+  try {
+    const created = await collectAgentRun(runtime, { ...req, prompt: "task", binding: writer.binding });
+    await collectAgentRun(runtime, { ...req, runId: "r2", sessionId: created.sessionId, agent: "reviewer" });
+    expect(calls).toEqual(["create:arise-writer:*", "switchAgent:arise-reviewer", "update", "switchModel"]);
+    expect(prompts).toEqual(["be careful\n\ntask", "hi"]);
+    expect(rules).toEqual([permissions(writer), permissions({ id: "reviewer", binding })]);
+    expect(rules[0]).toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
+    expect(rules[1]).not.toContainEqual({ action: "skill", resource: skillName(skill), effect: "allow" });
+  } finally {
+    await runtime.close();
+  }
 });
 
 test("separates model variants when creating and resuming sessions", async () => {
@@ -309,7 +312,7 @@ test("passes declared web tools and drains runs before reloading configuration",
   const runtime = await createOpenCodeRuntime({ host });
   await collectAgentRun(runtime, { ...req, runtimeOptions: { tools: { webfetch: true, lint: false, bad: "x" } } });
   expect(profiles[0]).toBe('{"webfetch":true,"lint":false}');
-  expect(calls).toEqual(["apply", "create:arise-writer:edit"]);
+  expect(calls).toEqual(["apply", "create:arise-writer:*"]);
   await runtime.close();
 });
 
