@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { agentName, OPENCODE_VERSION, permissions, serverName, skillName, TOOL_CLASSES, toolObserver } from "./policy.js";
+import { agentName, permissions, serverName, skillName, TOOL_CLASSES, toolObserver } from "./policy.js";
 import { profile } from "./test-profile.js";
 
-test("classifies the pinned V2 documented tools and utilities", () => {
+test("classifies the documented tools and utilities", () => {
   const documented = [
     "read",
     "glob",
@@ -28,7 +28,6 @@ test("classifies the pinned V2 documented tools and utilities", () => {
     "opencode_list_mcp_resources",
     "opencode_read_mcp_resource",
   ];
-  expect(OPENCODE_VERSION).toBe("2.3.2");
   expect(documented.filter((name) => TOOL_CLASSES[name] === undefined)).toEqual([]);
   expect(agentName("reader")).toBe("arise-reader");
 });

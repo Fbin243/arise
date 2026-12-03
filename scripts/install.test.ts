@@ -54,7 +54,7 @@ function release(
   chmodSync(join(staging, "arise"), 0o755);
   packageRuntime(staging);
   if (metadata === "missing") rmSync(join(staging, "opencode-version"));
-  if (metadata === "malformed") writeFileSync(join(staging, "opencode-version"), "2.3.2\nbad\n");
+  if (metadata === "malformed") writeFileSync(join(staging, "opencode-version"), "bad\nbad\n");
   runtimeFixture(base);
   const out = join(base, `v${version}`);
   mkdirSync(out, { recursive: true });

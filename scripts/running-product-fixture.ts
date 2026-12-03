@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runtimeVersion } from "./runtime-release";
 
 export async function reservePort(): Promise<number> {
   const reservation = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
@@ -17,7 +18,7 @@ export async function prepareRuntime(root: string, osHome: string): Promise<stri
     source,
     `import { writeFileSync } from "node:fs";
     if (process.argv.includes("--version")) {
-      process.stdout.write("2.3.2\\n");
+      process.stdout.write(${JSON.stringify(`${runtimeVersion()}\n`)});
     } else {
       const password = Bun.env["OPENCODE_SERVER_PASSWORD"];
       if (!password) throw new Error("fixture runtime requires private authentication");
@@ -26,8 +27,8 @@ export async function prepareRuntime(root: string, osHome: string): Promise<stri
       Bun.serve({ hostname: "127.0.0.1", port, fetch(request) {
         if (request.headers.get("authorization") !== authorization) return new Response(null, { status: 401 });
         if (new URL(request.url).pathname === "/api/info") {
-          writeFileSync(${JSON.stringify(join(root, "fixture-runtime-probed"))}, "2.3.2", { mode: 0o600 });
-          return Response.json({ version: "2.3.2" });
+          writeFileSync(${JSON.stringify(join(root, "fixture-runtime-probed"))}, ${JSON.stringify(runtimeVersion())}, { mode: 0o600 });
+          return Response.json({ version: ${JSON.stringify(runtimeVersion())} });
         }
         return new Response(null, { status: 503 });
       } });

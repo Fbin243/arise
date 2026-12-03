@@ -223,6 +223,7 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
   await withFixtureCleanup(
     async () => {
       const quest = await acceptedQuest(daemon, name);
+      writeFileSync(join(daemon.home, "preserved-data"), "before-upgrade");
       walEvidence(daemon, name, quest);
       id = await apply(daemon);
       const events = await outcome(daemon, id, "committed");
@@ -243,7 +244,10 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
         buildId: products.target.asset.buildId,
       });
       expect(digest(daemon.dest)).toBe(products.target.asset.binarySha256);
+      expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-upgrade");
+      expect(await (await fetch(daemon.url)).text()).toContain('<div id="root">');
       await waitUntil(() => existsSync(join(journalDir(daemon.home, id ?? ""), "result.json")), "healthy window", 35_000);
+      expect(await (await daemon.call("/upgrade/readiness")).json()).toMatchObject({ phase: "running", integrity: "ok" });
       expect(project(readEvents(journalDir(daemon.home, id))).warnings).toEqual([]);
       expect(TRUSTED_RELEASE_KEYS.map((key) => key.keyId)).not.toContain("ephemeral-product-test");
       await refusesNewerDatabase(join(evidence, name, "candidate"));
@@ -255,7 +259,41 @@ test("signed explicit schema boundary commits WAL-only accepted data and observe
   );
 }, 90_000);
 
-for (const mode of ["death", "failure"]) {
+test("signed candidate precommit health refusal restores real old binary and whole-home data with failed evidence", async () => {
+  const name = "rollback";
+  const daemon = await start(name);
+  let id: string | undefined;
+  mkdirSync(join(evidence, name), { recursive: true });
+  await withFixtureCleanup(
+    async () => {
+      const quest = await acceptedQuest(daemon, "before-rollback");
+      writeFileSync(join(daemon.home, "preserved-data"), "before-rollback");
+      writeFileSync(products.fault, "candidate-only");
+      id = await apply(daemon);
+      const events = await outcome(daemon, id, "rolled-back");
+      expect(events.map((event) => event.type)).toEqual(
+        expect.arrayContaining(["rolling-back", "data-restored", "binary-restored", "resuming"]),
+      );
+      expect(events.some((event) => event.type === "committed")).toBe(false);
+      expect(digest(daemon.dest)).toBe(products.old.asset.binarySha256);
+      expect(await (await daemon.call("/version")).json()).toMatchObject({ productVersion: "0.9.0" });
+      expect(readFileSync(join(daemon.home, "preserved-data"), "utf8")).toBe("before-rollback");
+      expect(await (await daemon.call(`/quests/${quest}`)).json()).toMatchObject({ id: quest, facts: { result: "before-rollback" } });
+      expect(existsSync(join(daemon.home, "backups/upgrades", id, "failed"))).toBe(true);
+      expect(existsSync(join(daemon.home, "candidate-mutation"))).toBe(false);
+      expect(readFileSync(join(daemon.home, "backups/upgrades", id, "failed/tree/candidate-mutation"), "utf8")).toBe(
+        "fixture-candidate-state",
+      );
+    },
+    async () => {
+      rmSync(products.fault, { force: true });
+      saveOperation(daemon, id, name);
+      await stopWithEvidence(daemon, id, name);
+    },
+  );
+}, 90_000);
+
+for (const mode of ["death"]) {
   test(`signed schema pending migration ${mode} restores compatible binary/data and preserves committed-prefix evidence`, async () => {
     const daemon = await start(mode);
     let id: string | undefined;

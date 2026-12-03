@@ -138,12 +138,12 @@ test("real-daemon CLI streams and page reads remain bounded and reconnect withou
   }
 }, 30000);
 
-test("full CLI previews an existing version-verified client config privately and applies it on request", async () => {
+test("full CLI previews an existing client config privately and applies it on request", async () => {
   const input = await fixture();
   const path = join(input.home, "existing client.jsonc");
   const source = '{\n  // fixture-owned unrelated setting\n  "other": {"apiKey": "fixture-client-secret"}\n}\n';
   await writeFile(path, source);
-  const args = ["agent", "connect", "--agent", "opencode", "--scope", "user", "--config", path, "--client-version", "2.3.2"];
+  const args = ["agent", "connect", "--agent", "opencode", "--scope", "user", "--config", path, "--client-version", "1.0.0"];
   const preview = await workflowCli(input, [...args, "--dry-run"]);
   expect(preview.code).toBe(0);
   const data = workflowObject(workflowObject(JSON.parse(preview.stdout))["data"]);
@@ -156,9 +156,6 @@ test("full CLI previews an existing version-verified client config privately and
   expect(written).toContain("fixture-owned unrelated setting");
   expect(written).not.toBe(source);
   expect(applied.stdout + applied.stderr).not.toContain("fixture-client-secret");
-  const unsupported = await workflowCli(input, [...args, "--client-version", "unverified", "--dry-run"]);
-  expect(unsupported.code).toBe(0);
-  expect(JSON.parse(unsupported.stdout)).toMatchObject({ data: { manual: true, supportedAdapter: false } });
 }, 30000);
 
 test("CLI submission runs directly against the selected home", async () => {

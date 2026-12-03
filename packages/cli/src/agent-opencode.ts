@@ -26,17 +26,6 @@ interface Snapshot {
 }
 
 export const openCodeConfigEvidence = {
-  version: "2.3.2",
-  package: "@opencode/schema@2.3.2",
-  references: [
-    "packages/adapters/package.json:12",
-    "bun.lock:350-354",
-    "@opencode/schema/package.json:3-4",
-    "@opencode/schema/dist/config.js:83-85",
-    "@opencode/schema/dist/config.js:120-124",
-    "@opencode/schema/dist/config/mcp.js:11-14",
-    "@opencode/schema/dist/mcp.js:21-28",
-  ],
   location: "Explicit existing JSON/JSONC document only; no discovery or default-path claim",
 } as const;
 
@@ -71,12 +60,7 @@ function connection(options: Pick<OpenCodeConnectionOptions, "executable" | "ari
   return { type: "local", command, environment };
 }
 
-export function previewOpenCodeConfig(
-  text: string,
-  options: Pick<OpenCodeConnectionOptions, "executable" | "ariseHome" | "apiUrl">,
-  version: string,
-) {
-  if (version !== openCodeConfigEvidence.version) throw new Error("Unverified OpenCode version; use manual command export");
+export function previewOpenCodeConfig(text: string, options: Pick<OpenCodeConnectionOptions, "executable" | "ariseHome" | "apiUrl">) {
   return mergeOpenCodeServer(text, connection(options));
 }
 
@@ -144,32 +128,11 @@ async function writeConfig(
   return backup;
 }
 
-function manual(options: OpenCodeConnectionOptions, selection: OpenCodeSelection) {
-  const server = connection(options);
-  return {
-    agent: "opencode",
-    scope: selection.scope,
-    clientVersion: selection.clientVersion,
-    manual: true,
-    supportedAdapter: false,
-    applied: false,
-    command: server.command,
-    environment: server.environment,
-    evidence: openCodeConfigEvidence,
-    instructions:
-      "Only OpenCode 2.3.2 has locally verified configuration schema evidence. For other versions, map this command array and nonsecret environment using that installed client's documented MCP settings. No configuration was read or changed. Reconnect and verify arise_system_status; exported settings do not prove connection.",
-  };
-}
-
 export async function connectOpenCode(options: OpenCodeConnectionOptions, selection: OpenCodeSelection) {
   if (selection.apply && selection.dryRun) throw new Error("--apply and --dry-run are mutually exclusive");
-  if (selection.clientVersion !== openCodeConfigEvidence.version) {
-    if (selection.apply) throw new Error("Unverified OpenCode version; automatic configuration is unavailable");
-    return manual(options, selection);
-  }
   const path = await configPath(options, selection);
   const before = await snapshot(path);
-  const preview = previewOpenCodeConfig(before.content, options, selection.clientVersion);
+  const preview = previewOpenCodeConfig(before.content, options);
   const files = [{ name: basename(path), hash: hash(preview.content) }];
   let backup: string | undefined;
   if (selection.apply && preview.changed) backup = await writeConfig(path, before, preview.content, { options, selection });
