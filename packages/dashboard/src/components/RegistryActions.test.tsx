@@ -109,7 +109,7 @@ const skillsFixture: EntryView[] = Array.from({ length: 43 }, (_, index) => ({
   enabled: index !== 0,
   origin: null,
   path: `/skills/skill-${String(index + 1)}/SKILL.md`,
-  problems: [],
+  problems: index === 0 ? ["Invalid skill"] : [],
   warnings: [],
   value: { description: index === 0 ? longDescription : "Short description" },
 }));
@@ -133,9 +133,10 @@ test("Skills keeps its 43-item count and State above compact results and reveals
   expect(preview?.classList.contains("truncate")).toBe(true);
   expect(preview?.classList.contains("min-w-0")).toBe(true);
   expect(preview?.hasAttribute("title")).toBe(false);
-  expect(row?.textContent).toContain("skill-1");
-  expect(row?.textContent).toContain("user");
-  expect(row?.textContent).toContain("disabled");
+  const labelId = row?.getAttribute("aria-labelledby") ?? "";
+  expect(document.getElementById(labelId)?.textContent).toBe("skill-1userdisabled");
+  const problemsId = row?.getAttribute("aria-describedby") ?? "";
+  expect(document.getElementById(problemsId)?.textContent).toBe("1 problem(s)");
 
   const results = row?.closest(".overflow-y-auto");
   const state = container.querySelector('[aria-label="State"]');
@@ -158,6 +159,7 @@ test("Skills keeps its 43-item count and State above compact results and reveals
   expect(results?.querySelectorAll(".whitespace-pre-wrap")).toHaveLength(1);
   expect(expanded?.classList.contains("wrap-anywhere")).toBe(true);
   expect(expanded?.textContent).toBe(longDescription);
+  expect(expanded?.closest('[aria-hidden="true"], [hidden]')).toBeNull();
   expect(window.location.hash).toBe("#/skills");
   await act(async () => disclosure?.click());
   expect(disclosure?.getAttribute("aria-expanded")).toBe("false");
@@ -172,8 +174,14 @@ test("Skills preserves paging, State filtering and search beyond the truncated p
   const container = await renderSkills("25");
   const state = container.querySelector<HTMLButtonElement>('button[aria-label="State"]');
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(25);
+  const results = container.querySelector<HTMLElement>(".overflow-y-auto");
+  if (!results) throw new Error("Missing Skills results");
+  results.scrollTop = 600;
+  expect(results.scrollTop).toBe(600);
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')?.click());
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(18);
+  expect(results.querySelector("[data-nav-item]")?.getAttribute("data-nav-item")).toBe("skill-26");
+  expect(results.scrollTop).toBe(0);
   expect(container.textContent).toContain("43 total");
   await act(async () => state?.click());
   const disabled = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((node) => node.textContent?.endsWith("Disabled"));
@@ -204,6 +212,7 @@ test("non-compact registries retain row padding, the description tooltip and unb
     onNew={() => undefined} />);
   const row = container.querySelector("[data-nav-item]");
   expect(row?.classList.contains("py-2.5")).toBe(true);
+  expect(row?.hasAttribute("aria-labelledby")).toBe(false);
   expect(row?.querySelector('[title="Helper · example/model"]')?.textContent).toBe("Helper · example/model");
   expect(row?.closest(".overflow-y-auto")).toBeNull();
   expect(container.querySelector('button[aria-label^="Description for"]')).toBeNull();

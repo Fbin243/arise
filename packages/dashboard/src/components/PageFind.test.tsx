@@ -10,12 +10,13 @@ import { registerDismissLayer } from "../dismissal";
 import { findInPage } from "../page-find";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
-import { setHttpClient } from "../api";
+import { setHttpClient, type EntryView } from "../api";
 import { FactsPanel } from "./FactsPanel";
 import { ExtensionsPage } from "../pages/ExtensionsPage";
 import { TranscriptSessionView } from "../TranscriptPanel";
 import type { TranscriptSession } from "../api";
 import { EventsTable } from "./EventsTable";
+import { RegistryList } from "./RegistryList";
 import { useFindDocuments } from "../page-find-index";
 import * as pageFind from "../page-find";
 
@@ -297,6 +298,35 @@ test("search expands truncated and conditionally mounted content and searches al
   await key(required("[data-page-find] input"), "Escape");
   expect(document.querySelectorAll("#main > ul > li").length).toBe(25);
   expect(required("#main li").textContent).toBe("Loaded row 26");
+});
+
+test("finding a compact skill on another page reveals the match without resetting the results scroller", async () => {
+  window.localStorage.setItem("arise.pageSize", "25");
+  const items: EntryView[] = Array.from({ length: 43 }, (_, index) => ({
+    id: `skill-${String(index + 1)}`, enabled: true, source: "user", origin: null, path: "/skills/SKILL.md",
+    problems: [], warnings: [], value: { description: index === 38 ? "Unique skill needle" : "Description" },
+  }));
+  await render(<main id="main"><RegistryList title="Skills" noun="skill" items={items} loading={false}
+    selected={null} compact describe={(entry) => String(entry.value["description"])} onSelect={() => undefined} onNew={() => undefined} /></main>);
+  const scroller = required<HTMLElement>("#main .overflow-y-auto");
+  const offsets: number[] = [];
+  const reveal = spyOn(window.HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+    if (!this.querySelector('[data-nav-item="skill-39"]')) return;
+    offsets.push(scroller.scrollTop);
+    scroller.scrollTop = 400;
+  });
+  try {
+    scroller.scrollTop = 200;
+    await key(required("#main"), "f", { metaKey: true });
+    await search("unique skill needle");
+    await act(async () => { await Bun.sleep(150); });
+    expect(required("#main .overflow-y-auto li [data-nav-item]").getAttribute("data-nav-item")).toBe("skill-26");
+    expect(required("li[data-page-find-current]").textContent).toContain("Unique skill needle");
+    expect(offsets[0]).toBe(200);
+    expect(scroller.scrollTop).toBe(400);
+  } finally {
+    reveal.mockRestore();
+  }
 });
 
 test("search scopes to the open dialog and Escape closes only the search layer", async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { ActionLabel, Icon } from "./Icon";
 import type { EntryView } from "../api";
 import { field, iconButton } from "../ui";
@@ -74,17 +74,23 @@ function DescriptionDisclosure({ name, description }: { name: string; descriptio
 function RegistryRow({ entry, active, compact, description, mark, onSelect }: {
   entry: EntryView; active: boolean; compact: boolean; description?: string; mark?: ReactNode; onSelect: (id: string) => void;
 }) {
+  const labelId = useId();
+  const problemsId = `${labelId}-problems`;
+  const hasProblems = entry.problems.length > 0;
   const layout = compact ? "min-w-0 gap-0 py-1 focus-visible:-outline-offset-2" : "gap-1 border-b border-b-line py-2.5";
   return <>
     <button
       type="button"
       data-nav-item={entry.id}
       data-nav-preview=""
+      aria-labelledby={compact ? labelId : undefined}
+      aria-describedby={compact && hasProblems ? problemsId : undefined}
       aria-current={active ? "true" : undefined}
       onClick={() => onSelect(entry.id)}
       className={`flex w-full cursor-pointer flex-col border-l-2 px-3 text-left transition-colors duration-150 ${layout} ${active ? "border-l-accent bg-accent/8" : "border-l-transparent hover:bg-panel"} ${entry.enabled ? "" : "opacity-55"}`}
     >
-      <span className={`flex min-w-0 max-w-full items-center gap-2 ${compact ? "w-full [&>span:not(.font-medium)]:shrink-0" : ""}`}>
+      <span id={compact ? labelId : undefined}
+        className={`flex min-w-0 max-w-full items-center gap-2 ${compact ? "w-full [&>span:not(.font-medium)]:shrink-0" : ""}`}>
         {mark}
         <span className={`min-w-0 flex-1 truncate font-medium ${active ? "text-accent" : ""}`} title={entry.id}>
           {entry.id}
@@ -97,7 +103,7 @@ function RegistryRow({ entry, active, compact, description, mark, onSelect }: {
           {description}
         </span>
       )}
-      {entry.problems.length > 0 && <span className="text-xs text-bad">{String(entry.problems.length)} problem(s)</span>}
+      {hasProblems && <span id={compact ? problemsId : undefined} className="text-xs text-bad">{String(entry.problems.length)} problem(s)</span>}
     </button>
     {compact && description && <DescriptionDisclosure name={entry.id} description={description} />}
   </>;
@@ -108,12 +114,16 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
   const [state, setState] = useState<EntryFilter>("all");
   const all = items ?? [];
   const [group, setGroup] = useState("all");
+  const results = useRef<HTMLDivElement>(null);
   const shown = all.filter(
     (e) => entryStates[state](e) && (group === "all" || facet?.of(e) === group) && matchesQuery(query, e.id, describe?.(e), e.source),
   );
   const unfiltered = query.trim() === "" && state === "all" && group === "all";
   const findText = useCallback((entry: EntryView) => [entry.id, describe?.(entry), entry.source, entry.enabled ? "" : "Disabled", ...entry.problems].join("\n"), [describe]);
   const paging = usePaging(shown, `${title} list`, `${query}|${state}|${group}`, findText);
+  const resetScroll = () => {
+    if (results.current) results.current.scrollTop = 0;
+  };
   return (
     <section data-search-scope className="flex min-h-0 min-w-0 flex-col gap-3" aria-label={`${title} list`}>
       <RegistrySearch noun={noun} query={query} onQuery={setQuery} onNew={onNew} />
@@ -134,7 +144,7 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           </span>
         </div>
       )}
-      <Reveal loading={loading} fallback={<Skeleton />}
+      <Reveal loading={loading} fallback={<Skeleton />} ref={compact ? results : undefined}
         className={compact ? "min-w-0 max-h-[min(28rem,55dvh)] overflow-y-auto *:grid-cols-1" : undefined}>
         {!loading && shown.length === 0 && <EmptyState title={all.length === 0 ? `No ${noun}s yet` : "No matches"} />}
         {shown.length > 0 && (
@@ -149,7 +159,13 @@ export function RegistryList({ title, noun, items, loading, selected, describe, 
           </ul>
         )}
       </Reveal>
-      <Pager {...paging.pager} />
+      <Pager {...paging.pager} onPage={(page) => {
+        if (paging.pager.page !== page) resetScroll();
+        paging.pager.onPage(page);
+      }} onSize={(size) => {
+        resetScroll();
+        paging.pager.onSize(size);
+      }} />
     </section>
   );
 }
