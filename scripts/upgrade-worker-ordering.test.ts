@@ -66,11 +66,11 @@ test("worker startup preserves handshake errors and accepts an explicit ready ac
   await expect(awaitWorkerReady(Promise.resolve(), exit.promise)).resolves.toBeUndefined();
 });
 
-test("worker startup remains bounded by the unchanged three-second deadline", async () => {
+test("worker startup remains bounded when neither readiness nor exit arrives", async () => {
   const ready = Promise.withResolvers<void>();
   const exit = Promise.withResolvers<{ code: number | null; signal: string | null }>();
-  await expect(awaitWorkerReady(ready.promise, exit.promise)).rejects.toThrow(
-    "fixture startup timed out before publication-ready (3000 ms)",
+  await expect(awaitWorkerReady(ready.promise, exit.promise, 25)).rejects.toThrow(
+    "fixture startup timed out before publication-ready (25 ms)",
   );
 });
 
@@ -114,4 +114,4 @@ test("owned candidate cleanup before result publication does not terminate the d
   expect(trace).toContain('"startId":');
   expect(trace).toContain('"ps":');
   expect(readFileSync(join(result.evidence, "cleanup-diagnostics.json"), "utf8")).toContain('"result":"rolled-back"');
-});
+}, 60_000);

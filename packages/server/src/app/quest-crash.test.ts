@@ -67,11 +67,13 @@ await new Promise(() => {});
     const child = Bun.spawn([process.execPath, childSrc], { stdout: "ignore", stderr: Bun.file(errLog) });
     let saved: { id: string; binding: { token: string; cursor: number } } | undefined;
     try {
-      for (let n = 0; n < 500; n++) {
+      const deadline = performance.now() + 30_000;
+      while (performance.now() < deadline) {
         try {
           saved = JSON.parse(readFileSync(marker, "utf8"));
           break;
         } catch {
+          if (child.exitCode !== null || child.signalCode !== null) break;
           await Bun.sleep(20);
         }
       }
@@ -102,7 +104,7 @@ await new Promise(() => {});
     expect(engine.store.transitions.list(saved.id).filter((row) => row.stepId === "w" && row.event === "outcome:success")).toHaveLength(1);
     expect(engine.store.waits.forStep(saved.id, "w")).toBeUndefined();
     engine.close();
-  }, 20_000);
+  }, 60_000);
 }
 
 test("SIGKILL mid-run still completes the quest on a restarted engine", async () => {

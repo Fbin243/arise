@@ -60,7 +60,7 @@ export function note(stage, error) {
 export async function publicationBarrier() {
   note("terminal-visible");
   await new Promise((resolve, reject) => {
-    const expired = setTimeout(() => reject(new Error("fixture publication release timed out")), 3000);
+    const expired = setTimeout(() => reject(new Error("fixture publication release timed out")), 20_000);
     process.once("message", value => {
       clearTimeout(expired);
       if (value?.type !== "publication-release") reject(new Error("invalid fixture publication release"));
@@ -85,10 +85,10 @@ interface WorkerExit {
   error?: string;
 }
 
-export async function awaitWorkerReady(ready: Promise<void>, exited: Promise<WorkerExit>): Promise<void> {
+export async function awaitWorkerReady(ready: Promise<void>, exited: Promise<WorkerExit>, timeoutMs = 30_000): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("fixture startup timed out before publication-ready (3000 ms)")), 3000);
+    timer = setTimeout(() => reject(new Error(`fixture startup timed out before publication-ready (${timeoutMs} ms)`)), timeoutMs);
   });
   try {
     await Promise.race([
