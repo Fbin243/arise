@@ -17,10 +17,14 @@ const subprocessFiles = [
   "packages/adapters/src/runtime-opencode/server.test.ts",
   "packages/server/src/app/quest-crash.test.ts",
   "packages/server/src/packs/resolve.test.ts",
+  "packages/server/src/upgrade/worker-ports.test.ts",
   "scripts/upgrade-worker-ordering.test.ts",
   "tests/agent-config-input.test.ts",
   "tests/agent-nested-input.test.ts",
   "tests/agent-onboarding-source.test.ts",
+  "tests/packs-research.test.ts",
+  "tests/packs-support-triage.test.ts",
+  "tests/packs-tooling.test.ts",
 ];
 
 const benchmarkFiles = ["packages/core/src/jobs/bench.test.ts"];
