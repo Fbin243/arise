@@ -43,18 +43,22 @@ test.each([401, 403])("monitor stops rather than replaying a write on auth %s", 
   expect(messages.join()).toContain("Sign in again");
 });
 
-test.each(["operation-not-found", "not-found"])("only the operation's own 404 stops monitoring: %s", async (code) => {
+test.each([
+  [404, "not-found", [1, 0]],
+  [404, "http_error", [0, 1]],
+  [503, "upgrade-unavailable", [0, 1]],
+])("only the operation's own 404 stops monitoring: %s %s", async (status, code, expected) => {
   let missing = 0;
   let scheduled = 0;
   const stop = pollUpgrade({
     id: "operation-fixture", status: () => {}, update: () => {},
     missing: () => { missing += 1; },
-    read: () => Promise.reject(new ApiError("not found", 404, [], { code })),
+    read: () => Promise.reject(new ApiError("snapshot failed", status, [], { code })),
     schedule: () => { scheduled += 1; return setTimeout(() => {}, 0); },
   });
   await settle();
   stop();
-  expect([missing, scheduled]).toEqual(code === "operation-not-found" ? [1, 0] : [0, 1]);
+  expect([missing, scheduled]).toEqual(expected);
 });
 
 test("unmount aborts pending read and suppresses late state changes", async () => {

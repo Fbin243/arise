@@ -439,7 +439,7 @@ test("a version change reloads catalog eligibility before offering Upgrade again
 test("acknowledging a pruned operation restores the version picker without verifying the result", async () => {
   saveOperation("pruned-operation");
   const { container } = await mount(h(Surface), (url) => url.includes("/operations/")
-    ? Response.json({ code: "operation-not-found", error: "unknown operation" }, { status: 404 })
+    ? Response.json({ code: "not-found", error: "unknown operation" }, { status: 404 })
     : defaultResponse(url));
   await click(container, "v1.1.0");
   expect(options(container).disabled).toBe(true);
