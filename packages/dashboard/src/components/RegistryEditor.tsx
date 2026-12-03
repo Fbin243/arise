@@ -376,7 +376,7 @@ export function RegistryEditor(props: Props) {
       heading={entry?.id ?? `New ${noun}`}
       secondary={<RegistrySecondary entry={entry} spec={spec} mode={mode} actions={actions}
         onMode={() => setMode(mode === "form" ? "raw" : "form")} onDuplicate={() => setDuplicating(true)} onDelete={() => setConfirmDelete(true)} />}
-      save={{ onClick: submit, pending: save.isPending, saved: save.isSuccess, failed: save.isError }}
+      save={{ onClick: submit, pending: save.isPending, failed: save.isError }}
       validation={validation}
     >
       <RegistryFields kind={kind} entry={entry} model={model} area={area} before={before} />

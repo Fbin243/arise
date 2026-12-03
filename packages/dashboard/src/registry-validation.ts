@@ -1,6 +1,14 @@
 import { type QueryClient, queryOptions, replaceEqualDeep } from "@tanstack/react-query";
 import { api, type EntryDetail, type RegistryKind, type Scope } from "./api";
-import { draftResult, type EditorValidation, savedEntry, validateSavedFile, validateYamlDraft, yamlProblems } from "./editor-validation";
+import {
+  draftResult,
+  type EditorValidation,
+  savedEntry,
+  validateSavedFile,
+  validateYamlDraft,
+  type ValidationResult,
+  yamlProblems,
+} from "./editor-validation";
 import { asString, type Json } from "./json";
 
 export function pipelineGraphQuery(entry: EntryDetail, repo: string | null) {
@@ -51,11 +59,10 @@ interface ValidationOptions {
 
 async function skillDraft(draft: RegistryDraft) {
   if (draft.mode === "form") return asString(draft.value["body"]).trim() === "" ? ["Skill body is empty"] : [];
-  if (!/^---\r?\n/.test(draft.raw)) return draft.raw.trim() === "" ? ["Skill body is empty"] : [];
-  const frontmatter = /^---\r?\n([\s\S]*?)^---(?:\r?\n|$)/m.exec(draft.raw);
-  if (!frontmatter) return ["Skill frontmatter is missing its closing delimiter"];
-  const problems = await yamlProblems(frontmatter[1] ?? "", "document");
-  if (draft.raw.slice(frontmatter[0].length).trim() === "") problems.push("Skill body is empty");
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(draft.raw);
+  const problems = frontmatter === null ? [] : await yamlProblems(frontmatter[1] ?? "", "syntax");
+  const body = frontmatter === null ? draft.raw : frontmatter[2] ?? "";
+  if (body.trim() === "") problems.push("Skill body is empty");
   return problems;
 }
 
@@ -81,10 +88,23 @@ async function checkDraft({ kind, draft }: ValidationOptions) {
   return validateYamlDraft(draft.raw, "null");
 }
 
+function checkRegistry(options: ValidationOptions): Promise<ValidationResult> | ValidationResult {
+  const { kind, entry, scope, client, draft } = options;
+  if (entry === null || !matchesSaved(options)) return checkDraft(options);
+  if (kind !== "agents" || entry.path !== "config.yaml") return checkSaved(kind, entry, scope.repo, client);
+  const problems = draft.id === "" ? ["Enter an id"] : [];
+  return {
+    label: "Saved entry (browser)",
+    ok: problems.length === 0,
+    problems,
+    detail: "No standalone agent file. Only the id was checked; server rules were not checked.",
+  };
+}
+
 export function registryValidation(options: ValidationOptions): EditorValidation {
-  const { kind, entry, scope, draft, client } = options;
+  const { kind, entry, scope, draft } = options;
   return {
     inputs: [kind, entry, scope.scope, scope.repo, draft.id, draft.mode, draft.value, draft.raw, draft.jsonEdits],
-    check: () => entry !== null && matchesSaved(options) ? checkSaved(kind, entry, scope.repo, client) : checkDraft(options),
+    check: () => checkRegistry(options),
   };
 }

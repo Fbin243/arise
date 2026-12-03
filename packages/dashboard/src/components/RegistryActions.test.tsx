@@ -4,12 +4,16 @@ import { createApiClient } from "@arise/client";
 import { Window } from "happy-dom";
 import { act, type ReactNode } from "react";
 import { setHttpClient, type EntryDetail } from "../api";
+import { CronPage } from "../pages/CronPage";
 import { agentsConfig, channelsConfig, cronConfig, mcpsConfig, pipelinesConfig, skillsConfig, toolsConfig, webhooksConfig } from "../pages/registry-configs";
 import { PipelineGraph } from "../pages/PipelinePanels";
+import { AgentsPage } from "../pages/RegistryPages";
+import { WebhooksPage } from "../pages/WebhooksPage";
 import { ScopeProvider, useScope } from "../scope";
 import { RegistryEditor } from "./RegistryEditor";
 import { RegistryList } from "./RegistryList";
 import { ChannelTestPanel } from "./TestPanels";
+import { ToastProvider } from "./Toast";
 
 const window = new Window({ url: "http://registry.test" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -48,7 +52,10 @@ function editorActions(container: ParentNode, noun: string) {
   const header = editor?.querySelector("header");
   if (!editor || !header) throw new Error(`Missing ${noun} editor header`);
   expect(["Save", "Validate"].map((label) => [buttons(editor, label).length, buttons(header, label).length])).toEqual([[1, 1], [1, 1]]);
-  return { save: buttons(header, "Save")[0], validate: buttons(header, "Validate")[0], header };
+  const [save] = buttons(header, "Save");
+  const [validate] = buttons(header, "Validate");
+  if (!save || !validate) throw new Error(`Missing ${noun} editor actions`);
+  return { save, validate, header };
 }
 
 function expectIconAction(node: HTMLButtonElement | undefined, color: string, icon: string) {
@@ -156,35 +163,45 @@ function fixture(id: string, raw: string): EntryDetail {
   };
 }
 
-test("cron, webhook and channel check saved entries only through their own header", async () => {
+test.each([
+  { config: cronConfig, id: "daily", page: <CronPage route={{ tab: "cron", id: "daily" }} />, endpoint: "test", body: {}, detail: "Next runs" },
+  { config: webhooksConfig, id: "incoming", page: <WebhooksPage route={{ tab: "webhooks", id: "incoming" }} />, endpoint: "validate", body: null, detail: "Missing parser" },
+])("$config.tab detail route has one Save and one Validate in the editor header", async ({ config, id, page, endpoint, body, detail }) => {
   const calls: { path: string; method: string; body: unknown }[] = [];
+  const entryPath = `/api/${config.kind}/${id}`;
   const next = Date.UTC(2026, 11, 3, 18);
   setHttpClient(createApiClient("http://registry.test", async (input, init) => {
     const path = new URL(String(input)).pathname;
+    if (path === entryPath && init?.method === "GET") return Response.json(fixture(id, config.template.raw));
     if (init?.method === "GET") return Response.json({});
     calls.push({ path, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
     if (path.includes("/webhooks/")) return Response.json({ ok: false, problems: ["Missing parser"] });
     return Response.json({ ok: true, problems: [], nextRuns: [next] });
   }));
-  const container = await render([cronConfig, webhooksConfig, channelsConfig].map((config) => (
-    <RegistryEditor key={config.kind} kind={config.kind} noun={config.noun}
-      entry={fixture(config.noun, config.template.raw)} fields={config.fields} template={config.template}
-      below={config.kind === "channels" ? (entry) => <ChannelTestPanel entry={entry} /> : undefined}
-      onSaved={() => undefined} onDeleted={() => undefined} />
-  )));
-  for (const { noun } of [cronConfig, webhooksConfig, channelsConfig]) {
-    const { validate, header } = editorActions(container, noun);
-    await act(async () => validate?.click());
-    await act(async () => { await Bun.sleep(20); });
-    expect(header.querySelector('[role="status"]')?.textContent).toContain("Saved entry");
-  }
-  expect(calls).toEqual([
-    { path: "/api/cron/job/test", method: "POST", body: {} },
-    { path: "/api/webhooks/webhook/validate", method: "POST", body: null },
-    { path: "/api/channels/channel/test", method: "POST", body: { send: false } },
-  ]);
-  expect(container.textContent).toContain("Missing parser");
-  expect(container.textContent).toContain("Next runs");
+  const container = await render(page);
+  const { save, validate, header } = editorActions(container, config.noun);
+  expect(buttons(container, "Save")).toEqual([save]);
+  expect(buttons(container, "Validate")).toEqual([validate]);
+  await act(async () => validate?.click());
+  expect(header.querySelector('[role="status"]')?.textContent).toContain("Saved entry");
+  expect(header.textContent).toContain(detail);
+  expect(calls).toEqual([{ path: `${entryPath}/${endpoint}`, method: "POST", body }]);
+});
+
+test("channel header validation never sends a notification", async () => {
+  const calls: unknown[] = [];
+  setHttpClient(createApiClient("http://registry.test", async (input, init) => {
+    if (init?.method !== "GET") calls.push([init?.method, new URL(String(input)).pathname, JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true, problems: [] });
+  }));
+  const { kind, noun, fields, template } = channelsConfig;
+  const container = await render(<RegistryEditor kind={kind} noun={noun} entry={fixture(noun, template.raw)}
+    fields={fields} template={template} below={(entry) => <ChannelTestPanel entry={entry} />}
+    onSaved={() => undefined} onDeleted={() => undefined} />);
+  const { validate, header } = editorActions(container, noun);
+  await act(async () => validate?.click());
+  expect(header.textContent).toContain("Saved entry: Passed validation");
+  expect(calls).toEqual([["POST", "/api/channels/channel/test", { send: false }]]);
   expect(buttons(container, "Send test notification")).toHaveLength(1);
 });
 
@@ -209,6 +226,14 @@ test("pristine skill has a saved check; raw draft checks only its frontmatter an
   expect(header.textContent).toContain("Draft (browser): Validation failed.");
   expect(header.textContent).toContain("Skill body is empty");
   expect(header.textContent).toContain("Flow sequence");
+  await act(async () => editText(raw, "---\n\nInstructions\n"));
+  await act(async () => validate?.click());
+  expect(header.textContent).toContain("Draft (browser): Required input and skill body checked");
+  await act(async () => editText(raw, "---\r\n[legacy, metadata]\r\n---\r\nInstructions\r\n"));
+  await act(async () => validate?.click());
+  await settle();
+  expect(header.textContent).toContain("Draft (browser): Required input and skill body checked");
+  expect(header.textContent).not.toContain("Validation failed");
   expect(calls).toEqual(["/api/skills/skill/test"]);
 });
 
@@ -295,9 +320,9 @@ test("saved pipeline validation joins an in-flight graph read and refreshes that
 });
 
 test("agent and MCP validation use only the read-only file check, not render or connection tests", async () => {
-  const calls: string[] = [];
+  const calls: unknown[] = [];
   setHttpClient(createApiClient("http://registry.test", async (input, init) => {
-    if (init?.method !== "GET") calls.push(`${init?.method} ${new URL(String(input)).pathname}`);
+    if (init?.method !== "GET") calls.push([init?.method, new URL(String(input)).pathname, JSON.parse(String(init?.body))]);
     return Response.json({ ok: true, problems: [] });
   }));
   const container = await render([agentsConfig, mcpsConfig].map(({ kind, noun, fields, template }) => (
@@ -307,5 +332,55 @@ test("agent and MCP validation use only the read-only file check, not render or 
   for (const { noun } of [agentsConfig, mcpsConfig]) {
     await act(async () => editorActions(container, noun).validate?.click());
   }
-  expect(calls).toEqual(["POST /api/registry/validate", "POST /api/registry/validate"]);
+  expect(calls).toEqual([agentsConfig, mcpsConfig].map(({ noun }) => ["POST", "/api/registry/validate", { path: `/${noun}.yaml` }]));
+});
+
+test("a config-only project agent without a backing file gets a limited browser check", async () => {
+  const calls: unknown[] = [];
+  window.localStorage.setItem("arise.scope", JSON.stringify({ scope: "project", repo: "project" }));
+  const { noun, template } = agentsConfig;
+  const entry: EntryDetail = { ...fixture("configured", template.raw), source: "project", path: "config.yaml", files: {}, value: { model: "provider/model" } };
+  setHttpClient(createApiClient("http://registry.test", async (input, init) => {
+    const url = new URL(String(input));
+    if (init?.method === "GET" && url.pathname === "/api/agents/configured") {
+      calls.push([init.method, url.pathname, url.searchParams.get("repo")]);
+      return Response.json(entry);
+    }
+    if (init?.method === "GET") return Response.json({});
+    calls.push([init?.method, url.pathname]);
+    return Response.json({ ok: false, problems: [{ path: "", message: "Wrong config file" }] });
+  }));
+  const container = await render(<ScopeProvider><AgentsPage route={{ tab: "agents", id: entry.id }} /></ScopeProvider>);
+  const { validate, header } = editorActions(container, noun);
+  await act(async () => validate?.click());
+  expect(header.textContent).toContain("Saved entry (browser): No standalone agent file.");
+  expect(header.textContent).toContain("server rules were not checked");
+  expect(calls).toEqual([["GET", "/api/agents/configured", "project"]]);
+  window.localStorage.clear();
+});
+
+test("editing an existing entry after a save does not leave a stale Saved status", async () => {
+  const { kind, noun, fields, template } = pipelinesConfig;
+  const entry = fixture("existing", template.raw);
+  const writes: unknown[] = [];
+  setHttpClient(createApiClient("http://registry.test", async (_input, init) => {
+    if (init?.method !== "PUT") return Response.json({});
+    writes.push(JSON.parse(String(init.body)));
+    return Response.json({ id: entry.id, scope: "user", reloadProblems: [] });
+  }));
+  const container = await render(<ToastProvider><RegistryEditor kind={kind} noun={noun} fields={fields} template={template}
+    entry={entry} onSaved={() => undefined} onDeleted={() => undefined} /></ToastProvider>);
+  const { save, header } = editorActions(container, noun);
+  const raw = container.querySelector("textarea");
+  if (!raw) throw new Error("Missing pipeline YAML");
+  const saved = "steps: []\n";
+  const next = `${saved}description: unsaved\n`;
+  await act(async () => editText(raw, saved));
+  await act(async () => save?.click());
+  await settle();
+  expect(container.textContent).toContain("Saved existing to user");
+  await act(async () => editText(raw, next));
+  expect(raw.value).toBe(next);
+  expect(header.querySelector('[role="status"]')?.textContent).toBe("");
+  expect(writes).toEqual([{ raw: saved }]);
 });
