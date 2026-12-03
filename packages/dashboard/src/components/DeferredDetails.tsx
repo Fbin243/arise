@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useFindReveal } from "../page-find-state";
 
 interface Props {
@@ -11,11 +11,16 @@ interface Props {
   forceOpen?: boolean | number;
   indexed?: boolean;
   detailsRef?: RefObject<HTMLDetailsElement | null>;
+  retainOnInactive?: boolean;
 }
 
-export function DeferredDetails({ summary, children, text, active = false, className, busy, forceOpen = false, indexed = false, detailsRef }: Props) {
+export function DeferredDetails({ summary, children, text, active = false, className, busy, forceOpen = false, indexed = false, detailsRef, retainOnInactive = false }: Props) {
   const [open, setOpen] = useState(active);
-  useEffect(() => setOpen(active), [active]);
+  const previousActive = useRef(active);
+  useEffect(() => {
+    if (active || (!retainOnInactive && previousActive.current)) setOpen(active);
+    if (active || !retainOnInactive) previousActive.current = active;
+  }, [active, retainOnInactive]);
   useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   useFindReveal(indexed ? "" : text, () => setOpen(true), !indexed && !open);
   return (

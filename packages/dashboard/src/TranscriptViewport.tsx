@@ -1,0 +1,174 @@
+import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ghostButton } from "./ui";
+
+interface Navigation {
+  following: boolean;
+  readingTurn: string | undefined;
+  readingEntry: (turn: string | undefined) => string | undefined;
+  pause: (reason?: "find") => void;
+}
+
+export const TranscriptNavigation = createContext<Navigation | null>(null);
+
+interface Anchor {
+  turn: string | undefined;
+  entry: string | undefined;
+  offset: number;
+  element: HTMLElement;
+}
+
+function firstVisibleTurn(turns: HTMLCollection, top: number) {
+  let start = 0;
+  let end = turns.length;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    const turn = turns[middle];
+    if (turn && turn.getBoundingClientRect().bottom <= top) start = middle + 1;
+    else end = middle;
+  }
+  return start;
+}
+
+function visibleEntry(turn: Element, bounds: DOMRect): Anchor | null {
+  for (const element of turn.querySelectorAll<HTMLElement>("[data-transcript-anchor]")) {
+    const rect = element.getBoundingClientRect();
+    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom || rect.height === 0) continue;
+    return {
+      turn: turn.getAttribute("data-transcript-turn") ?? undefined,
+      entry: element.dataset["transcriptAnchor"],
+      offset: rect.top - bounds.top,
+      element,
+    };
+  }
+  return null;
+}
+
+function visibleAnchor(viewport: HTMLElement): Anchor | null {
+  const turns = viewport.querySelector("[data-transcript-turns]")?.children;
+  if (!turns) return null;
+  const bounds = viewport.getBoundingClientRect();
+  for (let index = firstVisibleTurn(turns, bounds.top); index < turns.length; index++) {
+    const turn = turns[index];
+    if (!turn || turn.getBoundingClientRect().top >= bounds.bottom) break;
+    const anchor = visibleEntry(turn, bounds);
+    if (anchor) return anchor;
+  }
+  return null;
+}
+
+function anchorTarget(viewport: HTMLElement, anchor: Anchor) {
+  if (viewport.contains(anchor.element)) return anchor.element;
+  const turns = viewport.querySelectorAll<HTMLElement>("[data-transcript-turn]");
+  const turn = [...turns].find((element) => element.dataset["transcriptTurn"] === anchor.turn);
+  if (!turn) return;
+  const elements = turn.querySelectorAll<HTMLElement>("[data-transcript-anchor]");
+  return [...elements].find((element) => element.dataset["transcriptAnchor"] === anchor.entry) ?? elements[0];
+}
+
+function restoreAnchor(viewport: HTMLElement, anchor: Anchor) {
+  const target = anchorTarget(viewport, anchor);
+  if (!target) return;
+  const offset = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  if (Math.abs(offset - anchor.offset) >= 1) viewport.scrollTop += offset - anchor.offset;
+}
+
+function useTranscriptScroll(open: boolean, content: ReactNode) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const frame = useRef<number | null>(null);
+  const anchor = useRef<Anchor | null>(null);
+  const top = useRef(0);
+  const finding = useRef(false);
+  const follow = useRef(true);
+  const [following, setFollowing] = useState(true);
+  const [readingTurn, setReadingTurn] = useState<string>();
+  const capture = useCallback((node: HTMLElement | null) => {
+    anchor.current = node ? visibleAnchor(node) : null;
+    setReadingTurn(anchor.current?.turn);
+  }, []);
+  const setFollow = useCallback((next: boolean) => {
+    follow.current = next;
+    setFollowing(next);
+  }, []);
+  const schedule = useCallback(() => {
+    if (!open || frame.current !== null) return;
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = null;
+      const node = viewport.current;
+      if (!node) return;
+      if (follow.current) node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight);
+      else if (anchor.current) restoreAnchor(node, anchor.current);
+      else capture(node);
+      top.current = node.scrollTop;
+      finding.current = false;
+    });
+  }, [open, capture]);
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    const inner = body.current;
+    if (!open || !node || !inner) return;
+    const observer = typeof window.ResizeObserver === "undefined" ? null : new window.ResizeObserver(schedule);
+    observer?.observe(node);
+    observer?.observe(inner);
+    return () => {
+      observer?.disconnect();
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+      frame.current = null;
+    };
+  }, [open, schedule]);
+  useLayoutEffect(() => { schedule(); }, [content, following, schedule]);
+  const pause = useCallback((reason?: "find") => {
+    const node = viewport.current;
+    finding.current = reason === "find";
+    capture(finding.current ? null : node);
+    setFollow(false);
+    schedule();
+  }, [capture, schedule, setFollow]);
+  const onScroll = () => {
+    const node = viewport.current;
+    if (!open || !node || node.scrollTop === top.current) return;
+    const maximum = Math.max(0, node.scrollHeight - node.clientHeight);
+    if (node.scrollTop === maximum && top.current > maximum) {
+      schedule();
+      return;
+    }
+    top.current = node.scrollTop;
+    const nearTail = maximum - node.scrollTop <= 24;
+    const next = nearTail && !finding.current;
+    capture(next ? null : node);
+    setFollow(next);
+    schedule();
+  };
+  const jump = () => {
+    const node = viewport.current;
+    if (!node) return;
+    node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight);
+    top.current = node.scrollTop;
+    capture(null);
+    setFollow(true);
+    node.focus({ preventScroll: true });
+    schedule();
+  };
+  const readingEntry = useCallback((turn: string | undefined) => {
+    const current = anchor.current;
+    return current?.turn === turn ? current?.entry : undefined;
+  }, []);
+  return { viewport, body, following, readingTurn, readingEntry, pause, onScroll, jump };
+}
+
+export function TranscriptViewport({ open, children }: { open: boolean; children: ReactNode }) {
+  const { viewport, body, following, readingTurn, readingEntry, pause, onScroll, jump } = useTranscriptScroll(open, children);
+  const navigation = useMemo(() => ({ following, readingTurn, readingEntry, pause }), [following, readingTurn, readingEntry, pause]);
+  return (
+    <TranscriptNavigation.Provider value={navigation}>
+      <div ref={viewport} role="region" aria-label="Transcript output" tabIndex={0} className="max-h-[min(60vh,40rem)] overflow-y-auto overscroll-y-contain [overflow-anchor:none]" onScroll={onScroll}>
+        <div ref={body}>{children}</div>
+      </div>
+      {!following && (
+        <div className="flex justify-end">
+          <button type="button" className={ghostButton} onClick={jump}>Jump to latest</button>
+        </div>
+      )}
+    </TranscriptNavigation.Provider>
+  );
+}

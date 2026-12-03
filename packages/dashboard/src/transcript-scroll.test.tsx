@@ -1,0 +1,342 @@
+import { afterAll, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createApiClient } from "@arise/client";
+import { TranscriptPanel } from "./TranscriptPanel";
+import { setHttpClient, type TranscriptEntry, type TranscriptSession } from "./api";
+import { PageFindSources, type FindSource } from "./page-find-index";
+
+const window = new Window({ url: "http://scroll.test" });
+const frames = new Map<number, FrameRequestCallback>();
+const resizes = new Set<ResizeObserverCallback>();
+let sequence = 0;
+const originals = new Map<string, PropertyDescriptor | undefined>();
+class ResizeMock {
+  constructor(private callback: ResizeObserverCallback) {}
+  observe() { resizes.add(this.callback); }
+  disconnect() { resizes.delete(this.callback); }
+  unobserve() { resizes.delete(this.callback); }
+}
+for (const [key, value] of Object.entries({
+  window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+})) {
+  originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+}
+Object.defineProperties(window, {
+  requestAnimationFrame: { value: (callback: FrameRequestCallback) => { frames.set(++sequence, callback); return sequence; } },
+  cancelAnimationFrame: { value: (id: number) => frames.delete(id) },
+  ResizeObserver: { value: ResizeMock },
+});
+const { createRoot } = await import("react-dom/client");
+afterAll(async () => {
+  for (const [key, descriptor] of originals) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+  await window.happyDOM.close();
+});
+
+async function frame() {
+  await act(async () => {
+    const pending = [...frames.values()];
+    frames.clear();
+    for (const callback of pending) callback(0);
+  });
+}
+
+const text = (index: number): TranscriptEntry => ({ kind: "text", ts: 1000 + index, text: `Line ${index}`, truncated: false });
+const session: TranscriptSession = { sessionId: "s", agent: "builder", title: "Stream", created: 1000, cost: 0, entries: [] };
+const tool: TranscriptEntry = { kind: "tool", ts: 1000, name: "shell", summary: "Work", input: "", output: "Short output", status: "running", truncated: false };
+
+function required<T extends HTMLElement>(host: HTMLElement, selector: string): T {
+  const node = host.querySelector<T>(selector);
+  if (!node) throw new Error(`Missing ${selector}`);
+  return node;
+}
+
+function geometry(viewport: HTMLElement, height = 1000) {
+  Object.defineProperties(viewport, {
+    clientHeight: { get: () => 200, configurable: true },
+    scrollHeight: { get: () => height, configurable: true },
+  });
+  viewport.getBoundingClientRect = () => new window.DOMRect(0, 100, 500, 200);
+  return (next: number) => {
+    height = next;
+    for (const turn of viewport.querySelectorAll<HTMLElement>("[data-transcript-turn]")) {
+      turn.getBoundingClientRect = () => new window.DOMRect(0, 100 - viewport.scrollTop, 500, height);
+    }
+    for (const callback of resizes) callback([], new ResizeMock(callback));
+  };
+}
+
+async function mount(entries?: TranscriptEntry[]) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const sources = new Set<FindSource>();
+  if (entries) client.setQueryData(["transcript", "q"], { sessions: [{ ...session, entries }] });
+  setHttpClient(createApiClient("http://scroll.test", async () => Response.json({ forms: [], sessions: [] })));
+  const render = (questId = "q", running = true) => root.render(<QueryClientProvider client={client}><PageFindSources.Provider value={sources}><TranscriptPanel questId={questId} running={running} activeSessionId="s" /></PageFindSources.Provider></QueryClientProvider>);
+  await act(async () => render());
+  const viewport = container.querySelector<HTMLElement>("[aria-label='Transcript output']");
+  if (!viewport) {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+    throw new Error("Missing transcript viewport");
+  }
+  const resize = geometry(viewport);
+  const update = async (next: TranscriptEntry[], questId = "q") => {
+    await act(async () => {
+      client.setQueryData(["transcript", questId], { sessions: [{ ...session, entries: next }] });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  };
+  return {
+    container, viewport, render, update, resize, sources,
+    scroll: async (top: number) => {
+      await act(async () => {
+        viewport.scrollTop = top;
+        const event = document.createEvent("Event");
+        event.initEvent("scroll", false, false);
+        viewport.dispatchEvent(event);
+      });
+    },
+    jump: () => [...container.querySelectorAll("button")].find((button) => button.textContent === "Jump to latest"),
+    close: async () => {
+      await act(async () => root.unmount());
+      client.clear();
+      container.remove();
+    },
+  };
+}
+
+test("transcript follows appends and growing output but preserves the visible entry after scrolling up", async () => {
+  const entries = [tool, ...Array.from({ length: 9 }, (_, index) => text(index + 1))];
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(800);
+    await view.update([...entries, text(10)]);
+    view.resize(1200);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1000);
+    const grown = [{ ...tool, output: "Long output\n".repeat(50) }, ...entries.slice(1), text(10)];
+    await view.update(grown);
+    expect(view.container.querySelector("[data-find-document='0:output']")?.textContent).toContain("Long output");
+    view.resize(1500);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1300);
+    const anchor = required(view.container, "[data-transcript-entry='8']");
+    let position = 310;
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 100 + position - view.viewport.scrollTop, 500, 40);
+    await view.scroll(300);
+    await view.update([...grown, text(11), text(12)]);
+    position += 60;
+    view.resize(1600);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(360);
+    expect(anchor.getBoundingClientRect().top).toBe(110);
+    expect(view.container.querySelector("[data-transcript-entry='8']")).toBe(anchor);
+    expect(view.jump()).toBeDefined();
+    expect(view.viewport.contains(view.jump() ?? null)).toBe(false);
+    await act(async () => view.jump()?.click());
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1400);
+    expect(view.container.querySelector("[data-transcript-entry='12']")?.textContent).toContain("Line 12");
+    expect(view.jump()).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("5,000 appended lines keep a bounded DOM and follow again after manual and explicit returns", async () => {
+  const entries = Array.from({ length: 5000 }, (_, index) => text(index));
+  const view = await mount([]);
+  const rows = () => view.container.querySelectorAll<HTMLElement>("[data-transcript-entry]");
+  const append = async (count: number) => {
+    await view.update(entries.slice(0, count));
+    view.resize(1000 + count);
+    await frame();
+    expect(rows().length).toBeLessThanOrEqual(29);
+  };
+  try {
+    for (let count = 250; count <= 1000; count += 250) {
+      await append(count);
+      expect(view.viewport.scrollTop).toBe(800 + count);
+    }
+    await view.scroll(600);
+    const anchor = required(view.container, "[data-transcript-entry='998']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 710 - view.viewport.scrollTop, 500, 40);
+    await view.scroll(610);
+    for (let count = 1250; count <= 3000; count += 250) {
+      await append(count);
+      expect(view.viewport.scrollTop).toBe(610);
+      expect(view.container.querySelector("[data-transcript-entry='998']")).toBe(anchor);
+    }
+    await view.scroll(3775);
+    expect(view.jump()).toBeDefined();
+    await view.scroll(3776);
+    await frame();
+    expect(view.jump()).toBeUndefined();
+    expect(view.viewport.scrollTop).toBe(3800);
+    await append(3100);
+    expect(view.viewport.scrollTop).toBe(3900);
+    await view.scroll(500);
+    for (let count = 3350; count <= 4850; count += 250) {
+      await append(count);
+      expect(view.viewport.scrollTop).toBe(500);
+    }
+    await act(async () => view.jump()?.click());
+    expect(view.viewport.scrollTop).toBe(5650);
+    await append(5000);
+    expect(view.viewport.scrollTop).toBe(5800);
+    expect(rows().item(rows().length - 1).dataset["transcriptEntry"]).toBe("4999");
+  } finally {
+    await view.close();
+  }
+}, 60_000);
+
+test("delayed layout updates coalesce, collapse cancels work, and quest changes reset following", async () => {
+  const view = await mount();
+  try {
+    await view.update([text(0), text(1), text(2)]);
+    view.resize(1200);
+    view.resize(1300);
+    expect(frames.size).toBe(1);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(1100);
+    await view.scroll(300);
+    view.resize(1400);
+    const outer = required<HTMLDetailsElement>(view.container, "details");
+    await act(async () => {
+      outer.open = false;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(frames.size).toBe(0);
+    expect(resizes.size).toBe(0);
+    await act(async () => {
+      outer.open = true;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    await frame();
+    expect(view.viewport.scrollTop).toBe(300);
+    expect(view.jump()).toBeDefined();
+    await view.update([text(5)], "other");
+    await act(async () => view.render("other"));
+    const next = required(view.container, "[aria-label='Transcript output']");
+    expect(next).not.toBe(view.viewport);
+    geometry(next, 900);
+    await frame();
+    expect(next.scrollTop).toBe(700);
+    expect(view.jump()).toBeUndefined();
+  } finally {
+    await view.close();
+    expect(frames.size).toBe(0);
+    expect(resizes.size).toBe(0);
+  }
+});
+
+test("history expansion and page-find do not follow the tail across a new turn or completion", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const earlier = required(view.container, "[data-transcript-anchor='older']");
+    await act(async () => earlier.click());
+    await frame();
+    expect(view.jump()).toBeDefined();
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(28);
+    const more = [...view.container.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more earlier logs"));
+    await act(async () => more?.click());
+    expect(view.container.querySelectorAll("[data-transcript-entry]")).toHaveLength(53);
+    const match = [...view.sources].flatMap((source) => [...source.matches("Line 35")].flat())[0];
+    expect(match?.target).toBeUndefined();
+    await act(async () => match?.reveal?.());
+    const anchor = required(view.container, "[data-transcript-entry='35']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 400 - view.viewport.scrollTop, 500, 40);
+    await view.scroll(310);
+    const prompt: TranscriptEntry = { kind: "prompt", ts: 2000, text: "Continue", truncated: false };
+    await view.update([...entries, prompt, { ...tool, ts: 2001 }]);
+    await frame();
+    expect(view.container.querySelectorAll("[data-log-turn]")).toHaveLength(2);
+    expect(view.container.querySelector("[data-log-running]")).not.toBeNull();
+    await act(async () => view.render("q", false));
+    view.resize(1200);
+    await frame();
+    expect(view.container.querySelector("[data-log-running]")).toBeNull();
+    expect(view.viewport.scrollTop).toBe(310);
+    expect(view.container.querySelector("[data-transcript-entry='35']")).toBe(anchor);
+  } finally {
+    await view.close();
+  }
+});
+
+test("pausing does not keep every subsequent finished turn expanded", async () => {
+  let entries = Array.from({ length: 20 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const anchor = required(view.container, "[data-transcript-entry='18']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 420 - view.viewport.scrollTop, 500, 40);
+    await view.scroll(300);
+    for (let turn = 1; turn <= 10; turn++) {
+      const ts = 2000 + turn * 10;
+      entries = [...entries, { kind: "prompt", ts, text: "Next turn", truncated: false }, { ...tool, ts: ts + 1 }];
+      await view.update(entries);
+      await frame();
+      expect(view.container.querySelectorAll("[data-log-turn] > details[open]")).toHaveLength(2);
+      expect(view.container.querySelector("[data-transcript-entry='18']")).toBe(anchor);
+      expect(view.viewport.scrollTop).toBe(300);
+    }
+  } finally {
+    await view.close();
+  }
+});
+
+test("a late earlier timestamp does not move the displayed window off the reader's entry", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => text(index));
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const anchor = required(view.container, "[data-transcript-entry='99']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 425 - view.viewport.scrollTop, 500, 40);
+    await view.scroll(300);
+    await view.update([...entries, { ...text(100), ts: 999 }, text(101)]);
+    await frame();
+    expect(view.container.querySelector("[data-transcript-entry='100']")).toBe(anchor);
+    expect(view.viewport.scrollTop).toBe(300);
+    expect(anchor.textContent).toContain("Line 99");
+    expect(view.container.querySelector("[data-transcript-anchor='newer']")?.textContent).toBe("Newer logs (1)");
+  } finally {
+    await view.close();
+  }
+});
+
+test("a completing tool keeps its open output and reader position while paused", async () => {
+  const entries = [tool, ...Array.from({ length: 100 }, (_, index) => text(index + 1))];
+  const view = await mount(entries);
+  try {
+    view.resize(1000);
+    await frame();
+    const anchor = required(view.container, "[data-transcript-entry='0']");
+    anchor.getBoundingClientRect = () => new window.DOMRect(0, 350 - view.viewport.scrollTop, 500, 250);
+    await view.scroll(300);
+    await view.update([{ ...tool, status: "completed", output: "Final output" }, ...entries.slice(1)]);
+    view.resize(1100);
+    await frame();
+    expect(view.viewport.scrollTop).toBe(300);
+    expect(view.container.querySelector("[data-transcript-entry='0']")).toBe(anchor);
+    expect(anchor.querySelector("details")?.hasAttribute("aria-busy")).toBe(false);
+    expect(anchor.querySelector("[data-find-document='0:output']")?.textContent).toBe("Final output");
+  } finally {
+    await view.close();
+  }
+});
