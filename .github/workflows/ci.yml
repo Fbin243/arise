@@ -65,7 +65,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build:binary --host
         timeout-minutes: 10
-      - run: bun run binary:smoke --no-build --idle=10
+      - run: bun run binary:smoke --no-build --idle=10 --startup-ms=5000
         if: runner.os == 'macOS'
         timeout-minutes: 5
       - run: bun run binary:smoke --no-build --idle=10 --startup-ms=5000
