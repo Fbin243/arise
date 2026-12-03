@@ -178,6 +178,36 @@ test("plan changes preserve a draft on failure and serialize all panel decisions
   }
 });
 
+for (const [first, second, path, body] of [
+  ["Approve", "Stop", "/api/quests/q/decide", { choice: "approve" }],
+  ["Reject", "Stop", "/api/quests/q/stop", { reason: "rejected by human" }],
+  ["Stop", "Approve", "/api/quests/q/stop", {}],
+] as const) {
+  test(`${first} blocks a concurrent ${second} across the toolbar and panel`, async () => {
+    const reply = Promise.withResolvers<Response>();
+    const calls: unknown[] = [];
+    const view = await decisionView(planApproval, async (request) => {
+      calls.push([new URL(request.url).pathname, await request.json()]);
+      return reply.promise;
+    });
+    try {
+      const start = decisionButton(view.host, first);
+      const competing = decisionButton(view.host, second);
+      expect(start.disabled || competing.disabled).toBe(false);
+      await act(async () => { start.click(); competing.click(); });
+      await clickDecision(competing);
+      expect(calls).toEqual([[path, body]]);
+      expect(competing.disabled).toBe(true);
+      const result = first === "Stop" ? Response.json({ ok: true }) : Response.json({ error: "Unavailable" }, { status: 503 });
+      await act(async () => { reply.resolve(result); await Bun.sleep(30); });
+      expect(competing.disabled).toBe(false);
+    } finally {
+      reply.resolve(Response.json({ ok: true }));
+      await view.close();
+    }
+  });
+}
+
 const questions: QuestDetail = {
   ...quest,
   status: "awaiting_answers",
@@ -340,6 +370,29 @@ function approvalEvent(ts: number, detail: string): QuestDetail["events"][number
   return { id: `request-${ts}`, kind: "approval_requested", ts, detail };
 }
 
+test("a needs-you status hint does not hide the first waiting approval behind PR facts", async () => {
+  const data: QuestDetail = {
+    ...quest, status: "review_required", stage: "deploy",
+    facts: { "pr.number": 19, "pr.url": "https://example.org/pr/19" },
+    steps: [gate("deploy", 50, 60), { ...gate("merge", 54, 65), kind: "github.merge", status: "halted" }],
+    events: [approvalEvent(55, "Deploy the build")],
+  };
+  const view = await decisionView(data, async () => Response.json({ ok: true }));
+  try {
+    expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.Deploy the build");
+    await view.update({ ...data, steps: data.steps.slice(0, 1), facts: {} });
+    expect(view.host.querySelector("footer")).toBeNull();
+    expect(view.host.querySelector('[title="Approve"]')).toBeNull();
+    await view.update({ ...data, steps: [] });
+    const review = view.host.querySelector('[aria-label="Decision details"]')?.textContent;
+    expect(review).toContain("The approval target could not be verified.");
+    expect(review).toContain("Related PR #19");
+    expect(review).not.toContain("Approve PR #19");
+  } finally {
+    await view.close();
+  }
+});
+
 test("pipeline approval shows only the current attempt, scrolls long content, and resets pending state on replacement", async () => {
   const long = "unbroken".repeat(4000);
   const other = { ...gate("old-step", 10, 20), status: "success" } as const;
@@ -368,15 +421,24 @@ test("pipeline approval shows only the current attempt, scrolls long content, an
     expect(approve.disabled).toBe(true);
     await view.update({ ...data, steps: [other, { ...gate("deploy", 80, 90), attempts: 3 }] });
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.No additional details were supplied.");
-    expect(decisionButton(view.host, "Approve").disabled).toBe(false);
+    expect(decisionButton(view.host, "Approve").disabled).toBe(true);
+    expect(decisionButton(view.host, "Stop").disabled).toBe(true);
+    expect(view.host.querySelector("footer [role=status]")?.textContent).toBe("");
     await act(async () => { reply.resolve(Response.json({ error: "Old decision failed" }, { status: 503 })); await Bun.sleep(30); });
     expect(view.host.querySelector("footer [role=alert]")).toBeNull();
+    expect(decisionButton(view.host, "Approve").disabled).toBe(false);
+    expect(decisionButton(view.host, "Stop").disabled).toBe(false);
     await view.update({ ...data, events: [...data.events, approvalEvent(56, "  "), approvalEvent(70, "Another request")] });
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.No additional details were supplied.");
     await view.update({ ...data, steps: [gate("deploy", 50, 60), gate("publish", 52, 65)] });
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.No additional details were supplied.");
+    const merge = { ...gate("merge", 40, 50), kind: "github.merge", status: "halted" } as const;
+    await view.update({ ...data, facts: { "pr.number": 19 }, steps: [merge, gate("deploy", 50, 60)] });
+    expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toContain("The approval target could not be verified.");
     await view.update({ ...data, steps: [], stage: "release" });
-    expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step release.No additional details were supplied.");
+    expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe(
+      "Quest stage: release. The approval target could not be verified.No additional details were supplied.",
+    );
   } finally {
     await view.close();
   }
@@ -385,7 +447,8 @@ test("pipeline approval shows only the current attempt, scrolls long content, an
 test("PR approval uses quest facts and does not appear outside the existing approval lane", async () => {
   const url = "https://example.org/owner/repo/pull/87";
   const facts = { "pr.number": 87, "pr.url": url, "pr.repo": "owner/repo", "plan.text": "Validate the **migration**." };
-  const data = { ...quest, facts, needsHumanReason: "Checks need a decision" };
+  const merge = { ...gate("merge", 0, 10), kind: "github.merge", status: "halted" } as const;
+  const data = { ...quest, facts, steps: [merge], needsHumanReason: "Checks need a decision" };
   const view = await decisionView(data, async () => Response.json({ ok: true }));
   try {
     const region = view.host.querySelector('[aria-label="Decision details"]');
@@ -396,7 +459,6 @@ test("PR approval uses quest facts and does not appear outside the existing appr
     const pipeline = { ...data, status: "awaiting_approval", steps: [gate("deploy", 10, 20)], events: [approvalEvent(15, "Deploy the build")] };
     await view.update(pipeline);
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toBe("Approve step deploy.Deploy the build");
-    const merge = { ...gate("merge", 0, 10), kind: "github.merge", status: "halted" } as const;
     await view.update({ ...pipeline, steps: [merge, ...pipeline.steps], facts: { ...facts, "pr.summary": "Explicit PR summary" } });
     expect(view.host.querySelector('[aria-label="Decision details"]')?.textContent).toContain("Explicit PR summary");
     await view.update({ ...data, prompt: "", facts: { "pr.number": 87, "pr.url": url } });

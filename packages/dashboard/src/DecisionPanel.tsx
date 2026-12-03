@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { memo, useId, useRef, useState } from "react";
+import { memo, type ReactNode, useId, useRef, useState } from "react";
 import { api } from "./api";
 import { ExternalLink } from "./components/ExternalLink";
 import { ActionLabel } from "./components/Icon";
@@ -20,13 +20,33 @@ function send(id: string, submission: Submission) {
   }
 }
 
-function useDecisionSubmission(id: string, clearFeedback: Feedback["clear"]) {
+function useSubmissionLock() {
+  const held = useRef(false);
+  const [pending, setPending] = useState(false);
+  return {
+    pending,
+    acquire: () => {
+      if (held.current) return false;
+      held.current = true;
+      setPending(true);
+      return true;
+    },
+    release: () => {
+      held.current = false;
+      setPending(false);
+    },
+  };
+}
+
+export type SubmissionLock = ReturnType<typeof useSubmissionLock>;
+
+function useDecisionSubmission(id: string, clearFeedback: Feedback["clear"], lock: SubmissionLock) {
   const client = useQueryClient();
-  const locked = useRef(false);
+  const submitted = useRef(false);
   const mutation = useMutation({
     mutationFn: (submission: Submission) => send(id, submission),
-    onError: () => { locked.current = false; },
     onSuccess: async (_data, submission) => {
+      submitted.current = true;
       if (submission.kind === "feedback") clearFeedback(submission.text);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["quest", id] }),
@@ -36,14 +56,14 @@ function useDecisionSubmission(id: string, clearFeedback: Feedback["clear"]) {
         client.invalidateQueries({ queryKey: ["runtime-forms", id] }),
       ]);
     },
+    onSettled: lock.release,
   });
   return {
-    busy: mutation.isPending || mutation.isSuccess,
+    busy: lock.pending || mutation.isPending || mutation.isSuccess,
     status: mutation.status,
     error: mutation.error?.message,
     submit: (submission: Submission) => {
-      if (locked.current) return;
-      locked.current = true;
+      if (submitted.current || !lock.acquire()) return;
       mutation.mutate(submission);
     },
   };
@@ -54,14 +74,26 @@ const ReviewText = memo(function ReviewText({ text, raw }: { text: string; raw: 
   return raw ? <pre className="text-sm whitespace-pre-wrap wrap-anywhere">{text}</pre> : <Markdown text={text} />;
 });
 
-function ReviewTarget({ decision }: { decision: Decision }) {
-  if (decision.kind === "pipeline") return <p className="mb-2 text-sm">Approve step <strong>{decision.step}</strong>.</p>;
-  if (decision.kind === "plan") return null;
-  if (decision.kind !== "pr") return null;
-  const label = `PR #${decision.number}`;
+function PullRequestLink({ pr }: { pr: { number: number; url: string } }) {
+  return <ExternalLink href={pr.url}>{`PR #${pr.number}`}</ExternalLink>;
+}
+
+function UnverifiedTarget({ decision }: { decision: Extract<Decision, { kind: "unknown" }> }) {
   return (
     <div className="mb-2 text-sm">
-      <p>Approve <ExternalLink href={decision.url}>{label}</ExternalLink> · {decision.target}</p>
+      <p>Quest stage: {decision.stage}. The approval target could not be verified.</p>
+      {decision.pr && <p>Related <PullRequestLink pr={decision.pr} /></p>}
+    </div>
+  );
+}
+
+function ReviewTarget({ decision }: { decision: Decision }) {
+  if (decision.kind === "pipeline") return <p className="mb-2 text-sm">Approve step <strong>{decision.step}</strong>.</p>;
+  if (decision.kind === "unknown") return <UnverifiedTarget decision={decision} />;
+  if (decision.kind !== "pr") return null;
+  return (
+    <div className="mb-2 text-sm">
+      <p>Approve <PullRequestLink pr={decision} /> · {decision.target}</p>
       {decision.reason && <p className="whitespace-pre-wrap">{decision.reason}</p>}
     </div>
   );
@@ -114,9 +146,9 @@ function DecisionFooter({ decision, controls, feedback }: { decision: Decision; 
   );
 }
 
-function DecisionRequest({ id, decision, feedback }: { id: string; decision: Decision; feedback: Feedback }) {
+function DecisionRequest({ id, decision, feedback, lock }: { id: string; decision: Decision; feedback: Feedback; lock: SubmissionLock }) {
   const headingId = useId();
-  const controls = useDecisionSubmission(id, feedback.clear);
+  const controls = useDecisionSubmission(id, feedback.clear, lock);
   const [raw, setRaw] = useState(false);
   return (
     <section className={`${planBox} min-w-0`} aria-labelledby={headingId}>
@@ -142,8 +174,22 @@ function DecisionRequest({ id, decision, feedback }: { id: string; decision: Dec
   );
 }
 
-export function DecisionPanel({ id, decision }: { id: string; decision: Decision }) {
+function DecisionContent({ id, decision, lock }: { id: string; decision: Decision; lock: SubmissionLock }) {
   const [draft, setDraft] = useState("");
   const clear = (submitted: string) => setDraft((current) => current === submitted ? "" : current);
-  return <DecisionRequest key={`${id}:${decision.key}`} id={id} decision={decision} feedback={{ draft, setDraft, clear }} />;
+  return <DecisionRequest key={`${id}:${decision.key}`} id={id} decision={decision} feedback={{ draft, setDraft, clear }} lock={lock} />;
+}
+
+export function DecisionPanel({ id, decision, toolbar }: {
+  id: string;
+  decision: Decision | null;
+  toolbar?: (lock: SubmissionLock) => ReactNode;
+}) {
+  const lock = useSubmissionLock();
+  return (
+    <>
+      {decision && <DecisionContent key={decision.kind} id={id} decision={decision} lock={lock} />}
+      {toolbar?.(lock)}
+    </>
+  );
 }

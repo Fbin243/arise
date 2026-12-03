@@ -8,7 +8,7 @@ import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
 import { TranscriptPanel } from "../TranscriptPanel";
-import { DecisionPanel } from "../DecisionPanel";
+import { DecisionPanel, type SubmissionLock } from "../DecisionPanel";
 import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -80,7 +80,7 @@ function flagsOf(data: QuestDetail): Flags {
 function useQuestActions(id: string, onRestart: () => void) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries();
-  const act = useMutation({ mutationFn: (a: "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
+  const retry = useMutation({ mutationFn: () => api.retry(id), onSuccess: refresh });
   const restart = useMutation({
     mutationFn: () => api.restartQuest(id),
     onSuccess: () => {
@@ -89,26 +89,41 @@ function useQuestActions(id: string, onRestart: () => void) {
     },
   });
   const pauseQuest = useMutation({ mutationFn: () => api.pause(id), onSuccess: refresh });
-  return { act, restart, pauseQuest };
+  return { retry, restart, pauseQuest };
 }
 
 type QuestActions = ReturnType<typeof useQuestActions>;
+
+function useTermination(id: string, lock: SubmissionLock) {
+  const client = useQueryClient();
+  const termination = useMutation({
+    mutationFn: (action: "stop" | "reject") => api.act(id, action),
+    onSuccess: () => client.invalidateQueries(),
+    onSettled: lock.release,
+  });
+  return (action: "stop" | "reject") => {
+    if (lock.acquire()) termination.mutate(action);
+  };
+}
 
 function ActionBar({
   data,
   flags,
   controls,
+  lock,
 }: {
   data: QuestDetail;
   flags: Flags;
   controls: { mutations: QuestActions; onRestart: () => void; hasDecision: boolean };
+  lock: SubmissionLock;
 }) {
   const { pr, blocked, paused, canPause } = flags;
   const { mutations: m, onRestart, hasDecision } = controls;
+  const terminate = useTermination(data.id, lock);
   return (
     <div className={actions}>
       {(blocked || paused) && (
-        <button type="button" className={button} onClick={() => m.act.mutate("retry")}>
+        <button type="button" className={button} onClick={() => m.retry.mutate()}>
           <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
         </button>
       )}
@@ -119,11 +134,11 @@ function ActionBar({
         </button>
       )}
       {!hasDecision && (
-        <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
+        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => terminate("reject")}>
           <ActionLabel icon="close" label="Reject" />
         </button>
       )}
-      <button type="button" className={dangerButton} onClick={() => m.act.mutate("stop")}>
+      <button type="button" className={dangerButton} disabled={lock.pending} onClick={() => terminate("stop")}>
         <ActionLabel icon="stop" label="Stop" />
       </button>
       {pr && (
@@ -253,8 +268,10 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
         <Elapsed data={data} />
       </p>
       {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
-      {decision && <DecisionPanel key={decision.kind} id={data.id} decision={decision} />}
-      <ActionBar data={data} flags={flags} controls={{ mutations: m, onRestart: () => setConfirmRestart(true), hasDecision: decision !== null }} />
+      <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
+        <ActionBar data={data} flags={flags} lock={lock}
+          controls={{ mutations: m, onRestart: () => setConfirmRestart(true), hasDecision: decision !== null }} />
+      )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
