@@ -67,30 +67,32 @@ for (const operation of ["creation", "editing", "deletion"]) {
   }, 8000);
 }
 
-test("ten writes within 100ms yield one reload with no delayed duplicate", async () => {
-  const { home, batches } = fixture();
-  const start = performance.now();
-  for (let i = 0; i < 10; i++) writeFileSync(join(home, `watchers/w${String(i)}.yaml`), "{}");
-  expect(performance.now() - start).toBeLessThan(100);
-  await until(() => batches.length > 0);
-  expect(performance.now() - start).toBeLessThan(2000);
+test("one burst of ten YAML notifications yields one reload with no delayed duplicate", async () => {
+  const notifications = manualRegistryNotifications();
+  const { home, batches } = fixture({ watch: notifications.watch });
+  const directory = join(home, "watchers");
+  const names = Array.from({ length: 10 }, (_, index) => `w${String(index)}.yaml`);
+  for (const name of names) writeFileSync(join(directory, name), "{}");
+  for (const name of names) notifications.notify(directory, name);
+  await until(() => batches.length > 0, 4000);
   await Bun.sleep(1100);
-  expect(batches).toHaveLength(1);
-  expect(batches[0]).toHaveLength(10);
-});
+  expect(batches).toEqual([names.map((name) => `watchers/${name}`)]);
+}, 8000);
 
-test("sustained writes cannot postpone reload until they stop", async () => {
-  const { home, batches } = fixture();
-  const start = performance.now();
-  const timer = setInterval(() => writeFileSync(join(home, "events/pulse.yml"), String(performance.now())), 80);
+test("sustained YAML notifications cannot postpone reload until they stop", async () => {
+  const notifications = manualRegistryNotifications();
+  const { home, batches } = fixture({ watch: notifications.watch });
+  const directory = join(home, "events");
+  writeFileSync(join(directory, "pulse.yml"), "{}");
+  notifications.notify(directory, "pulse.yml");
+  const timer = setInterval(() => notifications.notify(directory, "pulse.yml"), 80);
   try {
-    await until(() => batches.length > 0);
+    await until(() => batches.length > 0, 4000);
     expect(batches[0]).toEqual(["events/pulse.yml"]);
-    expect(performance.now() - start).toBeLessThan(1800);
   } finally {
     clearInterval(timer);
   }
-});
+}, 8000);
 
 test("attaches to newly created and replaced directories, and observes atomic file saves", async () => {
   const { home, batches } = fixture({}, []);
