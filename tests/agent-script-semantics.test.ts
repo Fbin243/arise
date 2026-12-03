@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { semanticsFixture, semanticWrite, type SemanticsFixture } from "./fixtures/agent-semantics.js";
+import { semanticsFixture, type SemanticsFixture } from "./fixtures/agent-semantics.js";
 
 async function script(ctx: SemanticsFixture, id: string, content: string) {
-  return semanticWrite(ctx, "arise_script_file_save", "script_file_save", { scope: "user", id, content, executable: false });
+  return ctx.data("arise_script_file_save", { scope: "user", id, content, executable: false });
 }
 
 test("actual safe script processes classify stdout contracts and retain nested falsy input through MCP", async () => {
@@ -30,14 +30,14 @@ test("actual safe script processes classify stdout contracts and retain nested f
     for (const item of cases) {
       expect(await script(ctx, item.id, item.content)).toMatchObject({ ok: true });
       const args = { run: item.id, kind: "step", input: { nested: [false, 0, "", null, {}, []] }, timeoutSec: 2 };
-      expect(await semanticWrite(ctx, "arise_script_test", "script_test", args)).toMatchObject({
+      expect(await ctx.data("arise_script_test", args)).toMatchObject({
         ok: item.result.kind !== "failed",
         result: item.result,
       });
     }
     await script(ctx, "timeout.sh", "exec /bin/sleep 1");
     expect(
-      await semanticWrite(ctx, "arise_script_test", "script_test", {
+      await ctx.data("arise_script_test", {
         run: "timeout.sh",
         kind: "step",
         timeoutSec: 0.02,
@@ -62,14 +62,14 @@ test("safe actual scripted guardrails evaluate allow/block and fail closed for i
       const id = `guard-${index}`;
       await script(ctx, `${id}.sh`, `printf '%s' '${output}'`);
       expect(
-        await semanticWrite(ctx, "arise_guardrail_save", "guardrail_save", {
+        await ctx.data("arise_guardrail_save", {
           id,
           scope: "user",
           value: { on: ["beforeStep"], run: `${id}.sh` },
         }),
       ).toMatchObject({ ok: true });
       const args = { id, point: "beforeStep", input: { nested: [false, 0, "", null, {}, []] }, labels: { empty: "" } };
-      const result = await semanticWrite(ctx, "arise_guardrail_test", "guardrail_test", args);
+      const result = await ctx.data("arise_guardrail_test", args);
       expect(result).toMatchObject(decision === null ? { ok: false } : { ok: true, applies: true, decision: { decision } });
     }
   } finally {
@@ -91,7 +91,7 @@ test("safe actual webhook parser contracts persist native delivery outcomes with
     for (const item of cases) {
       await script(ctx, `${item.id}.sh`, `printf '%s' '${item.output}'`);
       expect(
-        await semanticWrite(ctx, "arise_registry_save", "registry_webhooks_save", {
+        await ctx.data("arise_registry_save", {
           kind: "webhooks",
           id: item.id,
           scope: "user",
@@ -99,7 +99,7 @@ test("safe actual webhook parser contracts persist native delivery outcomes with
         }),
       ).toMatchObject({ ok: true });
       expect(
-        await semanticWrite(ctx, "arise_webhook_test", "webhook_test", {
+        await ctx.data("arise_webhook_test", {
           id: item.id,
           payload: { nested: [false, 0, "", null, {}, []] },
           headers: { "x-fixture": false },

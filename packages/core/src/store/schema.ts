@@ -67,6 +67,8 @@ export interface QuestStepsTable {
   status: Generated<StepStatus>;
   attempts: Generated<number>;
   detail: string | null;
+  output_file: Generated<string | null>;
+  output_chars: Generated<number | null>;
   updated_at: number;
   entered_at: number | null;
 }

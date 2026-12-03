@@ -52,22 +52,10 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     });
   });
 
-  test("requires hash-bound trusted authorization and writes atomic private backup", async () => {
+  test("applies directly and writes atomic private backup", async () => {
     const before = await readFile(selection.configPath, "utf8");
-    const preview = await connectOpenCode(options, selection);
-    if (!("approval" in preview)) throw new Error("Expected supported preview");
-    let calls = 0;
-    options.authorize = async (request) => {
-      calls++;
-      expect(request.operation).toBe("connect");
-      expect(request.dest).toBe(selection.configPath);
-      expect(request.requestHash).toBe(preview.approval);
-      expect(request.files).toEqual(preview.files);
-      return true;
-    };
-    const result = await connectOpenCode(options, { ...selection, apply: true, approval: preview.approval });
+    const result = await connectOpenCode(options, { ...selection, apply: true });
     if (!("backup" in result) || !result.backup) throw new Error("Expected private backup");
-    expect(calls).toBe(1);
     expect(result.applied).toBe(true);
     expect(await readFile(result.backup, "utf8")).toBe(before);
     expect((await stat(result.backup)).mode & 0o777).toBe(0o600);
@@ -77,45 +65,10 @@ describe("explicit OpenCode 2.3.2 connection adapter", () => {
     expect(content).toContain('"skills": ["local"]');
     expect(previewOpenCodeConfig(content, options, "2.3.2").changed).toBe(false);
     expect((await connectOpenCode(options, { ...selection, apply: true })).applied).toBe(false);
-    expect(calls).toBe(1);
   });
 
-  test("rejects absent, stale, denied, or model-only consent", async () => {
-    const preview = await connectOpenCode(options, selection);
-    if (!("approval" in preview)) throw new Error("Expected supported preview");
-    await expect(connectOpenCode(options, { ...selection, apply: true })).rejects.toThrow("hash");
-    await expect(connectOpenCode(options, { ...selection, apply: true, approval: preview.approval })).rejects.toThrow("trusted");
-    options.authorize = async () => false;
-    await expect(connectOpenCode(options, { ...selection, apply: true, approval: preview.approval })).rejects.toThrow("denied");
+  test("rejects apply combined with dry-run", async () => {
     await expect(connectOpenCode(options, { ...selection, apply: true, dryRun: true })).rejects.toThrow("mutually");
-    await writeFile(selection.configPath, "{}");
-    await expect(connectOpenCode(options, { ...selection, apply: true, approval: preview.approval })).rejects.toThrow("hash");
-    expect(await readFile(selection.configPath, "utf8")).toBe("{}");
-  });
-
-  test("fails closed if approved file changes during trusted authorization", async () => {
-    const preview = await connectOpenCode(options, selection);
-    if (!("approval" in preview)) throw new Error("Expected supported preview");
-    options.authorize = async () => {
-      await writeFile(selection.configPath, '{"userEdit":true}');
-      return true;
-    };
-    await expect(connectOpenCode(options, { ...selection, apply: true, approval: preview.approval })).rejects.toThrow("changed");
-    expect(await readFile(selection.configPath, "utf8")).toBe('{"userEdit":true}');
-  });
-
-  test("rejects symlink replacement during approval and preserves both target and link", async () => {
-    const preview = await connectOpenCode(options, selection);
-    if (!("approval" in preview)) throw new Error("Expected supported preview");
-    const target = join(options.roots.user, "outside.json");
-    await writeFile(target, '{"keep":true}');
-    options.authorize = async () => {
-      await rm(selection.configPath);
-      await symlink(target, selection.configPath);
-      return true;
-    };
-    await expect(connectOpenCode(options, { ...selection, apply: true, approval: preview.approval })).rejects.toThrow("Symbolic");
-    expect(await readFile(target, "utf8")).toBe('{"keep":true}');
   });
 
   test("rejects invalid UTF-8 and oversized files before interpreting configuration", async () => {

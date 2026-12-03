@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { semanticsFixture, semanticWrite } from "./fixtures/agent-semantics.js";
+import { semanticsFixture } from "./fixtures/agent-semantics.js";
 import { workflowCli } from "./fixtures/agent-workflow.js";
 
 const registries = [
@@ -34,27 +34,23 @@ test("all nine native registries persist valid documents and roll back invalid r
     for (const item of registries) {
       const identity = { kind: item.kind, id: "semantic-fixture", scope: "user" };
       const document = item.raw === undefined ? { value: item.value } : { raw: item.raw };
-      const saved = await semanticWrite(ctx, "arise_registry_save", `registry_${item.kind}_save`, { ...identity, ...document });
+      const saved = await ctx.data("arise_registry_save", { ...identity, ...document });
       expect(saved).toMatchObject({ ok: true });
       const before = await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id });
       const cli = await workflowCli(ctx.fixture, ["registry", "get", item.kind, identity.id]);
       expect(cli.code).toBe(0);
       expect(JSON.parse(cli.stdout)).toMatchObject({ data: before });
       const rejected = { ...identity, value: item.invalid };
-      ctx.allow(`registry_${item.kind}_save`, rejected);
       const response = await ctx.client.callTool({ name: "arise_registry_save", arguments: rejected });
       expect(response.isError).toBe(true);
       expect(response.structuredContent).toMatchObject({ error: { httpStatus: 422 } });
       expect(await ctx.data("arise_registry_get", { kind: item.kind, id: identity.id })).toEqual(before);
-      expect(
-        await semanticWrite(ctx, "arise_registry_set_enabled", `registry_${item.kind}_set_enabled`, { ...identity, enabled: false }),
-      ).toMatchObject({ ok: true });
-      expect(await semanticWrite(ctx, "arise_registry_delete", `registry_${item.kind}_delete`, identity)).toMatchObject({ ok: true });
+      expect(await ctx.data("arise_registry_set_enabled", { ...identity, enabled: false })).toMatchObject({ ok: true });
+      expect(await ctx.data("arise_registry_delete", identity)).toMatchObject({ ok: true });
       expect((await ctx.client.callTool({ name: "arise_registry_get", arguments: { kind: item.kind, id: identity.id } })).isError).toBe(
         true,
       );
     }
-    expect(ctx.approvals.length).toBeGreaterThan(30);
   } finally {
     await ctx.close();
   }
@@ -82,7 +78,7 @@ test("all three authored native definitions retain exact nested schemas and reje
   try {
     for (const item of cases) {
       const identity = { scope: "user", kind: item.kind, id: "fixture.semantic" };
-      expect(await semanticWrite(ctx, "arise_definition_save", "definition_save", { ...identity, value: item.value })).toMatchObject({
+      expect(await ctx.data("arise_definition_save", { ...identity, value: item.value })).toMatchObject({
         ok: true,
       });
       const file = join(ctx.fixture.ariseHome, item.kind, "fixture.semantic.yaml");
@@ -92,10 +88,9 @@ test("all three authored native definitions retain exact nested schemas and reje
       expect(cli.code).toBe(0);
       expect(JSON.parse(cli.stdout)).toMatchObject({ data: { value: item.value } });
       const invalid = { ...identity, value: item.invalid };
-      ctx.allow("definition_save", invalid);
       expect((await ctx.client.callTool({ name: "arise_definition_save", arguments: invalid })).isError).toBe(true);
       expect(await readFile(file, "utf8")).toBe(before);
-      expect(await semanticWrite(ctx, "arise_definition_delete", "definition_delete", identity)).toMatchObject({ ok: true });
+      expect(await ctx.data("arise_definition_delete", identity)).toMatchObject({ ok: true });
     }
   } finally {
     await ctx.close();

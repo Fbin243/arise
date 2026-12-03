@@ -11,6 +11,9 @@ export function questValues(d: EngineDeps, questId: string, extra: Record<string
   for (const [step, fields] of Object.entries(d.store.outputs.all(questId))) {
     for (const [field, value] of Object.entries(fields)) outputs[`steps.${step}.outputs.${field}`] = value;
   }
+  for (const step of d.store.steps.list(questId)) {
+    outputs[`steps.${step.step_id}.outputs.file`] = step.output_file ?? "";
+  }
   return {
     ...facts,
     ...eventContext(lastEvent(d, questId)),

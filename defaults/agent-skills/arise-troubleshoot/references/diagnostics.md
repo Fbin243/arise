@@ -6,7 +6,7 @@ Compatibility: API 1, config 1, protocol 2. Sources: `docs/recovery.md`, `docs/a
 
 409 may carry worktree confirmation reasons or ownership/conflict details; 422 can carry schema problems or routing suggestions; 501 means an unsupported provider connection method, not permission to try arbitrary commands. Do not lose structured errors or auto-retry writes.
 
-GET health is minimal liveness; system status reports STOP separately. Doctor can initiate checks and requires trusted authorization. Registry validation can fail from unrelated enabled bundles; isolate intended workflow readiness without claiming all validation passed. A missing supported runtime needs explicit installation authority, not provider changes. Inspect actual daemon diagnostics and runtime resolution before proposing a path change.
+GET health is minimal liveness; system status reports STOP separately. Doctor can initiate checks; ask the user first. Registry validation can fail from unrelated enabled bundles; isolate intended workflow readiness without claiming all validation passed. A missing supported runtime needs explicit installation authority, not provider changes. Inspect actual daemon diagnostics and runtime resolution before proposing a path change.
 
 Diagnostic HTTP bounds, only when an installed named frontend exposes them: activity limit 1–200, daemon logs tail 1–5000, watch history limit 1–500. Sessions has search/filter/limit; metrics supports JSON/Prometheus; analytics uses time/repo/group filters. Do not invent pagination for whole quest collections/transcripts. Preserve unknown/truncated markers, freshness and search semantics.
 
@@ -16,6 +16,6 @@ Evidence handoff: version, nonsecret connection identity, exact operation/ID, ti
 
 ## Bounded diagnostics
 
-Doctor GET can initiate checks and is gated by trusted MCP authorization, unlike narrower system health/status reads. Preserve that refusal rather than bypassing it. Bounded summaries, exact/prefix identity, explicit-session transcript pages, CLI NDJSON and MCP event/log observation are implemented only through their advertised named frontends; legacy collections remain unchanged. Event/log observation shares one bounded client transport, including stalled-open/read deadlines, cancellation cleanup and redaction. Reconnecting provides a new live observation, not replay.
+Doctor GET can initiate checks, unlike narrower system health/status reads. Bounded summaries, exact/prefix identity, explicit-session transcript pages, CLI NDJSON and MCP event/log observation are implemented only through their advertised named frontends; legacy collections remain unchanged. Event/log observation shares one bounded client transport, including stalled-open/read deadlines, cancellation cleanup and redaction. Reconnecting provides a new live observation, not replay.
 
 Native transcript errors distinguish unsupported (501), invalid cursor (400), byte overflow (413), deadline/cancellation (504) and upstream failure (502), with unknown completeness on failure. Inspect returned client/runtime compatibility metadata; upstream storage work remains unverified. Sources: `packages/mcp/src/system-tools.ts`, `packages/mcp/src/observe-tools.ts`, `packages/client/src/observation.ts`, `packages/server/src/http/routes-transcript-pages.ts`.

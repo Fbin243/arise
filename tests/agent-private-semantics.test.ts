@@ -36,9 +36,7 @@ test("synthetic private provider flow traverses real MCP daemon schemas SDK adap
   try {
     expect((await app.request("/api/provider-profiles")).status).toBe(401);
     const input = { id: "fixture", kind: "key", methodId: "key", keyRef: "secret:1111111111111111", label: "Fixture" };
-    expect((await mcp.client.callTool({ name: "arise_provider_connect", arguments: input })).isError).toBe(true);
-    expect(secrets.size).toBe(2);
-    const result = await mcp.write("arise_provider_connect", "provider_connect", input);
+    const result = await mcp.data("arise_provider_connect", input);
     expect(result).toEqual({ ok: true });
     expect(JSON.stringify(result)).not.toContain("synthetic-key-one");
     const profile = fixture.credentials[0];
@@ -47,7 +45,6 @@ test("synthetic private provider flow traverses real MCP daemon schemas SDK adap
     expect((await stat(fixture.file)).mode & 0o777).toBe(0o600);
     expect(await readFile(fixture.file, "utf8")).toContain("synthetic-key-one");
     const calls = fixture.calls.length;
-    mcp.allow("provider_connect", input);
     expect((await mcp.client.callTool({ name: "arise_provider_connect", arguments: input })).isError).toBe(true);
     expect(fixture.calls).toHaveLength(calls);
     expect(fixture.credentials).toHaveLength(1);
@@ -55,7 +52,7 @@ test("synthetic private provider flow traverses real MCP daemon schemas SDK adap
       "synthetic-key-one",
     );
     expect(
-      await mcp.write("arise_provider_profile_rename", "provider_profile_rename", {
+      await mcp.data("arise_provider_profile_rename", {
         provider: "fixture",
         profile: profile.id,
         label: "Renamed",
@@ -64,22 +61,19 @@ test("synthetic private provider flow traverses real MCP daemon schemas SDK adap
     expect(fixture.credentials[0]?.label).toBe("Renamed");
     fixture.refuseLabel(true);
     const replacement = { id: "fixture", kind: "key", methodId: "key", keyRef: "secret:2222222222222222", replaceProfile: profile.id };
-    mcp.allow("provider_connect", replacement);
     const failed = await mcp.client.callTool({ name: "arise_provider_connect", arguments: replacement });
     expect(failed.isError).toBe(true);
     expect(JSON.stringify(failed)).not.toContain("synthetic-key-two");
     expect(fixture.credentials).toHaveLength(1);
     expect(fixture.credentials[0]).toMatchObject({ id: profile.id, active: true, label: "Renamed" });
     expect(await readFile(fixture.file, "utf8")).not.toContain("synthetic-key-two");
-    expect(await mcp.write("arise_provider_profile_settings_set", "provider_profile_settings_set", { autoSwitch: false })).toEqual({
+    expect(await mcp.data("arise_provider_profile_settings_set", { autoSwitch: false })).toEqual({
       autoSwitch: false,
     });
     expect(await mcp.data("arise_provider_profile_settings_get")).toEqual({ autoSwitch: false });
     expect(fileProfileSettings(join(context.dir, "profile-settings.json")).read()).toEqual({ autoSwitch: false });
     fixture.refuseLabel(false);
-    expect(
-      await mcp.write("arise_provider_profile_delete", "provider_profile_delete", { provider: "fixture", profile: profile.id }),
-    ).toMatchObject({ ok: true });
+    expect(await mcp.data("arise_provider_profile_delete", { provider: "fixture", profile: profile.id })).toMatchObject({ ok: true });
     expect(fixture.credentials).toEqual([]);
   } finally {
     await mcp.close();
@@ -98,7 +92,6 @@ test("native saved model prices are read-only and invented nested price config r
       scope: "user",
       value: { modelPrices: { fixture: { cost: { input: 0, output: -1, tiers: [{ cache: { read: false } }] } } } },
     };
-    ctx.allow("config_set", invalid);
     expect((await ctx.client.callTool({ name: "arise_config_set", arguments: invalid })).structuredContent).toMatchObject({
       error: { httpStatus: 422 },
     });

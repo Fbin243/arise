@@ -97,10 +97,11 @@ function instrumentPorts(fake: ReturnType<typeof makeFakePorts>, log: string[], 
 
 function instrumentEngine(engine: QuestService, log: string[]): void {
   const { store, life } = engine;
-  const setStep = store.steps.set.bind(store.steps);
-  store.steps.set = (questId, stepId, status, detail = null) => {
+  const projectStep = store.steps.project.bind(store.steps);
+  store.steps.project = (questId, stepId, status, output) => {
+    const { detail } = output;
     log.push(`step ${stepId} ${status}${detail === null ? "" : ` | ${detail}`}`);
-    setStep(questId, stepId, status, detail);
+    projectStep(questId, stepId, status, output);
   };
   const addEvent = store.events.add.bind(store.events);
   store.events.add = (e) => {

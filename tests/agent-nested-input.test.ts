@@ -3,7 +3,6 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ready, startOnboarding, stopOnboarding, type OnboardingFixture } from "./fixtures/agent-onboarding.js";
 import { completedWorkflow, workflowCli, workflowData, workflowMcp } from "./fixtures/agent-workflow.js";
-import type { ApprovalRequest } from "../packages/mcp/src/tools.js";
 
 const fixtures: OnboardingFixture[] = [];
 
@@ -15,7 +14,6 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
   const fixture = await startOnboarding();
   fixtures.push(fixture);
   await ready(fixture);
-  const approvals: ApprovalRequest[] = [];
   const saved = {
     kind: "pipelines",
     id: "nested-input",
@@ -34,20 +32,7 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
     mode: "autonomous",
     key: "nested-ingress-once",
   };
-  const origin = `http://127.0.0.1:${fixture.port}`;
-  const approved = [
-    { operation: "registry_pipelines_save", input: saved },
-    { operation: "request_submit", input: request },
-  ];
-  const mcp = await workflowMcp(fixture, {
-    approve: async (decision) => {
-      approvals.push(decision);
-      return (
-        decision.target === origin &&
-        approved.some((item) => item.operation === decision.operation && JSON.stringify(item.input) === JSON.stringify(decision.input))
-      );
-    },
-  });
+  const mcp = await workflowMcp(fixture);
   try {
     expect(await workflowData(mcp.client, "arise_registry_save", saved)).toMatchObject({ ok: true });
     const accepted = await workflowData(mcp.client, "arise_request_submit", request);
@@ -56,14 +41,14 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
     const detail = await completedWorkflow(mcp.client, id);
     expect(detail).toMatchObject({ status: "cleared", costUsd: 0, sessions: [], facts: { ...request.facts, verified: true } });
     expect(await workflowData(mcp.client, "arise_request_submit", request)).toMatchObject({ id });
-    const before = { calls: mcp.calls.length, approvals: approvals.length };
+    const before = { calls: mcp.calls.length };
     const rejected = await mcp.client.callTool({
       name: "arise_quest_signal",
       arguments: { id, signal: { kind: "stop", quest: "different-quest", reason: "fixture mismatch" } },
     });
     expect(rejected.isError).toBe(true);
     expect(rejected.structuredContent).toMatchObject({ error: { httpStatus: 400 } });
-    expect({ calls: mcp.calls.length, approvals: approvals.length }).toEqual(before);
+    expect({ calls: mcp.calls.length }).toEqual(before);
     expect(mcp.calls.some((call) => /\/providers\/|\/agents\/ask|\/scripts\/test/.test(call.path))).toBe(false);
   } finally {
     await mcp.client.close();
@@ -71,7 +56,7 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
   }
 }, 30000);
 
-test("spawned JSON CLI validates nested maps before consent and never treats an input confirmation as authority", async () => {
+test("spawned JSON CLI validates nested maps before dispatch and runs valid submissions directly", async () => {
   const fixture = await startOnboarding();
   fixtures.push(fixture);
   await ready(fixture);
@@ -88,7 +73,6 @@ test("spawned JSON CLI validates nested maps before consent and never treats an 
   expect(overflow.code).toBe(1);
   expect(JSON.parse(overflow.stdout)).toMatchObject({ error: { code: "INVALID_INPUT" } });
   await writeFile(path, JSON.stringify({ text: "task", facts: { nested: [0, false, null] }, body: false }));
-  const denied = await workflowCli(fixture, ["quest", "submit", "--input", path]);
-  expect(denied.code).toBe(1);
-  expect(JSON.parse(denied.stdout)).toMatchObject({ error: { code: "CONFIRMATION_REQUIRED", operation: "request_submit" } });
+  const submitted = await workflowCli(fixture, ["quest", "submit", "--input", path]);
+  expect(JSON.parse(submitted.stdout)).not.toMatchObject({ error: { code: "CONFIRMATION_REQUIRED" } });
 }, 30000);

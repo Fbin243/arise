@@ -1,4 +1,5 @@
 export type { WatchSpec, WatchBind, EngineDeps } from "./exec/deps.js";
+export { OutputFiles } from "./output-files.js";
 export { bindWaitWatch, waitKey, STEP_WATCH } from "./exec/wait-watch.js";
 export { enterQuest, leaveQuest, enterNamed, keepHolds, leave, HOLD_LEASE_MS, type Hold, type HoldClock } from "./exec/holds.js";
 export { questBindings } from "./telemetry/bindings.js";

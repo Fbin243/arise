@@ -18,7 +18,7 @@ arise pack verify
 
 Use a reviewed copy of the sample directory if you installed only the binary. These are daemon-side paths; the CLI resolves relative paths from its current directory, but the daemon must be able to access them. Only `pack init` works without a daemon.
 
-Before installation, arise lists scripts, commands, declared permissions, environment/secret names and required binaries. Inspect their source before confirming. Inspection copies/downloads files but does not run pack scripts; testing does execute trusted scripts. Updates show changed manifest and script content. Without an interactive terminal, installation requires `--yes`; that flag explicitly approves the trust request, not merely skips display.
+Before installation, arise lists scripts, commands, declared permissions, environment/secret names and required binaries. Inspect their source before installing. Inspection copies/downloads files but does not run pack scripts; testing does execute trusted scripts. Updates show changed manifest and script content. `pack add` prints that review and then installs without prompting.
 
 Expect `general` in `pack list` and an `ok` result from `pack verify`. This confirms installation and locked content, not model or agent readiness. Read [general's prerequisites](../examples/packs/general/README.md) before running a quest. Installation can report reload warnings for missing models or unrelated bundled integration credentials; do not ignore warnings about the workflow you intend to run.
 
@@ -46,12 +46,12 @@ User installations live under `$ARISE_HOME/packs/<owner>/<pack>/<version>/` (`~/
 Choose the command for the task; replace `owner/pack` with an installed id:
 
 - `arise pack outdated`: inspect upstream versions or commits.
-- `arise pack update owner/pack`: review changes and confirm an update.
+- `arise pack update owner/pack`: show changes and install the update.
 - `arise pack verify`: compare installed contents with the selected scope's lock.
 - `arise pack restore`: review and install missing locked contents, using the recorded commit and hash even if a tag moved.
 - `arise pack remove owner/pack`: remove the pack, update the lock and prune orphaned implicit dependencies.
 
-Update/restore require confirmation, or explicit `--yes`. Installed files are read-only and version contents are immutable through the installer. The owning user can still change file permissions; this is not tamper-proof storage. Updates remove superseded installed versions, so do not rely on them as a rollback archive. Changing contents requires a new version or explicit removal before reinstalling that version.
+Update and restore install without prompting. Installed files are read-only and version contents are immutable through the installer. The owning user can still change file permissions; this is not tamper-proof storage. Updates remove superseded installed versions, so do not rely on them as a rollback archive. Changing contents requires a new version or explicit removal before reinstalling that version.
 
 Restore will not overwrite an existing mismatched immutable version. To repair tampering, first stop relevant automation and preserve `packs.lock` and the affected contents. Move only that exact installed version directory to a recovery location, then restore and verify. Do not remove broad pack/home directories. `pack remove` is not a repair shortcut: it changes the lock and dependency set.
 

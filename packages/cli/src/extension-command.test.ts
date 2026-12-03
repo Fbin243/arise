@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AriseApi } from "./api.js";
 import { integrationSurfaceCommands, packSurfaceCommands } from "./extension-command.js";
-import { registerLocalApproval, runOutput } from "./output.js";
+import { runOutput } from "./output.js";
 
 interface Observed {
   method: string;
@@ -54,12 +54,10 @@ beforeAll(async () => {
 beforeEach(() => {
   requests.length = 0;
   status = 200;
-  registerLocalApproval();
   log = spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => {
   log.mockRestore();
-  registerLocalApproval();
   process.exitCode = 0;
 });
 afterAll(async () => {
@@ -82,13 +80,7 @@ test("pack get splits exact owner/name and scopes user/project views without lea
   expect(log.mock.calls[0]?.[0]).toContain("fixture warning");
 });
 
-test("review phases require separate approval and never automatically install", async () => {
-  const approvals: unknown[] = [];
-  registerLocalApproval(async (request) => {
-    approvals.push(request);
-    expect(requests.length).toBe(approvals.length - 1);
-    return true;
-  });
+test("review phases run unattended and never automatically install", async () => {
   await runCommand(pack, { rawArgs: ["inspect", "github:fixture/tool@v1", ...project] });
   await runCommand(pack, { rawArgs: ["update-review", "fixture/tool", ...user] });
   await runCommand(pack, { rawArgs: ["restore-review", ...project] });
@@ -101,17 +93,24 @@ test("review phases require separate approval and never automatically install", 
     { method: "POST", path: "/api/packs/update", body: { id: "fixture/tool", scope: "user" } },
     { method: "POST", path: "/api/packs/restore", body: { scope: "project", repo: "registered-fixture" } },
   ]);
-  expect(approvals).toMatchObject([
-    { operation: "pack_inspect" },
-    { operation: "pack_update_review" },
-    { operation: "pack_restore_review" },
-  ]);
+});
+
+test("JSON pack reviews run in JSON mode", async () => {
+  for (const rawArgs of [
+    ["inspect", "github:fixture/tool@v1", ...user],
+    ["update-review", "fixture/tool", ...user],
+    ["restore-review", ...user],
+  ]) {
+    await runOutput(true, () => runCommand(pack, { rawArgs }));
+    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toHaveProperty("data");
+    expect(process.exitCode).not.toBe(1);
+  }
+  expect(requests.map((request) => request.path)).toEqual(["/api/packs/inspect", "/api/packs/update", "/api/packs/restore"]);
 });
 
 test("install and cancel preserve distinct content-bound token inputs and native warnings", async () => {
   const install = await input({ token: "review-one", confirm: "review-one" });
   const cancel = await input({ token: "review-two" });
-  registerLocalApproval(async () => true);
   await runCommand(pack, { rawArgs: ["install", "--input", install] });
   await runCommand(pack, { rawArgs: ["cancel", "--input", cancel] });
   expect(requests).toMatchObject([
@@ -122,7 +121,6 @@ test("install and cancel preserve distinct content-bound token inputs and native
 });
 
 test("settings-set transmits full optional enabled and config body under explicit target", async () => {
-  registerLocalApproval(async () => true);
   for (const body of [{ enabled: false, config: { nested: { flag: true } } }, { enabled: true }, { config: {} }]) {
     await runCommand(pack, { rawArgs: ["settings-set", "fixture/tool", ...project, "--input", await input(body)] });
     expect(requests.at(-1)).toMatchObject({
@@ -136,11 +134,6 @@ test("settings-set transmits full optional enabled and config body under explici
 });
 
 test("integration children preserve all views, value configuration and enabled booleans", async () => {
-  const approvals: string[] = [];
-  registerLocalApproval(async (request) => {
-    approvals.push(request.operation);
-    return true;
-  });
   await runCommand(integration, { rawArgs: ["list", ...user] });
   await runCommand(integration, { rawArgs: ["get", "fixture.integration", ...project] });
   await runCommand(integration, {
@@ -158,7 +151,6 @@ test("integration children preserve all views, value configuration and enabled b
   expect(requests[2]).toMatchObject({ scope: "project", repo: "registered-fixture", body: { value: { feature: ["one", "two"] } } });
   expect(requests[3]?.body).toEqual({ enabled: true });
   expect(requests[4]?.body).toEqual({ enabled: false });
-  expect(approvals).toEqual(["integration_config_set", "integration_enable", "integration_disable"]);
 });
 
 test("unsafe exact ids and contradictory or incomplete scopes fail before HTTP", async () => {
@@ -179,25 +171,19 @@ test("unsafe exact ids and contradictory or incomplete scopes fail before HTTP",
   expect(requests).toHaveLength(0);
 });
 
-test("invalid settings/config/token input is rejected locally without approval", async () => {
+test("invalid settings/config/token input is rejected locally", async () => {
   const cases = [
     { command: pack, args: ["settings-set", "fixture/tool", ...user], bodies: [{}, { enabled: "false" }, { config: [] }, { extra: 1 }] },
     { command: integration, args: ["config-set", "fixture", ...user], bodies: [{}, { value: [] }, { value: {}, extra: 1 }] },
     { command: pack, args: ["install"], bodies: [{ token: "x" }, { token: "", confirm: "" }, { token: "x", confirm: "x", extra: true }] },
     { command: pack, args: ["cancel"], bodies: [{ token: 1 }, { token: "x", confirm: "x" }, { token: "x".repeat(4097) }] },
   ];
-  let approvals = 0;
-  registerLocalApproval(async () => {
-    approvals++;
-    return true;
-  });
   for (const item of cases) {
     for (const body of item.bodies)
       await expect(runCommand(item.command, { rawArgs: [...item.args, "--input", await input(body)] })).rejects.toMatchObject({
         code: "INVALID_INPUT",
       });
   }
-  expect(approvals).toBe(0);
   expect(requests).toHaveLength(0);
 });
 
@@ -211,28 +197,8 @@ test("malformed, invalid UTF-8, unreadable and oversized input fail without HTTP
   expect(requests).toHaveLength(0);
 });
 
-test("no approval, denied approval and JSON mode cannot mutate or run network reviews", async () => {
-  const commands = [
-    { command: pack, args: ["inspect", "https://fixture.invalid/tool", ...user] },
-    { command: pack, args: ["install", "--input", await input({ token: "x", confirm: "x" })] },
-    { command: integration, args: ["enable", "fixture", ...user] },
-    { command: integration, args: ["disable", "fixture", ...user] },
-  ];
-  for (const item of commands) {
-    registerLocalApproval();
-    await expect(runCommand(item.command, { rawArgs: item.args })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async () => false);
-    await expect(runCommand(item.command, { rawArgs: item.args })).rejects.toMatchObject({ code: "CONFIRMATION_REQUIRED" });
-    registerLocalApproval(async () => true);
-    await runOutput(true, () => runCommand(item.command, { rawArgs: item.args }));
-    expect(log.mock.calls.at(-1)?.[0]).toContain("CONFIRMATION_REQUIRED");
-  }
-  expect(requests).toHaveLength(0);
-});
-
 test("server content mismatch errors retain details and are never retried", async () => {
   status = 409;
-  registerLocalApproval(async () => true);
   await expect(
     runCommand(pack, { rawArgs: ["install", "--input", await input({ token: "review-one", confirm: "mismatch" })] }),
   ).rejects.toMatchObject({ status: 409, problems: ["content changed"] });
@@ -253,8 +219,6 @@ test("private redirected stdin supports explicit review tokens without literal t
     import { defineCommand, runCommand } from "citty";
     import { AriseApi } from ${JSON.stringify(new URL("./api.ts", import.meta.url).pathname)};
     import { packSurfaceCommands } from ${JSON.stringify(new URL("./extension-command.ts", import.meta.url).pathname)};
-    import { registerLocalApproval } from ${JSON.stringify(new URL("./output.ts", import.meta.url).pathname)};
-    registerLocalApproval(async () => true);
     const client = new AriseApi({
       baseUrl: "http://127.0.0.1:12345",
       fetchImpl: async (request, init) => Response.json({ body: JSON.parse(String(init?.body)) }),

@@ -15,7 +15,7 @@ async function connected(f: ReturnType<typeof upgradeFixture>, options: ServerOp
   return client;
 }
 
-test("actual upgrade HTTP contract is discoverable, authenticated, approval-gated and never implies apply readiness", async () => {
+test("actual upgrade HTTP contract is discoverable, authenticated and never implies apply readiness", async () => {
   const f = upgradeFixture();
   const client = await connected(f);
   try {
@@ -25,15 +25,6 @@ test("actual upgrade HTTP contract is discoverable, authenticated, approval-gate
     expect(names).not.toContain("arise_upgrade_commit");
     expect(names).not.toContain("arise_upgrade_hold");
     expect(names).not.toContain("arise_upgrade_readiness");
-    for (const [name, input] of [
-      ["arise_upgrade_check", {}],
-      ["arise_upgrade_inspect", { preview: true }],
-      ["arise_upgrade_apply", { inspectionToken: "expired", confirm: "digest", idempotencyKey: "key" }],
-      ["arise_upgrade_operation_cancel", { id: "op1" }],
-    ] as const) {
-      expect((await client.callTool({ name, arguments: input })).isError).toBe(true);
-    }
-    expect(f.counters).toEqual({ discovery: 0, downloads: 0, spawn: 0 });
     const denied = await fetch(`${f.origin}/api/version`, { headers: { authorization: "Bearer wrong" } });
     expect(denied.status).toBe(401);
   } finally {
@@ -42,16 +33,11 @@ test("actual upgrade HTTP contract is discoverable, authenticated, approval-gate
   }
 });
 
-test("exact fixture approvals preserve native apply idempotency, operation errors, cancellation and replay-gap snapshot", async () => {
+test("exact fixture requests preserve native apply idempotency, operation errors, cancellation and replay-gap snapshot", async () => {
   const f = upgradeFixture();
   const body = { inspectionToken: "expired", confirm: "digest", idempotencyKey: "key" };
   f.journal("op1").append("inspected", { key: "key", digest: "digest", target: "1.1.0" });
-  const client = await connected(f, {
-    approve: async (request) =>
-      request.target === f.origin &&
-      ((request.operation === "upgrade_apply" && JSON.stringify(request.input) === JSON.stringify(body)) ||
-        (request.operation === "upgrade_operation_cancel" && request.input["id"] === "op1")),
-  });
+  const client = await connected(f);
   try {
     for (let index = 0; index < 2; index++) {
       const accepted = await client.callTool({ name: "arise_upgrade_apply", arguments: body });
@@ -81,7 +67,7 @@ test("exact fixture approvals preserve native apply idempotency, operation error
   }
 });
 
-test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and cannot authorize network discovery", async () => {
+test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and runs network discovery directly", async () => {
   const f = upgradeFixture();
   f.journal("op1").append("inspected", { target: "1.1.0" });
   f.journal("op1").append("aborted", { code: "cancelled", message: "fixture cancellation" });
@@ -118,22 +104,18 @@ test("spawned CLI reads actual operation and replay snapshot as JSON/NDJSON and 
       { type: "event", event: "snapshot", data: { id: "op1", seq: 2, outcome: "aborted" } },
       { type: "summary", count: 1, timedOut: false, truncated: false },
     ]);
-    const denied = await run(["check", "--refresh"]);
-    expect(denied.code).toBe(1);
-    expect(denied.frames).toMatchObject([{ error: { code: "CONFIRMATION_REQUIRED" } }]);
-    expect(f.counters).toEqual({ discovery: 0, downloads: 0, spawn: 0 });
+    const check = await run(["check", "--refresh"]);
+    expect(JSON.stringify(check.frames)).not.toContain("CONFIRMATION_REQUIRED");
+    expect(f.counters.downloads).toBe(0);
+    expect(f.counters.spawn).toBe(0);
   } finally {
     await f.close();
   }
 });
 
-test("approved fixture discovery and preview retain actual unavailable-release blockers without downloads or apply authority", async () => {
+test("fixture discovery and preview retain actual unavailable-release blockers without downloads or apply authority", async () => {
   const f = upgradeFixture();
-  const client = await connected(f, {
-    approve: async (request) =>
-      request.target === f.origin &&
-      (request.operation === "upgrade_check" || (request.operation === "upgrade_inspect" && request.input["preview"] === true)),
-  });
+  const client = await connected(f);
   try {
     const check = await client.callTool({ name: "arise_upgrade_check", arguments: { channel: "stable", refresh: true } });
     expect(check.isError).not.toBe(true);

@@ -3,7 +3,7 @@ import { type SubCommandsDef, defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { controlKeys, controlRepo, controlResult, controlSafety, controlScope, controlText } from "./control-command.js";
 import { objectValue, readInput } from "./input.js";
-import { CliError, requirePrivateConfirmation } from "./output.js";
+import { CliError } from "./output.js";
 
 type Args = Record<string, unknown>;
 type GuardOperation = "list" | "get" | "save" | "enable" | "disable" | "delete" | "test";
@@ -48,21 +48,17 @@ async function guardRun(client: AriseApi, operation: GuardOperation, args: Args)
   if (operation === "get") return unwrap(resource[":id"].$get({ param, query }));
   if (operation === "test") {
     const json = testInput(await readInput(controlText(args["input"], "--input")));
-    await requirePrivateConfirmation("guardrail_test", { param, query, json });
     return unwrap(resource[":id"].test.$post({ param, query, json }));
   }
   const target = controlScope(args);
   if (operation === "save") {
     const json = guardInput(await readInput(controlText(args["input"], "--input")));
-    await requirePrivateConfirmation("guardrail_save", { param, query: target, json });
     return unwrap(resource[":id"].$put({ param, query: target, json }));
   }
   if (operation === "delete") {
-    await requirePrivateConfirmation("guardrail_delete", { param, query: target });
     return unwrap(resource[":id"].$delete({ param, query: target }));
   }
   const json = { enabled: operation === "enable" };
-  await requirePrivateConfirmation(`guardrail_${operation}`, { param, query: target, json });
   return unwrap(resource[":id"].$patch({ param, query: target, json }));
 }
 
@@ -105,11 +101,9 @@ async function hookRun(client: AriseApi, operation: HookOperation, args: Args): 
   }
   if (operation === "validate") {
     const query = controlRepo(args);
-    await requirePrivateConfirmation("webhook_validate", { param, query });
     return unwrap(resource[":id"].validate.$post({ param, query }));
   }
   const json = hookBody(await readInput(controlText(args["input"], "--input")));
-  await requirePrivateConfirmation("webhook_test", { param, json });
   return unwrap(resource[":id"].test.$post({ param, json }));
 }
 

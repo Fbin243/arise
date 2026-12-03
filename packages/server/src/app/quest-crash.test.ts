@@ -58,7 +58,7 @@ if (${JSON.stringify(boundary)}.endsWith("apply")) engine.worker.handle(JOB_WAIT
   await new Promise(() => {});
 });
 engine.bus.emit("custom.finished", { ok: true }, { key: "finish-once" });
-if (${JSON.stringify(boundary)}.endsWith("apply")) await engine.worker.tick(Date.now() + 1000);
+if (${JSON.stringify(boundary)}.endsWith("apply")) await engine.worker.tick();
 else ready();
 await new Promise(() => {});
 `,

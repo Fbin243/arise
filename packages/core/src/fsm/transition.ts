@@ -1,15 +1,5 @@
 import type { PauseInfo } from "../recovery/policy.js";
-import {
-  DETAIL_MAX,
-  type Effect,
-  type EventType,
-  type LoopOutcome,
-  type ResetCause,
-  type StepEvent,
-  type StepState,
-  type TransitionCtx,
-  type TransitionResult,
-} from "./types.js";
+import type { Effect, EventType, LoopOutcome, ResetCause, StepEvent, StepState, TransitionCtx, TransitionResult } from "./types.js";
 
 const ADMIN: readonly EventType[] = ["reset", "release", "skip", "assume"];
 
@@ -34,18 +24,16 @@ interface Next {
 
 export const CONTENTION_RETRY_MS = 1_000;
 
-const clip = (text: string): string => text.slice(0, DETAIL_MAX);
-
 const seconds = (ms: number): string => `${String(Math.round(ms / 1000))}s`;
 
 function exit(outcome: LoopOutcome, ctx: TransitionCtx, detail: string): Effect {
   if (ctx.rules[outcome]) return { type: "route", outcome, detail };
   const label = { fail: "fail", revise: "changes", timeout: "timed out" }[outcome];
-  return { type: "block", reason: `${ctx.stepId} ${label}: ${clip(detail).slice(0, 500)}` };
+  return { type: "block", reason: `${ctx.stepId} ${label}: ${detail.slice(0, 500)}` };
 }
 
 function outcomeOf(event: Extract<StepEvent, { type: "outcome" }>, ctx: TransitionCtx): Next {
-  const detail = clip(event.detail);
+  const detail = event.detail;
   switch (event.kind) {
     case "success":
       return {
@@ -81,7 +69,7 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
     return {
       state: "failed",
       effects: [
-        { type: "project", status: "fail", detail: clip(`${message} (gave up after ${String(max)} retries)`) },
+        { type: "project", status: "fail", detail: `${message} (gave up after ${String(max)} retries)` },
         {
           type: "block",
           reason: `${ctx.stepId}: transient error persisted, gave up after ${String(max)} retries: ${message.slice(0, 400)}`,
@@ -95,7 +83,7 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
       effects: [
         { type: "counter", kind: "retry", value: n },
         { type: "timeline", kind: "retry", detail: `${ctx.stepId}: transient error while waiting (${tag}): ${message.slice(0, 300)}` },
-        { type: "project", status: "wait", detail: clip(`retrying: ${message}`) },
+        { type: "project", status: "wait", detail: `retrying: ${message}` },
       ],
     };
   }
@@ -104,7 +92,7 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
     state: "retry_wait",
     effects: [
       { type: "counter", kind: "retry", value: n },
-      { type: "project", status: "pending", detail: clip(`retry ${tag} in ${seconds(delayMs)}: ${message}`) },
+      { type: "project", status: "pending", detail: `retry ${tag} in ${seconds(delayMs)}: ${message}` },
       { type: "setPause", pause },
       { type: "schedule", kind: "quest.timer", runAt: pause.until ?? ctx.now + delayMs },
       {
@@ -117,13 +105,13 @@ function transient(state: StepState, message: string, ctx: TransitionCtx): Next 
 }
 
 function contended(state: StepState, message: string, ctx: TransitionCtx): Next {
-  if (state === "waiting") return { state: "waiting", effects: [{ type: "project", status: "wait", detail: clip(`queued: ${message}`) }] };
+  if (state === "waiting") return { state: "waiting", effects: [{ type: "project", status: "wait", detail: `queued: ${message}` }] };
   const until = ctx.now + CONTENTION_RETRY_MS;
   const pause: PauseInfo = { reason: "retry", step: ctx.stepId, detail: message.slice(0, 500), until, at: ctx.now, queued: true };
   return {
     state: "retry_wait",
     effects: [
-      { type: "project", status: "pending", detail: clip(`queued: ${message}`) },
+      { type: "project", status: "pending", detail: `queued: ${message}` },
       { type: "setPause", pause },
       { type: "schedule", kind: "quest.timer", runAt: until },
     ],
@@ -137,7 +125,7 @@ function quota(message: string, ctx: TransitionCtx): Next {
     return {
       state: "failed",
       effects: [
-        { type: "project", status: "fail", detail: clip(message) },
+        { type: "project", status: "fail", detail: message },
         { type: "block", reason: `${ctx.stepId}: quota or credit error persists after ${String(max)} pauses: ${message.slice(0, 400)}` },
       ],
     };
@@ -149,7 +137,7 @@ function quota(message: string, ctx: TransitionCtx): Next {
     state: "paused",
     effects: [
       { type: "counter", kind: "quota", value: n },
-      { type: "project", status: "pending", detail: clip(`paused (quota): ${message}`) },
+      { type: "project", status: "pending", detail: `paused (quota): ${message}` },
       { type: "setPause", pause },
       ...(until === null ? [] : [{ type: "schedule", kind: "quest.timer", runAt: until } satisfies Effect]),
       { type: "pauseClock" },
@@ -176,7 +164,7 @@ function failureOf(state: StepState, event: Extract<StepEvent, { type: "failure"
       return {
         state: "needs_human",
         effects: [
-          { type: "project", status: "halted", detail: clip(message) },
+          { type: "project", status: "halted", detail: message },
           { type: "block", reason: message },
         ],
       };
@@ -185,7 +173,7 @@ function failureOf(state: StepState, event: Extract<StepEvent, { type: "failure"
       return {
         state: "failed",
         effects: [
-          { type: "project", status: "fail", detail: clip(message) },
+          { type: "project", status: "fail", detail: message },
           { type: "block", reason: `error: ${message}` },
         ],
       };
@@ -195,19 +183,25 @@ function failureOf(state: StepState, event: Extract<StepEvent, { type: "failure"
 function decidedOf(event: Extract<StepEvent, { type: "decided" }>, ctx: TransitionCtx): Next {
   switch (event.verdict) {
     case "success":
-      return { state: "succeeded", effects: [{ type: "project", status: "success", detail: clip(event.detail) }] };
+      return { state: "succeeded", effects: [{ type: "project", status: "success", detail: event.detail }] };
     case "revise":
       return {
         state: "failed",
-        effects: [{ type: "project", status: "changes", detail: clip(event.detail) }, exit("revise", ctx, event.detail)],
+        effects: [{ type: "project", status: "changes", detail: event.detail }, exit("revise", ctx, event.detail)],
       };
     case "fail":
       return {
         state: "failed",
-        effects: [{ type: "project", status: "fail", detail: clip(event.detail) }, exit("fail", ctx, event.detail)],
+        effects: [{ type: "project", status: "fail", detail: event.detail }, exit("fail", ctx, event.detail)],
       };
     case "rerun":
-      return { state: "ready", effects: [{ type: "rerun", on: true }] };
+      return {
+        state: "ready",
+        effects: [
+          { type: "project", status: "pending", detail: null },
+          { type: "rerun", on: true },
+        ],
+      };
   }
 }
 
@@ -225,14 +219,14 @@ function next(state: StepState, event: StepEvent, ctx: TransitionCtx): Next {
       return {
         state: "failed",
         effects: [
-          { type: "project", status: "timeout", detail: clip(event.detail) },
+          { type: "project", status: "timeout", detail: event.detail },
           { type: "dropPoll" },
-          { type: "timeline", kind: "timeout", detail: `${ctx.stepId}: ${clip(event.detail).slice(0, 300)}` },
+          { type: "timeline", kind: "timeout", detail: `${ctx.stepId}: ${event.detail.slice(0, 300)}` },
           exit("timeout", ctx, event.detail),
         ],
       };
     case "suspend":
-      return { state: "paused", effects: [{ type: "dropPoll" }, { type: "project", status: "pending", detail: clip(event.detail) }] };
+      return { state: "paused", effects: [{ type: "dropPoll" }, { type: "project", status: "pending", detail: event.detail }] };
     case "timer":
     case "resume":
     case "matched":
@@ -244,13 +238,13 @@ function next(state: StepState, event: StepEvent, ctx: TransitionCtx): Next {
     case "release":
       return { state, effects: [{ type: "dropPoll" }, { type: "clearCounters" }] };
     case "skip":
-      return { state: "skipped", effects: [{ type: "project", status: "success", detail: clip(`skipped: ${event.reason}`) }] };
+      return { state: "skipped", effects: [{ type: "project", status: "success", detail: `skipped: ${event.reason}` }] };
     case "assume":
       return { state: "succeeded", effects: [{ type: "project", status: "success", detail: "assumed" }] };
     case "interrupted":
       return { state: "running", effects: [{ type: "counter", kind: "resume", value: ctx.resume.count + 1 }] };
     case "cancel":
-      return { state: "cancelled", effects: [{ type: "project", status: "halted", detail: clip(event.reason) }] };
+      return { state: "cancelled", effects: [{ type: "project", status: "halted", detail: event.reason }] };
   }
 }
 
