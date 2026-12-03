@@ -145,6 +145,29 @@ test("assistant Markdown preview does not treat unmatched or escaped backticks a
   expect(named<HTMLAnchorElement>("a", "#321").href).toBe("https://github.com/tools/demo/issues/321");
 });
 
+test("assistant Markdown previews bound parsing even when a huge hidden tail contains a code closer", async () => {
+  const value = repositoryContext({ "pr.repo": "tools/demo" });
+  const guide = "[guide](https://example.com/guide)";
+  const snippet = "https://example.com/uncertain #321";
+  const tail = "word **bold** https://example.com/hidden ".repeat(15000);
+  const visible = " visible".repeat(40);
+  const closed = `${guide} \`closed\` ${snippet}${visible} ${tail}`;
+  const unresolved = `${guide} \` ${snippet}${visible} ${tail}\``;
+  const started = performance.now();
+  await render(createElement(RepositoryLinks.Provider, { value },
+    createElement(ExpandableMarkdown, { text: closed, selected: 0 }),
+    createElement(ExpandableMarkdown, { text: unresolved, selected: 0 }),
+  ));
+  expect(performance.now() - started).toBeLessThan(250);
+  const destinations = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  expect(destinations).toEqual([
+    "https://example.com/guide", "https://example.com/uncertain", "https://github.com/tools/demo/issues/321",
+    "https://example.com/guide",
+  ]);
+  expect([...container.querySelectorAll("code")].map((node) => node.textContent?.slice(0, snippet.length))).toEqual(["closed", snippet]);
+  expect(container.textContent?.length).toBeLessThan(650);
+});
+
 test("Markdown keeps punctuation outside email autolinks after decoding text", async () => {
   await render(<Markdown text="Email &#40;first&#64;example.com&#41; and &#91;second&#64;example.com&#93;." />);
   expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([

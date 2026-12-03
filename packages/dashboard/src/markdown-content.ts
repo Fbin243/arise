@@ -54,11 +54,29 @@ function spanningCodeStart(node: MarkdownNode, cutoff: number): number | undefin
   return undefined;
 }
 
+function uncertainCodeStart(prefix: string): number {
+  const delimiters = new Set<string>();
+  for (const match of prefix.matchAll(/\\?`+/g)) {
+    const run = match[0];
+    delimiters.add(run.startsWith("\\") ? run.slice(1) : run);
+    if (run.startsWith("\\") && run.length > 2) delimiters.add(run.slice(2));
+  }
+  let earliest = prefix.length;
+  for (const delimiter of delimiters) {
+    const start = spanningCodeStart(parser.parse(`${prefix} ${delimiter}`), prefix.length);
+    if (start !== undefined) earliest = Math.min(earliest, start);
+  }
+  return earliest;
+}
+
 export function markdownPreview(text: string, cutoff: number): string {
   const prefix = text.slice(0, cutoff);
   if (!prefix.includes("`")) return prefix;
-  const start = spanningCodeStart(parser.parse(text), cutoff);
-  if (start === undefined) return prefix;
+  const contextEnd = cutoff + 1024;
+  const context = text.slice(0, contextEnd);
+  const crossing = spanningCodeStart(parser.parse(context), cutoff) ?? cutoff;
+  const start = text.length > contextEnd ? Math.min(crossing, uncertainCodeStart(prefix)) : crossing;
+  if (start === cutoff) return prefix;
   const opener = /^`+/.exec(prefix.slice(start))?.[0];
   if (!opener || start + opener.length >= cutoff) return prefix.slice(0, start);
   return `${prefix} ${opener}`;
