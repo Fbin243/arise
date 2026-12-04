@@ -1,0 +1,71 @@
+CI, head 24c080a, run 47398592457
+$ gh run list --repo Fbin243/arise --branch arise/quest-events-overflow-7c9ae0c7
+Exit: 0
+completed  failure  #182 [Dashboard] Quest Events overflow the mobile viewport  ci  arise/quest-events-overflow-7c9ae0c7  pull_request  47398592457
+
+$ gh run view 47398592457 --repo Fbin243/arise --log-failed
+Exit: 0 (log retrieval)
+Relevant output (temporary path shortened):
+check  Run bun run test:coverage  error: mutex fixture barrier timed out: …/case-0/control/participant-0-ready
+check  Run bun run test:coverage  (fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10149.27ms]
+check  Run bun run test:coverage  4109 pass
+check  Run bun run test:coverage  33 skip
+check  Run bun run test:coverage  1 fail
+check  Run bun run test:coverage  error: script "test:coverage" exited with code 1
+
+Local reproduction on the old test:
+$ bun test --ci --preload ./.arise-evidence/delay-mutex-start.ts packages/server/src/upgrade/native-mutex.test.ts -t 'compiled normal acquisition'
+Exit: 1
+bun test v1.4.4 (38afee6c8)
+error: mutex fixture barrier timed out: …/case-0/control/participant-0-ready
+(fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10271.01ms]
+0 pass
+10 filtered out
+1 fail
+Ran 1 test across 1 file. [11.44s]
+
+Local regression suite after the fix, with the same 12-second startup delay:
+$ bun test --ci --preload ./.arise-evidence/delay-mutex-start.ts packages/server/src/upgrade/native-mutex.test.ts
+Exit: 0
+bun test v1.4.4 (38afee6c8)
+11 pass
+0 fail
+55 expect() calls
+Ran 11 tests across 1 file. [33.85s]
+
+Repeat on the final test file with coverage instrumentation:
+$ bun test --ci --coverage --preload ./.arise-evidence/delay-mutex-start.ts packages/server/src/upgrade/native-mutex.test.ts
+Exit: 0
+11 pass
+0 fail
+55 expect() calls
+Ran 11 tests across 1 file. [20.01s]
+
+The temporary .arise-evidence/delay-mutex-start.ts preload used for the commands above:
+
+const spawn = Bun.spawn;
+
+Bun.spawn = Object.assign(
+  (command: string[], options: Bun.SpawnOptions.OptionsObject) => {
+    if (command[0]?.endsWith("/mutex") && command[3] === "normal" && command[4] === "participant-0") {
+      return spawn(["/bin/sh", "-c", 'sleep 12; exec "$@"', "delayed-mutex", ...command], options);
+    }
+    return spawn(command, options);
+  },
+  spawn,
+);
+
+Commit and local gates:
+$ git add packages/server/src/upgrade/native-mutex.test.ts && git diff --cached --check && git commit -m 'test(server): tolerate slower native mutex participants'
+Exit: 0
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
+$ bun run lint && bun run format:check && bun run typecheck && bun run test:fast
+Checked 1560 files in 3s. No fixes applied.
+Checked 1556 files in 309ms. No fixes applied.
+262 pass
+0 fail
+1019 expect() calls
+Ran 262 tests across 47 files. [2.67s]
+[arise/quest-events-overflow-7c9ae0c7 54631556] test(server): tolerate slower native mutex participants
+1 file changed, 56 insertions(+), 41 deletions(-)
