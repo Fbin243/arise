@@ -119,25 +119,29 @@ test("Usage remains open across sidebar navigation and route changes, displays O
 
 test("Doctor stays open through navigation and closes by Close, outside click, Escape or Ctrl+C", async () => {
   const draw = await render();
-  await click('[aria-label="System Online"]');
+  const trigger = 'button[aria-label="Health checks"]';
+  const dialog = '[role="dialog"][aria-label="Health checks"]';
+  await click(trigger);
   const link = required<HTMLAnchorElement>('nav a[href="#/skills"]');
   await pointer(link);
   await act(async () => link.click());
   await draw();
   expect(required("#main").textContent).toContain("#/skills");
-  expect(document.querySelector('[aria-label="Health checks"]')).not.toBeNull();
+  expect(document.querySelector(dialog)).toBe(document.activeElement);
   await act(async () => { window.location.hash = "#/settings"; });
   await draw();
-  expect(document.querySelector('[aria-label="Health checks"]')).not.toBeNull();
+  expect(document.querySelector(dialog)).not.toBeNull();
   await click('[aria-label="Close Doctor"]');
-  expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
-  await click('[aria-label="System Online"]');
+  expect(document.querySelector(dialog)).toBeNull();
+  expect(document.activeElement).toBe(required(trigger));
+  await click(trigger);
   await pointer(required("#main"));
-  expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
+  expect(document.querySelector(dialog)).toBeNull();
   for (const [value, ctrl] of [["Escape", false], ["c", true]] as const) {
-    await click('[aria-label="System Online"]');
+    await click(trigger);
     await key(value, ctrl);
-    expect(document.querySelector('[aria-label="Health checks"]')).toBeNull();
+    expect(document.querySelector(dialog)).toBeNull();
+    expect(document.activeElement).toBe(required(trigger));
   }
 });
 
