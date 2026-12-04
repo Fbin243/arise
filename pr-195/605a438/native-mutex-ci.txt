@@ -1,0 +1,40 @@
+BEFORE — PR #195 head 204998b3514887acb21db4b30730716edc517542
+
+$ gh run list --repo Fbin243/arise --branch arise/fix-quest-submit-help-d3f67a89
+Exit: 0
+Relevant output: completed failure  #185 [CLI] Quest submit help advertises an invalid invocation  ci  arise/fix-quest-submit-help-d3f67a89  pull_request  47398671918
+
+$ gh run view 47398671918 --repo Fbin243/arise --log-failed | grep -B 28 -A 10 '(fail) compiled normal acquisition' | head -65
+Exit: 0
+Relevant output:
+error: mutex fixture barrier timed out: [temporary path]/owned/case-0/control/participant-0-ready
+    at wait (packages/server/src/upgrade/native-mutex.test.ts:37:39)
+    at async compete (packages/server/src/upgrade/native-mutex.test.ts:53:9)
+(fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10185.67ms]
+
+AFTER — local CI follow-up
+
+$ bun test --ci --isolate --timeout 60000 --coverage --coverage-reporter=lcov --coverage-dir .arise-evidence/mutex-coverage packages/server/src/upgrade/native-mutex.test.ts
+Exit: 0
+11 pass
+0 fail
+55 expect() calls
+Ran 11 tests across 1 file. [10.41s]
+
+$ bun run check:fast
+Exit: 0
+Checked 1560 files in 4s. No fixes applied.
+Checked 1556 files in 429ms. No fixes applied.
+262 pass
+0 fail
+1019 expect() calls
+Ran 262 tests across 47 files. [575.00ms]
+
+REBASED PR HEAD — 6dc6c9bf
+
+$ bun test --ci --isolate --timeout 60000 --coverage --coverage-reporter=lcov packages/server/src/upgrade/native-mutex.test.ts
+Exit: 0
+11 pass
+0 fail
+55 expect() calls
+Ran 11 tests across 1 file. [14.92s]
