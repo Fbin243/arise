@@ -35,13 +35,14 @@ function start(fixture: NativeCase, mode: string, name: string): MutexChild {
 }
 
 async function wait(path: string, child: MutexChild, timeoutMs = startupTimeoutMs): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   while (!existsSync(path)) {
     if (child.exitCode !== null || child.signalCode !== null) {
+      if (existsSync(path)) return;
       const stderr = await new Response(child.stderr).text();
       throw new Error(`mutex fixture exited (${String(child.signalCode ?? child.exitCode)}) before ${path}: ${stderr.trim()}`);
     }
-    if (Date.now() >= deadline) throw new Error(`mutex fixture barrier timed out: ${path}`);
+    if (performance.now() >= deadline) throw new Error(`mutex fixture barrier timed out: ${path}`);
     await Bun.sleep(5);
   }
 }
@@ -74,7 +75,7 @@ async function compete(fixture: NativeCase, modes: string[]) {
   expect(readFileSync(transactionLockPath(fixture.plan.home), "utf8")).toBe(winners[0]?.owner ?? "");
   expect(outcomes.filter((outcome) => !outcome.ok)).toHaveLength(modes.length - 1);
   writeFileSync(join(fixture.control, "mutex-release"), "release");
-  await Promise.all(processes.map(({ child }) => child.exited));
+  expect(await Promise.all(processes.map(({ child }) => child.exited))).toEqual(processes.map(() => 0));
   expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
   return outcomes;
 }
@@ -180,7 +181,7 @@ test("compiled acquisitions from two homes sharing one installation cannot overl
   expect((await result(second, "second", contender, acquisitionTimeoutMs)).ok).toBe(false);
   expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
   writeFileSync(join(first.control, "mutex-release"), "release");
-  await Promise.all([owner.exited, contender.exited]);
+  expect(await Promise.all([owner.exited, contender.exited])).toEqual([0, 0]);
   acquireTransaction(secondPlan)();
   expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
 }, 90_000);
@@ -202,7 +203,7 @@ test("simultaneous fail-fast acquirers admit at most one owner and all-busy roun
     expect(existsSync(join(fixture.control, "mutex-prepared"))).toBe(false);
   }
   writeFileSync(join(fixture.control, "mutex-release"), "release");
-  await Promise.all(processes.map(({ child }) => child.exited));
+  expect(await Promise.all(processes.map(({ child }) => child.exited))).toEqual([0, 0, 0]);
   acquireRecoveryTransaction(fixture.plan, () => {})();
   expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
 }, 90_000);
