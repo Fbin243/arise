@@ -42,6 +42,8 @@ function setup(native?: ClaudeLogin, accounts?: ClaudeAccounts) {
     }
   }
   function connect(path: string, method: string, body: string): Response | null {
+    if (path === "/api/integration/claude-agent")
+      return Response.json({ data: { id: "claude-agent", methods: [{ id: "claude-login", type: "external" }] } });
     if (method !== "POST") return null;
     if (path.endsWith("/oauth")) {
       const input: { label: string } = JSON.parse(body);

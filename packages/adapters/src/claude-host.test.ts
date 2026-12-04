@@ -44,6 +44,8 @@ function fakeHost(name: string, calls: string[], active = "", failure?: { path: 
 }
 
 function fakeResponse(name: string, path: string, method: string, active: string): Response {
+  if (path === "/api/integration/claude-agent")
+    return Response.json({ data: { id: "claude-agent", methods: [{ id: "claude-login", type: "external" }] } });
   if (path === "/api/credential")
     return Response.json({
       data: active ? [{ id: active, active: true, integrationID: "claude-agent", value: { type: "external" } }] : [],

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Claude Code account preparation waits for the runtime's Claude integration and external login method before registering the account, preventing cold-start HTTP 404 failures. Readiness has a deadline; unrelated errors and external registration mutations are not retried.
+
 ## [1.4.1] - 2026-12-04
 
 ### Fixed

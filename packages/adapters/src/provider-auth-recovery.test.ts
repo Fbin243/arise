@@ -101,9 +101,15 @@ test("native worker 404 survives public connection status while unrelated save e
       endpoint: {
         url: "http://runtime.test",
         headers: { authorization: "secret-header" },
-        request: Object.assign(async () => new Response("private authentication output", { status: 404 }), {
-          preconnect: fetch.preconnect,
-        }),
+        request: Object.assign(
+          async (input: Parameters<typeof fetch>[0]) =>
+            new URL(String(input)).pathname.endsWith("/external")
+              ? new Response("private authentication output", { status: 404 })
+              : Response.json({ data: { id: "claude-agent", methods: [{ id: "claude-login", type: "external" }] } }),
+          {
+            preconnect: fetch.preconnect,
+          },
+        ),
       },
     };
     state.host.prepareNative = () =>

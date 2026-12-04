@@ -10,6 +10,8 @@ function fixture(status = 204, existing = false) {
       const path = new URL(String(url)).pathname;
       calls.push(path);
       if (path === "/api/credential") return Response.json({ data: existing ? [{ id: "a", integrationID: "claude-agent" }] : [] });
+      if (path === "/api/integration/claude-agent")
+        return Response.json({ data: { id: "claude-agent", methods: [{ id: "claude-login", type: "external" }] } });
       return new Response(null, { status });
     },
     { preconnect: fetch.preconnect },
@@ -46,8 +48,10 @@ test("external connection supports SDK-only hosts and validates new isolated wor
     () => undefined,
   );
   expect(calls).toEqual([
+    "/api/integration/claude-agent",
     "/api/integration/claude-agent/connect/external",
     "/api/credential",
+    "/api/integration/claude-agent",
     "/api/integration/claude-agent/connect/external",
     "close",
   ]);
