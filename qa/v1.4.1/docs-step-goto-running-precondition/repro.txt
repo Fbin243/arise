@@ -1,0 +1,28 @@
+Arise v1.4.1; cwd is the lab root. lab-slow is a local script fixture.
+$ grep -n "Step retry/skip/goto require" source/docs/recovery.md
+23:Step retry/skip/goto require an unfinished quest with no step currently executing; interrupt first if needed. Inspect the timeline and downstream outputs after the selected action.
+exit=0
+$ bin/arise-lab --json quest --pipeline lab-slow QA\ docs\ goto\ 1
+{"data":{"id":"29c831dc-e422-4663-b4bb-b96e4f12a0cb","pipeline":"lab-slow","route":{"by":"explicit","rule":"lab-slow"}}}
+exit=0
+$ bin/lab-api GET /api/quests/29c831dc-e422-4663-b4bb-b96e4f12a0cb | jq -c \{steps:\[.steps\[\]\|\{id,status,attempts\}\]\}
+{"steps":[{"id":"stream","status":"running","attempts":1},{"id":"after","status":"pending","attempts":0}]}
+pipeline exits=0 0
+$ bin/arise-lab --json step goto 29c831dc-e422-4663-b4bb-b96e4f12a0cb stream
+{"data":{"ok":true}}
+exit=0
+$ bin/lab-api GET /api/quests/29c831dc-e422-4663-b4bb-b96e4f12a0cb | jq -c \{steps:\[.steps\[\]\|\{id,status,attempts\}\]\}
+{"steps":[{"id":"stream","status":"running","attempts":2},{"id":"after","status":"pending","attempts":0}]}
+pipeline exits=0 0
+$ bin/arise-lab --json quest --pipeline lab-slow QA\ docs\ goto\ 2
+{"data":{"id":"8d5ae2f8-b782-452b-92aa-cf2ef69b333f","pipeline":"lab-slow","route":{"by":"explicit","rule":"lab-slow"}}}
+exit=0
+$ bin/lab-api GET /api/quests/8d5ae2f8-b782-452b-92aa-cf2ef69b333f | jq -c \{steps:\[.steps\[\]\|\{id,status,attempts\}\]\}
+{"steps":[{"id":"stream","status":"running","attempts":1},{"id":"after","status":"pending","attempts":0}]}
+pipeline exits=0 0
+$ bin/arise-lab --json step goto 8d5ae2f8-b782-452b-92aa-cf2ef69b333f stream
+{"data":{"ok":true}}
+exit=0
+$ bin/lab-api GET /api/quests/8d5ae2f8-b782-452b-92aa-cf2ef69b333f | jq -c \{steps:\[.steps\[\]\|\{id,status,attempts\}\]\}
+{"steps":[{"id":"stream","status":"running","attempts":2},{"id":"after","status":"pending","attempts":0}]}
+pipeline exits=0 0
