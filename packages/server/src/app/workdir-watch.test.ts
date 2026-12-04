@@ -30,13 +30,15 @@ test("visible-directory watchers debounce changes and stop cleanly", () => {
     expect(count).toBe(0);
     jest.advanceTimersByTime(1);
     expect(count).toBe(1);
+    const error = new Error("Directory watch failed");
+    events.emit("error", error);
+    expect(errors).toEqual([error]);
     events.emit("change");
     close();
     events.emit("change");
     jest.advanceTimersByTime(350);
     expect(count).toBe(1);
     expect(handle.close).toHaveBeenCalledTimes(1);
-    expect(errors).toEqual([]);
   } finally {
     close();
     jest.useRealTimers();
