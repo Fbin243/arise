@@ -1,0 +1,88 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execa } from "execa";
+import { git } from "./exec.js";
+import { removePaths, splitByPresence } from "./workdir-restore.js";
+import type { SnapshotInfo } from "./workdir-types.js";
+
+const PREFIX = "refs/arise/snapshots";
+const IDENTITY = ["-c", "user.name=arise", "-c", "user.email=arise@localhost"];
+export const SNAPSHOT_KEEP = 20;
+
+function refOf(questId: string, id: string): string {
+  return `${PREFIX}/${questId}/${id}`;
+}
+
+function withIndex(dir: string, index: string) {
+  return (args: string[]) => execa("git", args, { cwd: dir, env: { GIT_INDEX_FILE: index } });
+}
+
+async function headOf(dir: string): Promise<string | null> {
+  const r = await git(dir, ["rev-parse", "--verify", "--quiet", "HEAD"], false);
+  return r.exitCode === 0 ? r.stdout.trim() : null;
+}
+
+async function snapshotTree(dir: string, head: string | null, paths: string[]): Promise<string> {
+  const index = join(tmpdir(), `arise-index-${randomUUID()}`);
+  const run = withIndex(dir, index);
+  try {
+    await run(head === null ? ["read-tree", "--empty"] : ["read-tree", head]);
+    const onDisk = paths.filter((p) => existsSync(join(dir, p)));
+    const gone = paths.filter((p) => !existsSync(join(dir, p)));
+    if (onDisk.length > 0) await run(["add", "-A", "-f", "--", ...onDisk]);
+    if (gone.length > 0) await run(["rm", "--cached", "-q", "-r", "--ignore-unmatch", "--", ...gone]);
+    return (await run(["write-tree"])).stdout.trim();
+  } finally {
+    await rm(index, { force: true });
+  }
+}
+
+export async function listSnapshots(dir: string, questId: string): Promise<SnapshotInfo[]> {
+  const format = "%(refname:lstrip=4)%00%(contents:subject)";
+  const out = await git(dir, ["for-each-ref", "--sort=refname", `--format=${format}`, `${PREFIX}/${questId}/`]);
+  return out.stdout
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [id = "", subject = ""] = line.split("\0");
+      const parsed: unknown = JSON.parse(subject);
+      const paths = Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === "string") : [];
+      return { id, at: Number(id.split("-")[0]), paths };
+    });
+}
+
+async function prune(dir: string, questId: string): Promise<void> {
+  const all = await listSnapshots(dir, questId);
+  const stale = all.slice(0, Math.max(0, all.length - SNAPSHOT_KEEP));
+  for (const s of stale) await git(dir, ["update-ref", "-d", refOf(questId, s.id)]);
+}
+
+export async function createSnapshot(dir: string, questId: string, paths: string[]): Promise<SnapshotInfo> {
+  const head = await headOf(dir);
+  const tree = await snapshotTree(dir, head, paths);
+  const parents = head === null ? [] : ["-p", head];
+  const commit = await git(dir, [...IDENTITY, "commit-tree", tree, ...parents, "-m", JSON.stringify(paths)]);
+  const at = Date.now();
+  const id = `${String(at).padStart(14, "0")}-${randomUUID().slice(0, 8)}`;
+  await git(dir, ["update-ref", refOf(questId, id), commit.stdout.trim()]);
+  await prune(dir, questId);
+  return { id, at, paths };
+}
+
+export async function dropSnapshot(dir: string, questId: string, id: string): Promise<void> {
+  await git(dir, ["update-ref", "-d", refOf(questId, id)]);
+}
+
+export async function undoSnapshot(dir: string, questId: string, id: string): Promise<SnapshotInfo | null> {
+  const found = (await listSnapshots(dir, questId)).find((s) => s.id === id);
+  if (!found) return null;
+  const ref = refOf(questId, id);
+  const { present, absent } = await splitByPresence(dir, ref, found.paths);
+  if (present.length > 0) await git(dir, ["restore", `--source=${ref}`, "--worktree", "--", ...present]);
+  await removePaths(dir, absent);
+  await git(dir, ["update-ref", "-d", ref]);
+  return found;
+}

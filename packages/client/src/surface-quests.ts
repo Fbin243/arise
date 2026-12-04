@@ -31,4 +31,11 @@ export const questSurface = {
   agent_ask_get: op("GET", "/api/agents/ask/:id", "R"),
   worktree_list: op("GET", "/api/quests/:id/worktrees", "R"),
   worktree_use: op("POST", "/api/quests/:id/worktree", "D"),
+  workdir_changes: op("GET", "/api/quests/:id/workdir/changes", "R"),
+  workdir_tree: op("GET", "/api/quests/:id/workdir/tree", "R"),
+  workdir_diff: op("GET", "/api/quests/:id/workdir/diff", "R"),
+  workdir_file: op("GET", "/api/quests/:id/workdir/file", "R"),
+  workdir_snapshots: op("GET", "/api/quests/:id/workdir/snapshots", "R"),
+  workdir_revert: op("POST", "/api/quests/:id/workdir/revert", "D"),
+  workdir_undo: op("POST", "/api/quests/:id/workdir/undo", "D"),
 } as const;
