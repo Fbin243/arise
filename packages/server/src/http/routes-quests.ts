@@ -5,6 +5,7 @@ import type { ActivityHub } from "../infra/activity.js";
 import type { QuestService } from "../app/quest-service.js";
 import { optionalText, record, requiredText, valid } from "./validate.js";
 import { askAgent, dialogueResult } from "../app/agent-dialogue.js";
+import { requireQuest } from "./quest-guard.js";
 
 export interface QuestRouteDeps {
   engine: QuestService;
@@ -56,6 +57,7 @@ function blank(value: string | undefined): string | undefined {
 export function questRoutes(d: QuestRouteDeps) {
   const { engine } = d;
   const quests = engine.commands;
+  const guard = requireQuest(engine);
   return new Hono()
     .post("/agents/ask", valid("json", askBody), async (c) => c.json(await askAgent(engine, c.req.valid("json")), 201))
     .get("/agents/ask/:id", (c) => c.json(dialogueResult(engine, c.req.param("id"))))
@@ -101,16 +103,16 @@ export function questRoutes(d: QuestRouteDeps) {
       await quests.signal(c.req.param("id"), c.req.valid("json"));
       return c.json({ ok: true });
     })
-    .post("/quests/:id/decide", valid("json", decideBody), async (c) => {
+    .post("/quests/:id/decide", valid("json", decideBody), guard, async (c) => {
       const { choice, note } = c.req.valid("json");
       await quests.decide(c.req.param("id"), choice, note);
       return c.json({ ok: true });
     })
-    .post("/quests/:id/message", valid("json", messageBody), async (c) => {
+    .post("/quests/:id/message", valid("json", messageBody), guard, async (c) => {
       await quests.message(c.req.param("id"), c.req.valid("json").text);
       return c.json({ ok: true });
     })
-    .post("/quests/:id/stop", valid("json", stopBody), async (c) => {
+    .post("/quests/:id/stop", valid("json", stopBody), guard, async (c) => {
       await quests.stop(c.req.param("id"), c.req.valid("json").reason);
       return c.json({ ok: true });
     });

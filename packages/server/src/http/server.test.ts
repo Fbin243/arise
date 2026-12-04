@@ -111,6 +111,46 @@ describe("api", () => {
     expect((await app.request("/api/quests/nope")).status).toBe(404);
   });
 
+  it.each([
+    ["stop", { reason: "no longer needed" }],
+    ["pause", {}],
+    ["unpause", undefined],
+    ["restart", { fromStart: false }],
+    ["interrupt", {}],
+    ["steps/build/retry", undefined],
+    ["message", { text: "continue" }],
+    ["decide", { choice: "approve" }],
+  ])("returns 404 for %s on a missing quest", async (control, body) => {
+    const { app } = setup();
+    for (const id of ["12d3660e-8dbb-4a8e-996b-44e7ddd5ba82", "e3aaecca-4f17-44ea-aa21-523e1164d145"]) {
+      const response = await app.request(`/api/quests/${id}/${control}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: `unknown quest ${id}` });
+    }
+  });
+
+  it.each([
+    ["stop", { reason: false }, "reason"],
+    ["pause", { reason: false }, "reason"],
+    ["restart", { fromStart: "yes" }, "fromStart"],
+    ["interrupt", { reason: false }, "reason"],
+    ["message", { text: "" }, "text"],
+    ["decide", {}, "choice"],
+  ])("validates the %s body before checking for a missing quest", async (control, body, field) => {
+    const { app } = setup();
+    const response = await app.request(`/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/${control}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: expect.stringContaining(field) });
+  });
+
   it.each(["approve", "reject", "answer", "feedback", "steer", "resume", "retry"])(
     "returns 404 for the removed %s route",
     async (alias) => {

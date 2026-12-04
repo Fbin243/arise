@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { QuestService } from "../app/quest-service.js";
+import { requireQuest } from "./quest-guard.js";
 import { record, valid } from "./validate.js";
 
 export interface RecoveryRouteDeps {
@@ -18,8 +19,9 @@ function present(value: string | undefined): string | undefined {
 export function recoveryRoutes(d: RecoveryRouteDeps) {
   const { engine } = d;
   const controls = (id: string) => engine.commands.controls(id);
+  const guard = requireQuest(engine);
   return new Hono()
-    .post("/quests/:id/restart", valid("json", z.object({ fromStart: z.boolean().optional() })), (c) => {
+    .post("/quests/:id/restart", valid("json", z.object({ fromStart: z.boolean().optional() })), guard, (c) => {
       engine.commands.restart(c.req.param("id"), { fromStart: c.req.valid("json").fromStart === true });
       return c.json({ ok: true });
     })
@@ -29,7 +31,7 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
       return c.json(fresh ? await engine.recovery.doctor() : latest);
     })
     .post("/health/doctor/scan", async (c) => c.json({ ok: true, ...(await engine.recovery.scan()) }))
-    .post("/quests/:id/steps/:step/retry", (c) => {
+    .post("/quests/:id/steps/:step/retry", guard, (c) => {
       controls(c.req.param("id")).retryStep(c.req.param("id"), c.req.param("step"));
       return c.json({ ok: true });
     })
@@ -46,15 +48,15 @@ export function recoveryRoutes(d: RecoveryRouteDeps) {
       const changed = controls(c.req.param("id")).editFacts(c.req.param("id"), body.facts, body.replace === true);
       return c.json({ ok: true, changed });
     })
-    .post("/quests/:id/pause", valid("json", reason), (c) => {
+    .post("/quests/:id/pause", valid("json", reason), guard, (c) => {
       controls(c.req.param("id")).pause(c.req.param("id"), present(c.req.valid("json").reason));
       return c.json({ ok: true });
     })
-    .post("/quests/:id/unpause", (c) => {
+    .post("/quests/:id/unpause", guard, (c) => {
       controls(c.req.param("id")).unpause(c.req.param("id"));
       return c.json({ ok: true });
     })
-    .post("/quests/:id/interrupt", valid("json", reason), (c) => {
+    .post("/quests/:id/interrupt", valid("json", reason), guard, (c) => {
       const hit = controls(c.req.param("id")).interrupt(c.req.param("id"), present(c.req.valid("json").reason));
       return c.json({ ok: true, interrupted: hit });
     });
