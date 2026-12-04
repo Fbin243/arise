@@ -1,0 +1,39 @@
+Arise v1.4.1; lab root. GET responses are excerpted to show only the relevant fields.
+
+Run 1
+$ bin/arise-lab quest --pipeline lab-slow 'QA stop active script 1' --json
+exit=0
+{"data": {"id": "47e9fb44-97d1-409b-9aa7-b6d22750bd9d", "pipeline": "lab-slow", "route": {"by": "explicit", "rule": "lab-slow"}}}
+$ bin/lab-api GET /api/quests/47e9fb44-97d1-409b-9aa7-b6d22750bd9d/steps
+exit=0
+[{"id": "stream", "status": "running", "attempts": 1}, {"id": "after", "status": "pending", "attempts": 0}]
+$ bin/arise-lab stop 47e9fb44-97d1-409b-9aa7-b6d22750bd9d --json
+exit=0
+{"data": {"ok": true}}
+$ sleep 3
+exit=0
+$ bin/lab-api GET /api/quests/47e9fb44-97d1-409b-9aa7-b6d22750bd9d
+exit=0
+{"status": "terminated", "stage": "failed", "activity": "blocked", "lane": "done", "needsHumanReason": "error: step stream: timeout is not allowed while a step is cancelled"}
+$ bin/lab-api GET /api/quests/47e9fb44-97d1-409b-9aa7-b6d22750bd9d/steps
+exit=0
+[{"id": "stream", "status": "halted", "attempts": 1}, {"id": "after", "status": "pending", "attempts": 0}]
+
+Run 2
+$ bin/arise-lab quest --pipeline lab-slow 'QA stop active script 2' --json
+exit=0
+{"data": {"id": "bafa1ec2-bfe8-4901-8d7f-e7d811fc28bd", "pipeline": "lab-slow", "route": {"by": "explicit", "rule": "lab-slow"}}}
+$ bin/lab-api GET /api/quests/bafa1ec2-bfe8-4901-8d7f-e7d811fc28bd/steps
+exit=0
+[{"id": "stream", "status": "running", "attempts": 1}, {"id": "after", "status": "pending", "attempts": 0}]
+$ bin/arise-lab stop bafa1ec2-bfe8-4901-8d7f-e7d811fc28bd --json
+exit=0
+{"data": {"ok": true}}
+$ sleep 3
+exit=0
+$ bin/lab-api GET /api/quests/bafa1ec2-bfe8-4901-8d7f-e7d811fc28bd
+exit=0
+{"status": "terminated", "stage": "failed", "activity": "blocked", "lane": "done", "needsHumanReason": "error: step stream: timeout is not allowed while a step is cancelled"}
+$ bin/lab-api GET /api/quests/bafa1ec2-bfe8-4901-8d7f-e7d811fc28bd/steps
+exit=0
+[{"id": "stream", "status": "halted", "attempts": 1}, {"id": "after", "status": "pending", "attempts": 0}]
