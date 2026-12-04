@@ -158,3 +158,53 @@ describe("lifecycle state helpers", () => {
     expect(displayOf(store, id).lane).toBe("working");
   });
 });
+
+describe("lifecycle human wait clock", () => {
+  it("stops the clock while blocked and shifts the start by the blocked time", () => {
+    const { store, life, repo } = rig();
+    const id = life.createQuest(repo, "do it", "p");
+    life.setStage(id, "build");
+    const started = store.quests.must(id).started_at ?? 0;
+    life.needsHuman(id, "stuck");
+    expect(store.quests.must(id)).toMatchObject({ activity: "blocked", needs_human: 1 });
+    expect(store.quests.must(id).wait_since).not.toBeNull();
+    store.quests.patch(id, { wait_since: Date.now() - 5000 });
+    life.resolveHuman(id);
+    const q = store.quests.must(id);
+    expect(q).toMatchObject({ wait_since: null, activity: "idle", needs_human: 0 });
+    expect(q.started_at ?? 0).toBeGreaterThanOrEqual(started + 4000);
+  });
+
+  it("keeps one stopped clock when a paused quest is blocked and resolved", () => {
+    const { store, life, repo } = rig();
+    const id = life.createQuest(repo, "do it", "p");
+    life.setStage(id, "build");
+    const started = store.quests.must(id).started_at ?? 0;
+    life.pauseClock(id);
+    const since = Date.now() - 5000;
+    store.quests.patch(id, { wait_since: since });
+    life.machine.setPause(id, { reason: "manual", step: "a", detail: "", until: null, at: since });
+    life.needsHuman(id, "stuck");
+    expect(store.quests.must(id).wait_since).toBe(since);
+    life.resolveHuman(id);
+    expect(store.quests.must(id)).toMatchObject({ wait_since: since, started_at: started });
+    life.resumeClock(id);
+    const q = store.quests.must(id);
+    expect(q.wait_since).toBeNull();
+    expect(q.started_at ?? 0).toBeGreaterThanOrEqual(started + 4000);
+  });
+
+  it("keeps a blocked quest's clock stopped when its pause ends", () => {
+    const { store, life, repo } = rig();
+    const id = life.createQuest(repo, "do it", "p");
+    life.setStage(id, "build");
+    const started = store.quests.must(id).started_at ?? 0;
+    life.needsHuman(id, "stuck");
+    store.quests.patch(id, { wait_since: Date.now() - 5000 });
+    life.resumeClock(id);
+    const q = store.quests.must(id);
+    expect(q).toMatchObject({ activity: "blocked" });
+    expect(q.wait_since).not.toBeNull();
+    expect(q.started_at ?? 0).toBeGreaterThanOrEqual(started + 4000);
+  });
+});

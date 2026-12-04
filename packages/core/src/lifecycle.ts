@@ -126,9 +126,10 @@ export class Lifecycle {
 
   resumeClock(questId: string): void {
     const q = this.store.quests.must(questId);
-    const waited = q.wait_since === null ? 0 : Date.now() - q.wait_since;
-    const sets: QuestPatch = { wait_since: null, activity: "idle" };
-    if (q.started_at !== null) sets.started_at = q.started_at + waited;
+    const now = Date.now();
+    const blocked = q.needs_human === 1;
+    const sets: QuestPatch = blocked ? { wait_since: now, activity: "blocked" } : { wait_since: null, activity: "idle" };
+    if (q.started_at !== null && q.wait_since !== null) sets.started_at = q.started_at + now - q.wait_since;
     this.touch(questId, sets);
   }
 
@@ -161,7 +162,10 @@ export class Lifecycle {
 
   needsHuman(questId: string, reason: string): void {
     this.store.withTx(() => {
-      this.touch(questId, { needs_human: 1, needs_human_reason: reason, activity: "blocked" });
+      const q = this.store.quests.must(questId);
+      const sets: QuestPatch = { needs_human: 1, needs_human_reason: reason, activity: "blocked" };
+      if (q.wait_since === null) sets.wait_since = Date.now();
+      this.touch(questId, sets);
       this.event(questId, "quest.blocked", reason);
       this.store.events.add({ name: "quest.blocked", payload: { quest: questId, reason }, source: "core" });
     });
@@ -169,7 +173,14 @@ export class Lifecycle {
 
   resolveHuman(questId: string): void {
     this.store.withTx(() => {
-      this.touch(questId, { needs_human: 0, needs_human_reason: null, activity: "idle" });
+      const q = this.store.quests.must(questId);
+      const sets: QuestPatch = { needs_human: 0, needs_human_reason: null, activity: "idle" };
+      const paused = parsePause(this.store.stepState.pause(questId)) !== undefined;
+      if (q.wait_since !== null && !paused) {
+        sets.wait_since = null;
+        if (q.started_at !== null) sets.started_at = q.started_at + Date.now() - q.wait_since;
+      }
+      this.touch(questId, sets);
       this.event(questId, "quest.restarted", "human resolved");
       this.store.events.add({ name: "quest.restarted", payload: { quest: questId }, source: "core" });
     });
