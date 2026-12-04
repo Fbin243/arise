@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.13] - 2026-12-05
+
+### Changed
+
+- fix(release): serialize self-hosted macOS build jobs (#222)
+- #182 [Dashboard] Quest Events overflow the mobile viewport (#194)
+
 ## [1.4.11] - 2026-12-05
 
 ### Changed
