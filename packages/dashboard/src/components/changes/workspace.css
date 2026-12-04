@@ -31,10 +31,18 @@
 }
 
 .workspace-resizer {
-  flex: 0 0 6px;
+  position: relative;
+  z-index: 1;
+  flex: 0 0 1px;
   cursor: col-resize;
   touch-action: none;
   background: var(--color-line);
+}
+
+.workspace-resizer::before {
+  position: absolute;
+  inset: 0 -3px;
+  content: "";
 }
 
 .workspace-resizer:hover,
@@ -68,6 +76,10 @@
 
   .workspace-resizer {
     cursor: row-resize;
-    min-height: 6px;
+    min-height: 1px;
+  }
+
+  .workspace-resizer::before {
+    inset: -3px 0;
   }
 }
