@@ -1,0 +1,42 @@
+Arise v1.4.1, lab loopback
+147:Accepted work returns `201 { id, pipeline, route: { by, rule } }`; accepted-key replay returns `200` with the same shape. No matching route returns `422 { error, suggestions, problems }`, with enabled pipelines in suggestions. Invalid bodies return `400`; an unknown managed repo fails rather than registering a path implicitly. See [Routes](config.md#routes) for selection and enrichment.
+158:Preview creates no quest or routing events, increments no route-resolution metrics and does not call the LLM router. **Route/filter scripts still execute and can have side effects.** Invalid bodies return `400`; unknown repos fail as for real requests.
+
+Attempt 1
+
+$ bin/lab-api POST /api/requests -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+$ bin/lab-api POST /api/routes/test -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+$ bin/lab-api POST /api/registry/validate -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+Attempt 2
+
+$ bin/lab-api POST /api/requests -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+$ bin/lab-api POST /api/routes/test -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+$ bin/lab-api POST /api/registry/validate -d '{' -w '\nHTTP %{http_code}\n'
+{"error":"Malformed JSON in request body"}
+HTTP 500
+curl exit: 0
+
+$ bin/lab-api POST /api/requests -d '{}' -w '\nHTTP %{http_code}\n'
+{"error":"text required; source required"}
+HTTP 400
+curl exit: 0
