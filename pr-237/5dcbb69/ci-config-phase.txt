@@ -1,0 +1,28 @@
+$ bun -e 'const file = "./packages/dashboard/src/pages/ConfigPage.test.tsx";
+const spawn = Bun.spawnSync;
+const exit = process.exit;
+let runs = 0;
+Bun.spawnSync = (command, options) => {
+  if (!command.includes(file)) return { exitCode: 0 };
+  runs += 1;
+  const targeted = command.filter((arg) => !arg.startsWith("./") || arg === file);
+  console.log("CI phase selected:", targeted.join(" "));
+  return spawn(targeted, options);
+};
+process.exit = (code) => {
+  console.log(`ConfigPage CI phase registrations: ${runs}`);
+  exit(runs === 1 ? code : 1);
+};
+process.argv = [process.execPath, "scripts/test-phases.ts", "--ci"];
+await import("./scripts/test-phases.ts");'
+Before: ConfigPage CI phase registrations: 0 (exit 1).
+After:
+CI phase selected: /Users/lap15223/.bun/bin/bun test --isolate --timeout 60000 --ci ./packages/dashboard/src/pages/ConfigPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 16 pass
+ 0 fail
+ 92 expect() calls
+Ran 16 tests across 1 file. [3.00s]
+ConfigPage CI phase registrations: 1
+Exit code: 0

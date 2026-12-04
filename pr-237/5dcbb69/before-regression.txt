@@ -1,0 +1,31 @@
+$ bun test packages/dashboard/src/pages/ConfigPage.test.tsx -t "sidebar navigation restores"
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/ConfigPage.test.tsx:
+100 |   expect(container.querySelector('textarea[aria-label="Config YAML"]')).toBeNull();
+101 |   expect(editor?.isConnected).toBe(false);
+102 |   expect(client.getQueryCache().find({ queryKey: ["config"], exact: false })?.getObserversCount()).toBe(0);
+103 |   expect(container.querySelector("dialog")).toBeNull();
+104 |   await visit(container, "config");
+105 |   expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+                                                           ^
+error: expect(received).toBe(expected)
+
+- "# Keep this comment
+- limits:
+-   maxConcurrent: 4
++ "model: user/default
+  "
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_preserve-unsaved-yaml-08e2fc54/packages/dashboard/src/pages/ConfigPage.test.tsx:105:54)
+(fail) sidebar navigation restores exact unsaved Config YAML without saving [112.87ms]
+
+ 0 pass
+ 8 filtered out
+ 1 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [467.00ms]
+Exit code: 1
