@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
-import { semanticsFixture } from "./fixtures/agent-semantics.js";
+import { type SemanticsFixture, semanticsFixture } from "./fixtures/agent-semantics.js";
 import { workflowCli, workflowObject } from "./fixtures/agent-workflow.js";
+
+async function waitForWatchStatus(ctx: SemanticsFixture, id: string, status: "stopped" | "expired") {
+  const deadline = Date.now() + 15_000;
+  let watch = await ctx.data("arise_watch_get", { id });
+  while (watch["status"] !== status && Date.now() < deadline) {
+    await Bun.sleep(50);
+    watch = await ctx.data("arise_watch_get", { id });
+  }
+  return watch;
+}
 
 test("native watches persist encoded nested params and destinations across stop/resume, reset and expiration", async () => {
   const ctx = await semanticsFixture();
@@ -8,7 +18,10 @@ test("native watches persist encoded nested params and destinations across stop/
     await ctx.data("arise_script_file_save", {
       scope: "user",
       id: "watch-fixture.sh",
-      content: `printf '%s' '{"state":{"values":[false,0,"",null,{},[]]},"done":true}'`,
+      content: `case "$ARISE_PARAM_NESTED" in
+  '{"expires":false}') printf '%s' '{}' ;;
+  *) printf '%s' '{"state":{"values":[false,0,"",null,{},[]]},"done":true}' ;;
+esac`,
       executable: false,
     });
     await ctx.data("arise_definition_save", {
@@ -18,57 +31,54 @@ test("native watches persist encoded nested params and destinations across stop/
       value: { run: "watch-fixture.sh", every: "1h", params: { type: "object", properties: { nested: { type: "string" } } } },
     });
     const params = { nested: { values: [false, 0, "", null, {}, []] } };
+    const deliver = ["local", "local"];
+    const persisted = { params: { nested: JSON.stringify(params.nested) }, deliver };
     const added = await ctx.data("arise_watch_add", {
       watcher: "fixture",
       origin: "agent",
       params,
       ttlMin: 1,
-      deliver: ["local", "local"],
+      deliver,
     });
     const watch = workflowObject(added["watch"]);
     const id = watch["id"];
     if (typeof id !== "string") throw new Error("Missing native watch");
     const cli = await workflowCli(ctx.fixture, ["watch", "get", id]);
     expect(cli.code).toBe(0);
-    expect(JSON.parse(cli.stdout)).toMatchObject({
-      data: { id, params: { nested: JSON.stringify(params.nested) }, deliver: ["local", "local"] },
-    });
-    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({
-      id,
-      params: { nested: JSON.stringify(params.nested) },
-      deliver: ["local", "local"],
-    });
-    expect(await ctx.data("arise_watch_run", { id })).toMatchObject({ ok: true, run: { status: "done" } });
-    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({ status: "stopped", state: { values: [false, 0, "", null, {}, []] } });
-    await ctx.restart();
-    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({
+    expect(JSON.parse(cli.stdout)).toMatchObject({ data: { id, ...persisted } });
+    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({ id, ...persisted });
+    expect(await waitForWatchStatus(ctx, id, "stopped")).toMatchObject({
       status: "stopped",
-      state: { values: [false, 0, "", null, {}, []] },
-      params: { nested: JSON.stringify(params.nested) },
-      deliver: ["local", "local"],
+      lastRun: { status: "done" },
+      state: params.nested,
     });
+    const initialHistory = await ctx.data("arise_watch_history", { id });
+    expect(initialHistory["runs"]).toEqual([expect.objectContaining({ status: "done" })]);
+    await ctx.restart();
+    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({ status: "stopped", state: params.nested, ...persisted });
     expect(await ctx.data("arise_watch_resume", { id, ttlMin: 1 })).toMatchObject({
-      watch: { status: "active", params: { nested: JSON.stringify(params.nested) }, deliver: ["local", "local"] },
+      watch: { status: "active", ...persisted },
     });
+    expect(await waitForWatchStatus(ctx, id, "stopped")).toMatchObject({ status: "stopped", lastRun: { status: "done" } });
     expect(await ctx.data("arise_watch_reset", { id })).toMatchObject({ watch: { state: {} } });
+    expect(await ctx.data("arise_watch_get", { id })).toMatchObject({ state: {} });
     const expiring = await ctx.data("arise_watch_add", {
       watcher: "fixture",
       origin: "agent",
       params: { nested: { expires: false } },
       ttlMin: 0.00001,
-      deliver: ["local", "local"],
+      every: "5s",
+      deliver,
     });
     const expiringId = workflowObject(expiring["watch"])["id"];
     if (typeof expiringId !== "string") throw new Error("Missing expiring watch");
-    let expired = await ctx.data("arise_watch_get", { id: expiringId });
-    const deadline = Date.now() + 5000;
-    while (expired["status"] !== "expired" && Date.now() < deadline) {
-      await Bun.sleep(50);
-      expired = await ctx.data("arise_watch_get", { id: expiringId });
-    }
-    expect(expired).toMatchObject({ status: "expired", params: { nested: '{"expires":false}' }, deliver: ["local", "local"] });
+    expect(await waitForWatchStatus(ctx, expiringId, "expired")).toMatchObject({
+      status: "expired",
+      params: { nested: '{"expires":false}' },
+      deliver,
+    });
     const history = await ctx.data("arise_watch_history", { id });
-    expect(history["runs"]).toEqual(expect.arrayContaining([expect.objectContaining({ status: "done" })]));
+    expect(history["runs"]).toEqual([expect.objectContaining({ status: "done" }), expect.objectContaining({ status: "done" })]);
     expect(await ctx.data("arise_watch_remove", { id })).toMatchObject({ ok: true });
     expect(await ctx.data("arise_watch_remove", { id: expiringId })).toMatchObject({ ok: true });
     expect((await ctx.client.callTool({ name: "arise_watch_get", arguments: { id } })).isError).toBe(true);
@@ -76,4 +86,4 @@ test("native watches persist encoded nested params and destinations across stop/
   } finally {
     await ctx.close();
   }
-}, 30000);
+}, 60_000);
