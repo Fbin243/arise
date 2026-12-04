@@ -1,0 +1,9 @@
+bun test v1.4.4 (38afee6c8)
+
+ 57 pass
+ 0 fail
+ 384 expect() calls
+Ran 57 tests across 5 files. [10.00s]
+
+Command: bun test scripts/release-config.test.ts scripts/binary-metrics.test.ts scripts/release-signing.test.ts scripts/desktop-artifacts.test.ts scripts/desktop-updater.test.ts
+Exit: 0

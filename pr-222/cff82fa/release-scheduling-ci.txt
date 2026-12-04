@@ -1,0 +1,19 @@
+Command: gh run view 47415732480 --repo Fbin243/arise --log-failed
+Exit: 0
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-04T20:19:33.0631330Z binary 98.1 MB, startup 2044 ms, rss 227.3 MB after 60s idle
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-04T20:19:33.1196090Z binary smoke failed: startup 2043.7ms exceeds the budget of 2000ms
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-04T20:19:33.1223010Z ##[error]Process completed with exit code 1.
+
+Command: gh run view 47415732480 --repo Fbin243/arise --log
+verify	Set up job	2026-12-04T20:09:51.3748280Z Runner name: 'fbin-arise-mac-arm64-10'
+verify	Set up job	2026-12-04T20:09:51.3749380Z Machine name: 'MacBook-Pro-cua-mac'
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Set up job	2026-12-04T20:18:07.3912390Z Runner name: 'fbin-arise-mac-arm64-9'
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	Set up job	2026-12-04T20:18:07.3913420Z Machine name: 'MacBook-Pro-cua-mac'
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	sidecar	﻿2026-12-04T20:18:24.6180570Z ##[group]Run bun run build:binary --target="$TARGET"
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	bundle	﻿2026-12-04T20:18:32.9861380Z ##[group]Run bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" --no-sign -- --locked
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	smoke the macOS bundle	2026-12-04T20:20:23.3294310Z binary 98.1 MB, startup 844 ms, rss 226.2 MB after 5s idle
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	Set up job	2026-12-04T20:18:07.3961900Z Runner name: 'fbin-arise-mac-arm64-3'
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	Set up job	2026-12-04T20:18:07.3963000Z Machine name: 'MacBook-Pro-cua-mac'
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	﻿2026-12-04T20:18:29.4575150Z ##[group]Run bun run binary:smoke --no-build --binary="dist/arise-$NATIVE" --idle=60
+cli (self-hosted, macOS, ARM64, arise, macos, darwin-arm64 darwin-x64, darwin-arm64)	smoke	2026-12-04T20:19:33.0631330Z binary 98.1 MB, startup 2044 ms, rss 227.3 MB after 60s idle
+Exit: 0

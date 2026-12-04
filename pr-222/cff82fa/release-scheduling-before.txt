@@ -1,0 +1,31 @@
+bun test v1.4.4 (38afee6c8)
+
+scripts/release-config.test.ts:
+116 | test("release CLI and desktop jobs share a non-cancelling slot for self-hosted macOS only", async () => {
+117 |   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+118 |   const cli = workflow.jobs["cli"];
+119 |   const desktop = workflow.jobs["desktop"];
+120 |   const group = "release-build-${{ github.run_id }}-";
+121 |   expect(cli?.concurrency).toEqual({
+                                 ^
+error: expect(received).toEqual(expected)
+
+- {
+-   "cancel-in-progress": false,
+-   "group": "release-build-${{ github.run_id }}-${{ contains(matrix.os, 'self-hosted') && matrix.native == 'darwin-arm64' && 'macos' || format('cli-{0}', matrix.native) }}",
+- }
++ undefined
+
+- Expected  - 4
++ Received  + 1
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_script-quest-idle-status-d2973596/scripts/release-config.test.ts:121:28)
+(fail) release CLI and desktop jobs share a non-cancelling slot for self-hosted macOS only [0.84ms]
+
+ 20 pass
+ 1 fail
+ 147 expect() calls
+Ran 21 tests across 1 file. [727.00ms]
+
+Command: bun test scripts/release-config.test.ts
+Exit: 1
