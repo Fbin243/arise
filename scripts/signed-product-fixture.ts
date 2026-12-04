@@ -27,6 +27,7 @@ export async function buildSignedProductFixture(
   root: string,
   sourceRoot = repository,
   target?: { platform: "darwin" | "linux"; arch: "arm64" | "x64"; cacheDir?: string },
+  { useCliRunner = false }: { useCliRunner?: boolean } = {},
 ) {
   mkdirSync(join(root, "home"), { mode: 0o700 });
   const dashboard = join(root, "dashboard");
@@ -43,6 +44,7 @@ export async function buildSignedProductFixture(
       assetsModule: join(sourceRoot, "packages/server/src/boot/assets.ts"),
       mainModule: join(sourceRoot, "packages/cli/src/main.ts"),
       runnerModule: Bun.resolveSync("citty", join(sourceRoot, "packages/cli")),
+      useCliRunner,
       workerModule: join(sourceRoot, "packages/server/src/upgrade/worker-main.ts"),
       recoveryModule: join(sourceRoot, "packages/server/src/upgrade/recovery-main.ts"),
     }),

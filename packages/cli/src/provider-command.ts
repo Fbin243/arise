@@ -47,9 +47,9 @@ function safeAttempt(value: { attemptId: string; kind?: string } | null): unknow
   return { attemptId: value.attemptId, kind: value.kind, actionNeeded: true, channel: "dashboard" };
 }
 
-function readCommand(name: string, read: () => Promise<unknown>) {
+function readCommand(name: string, read: () => Promise<unknown>, description = name) {
   return defineCommand({
-    meta: { name, description: name },
+    meta: { name, description },
     async run() {
       print(await safeCall(read));
     },
@@ -209,9 +209,11 @@ function profileCommand(client: AriseApi) {
       ),
       ...profileChanges(client),
       settings: defineCommand({
+        meta: { name: "settings", description: "Manage provider profile settings" },
         subCommands: {
-          get: readCommand("get", () => unwrap(api["provider-profiles"].settings.$get())),
+          get: readCommand("get", () => unwrap(api["provider-profiles"].settings.$get()), "Read provider profile settings"),
           set: defineCommand({
+            meta: { name: "set", description: "Change automatic profile switching" },
             args: { "auto-switch": { type: "string", required: true, description: "true or false" } },
             async run({ args }) {
               if (args["auto-switch"] !== "true" && args["auto-switch"] !== "false")
