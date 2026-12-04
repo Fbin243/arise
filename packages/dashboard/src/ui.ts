@@ -106,7 +106,6 @@ export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-w
 export const transcriptSummary = "cursor-pointer";
 export const transcriptEmpty = "py-1.5 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
-export const transcriptToolPre = "my-1 border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
 const badge = "border px-1 text-3xs uppercase";
 type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"];

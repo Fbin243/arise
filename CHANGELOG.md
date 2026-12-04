@@ -7,6 +7,8 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Quest pull requests include a test evidence section: a verification table with the duration and a collapsible output tail of every command, the implementer's notes from `.arise-evidence/evidence.md`, and screenshots pushed to the `arise-evidence` branch. The `.arise-evidence` folder is never committed, and the pull request step parks the quest for a human when the notes are missing.
+- Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
+- Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
 
 ### Fixed
 
@@ -16,10 +18,6 @@ All notable changes to this project are documented in this file. The format is b
 - Live log rows and turns the user opened stay open when new logs arrive.
 - Dashboard prompt inputs (steer, resume, skip, go to step) are multiline text areas; Ctrl/Cmd+Enter sends.
 - The quest events "Show more events" button sits above the older events, like "Show more logs".
-
-### Added
-
-- Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
 
 ## [1.3.1] - 2026-12-03
 

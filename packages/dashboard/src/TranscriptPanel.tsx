@@ -1,6 +1,8 @@
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
+import { LogBlocks } from "./components/LogBlock";
+import { toolBlocks } from "./log-format";
 import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
@@ -21,11 +23,9 @@ import {
   transcriptBox,
   transcriptEmpty,
   transcriptEntry,
-  transcriptIoLabel,
   transcriptPre,
   transcriptRowStyle,
   transcriptSummary,
-  transcriptToolPre,
 } from "./ui";
 
 function formatTime(ms: number): string {
@@ -48,6 +48,14 @@ interface EntryProps {
   onUserToggle?: (open: boolean) => void;
 }
 
+function ToolLogs({ entry, index }: { entry: Extract<TranscriptEntry, { kind: "tool" }>; index: number }) {
+  const blocks = toolBlocks(entry);
+  return <>
+    <LogBlocks blocks={blocks.input} label="Input" document={`${index}:input`} />
+    <LogBlocks blocks={blocks.output} label="Output" document={`${index}:output`} />
+  </>;
+}
+
 function ToolContent({ entry, active, retainOnInactive, index, indexed, selected, onUserToggle }: EntryProps & { entry: Extract<TranscriptEntry, { kind: "tool" }> }) {
   const running = active && entry.status === "running";
   const category = toolCategory(entry.name);
@@ -59,14 +67,7 @@ function ToolContent({ entry, active, retainOnInactive, index, indexed, selected
         <span data-find-document={`${index}:summary`} className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-muted">{entry.summary.trim() && <ExpandableText text={entry.summary} links />}</span>
         {running ? <TypingIndicator /> : <span className={toolStatusTone[entry.status]}>{statusMark(entry.status)}</span>}
       </summary>}>
-      {entry.input.trim() && <>
-        <div className={transcriptIoLabel}>Input</div>
-        <pre data-find-document={`${index}:input`} className={transcriptToolPre}><ExpandableText text={entry.input} links /></pre>
-      </>}
-      {entry.output.trim() && <>
-        <div className={transcriptIoLabel}>Output</div>
-        <pre data-find-document={`${index}:output`} className={transcriptToolPre}><ExpandableText text={entry.output} links /></pre>
-      </>}
+      <ToolLogs entry={entry} index={index} />
       <Truncated entry={entry} />
     </DeferredDetails>
   );
