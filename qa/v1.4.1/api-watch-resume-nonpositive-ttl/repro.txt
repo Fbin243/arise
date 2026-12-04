@@ -1,0 +1,63 @@
+Arise v1.4.1 / local daemon. Run from the lab directory.
+docs/api.md:240: "`POST /api/watches/:id/resume`: `{ ttlMin? }`, default 120."
+docs/api.md:244: "Instances require a positive TTL and cadence of at least five seconds".
+Fixture setup (already performed):
+$ bin/lab-api PUT '/api/definitions/watchers/qa-local-watch?scope=user' --data-binary '{"raw":"run: lab-step.py\nevery: 1m\nexpires: 2h\nparams:\n  type: object\n  properties:\n    target: {type: string}\n  required: [target]\n"}' -w '\nHTTP %{http_code}\n'
+curl exit 0; HTTP 200; selected JSON: {"ok":true,"id":"qa-local-watch","scope":"user"}
+
+$ bin/lab-api POST /api/watches --data-binary '{"watcher":"qa-local-watch","params":{"target":"short"},"ttlMin":-1}' -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 400; selected JSON: {"error": "ttl must be positive minutes"}
+
+$ bin/lab-api POST /api/watches --data-binary '{"watcher":"qa-local-watch","params":{"target":"short"},"ttlMin":0.002}'
+curl exit 0; selected JSON: {"id":"b6c87142-655d-43ca-b08c-a8548ceb3418"}
+
+$ bin/lab-api GET /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418 -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "expired", "stopReason": "ttl elapsed"}
+
+$ bin/lab-api POST /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418/resume --data-binary '{"ttlMin":-1}' -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"ok": true, "id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "active", "expiryMinusUpdateMs": -60000}
+
+$ sleep 2
+exit 0
+$ bin/lab-api GET /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418 -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "expired", "stopReason": "ttl elapsed"}
+
+$ bin/lab-api GET /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418 -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "expired", "stopReason": "ttl elapsed"}
+
+$ bin/lab-api POST /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418/resume --data-binary '{"ttlMin":0}' -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"ok": true, "id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "active", "expiryMinusUpdateMs": 0}
+
+$ sleep 2
+exit 0
+$ bin/lab-api GET /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418 -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "expired", "stopReason": "ttl elapsed"}
+
+$ bin/lab-api POST /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418/resume --data-binary '{"ttlMin":1}' -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"ok": true, "id": "b6c87142-655d-43ca-b08c-a8548ceb3418", "status": "active", "expiryMinusUpdateMs": 60000}
+
+$ bin/lab-api DELETE /api/watches/b6c87142-655d-43ca-b08c-a8548ceb3418 -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"ok": true}
+
+$ bin/lab-api DELETE '/api/definitions/watchers/qa-local-watch?scope=user' -w '
+HTTP %{http_code}
+'
+curl exit 0; HTTP 200; selected JSON: {"ok": true, "id": "qa-local-watch", "scope": "user"}
