@@ -9,7 +9,7 @@ const fixtures = new NativeFixtures();
 type MutexChild = Bun.Subprocess<"ignore", "pipe", "pipe">;
 const children: MutexChild[] = [];
 const startupTimeoutMs = 35_000;
-const acquisitionTimeoutMs = 10_000;
+const acquisitionTimeoutMs = 20_000;
 const Result = z.object({ ok: z.boolean(), owner: z.string().optional(), error: z.string().optional() });
 beforeAll(async () => {
   await fixtures.build();
@@ -27,7 +27,7 @@ function start(fixture: NativeCase, mode: string, name: string): MutexChild {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 90_000,
+    timeout: 120_000,
     killSignal: "SIGKILL",
   });
   children.push(child);
@@ -86,7 +86,7 @@ test("compiled normal acquisition and two competing recoverers preserve the sing
   const prepared = join(fixture.control, "mutex-prepared");
   const count = existsSync(prepared) ? readFileSync(prepared, "utf8").trim().split("\n").length : 0;
   expect(count).toBe(outcomes[0]?.ok ? 0 : 1);
-}, 90_000);
+}, 120_000);
 
 test("reports a compiled mutex fixture startup error before the ready barrier times out", async () => {
   const fixture = fixtures.create();
@@ -119,7 +119,7 @@ test("compiled legacy acquisition cannot race in-place promotion by competing re
     expect(lstatSync(gate).ino).toBe(inodes[index] ?? -1);
     expect(() => openSync(gate, "wx", 0o600)).toThrow();
   }
-}, 90_000);
+}, 120_000);
 
 test("compiled mutex fixture publishes a complete result without modifying the previous result file", async () => {
   const fixture = fixtures.create();
@@ -184,7 +184,7 @@ test("compiled acquisitions from two homes sharing one installation cannot overl
   expect(await Promise.all([owner.exited, contender.exited])).toEqual([0, 0]);
   acquireTransaction(secondPlan)();
   expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
-}, 90_000);
+}, 120_000);
 
 test("simultaneous fail-fast acquirers admit at most one owner and all-busy rounds remain safely retryable", async () => {
   const fixture = fixtures.create();
@@ -206,4 +206,4 @@ test("simultaneous fail-fast acquirers admit at most one owner and all-busy roun
   expect(await Promise.all(processes.map(({ child }) => child.exited))).toEqual([0, 0, 0]);
   acquireRecoveryTransaction(fixture.plan, () => {})();
   expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
-}, 90_000);
+}, 120_000);

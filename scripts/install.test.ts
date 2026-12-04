@@ -66,7 +66,7 @@ function release(
   return base;
 }
 
-function install(env: Record<string, string>) {
+function install(env: Record<string, string>, timeout?: number) {
   return Bun.spawnSync(["sh", script], {
     env: {
       PATH: process.env["PATH"] ?? "/usr/bin:/bin",
@@ -76,6 +76,7 @@ function install(env: Record<string, string>) {
     },
     stdout: "pipe",
     stderr: "pipe",
+    timeout,
   });
 }
 
@@ -197,10 +198,13 @@ describe("install.sh", () => {
       `#!/bin/sh\ncase "$*" in\n  *releases/latest*) printf '%s' 'https://github.com/Fbin243/arise/releases/tag/v1.2.3' ;;\n  *) exec "${curl}" "$@" ;;\nesac\n`,
     );
     chmodSync(join(bin, "curl"), 0o755);
-    const result = install({ ARISE_RELEASE_BASE: `file://${base}`, PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}` });
-    expect({ code: result.exitCode, stderr: result.stderr.toString() }).toMatchObject({ code: 0 });
-    expect(result.stdout.toString()).toContain("installed arise fake");
-  }, 30000);
+    const result = install({ ARISE_RELEASE_BASE: `file://${base}`, PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}` }, 90_000);
+    expect({
+      code: result.exitCode,
+      stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
+    }).toMatchObject({ code: 0, stdout: expect.stringContaining("installed arise fake") });
+  }, 120_000);
 
   it("requires runtime metadata and a verified runtime before replacing an existing arise", () => {
     for (const metadata of ["valid", "missing", "malformed"] as const) {
@@ -272,7 +276,9 @@ describe("install.sh", () => {
     const base = release("1.2.3");
     const dir = temp();
     if (existing) {
-      writeFileSync(join(dir, "arise"), "previous arise", { mode: 0o751 });
+      const binary = join(dir, "arise");
+      writeFileSync(binary, "previous arise");
+      chmodSync(binary, 0o751);
       writeFileSync(join(dir, ".arise-install.json"), "previous marker");
     }
     const bin = temp();

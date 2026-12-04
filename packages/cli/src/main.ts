@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { type SubCommandsDef, defineCommand, runCommand, runMain } from "citty";
+import { type SubCommandsDef, defineCommand, renderUsage, runCommand, runMain } from "citty";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -21,7 +21,7 @@ import { readInput } from "./input.js";
 import { requestInput } from "./request-input.js";
 import { normalizeArguments } from "./arguments.js";
 import { CliError, jsonMode, outputClient, recordResult, runOutput } from "./output.js";
-import { questDispatchCommands } from "./quest-surface-command.js";
+import { questDispatchCommands, questSubmitCommand } from "./quest-surface-command.js";
 import { operationsCommands } from "./operations-command.js";
 import { registryCommand, schemaCommand } from "./registry-command.js";
 import { agentCommand } from "./agent-command.js";
@@ -420,9 +420,36 @@ export const main = defineCommand({
   },
 });
 
+function isQuestSubmitHelp([command, subcommand, ...args]: string[]): boolean {
+  if (command !== "quest" || subcommand !== "submit") return false;
+  const flag = args.find((arg) => arg === "--help" || arg === "-h" || arg === "--");
+  return flag === "--help" || flag === "-h";
+}
+
+async function showQuestSubmitHelp(): Promise<void> {
+  const usage = await renderUsage(questSubmitCommand(client), { meta: { name: "arise quest" } });
+  console.log(
+    [
+      usage,
+      "EXAMPLES",
+      "",
+      "  These examples require a running local daemon with a route that accepts CLI requests.",
+      "",
+      `  printf '%s\\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json`,
+      "",
+      "  Save the same JSON to request.json, then run:",
+      "  arise quest submit --input request.json --json",
+    ].join("\n"),
+  );
+}
+
 export async function runCli(raw: string[] = process.argv.slice(2)): Promise<void> {
   try {
     const normalized = normalizeArguments(raw);
+    if (startup.error === undefined && isQuestSubmitHelp(normalized.args)) {
+      if (!normalized.json) await showQuestSubmitHelp();
+      return;
+    }
     await runOutput(normalized.json, async () => {
       if (startup.error !== undefined) throw startup.error;
       if (normalized.deprecated) console.error("pack config --json <object> is deprecated; use --config-json or --config-file");
