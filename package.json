@@ -48,7 +48,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
     "mdast-util-gfm-autolink-literal": "2.0.1"
   },
   "simple-git-hooks": {
