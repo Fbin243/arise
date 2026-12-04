@@ -1,0 +1,6 @@
+Arise v1.4.1; SYSTEM dark; Chrome isolated; network: Slow 3G.
+On the Quests board select lab-ok and issue a quest. While the button displays Issuing…, replace the submitted prompt with a new draft. Wait for the original request to succeed.
+
+1440x900: pending=true, prompt="QA next draft A — keep this text"; after success prompt=""; submitted quest card present, no quest with the next draft.
+1024x700: pending=true, prompt="QA next draft B — 保留"; after success prompt="".
+390x844: pending=true, prompt="QA next draft C — giữ lại"; after success prompt="".
