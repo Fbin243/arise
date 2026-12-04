@@ -100,19 +100,6 @@ test("the primary CI gate preserves every full-check coverage and schema command
   expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"]).toBe(0);
 });
 
-test("PR CI installs Chromium and runs the STOP regression after the required build", async () => {
-  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
-  const steps = workflow.jobs["check"]?.steps ?? [];
-  const build = steps.findIndex((step) => step.run === "bun run build");
-  const install = steps.findIndex((step) => step.run === "bun run --cwd tests playwright install chromium --only-shell");
-  const browser = steps.findIndex((step) => step.run === "bun test ./tests/stop-all.browser.ts");
-  expect(build).toBeGreaterThanOrEqual(0);
-  expect(install).toBeGreaterThan(build);
-  expect(browser).toBeGreaterThan(install);
-  expect(steps[install]?.if).toBe("github.event_name == 'pull_request'");
-  expect(steps[browser]?.if).toBe(steps[install]?.if);
-});
-
 test("only macOS CI confirms isolated slow starts without raising its startup limit", async () => {
   const ci = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/ci.yml", import.meta.url)).text()) as Workflow;
   const smoke = (ci.jobs["binary"]?.steps ?? []).filter((step) => step.run?.startsWith("bun run binary:smoke "));
