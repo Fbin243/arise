@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Dropdown } from "./components/Dropdown";
+import { ExternalLink } from "./components/ExternalLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
@@ -73,7 +74,8 @@ function Sidebar({ route }: { route: Route }) {
               const on = item.tab === active;
               const first = !known && group === NAV[0] && item === group.items[0];
               return (
-                <a
+                <ExternalLink
+                  dashboard
                   key={item.tab}
                   tabIndex={on || first ? 0 : -1}
                   href={buildHash(item.tab)}
@@ -81,7 +83,7 @@ function Sidebar({ route }: { route: Route }) {
                   className={`flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-md whitespace-nowrap no-underline transition-colors duration-150 hover:no-underline max-md:border-b-2 max-md:border-l-0 max-md:px-2.5 ${on ? "border-accent bg-accent/8 font-medium text-accent" : "border-transparent text-muted hover:bg-panel hover:text-fg focus-visible:bg-accent/15"}`}
                 >
                   <Icon name={item.icon} />{item.label}
-                </a>
+                </ExternalLink>
               );
             })}
           </div>
@@ -210,13 +212,14 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         className={`sticky top-0 z-5 flex h-dvh flex-col border-r border-line bg-bg-2 max-md:static max-md:h-auto max-md:border-r-0 max-md:border-b ${sidebarCollapsed ? "hidden" : ""}`}
       >
         <div className="flex h-15 shrink-0 items-center justify-between border-b border-line pr-3 max-md:h-13 max-md:border-b-0">
-          <a
+          <ExternalLink
+            dashboard
             href={buildHash("quests")}
             className="flex h-full items-center gap-3 px-5 text-fg no-underline hover:no-underline max-md:px-3.5"
           >
             <Mark />
             <span className="font-display text-xl leading-none font-bold tracking-[0.24em] uppercase">Arise</span>
-          </a>
+          </ExternalLink>
           <SidebarToggle collapsed={false} />
         </div>
         <Sidebar route={route} />

@@ -17,6 +17,9 @@ import { Collapsible } from "../components/Collapsible";
 import { QuestProgress } from "../components/QuestProgress";
 import { QuestTimeline } from "../components/QuestTimeline";
 import { Markdown } from "../components/Markdown";
+import { ExternalLink } from "../components/ExternalLink";
+import { RepositoryLinks } from "../components/LinkedText";
+import { repositoryContext } from "../repository-links";
 import { factLinks } from "../links";
 import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
@@ -131,11 +134,11 @@ function ActionBar({
         <ActionLabel icon="stop" label="Stop" />
       </button>
       {pr && (
-        <a href={pr.url} target="_blank" rel="noreferrer">
+        <ExternalLink href={pr.url}>
           Open PR
-        </a>
+        </ExternalLink>
       )}
-      {data.sessionId && <a href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</a>}
+      {data.sessionId && <ExternalLink href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</ExternalLink>}
     </div>
   );
 }
@@ -239,12 +242,13 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
+  const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
   const activeAgents = useMemo(() => data.steps.flatMap((step) =>
     step.kind === "agent" && step.status === "running" && step.bot !== null
       ? [{ agent: step.bot, startedAt: step.enteredAt }]
       : []), [data.steps]);
   return (
-    <>
+    <RepositoryLinks.Provider value={repository}>
       <ProgressClock data={data} />
       <p className={`mt-1 mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs ${muted}`}>
         <span className="min-w-0 wrap-anywhere text-muted">{data.branch ?? "no repository"}</span>
@@ -283,7 +287,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
           <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
         </ConfirmDialog>
       </Presence>
-    </>
+    </RepositoryLinks.Provider>
   );
 });
 
@@ -319,17 +323,14 @@ function DetailLinks({ facts }: { facts: Record<string, unknown> }) {
     <ul aria-label="Links" className="m-0 mb-2 flex list-none flex-wrap gap-2 p-0">
       {links.map((l) => (
         <li key={l.key}>
-          <a
+          <ExternalLink
             href={l.href}
-            target="_blank"
-            rel="noreferrer noopener"
             title={l.href}
             className="inline-flex min-h-8 items-center gap-1.5 border border-edge bg-panel px-2.5 text-sm text-accent hover:text-accent-hi"
           >
             {l.label}
             <span aria-hidden="true">↗</span>
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
+          </ExternalLink>
         </li>
       ))}
     </ul>

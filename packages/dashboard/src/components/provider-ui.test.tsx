@@ -308,11 +308,11 @@ test("session gate loads and reconnects after a new dashboard session", async ()
   expect(container.textContent).not.toContain("Sign in to Arise");
 });
 
-test("desktop sign-in uses guarded same-window navigation instead of a WebKit popup", async () => {
+test("desktop provider sign-in links use the native new-window handoff", async () => {
   Object.defineProperty(window, "__ARISE_DESKTOP__", { configurable: true, value: true });
   try {
     const { container } = await render(<ProviderSignInLink url="https://auth.openai.com/authorize" />);
-    expect(container.querySelector("a")?.target).toBe("_self");
+    expect(container.querySelector("a")?.target).toBe("arise-external");
     expect(container.querySelector("a")?.href).toBe("https://auth.openai.com/authorize");
   } finally {
     Reflect.deleteProperty(window, "__ARISE_DESKTOP__");

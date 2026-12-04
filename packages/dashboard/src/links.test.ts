@@ -13,8 +13,11 @@ describe("factLinks", () => {
     expect(links[0]?.href).toBe("https://tracker.example.com/browse/X-1");
   });
 
-  test("skips non-web values", () => {
-    expect(factLinks({ "a.url": "javascript:alert(1)", "b.url": 3, "c.url": "not a url", other: "https://x.dev" })).toEqual([]);
+  test("preserves destination strings for link validation and skips unrelated or non-string facts", () => {
+    expect(factLinks({ "a.url": "javascript:alert(1)", "b.url": 3, "c.url": "not a url", other: "https://x.dev" })).toEqual([
+      { key: "a.url", label: "a", href: "javascript:alert(1)" },
+      { key: "c.url", label: "c", href: "not a url" },
+    ]);
   });
 
   test("uses the fact name when unknown", () => {

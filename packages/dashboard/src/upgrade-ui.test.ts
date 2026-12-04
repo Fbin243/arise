@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act, createElement as h, type ReactNode } from "react";
 import { setHttpClient } from "./api";
+import { RuntimeBanner } from "./components/RuntimeBanner";
 import { SessionGate } from "./components/SessionGate";
 import { DaemonVersionButton } from "./components/upgrade/DaemonVersionButton";
 import { UpgradeBanner } from "./components/upgrade/UpgradeBanner";
@@ -131,6 +132,9 @@ test("Shell has one version button, keyboard focus returns on Escape, and Settin
   expect(dialog.textContent).toContain("always requires confirmation");
   expect(dialog.textContent).toContain("Include prereleases");
   expect(dialog.textContent).not.toContain(rc.version);
+  const notes = dialog.querySelector('a[href="https://example.test/notes"]');
+  expect(notes?.getAttribute("target")).toBe("_blank");
+  expect(notes?.getAttribute("rel")).toBe("noopener noreferrer");
   await act(async () => {
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
@@ -138,6 +142,16 @@ test("Shell has one version button, keyboard focus returns on Escape, and Settin
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   expect(document.activeElement).toBe(trigger);
   expect(banner(container)).toBeNull();
+});
+
+test("runtime setup notice exposes its documentation as an external link", async () => {
+  const { container } = await mount(h(RuntimeBanner), () => Response.json({
+    checks: [{ id: "runtime", label: "Runtime", status: "warn", detail: "OpenCode runtime unavailable" }],
+  }));
+  const anchor = container.querySelector('[role="status"] a');
+  expect(anchor?.getAttribute("href")).toContain("/docs/setup.md#opencode-runtime");
+  expect(anchor?.getAttribute("target")).toBe("_blank");
+  expect(anchor?.getAttribute("rel")).toBe("noopener noreferrer");
 });
 
 test("unsupported installations explain manual steps and never expose inspection or apply", async () => {

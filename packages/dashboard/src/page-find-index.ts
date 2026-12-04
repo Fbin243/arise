@@ -5,6 +5,7 @@ export interface FindDocument {
   key: string;
   text: string;
   offset?: number;
+  project?: (text: string) => string;
 }
 
 export interface FindSource {
@@ -13,7 +14,7 @@ export interface FindSource {
 }
 
 interface IndexedDocument extends FindDocument {
-  folded: string;
+  visible: { text: string; folded: string } | null;
   cached: { query: string; matches: TextMatch[] } | null;
 }
 
@@ -59,8 +60,8 @@ export function useFindDocuments(
   const indexed = useMemo<IndexedDocument[]>(() => {
     const next = documents.map((document) => {
       const previous = cache.current.get(document.key);
-      if (previous?.text === document.text) return { ...previous, offset: document.offset };
-      return { ...document, folded: searchText(document.text), cached: null };
+      if (previous?.text === document.text && previous.project === document.project && previous.offset === document.offset) return previous;
+      return { ...document, visible: document.project ? null : { text: document.text, folded: searchText(document.text) }, cached: null };
     });
     cache.current = new Map(next.map((document) => [document.key, document]));
     return next;
@@ -80,8 +81,14 @@ export function useFindDocuments(
           .filter((node) => node.closest("[data-page-find-source]") === element)
           .map((node) => [node.dataset["findDocument"], node]));
         for (const [order, document] of state.current.indexed.entries()) {
-          if (!document.folded.includes(needle)) continue;
-          if (document.cached?.query !== needle) document.cached = { query: needle, matches: findText(document.text, query) };
+          if (order % 64 === 0) yield [];
+          if (!document.visible) {
+            const text = document.project?.(document.text) ?? document.text;
+            document.visible = { text, folded: searchText(text) };
+            yield [];
+          }
+          if (!document.visible.folded.includes(needle)) continue;
+          if (document.cached?.query !== needle) document.cached = { query: needle, matches: findText(document.visible.text, query) };
           const target = targets.get(document.key);
           const rendered = target ? findInPage(target, query, true) : [];
           const ranges = new Map(rendered.map((match) => [match.start + (document.offset ?? 0), match.range]));

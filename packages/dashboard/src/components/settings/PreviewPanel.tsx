@@ -1,5 +1,6 @@
 import { chip, field, ghostButton, laneText, num, pill, primaryButton, sysWindow, stepTone } from "../../ui";
 import { Section } from "./controls";
+import { ExternalLink } from "../ExternalLink";
 import { ActionLabel } from "../Icon";
 
 export function PreviewPanel() {
@@ -31,7 +32,7 @@ export function PreviewPanel() {
           </div>
           <input className={`${field} w-full`} placeholder="Text field" aria-label="Preview field" />
           <p className="text-md">
-            Body text with <a href="#/settings">a sample link</a>, <code>inline code</code> and <span className={num}>1,234.56</span>.
+            Body text with <ExternalLink dashboard href="#/settings">a sample link</ExternalLink>, <code>inline code</code> and <span className={num}>1,234.56</span>.
           </p>
           <p className="flex gap-3 text-md">
             <span className={laneText.needs_you}>Needs you</span>

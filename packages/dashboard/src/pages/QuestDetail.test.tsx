@@ -6,6 +6,7 @@ import { createApiClient } from "@arise/client";
 import { setHttpClient, type QuestDetail, type TranscriptSession } from "../api";
 import * as transcript from "../transcript";
 import { Detail } from "./QuestDetail";
+import { ToastProvider } from "../components/Toast";
 
 const window = new Window({ url: "http://quest.test" });
 const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -119,6 +120,54 @@ function logSession(id: string, agent: string, started: number): TranscriptSessi
     entries: [{ kind: "prompt", ts: started, text: "Work", truncated: false }],
   };
 }
+
+test("quest links share repository context while approval preserves its raw-text option", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const text = "**Approval content** [spec](https://example.test/spec) #64";
+  const pull = "https://github.com/team/project/pull/64";
+  client.setQueryData(["quest", "q"], {
+    ...quest, stage: "review",
+    facts: { "pr.repo": "team/project", "pr.number": 64, "pr.url": pull, "artifact.url": "file:///tmp/artifact" },
+    plan: { state: "approval", text, pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
+    steps: [{ ...runningStep("reviewer", 1), detail: "**Steps**: #64 and #65." }],
+  } satisfies QuestDetail);
+  client.setQueryData(["transcript", "q"], { sessions: [] });
+  client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
+  setHttpClient(createApiClient("http://quest.test", async () => Response.json({ forms: [] })));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><ToastProvider><Detail id="q" onClose={() => undefined} /></ToastProvider></QueryClientProvider>));
+    const plan = host.querySelector('[aria-label="Plan preview"]');
+    expect(plan?.querySelector("strong")?.textContent).toBe("Approval content");
+    expect(plan?.querySelector('a[href="https://example.test/spec"]')?.textContent).toBe("spec");
+    expect(plan?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
+    const raw = [...host.querySelectorAll("button")].find((button) => button.textContent === "Raw text");
+    await act(async () => raw?.click());
+    expect(plan?.querySelector("pre")?.textContent).toBe(text);
+    expect(plan?.querySelector("a")).toBeNull();
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Approve plan"))).toBe(true);
+    const anchors = () => [...host.querySelectorAll<HTMLAnchorElement>("a")];
+    expect(anchors().find((link) => link.textContent === "Open PR")?.href).toBe(pull);
+    const step = host.querySelector('[aria-label="Step review"]');
+    expect(step?.querySelector("strong")?.textContent).toBe("Steps");
+    expect(step?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
+    expect(step?.querySelector('a[href$="/issues/65"]')?.textContent).toBe("#65");
+    const details = [...host.querySelectorAll("button,summary")].find((element) => element.textContent?.trim() === "Details");
+    await act(async () => (details as HTMLElement | undefined)?.click());
+    expect(anchors().some((link) => link.href.startsWith("file:") || link.href.startsWith("openchamber:"))).toBe(false);
+    const blocked = () => [...host.querySelectorAll<HTMLButtonElement>("button[data-inline-link]")];
+    await act(async () => blocked().find((button) => button.textContent?.includes("artifact"))?.click());
+    expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("local file links");
+    await act(async () => blocked().find((button) => button.textContent === "Open in OpenChamber")?.click());
+    expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("OpenChamber links");
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  }
+});
 
 test("running logs follow the current agent step rather than the persistent implementer conversation", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });

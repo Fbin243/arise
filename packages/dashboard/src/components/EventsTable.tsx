@@ -60,7 +60,7 @@ const columns = helper.columns([
     cell: (c) => {
       const detail = c.getValue();
       if (detail === "") return <span className="text-dim">–</span>;
-      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code"><ExpandableText text={detail} /></pre>;
+      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code"><ExpandableText text={detail} links /></pre>;
     },
   }),
 ]);

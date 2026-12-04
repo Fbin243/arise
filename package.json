@@ -47,10 +47,14 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "7.1.0",
+    "mdast-util-gfm-autolink-literal": "2.0.1"
   },
   "simple-git-hooks": {
     "pre-commit": "bun run forbidden-paths && bun run check:fast",
     "commit-msg": "bun scripts/commit-msg.ts $1"
+  },
+  "patchedDependencies": {
+    "mdast-util-gfm-autolink-literal@2.0.1": "patches/mdast-util-gfm-autolink-literal@2.0.1.patch"
   }
 }

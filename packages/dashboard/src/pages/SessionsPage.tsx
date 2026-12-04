@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "../components/ExternalLink";
 import { api } from "../api";
 import type { SessionView } from "../api";
 import { Badge } from "../components/Badge";
@@ -33,7 +34,7 @@ function Viewer({ session, onClose }: { session: SessionView; onClose: () => voi
           <h2 className={panelTitle}>{session.questTitle}</h2>
           <p className="font-mono text-xs break-all text-dim select-all">session {session.sessionId}</p>
           <p className="font-mono text-xs break-all text-dim">
-            <span className="select-all">quest {session.questId}</span> <a href={`#/quests/${session.questId}`}>open</a>
+            <span className="select-all">quest {session.questId}</span> <ExternalLink dashboard href={`#/quests/${session.questId}`}>open</ExternalLink>
           </p>
         </div>
         <CloseButton label="Close transcript" onClick={onClose} />

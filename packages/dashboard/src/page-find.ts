@@ -93,7 +93,7 @@ interface Segment {
 const NON_SEARCHABLE = "script,style,svg,textarea,input,select,.sr-only,[hidden],[inert],[data-page-find],[data-page-find-ignore]";
 const EXCLUDED = `${NON_SEARCHABLE},[aria-hidden=true]`;
 const INDEXED_EXCLUDED = `${NON_SEARCHABLE},[aria-hidden=true]:not([data-page-find-preview])`;
-const BLOCKS = "p,pre,h1,h2,h3,h4,h5,h6,summary,td,th,li,dt,dd,label,button,div,section,article,main";
+const BLOCKS = "p,pre,h1,h2,h3,h4,h5,h6,summary,td,th,li,dt,dd,label,button:not([data-inline-link]),div,section,article,main";
 
 function excluded(element: HTMLElement, root: HTMLElement, cache: Map<HTMLElement, boolean>, selector = EXCLUDED): boolean {
   const known = cache.get(element);

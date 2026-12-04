@@ -9,6 +9,7 @@ import { Badge, type BadgeTone } from "./Badge";
 import { useToast } from "./Toast";
 import { button, dangerButton, field, ghostButton, muted, panelHeader } from "../ui";
 import { StepOutput } from "./StepOutput";
+import { Markdown } from "./Markdown";
 
 const tone: Record<QuestStep["status"], BadgeTone> = {
   pending: "neutral",
@@ -85,7 +86,7 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
         {step.bot && <Badge tone="accent">{step.bot}</Badge>}
       </summary>
       <StepFacts step={step} limit={limit} />
-      {step.detail && <p className="mb-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted">{step.detail}</p>}
+      {step.detail && <div className="mb-2"><Markdown text={step.detail} /></div>}
       {step.outputFile && <StepOutput key={`${questId}:${step.id}:${step.outputFile.reference}`} questId={questId} stepId={step.id} reference={step.outputFile.reference} />}
       {step.kind !== null && (
         <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ActionLabel } from "./Icon";
+import { ExternalLink } from "./ExternalLink";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { runtimeNotice } from "../runtime-notice";
@@ -26,9 +27,9 @@ export function RuntimeBanner() {
       <b className="font-medium text-warn">{notice.title}</b>
       <span className="min-w-0 text-muted">
         Pipelines without agent steps run normally.{" "}
-        <a href={notice.link} target="_blank" rel="noreferrer">
+        <ExternalLink href={notice.link}>
           opencode.ai
-        </a>
+        </ExternalLink>
       </span>
       <code className="ml-auto break-all text-fg max-md:ml-0">{notice.command}</code>
       <button type="button" className={`${ghostButton} min-h-7 px-2 py-0.5`} onClick={copy}>

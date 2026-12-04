@@ -77,7 +77,11 @@ fn main() -> Result<(), tauri::Error> {
             window::reveal(app)
         }))
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(Shared::new(Config::from_env()))
         .invoke_handler(tauri::generate_handler![
             commands::status,
