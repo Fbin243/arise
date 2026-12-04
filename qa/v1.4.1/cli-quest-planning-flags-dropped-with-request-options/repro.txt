@@ -1,0 +1,37 @@
+Arise v1.4.1, macOS arm64, isolated lab port 7850. Commands run from lab root.
+
+$ sed -n 286p source/docs/setup.md
+exit=0
+The code planner uses `modules.code.plan.mode`: `auto`, `grill`, `direct`. Override per quest with `--grill` or `--direct`. Answer with `arise answer <id> "..."`, approve with `arise approve <id>`, request revisions with `arise feedback <id> "..."`.
+
+$ bin/arise-lab --json quest 'QA plan-mode flag reproduction' --pipeline lab-ok --direct
+exit=0
+{"data":{"id":"20c54da3-6dd9-49fc-aa53-9165557d1dd8","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}}
+
+$ bin/lab-api GET /api/quests/20c54da3-6dd9-49fc-aa53-9165557d1dd8
+exit=0
+stdout excerpt: {"pipeline": "lab-ok", "prompt": "QA plan-mode flag reproduction", "plan.mode": "direct"}
+
+$ bin/arise-lab --json quest 'QA plan-mode flag reproduction' --pipeline lab-ok --direct --mode interactive
+exit=0
+{"data":{"id":"0648ec8f-8de4-44ad-b3ac-6819254c049f","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}}
+
+$ bin/lab-api GET /api/quests/0648ec8f-8de4-44ad-b3ac-6819254c049f
+exit=0
+stdout excerpt: {"pipeline": "lab-ok", "prompt": "QA plan-mode flag reproduction", "plan.mode": "<absent>"}
+
+$ bin/arise-lab --json quest 'QA plan-mode flag reproduction' --pipeline lab-ok --grill
+exit=0
+{"data":{"id":"acc4c489-d232-4b1b-aca4-42ed3609ef72","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}}
+
+$ bin/lab-api GET /api/quests/acc4c489-d232-4b1b-aca4-42ed3609ef72
+exit=0
+stdout excerpt: {"pipeline": "lab-ok", "prompt": "QA plan-mode flag reproduction", "plan.mode": "grill"}
+
+$ bin/arise-lab --json quest 'QA plan-mode flag reproduction' --pipeline lab-ok --grill --key qa-141-final-plan-key
+exit=0
+{"data":{"id":"1e010170-3905-466d-9fa0-bb517841ac90","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}}
+
+$ bin/lab-api GET /api/quests/1e010170-3905-466d-9fa0-bb517841ac90
+exit=0
+stdout excerpt: {"pipeline": "lab-ok", "prompt": "QA plan-mode flag reproduction", "plan.mode": "<absent>"}
