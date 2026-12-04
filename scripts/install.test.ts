@@ -276,7 +276,9 @@ describe("install.sh", () => {
     const base = release("1.2.3");
     const dir = temp();
     if (existing) {
-      writeFileSync(join(dir, "arise"), "previous arise", { mode: 0o751 });
+      const binary = join(dir, "arise");
+      writeFileSync(binary, "previous arise");
+      chmodSync(binary, 0o751);
       writeFileSync(join(dir, ".arise-install.json"), "previous marker");
     }
     const bin = temp();
