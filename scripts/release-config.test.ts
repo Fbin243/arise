@@ -14,6 +14,7 @@ interface WorkflowStep {
 }
 interface WorkflowJob {
   environment?: string;
+  "timeout-minutes"?: number;
   if?: string;
   needs?: string | string[];
   "runs-on"?: string;
@@ -46,6 +47,24 @@ test("release signing retains runtime packaging and installs dependencies before
 interface Workflow {
   jobs: Record<string, WorkflowJob>;
 }
+
+test("release checksums allows thirty minutes for artifact transfer without bypassing validation or signing", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
+  const job = workflow.jobs["checksums"];
+  expect(job?.["timeout-minutes"]).toBe(30);
+  expect(job?.needs).toEqual(["verify", "cli", "desktop"]);
+  expect(job?.environment).toBe("release-signing");
+  const steps = job?.steps ?? [];
+  const download = steps.findIndex((step) => step.uses?.startsWith("actions/download-artifact@"));
+  const inventory = steps.findIndex((step) => step.run === "bun scripts/release-config.ts validate-assets");
+  const signing = steps.findIndex((step) => step.run === 'bun scripts/release-signing.ts release "$TAG"');
+  const checksum = steps.findIndex((step) => step.name === "checksums");
+  expect(download).toBeGreaterThanOrEqual(0);
+  expect(inventory).toBeGreaterThan(download);
+  expect(signing).toBeGreaterThan(inventory);
+  expect(checksum).toBeGreaterThan(signing);
+  for (const index of [download, inventory, signing, checksum]) expect(steps[index]?.if).toBeUndefined();
+});
 
 test("release verification composes upstream path policy with full security gates", async () => {
   const workflow = Bun.YAML.parse(await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text()) as Workflow;
