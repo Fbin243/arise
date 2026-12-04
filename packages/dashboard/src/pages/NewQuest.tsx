@@ -11,24 +11,31 @@ function defaultRepo(selected: string | null, repos: Repo[] | undefined): string
   return repos?.find((r) => r.id === selected || r.name === selected)?.name ?? "";
 }
 
+interface QuestSubmission {
+  draft: { text: string };
+  repo: string;
+  pipeline: string;
+  planMode: string;
+}
+
 export function NewQuest() {
   const qc = useQueryClient();
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
   const pipelines = useQuery({ queryKey: ["registry", "list", "pipelines", null], queryFn: () => api.registryList("pipelines", null) });
-  const [prompt, setPrompt] = useState("");
+  const [draft, setDraft] = useState({ text: "" });
   const { scope } = useScope();
   const [pick, setRepo] = useState<string | null>(null);
   const [pipeline, setPipeline] = useState("");
   const repo = pick ?? defaultRepo(scope.repo, repos.data);
   const [planMode, setPlanMode] = useState("auto");
   const start = useMutation({
-    mutationFn: () =>
-      api.start(repo === "" ? undefined : repo, prompt, {
+    mutationFn: ({ draft, repo, pipeline, planMode }: QuestSubmission) =>
+      api.start(repo === "" ? undefined : repo, draft.text, {
         ...(pipeline === "" ? {} : { pipeline }),
         ...(planMode === "auto" ? {} : { facts: { "plan.mode": planMode } }),
       }),
-    onSuccess: () => {
-      setPrompt("");
+    onSuccess: (_, submitted) => {
+      setDraft((current) => current === submitted.draft ? { text: "" } : current);
       void qc.invalidateQueries();
     },
   });
@@ -37,13 +44,13 @@ export function NewQuest() {
       className={`${sysWindow} flex flex-col gap-3 p-4`}
       onSubmit={(e) => {
         e.preventDefault();
-        if (prompt.trim()) start.mutate();
+        if (draft.text.trim()) start.mutate({ draft, repo, pipeline, planMode });
       }}
     >
       <input
         className={`${field} min-h-11 w-full text-lg`}
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
+        value={draft.text}
+        onChange={(e) => setDraft({ text: e.target.value })}
         placeholder="Describe the work; routes pick the pipeline unless one is chosen"
         aria-label="Quest prompt"
         data-shortcut-target="quest-prompt"
