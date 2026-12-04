@@ -73,7 +73,9 @@ describe("recovery API", () => {
 
   it("skips, retries and goes to steps and records timeline events", async () => {
     const s = await failedQuest({ shellResults: [false] });
-    expect((await s.api("POST", `/quests/${s.id}/steps/zzz/retry`)).status).toBeGreaterThanOrEqual(400);
+    const unknownStep = await s.api("POST", `/quests/${s.id}/steps/zzz/retry`);
+    expect(unknownStep.status).toBe(500);
+    expect(unknownStep.json).toEqual({ error: "unknown step zzz" });
     expect((await s.api("POST", `/quests/${s.id}/steps/b/skip`, { reason: "verified manually" })).status).toBe(200);
     await s.rt.dispatcher.idle();
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);
@@ -106,8 +108,8 @@ describe("recovery API", () => {
     const s = await failedQuest({ shellResults: [true] });
     expect(s.engine.store.quests.must(s.id).completed).toBe(1);
     const r = await s.api("POST", `/quests/${s.id}/steps/a/retry`);
-    expect(r.status).toBeGreaterThanOrEqual(400);
-    expect(String(r.json["error"])).toContain("already finished");
+    expect(r.status).toBe(500);
+    expect(r.json).toEqual({ error: "quest is already finished" });
   });
 
   it("exposes pause state and step progress in the quest detail", async () => {
