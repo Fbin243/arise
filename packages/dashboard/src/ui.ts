@@ -106,7 +106,6 @@ export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-w
 export const transcriptSummary = "cursor-pointer";
 export const transcriptEmpty = "py-1.5 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
-export const transcriptToolPre = "my-1 border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
 const badge = "border px-1 text-3xs uppercase";
 type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"];
@@ -137,5 +136,4 @@ export const toolStatusTone: Record<Extract<TranscriptEntry, { kind: "tool" }>["
 export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;
 export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
 export const planTitle = "font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
-export const planPre = "border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
 export const questionSet = "mb-2.5 border border-line bg-bg-2 px-3 py-2.5";

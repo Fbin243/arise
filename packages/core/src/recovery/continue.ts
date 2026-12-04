@@ -40,6 +40,7 @@ function causesOf(
   const rows = new Map(d.store.steps.list(questId).map((r) => [r.step_id, r]));
   const states = d.life.machine.states(questId);
   const resettable = new Set<StepState>(opts.halted === true ? [...RESETTABLE, "needs_human"] : RESETTABLE);
+  if (opts.goto !== undefined) resettable.delete("running");
   const causes = new Map<string, string>();
   for (const step of def.steps) {
     const state = states.get(step.id) ?? "pending";
@@ -61,6 +62,9 @@ function wake(state: StepState): StepEvent {
 function gotoTarget(d: EngineDeps, args: { questId: string; def: PipelineDef; opts: ContinueOpts; plan: ContinuePlan }): void {
   const { questId, def, opts, plan } = args;
   if (opts.goto === undefined) return;
+  for (const [sid, state] of d.life.machine.states(questId)) {
+    if (state === "running") d.life.machine.step(questId, sid, { type: "reset", cause: "goto" });
+  }
   for (const sid of dependentsOf(def, opts.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "goto" });
   plan.force.add(opts.goto);
   if (opts.text !== undefined && opts.text.trim() !== "") plan.inputs.set(opts.goto, { prompt: opts.text });

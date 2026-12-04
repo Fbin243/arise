@@ -4,9 +4,10 @@ import type { PackView } from "../../api";
 import { useJsonDraft } from "../../json-draft";
 import { isRecord, parseJson } from "../../json";
 import { useScope } from "../../scope";
-import { field, hint } from "../../ui";
+import { hint } from "../../ui";
 import { draftResult } from "../../editor-validation";
 import { EditorLayout } from "../EditorLayout";
+import { CodeEditor } from "../CodeEditor";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
 import { useRefreshExtensions } from "./refresh";
@@ -46,13 +47,7 @@ export function PackConfigEditor({ pack }: { pack: PackView }) {
         },
       }}
     >
-      <textarea
-        disabled={save.isPending}
-        className={`${field} min-h-28 w-full font-mono`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={`${pack.id} config`}
-      />
+      <CodeEditor language="json" disabled={save.isPending} minHeight="7rem" value={text} onChange={setText} ariaLabel={`${pack.id} config`} />
       {pack.configSchema === null && <p className={hint}>This pack declares no config.</p>}
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
       {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}

@@ -1,10 +1,13 @@
 import type { Components } from "react-markdown";
 import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 import { useLinePreview } from "./line-preview";
+
+const highlight: [typeof rehypeHighlight, { detect: boolean; plainText: string[] }] = [rehypeHighlight, { detect: false, plainText: ["text", "txt", "plain", "console", "output", "log"] }];
 
 const heading = "mt-4 mb-2 font-display font-semibold tracking-wide text-fg first:mt-0";
 
@@ -23,7 +26,7 @@ const components: Components = {
   blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-edge pl-3 text-muted">{children}</blockquote>,
   hr: () => <hr className="my-4 border-line" />,
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto border border-line bg-panel px-3 py-2 font-mono text-xs leading-relaxed text-code">{children}</pre>
+    <pre className="log-block my-2 overflow-x-auto border border-line bg-panel px-3 py-2 font-mono text-xs leading-relaxed text-code">{children}</pre>
   ),
   code: ({ className, children }) => (
     <code className={`${className ?? ""} bg-panel-2 px-1 py-px font-mono text-[0.92em] text-code [pre_&]:bg-transparent [pre_&]:p-0`}>
@@ -43,7 +46,7 @@ const components: Components = {
 export const Markdown = memo(function Markdown({ text, clippedWord = false }: { text: string; clippedWord?: boolean }) {
   return (
     <div className="text-sm wrap-anywhere text-fg">
-      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={components}>
+      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks, highlight]} urlTransform={markdownUrl} components={components}>
         {text}
       </ReactMarkdown>
     </div>

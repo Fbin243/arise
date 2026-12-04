@@ -2,8 +2,9 @@ import { useState } from "react";
 import { ActionLabel } from "../Icon";
 import { importSettings, serializeSettings } from "../../settings";
 import { getSettings, replaceSettings, resetSettings } from "../../settings-store";
-import { button, dangerButton, field, ghostButton, primaryButton } from "../../ui";
+import { button, dangerButton, ghostButton, primaryButton } from "../../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { CodeEditor } from "../CodeEditor";
 import { Presence } from "../Presence";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
@@ -53,12 +54,14 @@ export function DataSection() {
       </Row>
       <Row name="Import">
         <div className="flex w-full flex-col gap-2">
-          <textarea
-            className={`${field} min-h-28 w-full font-mono text-xs`}
-            aria-label="Settings JSON"
+          <CodeEditor
+            language="json"
+            className="text-xs"
+            minHeight="7rem"
+            ariaLabel="Settings JSON"
             placeholder='{"version": 1, "theme": "shadow"}'
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
           />
           <div className="flex flex-wrap items-center gap-2">
             <input

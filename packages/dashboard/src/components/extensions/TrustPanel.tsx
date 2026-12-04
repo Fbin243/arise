@@ -7,6 +7,8 @@ import { ghostButton, hint, primaryButton, surface } from "../../ui";
 import { Badge } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
+import { CodeBlock } from "../LogBlock";
+import { diffBlock } from "../../log-format";
 import { useToast } from "../Toast";
 import { useRefreshExtensions } from "./refresh";
 
@@ -55,7 +57,7 @@ function PlannedBlock({ pack }: { pack: PlannedPackView }) {
               <p className="font-mono text-xs">
                 {c.status} {c.path} ({c.kind})
               </p>
-              <pre className="m-0 overflow-x-auto bg-bg p-2 font-mono text-xs">{c.diff}</pre>
+              <CodeBlock block={diffBlock(c.diff)} className="m-0 bg-bg p-2 text-xs" />
             </div>
           ))}
         </details>

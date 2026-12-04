@@ -4,8 +4,8 @@ import { agentOf } from "../registry/agents.js";
 import type { Agent } from "../registry/schemas/agent.js";
 import { resolveBinding } from "./binding.js";
 import type { EngineDeps } from "./deps.js";
-import { attemptModels } from "./model-fallback.js";
-import { type StepRun, StepCancelled } from "./step-runs.js";
+import { type AgentJob, type Attempted, attemptModels } from "./model-fallback.js";
+import { type AgentTurn, type StepRun, StepCancelled } from "./step-runs.js";
 import { watchHint } from "./watch-hint.js";
 import { applyGuardrails } from "./guardrails.js";
 import { afterAgent, agentCall } from "./agent-links.js";
@@ -39,6 +39,48 @@ export function mustAgent(d: EngineDeps, ref: string): Agent {
   const agent = agentOf(d.agents, ref);
   if (!agent) throw new ConfigError(`unknown agent ${ref}`);
   return agent;
+}
+
+export function steerPrompt(texts: string[]): string {
+  return `The user interrupted your previous turn with new instructions. Follow them now, then finish the task:\n${texts.join("\n")}`;
+}
+
+async function attemptTurn(d: EngineDeps, agent: Agent, job: AgentJob, turn: AgentTurn): Promise<Attempted | undefined> {
+  try {
+    return await attemptModels(d, agent, { ...job, sessionId: turn.session });
+  } catch (e) {
+    if (turn.steers.length === 0 || job.run.cancelled) throw e;
+    return undefined;
+  }
+}
+
+async function talk(s: AgentScope, agent: Agent, first: AgentJob): Promise<Attempted> {
+  const { d, questId, run } = s;
+  const turn: AgentTurn = { session: first.sessionId, steers: [] };
+  const job: AgentJob = {
+    ...first,
+    onSession: (id) => {
+      turn.session = id;
+      first.onSession?.(id);
+    },
+  };
+  run.turns.add(turn);
+  try {
+    for (;;) {
+      const result = await attemptTurn(d, agent, job, turn);
+      const steers = turn.steers.splice(0);
+      if (result !== undefined && steers.length === 0) return result;
+      if (run.cancelled) throw new StepCancelled(run.owner);
+      if (result !== undefined) {
+        recordAgentCost(d, questId, s.stepId, { agent: agent.id, result });
+        turn.session = result.res.sessionId;
+      }
+      d.life.event(questId, "steer", `${s.stepId}: ${steers.join(" | ")}`);
+      job.prompt = steerPrompt(steers);
+    }
+  } finally {
+    run.turns.delete(turn);
+  }
 }
 
 function openConversation(s: AgentScope, agent: Agent, name: string | undefined, held: Set<string>) {
@@ -85,7 +127,7 @@ async function converse(s: AgentScope, req: AgentRunRequest, held: Set<string>):
   const hint = watchHint(d.cron, questId);
   const system = hint === "" ? binding.system : [binding.system.trim(), hint].filter((x) => x !== "").join("\n\n");
   for (let attempt = 0; attempt < 3; attempt++) {
-    const result = await attemptModels(d, agent, {
+    const result = await talk(s, agent, {
       questId,
       stepId: s.stepId,
       prompt: parsed.prompt,

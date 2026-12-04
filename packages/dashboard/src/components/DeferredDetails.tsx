@@ -13,20 +13,31 @@ interface Props {
   detailsRef?: RefObject<HTMLDetailsElement | null>;
   retainOnInactive?: boolean;
   revealRevision?: number;
+  pinned?: boolean;
+  onUserToggle?: (open: boolean) => void;
 }
 
-export function DeferredDetails({ summary, children, text, active = false, className, busy, forceOpen = false, indexed = false, detailsRef, retainOnInactive = false, revealRevision = 0 }: Props) {
+export function DeferredDetails({ summary, children, text, active = false, className, busy, forceOpen = false, indexed = false, detailsRef, retainOnInactive = false, revealRevision = 0, pinned = false, onUserToggle }: Props) {
   const expanded = active || revealRevision > 0;
   const [open, setOpen] = useState(expanded);
+  const userOpened = useRef(false);
   const previouslyExpanded = useRef(expanded);
+  const retain = retainOnInactive || pinned || userOpened.current;
   useLayoutEffect(() => {
-    if (expanded || (!retainOnInactive && previouslyExpanded.current)) setOpen(expanded);
-    if (expanded || !retainOnInactive) previouslyExpanded.current = expanded;
-  }, [expanded, retainOnInactive, revealRevision]);
+    if (expanded || (!retain && previouslyExpanded.current)) setOpen(expanded);
+    if (expanded || !retain) previouslyExpanded.current = expanded;
+  }, [expanded, retain, revealRevision]);
   useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   useFindReveal(indexed ? "" : text, () => setOpen(true), !indexed && !open);
   return (
-    <details ref={detailsRef} className={className} open={open} aria-busy={busy || undefined} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details ref={detailsRef} className={className} open={open} aria-busy={busy || undefined} onToggle={(event) => {
+      const next = event.currentTarget.open;
+      if (next !== open) {
+        userOpened.current = next;
+        onUserToggle?.(next);
+      }
+      setOpen(next);
+    }}>
       {summary}
       {open && children}
     </details>

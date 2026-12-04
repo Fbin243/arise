@@ -10,7 +10,7 @@ import { useScope } from "../scope";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSelect, PageLayout, PageTitle } from "../components/Page";
-import { Pager, usePaging } from "../components/Pager";
+import { usePagingFind } from "../paging-find";
 import { ghostButton, label } from "../ui";
 import { Board } from "./QuestBoard";
 import { SessionList } from "./SessionsPage";
@@ -96,7 +96,8 @@ function QuestList({ view, onView }: ViewProps) {
   const list = useMemo(() => scoped.filter(
     (q) => (lane === "all" || q.lane === lane) && matchesQuery(query, q.title, q.id, q.branch, q.status, q.stage, q.needsHumanReason),
   ), [scoped, lane, query]);
-  const paging = usePaging(list, "Quests", `${query}|${lane}|${scope.repo ?? ""}`, questText);
+  const find = usePagingFind(list, questText, 1);
+  const reveal = find.page === null ? null : list[find.page - 1]?.id ?? null;
   const total = list.reduce((s, q) => s + q.costUsd, 0);
   const needs = list.filter((q) => q.lane === "needs_you").length;
   const hunting = list.filter((q) => q.lane === "working").length;
@@ -145,8 +146,9 @@ function QuestList({ view, onView }: ViewProps) {
           }
         />
       )}
-      <div ref={paging.findRef}><Board quests={paging.rows} onOpen={openQuest} open={null} findProps={paging.findProps} busy={quests.isPending} /></div>
-      <Pager {...paging.pager} />
+      <div ref={find.findRef}>
+        <Board key={`${lane}|${scope.repo ?? ""}`} quests={list} onOpen={openQuest} open={null} findProps={find.findProps} reveal={reveal} busy={quests.isPending} />
+      </div>
     </PageLayout>
   );
 }

@@ -24,11 +24,11 @@ import { repositoryContext } from "../repository-links";
 import { factLinks } from "../links";
 import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
+import { PromptArea } from "../components/PromptArea";
 import {
   actions,
   button,
   dangerButton,
-  field,
   ghostButton,
   muted,
   panelBody,
@@ -175,14 +175,7 @@ function GuidanceForm({ id }: { id: string }) {
         if (value.trim()) resume.mutate(value);
       }}
     >
-      <textarea
-        className={`${field} w-full resize-y`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Guidance for the agent"
-        aria-label="Guidance for the agent"
-        rows={3}
-      />
+      <PromptArea value={value} onChange={onChange} label="Guidance for the agent" />
       <button type="submit" className={primaryButton} disabled={resume.isPending}>
         <ActionLabel icon="play" label="Resume" showLabel />
       </button>
@@ -204,20 +197,14 @@ function SteerForm({ id }: { id: string }) {
   });
   return (
     <form
-      className="my-3 flex gap-2"
+      className="my-3 flex items-end gap-2"
       onSubmit={(ev) => {
         ev.preventDefault();
         if (value.trim()) steer.mutate(value);
       }}
     >
-      <input
-        className={`${field} flex-1`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Steer the agent"
-        aria-label="Steer the agent"
-      />
-      <button type="submit" className={primaryButton}>
+      <PromptArea value={value} onChange={onChange} label="Steer the agent" rows={2} className="flex-1" />
+      <button type="submit" className={primaryButton} disabled={steer.isPending}>
         <ActionLabel icon="send" label="Send" />
       </button>
     </form>

@@ -1,17 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { MessageDetails } from "./MessageDetails";
 import { Presence, usePresenceState } from "./Presence";
+import { ghostButton } from "../ui";
 
-export type ToastKind = "ok" | "error";
+export type ToastKind = "ok" | "error" | "attention";
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
 
 interface ToastItem {
   id: number;
   kind: ToastKind;
   text: string;
+  title?: string;
+  action?: ToastAction;
+}
+
+export interface ToastOptions {
+  title?: string;
+  action?: ToastAction;
 }
 
 interface ToastApi {
-  push: (kind: ToastKind, text: string) => void;
+  push: (kind: ToastKind, text: string, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastApi>({ push: () => undefined });
@@ -19,31 +32,46 @@ const ToastContext = createContext<ToastApi>({ push: () => undefined });
 const tone: Record<ToastKind, string> = {
   ok: "border-accent/50",
   error: "border-bad/60 [--frame-color:var(--color-bad)]",
+  attention: "border-warn/60 [--frame-color:var(--color-warn)]",
 };
 
-function ToastMessage({ item }: { item: ToastItem }) {
+export const TOAST_LIFETIME: Record<ToastKind, number> = { ok: 3500, error: 7000, attention: 30_000 };
+
+function ToastMessage({ item, dismiss }: { item: ToastItem; dismiss: () => void }) {
   const state = usePresenceState();
-  return <div data-state={state} className={`frame motion-pop border bg-bg-2 px-4 py-3 text-md wrap-anywhere text-fg ${tone[item.kind]}`}>
+  const action = item.action;
+  return <div data-state={state} role={item.kind === "attention" ? "alert" : undefined} className={`frame motion-pop border bg-bg-2 px-4 py-3 text-md wrap-anywhere text-fg ${tone[item.kind]}`}>
+    {item.title && <div className="mb-1 font-medium">{item.title}</div>}
     <MessageDetails message={item.text} />
+    {action && <div className="mt-2 flex justify-end gap-2">
+      <button type="button" className={ghostButton} onClick={dismiss}>Dismiss</button>
+      <button type="button" className={ghostButton} onClick={() => { action.run(); dismiss(); }}>{action.label}</button>
+    </div>}
   </div>;
 }
 
 function TimedToast({ item, remove }: { item: ToastItem; remove: (id: number) => void }) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
-    const hide = window.setTimeout(() => setVisible(false), item.kind === "error" ? 7000 : 3500);
-    const cleanup = window.setTimeout(() => remove(item.id), (item.kind === "error" ? 7000 : 3500) + 180);
+    const lifetime = TOAST_LIFETIME[item.kind];
+    const hide = window.setTimeout(() => setVisible(false), lifetime);
+    const cleanup = window.setTimeout(() => remove(item.id), lifetime + 180);
     return () => { window.clearTimeout(hide); window.clearTimeout(cleanup); };
   }, [item, remove]);
-  return <Presence show={visible}><ToastMessage item={item} /></Presence>;
+  useEffect(() => {
+    if (visible) return;
+    const cleanup = window.setTimeout(() => remove(item.id), 180);
+    return () => window.clearTimeout(cleanup);
+  }, [visible, item.id, remove]);
+  return <Presence show={visible}><ToastMessage item={item} dismiss={() => setVisible(false)} /></Presence>;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const remove = useCallback((id: number) => setItems((cur) => cur.filter((t) => t.id !== id)), []);
-  const push = useCallback((kind: ToastKind, text: string) => {
+  const push = useCallback((kind: ToastKind, text: string, options: ToastOptions = {}) => {
     const id = Date.now() + Math.random();
-    setItems((cur) => [...cur, { id, kind, text }]);
+    setItems((cur) => [...cur, { id, kind, text, ...options }]);
   }, []);
   const api = useMemo(() => ({ push }), [push]);
   return (

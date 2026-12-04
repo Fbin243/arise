@@ -40,6 +40,7 @@ import type { PipelineDef, Step } from "./registry/schemas/pipeline.js";
 import { loadRegistries } from "./registry/validate.js";
 import { required } from "./required.js";
 import { Telemetry } from "./telemetry/telemetry.js";
+import { abortSession, runtimeScope } from "./runtime/sessions.js";
 
 const NO_WATCHES: WatchBind = { ensure: () => undefined, drop: () => undefined };
 
@@ -48,6 +49,7 @@ export class QuestExecutor {
   private readonly advancing = new Set<string>();
   private readonly dirty = new Set<string>();
   private readonly guards = new GuardSet();
+  private readonly epochs = new Map<string, number>();
   private readonly tickMs: number;
 
   constructor(deps: QuestExecutorDeps) {
@@ -134,8 +136,10 @@ export class QuestExecutor {
         await this.loop(questId, def, emptyPlan());
         return;
       }
+      const epoch = this.epochOf(questId);
       await this.loop(questId, def, planContinue(this.d, questId, def, opts));
-      if (!isStopped(this.d, questId) && waitingSteps(this.d, questId, def).length > 0) await this.advance(questId);
+      if (epoch === this.epochOf(questId) && !isStopped(this.d, questId) && waitingSteps(this.d, questId, def).length > 0)
+        await this.advance(questId);
     } catch (e) {
       await block(this.d, questId, `error: ${messageOf(e)}`);
     }
@@ -143,6 +147,25 @@ export class QuestExecutor {
 
   interrupt(questId: string, reason: string): number {
     return this.guards.force(questId, reason);
+  }
+
+  preempt(questId: string, reason: string): number {
+    this.epochs.set(questId, this.epochOf(questId) + 1);
+    return this.guards.force(questId, reason);
+  }
+
+  async steer(questId: string, text: string): Promise<number> {
+    const turns = this.d.runs.active(questId).flatMap((run) => [...run.turns]);
+    const scope = runtimeScope(this.d);
+    for (const turn of turns) turn.steers.push(text);
+    const sessions = [...new Set(turns.flatMap((turn) => (turn.session === undefined ? [] : [turn.session])))];
+    const aborts = await Promise.allSettled(sessions.map((id) => abortSession(scope, id)));
+    for (const a of aborts) if (a.status === "rejected") this.d.life.event(questId, "runtime.abort", messageOf(a.reason));
+    return turns.length;
+  }
+
+  private epochOf(questId: string): number {
+    return this.epochs.get(questId) ?? 0;
   }
 
   guarded(questId: string): boolean {
@@ -207,9 +230,11 @@ export class QuestExecutor {
       if (store.watches.byKey(`quest:${questId}:${step.id}`) === undefined) await startWaitWatch(this.d, binding);
       return true;
     }
+    const epoch = this.epochOf(questId);
     const result = waitExpired(this.d, questId, step)
       ? outcome("timeout", `waited longer than ${String(step.maxWaitMin)} min`)
       : await this.exec(questId, def, { step, input: undefined, entering: false });
+    if (epoch !== this.epochOf(questId)) return false;
     return settle({ d: this.d, questId, def, step, inputs }, result);
   }
 
@@ -267,12 +292,14 @@ export class QuestExecutor {
   private async loop(questId: string, def: PipelineDef, plan: ContinuePlan): Promise<void> {
     restoreInputs(this.d, questId, def, plan.inputs);
     this.d.store.stepState.setMark(questId, "@quest", "wait_ready", null);
+    const run: LoopRun = { def, plan, epoch: this.epochOf(questId) };
     let first = true;
-    while (await this.round(questId, def, plan, first)) first = false;
+    while (await this.round(questId, run, first)) first = false;
   }
 
-  private async round(questId: string, def: PipelineDef, plan: ContinuePlan, first: boolean): Promise<boolean> {
-    if (isStopped(this.d, questId)) return false;
+  private async round(questId: string, run: LoopRun, first: boolean): Promise<boolean> {
+    const { def, plan } = run;
+    if (run.epoch !== this.epochOf(questId) || isStopped(this.d, questId)) return false;
     if (!first && (await bail(this.d, questId))) return false;
     const batch = readySteps(this.d, questId, def);
     const lead = batch[0];
@@ -286,10 +313,11 @@ export class QuestExecutor {
       return true;
     }
     this.d.life.setStage(questId, lead.stage ?? lead.id);
-    return await this.runBatch(questId, def, plan, batch);
+    return await this.runBatch(questId, run, batch);
   }
 
-  private async runBatch(questId: string, def: PipelineDef, plan: ContinuePlan, batch: Step[]): Promise<boolean> {
+  private async runBatch(questId: string, run: LoopRun, batch: Step[]): Promise<boolean> {
+    const { def, plan } = run;
     const { inputs, force, resumed } = plan;
     beginSteps(this.d, questId, batch);
     const outs = await Promise.all(
@@ -302,6 +330,7 @@ export class QuestExecutor {
         return this.exec(questId, def, { step, input, entering });
       }),
     );
+    if (run.epoch !== this.epochOf(questId)) return false;
     return await settleBatch(this.d, { questId, def }, { batch, outs }, inputs);
   }
 
@@ -315,6 +344,12 @@ export class QuestExecutor {
   dispose(questId: string): Promise<void> {
     return disposeWorkdir(this.d, questId);
   }
+}
+
+interface LoopRun {
+  def: PipelineDef;
+  plan: ContinuePlan;
+  epoch: number;
 }
 
 interface StepCall {

@@ -60,6 +60,7 @@ export class QuestCommands {
       if (gate.rerun) rt.dispatcher.enqueue(questId);
       return;
     }
+    if ((await rt.pipeline.steer(questId, text)) > 0) return;
     this.k.bus.emit("quest.steer", { quest: questId, text }, { key: `steer:${questId}:${this.k.store.id()}`, source: "user" });
   }
 

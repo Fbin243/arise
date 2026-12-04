@@ -19,9 +19,16 @@ fn exit_during_identity_inspection_is_not_a_live_ownership_mismatch() {
     .is_err());
 }
 
+fn bundle(native: &Native) -> std::path::PathBuf {
+    let macos = native.plan.app.join("Contents/MacOS");
+    assert!(fs::create_dir_all(&macos).is_ok());
+    assert!(fs::write(native.plan.app.join("failed-candidate"), "retained").is_ok());
+    macos
+}
+
 fn failed_launch(permission_denied: bool) -> Native {
     let mut native = tests::isolated();
-    assert!(fs::create_dir_all(native.plan.app.join("Contents/MacOS")).is_ok());
+    bundle(&native);
     if permission_denied {
         let executable = native.plan.app.join("Contents/MacOS/arise-desktop");
         assert!(fs::write(&executable, "not executable").is_ok());
@@ -68,8 +75,7 @@ fn spawn_failure_allows_previous_application_restoration_and_relaunch() {
 #[test]
 fn early_candidate_exit_allows_previous_application_restoration_and_relaunch() {
     let mut native = tests::isolated();
-    let macos = native.plan.app.join("Contents/MacOS");
-    assert!(fs::create_dir_all(&macos).is_ok());
+    let macos = bundle(&native);
     assert!(fs::copy("/usr/bin/false", macos.join("arise-desktop")).is_ok());
     assert!(native.plan.persist("checking").is_ok());
     let started = std::time::Instant::now();
@@ -86,8 +92,7 @@ fn early_candidate_exit_allows_previous_application_restoration_and_relaunch() {
 #[test]
 fn candidate_exit_during_cancellation_allows_restoration_and_relaunch() {
     let mut native = tests::isolated();
-    let macos = native.plan.app.join("Contents/MacOS");
-    assert!(fs::create_dir_all(&macos).is_ok());
+    let macos = bundle(&native);
     let executable = macos.join("arise-desktop");
     assert!(fs::write(
         &executable,
@@ -124,8 +129,7 @@ fn candidate_exit_during_cancellation_allows_restoration_and_relaunch() {
 #[test]
 fn hung_unregistered_candidate_is_stopped_before_restoring_and_relaunching() {
     let mut native = tests::isolated();
-    let macos = native.plan.app.join("Contents/MacOS");
-    assert!(fs::create_dir_all(&macos).is_ok());
+    let macos = bundle(&native);
     let executable = macos.join("arise-desktop");
     assert!(fs::write(&executable, "#!/bin/sh\nexec /bin/sleep 120\n").is_ok());
     #[cfg(unix)]
@@ -166,7 +170,6 @@ fn assert_restoration_and_relaunch(mut native: Native) {
     assert!(fs::create_dir_all(&previous).is_ok());
     assert!(fs::copy("/usr/bin/true", previous.join("arise-desktop")).is_ok());
     assert!(fs::copy("/usr/bin/true", native.plan.work.join("home-worker")).is_ok());
-    assert!(fs::write(native.plan.app.join("failed-candidate"), "retained").is_ok());
     let restored = native.restore();
     if let Some((_, child)) = &mut native.child {
         let status = child.try_wait();
