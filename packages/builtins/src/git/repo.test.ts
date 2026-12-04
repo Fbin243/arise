@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { execa } from "execa";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitRepo } from "./repo.js";
@@ -86,6 +86,22 @@ describe("git repo", () => {
     writeFileSync(join(dir, "x.txt"), "x");
     expect((await git.release(dir)).removed).toBe(false);
     await git.save(dir, "x");
+    expect((await git.release(dir)).removed).toBe(true);
+  });
+
+  it("keeps the evidence folder out of commits, dirtiness and release", async () => {
+    const { root, repo } = await initRepo();
+    const git = createGitRepo(join(root, "wt"));
+    const { dir } = await open(git, repo);
+    expect(existsSync(join(dir, ".arise-evidence", ".gitignore"))).toBe(true);
+    rmSync(join(dir, ".arise-evidence", ".gitignore"));
+    writeFileSync(join(dir, ".arise-evidence", "evidence.md"), "ran tests\n");
+    expect(await git.dirty(dir)).toBe(false);
+    expect(await git.save(dir, "nothing")).toBe(false);
+    writeFileSync(join(dir, "c.txt"), "c\n");
+    expect(await git.save(dir, "add c")).toBe(true);
+    const files = (await execa("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir })).stdout;
+    expect(files).toBe("c.txt");
     expect((await git.release(dir)).removed).toBe(true);
   });
 

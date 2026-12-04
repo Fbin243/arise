@@ -607,13 +607,16 @@ export interface ShellCommand {
     run: string;
     serial: boolean;
 }
+export interface ShellCommandResult {
+    name: string;
+    ok: boolean;
+    output?: string;
+    durationMs?: number;
+}
 export interface ShellResult {
     ok: boolean;
     summary: string;
-    results: {
-        name: string;
-        ok: boolean;
-    }[];
+    results: ShellCommandResult[];
 }
 export interface ShellPort {
     run(dir: string, commands: ShellCommand[]): Promise<ShellResult>;
