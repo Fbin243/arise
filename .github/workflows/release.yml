@@ -232,6 +232,8 @@ jobs:
     environment: release-signing
     runs-on: ${{ fromJSON(needs.verify.outputs.mac_runner) }}
     timeout-minutes: 30
+    outputs:
+      checksum_digest: ${{ steps.checksums.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -257,11 +259,14 @@ jobs:
           ARISE_RELEASE_PUBLIC_KEY: ${{ vars.ARISE_RELEASE_PUBLIC_KEY }}
         run: bun scripts/release-signing.ts release "$TAG"
       - name: checksums
+        id: checksums
         run: |
           ls -l release
           (cd release && shasum -a 256 -- * > ../SHA256SUMS)
           mv SHA256SUMS release/SHA256SUMS
           cat release/SHA256SUMS
+          digest=$(shasum -a 256 release/SHA256SUMS)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: private repository provenance limitation
         if: github.event.repository.private
         run: echo "Provenance attestations are disabled for private repositories. SHA256SUMS provides integrity only; no cosign signatures or SBOM are produced." >> "$GITHUB_STEP_SUMMARY"
@@ -313,6 +318,10 @@ jobs:
         with:
           name: release-assets
           path: release
+      - name: verify final release bytes
+        env:
+          CHECKSUM_DIGEST: ${{ needs.checksums.outputs.checksum_digest }}
+        run: bun scripts/release-checksums.ts release "$CHECKSUM_DIGEST"
       - name: publish
         run: |
           bun scripts/release-notes.ts "$TAG" > notes.md
