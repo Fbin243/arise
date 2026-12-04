@@ -30,14 +30,14 @@ function freePort(): number {
 }
 
 async function healthy(at: number, profile: SmokeStartupProfile | undefined): Promise<boolean> {
-  const begin = profile === undefined ? 0 : performance.now();
+  const begin = profile?.elapsedMs() ?? 0;
   const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
   try {
     const res = await fetch(`http://127.0.0.1:${String(at)}/api/health`, { signal });
-    if (profile !== undefined) profile.probe(begin, performance.now(), res.status);
+    if (profile !== undefined) profile.probe(begin, profile.elapsedMs(), res.status);
     return res.ok;
   } catch {
-    if (profile !== undefined) profile.probe(begin, performance.now(), signal.aborted ? "timeout" : "transport-error");
+    if (profile !== undefined) profile.probe(begin, profile.elapsedMs(), signal.aborted ? "timeout" : "transport-error");
     return false;
   }
 }
@@ -116,7 +116,6 @@ async function launchDaemon(home: string, profile?: SmokeStartupProfile): Promis
   let daemon: Bun.Subprocess | undefined;
   try {
     profile?.beforeLaunch();
-    const launchNs = profile === undefined ? undefined : process.hrtime.bigint().toString();
     const started = performance.now();
     daemon = Bun.spawn([binary, "daemon"], {
       cwd,
@@ -134,10 +133,7 @@ async function launchDaemon(home: string, profile?: SmokeStartupProfile): Promis
       stdout: log,
       stderr: log,
     });
-    if (profile !== undefined && launchNs !== undefined) {
-      profile.spawnReturnedMs = performance.now();
-      profile.launch = { ns: launchNs, ms: started };
-    }
+    if (profile !== undefined) profile.spawnReturnedMs = profile.elapsedMs();
     const metrics = await measureDaemon({ port, home, started, profile }, daemon);
     reportSample(metrics);
     return metrics;

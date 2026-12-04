@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { startupClockNs } from "./startup-clock.js";
 import { startupProfiler } from "./startup-profile.js";
 
 test("records one monotonic, CPU-stamped entry per phase until the first health response", () => {
@@ -9,10 +10,11 @@ test("records one monotonic, CPU-stamped entry per phase until the first health 
   try {
     const path = join(dir, "phases.jsonl");
     const mark = startupProfiler(path);
-    const before = process.hrtime.bigint();
+    const before = startupClockNs();
     mark("compiled-entry");
     mark("compiled-entry");
-    performance.mark("arise-daemon-import", { detail: '{"ns":"123","cpuUs":{"user":42,"system":9}}' });
+    const local = process.hrtime.bigint();
+    performance.mark("arise-daemon-import", { detail: `{"ns":"${local}","cpuUs":{"user":42,"system":9}}` });
     mark("daemon-import-start");
     mark("health-response");
     mark("listeners-end");
@@ -20,8 +22,9 @@ test("records one monotonic, CPU-stamped entry per phase until the first health 
     const records = lines.map((line) => JSON.parse(line) as { phase: string; ns: string; cpuUs: NodeJS.CpuUsage });
     expect(records.map(({ phase }) => phase)).toEqual(["compiled-entry", "daemon-import-start", "health-response"]);
     expect(BigInt(records[0]?.ns ?? 0)).toBeGreaterThanOrEqual(before);
-    expect(records[1]).toEqual({ phase: "daemon-import-start", ns: "123", cpuUs: { user: 42, system: 9 } });
-    expect(BigInt(records[2]?.ns ?? 0)).toBeGreaterThanOrEqual(BigInt(records[0]?.ns ?? 0));
+    expect(records[1]?.cpuUs).toEqual({ user: 42, system: 9 });
+    expect(BigInt(records[1]?.ns ?? 0)).toBeGreaterThanOrEqual(BigInt(records[0]?.ns ?? 0));
+    expect(BigInt(records[2]?.ns ?? 0)).toBeGreaterThanOrEqual(BigInt(records[1]?.ns ?? 0));
     expect(records[2]?.cpuUs.user).toBeGreaterThanOrEqual(records[0]?.cpuUs.user ?? 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });

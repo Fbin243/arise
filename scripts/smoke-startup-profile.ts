@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { arch, cpus, loadavg, platform, release } from "node:os";
 import { join } from "node:path";
+import { startupClockNs } from "../packages/server/src/boot/startup-clock.ts";
 
 const MAX_PROBES = 800;
 export const POLL_INTERVAL_MS = 25;
@@ -19,17 +20,17 @@ function counters(pid: number | "self") {
   return { scheduling: procData(pid, "schedstat"), io: procData(pid, "io") };
 }
 
-function breakdown(path: string | undefined, launch: { ns: string; ms: number } | null) {
-  if (path === undefined || launch === null) return [];
+function breakdown(path: string | undefined, launchNs: bigint | null) {
+  if (path === undefined || launchNs === null) return [];
   const rows = readFileSync(path, "utf8").trim().split("\n");
-  let previous = { ns: BigInt(launch.ns), cpuUs: 0 };
+  let previous = { ns: launchNs, cpuUs: 0 };
   return rows.flatMap((row) => {
     const match = /^\{"phase":"([a-z-]+)","ns":"(\d+)","cpuUs":\{"user":(\d+),"system":(\d+)\}\}$/.exec(row);
     if (match?.[1] === undefined || match[2] === undefined) return [];
     const point = { ns: BigInt(match[2]), cpuUs: Number(match[3]) + Number(match[4]) };
     const result = {
       phase: match[1],
-      sinceLaunchMs: Number(point.ns - BigInt(launch.ns)) / 1e6,
+      sinceLaunchMs: Number(point.ns - launchNs) / 1e6,
       sincePreviousMs: Number(point.ns - previous.ns) / 1e6,
       cpuSincePreviousMs: (point.cpuUs - previous.cpuUs) / 1000,
     };
@@ -44,7 +45,8 @@ export class SmokeStartupProfile {
   private parentBefore: ReturnType<typeof counters> | null = null;
   private parentCpuBefore: NodeJS.CpuUsage | undefined;
   private health: { parent: ReturnType<typeof counters>; child: ReturnType<typeof counters>; parentCpuUs: NodeJS.CpuUsage } | null = null;
-  launch: { ns: string; ms: number } | null = null;
+  private launchNs: bigint | null = null;
+  private observationMs: number | null = null;
   versionMs: number | null = null;
   startupMs: number | null = null;
   spawnReturnedMs: number | null = null;
@@ -62,6 +64,12 @@ export class SmokeStartupProfile {
   beforeLaunch(): void {
     this.parentBefore = counters("self");
     this.parentCpuBefore = process.cpuUsage();
+    this.launchNs = startupClockNs();
+  }
+
+  elapsedMs(): number {
+    if (this.launchNs === null) throw new Error("startup diagnostic launch clock has not started");
+    return Number(startupClockNs() - this.launchNs) / 1e6;
   }
 
   probe(begin: number, end: number, outcome: string | number): void {
@@ -72,6 +80,7 @@ export class SmokeStartupProfile {
 
   observed(pid: number, elapsed: number): void {
     this.startupMs = elapsed;
+    this.observationMs = this.elapsedMs();
     this.health = {
       parentCpuUs: process.cpuUsage(this.parentCpuBefore),
       parent: counters("self"),
@@ -95,16 +104,18 @@ export class SmokeStartupProfile {
         attempt: Bun.env["GITHUB_RUN_ATTEMPT"],
         bun: Bun.version,
       },
-      launch: this.launch,
+      clock: "CLOCK_MONOTONIC",
+      launchNs: this.launchNs?.toString() ?? null,
       spawnReturnedMs: this.spawnReturnedMs,
       startupMs: this.startupMs,
+      observationMs: this.observationMs,
       precedingVersionMs: this.versionMs,
       pollIntervalMs: POLL_INTERVAL_MS,
       probeTimeoutMs: PROBE_TIMEOUT_MS,
       parentBefore: this.parentBefore,
       health: this.health,
       probes: this.probes,
-      phases: breakdown(this.childPath, this.launch),
+      phases: breakdown(this.childPath, this.launchNs),
     };
     writeFileSync(join(this.directory, `${this.label}-parent.json`), `${JSON.stringify(raw, null, 2)}\n`, { flag: "wx", mode: 0o600 });
   }

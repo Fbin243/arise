@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { startupProfilePath } from "./env.js";
+import { startupClockNs } from "./startup-clock.js";
 
 type Phase =
   | "compiled-entry"
@@ -27,8 +28,14 @@ function importStart(): string | undefined {
   performance.clearMarks("arise-daemon-import");
   if (mark === undefined || !("detail" in mark)) return undefined;
   const detail = mark.detail;
-  if (typeof detail !== "string" || !/^\{"ns":"\d+","cpuUs":\{"user":\d+,"system":\d+\}\}$/.test(detail)) return undefined;
-  return detail.slice(1, -1);
+  if (typeof detail !== "string") return undefined;
+  const match = /^\{"ns":"(\d+)",("cpuUs":\{"user":\d+,"system":\d+\})\}$/.exec(detail);
+  if (match?.[1] === undefined || match[2] === undefined) return undefined;
+  const before = process.hrtime.bigint();
+  const shared = startupClockNs();
+  const after = process.hrtime.bigint();
+  const ns = shared - ((before + after) / 2n - BigInt(match[1]));
+  return `"ns":"${ns}",${match[2]}`;
 }
 
 export function startupProfiler(path: string | undefined): (phase: Phase) => void {
@@ -38,12 +45,12 @@ export function startupProfiler(path: string | undefined): (phase: Phase) => voi
   return (phase) => {
     if (!active || seen.has(phase)) return;
     seen.add(phase);
-    const timing =
-      phase === "daemon-import-start"
-        ? importStart()
-        : JSON.stringify({ ns: process.hrtime.bigint().toString(), cpuUs: process.cpuUsage() }).slice(1, -1);
-    if (timing === undefined) return;
     try {
+      const timing =
+        phase === "daemon-import-start"
+          ? importStart()
+          : JSON.stringify({ ns: startupClockNs().toString(), cpuUs: process.cpuUsage() }).slice(1, -1);
+      if (timing === undefined) return;
       appendFileSync(path, `{"phase":"${phase}",${timing}}\n`, { mode: 0o600 });
     } catch {
       active = false;

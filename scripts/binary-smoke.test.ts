@@ -42,17 +42,14 @@ test("binary smoke reports unexpected version output and still rejects it", asyn
 });
 
 const fixtureDaemon = `
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { markStartup as mark } from ${JSON.stringify(join(root, "packages/server/src/boot/startup-profile.ts"))};
 const home = Bun.env.ARISE_HOME;
 if (process.argv[2] === "version") {
   console.log(${JSON.stringify(`arise ${version} (api 1, config 1)`)});
   process.exit(0);
 }
-const mark = (phase) => {
-  const path = Bun.env.ARISE_STARTUP_PROFILE;
-  if (path) appendFileSync(path, JSON.stringify({ phase, ns: process.hrtime.bigint().toString(), cpuUs: process.cpuUsage() }) + "\\n");
-};
 mark("compiled-entry");
 mkdirSync(join(home, "state"), { recursive: true });
 writeFileSync(join(home, "state", "api-token"), "fixture-token");
@@ -72,15 +69,19 @@ Bun.serve({
 });
 `;
 
-async function profiledFixture(source: string, flags: string[]) {
+async function profiledFixture(source: string, flags: string[], delayMs = 0) {
   const dir = mkdtempSync(join(tmpdir(), "arise-smoke-profile-"));
   try {
     const path = join(dir, "bin");
     const profiles = join(dir, "timings");
+    const preload = join(dir, "preload.ts");
+    writeFileSync(preload, `await Bun.sleep(${delayMs});\n`);
     writeFileSync(path, `#!${process.execPath}\n${source}`, { mode: 0o700 });
     const result = Bun.spawn(
       [
         process.execPath,
+        "--preload",
+        preload,
         "scripts/binary-smoke.ts",
         "--no-build",
         `--binary=${path}`,
@@ -101,21 +102,24 @@ async function profiledFixture(source: string, flags: string[]) {
 }
 
 test("diagnostic captures a comparable child phase and first successful parent probe without forgiving an over-budget launch", async () => {
-  const result = await profiledFixture(fixtureDaemon, ["--profile-daemon-first", "--startup-ms=0.001"]);
+  const result = await profiledFixture(fixtureDaemon, ["--profile-daemon-first", "--startup-ms=0.001"], 300);
   expect(result.code).toBe(1);
   expect(result.err).toContain("exceeds the budget");
   expect(result.warm).toBe(true);
   expect(result.traced).toBe(true);
-  const { startupMs, phases } = JSON.parse(result.fresh) as {
-    startupMs: number;
+  const { observationMs, phases, probes } = JSON.parse(result.fresh) as {
+    observationMs: number;
     phases: { phase: string; sinceLaunchMs: number }[];
+    probes: { startMs: number; endMs: number; outcome: string | number }[];
   };
   expect(phases.map(({ phase }) => phase)).toEqual(["compiled-entry", "health-response"]);
   expect(phases[0]?.sinceLaunchMs).toBeGreaterThan(0);
-  expect(phases[1]?.sinceLaunchMs).toBeLessThanOrEqual(startupMs + 1);
-  expect(result.fresh).toContain('"outcome": 200');
+  expect(phases[1]?.sinceLaunchMs).toBeGreaterThanOrEqual(phases[0]?.sinceLaunchMs ?? Number.POSITIVE_INFINITY);
+  const success = probes.find(({ outcome }) => outcome === 200);
+  expect(success?.endMs).toBeGreaterThan(phases[1]?.sinceLaunchMs ?? Number.POSITIVE_INFINITY);
+  expect(observationMs).toBeGreaterThanOrEqual(success?.endMs ?? Number.POSITIVE_INFINITY);
   expect(result.fresh).toContain('"precedingVersionMs": null');
-});
+}, 20_000);
 
 test("control leaves the child uninstrumented and runs mandatory authenticated assertions", async () => {
   const source = fixtureDaemon.replace('"code-quest"', '"missing-pipeline"');
