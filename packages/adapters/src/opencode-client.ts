@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { OpenCode as RemoteClient } from "@opencode/client";
 import type { AriseConfig } from "@arise/core";
 import { RuntimeConfig } from "./runtime-opencode/config.js";
@@ -35,17 +36,52 @@ export type Host = Client & {
   ) => Promise<string | undefined>;
 };
 
-export async function connectService(options: {
-  root: string;
-  env: NodeJS.ProcessEnv;
-  lookup: (name: string) => string | undefined;
-  warn: (message: string) => void;
-  settingsFile?: string;
-  accountWorker?: boolean;
-  contextLimits?: AriseConfig["contextLimits"] | undefined;
-}): Promise<Host> {
+async function directoryMissing(directory: string): Promise<boolean> {
+  try {
+    return !(await stat(directory)).isDirectory();
+  } catch (error) {
+    if (error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR")) return true;
+    throw error;
+  }
+}
+
+async function evictMissingLocations(client: Client, warn: (message: string) => void, evicted: Set<string>): Promise<boolean> {
+  const before = evicted.size;
+  for (const location of await client.debug.location.list()) {
+    if (evicted.has(location.directory) || !(await directoryMissing(location.directory))) continue;
+    await client.debug.location.evict({ location });
+    evicted.add(location.directory);
+    warn(`Evicted missing OpenCode location: ${location.directory}`);
+  }
+  return evicted.size > before;
+}
+
+async function reloadLocations(client: Client, warn: (message: string) => void): Promise<void> {
+  const evicted = new Set<string>();
+  await evictMissingLocations(client, warn, evicted);
+  try {
+    await client.location.reload();
+  } catch (error) {
+    if (!(error instanceof Error && error.message.startsWith("FileSystem.DirectoryNotFoundError:"))) throw error;
+    if (!(await evictMissingLocations(client, warn, evicted))) throw error;
+    await client.location.reload();
+  }
+}
+
+export async function connectService(
+  options: {
+    root: string;
+    env: NodeJS.ProcessEnv;
+    lookup: (name: string) => string | undefined;
+    warn: (message: string) => void;
+    settingsFile?: string;
+    accountWorker?: boolean;
+    contextLimits?: AriseConfig["contextLimits"] | undefined;
+  },
+  dependencies = { startServer: startOwnedServer, makeClient: RemoteClient.make },
+): Promise<Host> {
   const config = new RuntimeConfig(options.root, options.lookup, options.warn, options.contextLimits);
-  const server = await startOwnedServer(options);
+  const server = await dependencies.startServer(options);
   const longPollFetch: typeof globalThis.fetch = Object.assign(
     async (input: Parameters<typeof globalThis.fetch>[0], init?: RequestInit) => {
       await server.ensure();
@@ -53,7 +89,7 @@ export async function connectService(options: {
     },
     { preconnect: globalThis.fetch.preconnect },
   );
-  const client = RemoteClient.make({ baseUrl: server.url, fetch: longPollFetch, headers: server.headers });
+  const client = dependencies.makeClient({ baseUrl: server.url, fetch: longPollFetch, headers: server.headers });
   const claudeLogin = createClaudeLogin(options.env);
   const base: Host = {
     ...client,
@@ -65,7 +101,7 @@ export async function connectService(options: {
     needsReload: (profile) => config.needs(profile),
     apply: async (profile) => {
       const loaded = config.commit(profile);
-      await client.location.reload();
+      await reloadLocations(client, options.warn);
       const location = { directory: config.directory };
       for (let attempt = 0; ; attempt += 1) {
         const agents = new Set((await client.agent.list({ location })).data.map((agent) => agent.id));
