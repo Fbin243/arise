@@ -1,0 +1,41 @@
+Arise v1.4.1. Two new nonexistent absolute paths in the isolated lab.
+
+$ test -e /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c
+
+exit=1
+$ bin/arise-lab repo add /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c
+registered never-created-repository-c
+exit=0
+$ test -e /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c
+
+exit=1
+$ bin/lab-api GET /api/repos
+[{"id": "577331ed-380a-4a96-9611-093b568f3b7e", "path": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c", "name": "never-created-repository-c"}]
+exit=0
+$ bin/lab-api POST /api/requests --data '{"text": "QA missing checkout c", "source": "http", "pipeline": "lab-ok", "repo": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c"}' -w '\nHTTP %{http_code}\n'
+{"id":"0603d9d4-cf04-49ce-a288-b46580cc214f","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}
+HTTP 201
+exit=0
+$ bin/lab-api GET /api/quests/0603d9d4-cf04-49ce-a288-b46580cc214f
+{"id": "0603d9d4-cf04-49ce-a288-b46580cc214f", "repoId": "577331ed-380a-4a96-9611-093b568f3b7e", "status": "needs_input", "worktree": null, "needsHumanReason": "error: Command failed with ENOENT: git worktree add -B arise/0603d9d4 /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/home/worktrees/never-created-repository-c/arise_0603d9d4 main\nThe \"cwd\" option is invalid: /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c.\nENOENT: no such file or directory, stat '/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-c'\nENOENT: no such file or directory, posix_spawn 'git'"}
+exit=0
+
+$ test -e /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d
+
+exit=1
+$ bin/arise-lab repo add /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d
+registered never-created-repository-d
+exit=0
+$ test -e /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d
+
+exit=1
+$ bin/lab-api GET /api/repos
+[{"id": "147827ca-ebbd-41bf-b27b-d2cb108cd22f", "path": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d", "name": "never-created-repository-d"}]
+exit=0
+$ bin/lab-api POST /api/requests --data '{"text": "QA missing checkout d", "source": "http", "pipeline": "lab-ok", "repo": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d"}' -w '\nHTTP %{http_code}\n'
+{"id":"586da962-8722-4100-8459-e38f440bee03","pipeline":"lab-ok","route":{"by":"explicit","rule":"lab-ok"}}
+HTTP 201
+exit=0
+$ bin/lab-api GET /api/quests/586da962-8722-4100-8459-e38f440bee03
+{"id": "586da962-8722-4100-8459-e38f440bee03", "repoId": "147827ca-ebbd-41bf-b27b-d2cb108cd22f", "status": "needs_input", "worktree": null, "needsHumanReason": "error: Command failed with ENOENT: git worktree add -B arise/586da962 /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/home/worktrees/never-created-repository-d/arise_586da962 main\nThe \"cwd\" option is invalid: /Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d.\nENOENT: no such file or directory, stat '/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/never-created-repository-d'\nENOENT: no such file or directory, posix_spawn 'git'"}
+exit=0
