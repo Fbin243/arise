@@ -11,6 +11,15 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - A new GitHub CI completion on the same pull request head wakes a waiting quest. Older completions of the currently required checks do not wake it, even after a daemon restart. Outcomes without a check-run identity still use the per-head fallback.
+- Steering a quest aborts the running agent turn and re-prompts the same session with the new instructions instead of being lost.
+- Go to step works while a step is running: it stops the current work, resets to the target step and continues with the given guidance.
+- Live log rows and turns the user opened stay open when new logs arrive.
+- Dashboard prompt inputs (steer, resume, skip, go to step) are multiline text areas; Ctrl/Cmd+Enter sends.
+- The quest events "Show more events" button sits above the older events, like "Show more logs".
+
+### Added
+
+- Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
 
 ## [1.3.1] - 2026-12-03
 
