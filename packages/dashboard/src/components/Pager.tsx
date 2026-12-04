@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, sliceOf } from "../paging";
-import { ghostButton, hint } from "../ui";
+import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, parsePage, sliceOf } from "../paging";
+import { field, ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./Icon";
 import { usePagingFind } from "../paging-find";
@@ -65,6 +65,34 @@ export function usePaging<T>(items: readonly T[], label: string, resetKey = "", 
 }
 
 const pageButton = `${ghostButton} min-w-9 justify-center px-2 tabular-nums`;
+const activePage = "border-accent! bg-accent! font-semibold text-bg! enabled:hover:text-bg!";
+
+function GoToPage({ pages, onPage }: { pages: number; onPage: (page: number) => void }) {
+  const [value, setValue] = useState("");
+  const target = parsePage(value, pages);
+  return (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (target === null) return;
+        onPage(target);
+        setValue("");
+      }}
+    >
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label="Go to page"
+        placeholder={`1–${String(pages)}`}
+        className={`${field} w-20 tabular-nums`}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+      />
+      <button type="submit" className={ghostButton} disabled={target === null}>Go</button>
+    </form>
+  );
+}
 
 export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) {
   if (total <= DEFAULT_PAGE_SIZE) return null;
@@ -101,7 +129,7 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
               <li key={t}>
                 <button
                   type="button"
-                  className={`${pageButton} ${t === slice.page ? "border-accent text-accent" : ""}`}
+                  className={`${pageButton} ${t === slice.page ? activePage : ""}`}
                   aria-label={`Page ${String(t)}`}
                   aria-current={t === slice.page ? "page" : undefined}
                   onClick={() => onPage(t)}
@@ -128,6 +156,7 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
             </button>
           </li>
         </ul>
+        {slice.pages > 5 && <GoToPage pages={slice.pages} onPage={onPage} />}
       </div>
     </nav>
   );

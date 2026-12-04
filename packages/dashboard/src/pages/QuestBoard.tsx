@@ -1,10 +1,11 @@
 import { shortTitle } from "../title";
 import { memo, useEffect, useMemo, useState } from "react";
-import { prOf, type Quest } from "../api";
+import { prOf, type Lane, type Quest } from "../api";
 import type { StepStatus } from "../api";
+import type { FindRow } from "../paging-find";
 import { progressStates, type StepTone } from "../progress";
 import { LANES, STAGES, groupByLane, isNaming, stageIndex, stageState, timeAgo } from "../lanes";
-import { cardEdge, chip, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
+import { cardEdge, chip, ghostButton, label, laneMark, laneText, muted, pill, reason, statusLabel, stepTone } from "../ui";
 
 const progressTone: Record<StepTone, string> = {
   ok: "bg-ok",
@@ -42,7 +43,7 @@ function Age({ updatedAt }: { updatedAt: number }) {
 }
 
 const Card = memo(function Card({ q, onOpen, active, find }: {
-  q: Quest; onOpen: (id: string) => void; active: boolean; find?: Record<string, string | undefined>;
+  q: Quest; onOpen: (id: string) => void; active: boolean; find?: FindRow | undefined;
 }) {
   const running = q.activity === "active";
   const pr = prOf(q);
@@ -86,19 +87,33 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
   );
 });
 
-export function Board({ quests, onOpen, open, busy = false, findProps }: {
+export const LANE_PAGE = 10;
+
+const FIRST_LIMITS: Record<Lane, number> = { needs_you: LANE_PAGE, working: LANE_PAGE, waiting: LANE_PAGE, ready: LANE_PAGE, cleared: LANE_PAGE };
+
+export function laneShown(lane: readonly Quest[], limit: number, reveal: string | null): number {
+  const at = reveal === null ? -1 : lane.findIndex((q) => q.id === reveal);
+  return Math.min(lane.length, Math.max(limit, at + 1));
+}
+
+export function Board({ quests, onOpen, open, busy = false, findProps, reveal = null }: {
   quests: Quest[];
   onOpen: (id: string) => void;
   open: string | null;
   busy?: boolean;
-  findProps?: (quest: Quest) => Record<string, string | undefined>;
+  findProps?: (quest: Quest) => FindRow;
+  reveal?: string | null;
 }) {
   const groups = useMemo(() => groupByLane(quests), [quests]);
+  const [limits, setLimits] = useState(FIRST_LIMITS);
   return (
     <div className="@container min-w-0" aria-busy={busy || undefined}>
       <div className="grid min-w-0 grid-cols-1 @min-[480px]:grid-cols-5 items-start gap-3" aria-label="Quest board">
         {LANES.map((l) => {
-          const count = groups[l.id].length;
+          const lane = groups[l.id];
+          const count = lane.length;
+          const shown = laneShown(lane, limits[l.id], reveal);
+          const hidden = count - shown;
           return (
             <section key={l.id} className="min-h-40 min-w-0 border border-line bg-bg-2" aria-label={l.title}>
               <h2 className={`${label} flex items-center gap-1 border-b border-line px-2 py-2.5 @min-[800px]:gap-2 @min-[800px]:px-3`}>
@@ -109,10 +124,20 @@ export function Board({ quests, onOpen, open, busy = false, findProps }: {
                 </span>
               </h2>
               <div className="flex flex-col gap-2 p-2">
-                {groups[l.id].map((q) => (
+                {lane.slice(0, shown).map((q) => (
                   <Card key={q.id} q={q} active={open === q.id} onOpen={onOpen} find={findProps?.(q)} />
                 ))}
                 {count === 0 && <div className="py-5 text-center font-mono text-2xs text-dim">No quests</div>}
+                {hidden > 0 && (
+                  <button
+                    type="button"
+                    className={`${ghostButton} justify-center`}
+                    aria-label={`Show more in ${l.title}`}
+                    onClick={() => setLimits((previous) => ({ ...previous, [l.id]: shown + LANE_PAGE }))}
+                  >
+                    {`Show more (${String(hidden)})`}
+                  </button>
+                )}
               </div>
             </section>
           );

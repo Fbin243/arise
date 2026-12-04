@@ -12,6 +12,11 @@ All notable changes to this project are documented in this file. The format is b
 - The same formatting applies across the dashboard: step output, event details, trigger actions and route inputs (YAML), extension trust diffs, provider commands, test panel output and guardrail decisions.
 - Dashboard YAML, JSON and Markdown editors (config, registry, step YAML, guardrails, facts, integrations, packs, JSON fields, webhook payloads and data import) use CodeMirror with line numbers and syntax highlighting, loaded only on pages that show an editor.
 
+### Changed
+
+- The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
+- Paginated lists show the first two and last two pages around the highlighted current page, with `…` between, and a Go to page field when there are more than five pages.
+
 ### Fixed
 
 - A new GitHub CI completion on the same pull request head wakes a waiting quest. Older completions of the currently required checks do not wake it, even after a daemon restart. Outcomes without a check-run identity still use the per-head fallback.
