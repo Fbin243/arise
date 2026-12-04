@@ -1,0 +1,37 @@
+$ grep -n "arise integration" source/docs/setup.md source/docs/packs.md
+source/docs/setup.md:284:Configure built-ins under `modules.<id>`, or use the Extensions page and `arise integration list`, `arise integration enable <id>`, `arise integration disable <id>`. Invalid integration settings disable that integration with reported problems; dependent pipelines cannot run.
+source/docs/packs.md:90:`PUT /api/packs/:owner/:name/settings` and `arise pack config --enable/--disable` reject `enabled` for a bundled pack with `409`; use `arise integration enable <id>` or `arise integration disable <id>` or `PATCH /api/integrations/:id`, which also removes a stale `packs.<packId>.enabled` from the same file. A pack entry that sets only `config` never changes whether the integration is enabled. A legacy `packs.<packId>.enabled` on a bundled pack is still honoured for one release and reported as a conflict (`GET /api/integrations`, `arise integration list`) and as deprecated. An installed pack never enables an integration; `requires.integrations` only declares a dependency: an unknown integration makes the pack invalid and blocks installation, an inactive one adds a warning to `pack list` and the dashboard, and `pack verify` reports it as a failure. Telegram remains a Channel and daemon client. General-purpose work is available separately in `examples/packs/general`.
+exit=0
+
+$ bin/arise-lab integration list --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration enable github --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration disable github --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration list --scope user --json
+{"items":["router","repo","code","github","telegram"]}
+exit=0
+
+$ bin/arise-lab integration list --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration enable github --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration disable github --json
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --scope"}}
+exit=1
+
+$ bin/arise-lab integration list --scope user --json
+{"items":["router","repo","code","github","telegram"]}
+exit=0
+
