@@ -1,0 +1,93 @@
+BEFORE — origin/main (f52012fc), temporary worktree, isolated daemon
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help
+Exit: 0
+
+Start a quest (arise quest v1.4.1)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)
+            --facts=<facts>    Facts JSON file or - for stdin
+              --mode=<mode>    interactive or autonomous
+                --key=<key>    Idempotency key
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)
+                    --grill    always ask planning questions first
+                   --direct    skip planning questions and plan approval
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits
+
+AFTER — branch commit 204998b3, isolated daemon
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --help > .arise-evidence/after-help.txt
+Exit: 0
+
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit -h > .arise-evidence/after-short-help.txt
+Exit: 0
+
+Submit the full request contract (arise quest submit)
+
+USAGE arise quest submit [OPTIONS] --input=<input>
+
+OPTIONS
+
+  --input=<input>    JSON file or - for stdin (Required)
+
+EXAMPLES
+
+  These examples require a running local daemon with a route that accepts CLI requests.
+
+  printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | arise quest submit --input - --json
+
+  Save the same JSON to request.json, then run:
+  arise quest submit --input request.json --json
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest --help > .arise-evidence/after-parent-help.txt
+Exit: 0
+
+Start a quest (arise quest v1.4.1)
+
+USAGE arise quest [OPTIONS] <PROMPT>
+
+ARGUMENTS
+
+  PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+OPTIONS
+
+            --input=<input>    Full request JSON file or - for stdin (quest submit)
+            --facts=<facts>    Facts JSON file or - for stdin
+              --mode=<mode>    interactive or autonomous
+                --key=<key>    Idempotency key
+          -r, --repo=<repo>    repo name or path (default: the current git repository, else pipeline-defined)
+  -p, --pipeline=<pipeline>    run this pipeline and skip routing (default: the first matching route)
+                    --grill    always ask planning questions first
+                   --direct    skip planning questions and plan approval
+        -l, --label=<label>    labels as key=value[,key=value] for filtering and limits
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --json > .arise-evidence/after-missing.txt
+Exit: 1
+{"error":{"code":"CLI_ERROR","message":"Missing required argument: --input"}}
