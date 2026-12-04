@@ -1,4 +1,0 @@
-$ arise quest submit --help
-exit 0
-Usage: arise quest submit <pipeline> undefined
-token=[redacted]
