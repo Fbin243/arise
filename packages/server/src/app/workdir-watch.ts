@@ -1,4 +1,4 @@
-import { watch, type FSWatcher } from "node:fs";
+import { watch } from "node:fs";
 
 interface Listener {
   changed(): void;
@@ -7,8 +7,15 @@ interface Listener {
 
 let active = 0;
 
-export function watchWorkdir(paths: readonly string[], listener: Listener): () => void {
-  const handles: FSWatcher[] = [];
+interface WatcherHandle {
+  close(): void;
+  on(event: "error", failed: Listener["failed"]): void;
+}
+
+type OpenWatcher = (path: string, options: { persistent: boolean }, changed: () => void) => WatcherHandle;
+
+export function watchWorkdir(paths: readonly string[], listener: Listener, openWatcher: OpenWatcher = watch): () => void {
+  const handles: WatcherHandle[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let started = 0;
   let closed = false;
@@ -30,7 +37,7 @@ export function watchWorkdir(paths: readonly string[], listener: Listener): () =
       break;
     }
     try {
-      const handle = watch(path, { persistent: false }, queue);
+      const handle = openWatcher(path, { persistent: false }, queue);
       handle.on("error", listener.failed);
       handles.push(handle);
       active++;

@@ -1,35 +1,46 @@
-import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { expect, jest, test } from "bun:test";
+import { EventEmitter } from "node:events";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { watchWorkdir } from "./workdir-watch.js";
 
-test("visible-directory watchers debounce changes and stop cleanly", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "arise-watch-"));
+test("visible-directory watchers debounce changes and stop cleanly", () => {
   let count = 0;
   const errors: Error[] = [];
-  let changed: (() => void) | undefined;
-  const observed = new Promise<void>((resolve) => {
-    changed = resolve;
-  });
-  const close = watchWorkdir([dir], {
-    changed: () => {
-      count++;
-      changed?.();
+  const events = new EventEmitter();
+  const handle = Object.assign(events, { close: jest.fn() });
+  jest.useFakeTimers();
+  const close = watchWorkdir(
+    ["/visible"],
+    {
+      changed: () => count++,
+      failed: (error) => errors.push(error),
     },
-    failed: (error) => errors.push(error),
-  });
+    (_path, _options, changed) => {
+      events.on("change", changed);
+      return handle;
+    },
+  );
   try {
-    for (let n = 0; n < 5; n++) writeFileSync(join(dir, "a.txt"), String(n));
-    await observed;
+    events.emit("change");
+    jest.advanceTimersByTime(200);
+    events.emit("change");
+    jest.advanceTimersByTime(249);
+    expect(count).toBe(0);
+    jest.advanceTimersByTime(1);
     expect(count).toBe(1);
+    events.emit("change");
+    close();
+    events.emit("change");
+    jest.advanceTimersByTime(350);
+    expect(count).toBe(1);
+    expect(handle.close).toHaveBeenCalledTimes(1);
     expect(errors).toEqual([]);
   } finally {
     close();
+    jest.useRealTimers();
   }
-  writeFileSync(join(dir, "a.txt"), "after close");
-  await Bun.sleep(350);
-  expect(count).toBe(1);
 });
 
 test("a missing watched directory reports failure for polling fallback", () => {
