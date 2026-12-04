@@ -1,8 +1,9 @@
 import { IconButton } from "../components/IconButton";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Lane, Quest } from "../api";
 import { matchesQuery } from "../filter";
+import { asRecord, asString } from "../json";
 import { LANES } from "../lanes";
 import { questListOptions, useQuestFallback } from "../quest-queries";
 import { navigate, type Route } from "../router";
@@ -85,10 +86,35 @@ function QuestsHome() {
 const openQuest = (id: string) => navigate("quests", id);
 const questText = (quest: Quest) => [quest.id.slice(0, 8), quest.title, quest.branch, quest.status, quest.stage, quest.needsHumanReason, `$${quest.costUsd.toFixed(2)}`].join("\n");
 
+function readQuestSearch(): string {
+  return asString(asRecord(window.history.state)["questSearch"]);
+}
+
+function useQuestSearch() {
+  const [query, setQuery] = useState(readQuestSearch);
+  useEffect(() => {
+    const sync = () => setQuery(readQuestSearch());
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
+  function save(value: string) {
+    setQuery(value);
+    const state = { ...asRecord(window.history.state) };
+    if (value === "") delete state["questSearch"];
+    else state["questSearch"] = value;
+    window.history.replaceState(state, "");
+  }
+  return [query, save] as const;
+}
+
 function QuestList({ view, onView }: ViewProps) {
   const { scope } = useScope();
   const quests = useQuery({ ...questListOptions, ...useQuestFallback() });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useQuestSearch();
   const [lane, setLane] = useState<LaneFilter>("all");
   const all = quests.data ?? [];
   const scoped = useMemo(() => scope.repo === null ? all : all.filter((q) => q.repoId === scope.repo), [all, scope.repo]);
