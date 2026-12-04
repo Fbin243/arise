@@ -1,0 +1,17 @@
+Arise v1.4.1, macOS arm64, isolated lab port 7850. Commands run from lab root.
+
+$ bin/arise-lab quest --help
+exit=0
+stdout excerpt: PROMPT    request text or named read; use -- before a literal subcommand-name prompt (Required)
+
+$ bin/arise-lab --json quest --pipeline lab-ok -- activity
+exit=0
+{"data":[]}
+
+$ bin/arise-lab --json quest --pipeline lab-ok -- steps
+exit=1
+{"error":{"code":"http_error","httpStatus":404,"message":"not found","problems":[]}}
+
+$ bin/arise-lab --json quest --pipeline lab-ok -- timeline
+exit=1
+{"error":{"code":"http_error","httpStatus":404,"message":"not found","problems":[]}}
