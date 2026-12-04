@@ -226,7 +226,7 @@ describe("snapshot events", () => {
   });
 
   it("derives status hints", () => {
-    expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "ready" });
+    expect(hintOf({ ...snap, ciState: "success", approved: true })).toEqual({ status: "mergeable", lane: "waiting" });
     expect(hintOf({ ...snap, ciState: "failure" })).toEqual({ status: "ci_failed", lane: "waiting" });
   });
 });
@@ -382,7 +382,7 @@ describe("webhook delivery completes a waiting quest", () => {
     expect(r).toMatchObject({ status: 200, outcome: "ok", events: 2 });
     await h.settle();
     expect(h.status(id)["merge"]).toBe("success");
-    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("done");
     const dup = await handleHook(h.engine, "github", { headers: headers, raw: raw, wait: true });
     expect(dup.outcome).toBe("duplicate");
   });

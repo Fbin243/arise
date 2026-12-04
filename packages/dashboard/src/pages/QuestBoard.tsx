@@ -89,7 +89,7 @@ const Card = memo(function Card({ q, onOpen, active, find }: {
 
 export const LANE_PAGE = 10;
 
-const FIRST_LIMITS: Record<Lane, number> = { needs_you: LANE_PAGE, working: LANE_PAGE, waiting: LANE_PAGE, ready: LANE_PAGE, cleared: LANE_PAGE };
+const FIRST_LIMITS: Record<Lane, number> = { needs_you: LANE_PAGE, working: LANE_PAGE, waiting: LANE_PAGE, done: LANE_PAGE };
 
 export function laneShown(lane: readonly Quest[], limit: number, reveal: string | null): number {
   const at = reveal === null ? -1 : lane.findIndex((q) => q.id === reveal);

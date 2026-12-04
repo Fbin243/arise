@@ -33,7 +33,7 @@ async function complete(fixture: OnboardingFixture, id: string): Promise<Record<
     const response = await api(fixture, `/quests/${id}`);
     expect(response.status).toBe(200);
     const detail = await json(response);
-    if (detail["stage"] === "done" && detail["status"] === "cleared") return detail;
+    if (detail["stage"] === "done" && detail["status"] === "done") return detail;
     if (detail["status"] === "terminated") throw new Error("facts-only onboarding quest failed");
     await Bun.sleep(50);
   }

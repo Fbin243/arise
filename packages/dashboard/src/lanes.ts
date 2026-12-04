@@ -4,12 +4,11 @@ export const LANES: { id: Lane; title: string }[] = [
   { id: "needs_you", title: "Penalty zone" },
   { id: "working", title: "Hunting" },
   { id: "waiting", title: "Waiting" },
-  { id: "ready", title: "Ready" },
-  { id: "cleared", title: "Quest cleared" },
+  { id: "done", title: "Quest done" },
 ];
 
 export function groupByLane(quests: Quest[]): Record<Lane, Quest[]> {
-  const out: Record<Lane, Quest[]> = { needs_you: [], working: [], waiting: [], ready: [], cleared: [] };
+  const out: Record<Lane, Quest[]> = { needs_you: [], working: [], waiting: [], done: [] };
   for (const q of quests) out[q.lane].push(q);
   for (const l of Object.keys(out) as Lane[]) out[l].sort((a, b) => b.updatedAt - a.updatedAt);
   return out;
@@ -45,7 +44,7 @@ export type Tone = "bad" | "ok" | "agent" | "plain";
 
 export function toneOf(kind: string): Tone {
   if (/fail|error|penalty|blocked|reject|stop|conflict/.test(kind)) return "bad";
-  if (/pass|approve|cleared|completed|merged|done/.test(kind)) return "ok";
+  if (/pass|approve|completed|merged|done/.test(kind)) return "ok";
   if (kind.startsWith("agent:")) return "agent";
   return "plain";
 }

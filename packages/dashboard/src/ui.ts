@@ -49,24 +49,21 @@ export const laneMark: Record<Lane, string> = {
   needs_you: "bg-bad",
   working: "bg-accent",
   waiting: "bg-warn",
-  ready: "bg-ok",
-  cleared: "bg-ok",
+  done: "bg-ok",
 };
 
 export const laneText: Record<Lane, string> = {
   needs_you: "text-bad",
   working: "text-accent",
   waiting: "text-warn",
-  ready: "text-ok",
-  cleared: "text-ok",
+  done: "text-ok",
 };
 
 export const cardEdge: Record<Lane, string> = {
   needs_you: "border-l-bad",
   working: "border-l-accent",
   waiting: "border-l-warn",
-  ready: "border-l-ok",
-  cleared: "border-l-ok/60",
+  done: "border-l-ok/60",
 };
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
@@ -78,7 +75,7 @@ export const stepTone: Record<"done" | "current" | "todo", string> = {
 const pillTones: [string[], string][] = [
   [["working", "idle"], "border-accent/50 text-accent"],
   [["pr_open", "review_pending", "draft", "waiting"], "border-line-2 text-fg"],
-  [["cleared", "mergeable", "approved"], "border-ok/50 text-ok"],
+  [["done", "mergeable", "approved"], "border-ok/50 text-ok"],
   [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "border-bad/50 text-bad"],
   [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "border-warn/50 text-warn"],
 ];

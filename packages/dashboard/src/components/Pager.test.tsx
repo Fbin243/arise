@@ -65,36 +65,36 @@ test("pager shows two pages at each end, marks the active page and jumps with go
   expect(container.querySelector<HTMLInputElement>('input[aria-label="Go to page"]')?.value).toBe("");
 });
 
-const quest = (index: number, lane: Quest["lane"] = "cleared"): Quest => ({
+const quest = (index: number, lane: Quest["lane"] = "done"): Quest => ({
   id: `q${String(index).padStart(3, "0")}`, repoId: "r", title: `Quest ${String(index)}`, branch: null, slug: "s", stage: "done", activity: "idle",
-  status: "cleared", lane, needsHumanReason: null, worktree: null, pause: null,
+  status: "done", lane, needsHumanReason: null, worktree: null, pause: null,
   progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: index,
 });
 
 const laneCards = (title: string) => [...container.querySelectorAll(`section[aria-label="${title}"] [data-nav-item]`)].map((card) => card.getAttribute("data-nav-item"));
 
 test("board columns show the newest 10 quests and reveal 10 more per click", async () => {
-  const quests = [...Array.from({ length: 25 }, (_, i) => quest(i + 1)), quest(100, "ready")];
+  const quests = [...Array.from({ length: 25 }, (_, i) => quest(i + 1)), quest(100, "working")];
   await render(<Board quests={quests} open={null} onOpen={() => undefined} />);
   expect(container.querySelector('nav[aria-label$="pagination"]')).toBeNull();
-  expect(laneCards("Quest cleared")).toHaveLength(10);
-  expect(laneCards("Quest cleared")[0]).toBe("q025");
-  expect(laneCards("Ready")).toEqual(["q100"]);
-  expect(container.querySelector('[aria-label="Show more in Ready"]')).toBeNull();
-  const more = () => container.querySelector<HTMLButtonElement>('[aria-label="Show more in Quest cleared"]');
+  expect(laneCards("Quest done")).toHaveLength(10);
+  expect(laneCards("Quest done")[0]).toBe("q025");
+  expect(laneCards("Hunting")).toEqual(["q100"]);
+  expect(container.querySelector('[aria-label="Show more in Hunting"]')).toBeNull();
+  const more = () => container.querySelector<HTMLButtonElement>('[aria-label="Show more in Quest done"]');
   expect(more()?.textContent).toBe("Show more (15)");
   expect(more()?.previousElementSibling?.getAttribute("data-nav-item")).toBe("q016");
   await act(async () => more()?.click());
-  expect(laneCards("Quest cleared")).toHaveLength(20);
+  expect(laneCards("Quest done")).toHaveLength(20);
   expect(more()?.textContent).toBe("Show more (5)");
   await act(async () => more()?.click());
-  expect(laneCards("Quest cleared")).toHaveLength(25);
+  expect(laneCards("Quest done")).toHaveLength(25);
   expect(more()).toBeNull();
 });
 
 test("board reveals a hidden quest that page find selected", async () => {
   const quests = Array.from({ length: 25 }, (_, i) => quest(i + 1));
   await render(<Board quests={quests} open={null} onOpen={() => undefined} reveal="q003" />);
-  expect(laneCards("Quest cleared")).toHaveLength(23);
-  expect(laneCards("Quest cleared").at(-1)).toBe("q003");
+  expect(laneCards("Quest done")).toHaveLength(23);
+  expect(laneCards("Quest done").at(-1)).toBe("q003");
 });

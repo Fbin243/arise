@@ -100,7 +100,7 @@ test("the http api and quest list handle quests without a repo", async () => {
   const { id } = (await res.json()) as { id: string };
   await s.engine.config.base.dispatcher.idle();
   const list = s.engine.queries.list();
-  expect(list.find((q) => q.id === id)).toMatchObject({ repoId: null, status: "cleared" });
+  expect(list.find((q) => q.id === id)).toMatchObject({ repoId: null, status: "done" });
   expect(s.engine.store.labels.all(id)).toEqual({ team: "x" });
   const detail = (await (await s.app.request(`/api/quests/${id}`)).json()) as { repoId: string | null; steps: unknown[] };
   expect(detail.repoId).toBeNull();

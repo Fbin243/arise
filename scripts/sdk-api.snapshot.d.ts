@@ -104,7 +104,7 @@ export interface Capability<I> {
     readonly impl?: I;
 }
 export declare function defineCapability<I>(id: string): Capability<I>;
-export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
+export type Lane = "needs_you" | "working" | "waiting" | "done";
 export interface StatusHint {
     status: string;
     lane: Lane;

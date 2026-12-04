@@ -11,7 +11,7 @@ export function defineCapability<I>(id: string): Capability<I> {
   return { id };
 }
 
-export type Lane = "needs_you" | "working" | "waiting" | "ready" | "cleared";
+export type Lane = "needs_you" | "working" | "waiting" | "done";
 
 export interface StatusHint {
   status: string;

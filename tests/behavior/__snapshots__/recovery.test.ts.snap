@@ -33,14 +33,14 @@ exports[`behavior: recovery retries transient errors with backoff and then succe
     "step check running",
     "shell ok=true all green",
     "step check success | all green",
-    "timeline quest.completed: quest cleared",
+    "timeline quest.completed: quest done",
     "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
       "facts": {},
       "fixLoops": 0,
-      "lane": "cleared",
+      "lane": "done",
       "needsHumanReason": null,
       "pause": null,
       "pipeline": "build",
@@ -55,7 +55,7 @@ exports[`behavior: recovery retries transient errors with backoff and then succe
         },
       ],
       "stage": "done",
-      "status": "cleared",
+      "status": "done",
     },
   ],
 }
@@ -153,14 +153,14 @@ exports[`behavior: recovery pauses on a quota error and resumes after the cooldo
     "step check running",
     "shell ok=true all green",
     "step check success | all green",
-    "timeline quest.completed: quest cleared",
+    "timeline quest.completed: quest done",
     "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
       "facts": {},
       "fixLoops": 0,
-      "lane": "cleared",
+      "lane": "done",
       "needsHumanReason": null,
       "pause": null,
       "pipeline": "build",
@@ -175,7 +175,7 @@ exports[`behavior: recovery pauses on a quota error and resumes after the cooldo
         },
       ],
       "stage": "done",
-      "status": "cleared",
+      "status": "done",
     },
   ],
 }
@@ -237,14 +237,14 @@ exports[`behavior: recovery keeps a quota pause across a restart and resumes on 
     "step check running",
     "shell ok=true all green",
     "step check success | all green",
-    "timeline quest.completed: quest cleared",
+    "timeline quest.completed: quest done",
     "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
       "facts": {},
       "fixLoops": 0,
-      "lane": "cleared",
+      "lane": "done",
       "needsHumanReason": null,
       "pause": null,
       "pipeline": "build",
@@ -259,7 +259,7 @@ exports[`behavior: recovery keeps a quota pause across a restart and resumes on 
         },
       ],
       "stage": "done",
-      "status": "cleared",
+      "status": "done",
     },
   ],
 }
@@ -289,14 +289,14 @@ exports[`behavior: recovery resumes a step interrupted by a restart on the new e
     "step check running",
     "shell ok=true all green",
     "step check success | all green",
-    "timeline quest.completed: quest cleared",
+    "timeline quest.completed: quest done",
     "bus quest.completed new {"quest":"<id1>","pipeline":"build","labels":{"repo":"proj"}}",
   ],
   "quests": [
     {
       "facts": {},
       "fixLoops": 0,
-      "lane": "cleared",
+      "lane": "done",
       "needsHumanReason": null,
       "pause": null,
       "pipeline": "build",
@@ -311,7 +311,7 @@ exports[`behavior: recovery resumes a step interrupted by a restart on the new e
         },
       ],
       "stage": "done",
-      "status": "cleared",
+      "status": "done",
     },
   ],
 }
