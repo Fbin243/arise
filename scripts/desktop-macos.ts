@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { lstatSync, mkdtempSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isVersion } from "./release.ts";
 
@@ -12,6 +12,13 @@ interface Options {
 
 function execute(args: string[]): number {
   return Bun.spawnSync(args, { stdout: "inherit", stderr: "inherit" }).exitCode;
+}
+
+function imagePayloadBytes(path: string): number {
+  const entry = lstatSync(path);
+  const blockBytes = 4096;
+  if (!entry.isDirectory()) return Math.max(1, Math.ceil(entry.size / blockBytes)) * blockBytes;
+  return readdirSync(path).reduce((bytes, name) => bytes + imagePayloadBytes(join(path, name)), blockBytes);
 }
 
 export function packageMacDesktop(options: Options, run: Run = execute): void {
@@ -30,9 +37,14 @@ export function packageMacDesktop(options: Options, run: Run = execute): void {
     checked(["ditto", app, join(stage, "Arise.app")]);
     symlinkSync("/Applications", join(stage, "Applications"));
     mkdirSync(join(bundle, "dmg"), { recursive: true });
+    const mib = 1024 * 1024;
+    const payloadMiB = Math.ceil(imagePayloadBytes(stage) / mib);
+    const filesystemOverheadMiB = Math.max(32, Math.ceil(payloadMiB / 10));
     checked([
       "hdiutil",
       "create",
+      "-size",
+      `${payloadMiB + filesystemOverheadMiB}m`,
       "-volname",
       "Arise",
       "-srcfolder",

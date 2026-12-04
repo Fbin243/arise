@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { packageMacDesktop } from "./desktop-macos.ts";
@@ -20,6 +20,11 @@ test("seals sidecar, executable and app before creating either distribution arti
   const commands: string[][] = [];
   packageMacDesktop(options, (args) => {
     commands.push(args);
+    const [command, , destination] = args;
+    if (command === "ditto" && destination !== undefined) {
+      mkdirSync(destination);
+      symlinkSync("missing", join(destination, "link"));
+    }
     return 0;
   });
   const app = join(options.bundle, "macos/Arise.app");
@@ -31,6 +36,7 @@ test("seals sidecar, executable and app before creating either distribution arti
   ]);
   expect(commands[4]?.slice(0, 2)).toEqual(["ditto", app]);
   expect(commands[5]?.[0]).toBe("hdiutil");
+  expect(commands[5]).toContain("-size");
   expect(commands[5]?.at(-1)).toBe(join(options.bundle, "dmg/Arise_1.2.0-rc.1_aarch64.dmg"));
   expect(commands[6]).toEqual([
     "tar",
@@ -43,6 +49,29 @@ test("seals sidecar, executable and app before creating either distribution arti
   ]);
   expect(readdirSync(options.temporary).filter((name) => name.startsWith("arise-dmg-stage-"))).toEqual([]);
 });
+
+test.skipIf(process.platform !== "darwin")(
+  "creates a disk image containing an app with a sparse executable",
+  () => {
+    const options = fixture();
+    packageMacDesktop(options, (args) => {
+      const [command, , destination] = args;
+      if (command === "ditto" && destination !== undefined) {
+        const bin = join(destination, "Contents/MacOS");
+        mkdirSync(bin, { recursive: true });
+        const sidecar = join(bin, "arise");
+        writeFileSync(sidecar, "");
+        truncateSync(sidecar, 128 * 1024 * 1024);
+      }
+      if (command === "hdiutil") {
+        return Bun.spawnSync(args, { stdout: "inherit", stderr: "inherit", timeout: 25_000 }).exitCode;
+      }
+      return 0;
+    });
+    expect(existsSync(join(options.bundle, "dmg/Arise_1.2.0-rc.1_aarch64.dmg"))).toBe(true);
+  },
+  30_000,
+);
 
 test.each([0, 1, 2, 3, 4, 5, 6])("stops on packaging failure at command %i and cleans temporary staging", (failure) => {
   const options = fixture();
