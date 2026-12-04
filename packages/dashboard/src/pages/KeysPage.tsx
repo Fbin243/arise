@@ -1,5 +1,5 @@
+import { IconButton } from "../components/IconButton";
 import { useState } from "react";
-import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -13,7 +13,7 @@ import { Pager, usePaging } from "../components/Pager";
 import { matchesQuery } from "../filter";
 import { draftResult } from "../editor-validation";
 import { useToast } from "../components/Toast";
-import { dangerButton, field, fieldLabel, surface, sysWindow } from "../ui";
+import { field, fieldLabel, surface, sysWindow } from "../ui";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -124,9 +124,7 @@ export function KeysPage() {
               <span className="min-w-0 flex-1 font-mono font-semibold wrap-anywhere max-sm:basis-full">{k.name}</span>
               <span className="font-mono text-sm text-muted">{k.redacted}</span>
               <span className="w-20 text-right font-mono text-xs text-dim max-sm:ml-auto">{String(k.length)} chars</span>
-              <button type="button" data-delete="" className={dangerButton} onClick={() => setRemoving(k.name)}>
-                <ActionLabel icon="delete" label="Delete" />
-              </button>
+              <IconButton icon="delete" label="Delete" tone="danger" data-delete="" onClick={() => setRemoving(k.name)} />
             </li>
           ))}
         </ul>

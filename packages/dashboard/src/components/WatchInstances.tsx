@@ -1,5 +1,6 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
-import { ActionLabel, Icon } from "./Icon";
+import { Icon } from "./Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatchInstanceView, WatchRun } from "../api";
@@ -11,7 +12,7 @@ import { useToast } from "./Toast";
 import { timeAgo } from "../lanes";
 import { healthLook } from "../watch-health";
 import { formatSchedule } from "../time";
-import { button, dangerButton, ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
+import { ghostButton, label, num, surface, table, tableBox, td, th } from "../ui";
 
 const statusTone: Record<string, BadgeTone> = { active: "ok", stopped: "neutral", expired: "warn", failed: "bad" };
 const runTone: Record<string, BadgeTone> = { success: "ok", silent: "neutral", done: "accent", fail: "bad", running: "warn" };
@@ -114,24 +115,14 @@ function InstanceCard({ w, find }: { w: WatchInstanceView; find: Record<string, 
         <span className="font-mono text-xs text-dim">{w.short}</span>
         <span className="ml-auto flex gap-2">
           {active && (
-            <button type="button" className={button} disabled={run.isPending || w.running} onClick={() => run.mutate()}>
-              <ActionLabel icon="play" label="Run now" />
-            </button>
+            <IconButton icon="play" label="Run now" disabled={run.isPending || w.running} onClick={() => run.mutate()} />
           )}
           {!active && (
-            <button type="button" className={ghostButton} disabled={resume.isPending} onClick={() => resume.mutate()}>
-              <ActionLabel icon="refresh" label="Restart" />
-            </button>
+            <IconButton icon="refresh" label="Restart" disabled={resume.isPending} onClick={() => resume.mutate()} />
           )}
-          <button type="button" className={ghostButton} disabled={reset.isPending} onClick={() => reset.mutate()}>
-            <ActionLabel icon="reset" label="Reset state" />
-          </button>
-          <button type="button" data-nav-open="" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <ActionLabel icon="list" label="Runs" />
-          </button>
-          <button type="button" data-delete="" className={dangerButton} disabled={stop.isPending} onClick={() => stop.mutate()}>
-            <ActionLabel icon={w.origin === "background" && active ? "pause" : "stop"} label={w.origin === "background" && active ? "Pause" : "Stop"} />
-          </button>
+          <IconButton icon="reset" label="Reset state" disabled={reset.isPending} onClick={() => reset.mutate()} />
+          <IconButton icon="list" label="Runs" data-nav-open="" aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon={w.origin === "background" && active ? "pause" : "stop"} label={w.origin === "background" && active ? "Pause" : "Stop"} tone="danger" data-delete="" disabled={stop.isPending} onClick={() => stop.mutate()} />
         </span>
       </div>
       <p className="font-mono text-sm text-muted">{params === "" ? "no parameters" : params}</p>
@@ -188,9 +179,7 @@ export function TemplateInstances({ watcherId }: { watcherId: string }) {
           <Icon name={open ? "down" : "right"} /> Instances ({activeCount} running)
         </button>
         {open && finished > 0 && (
-          <button type="button" className={ghostButton} aria-pressed={all} onClick={() => setAll(!all)}>
-            <ActionLabel icon={all ? "hide" : "eye"} label={all ? "Hide finished" : `Show finished (${String(finished)})`} />
-          </button>
+          <IconButton icon={all ? "hide" : "eye"} label={all ? "Hide finished" : `Show finished (${String(finished)})`} aria-pressed={all} onClick={() => setAll(!all)} />
         )}
       </div>
       {open && (items.length === 0 ? <p className="text-sm text-muted">No active instances.</p> : <InstanceItems items={items} />)}

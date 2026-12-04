@@ -1,8 +1,7 @@
+import { IconButton } from "../IconButton";
 import type { ThemeId } from "../../settings";
-import { ActionLabel } from "../Icon";
 import { updateSettings, useSettings } from "../../settings-store";
 import { THEMES, themeInfo, type ThemeInfo } from "../../themes";
-import { ghostButton } from "../../ui";
 import { Row, Section } from "./controls";
 
 function Swatches({ theme }: { theme: ThemeInfo["look"] }) {
@@ -60,9 +59,7 @@ export function AppearanceSection() {
           onChange={(e) => updateSettings({ accent: e.target.value })}
         />
         <span className="font-mono text-md text-muted">{shown}</span>
-        <button type="button" className={ghostButton} disabled={settings.accent === null} onClick={() => updateSettings({ accent: null })}>
-          <ActionLabel icon="close" label="Clear" />
-        </button>
+        <IconButton icon="close" label="Clear" disabled={settings.accent === null} onClick={() => updateSettings({ accent: null })} />
       </Row>
     </Section>
   );

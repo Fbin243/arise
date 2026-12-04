@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ActionLabel, Icon } from "../Icon";
+import { Icon } from "../Icon";
+import { IconButton } from "../IconButton";
 import { actionOf, ACTION_GROUPS, ACTIONS, conflictOf, effectiveKeymap, sameKeys, type ActionId, type KeymapAction } from "../../keymap";
 import { overriddenCount } from "../../settings";
 import { setKeys, updateSettings, useSettings } from "../../settings-store";
-import { ghostButton, iconButton } from "../../ui";
+import { iconButton } from "../../ui";
 import { Row, Section, Toggle } from "./controls";
 import { KeyRecorder } from "./KeyRecorder";
 
@@ -68,9 +69,7 @@ function ActionRow({ action }: { action: KeymapAction }) {
         />
       ))}
       <KeyRecorder value={null} label={`Add key for ${action.label}`} onCommit={(next) => commit([...keys, next], next)} />
-      <button type="button" className={ghostButton} disabled={override === undefined} onClick={reset}>
-        <ActionLabel icon="reset" label="Reset" />
-      </button>
+      <IconButton icon="reset" label="Reset" disabled={override === undefined} onClick={reset} />
       {message !== null && (
         <span role="alert" className="basis-full text-xs text-bad">
           {message}
@@ -89,9 +88,7 @@ export function KeymapSection() {
         note="An action can have several keys. Click a key to record a new one, or Add key for another. Esc or Ctrl+C cancels, even when the keymap is off. Cmd+C still copies."
       >
         <Toggle name="Enable keymap" checked={settings.keymapEnabled} onChange={(keymapEnabled) => updateSettings({ keymapEnabled })} />
-        <button type="button" className={ghostButton} disabled={overriddenCount(settings) === 0} onClick={() => updateSettings({ keymap: {} })}>
-          <ActionLabel icon="reset" label="Reset all keys" />
-        </button>
+        <IconButton icon="reset" label="Reset all keys" disabled={overriddenCount(settings) === 0} onClick={() => updateSettings({ keymap: {} })} />
       </Row>
       {ACTION_GROUPS.map((group) => (
         <div key={group} className="mt-4">

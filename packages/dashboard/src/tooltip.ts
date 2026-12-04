@@ -4,10 +4,10 @@ import { effectiveKeymap, isActionId } from "./keymap";
 export function iconTarget(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const button = target.closest("button");
-  if (!button || !button.querySelector("svg")) return null;
+  if (!button) return null;
   const compact = button.matches("[data-icon-button], .icon-action") || button.querySelector(":scope > [data-icon-action]");
   if (compact) return button;
-  if (!button.hasAttribute("aria-label")) return null;
+  if (!button.querySelector("svg") || !button.hasAttribute("aria-label")) return null;
   const content = button.cloneNode(true);
   if (!(content instanceof HTMLElement)) return null;
   for (const node of content.querySelectorAll("svg, .sr-only, [hidden], [aria-hidden=true]")) node.remove();

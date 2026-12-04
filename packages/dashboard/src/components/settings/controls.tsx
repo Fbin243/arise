@@ -1,8 +1,8 @@
+import { IconButton } from "../IconButton";
 import { Dropdown } from "../Dropdown";
-import { ActionLabel } from "../Icon";
 import { type ReactNode, useState } from "react";
 import { clampTo, parseEntry, stepBy } from "../../stepper";
-import { button, field, ghostButton, hint, label, surface } from "../../ui";
+import { field, hint, label, surface } from "../../ui";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -81,17 +81,9 @@ export function Stepper({
   const move = (direction: 1 | -1) => onChange(stepBy(value, direction, { min, max, step }));
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <fieldset className="m-0 inline-flex min-w-0 items-stretch border-0 p-0">
+      <fieldset className="m-0 inline-flex min-w-0 items-center gap-1 border-0 p-0">
         <legend className="sr-only">{name}</legend>
-        <button
-          type="button"
-          className={`${button} min-w-9 px-0`}
-          aria-label={`Decrease ${name}`}
-          disabled={value <= min}
-          onClick={() => move(-1)}
-        >
-          <ActionLabel icon="minus" label="Decrease" />
-        </button>
+        <IconButton icon="minus" label={`Decrease ${name}`} title="Decrease" disabled={value <= min} onClick={() => move(-1)} />
         <input
           type="text"
           inputMode="numeric"
@@ -101,7 +93,7 @@ export function Stepper({
           aria-valuemax={max}
           aria-valuenow={value}
           aria-valuetext={`${value}${unit}`}
-          className={`${field} w-20 border-x-0 text-center font-mono`}
+          className={`${field} w-20 text-center font-mono`}
           value={draft ?? String(value)}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => commit(e.target.value)}
@@ -129,20 +121,10 @@ export function Stepper({
             }
           }}
         />
-        <button
-          type="button"
-          className={`${button} min-w-9 px-0`}
-          aria-label={`Increase ${name}`}
-          disabled={value >= max}
-          onClick={() => move(1)}
-        >
-          <ActionLabel icon="plus" label="Increase" />
-        </button>
+        <IconButton icon="plus" label={`Increase ${name}`} title="Increase" disabled={value >= max} onClick={() => move(1)} />
       </fieldset>
       <span className="text-md text-muted">{unit}</span>
-      <button type="button" className={ghostButton} disabled={value === fallback} onClick={() => onChange(fallback)}>
-        <ActionLabel icon="reset" label="Reset" />
-      </button>
+      <IconButton icon="reset" label="Reset" disabled={value === fallback} onClick={() => onChange(fallback)} />
       <span className={hint}>
         {min}–{max}
         {unit}

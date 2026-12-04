@@ -1,7 +1,6 @@
+import { IconButton } from "./IconButton";
 import { useState, type ReactNode } from "react";
-import { ActionLabel } from "./Icon";
 import { navigate, type Route } from "../router";
-import { ghostButton, primaryButton } from "../ui";
 import { PageLayout, PageTitle } from "./Page";
 import { RegistryEditor } from "./RegistryEditor";
 import { RegistryDetail, type RegistryConfig } from "./RegistryPage";
@@ -10,17 +9,13 @@ import { useScope } from "../scope";
 
 function Back({ config, onBack }: { config: RegistryConfig; onBack: () => void }) {
   return (
-    <button type="button" data-back="" className={ghostButton} onClick={onBack}>
-      <ActionLabel icon="back" label={`Back to ${config.title.toLowerCase()}`} />
-    </button>
+    <IconButton icon="back" label={`Back to ${config.title.toLowerCase()}`} data-back="" onClick={onBack} />
   );
 }
 
 export function EditButton({ config, id }: { config: RegistryConfig; id: string }) {
   return (
-    <button type="button" data-nav-open="" className={ghostButton} aria-label={`Edit ${id}`} onClick={() => navigate(config.tab, id)}>
-      <ActionLabel icon="edit" label="Edit" />
-    </button>
+    <IconButton icon="edit" label={`Edit ${id}`} title="Edit" data-nav-open="" onClick={() => navigate(config.tab, id)} />
   );
 }
 
@@ -59,9 +54,7 @@ function ManagedContent({ config, route, children }: { config: RegistryConfig; r
       <PageTitle
         title={config.title}
         actions={
-          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
-            <ActionLabel icon="plus" label={`New ${config.noun}`} />
-          </button>
+          <IconButton icon="plus" label={`New ${config.noun}`} tone="primary" onClick={() => setCreating(true)} />
         }
       />
       {children}

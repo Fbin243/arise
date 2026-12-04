@@ -1,9 +1,9 @@
+import { Icon } from "./Icon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "react-paginate";
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, parsePage, sliceOf } from "../paging";
-import { field, ghostButton, hint } from "../ui";
+import { field, ghostButton, hint, iconButton } from "../ui";
 import { Dropdown } from "./Dropdown";
-import { Icon } from "./Icon";
 import { usePagingFind } from "../paging-find";
 
 function paginationComponent(component: typeof Pagination | { default: typeof Pagination }) {
@@ -134,8 +134,8 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
           ariaLabelBuilder={(number) => `Page ${String(number)}`}
           containerClassName="m-0 flex list-none flex-wrap items-center gap-1 p-0"
           pageLinkClassName={pageButton}
-          previousLinkClassName={pageButton}
-          nextLinkClassName={pageButton}
+          previousLinkClassName={iconButton}
+          nextLinkClassName={iconButton}
           breakLinkClassName={pageButton}
           activeClassName=""
           activeLinkClassName={activePage}

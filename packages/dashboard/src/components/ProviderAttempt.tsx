@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
 import { safeWebUrl } from "../provider-form";
 import type { useProviderConnection } from "../use-provider-connection";
@@ -42,12 +43,12 @@ export function ProviderAttempt({ connection }: { connection: ReturnType<typeof 
         {(complete.error ?? cancel.error ?? status.error)?.message}
       </p>}
       <div className="flex flex-wrap gap-2">
-        {!terminal && <button type="button" className={button} onClick={() => void status.refetch()} disabled={status.isFetching}>
-          {status.isFetching ? <LoadingIndicator label="Checking status…" /> : <ActionLabel icon="refresh" label="Check status" />}
-        </button>}
-        <button type="button" className={button} onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-          <ActionLabel icon={cancel.isPending ? "loader" : "close"} label={cancel.isPending ? "Cancelling…" : "Cancel sign-in"} />
-        </button>
+        {!terminal && (status.isFetching ? (
+          <button type="button" className={button} disabled><LoadingIndicator label="Checking status…" /></button>
+        ) : (
+          <IconButton icon="refresh" label="Check status" onClick={() => void status.refetch()} />
+        ))}
+        <IconButton icon={cancel.isPending ? "loader" : "close"} label={cancel.isPending ? "Cancelling…" : "Cancel sign-in"} onClick={() => cancel.mutate()} disabled={cancel.isPending} />
       </div>
     </div>
   );

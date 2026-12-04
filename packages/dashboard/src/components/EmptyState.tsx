@@ -1,5 +1,5 @@
+import { IconButton } from "./IconButton";
 import type { ReactNode } from "react";
-import { ActionLabel } from "./Icon";
 import { MessageDetails } from "./MessageDetails";
 
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
@@ -18,13 +18,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <span className="font-display text-2xs font-semibold tracking-[0.16em] text-bad uppercase">Error</span>
       <div className="min-w-0 flex-1 text-fg"><MessageDetails message={message} /></div>
       {onRetry && (
-        <button
-          type="button"
-          className="cursor-pointer font-display text-2xs font-semibold tracking-[0.16em] text-bad uppercase hover:underline"
-          onClick={onRetry}
-        >
-          <ActionLabel icon="refresh" label="Retry" />
-        </button>
+        <IconButton icon="refresh" label="Retry" tone="danger" onClick={onRetry} />
       )}
     </div>
   );

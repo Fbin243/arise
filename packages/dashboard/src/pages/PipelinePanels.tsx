@@ -1,3 +1,4 @@
+import { IconButton } from "../components/IconButton";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { Dropdown } from "../components/Dropdown";
@@ -15,7 +16,7 @@ import { useToast } from "../components/Toast";
 import { navigate } from "../router";
 import { pipelineGraphQuery } from "../registry-validation";
 import { useScope } from "../scope";
-import { button, field, fieldLabel, primaryButton } from "../ui";
+import { field, fieldLabel, primaryButton } from "../ui";
 import type { StepSource, updateStep } from "../yaml-steps";
 
 type StepAction = { kind: "edit" | "delete"; step: StepSource; update: typeof updateStep };
@@ -88,9 +89,7 @@ function useStepActions(yaml: EditorContext) {
     return null;
   };
   const toolbarAction = useMemo(() => (
-    <button type="button" className={button} onClick={yaml.focusYaml}>
-      <ActionLabel icon="edit" label="Edit pipeline YAML" />
-    </button>
+    <IconButton icon="edit" label="Edit pipeline YAML" onClick={yaml.focusYaml} />
   ), [yaml]);
   return { selected, action, problem, select, edit, remove, close, apply, toolbarAction };
 }

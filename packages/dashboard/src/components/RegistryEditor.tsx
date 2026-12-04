@@ -1,5 +1,5 @@
+import { IconButton } from "./IconButton";
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ActionLabel } from "./Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail, RegistryKind, Scope } from "../api";
@@ -10,7 +10,7 @@ import { schemaFields } from "../schema-form";
 import { pipelineGraphQuery, registryValidation } from "../registry-validation";
 import { useProtectDraft } from "../refresh-guard";
 import { useScope } from "../scope";
-import { button, dangerButton, field, fieldLabel, ghostButton, meta, sysWindow } from "../ui";
+import { field, fieldLabel, meta, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
 import { CodeEditor } from "./CodeEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -211,28 +211,13 @@ function RegistrySecondary({ entry, spec, mode, actions, onMode, onDuplicate, on
       {entry && <SourceBadge source={entry.source} />}
       {entry && <EnabledBadge enabled={entry.enabled} />}
       {spec !== null && (
-        <button type="button" className={ghostButton} onClick={onMode} aria-pressed={mode === "raw"}>
-          <ActionLabel icon={mode === "form" ? "code" : "list"} label={mode === "form" ? "Raw YAML" : "Form"} />
-        </button>
+        <IconButton icon={mode === "form" ? "code" : "list"} label={mode === "form" ? "Raw YAML" : "Form"} onClick={onMode} aria-pressed={mode === "raw"} />
       )}
       {entry && (
         <>
-          <button type="button" className={button} disabled={actions.toggle.isPending} onClick={() => actions.toggle.mutate(!entry.enabled)}>
-            <ActionLabel icon="power" label={entry.enabled ? "Disable" : "Enable"} />
-          </button>
-          <button type="button" className={button} onClick={onDuplicate}>
-            <ActionLabel icon="copy" label="Duplicate" />
-          </button>
-          <button
-            type="button"
-            data-delete=""
-            className={dangerButton}
-            disabled={builtin}
-            title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined}
-            onClick={onDelete}
-          >
-            <ActionLabel icon="delete" label="Delete" shortcutAction="delete" />
-          </button>
+          <IconButton icon="power" label={entry.enabled ? "Disable" : "Enable"} disabled={actions.toggle.isPending} onClick={() => actions.toggle.mutate(!entry.enabled)} />
+          <IconButton icon="copy" label="Duplicate" onClick={onDuplicate} />
+          <IconButton icon="delete" shortcutAction="delete" label="Delete" tone="danger" data-delete="" disabled={builtin} title={builtin ? "Builtin entries cannot be deleted. Disable them instead." : undefined} onClick={onDelete} />
         </>
       )}
     </>

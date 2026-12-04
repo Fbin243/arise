@@ -1,9 +1,9 @@
+import { IconButton } from "./IconButton";
 import { useEffect, useRef, useState } from "react";
-import { ActionLabel } from "./Icon";
 import { useSettings } from "../settings-store";
 import { ACTION_GROUPS, ACTIONS, effectiveKeymap } from "../keymap";
 import { navigate } from "../router";
-import { button, field } from "../ui";
+import { field } from "../ui";
 import { KeyList } from "./Kbd";
 import { useDismissLayer } from "../use-dismiss-layer";
 import { usePresenceState } from "./Presence";
@@ -85,19 +85,11 @@ export function KeymapHelp({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            className={button}
-            onClick={() => {
+          <IconButton icon="settings" label="Customise" onClick={() => {
               onClose();
               navigate("settings");
-            }}
-          >
-            <ActionLabel icon="settings" label="Customise" />
-          </button>
-          <button type="button" className={button} onClick={onClose}>
-            <ActionLabel icon="close" label="Close" />
-          </button>
+            }} />
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
       </div>
     </dialog>

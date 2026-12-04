@@ -1,5 +1,5 @@
+import { IconButton } from "../components/IconButton";
 import { useMemo, useState } from "react";
-import { ActionLabel } from "../components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import type { Lane, Quest } from "../api";
 import { matchesQuery } from "../filter";
@@ -132,16 +132,10 @@ function QuestList({ view, onView }: ViewProps) {
         <EmptyState
           title="No matching quests"
           action={
-            <button
-              type="button"
-              className={ghostButton}
-              onClick={() => {
+            <IconButton icon="close" label="Clear filters" onClick={() => {
                 setQuery("");
                 setLane("all");
-              }}
-            >
-              <ActionLabel icon="close" label="Clear filters" />
-            </button>
+              }} />
           }
         />
       )}

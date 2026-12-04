@@ -1,9 +1,9 @@
+import { IconButton } from "./components/IconButton";
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
 import { LogBlocks } from "./components/LogBlock";
 import { toolBlocks } from "./log-format";
-import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { type TranscriptEntry, type TranscriptSession } from "./api";
 import { transcriptReader } from "./transcript-query";
@@ -380,9 +380,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({ questId, running 
       onToggle={setOpen}
       actions={
         open && (
-          <button type="button" className={ghostButton} disabled={isFetching} onClick={() => void refetch()}>
-            <ActionLabel icon="refresh" label="Refresh" />
-          </button>
+          <IconButton icon="refresh" label="Refresh" disabled={isFetching} onClick={() => void refetch()} />
         )
       }
     >

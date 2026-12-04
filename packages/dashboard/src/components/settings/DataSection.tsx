@@ -1,8 +1,9 @@
+import { IconButton } from "../IconButton";
 import { useState } from "react";
 import { ActionLabel } from "../Icon";
 import { importSettings, serializeSettings } from "../../settings";
 import { getSettings, replaceSettings, resetSettings } from "../../settings-store";
-import { button, dangerButton, ghostButton, primaryButton } from "../../ui";
+import { dangerButton, primaryButton } from "../../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { CodeEditor } from "../CodeEditor";
 import { Presence } from "../Presence";
@@ -48,9 +49,7 @@ export function DataSection() {
   return (
     <Section title="Backup and reset">
       <Row name="Export">
-        <button type="button" className={button} onClick={() => download(serializeSettings(getSettings()))}>
-          <ActionLabel icon="download" label="Export settings" />
-        </button>
+        <IconButton icon="download" label="Export settings" onClick={() => download(serializeSettings(getSettings()))} />
       </Row>
       <Row name="Import">
         <div className="flex w-full flex-col gap-2">
@@ -74,9 +73,7 @@ export function DataSection() {
             <button type="button" className={primaryButton} disabled={text.trim() === ""} onClick={runImport}>
               <ActionLabel icon="upload" label="Import" showLabel />
             </button>
-            <button type="button" className={ghostButton} onClick={() => setText(serializeSettings(getSettings()))}>
-              <ActionLabel icon="copy" label="Load current" />
-            </button>
+            <IconButton icon="copy" label="Load current" onClick={() => setText(serializeSettings(getSettings()))} />
           </div>
           <ProblemList problems={errors} />
         </div>

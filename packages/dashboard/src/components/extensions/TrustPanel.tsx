@@ -1,9 +1,10 @@
+import { IconButton } from "../IconButton";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
 import type { InspectionView, PlannedPackView } from "../../api";
 import { listText, permissionText } from "../../packs-text";
 import { useProtectDraft } from "../../refresh-guard";
-import { ghostButton, hint, primaryButton, surface } from "../../ui";
+import { hint, primaryButton, surface } from "../../ui";
 import { Badge } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
@@ -96,9 +97,7 @@ export function TrustPanel({ view, onDone }: { view: InspectionView; onDone: () 
         >
           <ActionLabel icon="download" label="Confirm and install" showLabel />
         </button>
-        <button type="button" className={ghostButton} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-          <ActionLabel icon="close" label="Cancel" />
-        </button>
+        <IconButton icon="close" label="Cancel" disabled={cancel.isPending} onClick={() => cancel.mutate()} />
       </div>
       {confirm.error && <ProblemList problems={problemsOf(confirm.error)} />}
     </section>

@@ -20,7 +20,7 @@ function BlockText({ block }: { block: LogBlockValue }) {
   return (
     <>
       <Segment text={block.text.slice(0, preview.headEnd)} block={block} />
-      <button type="button" className="mx-1 cursor-pointer text-accent underline" aria-label="Show full value" onClick={(event) => { event.preventDefault(); setExpanded(true); }}>...</button>
+       <button type="button" className="icon-action mx-1" aria-label="Show full value" title="Show full value" onClick={(event) => { event.preventDefault(); setExpanded(true); }}>...</button>
       <Segment text={block.text.slice(tailStart)} block={block} />
     </>
   );

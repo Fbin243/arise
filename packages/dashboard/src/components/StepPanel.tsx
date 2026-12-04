@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useState, type ReactNode } from "react";
 import { ActionLabel, Icon } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { formatDuration } from "../lanes";
 import { limitNote } from "../progress";
 import { Badge, type BadgeTone } from "./Badge";
 import { useToast } from "./Toast";
-import { button, dangerButton, ghostButton, muted, panelHeader } from "../ui";
+import { button, muted, panelHeader } from "../ui";
 import { PromptArea } from "./PromptArea";
 import { StepOutput } from "./StepOutput";
 import { Markdown } from "./Markdown";
@@ -91,32 +92,18 @@ export function StepPanel({ questId, step, now, running, finished }: Props) {
       {step.outputFile && <StepOutput key={`${questId}:${step.id}:${step.outputFile.reference}`} questId={questId} stepId={step.id} reference={step.outputFile.reference} />}
       {step.kind !== null && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={button} disabled={locked || retry.isPending} onClick={() => retry.mutate()}>
-            <ActionLabel icon="refresh" label="Retry step" />
-          </button>
-          <button
-            type="button"
-            className={ghostButton}
-            disabled={locked}
-            aria-pressed={mode === "skip"}
-            onClick={() => setMode(mode === "skip" ? null : "skip")}
-          >
-            <ActionLabel icon="skip" label="Skip" />
-          </button>
-          <button
-            type="button"
-            className={ghostButton}
+          <IconButton icon="refresh" label="Retry step" disabled={locked || retry.isPending} onClick={() => retry.mutate()} />
+          <IconButton icon="skip" label="Skip" disabled={locked} aria-pressed={mode === "skip"} onClick={() => setMode(mode === "skip" ? null : "skip")} />
+          <IconButton
+            icon="forward"
+            label="Go to here"
             disabled={finished}
             title={running ? "Stops the current work and continues from this step" : undefined}
             aria-pressed={mode === "goto"}
             onClick={() => setMode(mode === "goto" ? null : "goto")}
-          >
-            <ActionLabel icon="forward" label="Go to here" />
-          </button>
+          />
           {running && !finished && (
-            <button type="button" className={dangerButton} disabled={interrupt.isPending} onClick={() => interrupt.mutate()}>
-              <ActionLabel icon="stop" label="Interrupt" />
-            </button>
+            <IconButton icon="stop" label="Interrupt" tone="danger" disabled={interrupt.isPending} onClick={() => interrupt.mutate()} />
           )}
         </div>
       )}
