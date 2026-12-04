@@ -1,0 +1,11 @@
+$ bin/arise-lab trigger qa-nonesuch --json
+{"error":{"code":"CLI_ERROR","message":"Unknown command \u001b[36mqa-nonesuch\u001b[39m"}}
+exit=1
+
+$ bin/arise-lab cron qa-nonesuch --json
+{"error":{"code":"CLI_ERROR","message":"Unknown command \u001b[36mqa-nonesuch\u001b[39m"}}
+exit=1
+
+$ bin/arise-lab qa-nonesuch --json
+{"error":{"code":"CLI_ERROR","message":"Unknown command \u001b[36mqa-nonesuch\u001b[39m"}}
+exit=1
