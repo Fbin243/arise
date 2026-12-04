@@ -1,0 +1,62 @@
+CI failure on PR #193, head 0387fcf9:
+
+$ gh run list --repo Fbin243/arise --branch arise/confirm-stop-all-7c16aba7
+Exit 0
+completed	failure	#181 [Dashboard] Stop all takes effect on a single click	ci	arise/confirm-stop-all-7c16aba7	pull_request	47398476200	10m5s	2026-12-04T18:30:36Z
+
+$ gh run view 47398476200 --repo Fbin243/arise --log-failed
+Exit 0
+Output excerpt:
+(fail) the primary CI gate preserves every full-check coverage and schema command in order [2.74ms]
+4113 pass
+33 skip
+1 fail
+error: script "test:coverage" exited with code 1
+
+Before restoring the unconditional build:
+
+$ bun test ./scripts/release-config.test.ts
+Exit 1
+bun test v1.4.4 (38afee6c8)
+error: expect(received).toBeUndefined()
+Received: "github.event_name != 'pull_request'"
+(fail) the primary CI gate preserves every full-check coverage and schema command in order [12.82ms]
+19 pass
+1 fail
+145 expect() calls
+Ran 20 tests across 1 file. [4.26s]
+
+After restoring the unconditional build and testing PR-only Chromium step ordering:
+
+$ bun test ./scripts/release-config.test.ts
+Exit 0
+bun test v1.4.4 (38afee6c8)
+21 pass
+0 fail
+151 expect() calls
+Ran 21 tests across 1 file. [875.00ms]
+
+$ bun test ./tests/stop-all.browser.ts
+Exit 0
+bun test v1.4.4 (38afee6c8)
+1 pass
+0 fail
+25 expect() calls
+Ran 1 test across 1 file. [5.95s]
+
+$ bun run check:fast
+Exit 0
+Checked 1561 files in 3s. No fixes applied.
+Checked 1557 files in 339ms. No fixes applied.
+$ bun scripts/typecheck.ts
+262 pass
+0 fail
+1019 expect() calls
+Ran 262 tests across 47 files. [340.00ms]
+
+$ bun run forbidden-paths
+Exit 0
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
+
+Committed as f916bbac.

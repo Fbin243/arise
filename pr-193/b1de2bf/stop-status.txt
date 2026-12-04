@@ -1,0 +1,71 @@
+Before: detached origin/main f52012fc in /Users/lap15223/.arise/worktrees/arise/evidence-181-before-7c16aba7
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path":"/Users/lap15223/.arise/worktrees/arise/evidence-181-before-7c16aba7/examples/packs"}'
+Exit 0
+{"id":"be0d4dfa-efc5-4623-9c21-1f45bc78e76a","name":"packs"}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path":"/Users/lap15223/.arise/worktrees/arise/evidence-181-before-7c16aba7/examples/arise"}'
+Exit 0
+{"id":"13ea65f9-e592-4514-9020-becb79aa0cde","name":"arise"}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+Exit 0
+[one-time login URL redacted]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
+
+Chrome: selected packs, clicked the header's Stop all once, and saw Resume without a confirmation.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":true}
+
+After: commit 0387fcf9 in /Users/lap15223/.arise/worktrees/arise/arise_confirm-stop-all-7c16aba7
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path":"/Users/lap15223/.arise/worktrees/arise/arise_confirm-stop-all-7c16aba7/examples/packs"}'
+Exit 0
+{"id":"7c69c6d4-14ae-493c-99bc-7ed02ec53525","name":"packs"}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/repos '{"path":"/Users/lap15223/.arise/worktrees/arise/arise_confirm-stop-all-7c16aba7/examples/arise"}'
+Exit 0
+{"id":"a0cb1417-f66e-40d8-8562-5f3d363e274c","name":"arise"}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+Exit 0
+[one-time login URL redacted]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
+
+Chrome: selected packs and clicked the header's Stop all. The confirmation explained the all-projects scope and how to resume.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
+
+Chrome: clicked Cancel and verified the dialog closed.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
+
+Chrome: reopened the dialog, pressed Escape, and verified the dialog closed.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
+
+Chrome: reopened the dialog and clicked its Stop all confirmation. The header showed Resume.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":true}
+
+Chrome: clicked Resume once. The header showed Stop all again, with no confirmation.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/status
+Exit 0
+{"ok":true,"stop":false}
