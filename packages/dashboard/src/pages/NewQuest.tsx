@@ -1,15 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Repo } from "../api";
+import { api } from "../api";
+import { repositoryOptions } from "../repository-options";
 import { useScope } from "../scope";
 import { field, primaryButton, reason, sysWindow } from "../ui";
-
-function defaultRepo(selected: string | null, repos: Repo[] | undefined): string {
-  if (selected === null) return "";
-  return repos?.find((r) => r.id === selected || r.name === selected)?.name ?? "";
-}
 
 interface QuestSubmission {
   draft: { text: string };
@@ -21,12 +17,13 @@ interface QuestSubmission {
 export function NewQuest() {
   const qc = useQueryClient();
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
+  const repoOptions = useMemo(() => repositoryOptions("pipeline-defined", repos.data), [repos.data]);
   const pipelines = useQuery({ queryKey: ["registry", "list", "pipelines", null], queryFn: () => api.registryList("pipelines", null) });
   const [draft, setDraft] = useState({ text: "" });
   const { scope } = useScope();
   const [pick, setRepo] = useState<string | null>(null);
   const [pipeline, setPipeline] = useState("");
-  const repo = pick ?? defaultRepo(scope.repo, repos.data);
+  const repo = pick ?? scope.repo ?? "";
   const [planMode, setPlanMode] = useState("auto");
   const start = useMutation({
     mutationFn: ({ draft, repo, pipeline, planMode }: QuestSubmission) =>
@@ -59,7 +56,7 @@ export function NewQuest() {
         <Dropdown
           label="Repository"
           value={repo}
-          options={[{ value: "", label: "pipeline-defined" }, ...(repos.data ?? []).map((r) => ({ value: r.name, label: r.name }))]}
+          options={repoOptions}
           onChange={setRepo}
         />
         <Dropdown
