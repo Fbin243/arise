@@ -1,0 +1,28 @@
+CI run 47400755614 on caae85ad, PR #193
+
+$ gh run list --repo Fbin243/arise --branch arise/confirm-stop-all-7c16aba7 --limit 3
+$ gh run view 47400755614 --repo Fbin243/arise --log-failed
+Coverage subprocess phase: tests/packs-support-triage.test.ts
+High-priority approval expected ["approve", "reject"] and received ["retry", "stop"].
+Webhook spam/dedup/signature test timed out: classify:fail:guardrail arise-examples/support-triage:mask-pii: expected a decision object.
+
+Local reproduction: a temporary sitecustomize.py slept 11 seconds during Python startup for ARISE_KIND=guardrail, exceeding the pack's 10-second script budget. Temporary PYTHONPATH pointed at that module. This reproduced the symptoms without claiming that the CI subprocess had the same underlying cause. The module and fixture env overrides were removed after verification.
+
+Before with startup delay:
+$ bun test --isolate ./tests/packs-support-triage.test.ts
+Exit 1: 0 pass, 4 fail, 11 assertions. Reproduced the two CI failure symptoms above.
+
+After with the same startup delay:
+$ bun test --isolate ./tests/packs-support-triage.test.ts
+Exit 0: 4 pass, 0 fail, 37 assertions. The real installed Python redaction guardrail still ran and modified the prompt.
+
+After removing the startup delay, with the coverage subprocess flags:
+$ bun test --isolate --timeout 60000 --ci --coverage --coverage-reporter=lcov --coverage-dir coverage/support-triage ./tests/packs-support-triage.test.ts
+Exit 0: 4 pass, 0 fail, 37 assertions.
+
+$ bun run check:fast
+Exit 0: lint, format, typecheck and 262 tests passed.
+$ bun run forbidden-paths
+Exit 0: tracked paths clean.
+
+The pipeline rebased the fix to c989d6fb; the changed test file is identical to e4ea9dd8. The isolated coverage command above passed on c989d6fb (4 pass, 0 fail, 37 assertions). PR #193 was mergeable and run 47403858405 was in progress on c989d6fb when checked.
