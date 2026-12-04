@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { ConfigDraftContext, ConfigDraftStore } from "./config-draft";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { NAV, navTabOf } from "./nav";
 import { ToastProvider } from "./components/Toast";
@@ -14,7 +15,7 @@ import { QuestsPage } from "./pages/QuestsPage";
 import { AgentsPage, McpPage, PipelinesPage, SkillsPage, ToolsPage } from "./pages/RegistryPages";
 import { SettingsPage } from "./pages/Settings";
 import type { Route } from "./router";
-import { ScopeProvider } from "./scope";
+import { ScopeProvider, useScope } from "./scope";
 import { Shell } from "./Shell";
 import { useRoute } from "./use-route";
 import { GuardrailsPage } from "./pages/GuardrailsPage";
@@ -75,6 +76,15 @@ function titleOf(route: Route): string {
   return item ? `${item.label} · Arise` : "Arise";
 }
 
+export function ConfigDraftProvider({ children }: { children: ReactNode }) {
+  const { scope } = useScope();
+  const [owner, setOwner] = useState(() => ({ scope, store: new ConfigDraftStore() }));
+  if (owner.scope.scope !== scope.scope || owner.scope.repo !== scope.repo) {
+    setOwner({ scope, store: new ConfigDraftStore() });
+  }
+  return <ConfigDraftContext.Provider value={owner.store}>{children}</ConfigDraftContext.Provider>;
+}
+
 function AuthenticatedApp() {
   useLiveUpdates();
   const route = useRoute();
@@ -83,14 +93,16 @@ function AuthenticatedApp() {
   }, [route]);
   return (
     <ScopeProvider>
-      <ToastProvider>
-        <QuestAlerts />
-        <Shell route={route}>
-          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
-            <Page route={route} />
-          </ErrorBoundary>
-        </Shell>
-      </ToastProvider>
+      <ConfigDraftProvider>
+        <ToastProvider>
+          <QuestAlerts />
+          <Shell route={route}>
+            <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
+              <Page route={route} />
+            </ErrorBoundary>
+          </Shell>
+        </ToastProvider>
+      </ConfigDraftProvider>
     </ScopeProvider>
   );
 }

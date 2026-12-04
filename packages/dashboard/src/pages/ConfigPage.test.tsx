@@ -4,13 +4,18 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
+import { App, ConfigDraftProvider } from "../App";
 import { ScopeProvider, useScope } from "../scope";
 import { ConfigPage } from "./ConfigPage";
 import { RefreshScheduler } from "../live-scheduler";
 
 const window = new Window({ url: "http://config.test" });
+class EventSourceStub extends window.EventTarget {
+  close() {}
+}
 const original = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({ window, document: window.document, navigator: window.navigator, Event: window.Event,
+  MutationObserver: window.MutationObserver, ResizeObserver: window.ResizeObserver, EventSource: EventSourceStub,
   Element: window.Element, HTMLElement: window.HTMLElement, Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true })) {
   original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -31,7 +36,7 @@ function ScopePicker() {
   return <button type="button" onClick={() => setRepo("project")}>Project scope</button>;
 }
 
-async function render(handler: (url: URL, init?: RequestInit) => unknown) {
+async function render(handler: (url: URL, init?: RequestInit) => unknown, dashboard = false) {
   const calls: { url: URL; method: string; body: unknown }[] = [];
   setHttpClient(createApiClient("http://config.test", async (input, init) => {
     const url = new URL(String(input));
@@ -40,20 +45,34 @@ async function render(handler: (url: URL, init?: RequestInit) => unknown) {
     return result instanceof Response ? result : Response.json(result);
   }));
   window.localStorage.clear();
+  window.location.hash = "#/config";
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   cleanup = () => { root.unmount(); client.clear(); container.remove(); };
-  await act(async () => root.render(<QueryClientProvider client={client}><ScopeProvider><ScopePicker /><ConfigPage /></ScopeProvider></QueryClientProvider>));
-  await settle();
+  await act(async () => root.render(<QueryClientProvider client={client}>
+    {dashboard ? <App /> : <ScopeProvider><ConfigDraftProvider><ScopePicker /><ConfigPage /></ConfigDraftProvider></ScopeProvider>}
+  </QueryClientProvider>));
+  if (dashboard) await waitFor(() => container.querySelector("textarea") !== null, "Config editor");
+  else await settle();
   return { container, calls, client };
 }
 
 function config(raw: string, scope = "user") {
   return { raw, scope, repo: scope === "project" ? "project" : null, path: `/${scope}/config.yaml`, exists: true, value: {}, effective: {} };
 }
+function savedConfig(raw: string) {
+  return { ok: true, path: "/user/config.yaml", reloadProblems: [], config: config(raw) };
+}
 async function settle() { await act(async () => { await Bun.sleep(30); }); }
+async function waitFor(ready: () => boolean, label: string) {
+  const deadline = Date.now() + 2000;
+  while (!ready()) {
+    if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label}`);
+    await settle();
+  }
+}
 async function edit(container: ParentNode, raw: string) {
   const area = container.querySelector("textarea");
   if (!area) throw new Error("Missing YAML editor");
@@ -62,7 +81,199 @@ async function edit(container: ParentNode, raw: string) {
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-function saveButton(container: ParentNode) { return container.querySelector<HTMLButtonElement>('button[type="submit"]'); }
+function saveButton(container: ParentNode) { return container.querySelector<HTMLButtonElement>('form[aria-label="Config editor"] button[type="submit"]'); }
+
+function renderDashboard(handler: (url: URL, init?: RequestInit) => unknown) {
+  return render((url, init) => {
+    if (url.pathname === "/api/config") return handler(url, init);
+    if (url.pathname === "/api/status") return { stop: false };
+    if (url.pathname === "/api/health/doctor") return { checks: [] };
+    if (url.pathname === "/api/repos") return [{ id: "project", name: "Project fixture" }];
+    return [];
+  }, true);
+}
+
+async function visit(container: ParentNode, page: "config" | "quests") {
+  const link = container.querySelector<HTMLAnchorElement>(`nav[aria-label="Main"] a[href="#/${page}"]`);
+  if (!link) throw new Error(`Missing ${page} sidebar link`);
+  await act(async () => link.click());
+  await waitFor(() => link.getAttribute("aria-current") === "page", `${page} sidebar route`);
+  await settle();
+}
+
+async function selectProject(container: ParentNode, label: string) {
+  await act(async () => container.querySelector<HTMLButtonElement>('button[role="combobox"][aria-label="Project"]')?.click());
+  const option = [...container.querySelectorAll<HTMLElement>('[role="listbox"][aria-label="Project"] [role="option"]')]
+    .find((item) => item.querySelector("span:last-child")?.textContent === label);
+  if (!option) throw new Error(`Missing project option: ${label}`);
+  await act(async () => option.click());
+  await settle();
+}
+
+const exactYaml = "# Keep this comment\nlimits:\n  maxConcurrent: 4\n";
+
+test("sidebar navigation restores exact unsaved Config YAML without saving", async () => {
+  const saved = "model: user/default\n";
+  const { container, calls, client } = await renderDashboard(() => config(saved));
+  await edit(container, exactYaml);
+  const editor = container.querySelector("textarea");
+  await visit(container, "quests");
+  expect(container.querySelector("main h1")?.textContent).toBe("Quests");
+  expect(container.querySelector('textarea[aria-label="Config YAML"]')).toBeNull();
+  expect(editor?.isConnected).toBe(false);
+  expect(client.getQueryCache().find({ queryKey: ["config"], exact: false })?.getObserversCount()).toBe(0);
+  expect(container.querySelector("dialog")).toBeNull();
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  expect(container.querySelector("form span[role=status]")?.textContent).toBe("Unsaved changes");
+  expect(saveButton(container)?.disabled).toBe(false);
+  expect(calls.filter((call) => call.method === "PUT")).toHaveLength(0);
+});
+
+test("clean Config navigates without a prompt and reads the current saved YAML on return", async () => {
+  let raw = "# Original\n";
+  const { container, calls } = await renderDashboard(() => config(raw));
+  expect(saveButton(container)?.disabled).toBe(true);
+  await visit(container, "quests");
+  expect(container.querySelector("main h1")?.textContent).toBe("Quests");
+  expect(container.querySelector("dialog")).toBeNull();
+  raw = "# Updated while away\n";
+  await visit(container, "config");
+  await waitFor(() => container.querySelector("textarea")?.value === raw, "fresh Config YAML");
+  expect(container.querySelector("textarea")?.value).toBe(raw);
+  expect(saveButton(container)?.disabled).toBe(true);
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
+});
+
+test("a successfully saved Config stays clean after a sidebar round trip", async () => {
+  let raw = "# Original\n";
+  const { container, calls } = await renderDashboard((_url, init) => {
+    if (init?.method !== "PUT") return config(raw);
+    raw = exactYaml;
+    return savedConfig(raw);
+  });
+  await edit(container, exactYaml);
+  await act(async () => saveButton(container)?.click());
+  await settle();
+  await visit(container, "quests");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  expect(container.querySelector("form span[role=status]")?.textContent).toBe("No unsaved changes");
+  expect(saveButton(container)?.disabled).toBe(true);
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }]);
+});
+
+test("a save that settles while on Quests clears the submitted draft", async () => {
+  let raw = "# Original\n";
+  const pending = Promise.withResolvers<unknown>();
+  const { container, calls } = await renderDashboard((_url, init) => init?.method === "PUT" ? pending.promise : config(raw));
+  await edit(container, exactYaml);
+  await act(async () => saveButton(container)?.click());
+  await visit(container, "quests");
+  expect(container.querySelector("main h1")?.textContent).toBe("Quests");
+  expect(container.querySelector('form[aria-label="Config editor"]')).toBeNull();
+  expect(container.querySelector("dialog")).toBeNull();
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }]);
+  raw = `${exactYaml}# Server saved\n`;
+  pending.resolve(savedConfig(raw));
+  await settle();
+  expect(container.textContent).toContain("Saved /user/config.yaml");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(raw);
+  expect(saveButton(container)?.disabled).toBe(true);
+});
+
+test("returning during a pending save keeps the editor locked until the retained draft can be retried", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  let raw = "# Original\n";
+  let attempts = 0;
+  const { container, calls } = await renderDashboard((_url, init) => {
+    if (init?.method !== "PUT") return config(raw);
+    attempts += 1;
+    if (attempts === 1) return pending.promise;
+    raw = exactYaml;
+    return savedConfig(raw);
+  });
+  await edit(container, exactYaml);
+  await act(async () => saveButton(container)?.click());
+  await visit(container, "quests");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  expect(container.querySelector("textarea")?.disabled).toBe(true);
+  expect(saveButton(container)?.disabled).toBe(true);
+  pending.resolve(Response.json({ error: "Config unavailable" }, { status: 503 }));
+  await settle();
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  expect(saveButton(container)?.disabled).toBe(false);
+  await act(async () => saveButton(container)?.click());
+  await settle();
+  expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([{ raw: exactYaml }, { raw: exactYaml }]);
+  expect(saveButton(container)?.disabled).toBe(true);
+});
+
+test("a late save leaves a different scope's draft alone and switching away drops that draft", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  let userRaw = "# Original user config\n";
+  const projectRaw = "# Saved project config\n";
+  const { container } = await renderDashboard((url, init) => {
+    if (init?.method === "PUT") return pending.promise;
+    if (url.searchParams.get("scope") === "project") return config(projectRaw, "project");
+    return config(userRaw);
+  });
+  await edit(container, exactYaml);
+  await act(async () => saveButton(container)?.click());
+  await visit(container, "quests");
+  await selectProject(container, "Project fixture");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(projectRaw);
+  const projectDraft = "# Unsaved project config\n";
+  await edit(container, projectDraft);
+  userRaw = exactYaml;
+  pending.resolve(savedConfig(userRaw));
+  await settle();
+  expect(container.querySelector("textarea")?.value).toBe(projectDraft);
+  expect(saveButton(container)?.disabled).toBe(false);
+  await visit(container, "quests");
+  await selectProject(container, "All projects");
+  await selectProject(container, "Project fixture");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(projectRaw);
+  expect(saveButton(container)?.disabled).toBe(true);
+});
+
+test("reverting to the original baseline after the saved YAML changes clears the retained draft", async () => {
+  const baseline = "# Original\n";
+  let raw = baseline;
+  const { container, client } = await renderDashboard(() => config(raw));
+  await edit(container, exactYaml);
+  await visit(container, "quests");
+  raw = "# Updated while away\n";
+  client.setQueryData(["config", "value", "user", null], config(raw));
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(exactYaml);
+  await edit(container, baseline);
+  expect(container.querySelector("textarea")?.value).toBe(raw);
+  expect(saveButton(container)?.disabled).toBe(true);
+  await visit(container, "quests");
+  await visit(container, "config");
+  expect(container.querySelector("textarea")?.value).toBe(raw);
+});
+
+test("a server read acknowledging the exact draft clears it", async () => {
+  let raw = "# Original\n";
+  const { container, client } = await renderDashboard(() => config(raw));
+  await edit(container, exactYaml);
+  raw = exactYaml;
+  await act(async () => { await client.invalidateQueries({ queryKey: ["config"] }); });
+  await settle();
+  expect(saveButton(container)?.disabled).toBe(true);
+  await visit(container, "quests");
+  raw = "# New server value\n";
+  await visit(container, "config");
+  await waitFor(() => container.querySelector("textarea")?.value === raw, "fresh Config YAML");
+  expect(container.querySelector("textarea")?.value).toBe(raw);
+  expect(saveButton(container)?.disabled).toBe(true);
+});
 
 test("Config validates unsaved YAML in its header without submitting or running server rules", async () => {
   const { container, calls } = await render(() => config("model: user/default\n"));
