@@ -4,9 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { setHttpClient } from "./api";
-import { UpgradeControls } from "./components/upgrade/UpgradeControls";
+import { DaemonVersionButton } from "./components/upgrade/DaemonVersionButton";
 import type { DesktopBridge, DesktopSnapshot } from "./desktop-updater";
 import { identityFixture } from "./upgrade-fixtures";
+import { useUpgradeActions } from "./use-upgrade-actions";
 
 const browser = new Window({ url: "http://desktop.test" });
 const original = new Map<string, PropertyDescriptor | undefined>();
@@ -31,6 +32,10 @@ afterAll(async () => {
   }
   await browser.happyDOM.close();
 });
+
+function Surface() {
+  return <DaemonVersionButton actions={useUpgradeActions()} />;
+}
 
 const review = {
   id: "native-review", version: "2.0.0", notes: "<script>signed notes stay text</script>", publishedAt: "2026-12-02T00:00:00.000Z",
@@ -70,8 +75,9 @@ async function mount(overrides: Partial<DesktopBridge> = {}) {
   document.body.append(container);
   const root = createRoot(container);
   cleanup = () => { root.unmount(); client.clear(); container.remove(); };
-  await act(async () => root.render(<QueryClientProvider client={client}><UpgradeControls /></QueryClientProvider>));
+  await act(async () => root.render(<QueryClientProvider client={client}><Surface /></QueryClientProvider>));
   await act(async () => { await Bun.sleep(30); });
+  await click(container, "v1.1.0");
   return { container, calls, requests };
 }
 
