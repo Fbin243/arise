@@ -1,0 +1,9 @@
+Arise 1.4.1, Chrome, #/config, default SYSTEM appearance.
+Focus the header Open command palette button, activate it, then press Escape.
+The palette initially focuses its search input. After dismissal:
+
+1440x900: document.activeElement.tagName = BODY; launcher focused = false; modal open = false.
+1024x700: document.activeElement.tagName = BODY; launcher focused = false; modal open = false.
+390x844: document.activeElement.tagName = BODY; active aria-label = null; palette present = false.
+
+Expected: the launcher regains focus, so keyboard navigation resumes at that control.
