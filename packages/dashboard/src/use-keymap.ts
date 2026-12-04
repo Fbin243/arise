@@ -28,20 +28,20 @@ import {
   chordOf,
   closesHelp,
   continuations,
-  effectiveBindings,
+  effectiveKeymap,
   IDLE,
   isGlobalChord,
   isRepeatableChord,
   SEQUENCE_TIMEOUT_MS,
   shouldHandle,
   type ActionId,
-  type Bindings,
+  type Keymap,
   type MatchState,
-} from "./shortcuts";
+} from "./keymap";
 
 const PROMPT_SELECTOR = "[data-shortcut-target='quest-prompt']";
 
-export interface ShortcutHandlers {
+export interface KeymapHandlers {
   onHelp: () => void;
   onCloseHelp: () => void;
   onPalette: () => void;
@@ -79,7 +79,7 @@ function back(): void {
   else focusSidebar();
 }
 
-function run(id: ActionId, handlers: ShortcutHandlers): void {
+function run(id: ActionId, handlers: KeymapHandlers): void {
   const action = actionOf(id);
   if (action.tab !== null) {
     go(action.tab);
@@ -99,7 +99,6 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       closeTopmost();
       return;
     case "palette":
-    case "palette.cmd":
       handlers.onPalette();
       return;
     case "models":
@@ -109,7 +108,6 @@ function run(id: ActionId, handlers: ShortcutHandlers): void {
       focusSearch();
       return;
     case "page.find":
-    case "page.find.cmd":
       requestPageFind();
       return;
     case "list.next":
@@ -175,7 +173,7 @@ function scrollPage(direction: 1 | -1): void {
   else window.scrollBy({ top });
 }
 
-export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandlers, "onHelp" | "onModels">): void {
+export function runCommand(command: PaletteCommand, handlers: Pick<KeymapHandlers, "onHelp" | "onModels">): void {
   switch (command) {
     case "newQuest":
       focusPrompt();
@@ -195,10 +193,10 @@ export function runCommand(command: PaletteCommand, handlers: Pick<ShortcutHandl
   }
 }
 
-function acceptedBindings(event: KeyboardEvent, chord: string | null, bindings: Bindings): Bindings | null {
+function acceptedKeymap(event: KeyboardEvent, chord: string | null, keymap: Keymap): Keymap | null {
   const target = event.target instanceof HTMLElement ? event.target : null;
   const modalOpen = otherModalOpen();
-  const active = modalOpen ? scopedBindings(bindings) : bindings;
+  const active = modalOpen ? scopedKeymap(keymap) : keymap;
   const handled = shouldHandle({
     target,
     chord,
@@ -225,19 +223,18 @@ const MODAL_ACTIONS: readonly ActionId[] = [
   "scroll.up",
   "search",
   "page.find",
-  "page.find.cmd",
   "page.next",
   "page.prev",
 ];
 
-function scopedBindings(bindings: Bindings): Bindings {
-  const next = { ...bindings };
-  for (const id of Object.keys(next) as ActionId[]) if (!MODAL_ACTIONS.includes(id)) next[id] = null;
+function scopedKeymap(keymap: Keymap): Keymap {
+  const next = { ...keymap };
+  for (const id of Object.keys(next) as ActionId[]) if (!MODAL_ACTIONS.includes(id)) next[id] = [];
   return next;
 }
 
-function scopedChord(chord: string | null, bindings: Bindings): boolean {
-  return chord !== null && MODAL_ACTIONS.some((id) => bindings[id]?.split(" ")[0] === chord);
+function scopedChord(chord: string | null, keymap: Keymap): boolean {
+  return chord !== null && MODAL_ACTIONS.some((id) => keymap[id].some((key) => key.split(" ")[0] === chord));
 }
 
 function otherModalOpen(): boolean {
@@ -248,7 +245,7 @@ interface Machine {
   state: { current: MatchState };
   timer: { current: number | null };
   setHint: (hint: Hint[] | null) => void;
-  handlers: ShortcutHandlers;
+  handlers: KeymapHandlers;
 }
 
 function clearHint(m: Machine): void {
@@ -257,7 +254,7 @@ function clearHint(m: Machine): void {
   m.setHint(null);
 }
 
-function onChord(m: Machine, event: KeyboardEvent, bindings: Bindings): void {
+function onChord(m: Machine, event: KeyboardEvent, keymap: Keymap): void {
   if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     m.state.current = IDLE;
@@ -265,7 +262,7 @@ function onChord(m: Machine, event: KeyboardEvent, bindings: Bindings): void {
     return;
   }
   const chord = chordOf(event);
-  const active = acceptedBindings(event, chord, bindings);
+  const active = acceptedKeymap(event, chord, keymap);
   if (active === null || chord === null) return;
   const result = advance(m.state.current, chord, active, { now: Date.now() });
   m.state.current = result.state;
@@ -284,24 +281,24 @@ function onChord(m: Machine, event: KeyboardEvent, bindings: Bindings): void {
   run(result.action, m.handlers);
 }
 
-export function useShortcuts(handlers: ShortcutHandlers): Hint[] | null {
+export function useKeymap(handlers: KeymapHandlers): Hint[] | null {
   const settings = useSettings();
   const state = useRef<MatchState>(IDLE);
   const timer = useRef<number | null>(null);
   const [hint, setHint] = useState<Hint[] | null>(null);
-  const { shortcutsEnabled, shortcuts } = settings;
+  const { keymapEnabled, keymap } = settings;
   const { onHelp, onCloseHelp, onPalette, onModels } = handlers;
   useEffect(() => {
-    if (!shortcutsEnabled) return;
-    const bindings = effectiveBindings(shortcuts);
+    if (!keymapEnabled) return;
+    const active = effectiveKeymap(keymap);
     const machine: Machine = { state, timer, setHint, handlers: { onHelp, onCloseHelp, onPalette, onModels } };
-    const onKey = (event: KeyboardEvent) => onChord(machine, event, bindings);
+    const onKey = (event: KeyboardEvent) => onChord(machine, event, active);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       state.current = IDLE;
       clearHint(machine);
     };
-  }, [shortcutsEnabled, shortcuts, onHelp, onCloseHelp, onPalette, onModels]);
+  }, [keymapEnabled, keymap, onHelp, onCloseHelp, onPalette, onModels]);
   return hint;
 }

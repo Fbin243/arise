@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { button } from "../ui";
 import { Icon, type IconName } from "./Icon";
 import { IconButton, type IconButtonTone } from "./IconButton";
-import type { ActionId } from "../shortcuts";
+import type { ActionId } from "../keymap";
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   icon: IconName;

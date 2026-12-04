@@ -6,7 +6,7 @@ import {
   Pause, Pencil, Play, Plus, Power, RefreshCw, RotateCcw, Save, SaveAll, Search, Send, Settings, ShieldCheck,
   SkipForward, Square, Terminal, Trash2, Unplug, Upload, Users, Webhook, Wrench, X, ZoomIn, ZoomOut,
 } from "lucide-react";
-import type { ActionId } from "../shortcuts";
+import type { ActionId } from "../keymap";
 import { Spin } from "./Motion";
 
 const icons = {

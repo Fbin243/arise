@@ -7,9 +7,9 @@ import { itemEntries, staticEntries, visibleEntries, type PaletteEntry, type Pal
 import { questListOptions } from "../quest-queries";
 import { useScope } from "../scope";
 import { useSettings } from "../settings-store";
-import { effectiveBindings } from "../shortcuts";
+import { effectiveKeymap } from "../keymap";
 import type { Tab } from "../router";
-import { KeyCombo } from "./Kbd";
+import { KeyList } from "./Kbd";
 import { useDismissLayer } from "../use-dismiss-layer";
 import { usePresenceState } from "./Presence";
 
@@ -129,7 +129,7 @@ function PaletteResults({ shown, index, results, setActive, pick }: ResultsProps
           <span className="min-w-0 wrap-anywhere">{entry.label}
             {entry.hint !== "" && <span className="ml-2 text-xs text-muted">{entry.hint}</span>}
           </span>
-          {entry.binding !== null && <KeyCombo binding={entry.binding} />}
+          {entry.keys.length > 0 && <KeyList keys={entry.keys} />}
         </div>
       </Fragment>;
     })}
@@ -146,7 +146,7 @@ export function CommandPalette({ onClose, onPick }: { onClose: () => void; onPic
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const items = useItems();
-  const fixed = useMemo(() => staticEntries(effectiveBindings(settings.shortcuts)), [settings.shortcuts]);
+  const fixed = useMemo(() => staticEntries(effectiveKeymap(settings.keymap)), [settings.keymap]);
   const extra = useMemo(() => itemEntries(items), [items]);
   const shown = useMemo(() => visibleEntries(query, fixed, extra), [query, fixed, extra]);
   const index = Math.min(active, Math.max(shown.length - 1, 0));

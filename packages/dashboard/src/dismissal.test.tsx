@@ -7,7 +7,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Dropdown } from "./components/Dropdown";
 import { IconTooltip } from "./components/IconTooltip";
 import { IconButton } from "./components/IconButton";
-import { ShortcutRecorder } from "./components/settings/ShortcutRecorder";
+import { KeyRecorder } from "./components/settings/KeyRecorder";
 import { tooltipBindings } from "./tooltip";
 import { DEFAULT_SETTINGS } from "./settings";
 import { resetSettings, updateSettings } from "./settings-store";
@@ -81,7 +81,7 @@ test("Ctrl+C is Escape in selected text and while shortcuts are off; Cmd+C and m
   const container = await render(<textarea defaultValue="Keep this text" />);
   const field = container.querySelector("textarea");
   if (!field) throw new Error("Missing field");
-  await act(async () => { updateSettings({ shortcutsEnabled: false }); field.focus(); field.select(); });
+  await act(async () => { updateSettings({ keymapEnabled: false }); field.focus(); field.select(); });
   for (const options of [{ key: "c", metaKey: true }, { key: "c", ctrlKey: true, shiftKey: true }, { key: "c", ctrlKey: true, isComposing: true }]) {
     expect((await key(field, options)).defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(field);
@@ -91,7 +91,7 @@ test("Ctrl+C is Escape in selected text and while shortcuts are off; Cmd+C and m
   expect(field.value).toBe("Keep this text");
   const button = document.createElement("button");
   button.setAttribute("data-shortcut-action", "close");
-  expect(tooltipBindings(button, { ...DEFAULT_SETTINGS, shortcutsEnabled: false })).toEqual(["Escape", "ctrl+c"]);
+  expect(tooltipBindings(button, { ...DEFAULT_SETTINGS, keymapEnabled: false })).toEqual(["Escape", "ctrl+c"]);
 });
 
 test("a single Escape or Ctrl+C closes a dialog from an input without changing the field", async () => {
@@ -155,7 +155,7 @@ test("dropdown dismisses before the parent on Ctrl+C, restores its trigger and o
 test("Ctrl+C dismisses a tooltip first and cancels shortcut recording like Escape without committing", async () => {
   const recorded: string[] = [];
   const container = await render(<><Dialog /><IconTooltip /><IconButton icon="users" label="Models" />
-    <ShortcutRecorder name="Models" binding="m" onCommit={(binding) => recorded.push(binding)} /></>);
+    <KeyRecorder label="Rebind Models" value="m" onCommit={(key) => recorded.push(key)} /></>);
   const icon = container.querySelector<HTMLButtonElement>('[aria-label="Models"]');
   if (!icon) throw new Error("Missing icon");
   await act(async () => icon.focus());

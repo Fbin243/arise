@@ -2,13 +2,14 @@ import {
   ACTION_IDS,
   actionOf,
   conflictOf,
-  defaultBindings,
+  defaultKeymap,
   isActionId,
   isValidSequence,
+  sameKeys,
   type ActionId,
-  type Bindings,
-  type ShortcutOverrides,
-} from "./shortcuts";
+  type Keymap,
+  type KeymapOverrides,
+} from "./keymap";
 
 export const SETTINGS_KEY = "arise.settings";
 export const SETTINGS_VERSION = 1;
@@ -46,8 +47,8 @@ export interface Settings {
   sidebarCollapsed: boolean;
   usageStatusVisible: boolean;
   timeFormat: TimeFormat;
-  shortcutsEnabled: boolean;
-  shortcuts: ShortcutOverrides;
+  keymapEnabled: boolean;
+  keymap: KeymapOverrides;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -64,8 +65,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarCollapsed: false,
   usageStatusVisible: false,
   timeFormat: "auto",
-  shortcutsEnabled: true,
-  shortcuts: {},
+  keymapEnabled: true,
+  keymap: {},
 };
 
 export interface StorageLike {
@@ -106,7 +107,7 @@ const accentParser: Parser<string | null> = (raw) => {
   return typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : undefined;
 };
 
-function pick<K extends Exclude<keyof Settings, "shortcuts">>(pass: Pass, key: K, parser: Parser<Settings[K]>): Settings[K] {
+function pick<K extends Exclude<keyof Settings, "keymap">>(pass: Pass, key: K, parser: Parser<Settings[K]>): Settings[K] {
   if (!(key in pass.src)) return DEFAULT_SETTINGS[key];
   const value = parser(pass.src[key]);
   if (value === undefined) {
@@ -117,19 +118,38 @@ function pick<K extends Exclude<keyof Settings, "shortcuts">>(pass: Pass, key: K
   return value;
 }
 
-function parseShortcuts(pass: Pass): ShortcutOverrides {
-  const raw = pass.src["shortcuts"];
+function legacyKeys(value: unknown): unknown {
+  if (value === null) return [];
+  return typeof value === "string" ? [value] : value;
+}
+
+function upgradeLegacy(raw: Record<string, unknown>): Record<string, unknown> {
+  const { shortcuts, shortcutsEnabled, ...rest } = raw;
+  const next: Record<string, unknown> = { ...rest };
+  if (!("keymapEnabled" in raw) && shortcutsEnabled !== undefined) next["keymapEnabled"] = shortcutsEnabled;
+  if (!("keymap" in raw) && isRecord(shortcuts)) {
+    next["keymap"] = Object.fromEntries(
+      Object.entries(shortcuts)
+        .filter(([id]) => isActionId(id))
+        .map(([id, value]) => [id, legacyKeys(value)]),
+    );
+  } else if (!("keymap" in raw) && shortcuts !== undefined) next["keymap"] = shortcuts;
+  return next;
+}
+
+function parseKeymap(pass: Pass): KeymapOverrides {
+  const raw = pass.src["keymap"];
   if (raw === undefined) return {};
   if (!isRecord(raw)) {
-    pass.problems.push("shortcuts: expected an object");
+    pass.problems.push("keymap: expected an object");
     return {};
   }
   pass.recognised += 1;
-  const next: ShortcutOverrides = {};
-  const effective = defaultBindings();
+  const next: KeymapOverrides = {};
+  const effective = defaultKeymap();
   for (const [key, value] of Object.entries(raw)) {
     if (!isActionId(key)) {
-      pass.problems.push(`shortcuts.${key}: unknown action`);
+      pass.problems.push(`keymap.${key}: unknown action`);
       continue;
     }
     accept(pass, { next, effective }, key, value);
@@ -137,29 +157,35 @@ function parseShortcuts(pass: Pass): ShortcutOverrides {
   return next;
 }
 
-function accept(pass: Pass, target: { next: ShortcutOverrides; effective: Bindings }, id: ActionId, value: unknown): void {
+function acceptKey(pass: Pass, effective: Keymap, id: ActionId, key: unknown): key is string {
+  if (typeof key !== "string" || !isValidSequence(key)) {
+    pass.problems.push(`keymap.${id}: invalid key`);
+    return false;
+  }
+  const clash = conflictOf(effective, id, key);
+  if (clash === null) return true;
+  pass.problems.push(`keymap.${id}: ${key} conflicts with ${actionOf(clash).label}`);
+  return false;
+}
+
+function accept(pass: Pass, target: { next: KeymapOverrides; effective: Keymap }, id: ActionId, value: unknown): void {
   const { next, effective } = target;
-  if (value === null) {
-    next[id] = null;
-    effective[id] = null;
+  if (!Array.isArray(value)) {
+    pass.problems.push(`keymap.${id}: expected a list of keys`);
     return;
   }
-  if (typeof value !== "string" || !isValidSequence(value)) {
-    pass.problems.push(`shortcuts.${id}: invalid binding`);
-    return;
+  const keys: string[] = [];
+  for (const key of value) {
+    if (acceptKey(pass, effective, id, key) && !keys.includes(key)) keys.push(key);
   }
-  const clash = conflictOf(effective, id, value);
-  if (clash !== null) {
-    pass.problems.push(`shortcuts.${id}: conflicts with ${actionOf(clash).label}`);
-    return;
-  }
-  effective[id] = value;
-  if (value !== actionOf(id).binding) next[id] = value;
+  if (value.length > 0 && keys.length === 0) return;
+  effective[id] = keys;
+  if (!sameKeys(keys, actionOf(id).keys)) next[id] = keys;
 }
 
 export function parseSettings(raw: unknown): ParseResult {
   if (!isRecord(raw)) return { settings: DEFAULT_SETTINGS, problems: ["settings: expected an object"], recognised: 0 };
-  const pass: Pass = { src: raw, problems: [], recognised: 0 };
+  const pass: Pass = { src: upgradeLegacy(raw), problems: [], recognised: 0 };
   if ("version" in raw && raw["version"] !== SETTINGS_VERSION) pass.problems.push("version: unsupported");
   const settings: Settings = {
     theme: pick(pass, "theme", oneOf(THEME_IDS)),
@@ -175,8 +201,8 @@ export function parseSettings(raw: unknown): ParseResult {
     sidebarCollapsed: pick(pass, "sidebarCollapsed", bool),
     usageStatusVisible: pick(pass, "usageStatusVisible", bool),
     timeFormat: pick(pass, "timeFormat", oneOf(TIME_FORMATS)),
-    shortcutsEnabled: pick(pass, "shortcutsEnabled", bool),
-    shortcuts: parseShortcuts(pass),
+    keymapEnabled: pick(pass, "keymapEnabled", bool),
+    keymap: parseKeymap(pass),
   };
   return { settings, problems: pass.problems, recognised: pass.recognised };
 }
@@ -222,5 +248,5 @@ export function importSettings(text: string): ImportResult {
 }
 
 export function overriddenCount(settings: Settings): number {
-  return ACTION_IDS.filter((id) => settings.shortcuts[id] !== undefined).length;
+  return ACTION_IDS.filter((id) => settings.keymap[id] !== undefined).length;
 }

@@ -1,5 +1,5 @@
 import type { Settings } from "./settings";
-import { effectiveBindings, isActionId } from "./shortcuts";
+import { effectiveKeymap, isActionId } from "./keymap";
 
 export function iconTarget(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
@@ -27,9 +27,9 @@ export function tooltipBindings(target: HTMLElement, settings: Settings): string
   if (actions !== null && actions !== undefined) {
     const ids = actions.split(" ").filter(isActionId);
     const aliases = ids.includes("close") ? ["Escape", "ctrl+c"] : [];
-    if (!settings.shortcutsEnabled) return aliases;
-    const bindings = effectiveBindings(settings.shortcuts);
-    return [...new Set([...aliases, ...ids.flatMap((id) => bindings[id] ? [bindings[id]] : [])])];
+    if (!settings.keymapEnabled) return aliases;
+    const keymap = effectiveKeymap(settings.keymap);
+    return [...new Set([...aliases, ...ids.flatMap((id) => keymap[id])])];
   }
   return (target.getAttribute("aria-keyshortcuts") ?? "").split(" ").filter(Boolean)
     .map((binding) => binding.replaceAll("Control+", "ctrl+").replaceAll("Meta+", "meta+").replaceAll("Shift+", "shift+").replaceAll("Alt+", "alt+"));

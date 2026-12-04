@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { DEFAULT_SETTINGS, SETTINGS_KEY } from "./settings";
-import { getSettings, replaceSettings, resetSettings, setShortcut, subscribeSettings, updateSettings } from "./settings-store";
+import { getSettings, replaceSettings, resetSettings, setKeys, subscribeSettings, updateSettings } from "./settings-store";
 
 type Listener = (event: StorageEvent) => void;
 
@@ -51,13 +51,13 @@ describe("settings store", () => {
     expect(getSettings().density).toBe("comfortable");
   });
 
-  it("sets and clears shortcut overrides", () => {
-    setShortcut("go.quests", "x");
-    expect(getSettings().shortcuts["go.quests"]).toBe("x");
-    setShortcut("go.quests", null);
-    expect(getSettings().shortcuts["go.quests"]).toBeNull();
-    setShortcut("go.quests", undefined);
-    expect("go.quests" in getSettings().shortcuts).toBe(false);
+  it("sets and clears keymap overrides", () => {
+    setKeys("go.quests", ["x", "g q"]);
+    expect(getSettings().keymap["go.quests"]).toEqual(["x", "g q"]);
+    setKeys("go.quests", []);
+    expect(getSettings().keymap["go.quests"]).toEqual([]);
+    setKeys("go.quests", undefined);
+    expect("go.quests" in getSettings().keymap).toBe(false);
   });
 
   it("notifies subscribers and stops after unsubscribe", () => {

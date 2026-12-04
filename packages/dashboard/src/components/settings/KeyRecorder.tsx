@@ -1,16 +1,28 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { chordLabels, chordOf, MAX_SEQUENCE } from "../../shortcuts";
+import { chordLabels, chordOf, MAX_SEQUENCE } from "../../keymap";
 import { KeyCombo } from "../Kbd";
 
 const IDLE_MS = 900;
 
 interface Props {
-  binding: string | null;
-  name: string;
-  onCommit: (binding: string) => void;
+  value: string | null;
+  label: string;
+  onCommit: (key: string) => void;
 }
 
-export function ShortcutRecorder({ binding, name, onCommit }: Props) {
+function RecorderContent({ chords, value }: { chords: string[] | null; value: string | null }) {
+  if (chords !== null) {
+    return (
+      <span className="text-xs text-accent">
+        {chords.length === 0 ? "Press keys…" : chords.map((c) => chordLabels(c).join("+")).join(" ")}
+      </span>
+    );
+  }
+  if (value === null) return <span className="text-xs text-muted">Add key</span>;
+  return <KeyCombo binding={value} />;
+}
+
+export function KeyRecorder({ value, label, onCommit }: Props) {
   const [chords, setChords] = useState<string[] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clear = () => {
@@ -50,7 +62,7 @@ export function ShortcutRecorder({ binding, name, onCommit }: Props) {
     <button
       type="button"
       data-capture={recording ? "true" : undefined}
-      aria-label={`Rebind ${name}`}
+      aria-label={label}
       onClick={() => setChords([])}
       onKeyDown={onKeyDown}
       onBlur={() => {
@@ -59,13 +71,7 @@ export function ShortcutRecorder({ binding, name, onCommit }: Props) {
       }}
       className={`inline-flex min-h-9 min-w-40 cursor-pointer items-center border px-3 py-1 text-left ${recording ? "border-accent bg-bg" : "border-line-2 bg-panel-2 hover:border-accent"}`}
     >
-      {recording ? (
-        <span className="text-xs text-accent">
-          {chords.length === 0 ? "Press keys…" : chords.map((c) => chordLabels(c).join("+")).join(" ")}
-        </span>
-      ) : (
-        <KeyCombo binding={binding} />
-      )}
+      <RecorderContent chords={chords} value={value} />
     </button>
   );
 }

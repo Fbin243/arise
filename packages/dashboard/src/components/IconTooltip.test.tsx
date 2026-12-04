@@ -74,10 +74,10 @@ test("keyboard focus works for legacy icon labels, respects custom and disabled 
   if (!button) throw new Error("Missing button");
   await event(button, "focusin");
   expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("Copy");
-  await act(async () => updateSettings({ shortcuts: { models: "g z" } }));
+  await act(async () => updateSettings({ keymap: { models: ["g z"] } }));
   expect(Array.from(document.querySelectorAll('[role="tooltip"] kbd')).map((key) => key.textContent)).toEqual(["G", "Z"]);
   expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("Copy");
-  await act(async () => updateSettings({ shortcutsEnabled: false }));
+  await act(async () => updateSettings({ keymapEnabled: false }));
   expect(document.querySelector('[role="tooltip"] kbd')).toBeNull();
   const escape = new Event("keydown", { bubbles: true, cancelable: true });
   Object.defineProperty(escape, "key", { value: "Escape" });
@@ -89,7 +89,7 @@ test("keyboard focus works for legacy icon labels, respects custom and disabled 
 
 test("local save shortcuts remain available when global shortcuts are off and modal tooltips stay in their dialog", async () => {
   const container = await render(<dialog open><ActionButton icon="save" label="Save config" aria-keyshortcuts="Control+S Meta+S" /></dialog>);
-  await act(async () => updateSettings({ shortcutsEnabled: false }));
+  await act(async () => updateSettings({ keymapEnabled: false }));
   const button = container.querySelector("button");
   if (!button) throw new Error("Missing button");
   await event(button, "focusin");
@@ -131,9 +131,9 @@ test("tooltip detection ignores text actions and positions long descriptions ins
   expect(iconTarget(button)).toBeNull();
   button.innerHTML = '<svg></svg><span class="sr-only">Refresh</span>';
   expect(iconTarget(button)).toBe(button);
-  button.setAttribute("data-shortcut-action", "models palette palette.cmd");
+  button.setAttribute("data-shortcut-action", "models palette");
   expect(tooltipBindings(button, DEFAULT_SETTINGS)).toEqual(["m", "ctrl+k", "meta+k"]);
-  expect(tooltipBindings(button, { ...DEFAULT_SETTINGS, shortcuts: { models: null, palette: "x" } })).toEqual(["x", "meta+k"]);
+  expect(tooltipBindings(button, { ...DEFAULT_SETTINGS, keymap: { models: [], palette: ["x"] } })).toEqual(["x"]);
   expect(tooltipPosition(new window.DOMRect(300, 90, 40, 40), { width: 150, height: 50 }, { width: 350, height: 150 })).toEqual({ left: 192, top: 32 });
   expect(tooltipPosition(new window.DOMRect(-20, 0, 40, 10), { width: 150, height: 50 }, { width: 350, height: 150 })).toEqual({ left: 8, top: 18 });
 });

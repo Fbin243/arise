@@ -4,7 +4,7 @@ import { act, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageFindScope } from "./PageFind";
 import { ExpandableText } from "./ExpandableText";
 import { Pager, usePaging } from "./Pager";
-import { useShortcuts } from "../use-shortcuts";
+import { useKeymap } from "../use-keymap";
 import { useFindReveal, usePageFindQuery } from "../page-find-state";
 import { registerDismissLayer } from "../dismissal";
 import { findInPage } from "../page-find";
@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 function Shortcuts({ children }: { children: ReactNode }) {
-  useShortcuts({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
+  useKeymap({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
   return children;
 }
 

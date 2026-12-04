@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { AccountsPanel } from "./AccountsPanel";
 import { HealthIndicator } from "./components/DoctorPanel";
-import { ShortcutHelp } from "./components/ShortcutHelp";
+import { KeymapHelp } from "./components/KeymapHelp";
 import { scopeLabel } from "./components/RegistryEditor";
 import { enterPage, stepSidebar } from "./list-nav";
 import { NAV, navTabOf } from "./nav";
@@ -13,7 +13,7 @@ import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settings-store";
 import { useListMemory } from "./use-list-memory";
-import { go, runCommand, useShortcuts } from "./use-shortcuts";
+import { go, runCommand, useKeymap } from "./use-keymap";
 import { CommandPalette } from "./components/CommandPalette";
 import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
@@ -181,7 +181,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const closeHelp = useCallback(() => setHelpOpen(false), []);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openModels = useCallback(() => setAccountsOpen(true), []);
-  const hint = useShortcuts({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
+  const hint = useKeymap({ onHelp: toggleHelp, onCloseHelp: closeHelp, onPalette: openPalette, onModels: openModels });
   useListMemory(route);
   const pick = (entry: PaletteEntry) => {
     if (entry.target.kind === "tab") {
@@ -236,7 +236,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <IconButton
               icon="search"
               label="Open command palette"
-              shortcutAction="palette palette.cmd"
+              shortcutAction="palette"
               onClick={openPalette}
             />
             <ModelsButton onOpen={openModels} />
@@ -253,7 +253,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       </div>
       {hint !== null && <WhichKey hint={hint} />}
       <Presence show={paletteOpen}><CommandPalette onClose={() => setPaletteOpen(false)} onPick={pick} /></Presence>
-      <Presence show={helpOpen}><ShortcutHelp onClose={() => setHelpOpen(false)} /></Presence>
+      <Presence show={helpOpen}><KeymapHelp onClose={() => setHelpOpen(false)} /></Presence>
       <Presence show={accountsOpen}><AccountsPanel onClose={() => setAccountsOpen(false)} /></Presence>
       <IconTooltip />
     </div>

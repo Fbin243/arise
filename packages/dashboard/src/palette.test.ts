@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { itemEntries, rank, scoreOf, staticEntries, visibleEntries } from "./palette";
-import { defaultBindings } from "./shortcuts";
+import { defaultKeymap } from "./keymap";
 
-const fixed = staticEntries(defaultBindings());
+const fixed = staticEntries(defaultKeymap());
 
 describe("palette", () => {
   test("lists every page and action without a query", () => {
@@ -12,8 +12,8 @@ describe("palette", () => {
     expect(labels).toContain("New quest");
   });
 
-  test("shows the shortcut of a page", () => {
-    expect(fixed.find((e) => e.label === "Pipelines")?.binding).toBe("g p");
+  test("shows the keys of a page", () => {
+    expect(fixed.find((e) => e.label === "Pipelines")?.keys).toEqual(["g p"]);
   });
 
   test("prefix matches rank before substring matches", () => {
