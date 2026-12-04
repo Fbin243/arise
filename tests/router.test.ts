@@ -38,7 +38,7 @@ describe("router", () => {
     expect(child?.prompt).toBe("tidy the docs folder");
     expect(h.engine.store.links.callParents(child?.id ?? "")).toEqual([h.id]);
     expect(h.engine.store.quests.must(child?.id ?? "").completed).toBe(1);
-    expect(h.engine.queries.view(h.engine.store.quests.must(h.id)).status).toBe("cleared");
+    expect(h.engine.queries.view(h.engine.store.quests.must(h.id)).status).toBe("done");
     expect(h.engine.store.facts.all(child?.id ?? "")).toMatchObject({
       "plan.mode": "direct",
       route: { by: "llm", confidence: 0.9 },

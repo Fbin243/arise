@@ -1,0 +1,93 @@
+import { afterAll, afterEach, expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Window } from "happy-dom";
+import { act, useState, type ReactNode } from "react";
+import type { Quest } from "../api";
+import { QuestAlerts } from "./QuestAlerts";
+import { PromptArea } from "./PromptArea";
+import { TOAST_LIFETIME, ToastProvider } from "./Toast";
+
+const window = new Window({ url: "http://quest-alerts.test/#/quests" });
+const previous = new Map<string, PropertyDescriptor | undefined>();
+for (const [key, value] of Object.entries({ window, document: window.document, HTMLElement: window.HTMLElement, Event: window.Event, KeyboardEvent: window.KeyboardEvent, IS_REACT_ACT_ENVIRONMENT: true })) {
+  previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+}
+const { createRoot } = await import("react-dom/client");
+const container = document.createElement("div");
+document.body.append(container);
+let cleanup = () => undefined;
+
+afterEach(async () => {
+  await act(async () => cleanup());
+  window.location.hash = "#/quests";
+});
+
+afterAll(async () => {
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+  await window.happyDOM.close();
+});
+
+const quest = (over: Partial<Quest>): Quest => ({
+  id: "q1", repoId: "r", title: "Fix login", branch: null, slug: null, stage: "build", activity: "idle",
+  status: "needs_input", lane: "needs_you", needsHumanReason: "approve the plan", worktree: null, pause: null,
+  progress: [], labels: {}, facts: {}, plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: 0, updatedAt: Date.now(),
+  ...over,
+});
+
+async function render(node: ReactNode, quests: Quest[] = []) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+  client.setQueryData(["quests"], quests);
+  const root = createRoot(container);
+  cleanup = () => { root.unmount(); };
+  await act(async () => root.render(<QueryClientProvider client={client}><ToastProvider>{node}</ToastProvider></QueryClientProvider>));
+  return client;
+}
+
+function buttonNamed(label: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll("button")].find((button) => button.textContent === label);
+}
+
+test("stuck quests raise a 30 second toast that opens the quest", async () => {
+  expect(TOAST_LIFETIME.attention).toBe(30_000);
+  const client = await render(<QuestAlerts />, [quest({}), quest({ id: "q2", lane: "working", status: "working", needsHumanReason: null })]);
+  const alert = container.querySelector('[role="alert"]');
+  expect(alert?.textContent).toContain("Fix login");
+  expect(alert?.textContent).toContain("Needs you: approve the plan");
+  expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  await act(async () => { client.setQueryData(["quests"], [quest({ updatedAt: Date.now() + 5 })]); });
+  expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  await act(async () => { buttonNamed("Open quest")?.click(); });
+  expect(window.location.hash).toContain("q1");
+});
+
+test("a burst of stuck quests is summarised", async () => {
+  const quests = Array.from({ length: 5 }, (_, i) => quest({ id: `q${i}`, title: `Quest ${i}` }));
+  await render(<QuestAlerts />, quests);
+  const alerts = [...container.querySelectorAll('[role="alert"]')];
+  expect(alerts).toHaveLength(4);
+  expect(alerts.at(-1)?.textContent).toContain("2 more quests may be stuck");
+});
+
+function Prompt({ onSend }: { onSend: (text: string) => void }) {
+  const [text, setText] = useState("");
+  return <form onSubmit={(event) => { event.preventDefault(); onSend(text); }}><PromptArea value={text} onChange={setText} label="Steer the agent" /></form>;
+}
+
+test("prompt area is multi-line and sends with Ctrl or Cmd + Enter", async () => {
+  const sent: string[] = [];
+  await render(<Prompt onSend={(text) => sent.push(text)} />);
+  const area = container.querySelector("textarea");
+  if (!area) throw new Error("Missing textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set?.call(area, "first\nsecond");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  expect(sent).toEqual([]);
+  await act(async () => { area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true })); });
+  expect(sent).toEqual(["first\nsecond"]);
+});

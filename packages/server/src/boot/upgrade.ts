@@ -2,6 +2,7 @@ import { closeSync, existsSync, mkdirSync, openSync, realpathSync } from "node:f
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { UpgradeBootControl } from "../upgrade/boot-control.js";
+import { desktopBoot, desktopCanCommit } from "../upgrade/desktop-handoff.js";
 import { UpgradeCoordinator } from "../upgrade/coordinator.js";
 import { journalDir, readEvents, project, unfinishedOperation } from "../upgrade/journal.js";
 import { planPath, readPlan } from "../upgrade/plan.js";
@@ -22,7 +23,7 @@ export function resolveUpgradeBoot(home: string, vars: Vars): BootUpgrade | unde
   const pending = unfinishedOperation(home);
   if (operation === undefined) {
     if (pending !== undefined) throw new Error(`upgrade ${pending.id} is unfinished; recover its worker before starting automation`);
-    return undefined;
+    return desktopBoot(home);
   }
   const plan = readPlan(planPath(home, operation));
   const state = project(readEvents(journalDir(home, operation)));
@@ -134,6 +135,7 @@ export function createUpgradeRuntime(d: UpgradeRuntimeDeps) {
     hold: d.hold,
     canCommit: () => {
       if (d.boot === undefined) return false;
+      if (d.boot.operation.startsWith("desktop-")) return desktopCanCommit(d.cfg.home, d.boot, readiness());
       const state = project(readEvents(journalDir(d.cfg.home, d.boot.operation)));
       const plan = readPlan(planPath(d.cfg.home, d.boot.operation));
       const expect = state.has("binary-restored") ? plan.current : plan.target;

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { NAV, navTabOf } from "./nav";
 import { ToastProvider } from "./components/Toast";
+import { QuestAlerts } from "./components/QuestAlerts";
 import { useLiveUpdates } from "./live";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ConfigPage } from "./pages/ConfigPage";
@@ -83,8 +84,9 @@ function AuthenticatedApp() {
   return (
     <ScopeProvider>
       <ToastProvider>
+        <QuestAlerts />
         <Shell route={route}>
-          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}`}>
+          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
             <Page route={route} />
           </ErrorBoundary>
         </Shell>

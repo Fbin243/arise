@@ -65,6 +65,7 @@ fn append_log(config: &Config, text: &[u8]) {
 }
 
 pub fn spawn_sidecar(app: &AppHandle, config: &Config) -> Result<(), String> {
+    crate::update_install::publish(config)?;
     fs::create_dir_all(config.logs_dir())
         .map_err(|error| format!("cannot create {}: {error}", config.logs_dir().display()))?;
     let mut command = app

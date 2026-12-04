@@ -49,3 +49,20 @@ test("a failed step is logged as a warning and marks the span as failed", async 
   expect(failed?.bindings).toMatchObject({ quest_id: t.questId, step_id: "build" });
   expect(cap.spans.find((s) => s.name === "step.run")?.error).toContain("worker crashed");
 });
+
+test("step boundaries record independent workspace ranges, including failed outcomes", async () => {
+  const t = setup({ pipelineYaml: BUILD });
+  let counter = 0;
+  t.fake.ports.repo.headSha = async () => `revision-${++counter}`;
+  await t.dispatcher.idle();
+  const ranges = t.store.questEvents.list(t.questId).filter((event) => event.kind === "workspace.range");
+  expect(ranges).toHaveLength(2);
+  expect(JSON.parse(ranges[0]?.detail ?? "{}")).toMatchObject({ stepId: "build", before: "revision-1", after: "revision-2" });
+  expect(JSON.parse(ranges[1]?.detail ?? "{}")).toMatchObject({ stepId: "check", before: "revision-3", after: "revision-4" });
+  const failed = setup({ pipelineYaml: BUILD, opts: { throwOnAgent: "worker" } });
+  failed.fake.ports.repo.headSha = () => Promise.reject(new Error("unavailable"));
+  await failed.dispatcher.idle();
+  const range = failed.store.questEvents.list(failed.questId).find((event) => event.kind === "workspace.range");
+  expect(JSON.parse(range?.detail ?? "{}")).toMatchObject({ stepId: "build", before: null, after: null });
+  expect(failed.status()["build"]).toBe("fail");
+});

@@ -1,12 +1,12 @@
 import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Blocks, BookOpen, Bot, Braces,
   CalendarClock, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, CircleCheck, CircleHelp,
-  ClipboardCopy, Clock, Code, Copy, Download, Eye, EyeOff, FilePlus2, FileText, Gauge, GitBranch, KeyRound,
+  ClipboardCopy, Clock, Code, Copy, Download, Eye, EyeOff, FilePlus2, FileText, Folder, FolderOpen, Gauge, GitBranch, KeyRound,
   List, LoaderCircle, Maximize, Menu, MessageSquare, Minus, Package, PanelLeftClose, PanelLeftOpen,
   Pause, Pencil, Play, Plus, Power, RefreshCw, RotateCcw, Save, SaveAll, Search, Send, Settings, ShieldCheck,
   SkipForward, Square, Terminal, Trash2, Unplug, Upload, Users, Webhook, Wrench, X, ZoomIn, ZoomOut,
 } from "lucide-react";
-import type { ActionId } from "../shortcuts";
+import type { ActionId } from "../keymap";
 import { Spin } from "./Motion";
 
 const icons = {
@@ -21,7 +21,7 @@ const icons = {
   search: Search, send: Send, settings: Settings, approve: ShieldCheck, skip: SkipForward,
   stop: Square, terminal: Terminal, delete: Trash2, disconnect: Unplug, upload: Upload,
   users: Users, webhook: Webhook, wrench: Wrench, close: X, zoomIn: ZoomIn, zoomOut: ZoomOut,
-  end: ArrowDownToLine, filePlus: FilePlus2, saveAll: SaveAll,
+  end: ArrowDownToLine, filePlus: FilePlus2, saveAll: SaveAll, folder: Folder, folderOpen: FolderOpen,
 };
 
 export type IconName = keyof typeof icons;

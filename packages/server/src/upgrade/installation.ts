@@ -1,6 +1,7 @@
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { z } from "zod";
+import { desktopCapability } from "./desktop-capability.js";
 
 export const INSTALL_MARKER = ".arise-install.json";
 
@@ -14,6 +15,7 @@ export interface ManualGuide {
 
 export interface Installation {
   kind: InstallKind;
+  applyMechanism: "daemon" | "desktop" | "manual";
   canApply: boolean;
   reason: string;
   destination: string | null;
@@ -28,6 +30,7 @@ export interface InstallProbe {
   platform: string;
   arch: string;
   uid: number | undefined;
+  desktopHome?: string;
 }
 
 const MarkerSchema = z.strictObject({ schema: z.literal(1), source: z.literal("install.sh"), version: z.string().min(1) });
@@ -72,7 +75,14 @@ const GUIDES: Record<Exclude<InstallKind, "standalone-binary">, ManualGuide> = {
 };
 
 function blocked(kind: Exclude<InstallKind, "standalone-binary">, reason: string, destination: string | null): Installation {
-  return { kind, canApply: false, reason, destination, manual: GUIDES[kind] };
+  return {
+    kind,
+    applyMechanism: kind === "desktop-sidecar" ? "desktop" : "manual",
+    canApply: false,
+    reason,
+    destination,
+    manual: GUIDES[kind],
+  };
 }
 
 function readMarker(dir: string): boolean {
@@ -117,9 +127,16 @@ function inside(path: string, parent: string): boolean {
   return path === parent || path.startsWith(parent.endsWith(sep) ? parent : `${parent}${sep}`);
 }
 
+function desktopInstallation(probe: InstallProbe, parentPid: number): Installation {
+  const installation = blocked("desktop-sidecar", "desktop-updater-unavailable", probe.execPath);
+  if (probe.desktopHome !== undefined && desktopCapability({ ...probe, parentPid }, probe.desktopHome))
+    return { ...installation, canApply: true, reason: "desktop-shell", manual: null };
+  return installation;
+}
+
 export function detectInstallation(probe: InstallProbe): Installation {
   if (probe.runtime === "source") return blocked("source", "source-checkout", null);
-  if (probe.parentPid !== undefined) return blocked("desktop-sidecar", "desktop-owned", probe.execPath);
+  if (probe.parentPid !== undefined) return desktopInstallation(probe, probe.parentPid);
   const real = resolved(probe.execPath);
   if (real === undefined) return blocked("unknown", "executable-missing", probe.execPath);
   if (real !== probe.execPath) return blocked("unknown", "symlinked-executable", real);
@@ -132,5 +149,5 @@ export function detectInstallation(probe: InstallProbe): Installation {
   if (!["darwin", "linux"].includes(probe.platform) || !["arm64", "x64"].includes(probe.arch)) {
     return blocked("unknown", "unsupported-platform", real);
   }
-  return { kind: "standalone-binary", canApply: true, reason: "ok", destination: real, manual: null };
+  return { kind: "standalone-binary", applyMechanism: "daemon", canApply: true, reason: "ok", destination: real, manual: null };
 }

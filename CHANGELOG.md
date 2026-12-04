@@ -4,9 +4,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Quest workdir viewer with a compact right-hand explorer and resizable inline file pane alongside the quest, unified and split diffs, file and hunk restore with snapshot undo, saved-step comparisons, retained-branch inspection, line comments sent to the agent, patch download and editor links.
+
+- Quest pull requests include a test evidence section: a verification table with the duration and a collapsible output tail of every command, the implementer's notes from `.arise-evidence/evidence.md`, and screenshots pushed to the `arise-evidence` branch. The `.arise-evidence` folder is never committed, and the pull request step parks the quest for a human when the notes are missing.
+- Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
+- Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
+- The same formatting applies across the dashboard: step output, event details, trigger actions and route inputs (YAML), extension trust diffs, provider commands, test panel output and guardrail decisions.
+- Dashboard YAML, JSON and Markdown editors (config, registry, step YAML, guardrails, facts, integrations, packs, JSON fields, webhook payloads and data import) use CodeMirror with line numbers and syntax highlighting, loaded only on pages that show an editor.
+- Dashboard keymap: an action can have several keys. Ctrl+O and Ctrl+I go back and forward alongside Shift+H and Shift+L, and Preferences > Keymap adds, removes and resets keys per action. Holding a movement key (j, k, h, l, Shift+H, Shift+L, Ctrl+O, Ctrl+I, Ctrl+D, Ctrl+U, Shift+Left, Shift+Right) repeats it; other keys fire once.
+
+### Changed
+
+- Dashboard code blocks and workdir diffs use lazy Shiki highlighting with light and dark themes, bounded tokenization and searchable plain-text fallbacks.
+
+- The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
+- Quest lanes are `needs_you`, `working`, `waiting` and `done`. The `ready` lane is removed: an approved pull request with green CI shows as `mergeable` in Waiting. The `cleared` lane and status are renamed to `done`, and "Quest cleared" reads "Quest done" in the CLI, dashboard and channels. Status hints with lane `ready` or `cleared` are ignored.
+- Paginated lists use `react-paginate` with Arise's theme, focus indicators and keyboard shortcuts. They show the first two and last two pages around the highlighted current page, with `…` between, and a Go to page field when there are more than five pages.
+- Dashboard keyboard shortcuts are now called the keymap. Saved shortcut overrides move to the keymap automatically; Cmd+K and Cmd+F are extra keys of the palette and page find actions instead of separate actions.
+
 ### Fixed
 
 - A new GitHub CI completion on the same pull request head wakes a waiting quest. Older completions of the currently required checks do not wake it, even after a daemon restart. Outcomes without a check-run identity still use the per-head fallback.
+- Steering a quest aborts the running agent turn and re-prompts the same session with the new instructions instead of being lost.
+- Go to step works while a step is running: it stops the current work, resets to the target step and continues with the given guidance.
+- Live log rows and turns the user opened stay open when new logs arrive.
+- Dashboard prompt inputs (steer, resume, skip, go to step) are multiline text areas; Ctrl/Cmd+Enter sends.
+- The quest events "Show more events" button sits above the older events, like "Show more logs".
 
 ## [1.3.1] - 2026-12-03
 

@@ -2,6 +2,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/quests/:id/workdir/watch",
+    reason: "Browser filesystem invalidation stream; automation reads changes, tree and diff explicitly",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/upgrade/versions",
     reason: "Dashboard release picker; automation uses upgrade check and exact inspection",
   },
@@ -34,6 +40,30 @@ export const surfaceTransportExceptions = [
     method: "POST",
     path: "/api/upgrade/hold",
     reason: "Internal nonce-bound maintenance-worker control, not a general operator tool",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/prepare",
+    reason: "Native desktop handoff drains the owned daemon before stopping it",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/cancel",
+    reason: "Native desktop handoff cancels preparation before shutdown is sealed",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/seal",
+    reason: "Native desktop handoff closes the cancellation window before stopping the owned daemon",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/abort",
+    reason: "Native desktop handoff releases maintenance when the shell cannot complete shutdown",
   },
   {
     listener: "daemon",

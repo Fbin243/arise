@@ -21,7 +21,14 @@ export function upgradeFixture() {
     assetsHash: "fixture-assets",
     bootId: "fixture-boot",
     upgradeProtocolVersion: 1,
-    installation: { kind: "source" as const, canApply: false, reason: "source-checkout", destination: null, manual: null },
+    installation: {
+      kind: "source" as const,
+      canApply: false,
+      applyMechanism: "manual" as const,
+      reason: "source-checkout",
+      destination: null,
+      manual: null,
+    },
   });
   const counters = { discovery: 0, downloads: 0, spawn: 0 };
   const service = new UpgradeService({

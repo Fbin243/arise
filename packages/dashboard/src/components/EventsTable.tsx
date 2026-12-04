@@ -7,6 +7,8 @@ import { ghostButton, num, table, tableBox, td, th } from "../ui";
 import { useFindDocuments } from "../page-find-index";
 import { ExpandableText } from "./ExpandableText";
 import { DeferredDetails } from "./DeferredDetails";
+import { textFormat } from "../log-format";
+import { CodeBlock } from "./LogBlock";
 
 type QuestEvent = QuestDetail["events"][number];
 
@@ -54,13 +56,14 @@ const columns = helper.columns([
       </span>
     ),
   }),
-  helper.accessor((r) => r.event.detail, {
+  helper.accessor((r) => textFormat(r.event.detail), {
     id: "detail",
     header: "Detail",
     cell: (c) => {
       const detail = c.getValue();
-      if (detail === "") return <span className="text-dim">–</span>;
-      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code"><ExpandableText text={detail} links /></pre>;
+      if (detail.text === "") return <span className="text-dim">–</span>;
+      if (detail.kind !== "text") return <CodeBlock block={detail} className="m-0 text-xs" />;
+      return <pre className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere text-code"><ExpandableText text={detail.text} links /></pre>;
     },
   }),
 ]);
@@ -74,10 +77,10 @@ export const EventsTable = memo(function EventsTable({ events }: { events: Quest
     [events],
   );
   const older = data.slice(0, -3);
-  const text = useMemo(() => events.slice(0, -3).map((event) => `${event.kind}\n${event.detail}`).join("\n"), [events]);
+  const text = useMemo(() => events.slice(0, -3).map((event) => `${event.kind}\n${textFormat(event.detail).text}`).join("\n"), [events]);
   const documents = useMemo(() => data.flatMap((row) => Object.entries({
     time: formatTime(row.event.ts), gap: row.gap === null ? "–" : `+${formatDuration(row.gap)}`,
-    kind: row.event.kind, detail: row.event.detail || "–",
+    kind: row.event.kind, detail: textFormat(row.event.detail).text || "–",
   }).map(([key, value]) => ({ key: `${row.index}:${key}`, text: value }))), [data]);
   const indexed = useFindDocuments(root, documents, (key) => setSelection((previous) => ({ index: Number(key.split(":")[0]), revision: (previous?.revision ?? 0) + 1 })));
   return (
@@ -96,7 +99,13 @@ function EventHistory({ data, selected, indexed }: { data: Row[]; selected: numb
   const [limit, setLimit] = useState(25);
   const start = selected === null ? Math.max(0, data.length - limit) : Math.max(0, selected - Math.floor(limit / 2));
   const end = selected === null ? data.length : Math.min(data.length, selected + Math.floor(limit / 2) + 1);
-  return <><EventRows data={data.slice(start, end)} indexed={indexed} />{end - start < data.length && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more earlier events ({data.length - (end - start)})</button>}</>;
+  const hidden = data.length - (end - start);
+  return (
+    <>
+      {hidden > 0 && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more events ({hidden})</button>}
+      <EventRows data={data.slice(start, end)} indexed={indexed} />
+    </>
+  );
 }
 
 function EventRows({ data, indexed }: { data: Row[]; indexed: boolean }) {

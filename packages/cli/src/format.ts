@@ -4,8 +4,7 @@ export const LANE_LABEL: Record<string, string> = {
   needs_you: "Penalty zone",
   working: "Hunting",
   waiting: "Waiting",
-  ready: "Ready",
-  cleared: "Quest cleared",
+  done: "Quest done",
 };
 
 export function formatDoctor(r: DoctorReport): string[] {

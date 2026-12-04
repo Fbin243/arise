@@ -19,9 +19,10 @@ function ReviewIssues({ review }: { review: UpgradeInspection }) {
   );
 }
 
-export function UpgradeReview({ review, pending, onConfirm }: {
+export function UpgradeReview({ review, pending, blocked = false, onConfirm }: {
   review: UpgradeInspection;
   pending: boolean;
+  blocked?: boolean;
   onConfirm: () => void;
 }) {
   return (
@@ -41,7 +42,7 @@ export function UpgradeReview({ review, pending, onConfirm }: {
       {review.noop && <p>Already running the requested version. No upgrade is needed.</p>}
       <p className={hint}>Confirmation expires; if rejected or expired, obtain a new review. No packs are updated automatically.</p>
       <button type="button" className={`${button} justify-self-start`}
-        disabled={pending || !confirmable(review, Date.now())} onClick={onConfirm}>
+        disabled={blocked || pending || !confirmable(review, Date.now())} onClick={onConfirm}>
         {pending ? "Submitting…" : "Confirm upgrade"}
       </button>
     </section>

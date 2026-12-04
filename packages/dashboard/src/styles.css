@@ -178,6 +178,14 @@ nav[aria-label="Main"] a:focus {
   outline-offset: -2px;
 }
 
+.syntax-token {
+  color: var(--syntax-dark);
+}
+
+[data-theme="light"] .syntax-token {
+  color: var(--syntax-light);
+}
+
 ::highlight(page-find) {
   background-color: var(--color-warn);
   color: var(--color-accent-ink);

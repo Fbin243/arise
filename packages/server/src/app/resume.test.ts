@@ -60,6 +60,38 @@ describe("commands.message", () => {
     expect(ctx.engine.store.events.recent(1)[0]).toMatchObject({ name: "quest.steer", payload: { quest: id, text: "also add docs" } });
   });
 
+  it("steering a running agent aborts its turn and re-prompts the same session", async () => {
+    const ctx = setup();
+    const runtime = ctx.fake.agent;
+    const base = runtime.runAgent.bind(runtime);
+    const aborted: string[] = [];
+    const seen: (string | undefined)[] = [];
+    const entered = new Promise<void>((resolve) => {
+      runtime.runAgent = (a) => {
+        seen.push(a.sessionId);
+        if (seen.length > 1) return base(a);
+        a.onSession?.("sess-live");
+        resolve();
+        return new Promise((_, reject) => {
+          runtime.abort = async (sid) => {
+            aborted.push(sid);
+            reject(new Error("aborted"));
+          };
+        });
+      };
+    });
+    const id = await ctx.engine.commands.start(ctx.rt.name, "build it", { pipeline: "simple" });
+    await entered;
+    await ctx.engine.commands.message(id, "also add docs");
+    await ctx.rt.dispatcher.idle();
+    expect(aborted).toEqual(["sess-live"]);
+    expect(seen).toEqual([undefined, "sess-live"]);
+    expect(ctx.fake.prompts.at(-1)?.prompt).toContain("also add docs");
+    expect(ctx.engine.store.events.bus(["quest.steer"], 0)).toHaveLength(0);
+    expect(ctx.engine.store.quests.must(id).stage).toBe("gate");
+    expect(ctx.engine.store.questEvents.list(id).map((e) => e.kind)).toContain("steer");
+  });
+
   it("steer resumes a blocked quest", async () => {
     const { engine, rt, fake, id } = await blockedQuest();
     await engine.commands.message(id, "try again differently");

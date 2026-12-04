@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectChecks, summarize } from "./checks.js";
+import { EVIDENCE_BRANCH, pushEvidence } from "./evidence.js";
 import { mergePull, openPull } from "./pulls.js";
 import type { ChangedFile, ClientFactory, GithubClient, GithubSlug, PrSnapshot } from "./types.js";
 
@@ -159,6 +160,17 @@ class OctokitClient implements GithubClient {
     if (mine) await this.octokit.repos.updateWebhook({ ...s, hook_id: mine.id, config, events: HOOK_EVENTS, active: true });
     else await this.octokit.repos.createWebhook({ ...s, config, events: HOOK_EVENTS, active: true });
   }
+
+  async uploadEvidence(repoPath: string, prefix: string, images: { name: string; path: string }[]): Promise<string[]> {
+    const s = await this.slugOf(repoPath);
+    const paths = await pushEvidence(repoPath, prefix, images);
+    return paths.map((p) => evidenceUrl(s, p));
+  }
+}
+
+export function evidenceUrl(s: GithubSlug, path: string): string {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return `https://github.com/${s.owner}/${s.repo}/blob/${EVIDENCE_BRANCH}/${encoded}?raw=true`;
 }
 
 export function createOctokitClient(token: string): GithubClient {

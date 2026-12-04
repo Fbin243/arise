@@ -3,8 +3,9 @@ import { useState } from "react";
 import { ActionLabel } from "../Icon";
 import { importSettings, serializeSettings } from "../../settings";
 import { getSettings, replaceSettings, resetSettings } from "../../settings-store";
-import { dangerButton, field, primaryButton } from "../../ui";
+import { dangerButton, primaryButton } from "../../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { CodeEditor } from "../CodeEditor";
 import { Presence } from "../Presence";
 import { ProblemList } from "../EmptyState";
 import { useToast } from "../Toast";
@@ -52,12 +53,14 @@ export function DataSection() {
       </Row>
       <Row name="Import">
         <div className="flex w-full flex-col gap-2">
-          <textarea
-            className={`${field} min-h-28 w-full font-mono text-xs`}
-            aria-label="Settings JSON"
+          <CodeEditor
+            language="json"
+            className="text-xs"
+            minHeight="7rem"
+            ariaLabel="Settings JSON"
             placeholder='{"version": 1, "theme": "shadow"}'
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
           />
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -92,7 +95,7 @@ export function DataSection() {
             toast.push("ok", "Settings reset to defaults");
           }}
         >
-          <p className="text-md text-muted">Theme, typography, layout and keyboard shortcuts return to their defaults.</p>
+          <p className="text-md text-muted">Theme, typography, layout and keymap return to their defaults.</p>
         </ConfirmDialog>
       </Presence>
     </Section>

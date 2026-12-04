@@ -4,6 +4,8 @@ import { api } from "../api";
 import { ghostButton } from "../ui";
 import { useFindDocuments } from "../page-find-index";
 import type { TextMatch } from "../page-find";
+import { textFormat } from "../log-format";
+import { CodeBlock } from "./LogBlock";
 
 interface Props {
   questId: string;
@@ -34,9 +36,10 @@ export const StepOutput = memo(function StepOutput({ questId, stepId, reference 
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
-  const text = output.data ?? "";
+  const block = useMemo(() => output.data === undefined ? undefined : textFormat(output.data), [output.data]);
+  const text = block?.text ?? "";
   const window = { start: characterBoundary(text, requested.start), end: characterBoundary(text, requested.end) };
-  const documents = useMemo(() => output.data === undefined ? [] : [{ key: "output", text: output.data, offset: window.start }], [output.data, window.start]);
+  const documents = useMemo(() => block === undefined ? [] : [{ key: "output", text: block.text, offset: window.start }], [block, window.start]);
   const reveal = (_key: string, match: TextMatch) => {
     setExpanded(true);
     const start = Math.max(0, match.start - 1000);
@@ -50,12 +53,14 @@ export const StepOutput = memo(function StepOutput({ questId, stepId, reference 
       </button>
       {expanded && output.isPending && <p role="status">Loading full output…</p>}
       {expanded && output.isError && <div role="alert">{output.error.message}<button type="button" className={ghostButton} onClick={() => { void output.refetch(); }}>Retry output</button></div>}
-      {expanded && output.data !== undefined && (
+      {expanded && block !== undefined && (
         <>
-          <pre data-find-document="output" data-page-find-indexed={indexed ? "" : undefined} className="m-0 text-xs wrap-anywhere whitespace-pre-wrap">{output.data.slice(window.start, window.end)}</pre>
-          {output.data.length > WINDOW && <nav aria-label="Full output windows">
+          <div data-page-find-indexed={indexed ? "" : undefined}>
+            <CodeBlock block={{ ...block, text: text.slice(window.start, window.end) }} document="output" full />
+          </div>
+          {text.length > WINDOW && <nav aria-label="Full output windows">
             <button type="button" className={ghostButton} disabled={window.start === 0} onClick={() => setWindow({ start: Math.max(0, window.start - WINDOW), end: Math.max(WINDOW, window.start) })}>Previous output</button>
-            <button type="button" className={ghostButton} disabled={window.end >= output.data.length} onClick={() => setWindow({ start: window.end, end: window.end + WINDOW })}>Next output</button>
+            <button type="button" className={ghostButton} disabled={window.end >= text.length} onClick={() => setWindow({ start: window.end, end: window.end + WINDOW })}>Next output</button>
           </nav>}
         </>
       )}

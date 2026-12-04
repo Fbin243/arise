@@ -46,7 +46,7 @@ describe("settings load and save", () => {
       theme: "ember" as const,
       fontSize: 17,
       accent: "#ff8800",
-      shortcuts: { "go.agents": "g z", help: null },
+      keymap: { "go.agents": ["g z", "ctrl+g"], help: [] },
     };
     expect(saveSettings(store, next)).toBe(true);
     expect(loadSettings(store)).toEqual(next);
@@ -96,25 +96,46 @@ describe("settings validation", () => {
     expect(parseSettings({ accent: "#abc" }).problems).toHaveLength(1);
   });
 
-  it("drops unknown, invalid and conflicting shortcut overrides", () => {
+  it("drops unknown, invalid and conflicting keymap overrides", () => {
     const result = parseSettings({
-      shortcuts: { nope: "x", "go.agents": "g z", "go.keys": "ctrl+shift", "go.logs": "g z", "go.config": "g", help: null, focusPrompt: "n" },
+      keymap: {
+        nope: ["x"],
+        "go.agents": ["g z", "g z", "ctrl+g"],
+        "go.keys": ["ctrl+shift"],
+        "go.logs": ["g z", "g l"],
+        "go.config": ["g"],
+        "go.cron": "g c",
+        help: [],
+        focusPrompt: ["n"],
+      },
     });
-    expect(result.settings.shortcuts).toEqual({ "go.agents": "g z", help: null });
-    expect(result.problems).toContain("shortcuts.nope: unknown action");
-    expect(result.problems).toContain("shortcuts.go.keys: invalid binding");
-    expect(result.problems.some((p) => p.startsWith("shortcuts.go.logs: conflicts with"))).toBe(true);
-    expect(result.problems.some((p) => p.startsWith("shortcuts.go.config: conflicts with"))).toBe(true);
+    expect(result.settings.keymap).toEqual({ "go.agents": ["g z", "ctrl+g"], help: [] });
+    expect(result.problems).toContain("keymap.nope: unknown action");
+    expect(result.problems).toContain("keymap.go.keys: invalid key");
+    expect(result.problems).toContain("keymap.go.cron: expected a list of keys");
+    expect(result.problems.some((p) => p.startsWith("keymap.go.logs: g z conflicts with"))).toBe(true);
+    expect(result.problems.some((p) => p.startsWith("keymap.go.config: g conflicts with"))).toBe(true);
+    expect(parseSettings({ keymap: [] }).problems).toContain("keymap: expected an object");
+  });
+
+  it("upgrades legacy shortcut settings to the keymap", () => {
+    const result = parseSettings({ shortcutsEnabled: false, shortcuts: { "history.back": "ctrl+o", help: null, "palette.cmd": "meta+p" } });
+    expect(result.settings.keymapEnabled).toBe(false);
+    expect(result.settings.keymap).toEqual({ "history.back": ["ctrl+o"], help: [] });
+    expect(result.problems).toEqual([]);
+    const kept = parseSettings({ keymapEnabled: true, keymap: {}, shortcutsEnabled: false, shortcuts: { help: null } });
+    expect(kept.settings.keymapEnabled).toBe(true);
+    expect(kept.settings.keymap).toEqual({});
   });
 
   it("flags an unsupported version", () => {
     expect(parseSettings({ version: 2, theme: "jade" }).problems).toContain("version: unsupported");
   });
 
-  it("resets removed shortcut ids instead of migrating overrides", () => {
+  it("resets removed action ids instead of migrating overrides", () => {
     const raw = JSON.stringify({ shortcuts: { "go.bots": "g z", "go.notifiers": "g x", "go.quests": "g v" } });
     const loaded = loadSettings(memory({ [SETTINGS_KEY]: raw }));
-    expect(loaded.shortcuts).toEqual({ "go.quests": "g v" });
+    expect(loaded.keymap).toEqual({ "go.quests": ["g v"] });
   });
 });
 

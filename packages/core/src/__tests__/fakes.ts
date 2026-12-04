@@ -28,6 +28,7 @@ export function createFakeTranscript(sessions: TranscriptSession[] = []) {
 
 export interface FakeOptions {
   workdirs?: RepoDir[];
+  worktreeDir?: string;
   dirty?: string[];
   replies?: Record<string, string[]>;
   fallback?: Record<string, string>;
@@ -67,7 +68,7 @@ export function makeFakePorts(opts: FakeOptions = {}) {
     async open(input) {
       calls.push("ws:create");
       const name = input.slug === null ? input.questId.slice(0, 8) : `${input.slug}-${input.questId.slice(0, 8)}`;
-      return { dir: "/tmp/fake-worktree", ref: `arise/${name}` };
+      return { dir: opts.worktreeDir ?? "/tmp/fake-worktree", ref: `arise/${name}` };
     },
     async workdirs() {
       return workdirs.map((w) => ({ ...w }));

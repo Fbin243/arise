@@ -13,21 +13,25 @@ function namedButton(container: ParentNode, label: string) {
   return control;
 }
 
+function namedPage(container: ParentNode, label: string) {
+  const control = container.querySelector<HTMLAnchorElement>(`a[aria-label="${label}"]`);
+  if (!control) throw new Error(`Missing ${label} page link`);
+  return control;
+}
+
 test("pager arrows use borderless actions beside unchanged numbered pages", async () => {
   const pages: number[] = [];
   const view = await render(<Pager label="Records" total={100} size={25} page={1} onPage={(n) => pages.push(n)} onSize={() => undefined} />);
-  const previous = namedButton(view, "Previous page");
-  const next = namedButton(view, "Next page");
-  const current = namedButton(view, "Page 1");
-  expect(previous.disabled).toBe(true);
-  expect(next.dataset.shortcutAction).toBe("page.next");
-  expect(next.title).toBe("Next page");
+  const previous = namedPage(view, "Previous page");
+  const next = namedPage(view, "Next page");
+  const current = namedPage(view, "Page 1");
+  expect(previous.getAttribute("aria-disabled")).toBe("true");
   expect(next.classList.contains("icon-action")).toBe(true);
   expect(current.classList.contains("icon-action")).toBe(false);
-  expect(current.classList.contains("border-accent")).toBe(true);
+  expect(current.classList.contains("border-accent!")).toBe(true);
   expect(current.getAttribute("aria-current")).toBe("page");
   expect(current.textContent).toBe("1");
-  await act(async () => { next.click(); namedButton(view, "Page 3").click(); });
+  await act(async () => { next.click(); namedPage(view, "Page 3").click(); });
   expect(pages).toEqual([2, 3]);
 });
 

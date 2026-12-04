@@ -9,6 +9,23 @@ mod login;
 mod process;
 mod status;
 mod tray;
+mod update_access;
+mod update_archive;
+mod update_commands;
+#[cfg(feature = "desktop-update-e2e")]
+mod update_e2e;
+mod update_helper;
+mod update_home;
+mod update_install;
+mod update_launch;
+mod update_manifest;
+mod update_network;
+mod update_recovery;
+mod update_release;
+mod update_rpc;
+mod update_transaction;
+mod update_transport;
+mod updater;
 mod window;
 
 use config::Config;
@@ -47,6 +64,7 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
     )
     .title(config::product_name(app.config().product_name.as_deref()))
     .initialization_script("Object.defineProperty(window, '__ARISE_DESKTOP__', { value: true });")
+    .initialization_script(include_str!("updater-bridge.js"))
     .inner_size(1280.0, 800.0)
     .min_inner_size(640.0, 480.0)
     .on_navigation(move |url| {
@@ -68,6 +86,35 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() -> Result<(), tauri::Error> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--desktop-update-candidate")
+        && (args.len() != 3
+            || update_launch::enter(std::path::Path::new(&args[1]), &args[2]).is_err())
+    {
+        std::process::exit(1);
+    }
+    if let Some(path) = std::env::args()
+        .skip(1)
+        .collect::<Vec<_>>()
+        .as_slice()
+        .strip_prefix(&["--desktop-update-helper".to_string()])
+    {
+        if path.len() == 1 {
+            if update_helper::run(std::path::Path::new(&path[0])).is_err() {
+                std::process::exit(1);
+            }
+            return Ok(());
+        }
+    }
+    if let Ok(config) = Config::from_env() {
+        match update_recovery::startup(&config) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(_) => std::process::exit(1),
+        }
+    }
     let started = AtomicBool::new(false);
     let builder = tauri::Builder::default();
     #[cfg(feature = "desktop-automation")]
@@ -82,11 +129,18 @@ fn main() -> Result<(), tauri::Error> {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Shared::new(Config::from_env()))
+        .manage(updater::Store::new(env!("CARGO_PKG_VERSION").to_string()))
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::retry,
-            commands::open_logs
+            commands::open_logs,
+            update_commands::updater_status,
+            update_commands::updater_review,
+            update_commands::updater_download,
+            update_commands::updater_cancel,
+            update_commands::updater_install
         ])
         .on_page_load(move |webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -96,8 +150,11 @@ fn main() -> Result<(), tauri::Error> {
             }
         })
         .setup(|app| {
+            update_access::install(app)?;
             create_window(app)?;
             tray::install(app)?;
+            #[cfg(feature = "desktop-update-e2e")]
+            update_e2e::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

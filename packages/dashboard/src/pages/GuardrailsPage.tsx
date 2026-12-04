@@ -4,6 +4,7 @@ import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard
 import { useMemo, useState } from "react";
 import { api, problemsOf, type GuardrailItem } from "../api";
 import { Badge } from "../components/Badge";
+import { CodeEditor } from "../components/CodeEditor";
 import { EditorLayout } from "../components/EditorLayout";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
@@ -12,6 +13,8 @@ import { PageLayout, PageTitle } from "../components/Page";
 import { Pager, usePaging } from "../components/Pager";
 import { Reveal } from "../components/Reveal";
 import { Panel } from "../components/TestPanels";
+import { CodeBlock } from "../components/LogBlock";
+import { jsonBlock } from "../log-format";
 import { useToast } from "../components/Toast";
 import { draftResult, validateSavedFile, validateYamlDraft } from "../editor-validation";
 import { GUARDRAIL_TEMPLATE, filterGuardrails, guardrailKey, guardrailStatus, guardrailText, isEditable } from "../guardrails-model";
@@ -46,12 +49,12 @@ function TestGuardrail({ id, on }: { id: string; on: string[] }) {
           <ActionLabel icon="play" label="Run test" showLabel />
         </button>
       </div>
-      <textarea className={`${field} w-full font-mono text-sm`} rows={4} aria-label="Input JSON" value={input} onChange={(e) => setInput(e.target.value)} />
+      <CodeEditor language="json" ariaLabel="Input JSON" minHeight="6rem" value={input} onChange={setInput} />
       {run.data && (
-        <p className="font-mono text-xs wrap-anywhere" data-guardrail-result="">
-          {run.data.ok ? JSON.stringify(run.data.decision) : run.data.problems.join("; ")}
+        <div className="font-mono text-xs wrap-anywhere" data-guardrail-result="">
+          {run.data.ok ? <CodeBlock block={jsonBlock(run.data.decision)} /> : run.data.problems.join("; ")}
           {run.data.applies ? "" : " (does not apply at this point)"}
-        </p>
+        </div>
       )}
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
     </Panel>
@@ -99,14 +102,7 @@ function Editor({ id, creating, onDone }: { id: string; creating: boolean; onDon
         <input className={`${field} w-full max-w-sm font-mono`} aria-label="Guardrail id" placeholder="id" value={name} onChange={(e) => setName(e.target.value)} />
       )}
       {item !== undefined && !editable && <p className={hint}>{`Defined by ${item.origin}. Create a guardrail with the same id in your files to override it.`}</p>}
-      <textarea
-        className={`${field} w-full font-mono text-sm`}
-        rows={14}
-        aria-label="Guardrail YAML"
-        readOnly={!editable}
-        value={text}
-        onChange={(e) => setDraft(e.target.value)}
-      />
+      <CodeEditor language="yaml" ariaLabel="Guardrail YAML" minHeight="18rem" readOnly={!editable} value={text} onChange={setDraft} />
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
       {toggle.error && <ProblemList problems={problemsOf(toggle.error)} />}
       {remove.error && <ProblemList problems={problemsOf(remove.error)} />}

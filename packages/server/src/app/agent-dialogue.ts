@@ -31,7 +31,7 @@ export function dialogueResult(engine: QuestService, id: string) {
   if (!quest || engine.store.links.parents(id, "dialogue").length === 0) throw new HttpError(404, "consultation not found");
   const text = engine.store.outputs.all(id)["answer"]?.["text"];
   const status = engine.queries.view(quest).status;
-  if (status === "cleared") return { state: "done" as const, text: typeof text === "string" ? text : "", id };
+  if (status === "done") return { state: "done" as const, text: typeof text === "string" ? text : "", id };
   if (status === "needs_input" || quest.terminated) return { state: "blocked" as const, text: "consultation needs attention", id };
   return { state: "pending" as const, text: "", id };
 }

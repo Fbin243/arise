@@ -269,3 +269,44 @@ test("new turns from polling expand automatically and running older tools remain
     container.remove();
   }
 });
+
+test("rows and turns the user opened stay open while new live logs arrive", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const first: TranscriptSession = { ...session, entries: [
+    { kind: "prompt", ts: 1000, text: "Start", truncated: false },
+    { ...tool, ts: 1100, status: "completed", input: "inspect", output: "done" },
+  ] };
+  client.setQueryData(["transcript", "keep"], { sessions: [first] });
+  setHttpClient(createApiClient("http://transcript.test", async () => Response.json({ forms: [] })));
+  try {
+    await act(async () => root.render(
+      <QueryClientProvider client={client}><TranscriptPanel questId="keep" running activeSessionId="s1" /></QueryClientProvider>,
+    ));
+    const opened = container.querySelector<HTMLDetailsElement>("[data-log-turn='1'] [data-transcript-entry='1'] details");
+    expect(opened?.open).toBe(false);
+    await act(async () => opened?.querySelector("summary")?.click());
+    expect(opened?.open).toBe(true);
+    const next: TranscriptSession = { ...first, entries: [
+      ...first.entries,
+      ...[1200, 1300, 1400].map((ts): TranscriptEntry => ({ kind: "text", ts, text: "Live update", truncated: false })),
+      { kind: "prompt", ts: 2000, text: "Continue", truncated: false },
+      { ...tool, ts: 2100 },
+    ] };
+    await act(async () => {
+      client.setQueryData(["transcript", "keep"], { sessions: [next] });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(container.querySelector("[data-log-turn='1'] details")?.getAttribute("open")).not.toBeNull();
+    const kept = container.querySelector<HTMLDetailsElement>("[data-log-turn='1'] [data-transcript-entry='1'] details");
+    expect(kept?.open).toBe(true);
+    expect(kept?.textContent).toContain("done");
+    expect(container.querySelector("[data-log-turn='2'] details")?.getAttribute("open")).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+  }
+});

@@ -43,7 +43,7 @@ function fixture(signedOlder = false) {
   const manifest = sampleManifest({ assets: [asset] });
   const built = createIdentity(
     "assets",
-    { kind: "standalone-binary", canApply: true, reason: "ok", destination: dest, manual: null },
+    { kind: "standalone-binary", applyMechanism: "daemon", canApply: true, reason: "ok", destination: dest, manual: null },
     "boot",
   );
   const identity = signedOlder ? { ...built, productVersion: "2.0.0" } : built;
@@ -190,6 +190,23 @@ describe("upgrade coordinator preparation", () => {
       }),
     ).toMatchObject({ ok: true, reused: false });
     expect(f.state.handed).toBe(1);
+  });
+
+  test("standalone apply refuses desktop ownership even when an inspection claims it is applicable", async () => {
+    for (const mechanism of [false, true]) {
+      const f = fixture();
+      const identity = f.service.options.identity();
+      identity.installation = {
+        ...identity.installation,
+        kind: mechanism ? "standalone-binary" : "desktop-sidecar",
+        applyMechanism: mechanism ? "desktop" : "daemon",
+        canApply: true,
+      };
+      expect(await f.coordinator.apply(f.request())).toMatchObject({ ok: false, code: "desktop-owned", status: 422 });
+      expect(listOperations(f.home)).toEqual([]);
+      expect(f.state).toMatchObject({ spawned: 0, paused: 0, handed: 0 });
+      expect(readFileSync(f.dest, "utf8")).toBe("OLD");
+    }
   });
 
   test("requires policy, a live review and matching confirmation before writing an operation", async () => {

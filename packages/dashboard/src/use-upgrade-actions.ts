@@ -3,8 +3,23 @@ import { ApiError } from "@arise/client";
 import { upgradeApi, type UpgradeChannel, type UpgradeInspection } from "./upgrade-api";
 import { confirmable } from "./upgrade-model";
 import { forgetOperation, onOperationChange, operationId, saveOperation } from "./upgrade-storage";
+import { useVersion } from "./use-version";
+
+type Identity = ReturnType<typeof useVersion>["identity"];
+
+export function desktopOwned(installation: NonNullable<Identity>["installation"] | undefined) {
+  return installation?.kind === "desktop-sidecar" || installation?.applyMechanism === "desktop";
+}
+
+function upgradeScope(identity: Identity) {
+  const installation = identity?.installation;
+  if (!installation?.canApply || desktopOwned(installation)) return null;
+  return JSON.stringify([identity?.bootId, identity?.buildId, installation.destination]);
+}
 
 export function useUpgradeActions() {
+  const scope = upgradeScope(useVersion().identity);
+  const [reviewScope, setReviewScope] = useState<string | null>(null);
   const [review, setReview] = useState<UpgradeInspection>();
   const [pending, setPending] = useState(false);
   const [recovery, setRecovery] = useState(false);
@@ -13,10 +28,11 @@ export function useUpgradeActions() {
   const [id, setId] = useState(operationId);
   const lock = useRef(false);
   const key = useRef("");
+  const blocked = review !== undefined && (scope === null || reviewScope !== scope);
   useEffect(() => onOperationChange(setId), []);
 
   const inspect = async (target: string, channel: UpgradeChannel, newerOnly?: true) => {
-    if (lock.current || recovery || id !== null) return;
+    if (scope === null || lock.current || recovery || id !== null) return;
     lock.current = true;
     setPending(true);
     setReview(undefined);
@@ -24,6 +40,7 @@ export function useUpgradeActions() {
     try {
       const next = await upgradeApi.inspect(target, channel, newerOnly);
       key.current = crypto.randomUUID();
+      setReviewScope(scope);
       setReview(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Inspection failed");
@@ -34,7 +51,7 @@ export function useUpgradeActions() {
   };
 
   const confirm = async () => {
-    if (lock.current || !review || review.token === null || !maySubmit()) return;
+    if (blocked || lock.current || !review || review.token === null || !maySubmit()) return;
     lock.current = true;
     setPending(true);
     setError("");
@@ -64,7 +81,7 @@ export function useUpgradeActions() {
   const resetReview = () => { setReview(undefined); setError(""); };
   const report = (cause: unknown) => setError(cause instanceof Error ? cause.message : "Upgrade request failed");
   return {
-    review, pending, recovery, error, cleanupWarning, id, dismiss, resetReview,
+    review, pending, recovery, blocked, error, cleanupWarning, id, dismiss, resetReview,
     inspect: (target: string, channel: UpgradeChannel, newerOnly?: true) => { inspect(target, channel, newerOnly).catch(report); },
     confirm: () => { confirm().catch(report); },
   };

@@ -12,6 +12,7 @@ import { useProtectDraft } from "../refresh-guard";
 import { useScope } from "../scope";
 import { field, fieldLabel, meta, sysWindow } from "../ui";
 import { EnabledBadge, SourceBadge } from "./Badge";
+import { CodeEditor } from "./CodeEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Presence } from "./Presence";
 import { ProblemList, WarningList } from "./EmptyState";
@@ -110,7 +111,7 @@ function Body({ spec, draft, onChange, onJsonEdit }: {
 }
 
 function useYamlActions(
-  area: RefObject<HTMLTextAreaElement | null>,
+  area: RefObject<HTMLElement | null>,
   { raw, setRaw, setMode }: ReturnType<typeof useRegistryDraft>,
 ): EditorContext {
   const latest = useRef(raw);
@@ -319,7 +320,7 @@ function useRegistryDraft({ kind, noun, entry, fields, template, onSaved }: Prop
 
 function RegistryFields({ kind, entry, model, area, before }: {
   kind: RegistryKind; entry: EntryDetail | null; model: ReturnType<typeof useRegistryDraft>;
-  area: RefObject<HTMLTextAreaElement | null>; before: ReactNode;
+  area: RefObject<HTMLElement | null>; before: ReactNode;
 }) {
   return (
     <fieldset disabled={model.save.isPending} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -342,13 +343,14 @@ function RegistryFields({ kind, entry, model, area, before }: {
       {model.mode === "raw" && (
         <label className="flex flex-col gap-1.5">
           <span className={fieldLabel}>{kind === "skills" ? "SKILL.md" : "YAML"}</span>
-          <textarea
-            ref={area}
-            className={`${field} min-h-80 w-full resize-y font-mono text-sm`}
-            spellCheck={false}
-            rows={18}
+          <CodeEditor
+            focusRef={area}
+            language={kind === "skills" ? "markdown" : "yaml"}
+            ariaLabel={kind === "skills" ? "SKILL.md" : "YAML"}
+            minHeight="20rem"
+            disabled={model.save.isPending}
             value={model.raw}
-            onChange={(e) => model.setRaw(e.target.value)}
+            onChange={model.setRaw}
           />
         </label>
       )}
@@ -364,7 +366,7 @@ export function RegistryEditor(props: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [copyId, setCopyId] = useState("");
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = useRef<HTMLElement>(null);
   const yaml = useYamlActions(area, model);
   const before = useMemo(() => entry && above?.(entry, yaml), [entry, above, yaml]);
   const after = useMemo(() => entry && below?.(entry), [entry, below]);

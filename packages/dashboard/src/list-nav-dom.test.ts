@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { enterPage, focusMain, focusSidebar, moveVertical, rememberItem, restoreItem, scopeOf } from "./list-nav";
+import { enterPage, focusMain, focusSidebar, moveVertical, pageStep, rememberItem, restoreItem, scopeOf } from "./list-nav";
 
 const window = new Window({ url: "http://navigation.test/#/agents" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -51,6 +51,19 @@ function sidebar() {
   link.focus();
   return link;
 }
+
+test("page shortcuts activate library controls and skip aria-disabled boundaries", () => {
+  main().innerHTML = `<a role="button" tabindex="-1" aria-label="Previous page" aria-disabled="true">Previous</a>
+    <a role="button" tabindex="0" aria-label="Next page" aria-disabled="false">Next</a>`;
+  const clicked: string[] = [];
+  main().addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement) clicked.push(event.target.textContent ?? "");
+  });
+  pageStep("Previous page");
+  expect(clicked).toEqual([]);
+  pageStep("Next page");
+  expect(clicked).toEqual(["Next"]);
+});
 
 test("entering a ready list focuses and previews its selected item on the first press", () => {
   main().innerHTML = `<button data-nav-item="first" data-nav-preview>First</button>

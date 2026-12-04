@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 import { useLinePreview } from "./line-preview";
+import { SyntaxCode } from "./syntax-highlight";
 
 const heading = "mt-4 mb-2 font-display font-semibold tracking-wide text-fg first:mt-0";
 
@@ -23,11 +24,11 @@ const components: Components = {
   blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-edge pl-3 text-muted">{children}</blockquote>,
   hr: () => <hr className="my-4 border-line" />,
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto border border-line bg-panel px-3 py-2 font-mono text-xs leading-relaxed text-code">{children}</pre>
+    <pre className="log-block my-2 overflow-x-auto border border-line bg-panel px-3 py-2 font-mono text-xs leading-relaxed text-code">{children}</pre>
   ),
   code: ({ className, children }) => (
     <code className={`${className ?? ""} bg-panel-2 px-1 py-px font-mono text-[0.92em] text-code [pre_&]:bg-transparent [pre_&]:p-0`}>
-      {children}
+      {typeof children === "string" && className?.startsWith("language-") ? <SyntaxCode text={children} language={className.slice(9)} /> : children}
     </code>
   ),
   table: ({ children }) => (

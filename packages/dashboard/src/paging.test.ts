@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clampPage, pageCount, pageItems, pageTokens, sliceOf } from "./paging";
+import { clampPage, pageCount, pageItems, parsePage, sliceOf } from "./paging";
 
 describe("paging", () => {
   test("pageCount is at least one", () => {
@@ -26,10 +26,12 @@ describe("paging", () => {
     expect(pageItems(items, 99, 10)).toEqual([20, 21, 22, 23, 24]);
   });
 
-  test("pageTokens collapses long ranges", () => {
-    expect(pageTokens(1, 5)).toEqual([1, 2, 3, 4, 5]);
-    expect(pageTokens(1, 20)).toEqual([1, 2, "gap-end", 20]);
-    expect(pageTokens(10, 20)).toEqual([1, "gap-start", 9, 10, 11, "gap-end", 20]);
-    expect(pageTokens(20, 20)).toEqual([1, "gap-start", 19, 20]);
+  test("parsePage clamps typed pages and rejects junk", () => {
+    expect(parsePage("7", 20)).toBe(7);
+    expect(parsePage(" 99 ", 20)).toBe(20);
+    expect(parsePage("0", 20)).toBe(1);
+    expect(parsePage("", 20)).toBeNull();
+    expect(parsePage("2.5", 20)).toBeNull();
+    expect(parsePage("abc", 20)).toBeNull();
   });
 });

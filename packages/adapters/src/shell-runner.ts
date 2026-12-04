@@ -1,5 +1,5 @@
 import { execa } from "execa";
-import type { ShellPort } from "@arise/sdk/ports";
+import type { ShellCommandResult, ShellPort } from "@arise/sdk/ports";
 
 export type Summarizer = (text: string) => Promise<string>;
 
@@ -35,19 +35,29 @@ async function summarize(raw: string, summarizer: Summarizer | undefined): Promi
   }
 }
 
+const TAIL_LINES = 40;
+const TAIL_CHARS = 4000;
+
+function outputTail(text: string): string {
+  const lines = text.trimEnd().split("\n");
+  const tail = lines.slice(-TAIL_LINES).join("\n");
+  return tail.length > TAIL_CHARS ? tail.slice(-TAIL_CHARS) : tail;
+}
+
 export function createShellRunner(opts: { summarize?: Summarizer; timeoutMs?: number; env?: Record<string, string> } = {}): ShellPort {
   const serial = new Mutex();
   const timeout = opts.timeoutMs ?? 15 * 60_000;
   const envOptions = opts.env === undefined ? {} : { env: opts.env, extendEnv: false };
   return {
     async run(dir, commands) {
-      const results: { name: string; ok: boolean }[] = [];
+      const results: ShellCommandResult[] = [];
       const failures: string[] = [];
       for (const c of commands) {
         const exec = () => execa(c.run, { cwd: dir, shell: true, reject: false, timeout, all: true, ...envOptions });
+        const started = performance.now();
         const r = await (c.serial ? serial.run(exec) : exec());
         const ok = r.exitCode === 0;
-        results.push({ name: c.name, ok });
+        results.push({ name: c.name, ok, output: outputTail(r.all), durationMs: Math.round(performance.now() - started) });
         if (!ok) failures.push(`## ${c.name} (exit ${r.exitCode})\n${r.all.slice(-6000)}`);
         if (!ok) break;
       }

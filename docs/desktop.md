@@ -113,6 +113,166 @@ External links in the dashboard open in the default browser, and the window refu
 
 You never need the app. With the daemon running (`arise daemon`), `arise dashboard` prints a single-use login link for `http://127.0.0.1:7777`, valid for two minutes; open it in any browser. See [Setup](setup.md#credentials-and-listeners).
 
+## Desktop upgrade safety
+
+Desktop sidecars report `installation.applyMechanism: "desktop"` in `/api/version` and `arise upgrade version --json`.
+This identifies the required owner, not an available updater. A parent PID alone does not prove that the shell supports
+verified, recoverable upgrades. A writable, user-owned macOS application with its own live sidecar can advertise
+`canApply: true` with `applyMechanism: desktop`; other installations remain manual.
+The dashboard and standalone apply coordinator refuse to route desktop updates through the standalone binary replacement
+path, even if a review incorrectly advertises apply capability. Browser, source and independently installed CLI upgrades
+retain their existing behavior. Automatic background desktop checks are not enabled.
+
+### Current manual flow
+
+Download and verify the official desktop package before interrupting work. Wait for running agents, scripts and jobs to
+finish before quitting. Do not forcibly discard quests to install an update. Back up `$ARISE_HOME` while its daemon is
+stopped, retain the previous application or Debian package outside the installation being replaced, then install and
+relaunch. A daemon started outside the desktop shell remains externally owned: stop or upgrade it through its original
+owner, not through the desktop updater. Do not replace a bundled sidecar with a standalone CLI archive.
+
+macOS installations use the complete application bundle; AppImage installations use the AppImage. Debian installations
+require an OS-authorized package-manager operation on a verified `.deb`, never an AppImage substitution. Retain the
+previous verified `.deb` before approving any package change, including the RC1 transition described above.
+
+Releases without an updater need one final manual installation once an updater-enabled release becomes available.
+The native macOS updater installs complete verified application bundles. Other platforms still require manual installation;
+there is no privileged Debian adapter.
+
+### Revised delivery scope
+
+[Issue #107](https://github.com/Fbin243/arise/issues/107) now targets macOS installation and relaunch, a pause-and-wait
+confirmation for running quests, an offline home backup, clean owned-sidecar shutdown, version/build validation and
+restoration of the previous application on failure. Its acceptance still requires a scripted local macOS run using two
+locally built versions, a throwaway signing key, a localhost manifest and an isolated temporary installation, home and port.
+No test may contact the user's real daemon.
+
+[Issue #120](https://github.com/Fbin243/arise/issues/120) tracks production signing credentials and publication,
+notarized `/Applications` acceptance, Linux/Debian/Windows native acceptance and automatic checks. Those are not
+prerequisites for completing the revised local macOS scope of #107.
+
+The server and native shell share a private desktop handoff. Bearer-authenticated
+`POST /api/upgrade/desktop/prepare` requires a matching private `$ARISE_HOME/state/desktop-upgrade.json` nonce and an
+apply-capable desktop identity. Capability requires a private ownership record, the actual bundled sidecar path, a live
+parent shell and a user-owned writable macOS application. Preparation pauses new work and waits
+up to five minutes for current work to finish. A timeout or error cancels the handoff and resumes scheduling.
+`POST /api/upgrade/desktop/cancel` can cancel only a prepared or drained handoff, never a replacement or commit.
+The native-only seal step closes cancellation before shutdown; an abort can release this seal only before replacement.
+
+An unfinished handoff holds boot automation in maintenance. Releasing it requires the same operation and nonce, a
+committing or restoring decision, a matching version/build, healthy database and assets, no readiness problems, and the
+current boot proof. Terminal outcomes do not hold subsequent boots. Awaiting approval prompts remain persisted rather
+than being discarded or resolved by the updater.
+
+### Native review and download preflight
+
+Packaged shells expose a restricted native bridge for release review, download, installation, cancellation and status.
+**Install and restart** requires a verified download, validated macOS ownership and explicit confirmation to pause new
+quests, await current work, back up the home and restart. Startup pages, other windows, development pages and origins other than the exact configured loopback dashboard
+origin receive no updater permission. The dashboard never receives raw updater-plugin, filesystem, process or package-manager
+permissions. Native commands independently validate the invoking window and origin; review and download also require a live
+sidecar whose ownership record matches the shell. Externally owned daemons are not stopped or replaced.
+
+The dashboard can explicitly check the stable channel, or opt in to a specific prerelease tag. There are no automatic native
+release checks. Native discovery verifies `latest.json.sig.json` against the compiled release pin before displaying the
+version, publication date or release notes. The installed bundle format selects the exact manifest entry, without a Debian
+to AppImage fallback. The signed assets hash must derive the expected daemon build ID. Package downloads verify the
+authenticated size and SHA-256 hash and the standard Minisign artifact signature before reporting success.
+
+Transport accepts only HTTPS release paths in the configured GitHub repository, its GitHub API and GitHub's release-asset
+CDN, and bounds redirects and response sizes. Metadata is limited to 1 MiB and packages to 256 MiB. Without credentials it
+uses the public release path. Review/download failures remain visible and do not trigger standalone apply.
+
+For private releases, set `ARISE_UPGRADE_GITHUB_TOKEN` in the environment that launches the desktop shell, then restart the
+shell. Use a token with read-only Contents access to the release repository. This is the same explicit upgrade-token
+setting used by standalone upgrades; the shell does not read browser credentials or accept tokens through IPC or dashboard
+forms. The token stays native and is never included in updater snapshots, release metadata or error messages.
+
+With this token, native discovery resolves the stable release or explicit prerelease tag through the fixed repository's
+GitHub API, rejects drafts/channel mismatches and selects assets by exact name and numeric asset ID. Metadata and its detached
+signature come from the same selected release. Its tag must match the authenticated manifest version; package requests
+resolve the immutable signed version's release. API-provided download URLs are ignored. Credentials are sent only to the
+initial fixed-repository API request, never to GitHub web downloads, redirected requests or the asset CDN. Redirects back
+into the API, untrusted hosts, insecure URLs and credential-bearing URLs are rejected. Errors are redacted rather than
+including response bodies, token values or signed CDN URLs. Inaccessible private releases require corrected native token
+configuration or manual access; the dashboard has no credential-forwarding fallback.
+
+The shell retains at most one verified package in memory. Cancellation aborts the request, clears cached bytes and invalidates
+late progress/completion. Reopening the dashboard reads the shell's current status; **Refresh desktop status** reconciles an
+unknown IPC response without replaying a request. Progress is polled only while a native request is active. Quitting the shell
+discards an uninstalled download. Once installation begins, the shell safely extracts and verifies the application seal,
+copies an independent recovery helper, and persists a private operation journal before draining the daemon.
+
+### Signed desktop release metadata
+
+New release workflows record the desktop build identity and require every enabled target's complete package inventory.
+After Debian version normalization, the protected `release-signing` job authenticates package names, byte sizes,
+SHA-256 hashes and expected daemon build identities in `desktop-release.json`, with an Ed25519 signature in
+`desktop-release.json.sig`. A desktop build must match the corresponding CLI release build identity.
+Each normalized Debian package also receives a detached Ed25519 signature document named `<package>.deb.sig.json`.
+Missing packages or build records and inconsistent identities prevent publication. The existing pinned release key
+and protected signing credentials are used; private credentials are never embedded in dashboard assets.
+
+The shell now includes the updater plugin, enables updater artifacts and pins the existing protected release key in
+Tauri's Minisign public-key format. The protected signing job produces Tauri-compatible prehashed Minisign `.sig` files
+for the complete macOS `.app.tar.gz`, AppImages and normalized Debian packages. No signing secret enters the desktop
+build matrix. macOS packaging explicitly ad-hoc seals the sidecar, executable and application before creating both the
+disk image and updater archive; this is not Developer ID signing or notarization.
+
+`latest.json` binds immutable tag download URLs and signatures to the expected build identity, assets hash, size and
+SHA-256 hash. Its `notes` preserve the matching `CHANGELOG.md` section used by the release-notes generator (an exact
+candidate section takes precedence over the stable section). Its RFC3339 UTC `pub_date` records the publication
+metadata's issuance time in the protected signing job, not a later GitHub API `published_at` value. Missing notes or an
+invalid date stop updater publication. `latest.json.sig.json` authenticates all those fields with the pinned release key.
+Stable discovery uses GitHub's latest stable release; prerelease manifests point to their explicit release tag and require opt-in.
+Linux entries are format-specific (`linux-x86_64-appimage`, `linux-x86_64-deb`, and their `aarch64` equivalents):
+a future native adapter must choose the installed format explicitly. A Debian signature does not authorize package
+installation or provide a privileged adapter. The published `desktop-updater.pub` is informational, not a trust source.
+
+Publication alone does not enable desktop apply support. The macOS installer additionally validates ownership and writability,
+binds installation to the confirmed review and re-verifies cached package bytes. Linux and Debian remain review/download only.
+Private releases require the native upgrade-token configuration above or GitHub access through the manual download flow.
+Stable users must not receive prereleases without explicit opt-in.
+
+### Recovery guidance
+
+Upgrade journals and offline snapshots live under `$ARISE_HOME/state/upgrades` and `$ARISE_HOME/backups/upgrades`.
+Desktop operations retain `plan.json`, launch intent/receipts, `helper.log`, a copied home worker and
+`previous.app` in a private `.arise-update-<nonce>` sibling of the installed application. The helper runs outside the app,
+requires clean owned-sidecar shutdown and the authoritative server home lease before snapshotting or restoring data.
+The copied worker reuses verified server snapshots under `$ARISE_HOME/backups/upgrades/<nonce>` and holds the lease
+through the entire operation, including ledger-based restoration without renaming the home or its lock. The helper swaps the complete application. The candidate
+starts in maintenance; its version, build identity, boot proof, database and assets must pass before work resumes.
+
+A pre-commit failure stops only the identified candidate, restores the previous application and offline home, verifies
+the old daemon, and resumes it. Failed snapshot entries and applications are retained for diagnosis. A candidate first
+persists a transaction-bound launch receipt and cannot initialize Tauri or its daemon until the helper durably acknowledges
+its PID and process identity. Recovery cancels the launch intent before reconciling even an unacknowledged child;
+uncertain ownership refuses data restoration. An interrupted helper
+uses its durable phase and an exclusive lock to resume recovery. Commit-response ambiguity never triggers data rollback:
+the helper reconciles the actual running identity and maintenance state first. Reopened dashboards show committed,
+rolled-back or recovery-required outcomes without resubmitting installation.
+
+For manual recovery, retain logs and backups outside the installation being replaced. If the new application fails before accepting work, quit it and restore the previous
+application and a compatible offline home backup together. Never restore an old data snapshot automatically after the
+candidate has accepted work: doing so loses new data. Preserve logs, backups and any operation journals when the outcome
+is uncertain, keep work paused and establish which version last accepted work before recovery.
+
+The isolated local acceptance builds two real versions, ad-hoc seals them, signs localhost release metadata and packages
+with a throwaway key, preserves a pending approval across upgrade and rollback, rejects tampered downloads and wrong keys,
+and injects helper death immediately after spawning a candidate but before persisting its PID acknowledgement:
+
+```bash
+ARISE_DESKTOP_E2E=1 bun test --timeout 600000 scripts/desktop-e2e-build.test.ts
+ARISE_DESKTOP_E2E=1 bun test --timeout 600000 scripts/desktop-update-e2e.test.ts
+```
+
+Evidence, build logs, helper journals and isolated homes remain under the path recorded in ignored
+`local/desktop-e2e-path`. The test-only compile feature uses a separate application identifier and accepts only an explicit
+localhost release endpoint; production builds cannot override their pinned trust through these test settings.
+Production and other-platform evidence belongs to #120. Local evidence does not establish notarized `/Applications`
+or Linux/Debian/Windows acceptance. Do not upload or edit a PR automatically; attach retained evidence during the review handoff.
+
 ## OpenCode
 
 The desktop bundle does not download or install an agent runtime automatically. Before using agents, install the shared arise-managed OpenCode runtime matching the client dependency using `bun run runtime:install` from a source checkout, or the helper in a verified new CLI release archive; see [Setup](setup.md#opencode-runtime). The app can start without it for diagnosis: the dashboard shows a setup banner, `arise doctor` warns, and agent steps fail. A personal OpenCode on `PATH` is not a substitute. After installation use **Restart daemon** from the tray. Provider login remains separate from your personal OpenCode login.
@@ -135,5 +295,9 @@ bun run desktop:build
 ```
 
 This compiles the `arise` binary for the current machine, copies it to `packages/desktop/src-tauri/binaries/arise-<target triple>` (`bun run desktop:sidecar`), and runs `tauri build`. Bundles are written to `packages/desktop/src-tauri/target/release/bundle/`. On macOS the `.dmg` step styles the window through Finder; in a session without a desktop (SSH, CI) run it with `CI=true` to skip that. To run the app against a source checkout during development, use `bun run --filter @arise/desktop dev` after preparing the sidecar.
+
+Updater-enabled local builds require Tauri signing credentials. For an unsigned development bundle, prepare the binary
+and sidecar as above, then use `bun run --filter @arise/desktop build --no-sign`. Do not publish that bundle directly;
+the release workflow seals macOS applications and signs the final updater bytes in the protected signing job.
 
 The app version is kept in lockstep with the repository: `bun run desktop:version` checks `package.json`, the desktop `package.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, and `bun run desktop:version --set <version>` rewrites the desktop files.

@@ -21,20 +21,20 @@ export interface Display {
   lane: Lane;
 }
 
-const CLEARED: Display = { status: "cleared", lane: "cleared" };
+const DONE: Display = { status: "done", lane: "done" };
 
 export function parseHint(v: unknown): StatusHint | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const { status, lane } = v as { status?: unknown; lane?: unknown };
   if (typeof status !== "string") return undefined;
-  const lanes: unknown[] = ["needs_you", "working", "waiting", "ready", "cleared"];
+  const lanes: unknown[] = ["needs_you", "working", "waiting", "done"];
   return lanes.includes(lane) ? { status, lane: lane as Lane } : undefined;
 }
 
 export function deriveDisplay(f: QuestFacts): Display {
-  if (f.completed) return CLEARED;
-  if (f.terminated) return { status: "terminated", lane: "cleared" };
-  if (f.stepsComplete) return CLEARED;
+  if (f.completed) return DONE;
+  if (f.terminated) return { status: "terminated", lane: "done" };
+  if (f.stepsComplete) return DONE;
   if (f.pause !== undefined && !f.needsHuman) return { status: f.pause === "retry" ? "retrying" : "paused", lane: "waiting" };
   if (f.hint?.lane === "needs_you") return f.hint;
   if (f.approvalWait) return { status: "awaiting_approval", lane: "needs_you" };
@@ -48,4 +48,4 @@ export function deriveStatus(f: QuestFacts): DisplayStatus {
   return deriveDisplay(f).status;
 }
 
-export const LANE_ORDER: Lane[] = ["needs_you", "working", "waiting", "ready", "cleared"];
+export const LANE_ORDER: Lane[] = ["needs_you", "working", "waiting", "done"];

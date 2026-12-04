@@ -12,6 +12,8 @@ import { LoadingIndicator } from "./EmptyState";
 import { ActionLabel, Icon, type IconName } from "./Icon";
 import { ProviderAlternatives } from "./ProviderAlternatives";
 import { ProviderConnectionHelp } from "./ProviderConnectionHelp";
+import { CodeBlock } from "./LogBlock";
+import { shellBlock } from "../log-format";
 
 const methodIcons: Record<Method["kind"], IconName> = { key: "key", oauth: "external", command: "terminal", external: "users", env: "braces" };
 
@@ -49,7 +51,7 @@ function MethodForm({ method, connection, label, provider }: {
       <ProviderFields fields={fields} answer={answer} onChange={(name, value) => setAnswer((current) => ({ ...current, [name]: value }))} />
       {method.kind === "command" && <div className="grid gap-2 text-md text-muted">
         <p>Arise will run the runtime-provided sign-in command on the daemon host. Continue only if you trust it.</p>
-        <pre className="overflow-x-auto border border-line bg-bg p-3 font-mono text-xs">{(method.command ?? []).join(" ")}</pre>
+        <CodeBlock block={shellBlock((method.command ?? []).join(" "))} className="m-0 border border-line bg-bg p-3 text-xs" />
       </div>}
       {method.kind === "external" && <p className="text-md text-muted">Connect using the credentials and settings required by this method.</p>}
       <ProviderConnectionHelp provider={provider} method={method} />

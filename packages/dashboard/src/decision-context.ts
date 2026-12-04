@@ -69,7 +69,7 @@ function approvalTarget(data: QuestDetail): Decision | null {
 
 export function decisionOf(data: QuestDetail): Decision | null {
   const plan = data.plan;
-  if (plan?.state === "asking" && data.lane !== "cleared") {
+  if (plan?.state === "asking" && data.lane !== "done") {
     return { kind: "questions", plan, key: `questions:${plan.questionRounds}`, heading: `Questions · round ${plan.questionRounds}`, text: "" };
   }
   if (data.lane !== "needs_you") return null;

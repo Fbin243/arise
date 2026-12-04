@@ -7,6 +7,7 @@ import { api, problemsOf } from "../api";
 import type { DeliveryView, WebhookView } from "../api";
 import { Badge } from "../components/Badge";
 import { CardTriggers, useTriggerIndex } from "../components/CardTriggers";
+import { CodeEditor } from "../components/CodeEditor";
 import type { TriggerIndex } from "../triggers-model";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
@@ -18,7 +19,7 @@ import { matchesQuery } from "../filter";
 import { parseJson } from "../json";
 import type { Route } from "../router";
 import { formatSchedule } from "../time";
-import { button, field, num, surface, table, tableBox, td, th } from "../ui";
+import { button, num, surface, table, tableBox, td, th } from "../ui";
 import { webhooksConfig } from "./registry-configs";
 
 
@@ -84,12 +85,7 @@ function SendTest({ id }: { id: string }) {
   });
   return (
     <div className="flex flex-col gap-2">
-      <textarea
-        className={`${field} min-h-20 w-full font-mono`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label="Test payload"
-      />
+      <CodeEditor language="json" minHeight="5rem" value={text} onChange={setText} ariaLabel="Test payload" />
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={send.isPending} onClick={() => send.mutate()}>
           <ActionLabel icon="send" label="Send test" showLabel />

@@ -19,6 +19,7 @@ import { maintenanceGuard } from "./maintenance.js";
 import { upgradeRoutes } from "./routes-upgrade.js";
 import { upgradeOperationRoutes } from "./routes-upgrade-operations.js";
 import { upgradeControlRoutes } from "./routes-upgrade-control.js";
+import { desktopUpgradeRoutes } from "./routes-desktop-upgrade.js";
 import { accountRoutes } from "./accounts-routes.js";
 import { modelPricesRoutes } from "./model-prices-routes.js";
 import { automationRoutes } from "./routes-automation.js";
@@ -36,6 +37,7 @@ import { systemRoutes } from "./routes-system.js";
 import { watchRoutes } from "./routes-watch.js";
 import { questPageRoutes } from "./routes-quest-pages.js";
 import { transcriptPageRoutes } from "./routes-transcript-pages.js";
+import { workdirRoutes } from "./routes-workdir.js";
 
 export interface HttpDeps {
   auth: ApiAuth;
@@ -141,6 +143,15 @@ export function createApi(d: HttpDeps) {
     .route("/", upgradeRoutes(upgrade, d.upgradeCoordinator))
     .route("/", upgradeOperationRoutes(d.upgradeCoordinator))
     .route("/", upgradeControlRoutes(d.upgradeControl))
+    .route(
+      "/",
+      desktopUpgradeRoutes({
+        home: dirname(d.stopFile),
+        gate: d.engine.maintenance,
+        identity: d.identity ?? (() => processIdentity()),
+        auth: d.auth,
+      }),
+    )
     .route("/", questRoutes({ engine: d.engine, activity: d.activity }))
     .route("/", questPageRoutes(d.engine))
     .route(
@@ -152,6 +163,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
+    .route("/", workdirRoutes(d.engine))
     .route("/", accountRoutes(d.accounts))
     .route("/", modelPricesRoutes(d.engine.store.catalogs))
     .route(

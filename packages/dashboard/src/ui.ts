@@ -32,7 +32,6 @@ export const actions = "my-3 flex flex-wrap items-center gap-2";
 export const backdrop = "fixed inset-0 z-9 cursor-default bg-bg/75 motion-fade";
 export const panel =
   "fixed inset-y-0 right-0 z-10 flex w-[min(37.5rem,100%)] motion-drawer flex-col overflow-x-hidden overflow-y-auto border-l border-accent/40 bg-bg-2 px-5 pt-0 pb-5 *:shrink-0";
-export const panelBody = "mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 pb-5 *:shrink-0";
 export const panelHeader = "sticky top-0 z-1 -mx-5 mb-1 flex items-start justify-between gap-3 border-b border-line bg-bg-2 px-5 pt-4 pb-3";
 export const panelTitle = "mt-1.5 font-display text-2xl leading-tight font-semibold wrap-anywhere";
 export const terminal = "overflow-y-auto border border-line bg-bg px-3 py-2 font-mono text-xs";
@@ -49,24 +48,21 @@ export const laneMark: Record<Lane, string> = {
   needs_you: "bg-bad",
   working: "bg-accent",
   waiting: "bg-warn",
-  ready: "bg-ok",
-  cleared: "bg-ok",
+  done: "bg-ok",
 };
 
 export const laneText: Record<Lane, string> = {
   needs_you: "text-bad",
   working: "text-accent",
   waiting: "text-warn",
-  ready: "text-ok",
-  cleared: "text-ok",
+  done: "text-ok",
 };
 
 export const cardEdge: Record<Lane, string> = {
   needs_you: "border-l-bad",
   working: "border-l-accent",
   waiting: "border-l-warn",
-  ready: "border-l-ok",
-  cleared: "border-l-ok/60",
+  done: "border-l-ok/60",
 };
 
 export const stepTone: Record<"done" | "current" | "todo", string> = {
@@ -78,7 +74,7 @@ export const stepTone: Record<"done" | "current" | "todo", string> = {
 const pillTones: [string[], string][] = [
   [["working", "idle"], "border-accent/50 text-accent"],
   [["pr_open", "review_pending", "draft", "waiting"], "border-line-2 text-fg"],
-  [["cleared", "mergeable", "approved"], "border-ok/50 text-ok"],
+  [["done", "mergeable", "approved"], "border-ok/50 text-ok"],
   [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "border-bad/50 text-bad"],
   [["awaiting_answers", "awaiting_plan", "awaiting_approval"], "border-warn/50 text-warn"],
 ];
@@ -106,7 +102,6 @@ export const transcriptPre = "my-1 font-[inherit] wrap-anywhere whitespace-pre-w
 export const transcriptSummary = "cursor-pointer";
 export const transcriptEmpty = "py-1.5 text-dim";
 export const transcriptIoLabel = `${label} mt-1.5 text-3xs`;
-export const transcriptToolPre = "my-1 border border-line bg-panel px-2 py-1.5 font-[inherit] wrap-anywhere whitespace-pre-wrap text-code";
 
 const badge = "border px-1 text-3xs uppercase";
 type TranscriptPresentation = ToolCategory | TranscriptEntry["kind"];
@@ -137,5 +132,4 @@ export const toolStatusTone: Record<Extract<TranscriptEntry, { kind: "tool" }>["
 export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;
 export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
 export const planTitle = "font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
-export const planPre = "border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
 export const questionSet = "mb-2.5 border border-line bg-bg-2 px-3 py-2.5";

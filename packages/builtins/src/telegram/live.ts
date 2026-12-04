@@ -49,7 +49,7 @@ export function pageLines(state: LiveState): string[] {
 }
 
 const BAD = /fail|error|penalty|reject|conflict|interrupt/;
-const GOOD = /pass|approv|merged|cleared|done|ready|green/;
+const GOOD = /pass|approv|merged|done|green/;
 
 function eventIcon(kind: string): string {
   if (BAD.test(kind)) return "🔴";

@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { FieldSpec } from "../fields";
 import { asNumber, asString, asStringMap, asStrings, listToText, mapToText, parseJson, textToList, textToMap } from "../json";
 import { useScope } from "../scope";
+import { CodeEditor } from "./CodeEditor";
 import { Dropdown } from "./Dropdown";
 import { ModelSelect } from "./ModelSelect";
 import { field, fieldLabel, hint } from "../ui";
@@ -79,13 +80,12 @@ function JsonField({ spec, value, onChange, onJsonEdit }: Props) {
   });
   return (
     <>
-      <textarea
-        className={`${fieldClass} font-mono text-sm`}
-        rows={spec.rows ?? 4}
+      <CodeEditor
+        language="json"
+        minHeight={`${String(Math.max(spec.rows ?? 4, 3) * 1.6 + 0.75)}rem`}
         value={current?.text ?? source}
-        aria-label={spec.label}
-        onChange={(e) => {
-          const next = e.target.value;
+        ariaLabel={spec.label}
+        onChange={(next) => {
           const base = current?.base ?? source;
           const parsed = next.trim() === "" ? { ok: true as const, value: undefined } : parseJson(next);
           const error = parsed.ok ? null : parsed.error;

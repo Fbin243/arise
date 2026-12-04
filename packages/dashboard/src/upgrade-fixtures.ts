@@ -12,7 +12,7 @@ export function identityFixture(): Awaited<ReturnType<typeof api.version>> {
   return {
     productVersion: "1.1.0", buildId: "build-new", assetsHash: "assets-new", apiVersion: 1,
     configVersion: 1, schemaIndex: 1, bootId: "boot-new", upgradeProtocolVersion: 1,
-    installation: { kind: "standalone-binary", canApply: true, reason: "supported", destination: "/fixture/arise", manual: null },
+    installation: { kind: "standalone-binary", applyMechanism: "daemon", canApply: true, reason: "supported", destination: "/fixture/arise", manual: null },
   };
 }
 

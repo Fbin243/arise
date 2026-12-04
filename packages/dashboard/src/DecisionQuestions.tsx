@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { PlanQuestion, PlanView } from "./api";
 import { ActionLabel } from "./components/Icon";
-import { field, option, planPre, primaryButton, questionSet } from "./ui";
+import { Markdown } from "./components/Markdown";
+import { field, option, primaryButton, questionSet } from "./ui";
 
 interface Answer {
   part: string;
@@ -127,7 +128,7 @@ function FreeformAnswers({ text: questions, pending, onSubmit }: { text: string 
   const [text, setText] = useState("");
   return (
     <div className="flex flex-col gap-2">
-      <pre className={`${planPre} wrap-anywhere`}>{questions?.trim() ? questions : "No question details were supplied."}</pre>
+      <div aria-label="Open questions" className="border border-line bg-bg p-2.5 text-sm wrap-anywhere"><Markdown text={questions?.trim() ? questions : "No question details were supplied."} /></div>
       <textarea
         className={`${field} min-h-18 w-full`}
         value={text}

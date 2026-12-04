@@ -4,7 +4,7 @@ import { act, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageFindScope } from "./PageFind";
 import { ExpandableText } from "./ExpandableText";
 import { Pager, usePaging } from "./Pager";
-import { useShortcuts } from "../use-shortcuts";
+import { useKeymap } from "../use-keymap";
 import { useFindReveal, usePageFindQuery } from "../page-find-state";
 import { registerDismissLayer } from "../dismissal";
 import { findInPage } from "../page-find";
@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 function Shortcuts({ children }: { children: ReactNode }) {
-  useShortcuts({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
+  useKeymap({ onHelp: () => undefined, onCloseHelp: () => undefined, onPalette: () => undefined, onModels: () => undefined });
   return children;
 }
 
@@ -238,7 +238,7 @@ test("indexed event search reaches hidden rows without mounting the entire event
   await act(async () => { await Bun.sleep(200); });
   expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe(longDetail);
   await key(required("[data-page-find] input"), "Escape");
-  await act(async () => { [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more earlier events"))?.click(); });
+  await act(async () => { const more = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more events")); expect(more?.nextElementSibling?.querySelector("tbody")).not.toBeNull(); more?.click(); });
   expect(document.querySelectorAll("tbody tr").length).toBeGreaterThan(40);
 });
 

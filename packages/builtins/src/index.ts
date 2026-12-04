@@ -31,8 +31,28 @@ export { type ChatBackend, createChatBackend, createHttpAccounts } from "./teleg
 export { type TelegramClient, setupTelegram } from "./telegram/setup.js";
 export { type WorktreeListItem, formatWorktreeList } from "./telegram/worktree-format.js";
 export { AUTO_BASE } from "./git/base.js";
+export { branchComparison, exportPatch, PatchLimitError, resolveRevision, revisionChanges, revisionPatch } from "./git/workdir-history.js";
 export { createGitRepo } from "./git/repo.js";
 export { planWorktreeSwitch, resolveWorktree, type WorktreeSwitchInput, type WorktreeSwitchPlan } from "./git/switch.js";
 export type { AgentCall, AgentLink, GitRepo, RepoDir } from "./git/types.js";
+export { comparisonOf, isGitWorkdir, listChanges, type Comparison } from "./git/workdir-changes.js";
+export { UnsafePathError, requireFile, resolveInside } from "./git/workdir-paths.js";
+export { listEntries, readContent, readPatch } from "./git/workdir-read.js";
+export { type HunkRevert, type RestorePath, affectedPaths, restoreFiles, revertHunks, splitByPresence } from "./git/workdir-restore.js";
+export { createSnapshot, dropSnapshot, listSnapshots, undoSnapshot } from "./git/workdir-snapshot.js";
+export type {
+  ChangeKind,
+  ChangeState,
+  ContentRev,
+  DiffHunk,
+  DiffLine,
+  FileChange,
+  FileContent,
+  FilePatch,
+  RevertTarget,
+  SnapshotInfo,
+  TreeEntry,
+  WorkdirChanges,
+} from "./git/workdir-types.js";
 export type { BuiltinService, ServiceHandle } from "./service.js";
 export { resolveGithubToken } from "./github/token.js";

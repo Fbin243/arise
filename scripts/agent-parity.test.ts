@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { agentParityBaseline } from "./agent-parity-map.js";
 import { agentParityReport, inspectCommand, reviewMapping } from "./agent-parity.js";
 
-test("the reviewed baseline covers all 186 distinct mounted IDs and names actual commands", async () => {
+test("the reviewed baseline covers all 196 distinct mounted IDs and names actual commands", async () => {
   const report = await agentParityReport();
-  expect(report.baselineCount).toBe(186);
-  expect(new Set(agentParityBaseline.map((row) => row.operation)).size).toBe(186);
+  expect(report.baselineCount).toBe(196);
+  expect(new Set(agentParityBaseline.map((row) => row.operation)).size).toBe(196);
   expect(report.removed).toEqual([]);
-  expect(report.catalogCount).toBe(186 + report.deferred.length);
+  expect(report.catalogCount).toBe(196 + report.deferred.length);
   expect(report.records.flatMap((row) => row.issues.filter((issue) => issue !== "No named CLI command"))).toEqual([]);
   expect(report.records.filter((row) => row.command.length === 0).map((row) => row.operation)).toEqual([]);
   expect(report.summary.knownGaps).toBe(0);

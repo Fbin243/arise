@@ -25,13 +25,12 @@ import { repositoryContext } from "../repository-links";
 import { factLinks } from "../links";
 import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
+import { PromptArea } from "../components/PromptArea";
+import { WorkdirBrowser } from "../components/changes/WorkdirBrowser";
 import {
   actions,
-  field,
   ghostButton,
   muted,
-  panelBody,
-  panelHeader,
   panelTitle,
   pill,
   primaryButton,
@@ -70,7 +69,7 @@ function flagsOf(data: QuestDetail): Flags {
     blocked,
     needsGuidance: blocked && pr === null,
     paused,
-    canPause: !paused && !blocked && data.lane !== "cleared" && data.stage !== "done",
+    canPause: !paused && !blocked && data.lane !== "done" && data.stage !== "done",
   };
 }
 
@@ -164,14 +163,7 @@ function GuidanceForm({ id }: { id: string }) {
         if (value.trim()) resume.mutate(value);
       }}
     >
-      <textarea
-        className={`${field} w-full resize-y`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Guidance for the agent"
-        aria-label="Guidance for the agent"
-        rows={3}
-      />
+      <PromptArea value={value} onChange={onChange} label="Guidance for the agent" />
       <button type="submit" className={primaryButton} disabled={resume.isPending}>
         <ActionLabel icon="play" label="Resume" showLabel />
       </button>
@@ -193,20 +185,14 @@ function SteerForm({ id }: { id: string }) {
   });
   return (
     <form
-      className="my-3 flex gap-2"
+      className="my-3 flex items-end gap-2"
       onSubmit={(ev) => {
         ev.preventDefault();
         if (value.trim()) steer.mutate(value);
       }}
     >
-      <input
-        className={`${field} flex-1`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Steer the agent"
-        aria-label="Steer the agent"
-      />
-      <IconButton icon="send" label="Send" tone="primary" type="submit" />
+      <PromptArea value={value} onChange={onChange} label="Steer the agent" rows={2} className="flex-1" />
+      <IconButton icon="send" label="Send" tone="primary" type="submit" disabled={steer.isPending} />
     </form>
   );
 }
@@ -279,16 +265,16 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
   );
 });
 
-export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+export function Detail({ id, onClose, initialPath }: { id: string; onClose: () => void; initialPath?: string | null | undefined }) {
   const { data, error } = useQuery({ ...questDetailOptions(id), ...useQuestFallback() });
   return (
     <section aria-label="Quest detail" className="min-w-0">
       <button type="button" className={ghostButton} onClick={onClose}>← Back to Kanban</button>
-      <div className={panelBody}>
+      <div className="flex min-w-0 flex-col pb-5">
         {error && <p role="alert" className={reason}>{error.message}</p>}
         <Reveal loading={!data && !error} fallback={<p className="pt-5 font-mono text-xs text-dim">Loading quest…</p>}>
         {data && <>
-        <header className={panelHeader}>
+        <header className="mb-1 flex min-w-0 items-start justify-between gap-3 border-b border-line bg-bg-2 px-3 pt-4 pb-3">
           <div className="min-w-0">
             <span className={pill(data.status)}><Swap value={statusLabel(data.status)} /></span>
             <h2 className={`${panelTitle} line-clamp-2 wrap-anywhere`} title={data.title}>
@@ -296,7 +282,10 @@ export function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             </h2>
           </div>
         </header>
-        <DetailBody key={data.id} data={data} />
+        {(data.worktree !== null || data.branch !== null) ?
+          <WorkdirBrowser key={data.id} questId={data.id} live={data.activity === "active"} initialPath={initialPath}>
+            <DetailBody data={data} />
+          </WorkdirBrowser> : <DetailBody key={data.id} data={data} />}
         </>}
         </Reveal>
       </div>

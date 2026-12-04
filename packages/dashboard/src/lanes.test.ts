@@ -29,9 +29,9 @@ const q = (over: Partial<Quest>): Quest => ({
 
 describe("lanes", () => {
   it("groups and sorts newest first", () => {
-    const g = groupByLane([q({ id: "a", updatedAt: 1 }), q({ id: "b", updatedAt: 5 }), q({ id: "c", lane: "cleared" })]);
+    const g = groupByLane([q({ id: "a", updatedAt: 1 }), q({ id: "b", updatedAt: 5 }), q({ id: "c", lane: "done" })]);
     expect(g.working.map((x) => x.id)).toEqual(["b", "a"]);
-    expect(g.cleared).toHaveLength(1);
+    expect(g.done).toHaveLength(1);
   });
   it("formats durations", () => {
     expect(formatDuration(5000)).toBe("5s");
@@ -49,7 +49,7 @@ describe("presentation helpers", () => {
     expect(stageIndex("verifying")).toBe(2);
     expect(stageIndex("queued")).toBe(-1);
     expect(toneOf("verify_fail")).toBe("bad");
-    expect(toneOf("quest_cleared")).toBe("ok");
+    expect(toneOf("quest_done")).toBe("ok");
     expect(toneOf("quest.completed")).toBe("ok");
     expect(toneOf("quest.blocked")).toBe("bad");
     expect(toneOf("agent:implementer")).toBe("agent");

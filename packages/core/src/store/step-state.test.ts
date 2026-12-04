@@ -56,8 +56,8 @@ test("stores sessions, pauses, hints and the rerun flag at quest scope", () => {
   expect(s.pausedQuests()).toEqual([{ questId: "q", pause: { reason: "quota", until: 50 } }]);
   s.clearPause("q");
   expect(s.pausedQuests()).toEqual([]);
-  s.setHint("q", { status: "x", lane: "ready" });
-  expect(s.hint("q")).toEqual({ status: "x", lane: "ready" });
+  s.setHint("q", { status: "x", lane: "waiting" });
+  expect(s.hint("q")).toEqual({ status: "x", lane: "waiting" });
   s.setHint("q", null);
   expect(s.hint("q")).toBeUndefined();
   expect(s.rerun("q")).toBe(false);

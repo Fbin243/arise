@@ -11,8 +11,9 @@ import { parseJson } from "../../json";
 import { useFindReveal } from "../../page-find-state";
 import { navigate } from "../../router";
 import { useScope } from "../../scope";
-import { field, ghostButton, hint, surface } from "../../ui";
+import { ghostButton, hint, surface } from "../../ui";
 import { Badge } from "../Badge";
+import { CodeEditor } from "../CodeEditor";
 import { ProblemList, WarningList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
 import { EditorLayout } from "../EditorLayout";
@@ -76,13 +77,7 @@ function IntegrationConfig({ ext }: { ext: ModuleView }) {
         },
       }}
     >
-      <textarea
-        disabled={save.isPending}
-        className={`${field} min-h-32 w-full font-mono`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={`${ext.id} config`}
-      />
+      <CodeEditor language="json" disabled={save.isPending} minHeight="8rem" value={text} onChange={setText} ariaLabel={`${ext.id} config`} />
       {save.error && <ProblemList problems={problemsOf(save.error)} />}
       {changed && <p className={hint}>Configuration changed on the server. Your draft is preserved.</p>}
     </EditorLayout>

@@ -16,8 +16,23 @@ describe("code-quest end to end", () => {
     expect(Object.keys(h.status(id))).toEqual(STEPS);
     expect(Object.values(h.status(id)).every((s) => s === "success")).toBe(true);
     expect(h.gh.calls).toContain("merge");
-    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("done");
     expect(h.engine.automation.watches.records.list({ questId: id, status: "active" })).toEqual([]);
+  });
+
+  it("puts the test evidence in the pull request body", async () => {
+    const h = await makeHarness({ evidence: "ran bun test: 12 passed" });
+    await h.questId();
+    expect(h.gh.bodies).toHaveLength(1);
+    expect(h.gh.bodies[0]).toContain("## Test evidence");
+    expect(h.gh.bodies[0]).toContain("ran bun test: 12 passed");
+  });
+
+  it("blocks for a human instead of opening a pull request without test evidence", async () => {
+    const h = await makeHarness({ evidence: "" });
+    const id = await h.questId();
+    expect(h.gh.calls).not.toContain("openPr");
+    expect(h.engine.store.quests.must(id).needs_human_reason).toContain("no test evidence");
   });
 
   it("keeps waiting while a required check is missing, merges once it succeeds", async () => {

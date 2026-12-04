@@ -5,7 +5,8 @@ import { api, problemsOf } from "../api";
 import { parseFacts } from "../facts";
 import { useToast } from "./Toast";
 import { Collapsible } from "./Collapsible";
-import { field, hint, reason } from "../ui";
+import { CodeEditor } from "./CodeEditor";
+import { hint, reason } from "../ui";
 import { useFindReveal } from "../page-find-state";
 import { draftResult } from "../editor-validation";
 import { EditorLayout } from "./EditorLayout";
@@ -56,13 +57,7 @@ export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId
             check: () => draftResult(parsed.ok ? [] : [parsed.error], "JSON object checked."),
           }}
         >
-          <textarea
-            className={`${field} min-h-48 w-full resize-y font-mono text-xs`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label="Quest facts as JSON"
-            spellCheck={false}
-          />
+          <CodeEditor language="json" className="text-xs" minHeight="12rem" value={text} onChange={setText} ariaLabel="Quest facts as JSON" />
           {!parsed.ok && <span className={reason}>{parsed.error}</span>}
           <p className={hint}>Keys you remove are deleted. The edit is recorded on the timeline.</p>
         </EditorLayout>

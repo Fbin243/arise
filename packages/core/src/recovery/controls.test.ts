@@ -51,6 +51,44 @@ describe("QuestControls", () => {
     expect(t.store.questEvents.list(t.questId).some((e) => e.kind === "goto" && e.detail === "build: use a map")).toBe(true);
   });
 
+  it.each([
+    ["build", ["use a map"]],
+    ["check", ["build"]],
+  ] as const)("goes to %s while a step is running and drops the interrupted result", async (target, prompts) => {
+    const t = setup({ pipelineYaml: BUILD });
+    const entered = new Promise<void>((resolve) => {
+      const base = t.runtime.runAgent.bind(t.runtime);
+      let first = true;
+      t.runtime.runAgent = (a) => {
+        if (!first) return base(a);
+        first = false;
+        a.onSession?.("sess-1");
+        resolve();
+        return new Promise((done) => {
+          t.runtime.abort = async () => {
+            done({ sessionId: "sess-1", text: "late", costUsd: 0, tokens: 0, needsInput: false });
+          };
+        });
+      };
+    });
+    await entered;
+    expect(t.dispatcher.busy(t.questId)).toBe(true);
+    t.dispatcher.controls.gotoStep(t.questId, target, "use a map");
+    await t.dispatcher.idle();
+    expect(t.fake.prompts.map((p) => p.prompt)).toEqual([...prompts]);
+    expect(t.status()).toEqual({ build: "success", check: "success" });
+    expect(t.store.questEvents.list(t.questId).some((e) => (e.detail ?? "").includes("jumped to step"))).toBe(false);
+    expect(t.store.questEvents.list(t.questId).some((e) => e.kind === "goto" && e.detail === `${target}: use a map`)).toBe(true);
+  });
+
+  it("still refuses retry and skip while a step is running", async () => {
+    const t = setup({ pipelineYaml: BUILD });
+    expect(t.dispatcher.busy(t.questId)).toBe(true);
+    expect(() => t.dispatcher.controls.retryStep(t.questId, "build")).toThrow("interrupt it first");
+    expect(() => t.dispatcher.controls.skipStep(t.questId, "build", "")).toThrow("interrupt it first");
+    await t.dispatcher.idle();
+  });
+
   it("refuses to touch a quest that is blocked on a running step", async () => {
     const { t, controls } = await rig();
     t.store.quests.patch(t.questId, { needs_human: 1 });

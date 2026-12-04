@@ -13,6 +13,7 @@ import { awaitUpgradeLaunch, createUpgradeRuntime, resolveUpgradeBoot } from "./
 import { bootConfig } from "./env.js";
 import { processLockDeps } from "./home-lock.js";
 import { registryProblems } from "../upgrade/readiness.js";
+import { writeAtomic } from "../upgrade/fsio.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -48,6 +49,25 @@ describe("maintenance boot policy", () => {
     const sim = fixture();
     expect(resolveUpgradeBoot(sim.home, {})).toBeUndefined();
     new Journal(journalDir(sim.home, sim.plan.id)).append("inspected");
+    expect(() => resolveUpgradeBoot(sim.home, {})).toThrow("unfinished");
+  });
+
+  test("an unfinished desktop handoff holds boot automation independently of standalone workers", () => {
+    const sim = fixture();
+    const file = join(sim.home, "state", "desktop-upgrade.json");
+    const handoff = {
+      operation: "desktop-local-test",
+      nonce: "n".repeat(64),
+      phase: "checking",
+      current: sim.plan.current,
+      target: sim.plan.target,
+    };
+    writeAtomic(file, JSON.stringify(handoff));
+    expect(resolveUpgradeBoot(sim.home, {})).toEqual({ operation: handoff.operation, nonce: handoff.nonce });
+    writeAtomic(file, JSON.stringify({ ...handoff, phase: "rolled-back" }));
+    expect(resolveUpgradeBoot(sim.home, {})).toBeUndefined();
+    writeAtomic(file, JSON.stringify({ ...handoff, phase: "checking" }));
+    sim.journal.append("inspected");
     expect(() => resolveUpgradeBoot(sim.home, {})).toThrow("unfinished");
   });
 
@@ -130,6 +150,50 @@ test("production upgrade runtime exposes local readiness and enables only a vali
     expect(await runtime.upgradeControl.hold(request)).toBe(true);
     expect(holds).toBe(1);
     expect(runtime.upgradeCoordinator.operation(sim.plan.id)?.state).toBe("committing");
+  } finally {
+    ctx.engine.close();
+  }
+});
+
+test("desktop boot cannot activate work until the matching healthy candidate has a commit decision", async () => {
+  const sim = fixture();
+  const ctx = setup();
+  roots.push(ctx.dir);
+  try {
+    new Store(join(sim.home, "arise.db")).close();
+    const dashboard = join(sim.root, "desktop-dashboard");
+    mkdirSync(dashboard);
+    writeFileSync(join(dashboard, "index.html"), "<html></html>");
+    const operation = "desktop-boot-test";
+    const nonce = "n".repeat(64);
+    const file = join(sim.home, "state", "desktop-upgrade.json");
+    const handoff = { operation, nonce, phase: "checking", current: sim.plan.current, target: sim.plan.target };
+    writeAtomic(file, JSON.stringify(handoff));
+    ctx.engine.maintenance.holdAtBoot(operation);
+    let starts = 0;
+    const runtime = createUpgradeRuntime({
+      cfg: bootConfig({ ARISE_HOME: sim.home }),
+      vars: {},
+      service: ctx.engine,
+      boot: { operation, nonce },
+      dashboardDir: dashboard,
+      activate: () => {
+        starts++;
+        return Promise.resolve();
+      },
+      hold: () => Promise.resolve(),
+      report: (error) => {
+        throw error;
+      },
+    });
+    expect(await runtime.upgradeControl.commit({ operation, nonce })).toBe(false);
+    expect(starts).toBe(0);
+    writeAtomic(file, JSON.stringify({ ...handoff, phase: "committing", target: { ...sim.plan.target, buildId: "wrong" } }));
+    expect(await runtime.upgradeControl.commit({ operation, nonce })).toBe(false);
+    writeAtomic(file, JSON.stringify({ ...handoff, phase: "committing" }));
+    expect(await runtime.upgradeControl.commit({ operation, nonce: "wrong" })).toBe(false);
+    expect(await runtime.upgradeControl.commit({ operation, nonce })).toBe(true);
+    expect(starts).toBe(1);
   } finally {
     ctx.engine.close();
   }

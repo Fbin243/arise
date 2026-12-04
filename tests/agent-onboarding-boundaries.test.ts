@@ -95,7 +95,7 @@ test("real onboarding remains at the approval step until the quest decision is s
     expect(await workflowData(setup.client, "arise_quest_decide", decision)).toEqual({ ok: true });
     expect(await completedWorkflow(setup.client, id)).toMatchObject({
       id,
-      status: "cleared",
+      status: "done",
       facts: { authorized: true },
       costUsd: 0,
       sessions: [],
