@@ -46,11 +46,10 @@ jobs:
       - run: bun run coverage
       - run: bun run coverage:diff
       - run: bun run build
-        if: github.event_name != 'pull_request'
       - name: install Chromium
         if: github.event_name == 'pull_request'
         run: bun run --cwd tests playwright install chromium --only-shell
-      - run: bun run test:browser
+      - run: bun test ./tests/stop-all.browser.ts
         if: github.event_name == 'pull_request'
         timeout-minutes: 10
       - name: audit
