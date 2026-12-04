@@ -5,9 +5,20 @@ import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { assetSources, assetsHash, collectAssets, renderEntry } from "../scripts/embed-assets.js";
-import { api, cliStatus, onboardingPipeline, ready, startOnboarding, stopOnboarding } from "./fixtures/agent-onboarding.js";
+import {
+  type OnboardingFixture,
+  cliStatus,
+  onboardingConfig,
+  onboardingPipeline,
+  ready,
+  startOnboarding,
+  stopOnboarding,
+} from "./fixtures/agent-onboarding.js";
 
 const source = resolve(import.meta.dir, "..");
+const requestJson = '{"text":"Verify local setup","source":"cli"}';
+const stdinExample = `printf '%s\\n' '${requestJson}' | arise quest submit --input - --json`;
+const fileExample = "arise quest submit --input request.json --json";
 
 async function binaryFixture(): Promise<{ root: string; binary: string }> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "arise agent binary ")));
@@ -45,11 +56,67 @@ async function binaryFixture(): Promise<{ root: string; binary: string }> {
   return { root, binary };
 }
 
-async function binaryCommand(binary: string, args: string[], cwd: string, env: Record<string, string>) {
-  const child = Bun.spawn([binary, ...args], { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 10_000 });
+async function commandOutput(command: string[], cwd: string, env: Record<string, string>) {
+  const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 10_000 });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  return { stdout, stderr, code };
+}
+
+async function binaryCommand(binary: string, args: string[], cwd: string, env: Record<string, string>) {
+  const { stdout, stderr, code } = await commandOutput([binary, ...args], cwd, env);
   const body: unknown = JSON.parse(stdout);
   return { body, stdout, stderr, code };
+}
+
+async function assertQuestSubmitHelp(binary: string, fixture: OnboardingFixture): Promise<void> {
+  const env = { ...fixture.env, NO_COLOR: "1" };
+  for (const flag of ["--help", "-h"]) {
+    const help = await commandOutput([binary, "quest", "submit", flag], fixture.root, env);
+    expect(help.code).toBe(0);
+    expect(help.stdout).toMatch(/USAGE\s+arise quest submit\b[^\n]*--input/);
+    expect(help.stdout).toMatch(/--input[^\n]*JSON file or - for stdin \(Required\)/);
+    expect(help.stdout).not.toContain("<PROMPT>");
+    expect(help.stdout).toContain("running local daemon with a route that accepts CLI requests");
+    expect(help.stdout).toContain(stdinExample);
+    expect(help.stdout).toContain(fileExample);
+  }
+  const help = await commandOutput([binary, "quest", "--help"], fixture.root, env);
+  expect(help.code).toBe(0);
+  expect(help.stdout).toMatch(/USAGE\s+arise quest\b[^\n]*<PROMPT>/);
+}
+
+async function submitExampleQuests(artifact: { binary: string; root: string }, fixture: OnboardingFixture): Promise<string[]> {
+  const missing = await binaryCommand(artifact.binary, ["quest", "submit", "--json"], fixture.root, fixture.env);
+  expect(missing.code).not.toBe(0);
+  expect(missing.body).toMatchObject({ error: { message: expect.stringContaining("--input") } });
+
+  const literal = await binaryCommand(artifact.binary, ["quest", "--json", "--", "submit"], fixture.root, fixture.env);
+  expect(literal.code).toBe(0);
+  expect(literal.body).toMatchObject({ data: { id: expect.stringMatching(/^[a-f0-9-]{36}$/) } });
+
+  await writeFile(join(fixture.root, "request.json"), `${requestJson}\n`);
+  const env = { ...fixture.env, PATH: `${artifact.root}:${fixture.env["PATH"]}` };
+  const ids: string[] = [];
+  for (const example of [stdinExample, fileExample]) {
+    const result = await commandOutput(["/bin/sh", "-c", example], fixture.root, env);
+    expect(result.code).toBe(0);
+    const accepted: unknown = JSON.parse(result.stdout);
+    if (
+      typeof accepted !== "object" ||
+      accepted === null ||
+      !("data" in accepted) ||
+      typeof accepted.data !== "object" ||
+      accepted.data === null ||
+      !("id" in accepted.data) ||
+      typeof accepted.data.id !== "string"
+    ) {
+      throw new Error("Binary submission did not return an accepted quest ID");
+    }
+    expect(accepted.data.id).toMatch(/^[a-f0-9-]{36}$/);
+    ids.push(accepted.data.id);
+  }
+  expect(new Set(ids).size).toBe(2);
+  return ids;
 }
 
 async function completedQuest(client: Client, id: string): Promise<unknown> {
@@ -66,11 +133,14 @@ async function completedQuest(client: Client, id: string): Promise<unknown> {
 
 test("host binary embeds MCP and skills and completes onboarding without Bun or a source working directory", async () => {
   const artifact = await binaryFixture();
-  const fixture = await startOnboarding([artifact.binary]);
+  const fixture = await startOnboarding([artifact.binary], {
+    "config.yaml": `${onboardingConfig}routes:\n  - match: { source: cli }\n    pipeline: setup-smoke\n  - else: reject\n`,
+  });
   let transport: StdioClientTransport | undefined;
   const client = new Client({ name: "binary-fixture", version: "1" });
   try {
     await ready(fixture);
+    await assertQuestSubmitHelp(artifact.binary, fixture);
     expect((await cliStatus(fixture)).body).toEqual({ data: { ok: true, stop: false } });
     expect(Bun.which("bun", { PATH: fixture.env["PATH"] ?? "/usr/bin:/bin" })).toBeNull();
     const listed = await binaryCommand(artifact.binary, ["agent", "skills", "list", "--json"], fixture.root, fixture.env);
@@ -126,25 +196,15 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
       redirect: "error",
     });
     expect(saved.ok).toBe(true);
-    const response = await api(fixture, "/requests", {
-      text: "Verify local setup",
-      source: "cli",
-      pipeline: "setup-smoke",
-      mode: "autonomous",
-    });
-    const accepted: unknown = await response.json();
-    expect(response.status).toBe(201);
-    if (typeof accepted !== "object" || accepted === null || !("id" in accepted) || typeof accepted.id !== "string") {
-      throw new Error("Binary onboarding did not accept a complete quest identity");
+    for (const id of await submitExampleQuests(artifact, fixture)) {
+      expect(await completedQuest(client, id)).toMatchObject({
+        id,
+        status: "done",
+        costUsd: 0,
+        sessions: [],
+        facts: { "setup.verified": true, "setup.message": "Local deterministic smoke completed." },
+      });
     }
-    expect(accepted.id).toMatch(/^[a-f0-9-]{36}$/);
-    expect(await completedQuest(client, accepted.id)).toMatchObject({
-      id: accepted.id,
-      status: "done",
-      costUsd: 0,
-      sessions: [],
-      facts: { "setup.verified": true, "setup.message": "Local deterministic smoke completed." },
-    });
     expect(listed.stderr).not.toContain(token);
     expect(JSON.stringify(result)).not.toContain(token);
   } finally {

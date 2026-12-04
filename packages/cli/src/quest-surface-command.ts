@@ -17,21 +17,24 @@ export function questDispatchCommands(client: AriseApi): SubCommandsDef {
   };
 }
 
-export function questSurfaceCommands(client: AriseApi): SubCommandsDef {
+export function questSubmitCommand(client: AriseApi) {
+  return defineCommand({
+    meta: { name: "submit", description: "Submit the full request contract" },
+    args: { input: { type: "string", required: true, description: "JSON file or - for stdin" } },
+    async run({ args }) {
+      const body = requestInput(await readInput(args.input));
+      const result = await unwrap(client.hc.api.requests.$post({ json: body }));
+      recordResult(result);
+      console.log(JSON.stringify(result));
+    },
+  });
+}
+
+function questSurfaceCommands(client: AriseApi): SubCommandsDef {
   const api = client.hc.api;
   const id = { type: "positional", required: true, description: "Exact full quest id" } as const;
-  const input = { type: "string", required: true, description: "JSON file or - for stdin" } as const;
   return {
-    submit: defineCommand({
-      meta: { name: "submit", description: "Submit the full request contract" },
-      args: { input },
-      async run({ args }) {
-        const body = requestInput(await readInput(args.input));
-        const result = await unwrap(api.requests.$post({ json: body }));
-        recordResult(result);
-        console.log(JSON.stringify(result));
-      },
-    }),
+    submit: questSubmitCommand(client),
     activity: defineCommand({
       meta: { name: "activity", description: "Read bounded quest activity" },
       args: { id, limit: { type: "string", default: "100", description: "Maximum 1–200 items" } },
