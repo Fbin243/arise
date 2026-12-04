@@ -1,0 +1,44 @@
+$ sed -n '37,40p' source/docs/setup.md
+## Binary
+
+New release CLI archives contain `arise`, `LICENSE`, `NOTICE`, `README.md`, `opencode-version` and `install-runtime.sh`. Choose `darwin-arm64`, `darwin-x64`, `linux-x64` or `linux-arm64`. The previously published RC predates this managed-runtime contract and is not retrofitted by these changes. Use a current source checkout until a release containing runtime metadata is published.
+
+exit=0
+
+$ jq '{tag,version,assets:[.assets[] | select(startswith("arise-"))]}' lab.json
+{
+  "tag": "v1.4.1",
+  "version": "1.4.1",
+  "assets": [
+    "arise-1.4.1-darwin-arm64.tar.gz",
+    "arise-1.4.1-darwin-x64.tar.gz"
+  ]
+}
+exit=0
+
+$ cat dist/*/build-info.json dist/*/opencode-version
+{
+  "version": "1.4.1",
+  "assetsHash": "88f804dc4a228cc1",
+  "buildId": "239318b0a84b090b"
+}
+2.4.2
+exit=0
+
+$ file dist/*/arise
+dist/arise-1.4.1-darwin-arm64/arise: Mach-O 64-bit executable arm64
+exit=0
+
+$ ls -1 dist/arise-1.4.1-darwin-arm64
+LICENSE
+NOTICE
+README.md
+arise
+build-info.json
+install-runtime.sh
+opencode-version
+exit=0
+
+$ bin/arise-lab version --json
+{"data":{"version":"1.4.1","summary":"arise 1.4.1 (api 1, config 1)"}}
+exit=0
