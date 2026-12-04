@@ -1,0 +1,23 @@
+Arise v1.4.1, macOS arm64, isolated lab port 7850. Commands run from lab root.
+
+$ bin/arise-lab registry get --help
+exit=0
+stdout excerpt:
+--scope=<scope>    Explicit user or project scope
+--repo=<repo>    Registered repository for project scope
+
+$ bin/arise-lab --json registry get pipelines lab-ok --scope=invalid
+exit=0
+stdout excerpt: {"id": "lab-ok", "source": "user"}
+
+$ bin/arise-lab --json registry get pipelines lab-ok --scope=project
+exit=0
+stdout excerpt: {"id": "lab-ok", "source": "user"}
+
+$ bin/arise-lab --json registry get pipelines lab-ok --scope=invalid
+exit=0
+stdout excerpt: {"id": "lab-ok", "source": "user"}
+
+$ bin/arise-lab --json registry get pipelines lab-ok --scope=project
+exit=0
+stdout excerpt: {"id": "lab-ok", "source": "user"}
