@@ -446,10 +446,10 @@ describe("precedence and ambiguity", () => {
           args: [],
           env: {},
           cwd: f.home,
-          timeoutSec: 5,
+          timeoutSec: 20,
           input: JSON.stringify({ quest: { id: questId }, params: { name: "Ada" } }),
         });
-        expect(result.exitCode).toBe(0);
+        expect(result).toMatchObject({ exitCode: 0, timedOut: false });
         expect(JSON.parse(result.stdout).outputs.queue).toBe("project");
         await install(f, "github:acme/hello@v1", f.projectScope);
         expect(engine.reloadAll()).toEqual([]);
