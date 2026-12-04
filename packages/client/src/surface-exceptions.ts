@@ -37,6 +37,30 @@ export const surfaceTransportExceptions = [
   },
   {
     listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/prepare",
+    reason: "Native desktop handoff drains the owned daemon before stopping it",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/cancel",
+    reason: "Native desktop handoff cancels preparation before shutdown is sealed",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/seal",
+    reason: "Native desktop handoff closes the cancellation window before stopping the owned daemon",
+  },
+  {
+    listener: "daemon",
+    method: "POST",
+    path: "/api/upgrade/desktop/abort",
+    reason: "Native desktop handoff releases maintenance when the shell cannot complete shutdown",
+  },
+  {
+    listener: "daemon",
     method: "GET",
     path: "/auth",
     reason: "Browser-only one-use code exchange sets a session cookie; use dashboard_login for the sensitive login path",

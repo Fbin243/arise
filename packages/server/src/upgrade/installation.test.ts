@@ -41,6 +41,7 @@ describe("detectInstallation", () => {
     const f = fixture();
     expect(detectInstallation(f.probe)).toMatchObject({
       kind: "standalone-binary",
+      applyMechanism: "daemon",
       canApply: true,
       reason: "ok",
       destination: f.exec,
@@ -55,9 +56,20 @@ describe("detectInstallation", () => {
     expect(result.manual?.steps.join(" ")).toContain("git pull");
   });
 
-  test("desktop sidecars are never applied", () => {
+  test("desktop ownership selects the shell path without claiming updater support from a parent PID", () => {
     const f = fixture();
-    expect(detectInstallation({ ...f.probe, parentPid: 4242 })).toMatchObject({ kind: "desktop-sidecar", canApply: false });
+    expect(detectInstallation({ ...f.probe, parentPid: 4242 })).toMatchObject({
+      kind: "desktop-sidecar",
+      applyMechanism: "desktop",
+      canApply: false,
+      reason: "desktop-updater-unavailable",
+    });
+  });
+
+  test("manual installations never advertise the daemon apply mechanism", () => {
+    const f = fixture(false);
+    expect(detectInstallation(f.probe)).toMatchObject({ applyMechanism: "manual", canApply: false });
+    expect(detectInstallation({ ...f.probe, runtime: "source" })).toMatchObject({ applyMechanism: "manual", canApply: false });
   });
 
   test("package-managed locations are externally managed", () => {

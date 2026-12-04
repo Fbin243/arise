@@ -158,7 +158,7 @@ test("unsupported installations explain manual steps and never expose inspection
   const requests: string[] = [];
   const identity = identityFixture();
   identity.installation = {
-    kind: "desktop-sidecar", canApply: false, reason: "Managed by desktop", destination: "/fixture/app",
+    kind: "desktop-sidecar", applyMechanism: "desktop", canApply: false, reason: "Managed by desktop", destination: "/fixture/app",
     manual: { title: "Update the desktop app", steps: ["Quit Arise", "Replace official app package"], doc: "docs/desktop.md" },
   };
   const { container } = await mount(h(Surface), (url) => {

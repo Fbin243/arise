@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { MANIFEST_FILE, SIGNATURE_FILE, verifyManifest } from "../packages/server/src/upgrade/metadata.ts";
 import { generateSigningKey, publicKeyOf } from "../packages/server/src/upgrade/signing.ts";
 import { TRUSTED_RELEASE_KEYS } from "../packages/server/src/upgrade/trust.ts";
+import { writeDesktopBuild } from "./desktop-artifacts.ts";
+import { expectedAssets } from "./release-config.ts";
+import { extractSection } from "./release-notes.ts";
 import { signRelease, validateReleaseSigner } from "./release-signing.ts";
 import { releaseSigningEnv } from "./release-signing-env.ts";
 import { buildInfoJson } from "./upgrade-manifest.ts";
@@ -14,7 +17,7 @@ const key = generateSigningKey("fixture-only");
 const env = { privateKey: key.privateKeyPem, keyId: key.trusted.keyId, publicKey: key.trusted.publicKey };
 
 test("environment reader accepts explicit fixture-only inputs without reading inherited credentials", () => {
-  expect(releaseSigningEnv({})).toEqual({ privateKey: undefined, keyId: undefined, publicKey: undefined });
+  expect(releaseSigningEnv({})).toEqual({ privateKey: undefined, keyId: undefined, publicKey: undefined, repository: undefined });
   expect(
     releaseSigningEnv({
       ARISE_RELEASE_SIGNING_KEY: env.privateKey,
@@ -22,7 +25,7 @@ test("environment reader accepts explicit fixture-only inputs without reading in
       ARISE_RELEASE_PUBLIC_KEY: env.publicKey,
       OTHER_VALUE: "ignored",
     }),
-  ).toEqual(env);
+  ).toEqual({ ...env, repository: undefined });
 });
 
 test("signing requires independently pinned, unique, active public metadata", () => {
@@ -103,6 +106,33 @@ test("release workflow keeps environment-scoped signing and independently pinned
   expect(workflow).toMatch(/ARISE_RELEASE_PUBLIC_KEY: \$\{\{ vars\.ARISE_RELEASE_PUBLIC_KEY \}\}/);
   expect(workflow).toContain('run: bun scripts/release-signing.ts release "$TAG"');
   expect(workflow).not.toContain("run: bun scripts/upgrade-manifest.ts release");
+});
+
+test("protected signing includes authoritative changelog notes and a single UTC publication date in updater metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "arise-signing-publication-"));
+  try {
+    const stem = "arise-1.2.0-darwin-arm64";
+    const contents = join(root, "package", stem);
+    mkdirSync(contents, { recursive: true });
+    writeFileSync(join(contents, "arise"), "fixture binary");
+    writeFileSync(join(contents, "build-info.json"), buildInfoJson("1.2.0", "fixture-assets"));
+    expect(Bun.spawnSync(["tar", "-czf", join(root, `${stem}.tar.gz`), "-C", join(root, "package"), stem]).exitCode).toBe(0);
+    writeDesktopBuild(root, "darwin-arm64", join(contents, "build-info.json"));
+    for (const name of expectedAssets("1.2.0", [], ["darwin-arm64"]).filter((asset) => !asset.endsWith(".json"))) {
+      writeFileSync(join(root, name), `fixture:${name}`);
+    }
+    const before = Date.now();
+    signRelease(root, "v1.2.0", { ...env, repository: "fixture/releases" }, [key.trusted]);
+    const manifest: { notes: string; pub_date: string } = JSON.parse(readFileSync(join(root, "latest.json"), "utf8"));
+    const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+    expect(manifest.notes).toBe(extractSection(changelog, "1.2.0"));
+    expect(new Date(manifest.pub_date).toISOString()).toBe(manifest.pub_date);
+    expect(Date.parse(manifest.pub_date)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(manifest.pub_date)).toBeLessThanOrEqual(Date.now());
+    expect(existsSync(join(root, "latest.json.sig.json"))).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("signing runbook records tag-only approval risk and separates provisioning from signed execution", async () => {

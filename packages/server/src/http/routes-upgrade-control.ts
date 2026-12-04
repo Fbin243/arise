@@ -4,7 +4,7 @@ import type { UpgradeBootControl } from "../upgrade/boot-control.js";
 import { valid } from "./validate.js";
 
 const controlBody = z.strictObject({
-  operation: z.string().regex(/^[A-Za-z0-9-]{3,64}$/),
+  operation: z.string().regex(/^(?:[A-Za-z0-9-]{3,64}|desktop-[a-fA-F0-9]{64})$/),
   nonce: z.string().min(6).max(128),
 });
 

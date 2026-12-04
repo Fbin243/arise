@@ -140,7 +140,7 @@ test("Rust cache safety retains required desktop jobs and enabled-platform gates
   expect(release.jobs["desktop"]?.strategy?.matrix).toMatch(/^\$\{\{ fromJSON\(needs\.verify\.outputs\.desktop_matrix\) \}\}$/);
   const bundle = release.jobs["desktop"]?.steps.find((step) => step.name === "bundle");
   expect(bundle?.if).toBeUndefined();
-  expect(bundle?.run).toBe('bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" -- --locked');
+  expect(bundle?.run).toBe('bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" --no-sign -- --locked');
   expect(release.jobs["checksums"]?.needs).toEqual(["verify", "cli", "desktop"]);
 });
 
@@ -148,7 +148,7 @@ test("dry runs default to self-hosted Apple silicon with both Darwin CLI archive
   const config = releaseConfig({}, "0.0.0");
   expect(config["tag"]).toBe("v0.0.0");
   expect(JSON.parse(config["desktop_matrix"] ?? "").include).toEqual([
-    { os: ["self-hosted", "macOS", "ARM64", "arise"], triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "dmg" },
+    { os: ["self-hosted", "macOS", "ARM64", "arise"], triple: "aarch64-apple-darwin", target: "darwin-arm64", bundles: "app" },
   ]);
   expect(config["desktop_matrix"]).not.toContain("darwin-x64");
   expect(config["desktop_matrix"]).not.toContain("macos-15-intel");
@@ -158,7 +158,9 @@ test("dry runs default to self-hosted Apple silicon with both Darwin CLI archive
   expect(JSON.parse(config["expected_assets"] ?? "")).toEqual([
     "arise-0.0.0-darwin-arm64.tar.gz",
     "arise-0.0.0-darwin-x64.tar.gz",
+    "darwin-arm64-Arise_0.0.0_aarch64.app.tar.gz",
     "darwin-arm64-Arise_0.0.0_aarch64.dmg",
+    "darwin-arm64-desktop-build.json",
   ]);
 });
 
@@ -175,7 +177,7 @@ test("dispatch tag wins over the ref and optional arm runners require opt-in", (
     "linux-x64",
     "linux-arm64",
   ]);
-  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(9);
+  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(13);
   expect(releaseConfig({ GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v2.0.0" }, "0.0.0")["tag"]).toBe("v2.0.0");
 });
 
@@ -194,7 +196,7 @@ test("Linux needs exact explicit opt-in even when optional desktop ARM is enable
   }
   const config = releaseConfig({ LINUX_RELEASE: "true" }, "1.0.0");
   expect(JSON.parse(config["desktop_matrix"] ?? "").include).toHaveLength(2);
-  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(7);
+  expect(JSON.parse(config["expected_assets"] ?? "")).toHaveLength(10);
 });
 
 test("runner override accepts hosted labels and rejects malformed or injectable values", () => {

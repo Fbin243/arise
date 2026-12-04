@@ -52,6 +52,53 @@ pub fn user_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+pub fn upgrade_token() -> Result<Option<String>, String> {
+    #[cfg(feature = "desktop-update-e2e")]
+    if test_release().is_some() {
+        return Ok(None);
+    }
+    resolve_upgrade_token(env::var("ARISE_UPGRADE_GITHUB_TOKEN"))
+}
+
+#[cfg(feature = "desktop-update-e2e")]
+pub fn test_release() -> Option<(String, String)> {
+    let base = env::var("ARISE_DESKTOP_TEST_RELEASES").ok()?;
+    let pin = env::var("ARISE_DESKTOP_TEST_PIN").ok()?;
+    let url = url::Url::parse(&base).ok()?;
+    if url.scheme() != "http"
+        || url.host_str() != Some("127.0.0.1")
+        || url.port().is_none_or(|port| port == 7777 || port == 0)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path() != "/releases"
+    {
+        return None;
+    }
+    Some((base, pin))
+}
+
+pub fn api_token() -> Option<String> {
+    env::var("ARISE_API_TOKEN").ok()
+}
+
+#[cfg(feature = "desktop-update-e2e")]
+pub fn test_crash_after_spawn() -> bool {
+    test_release().is_some()
+        && std::env::var("ARISE_DESKTOP_TEST_CRASH_AFTER_SPAWN").as_deref() == Ok("1")
+}
+
+fn resolve_upgrade_token(value: Result<String, env::VarError>) -> Result<Option<String>, String> {
+    match value {
+        Ok(value) => Ok(Some(value).filter(|value| !value.is_empty())),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => {
+            Err("invalid native release token configuration".into())
+        }
+    }
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, String> {
         let home = resolve_home(env::var("ARISE_HOME").ok().as_deref(), user_home())?;
@@ -109,6 +156,24 @@ pub fn augment_path(existing: Option<&str>, user_home: Option<&Path>) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_upgrade_credentials_are_optional_and_configuration_errors_are_redacted() {
+        assert_eq!(
+            resolve_upgrade_token(Ok("native-secret".into())),
+            Ok(Some("native-secret".into()))
+        );
+        assert_eq!(resolve_upgrade_token(Ok(String::new())), Ok(None));
+        assert_eq!(
+            resolve_upgrade_token(Err(env::VarError::NotPresent)),
+            Ok(None)
+        );
+        let invalid = resolve_upgrade_token(Err(env::VarError::NotUnicode("secret-value".into())));
+        assert_eq!(
+            invalid,
+            Err("invalid native release token configuration".into())
+        );
+    }
 
     #[test]
     fn product_names_distinguish_sandbox_from_operational_windows() {

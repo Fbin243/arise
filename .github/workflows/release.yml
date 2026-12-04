@@ -174,11 +174,14 @@ jobs:
           bun run desktop:sidecar --target="$TARGET"
       - name: bundle
         timeout-minutes: 40
-        run: bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" -- --locked
+        run: bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" --no-sign -- --locked
+      - name: seal the macOS application and create its disk image
+        if: runner.os == 'macOS'
+        run: bun scripts/desktop-macos.ts "$TRIPLE" "$VERSION" "$RUNNER_TEMP"
       - name: collect
         run: |
           mkdir release
-          find "packages/desktop/src-tauri/target/$TRIPLE/release/bundle" -type f \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) -exec sh -c 'for file do cp "$file" "release/$TARGET-$(basename "$file")"; done' sh {} +
+          find "packages/desktop/src-tauri/target/$TRIPLE/release/bundle" -type f \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name "Arise_${VERSION}_aarch64.app.tar.gz" \) -exec sh -c 'for file do cp "$file" "release/$TARGET-$(basename "$file")"; done' sh {} +
           ls -l release
           [ -n "$(ls release)" ]
           case "$TARGET" in
@@ -188,6 +191,8 @@ jobs:
       - name: normalize Debian package version
         if: runner.os == 'Linux'
         run: bun scripts/debian-version.ts "$VERSION" release/*.deb
+      - name: record desktop build identity
+        run: bun scripts/desktop-artifacts.ts release "$TARGET" dist/build-info.json
       - name: bundle size budget
         run: bun scripts/size-budget.ts 150 release/*
       - name: smoke the macOS bundle

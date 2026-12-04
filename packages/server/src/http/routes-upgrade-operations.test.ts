@@ -31,7 +31,14 @@ function fixture() {
     assetsHash: "assets",
     bootId: "boot",
     upgradeProtocolVersion: 1,
-    installation: { kind: "source" as const, canApply: false, reason: "source-checkout", destination: null, manual: null },
+    installation: {
+      kind: "source" as const,
+      applyMechanism: "manual" as const,
+      canApply: false,
+      reason: "source-checkout",
+      destination: null,
+      manual: null,
+    },
   });
   const service = new UpgradeService({
     home: ctx.home,

@@ -18,7 +18,7 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg", "appimage", "deb"],
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "category": "DeveloperTool",
     "shortDescription": "Desktop shell for the arise daemon",
     "externalBin": ["binaries/arise"],
@@ -31,6 +31,12 @@
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1"]
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IGFyaXNlIHJlbGVhc2UgdXBkYXRlciBwdWJsaWMga2V5ClJXUXVKMXo3ZllhK1FpUk9NTlZPUFlmL0lMbXVJc2h2ME51S2p5U3JyYUJxdDlRbDUzZHF3d0xpCg==",
+      "endpoints": ["https://github.com/Fbin243/arise/releases/latest/download/latest.json"]
     }
   }
 }

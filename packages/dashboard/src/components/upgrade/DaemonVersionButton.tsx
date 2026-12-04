@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { button, field, hint } from "../../ui";
-import type { UpgradeActions } from "../../use-upgrade-actions";
+import { desktopBridge } from "../../desktop-updater";
+import { desktopOwned, type UpgradeActions } from "../../use-upgrade-actions";
 import { useVersion } from "../../use-version";
 import { upgradeApi, type UpgradeChannel, type UpgradeVersions } from "../../upgrade-api";
 import { authFailure } from "../../upgrade-model";
 import { ExternalLink } from "../ExternalLink";
+import { DesktopUpgradeControls } from "./DesktopUpgradeControls";
 import { UpgradeReview } from "./UpgradeReview";
 
 type Installation = NonNullable<ReturnType<typeof useVersion>["identity"]>["installation"];
@@ -49,15 +51,41 @@ function useVersions(channel: UpgradeChannel, open: boolean, automatic: boolean,
   return { query, refresh };
 }
 
+function DesktopUnavailable() {
+  return (
+    <>
+      <h3 className="font-semibold">Desktop updater unavailable</h3>
+      <p>This shell has no compatible recoverable updater. Use a manual installation of an official desktop release.
+        Releases without updater support need one final manual installation when an updater-enabled release becomes available.</p>
+      <p>Wait for running work to finish before quitting. Never replace the bundled daemon with a standalone CLI archive.
+        Debian installations must be updated through the package manager, not replaced with an AppImage.</p>
+    </>
+  );
+}
+
 function ManualUpgrade({ installation }: { installation: Installation }) {
+  const desktop = desktopOwned(installation);
   return (
     <section aria-label="Manual upgrade" className="grid gap-2">
       <h3 className="font-semibold">{installation.manual?.title ?? "Upgrade manually"}</h3>
+      {desktop && <DesktopUnavailable />}
       <p>{installation.reason}</p>
       {installation.manual && <ol>{installation.manual.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
       {installation.manual && <p className={hint}>Documentation: {installation.manual.doc}</p>}
-      <p className={hint}>Only this daemon installation is affected. The desktop shell and a CLI on another machine are not upgraded.</p>
+      {!desktop && <p className={hint}>Only this daemon installation is affected. The desktop shell and a CLI on another machine are not upgraded.</p>}
     </section>
+  );
+}
+
+function InstallationControls({ installation, children }: { installation: Installation | undefined; children: ReactNode }) {
+  if (!installation) return <p>Reconnect to the daemon before upgrading.</p>;
+  const native = desktopBridge();
+  if (native && desktopOwned(installation)) return <DesktopUpgradeControls bridge={native} />;
+  return (
+    <>
+      {children}
+      {(!installation.canApply || desktopOwned(installation)) && <ManualUpgrade installation={installation} />}
+    </>
   );
 }
 
@@ -139,10 +167,11 @@ export function DaemonVersionButton({ actions }: { actions: UpgradeActions }) {
         className="absolute right-0 z-10 grid max-h-[70dvh] w-[min(24rem,85vw)] gap-3 overflow-auto overscroll-contain border border-line bg-panel p-4 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:w-auto">
         <h2 id={`${dialog}-title`} ref={heading} tabIndex={-1} className="font-semibold">Daemon version: {display.text}</h2>
         <p className="break-all">Installation: {installation?.kind ?? "Unavailable"} · {installation?.destination ?? "Unknown destination"}</p>
-        <UpdatePreference preference={preferences} />
-        <ReleaseControls {...{ channel, setChannel, versions, actions }} eligible={installation?.canApply === true && display.tone === "ok"} />
-        {installation?.canApply === false && <ManualUpgrade installation={installation} />}
-        {!installation && <p>Reconnect to the daemon before upgrading.</p>}
+        <InstallationControls installation={installation}>
+          <UpdatePreference preference={preferences} />
+          <ReleaseControls {...{ channel, setChannel, versions, actions }}
+            eligible={installation?.canApply === true && !desktopOwned(installation) && display.tone === "ok"} />
+        </InstallationControls>
       </div>}
     </div>
   );
@@ -162,6 +191,11 @@ function UpdatePreference({ preference }: { preference: ReturnType<typeof useUpg
       {(save.error || query.error) && <p role="alert">{save.error?.message ?? query.error?.message}</p>}
     </div>
   );
+}
+
+export function ScopeAlert() {
+  return <p role="alert">This review belongs to a different daemon or installation. Do not submit it here.
+    Reconnect to its original daemon to establish the outcome before starting another upgrade.</p>;
 }
 
 interface ReleaseControlsProps {
@@ -194,7 +228,8 @@ function ReleaseControls({ channel, setChannel, versions, actions, eligible }: R
       {(query.error || refresh.error) && <p role="alert">{query.error?.message ?? refresh.error?.message}</p>}
       {!actions.recovery && actions.id === null && actions.error && <p role="alert">{actions.error}</p>}
       {eligible && fresh && <ReleasePicker versions={data.versions} actions={actions} disabled={busy} />}
-      {eligible && !actions.recovery && actions.review && <UpgradeReview review={actions.review} pending={busy} onConfirm={actions.confirm} />}
+      {actions.blocked && !actions.recovery && <ScopeAlert />}
+      {eligible && !actions.recovery && actions.review && <UpgradeReview review={actions.review} pending={busy} blocked={actions.blocked} onConfirm={actions.confirm} />}
     </>
   );
 }

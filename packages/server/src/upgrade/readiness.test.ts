@@ -11,7 +11,14 @@ afterEach(() => {
   for (const close of closers.splice(0)) close();
 });
 
-const installation = { kind: "source", canApply: false, reason: "source-checkout", destination: null, manual: null } as const;
+const installation = {
+  kind: "source",
+  applyMechanism: "manual",
+  canApply: false,
+  reason: "source-checkout",
+  destination: null,
+  manual: null,
+} as const;
 
 test("readiness reports phase, build, schema, integrity and proof for the booted operation", () => {
   const ctx = setup();

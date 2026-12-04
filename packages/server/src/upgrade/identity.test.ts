@@ -6,7 +6,14 @@ import { computeBuildId } from "./build-id.js";
 import { buildIdentity, createIdentity } from "./identity.js";
 import type { Installation } from "./installation.js";
 
-const installation: Installation = { kind: "source", canApply: false, reason: "source-checkout", destination: null, manual: null };
+const installation: Installation = {
+  kind: "source",
+  applyMechanism: "manual",
+  canApply: false,
+  reason: "source-checkout",
+  destination: null,
+  manual: null,
+};
 
 test("product, API, config and schema versions stay separate concepts", () => {
   const identity = buildIdentity(undefined);

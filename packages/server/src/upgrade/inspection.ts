@@ -159,6 +159,12 @@ function policyBlockers(deps: InspectionDeps, identity: Identity, release: Relea
       message: `this installation (${identity.installation.kind}) cannot be upgraded in place: ${identity.installation.reason}`,
     });
   }
+  if (identity.installation.kind === "desktop-sidecar" || identity.installation.applyMechanism === "desktop") {
+    blockers.push({
+      code: "desktop-owned",
+      message: "review and apply this desktop update through the owning shell, not the daemon updater",
+    });
+  }
   if (!deps.enabled) blockers.push({ code: "upgrade-disabled", message: "upgrades are disabled by server policy for this host" });
   const problem = releaseProblem(release, deps.platform, deps.arch);
   if (problem !== null && problem.code !== "unsigned-release") blockers.push(problem);

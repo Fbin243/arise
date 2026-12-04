@@ -12,7 +12,14 @@ const identity = {
   configVersion: 1,
   schemaIndex: 1,
   assetsHash: "assets",
-  installation: { kind: "source" as const, canApply: false, reason: "source-checkout", destination: null, manual: null },
+  installation: {
+    kind: "source" as const,
+    applyMechanism: "manual" as const,
+    canApply: false,
+    reason: "source-checkout",
+    destination: null,
+    manual: null,
+  },
 };
 
 test("capability detection distinguishes mounted protocol from readiness, legacy fallback and unsupported versions", async () => {

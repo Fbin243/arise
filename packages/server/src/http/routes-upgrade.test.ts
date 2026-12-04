@@ -22,12 +22,20 @@ afterEach(() => {
 
 const source: Installation = {
   kind: "source",
+  applyMechanism: "manual",
   canApply: false,
   reason: "source-checkout",
   destination: null,
   manual: { title: "t", steps: ["git pull"], doc: "d" },
 };
-const standalone: Installation = { kind: "standalone-binary", canApply: true, reason: "ok", destination: "/u/arise", manual: null };
+const standalone: Installation = {
+  kind: "standalone-binary",
+  applyMechanism: "daemon",
+  canApply: true,
+  reason: "ok",
+  destination: "/u/arise",
+  manual: null,
+};
 
 function appWith(installation: Installation, offline = false, home?: string) {
   const ctx = setup();
@@ -212,6 +220,13 @@ describe("dashboard upgrade endpoints", () => {
 });
 
 describe("GET /api/upgrade/check", () => {
+  it("version responses expose the desktop apply path without enabling it", async () => {
+    const { app, headers } = appWith({ ...standalone, kind: "desktop-sidecar", applyMechanism: "desktop", canApply: false });
+    const response = await app.request("/api/version", { headers });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ installation: { kind: "desktop-sidecar", applyMechanism: "desktop", canApply: false } });
+  });
+
   it("requires authentication", async () => {
     const { app } = appWith(standalone);
     expect((await app.request("/api/upgrade/check")).status).toBe(401);
