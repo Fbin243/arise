@@ -1,0 +1,46 @@
+Arise v1.4.1 released standalone CLI. Both fixture files below were created outside the release source tree.
+docs/agent-setup.md:57: "It requires an explicit existing JSON/JSONC file, not a guessed default path."
+docs/agent-setup.md:57: "Add `--apply` to write the previewed change; it runs without any further confirmation."
+docs/agent-setup.md:59: "Installation requires explicit client, scope and approved destination. Preview first with `--dry-run`; `--apply` writes without further confirmation."
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1 && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab version --json)
+exit 0
+{"data":{"version":"1.4.1","summary":"arise 1.4.1 (api 1, config 1)"}}
+
+Fixture: /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user/qa-opencode.jsonc; regular file: True, symlink: False, original bytes: '{\n  // QA config comment\n  "theme": "system"\n}\n'
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent connect --agent opencode --scope user --config /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user/qa-opencode.jsonc --client-version 2.4.2 --dry-run --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent skills install --agent opencode --scope user --dest /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user/qa-external-skills --dry-run --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent connect --agent opencode --scope user --config /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user/qa-opencode.jsonc --client-version 2.4.2 --apply --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent skills install --agent opencode --scope user --dest /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/user/qa-external-skills --apply --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+
+Fixture after attempts: unchanged=True; export destination exists=False
+
+Fixture: /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo/qa-opencode.jsonc; regular file: True, symlink: False, original bytes: '{\n  // QA config comment\n  "theme": "system"\n}\n'
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent connect --agent opencode --scope project --config /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo/qa-opencode.jsonc --client-version 2.4.2 --dry-run --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent skills install --agent opencode --scope project --dest /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo/qa-external-skills --dry-run --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent connect --agent opencode --scope project --config /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo/qa-opencode.jsonc --client-version 2.4.2 --apply --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree client configuration is forbidden"}}
+
+$ (cd /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo && /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/bin/arise-lab agent skills install --agent opencode --scope project --dest /Users/lap15223/.arise-qa/runs/20261205-021317-v1.4.1/data/lab-repo/qa-external-skills --apply --json)
+exit 1
+{"error":{"code":"CLI_ERROR","message":"Source-tree destinations are forbidden"}}
+
+Fixture after attempts: unchanged=True; export destination exists=False
