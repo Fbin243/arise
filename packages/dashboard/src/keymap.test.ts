@@ -210,6 +210,13 @@ describe("typing guard", () => {
     expect(isRepeatableChord("k", effectiveKeymap({}))).toBe(true);
     expect(isRepeatableChord("x", effectiveKeymap({ "list.next": ["x"] }))).toBe(true);
     expect(isRepeatableChord("j", effectiveKeymap({ "list.next": ["x"] }))).toBe(false);
+    for (const chord of ["h", "l", "shift+h", "shift+l", "ctrl+o", "ctrl+i", "shift+ArrowRight", "shift+ArrowLeft"]) {
+      expect(isRepeatableChord(chord, effectiveKeymap({}))).toBe(true);
+    }
+    for (const chord of ["g", "o", "u", "f", "p", "?", "Escape", "ctrl+k", "ctrl+b", "meta+Backspace"]) {
+      expect(isRepeatableChord(chord, effectiveKeymap({}))).toBe(false);
+    }
+    expect(isRepeatableChord("ctrl+o", effectiveKeymap({ "history.back": ["shift+h"] }))).toBe(false);
     expect(isRepeatableChord("d", effectiveKeymap({}))).toBe(false);
     expect(isRepeatableChord("n", effectiveKeymap({}))).toBe(false);
     expect(isRepeatableChord(null, effectiveKeymap({}))).toBe(false);

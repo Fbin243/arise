@@ -12,6 +12,12 @@ function store(id: ActionId, keys: readonly string[]): void {
   setKeys(id, sameKeys(unique, actionOf(id).keys) ? undefined : unique);
 }
 
+function noteOf(action: KeymapAction, overridden: boolean): string | undefined {
+  const notes = [action.repeat === true ? "Hold to repeat" : null, overridden ? `Default: ${action.keys.join(", ") || "none"}` : null];
+  const text = notes.filter((note) => note !== null).join(" · ");
+  return text === "" ? undefined : text;
+}
+
 function KeyItem({ action, value, onCommit, onRemove }: { action: KeymapAction; value: string; onCommit: (key: string) => void; onRemove: () => void }) {
   return (
     <span className="inline-flex items-center gap-1">
@@ -48,7 +54,7 @@ function ActionRow({ action }: { action: KeymapAction }) {
     setKeys(action.id, undefined);
   };
   return (
-    <Row name={action.label} note={override === undefined ? undefined : `Default: ${action.keys.join(", ") || "none"}`}>
+    <Row name={action.label} note={noteOf(action, override !== undefined)}>
       {keys.map((key, i) => (
         <KeyItem
           key={key}

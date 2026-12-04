@@ -73,7 +73,10 @@ export function KeymapHelp({ onClose }: { onClose: () => void }) {
               <ul className="m-0 grid list-none gap-1 p-0">
                 {ACTIONS.filter((a) => a.group === group && matches(a)).map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-3 text-md">
-                    <span className="min-w-0 wrap-anywhere">{a.label}</span>
+                    <span className="min-w-0 wrap-anywhere">
+                      {a.label}
+                      {a.repeat === true && <span className="ml-2 text-2xs text-muted">hold to repeat</span>}
+                    </span>
                     <KeyList keys={keymap[a.id]} />
                   </li>
                 ))}

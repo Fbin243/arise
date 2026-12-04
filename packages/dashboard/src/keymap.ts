@@ -9,6 +9,7 @@ interface ActionDef {
   keys: readonly string[];
   tab: Tab | null;
   global?: boolean;
+  repeat?: boolean;
 }
 
 const defs = [
@@ -33,24 +34,24 @@ const defs = [
   { id: "page.find", label: "Find in page", group: "Interface", keys: ["ctrl+f", "meta+f"], tab: null, global: true },
   { id: "models", label: "Open models and providers", group: "Interface", keys: ["m"], tab: null },
   { id: "search", label: "Focus search", group: "Lists", keys: ["/"], tab: null },
-  { id: "list.next", label: "Next item", group: "Lists", keys: ["j"], tab: null },
-  { id: "list.prev", label: "Previous item", group: "Lists", keys: ["k"], tab: null },
+  { id: "list.next", label: "Next item", group: "Lists", keys: ["j"], tab: null, repeat: true },
+  { id: "list.prev", label: "Previous item", group: "Lists", keys: ["k"], tab: null, repeat: true },
   { id: "list.open", label: "Open item", group: "Lists", keys: ["o"], tab: null },
-  { id: "page.next", label: "Next page", group: "Lists", keys: ["shift+ArrowRight"], tab: null },
-  { id: "page.prev", label: "Previous page", group: "Lists", keys: ["shift+ArrowLeft"], tab: null },
-  { id: "history.back", label: "Previous page visited", group: "Navigate", keys: ["shift+h", "ctrl+o"], tab: null },
-  { id: "history.forward", label: "Next page visited", group: "Navigate", keys: ["shift+l", "ctrl+i"], tab: null },
+  { id: "page.next", label: "Next page", group: "Lists", keys: ["shift+ArrowRight"], tab: null, repeat: true },
+  { id: "page.prev", label: "Previous page", group: "Lists", keys: ["shift+ArrowLeft"], tab: null, repeat: true },
+  { id: "history.back", label: "Previous page visited", group: "Navigate", keys: ["shift+h", "ctrl+o"], tab: null, repeat: true },
+  { id: "history.forward", label: "Next page visited", group: "Navigate", keys: ["shift+l", "ctrl+i"], tab: null, repeat: true },
   { id: "preview", label: "Toggle preview on navigate", group: "Lists", keys: ["p"], tab: null },
   { id: "delete", label: "Delete focused item or open entry", group: "Lists", keys: ["meta+Backspace"], tab: null },
   { id: "back", label: "Back to list", group: "Lists", keys: ["u"], tab: null },
   { id: "focusPrompt", label: "Focus quest prompt", group: "Interface", keys: ["n"], tab: null },
   { id: "help", label: "Show keymap", group: "Interface", keys: ["?"], tab: null },
   { id: "focusSidebar", label: "Switch between sidebar and page", group: "Interface", keys: ["ctrl+b"], tab: null },
-  { id: "scroll.down", label: "Scroll page down", group: "Lists", keys: ["ctrl+d"], tab: null },
-  { id: "scroll.up", label: "Scroll page up", group: "Lists", keys: ["ctrl+u"], tab: null },
+  { id: "scroll.down", label: "Scroll page down", group: "Lists", keys: ["ctrl+d"], tab: null, repeat: true },
+  { id: "scroll.up", label: "Scroll page up", group: "Lists", keys: ["ctrl+u"], tab: null, repeat: true },
   { id: "hints", label: "Press a button by letter", group: "Lists", keys: ["f"], tab: null },
-  { id: "sidebar.enter", label: "Open item or enter page", group: "Interface", keys: ["l"], tab: null },
-  { id: "sidebar.leave", label: "Back to list or sidebar", group: "Interface", keys: ["h"], tab: null },
+  { id: "sidebar.enter", label: "Open item or enter page", group: "Interface", keys: ["l"], tab: null, repeat: true },
+  { id: "sidebar.leave", label: "Back to list or sidebar", group: "Interface", keys: ["h"], tab: null, repeat: true },
   { id: "toggleSidebar", label: "Toggle sidebar", group: "Interface", keys: ["["], tab: null },
   { id: "close", label: "Close drawer or dialog", group: "Interface", keys: ["Escape"], tab: null },
 ] as const satisfies readonly ActionDef[];
@@ -64,6 +65,7 @@ export interface KeymapAction {
   keys: readonly string[];
   tab: Tab | null;
   global?: boolean;
+  repeat?: boolean;
 }
 
 export const ACTIONS: readonly KeymapAction[] = defs;
@@ -240,11 +242,9 @@ export interface KeyContext {
   repeatable?: boolean;
 }
 
-const REPEATABLE_ACTIONS: readonly ActionId[] = ["scroll.down", "scroll.up", "list.next", "list.prev"];
-
 export function isRepeatableChord(chord: string | null, keymap: Keymap): boolean {
   if (chord === null) return false;
-  return REPEATABLE_ACTIONS.some((id) => keymap[id].includes(chord));
+  return ACTIONS.some((a) => a.repeat === true && keymap[a.id].includes(chord));
 }
 
 export function shouldHandle(ctx: KeyContext): boolean {

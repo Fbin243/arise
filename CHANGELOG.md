@@ -11,7 +11,7 @@ All notable changes to this project are documented in this file. The format is b
 - Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
 - The same formatting applies across the dashboard: step output, event details, trigger actions and route inputs (YAML), extension trust diffs, provider commands, test panel output and guardrail decisions.
 - Dashboard YAML, JSON and Markdown editors (config, registry, step YAML, guardrails, facts, integrations, packs, JSON fields, webhook payloads and data import) use CodeMirror with line numbers and syntax highlighting, loaded only on pages that show an editor.
-- Dashboard keymap: an action can have several keys. Ctrl+O and Ctrl+I go back and forward alongside Shift+H and Shift+L, and Preferences > Keymap adds, removes and resets keys per action.
+- Dashboard keymap: an action can have several keys. Ctrl+O and Ctrl+I go back and forward alongside Shift+H and Shift+L, and Preferences > Keymap adds, removes and resets keys per action. Holding a movement key (j, k, h, l, Shift+H, Shift+L, Ctrl+O, Ctrl+I, Ctrl+D, Ctrl+U, Shift+Left, Shift+Right) repeats it; other keys fire once.
 
 ### Changed
 

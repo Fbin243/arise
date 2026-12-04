@@ -249,7 +249,7 @@ test("hjkl enters a cold kanban from the sidebar and always frames the focused c
   expect(document.querySelectorAll("[data-keyboard-focus]")).toHaveLength(1);
   await key(document.activeElement ?? link, "k", { repeat: true });
   expect(document.activeElement?.getAttribute("data-nav-item")).toBe("quest-a");
-  await key(document.activeElement ?? link, "h");
+  await key(document.activeElement ?? link, "h", { repeat: true });
   expect(document.activeElement).toBe(link);
   expect(link.hasAttribute("data-keyboard-focus")).toBe(true);
   expect(window.location.hash).toBe("#/quests");
