@@ -1,0 +1,12 @@
+$ bun scripts/check.ts
+ok lint (2.4s)
+ok format:check (0.3s)
+ok typecheck (2.8s)
+ok knip (3.7s)
+ok sdk:api (0.3s)
+ok desktop:version (0.0s)
+ok config-schema (0.6s)
+ok test:coverage (187.9s)
+ok coverage (0.0s)
+ok coverage:diff (0.1s)
+ok build (3.5s)

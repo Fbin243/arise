@@ -1,0 +1,88 @@
+{
+  "library": "react-paginate@8.3.0",
+  "fixture": true,
+  "checks": [
+    "Initial page is 1",
+    "First-page Previous is disabled",
+    "Page button supports Enter",
+    "Page control supports Space",
+    "Existing next-page keymap uses the library control",
+    "Existing previous-page keymap uses the library control",
+    "Go to 12 selects page 12",
+    "Page 12 shows rows 111–120",
+    "Only 10 rows mounted",
+    "Current page is identified accessibly",
+    "system: active control uses theme accent and ink",
+    "system: active text contrast passes 4.5:1",
+    "shadow: active control uses theme accent and ink",
+    "shadow: active text contrast passes 4.5:1",
+    "ember: active control uses theme accent and ink",
+    "ember: active text contrast passes 4.5:1",
+    "jade: active control uses theme accent and ink",
+    "jade: active text contrast passes 4.5:1",
+    "light: active control uses theme accent and ink",
+    "light: active text contrast passes 4.5:1",
+    "Keyboard focus has a visible 2px theme outline",
+    "Out-of-range Go to clamps to the last page",
+    "Last-page Next is disabled",
+    "Five pages omit Go to",
+    "Small lists show all five pages",
+    "10,000-row fixture mounts only 9 pagination items",
+    "10,000-row fixture mounts only 10 rows",
+    "Pagination wraps without horizontal overflow at 390px",
+    "Page keymap does not automatically scroll the page",
+    "No browser runtime errors"
+  ],
+  "themes": [
+    {
+      "theme": "system",
+      "color": "rgb(3, 18, 27)",
+      "background": "rgb(92, 200, 245)",
+      "accent": "rgb(92, 200, 245)",
+      "ink": "rgb(3, 18, 27)",
+      "contrast": 9.975665408584065,
+      "font": "\"Chakra Petch\", \"Arial Narrow\", ui-sans-serif, sans-serif"
+    },
+    {
+      "theme": "shadow",
+      "color": "rgb(13, 6, 32)",
+      "background": "rgb(155, 109, 255)",
+      "accent": "rgb(155, 109, 255)",
+      "ink": "rgb(13, 6, 32)",
+      "contrast": 5.662646077256636,
+      "font": "\"Chakra Petch\", \"Arial Narrow\", ui-sans-serif, sans-serif"
+    },
+    {
+      "theme": "ember",
+      "color": "rgb(26, 15, 0)",
+      "background": "rgb(245, 165, 36)",
+      "accent": "rgb(245, 165, 36)",
+      "ink": "rgb(26, 15, 0)",
+      "contrast": 9.251522423451627,
+      "font": "\"Chakra Petch\", \"Arial Narrow\", ui-sans-serif, sans-serif"
+    },
+    {
+      "theme": "jade",
+      "color": "rgb(3, 21, 14)",
+      "background": "rgb(52, 211, 153)",
+      "accent": "rgb(52, 211, 153)",
+      "ink": "rgb(3, 21, 14)",
+      "contrast": 9.775305681176814,
+      "font": "\"Chakra Petch\", \"Arial Narrow\", ui-sans-serif, sans-serif"
+    },
+    {
+      "theme": "light",
+      "color": "rgb(255, 255, 255)",
+      "background": "rgb(10, 98, 168)",
+      "accent": "rgb(10, 98, 168)",
+      "ink": "rgb(255, 255, 255)",
+      "contrast": 6.3150114962069805,
+      "font": "\"Chakra Petch\", \"Arial Narrow\", ui-sans-serif, sans-serif"
+    }
+  ],
+  "outline": {
+    "width": "2px",
+    "color": "rgb(10, 98, 168)"
+  },
+  "errors": []
+}
