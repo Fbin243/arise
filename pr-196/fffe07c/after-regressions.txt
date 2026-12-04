@@ -1,0 +1,8 @@
+$ bun test packages/core/src/derive.test.ts packages/core/src/step-facts.test.ts packages/server/src/app/quest-crash.test.ts packages/dashboard/src/pages/quest-running.test.tsx packages/dashboard/src/live-changes.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 28 pass
+ 0 fail
+ 123 expect() calls
+Ran 28 tests across 5 files. [23.23s]
+[exit 0]
