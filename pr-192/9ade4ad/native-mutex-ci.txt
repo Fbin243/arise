@@ -1,0 +1,25 @@
+GitHub Actions, PR #192, head 4120e40f:
+$ gh run list --repo Fbin243/arise --branch arise/restore-quest-search-9c9543f8
+completed failure ci 47400717934
+$ gh run view 47400717934 --repo Fbin243/arise --log-failed
+Run bun run test:coverage
+error: mutex fixture barrier timed out: <fixture>/owned/case-0/control/participant-0-ready
+(fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10125.71ms]
+(pass) visible-directory watchers debounce changes and stop cleanly [0.41ms]
+4119 pass
+34 skip
+1 fail
+Process completed with exit code 1.
+
+New regression before the result-marker fix:
+$ bun test --timeout 60000 ./packages/server/src/upgrade/native-mutex.test.ts -t 'reports a terminated mutex fixture'
+Expected pattern: /mutex fixture exited \(SIGKILL\) before .*terminated-result/
+Received message: "mutex fixture barrier timed out: <fixture>/owned/case-0/control/terminated-result"
+0 pass, 1 fail (exit 1)
+
+After the result-marker fix:
+$ bun test --ci --timeout 60000 ./packages/server/src/upgrade/native-mutex.test.ts ./packages/server/src/app/workdir-watch.test.ts ./packages/dashboard/src/pages/quest-search-history.test.ts ./packages/dashboard/src/pages/quest-freshness.test.ts ./packages/dashboard/src/pages/QuestsPage.test.tsx ./packages/dashboard/src/performance-boundaries.test.tsx ./packages/dashboard/src/router.test.ts ./packages/dashboard/src/filter.test.ts ./packages/dashboard/src/lanes.test.ts
+66 pass, 0 fail; 9 files (exit 0)
+$ bun run check:fast
+Lint, format and typecheck passed.
+262 pass, 0 fail; 47 files (exit 0)

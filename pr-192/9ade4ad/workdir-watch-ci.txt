@@ -1,0 +1,50 @@
+Before: PR #192 head 1350fad0
+
+$ gh run list --repo Fbin243/arise --branch arise/restore-quest-search-9c9543f8
+exit 0
+completed	failure	#183 [Dashboard] Browser Back clears the quest search	ci	arise/restore-quest-search-9c9543f8	pull_request	47398432003	9m13s	2026-12-04T18:30:22Z
+
+$ gh run view 47398432003 --repo Fbin243/arise --log-failed
+exit 0 (log fetch; the check job exited 1)
+Relevant excerpts:
+packages/server/src/app/workdir-watch.test.ts:
+(fail) visible-directory watchers debounce changes and stop cleanly [60000.00ms]
+  ^ this test timed out after 60000ms.
+ 4113 pass
+ 33 skip
+ 1 fail
+Ran 4147 tests across 667 files. [157.08s]
+error: script "test:coverage" exited with code 1
+
+After: db22885f, injected directory notifications and fake clock
+
+$ bun test --ci --coverage ./packages/server/src/app/workdir-watch.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8)
+File                                      | % Funcs | % Lines | Uncovered Line #s
+All files                                 |  100.00 |  100.00 |
+ packages/server/src/app/workdir-watch.ts |  100.00 |  100.00 |
+
+ 3 pass
+ 0 fail
+ 9 expect() calls
+Ran 3 tests across 1 file. [20.00ms]
+
+$ bun test --ci --timeout 60000 ./packages/server/src/app/workdir-watch.test.ts ./packages/server/src/http/routes-workdir.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8)
+
+ 14 pass
+ 0 fail
+ 81 expect() calls
+Ran 14 tests across 2 files. [3.69s]
+
+The route tests passed once with the default 5-second timeout, then three subprocess-heavy cases timed out when run alongside workspace checks. The successful run above used CI's 60-second timeout for the related files. The watcher test itself uses fake time and completed in the millisecond-scale run above.
+
+$ bun run check:fast
+exit 0
+Lint, format check and workspace typecheck passed.
+ 262 pass
+ 0 fail
+ 1019 expect() calls
+Ran 262 tests across 47 files. [604.00ms]

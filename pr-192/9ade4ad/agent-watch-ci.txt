@@ -1,0 +1,29 @@
+GitHub Actions, PR #192, head 10f4d29d:
+$ gh run list --repo Fbin243/arise --branch arise/restore-quest-search-9c9543f8 --limit 4
+completed failure ci 47403569440
+$ gh run view 47403569440 --repo Fbin243/arise --log-failed
+Run bun run test:coverage
+(pass) compiled normal acquisition and two competing recoverers preserve the single held winner [6692.83ms]
+(pass) reports a terminated mutex fixture after readiness without waiting for a result timeout [1409.97ms]
+error: Workflow fixture operation arise_watch_run failed: {"error":{"code":"conflict","httpStatus":409,"message":"a run is already in progress","problems":[]}}
+(fail) native watches persist encoded nested params and destinations across stop/resume, reset and expiration
+
+New history assertion with the old manual run still present:
+$ bun test --ci ./tests/agent-watch-semantics.test.ts
+expect(initialHistory["runs"]).toEqual([expect.objectContaining({ status: "done" })])
+error: expect(received).toEqual(expected)
+Received two run records with status "done"; expected one.
+0 pass, 1 fail (exit 1)
+
+With the test relying on the scheduled run:
+$ bun test --ci --coverage ./tests/agent-watch-semantics.test.ts ./packages/server/src/app/watch.test.ts
+14 pass, 0 fail; 2 files (exit 0)
+$ bun test --ci --rerun-each 5 ./tests/agent-watch-semantics.test.ts
+5 pass, 0 fail; 1 file (exit 0)
+
+Pre-commit on 056309b5:
+$ bun run forbidden-paths
+forbidden-paths: tracked paths clean; no content or secret scan performed
+$ bun run check:fast
+Lint, format and typecheck passed.
+262 pass, 0 fail; 47 files (exit 0)
