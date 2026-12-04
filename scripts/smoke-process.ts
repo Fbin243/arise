@@ -3,6 +3,23 @@ export interface SmokeProcess {
   exited: Promise<number>;
 }
 
+type RunVersion = (
+  command: string[],
+  options: { timeout: number; killSignal: "SIGKILL" },
+) => Pick<Bun.SyncSubprocess<"pipe", "pipe">, "stdout" | "stderr" | "exitCode" | "signalCode" | "exitedDueToTimeout">;
+
+export function readSmokeVersion(binary: string, expectedVersion: string, run: RunVersion = Bun.spawnSync): string {
+  const timeout = 30_000;
+  const result = run([binary, "version"], { timeout, killSignal: "SIGKILL" });
+  const output = result.stdout.toString().trimEnd();
+  if (!result.exitedDueToTimeout && result.exitCode === 0 && output.startsWith(`arise ${expectedVersion} (api `)) return output;
+  const status = result.exitedDueToTimeout ? `timed out after ${String(timeout)}ms` : "failed";
+  throw new Error(
+    `arise version ${status} (expected arise ${expectedVersion}, exit: ${String(result.exitCode)}, ` +
+      `signal: ${String(result.signalCode)}, timeout: ${String(timeout)}ms)\nstdout: ${output}\nstderr: ${result.stderr.toString().trim()}`,
+  );
+}
+
 async function waitForExit(exited: Promise<number>, milliseconds: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

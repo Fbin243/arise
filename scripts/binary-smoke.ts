@@ -3,14 +3,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { bytesToMb, checkSmokeBudgets, type Metrics, overrideBudgets, parseRssKb, readBudgets } from "./binary-metrics.ts";
 import { hostTarget, outfileFor } from "./binary-targets.ts";
-import { stopSmokeProcess } from "./smoke-process.ts";
+import { readSmokeVersion, stopSmokeProcess } from "./smoke-process.ts";
 
 const root = resolve(import.meta.dir, "..");
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const BARE_PATH = "/usr/bin:/bin";
 const idleMs = Number(flag("idle") ?? 3) * 1000;
-const versionTimeoutMs = 30_000;
 
 function inherited(env: Record<string, string | undefined>): Record<string, string> {
   return Object.fromEntries(
@@ -68,20 +67,11 @@ if (!args.includes("--no-build")) {
 }
 
 const binary = resolve(root, flag("binary") ?? outfileFor(hostTarget()));
-const version = Bun.spawnSync([binary, "version"], { timeout: versionTimeoutMs, killSignal: "SIGKILL" });
 const packageInfo: unknown = await Bun.file(join(root, "package.json")).json();
 if (typeof packageInfo !== "object" || packageInfo === null || !("version" in packageInfo) || typeof packageInfo.version !== "string") {
   fail("root version is missing");
 }
-const expectedVersion = packageInfo.version;
-const versionOutput = version.stdout.toString();
-if (version.exitCode !== 0 || !versionOutput.startsWith(`arise ${expectedVersion} (api `)) {
-  fail(
-    `arise version failed (exit: ${String(version.exitCode)}, signal: ${String(version.signalCode)}, timeout: ${versionTimeoutMs}ms)` +
-      `\nstdout: ${versionOutput.trim()}\nstderr: ${version.stderr.toString().trim()}`,
-  );
-}
-console.log(versionOutput.trim());
+console.log(readSmokeVersion(binary, packageInfo.version));
 
 if (Bun.which("opencode", { PATH: BARE_PATH }) !== null) fail(`opencode is installed in ${BARE_PATH}; the smoke must run without it`);
 
