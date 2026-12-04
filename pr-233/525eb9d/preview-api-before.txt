@@ -1,0 +1,9 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/433154aa-7ddc-49ea-a895-0d46943b194a | jq -c '{id,title,status,progress}'
+{"id":"433154aa-7ddc-49ea-a895-0d46943b194a","title":"Review the release checklist (1440x900)","status":"terminated","progress":[{"id":"stream","status":"halted"}]}
+Exit codes (preview, jq): 0,0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/e5d19753-e485-4878-8d77-b44a02b00114 | jq -c '{id,title,status,progress}'
+{"id":"e5d19753-e485-4878-8d77-b44a02b00114","title":"Review the release checklist (1024x700)","status":"terminated","progress":[{"id":"stream","status":"halted"}]}
+Exit codes (preview, jq): 0,0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/5e122d68-760c-40c3-a544-57719bdf46ff | jq -c '{id,title,status,progress}'
+{"id":"5e122d68-760c-40c3-a544-57719bdf46ff","title":"Review the release checklist (390x844)","status":"terminated","progress":[{"id":"stream","status":"halted"}]}
+Exit codes (preview, jq): 0,0

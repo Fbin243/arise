@@ -1,0 +1,9 @@
+$ bun test --ci packages/dashboard/src/pages/quest-running.test.tsx packages/dashboard/src/pages/QuestDetail.test.tsx packages/dashboard/src/dismissal.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 29 pass
+ 0 fail
+ 225 expect() calls
+Ran 29 tests across 3 files. [3.76s]
+
+Exit code: 0

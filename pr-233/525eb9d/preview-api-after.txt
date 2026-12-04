@@ -1,0 +1,22 @@
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Review the release checklist","source":"http","pipeline":"stop-evidence"}'
+{"id":"0fd650cf-2133-4dd8-9160-79761373693f","pipeline":"stop-evidence","route":{"by":"explicit","rule":"stop-evidence"}}
+Exit code: 0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Check the release notes","source":"http","pipeline":"stop-evidence"}'
+{"id":"9140d647-9407-4ac0-8b1a-c35622c8e7b1","pipeline":"stop-evidence","route":{"by":"explicit","rule":"stop-evidence"}}
+Exit code: 0
+
+Before browser confirmation:
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/0fd650cf-2133-4dd8-9160-79761373693f | jq -c '{id,title,status,progress}'
+{"id":"0fd650cf-2133-4dd8-9160-79761373693f","title":"Review the release checklist","status":"running","progress":[{"id":"stream","status":"running"}]}
+Exit codes (preview, jq): 0,0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/9140d647-9407-4ac0-8b1a-c35622c8e7b1 | jq -c '{id,title,status,progress}'
+{"id":"9140d647-9407-4ac0-8b1a-c35622c8e7b1","title":"Check the release notes","status":"running","progress":[{"id":"stream","status":"running"}]}
+Exit codes (preview, jq): 0,0
+
+After browser confirmation:
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/0fd650cf-2133-4dd8-9160-79761373693f | jq -c '{id,title,status,progress}'
+{"id":"0fd650cf-2133-4dd8-9160-79761373693f","title":"Review the release checklist","status":"terminated","progress":[{"id":"stream","status":"halted"}]}
+Exit codes (preview, jq): 0,0
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/9140d647-9407-4ac0-8b1a-c35622c8e7b1 | jq -c '{id,title,status,progress}'
+{"id":"9140d647-9407-4ac0-8b1a-c35622c8e7b1","title":"Check the release notes","status":"running","progress":[{"id":"stream","status":"running"}]}
+Exit codes (preview, jq): 0,0

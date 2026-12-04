@@ -1,0 +1,25 @@
+Chrome ISO, authenticated isolated previews (login URLs redacted).
+
+Before — origin/main, 6275c7b7
+Opened /#/quests/<fixture-id>; used document.querySelector('[aria-label="Quest detail"] button[aria-label="Stop"]').click() once, reading the header badge before and after.
+1440x900  433154aa-7ddc-49ea-a895-0d46943b194a  {"before":"running","after":"terminated","dialog":false}
+1024x700  e5d19753-e485-4878-8d77-b44a02b00114  {"before":"running","after":"terminated","dialog":false}
+390x844   5e122d68-760c-40c3-a544-57719bdf46ff  {"before":"running","after":"terminated","dialog":false}
+
+After — 525eb9d9
+navigate_page initScript: wrapped window.fetch to return a stable mocked Running detail for the selected API-backed fixture and record quest POSTs. The mock was disabled for the final confirmed stop.
+Click and fit check: document.querySelector('[aria-label="Quest detail"] button[aria-label="Stop"]').click(); checked getBoundingClientRect() for the dialog and both buttons against innerWidth and innerHeight.
+emulate viewport=1440x900x1, colorScheme=dark
+{"viewport":[1440,900],"dialog":[515.359375,372.171875,394.28125,155.6484375],"controls":["Cancel","Stop quest"],"badge":"running","useMock":true,"posts":[]}
+press_key key=Escape
+{"dialog":false,"badge":"running","posts":[]}
+emulate viewport=1024x700x1
+{"viewport":[1024,700],"dialog":[307.359375,272.171875,394.28125,155.6484375],"controls":["Cancel","Stop quest"],"badge":"running","useMock":true,"posts":[]}
+press_key key=Escape
+{"dialog":false,"badge":"running","posts":[]}
+emulate viewport=390x844x1,mobile,touch
+{"viewport":[390,844],"dialog":[15,344.171875,360,155.6484375],"badge":"running","useMock":true,"posts":[]}
+press_key key=Escape; reopen and click Cancel
+{"escape":{"dialog":false,"badge":"running","posts":[]},"cancel":{"dialog":false,"badge":"running","posts":[]}}
+Reopen; stopEvidence.useMock=false; invoke click() twice on the Stop quest confirmation button.
+{"dialog":false,"badge":"terminated","posts":["POST /api/quests/0fd650cf-2133-4dd8-9160-79761373693f/stop"],"detailBefore":2,"detailAfter":3}
