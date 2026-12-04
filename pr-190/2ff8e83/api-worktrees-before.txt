@@ -1,0 +1,39 @@
+$ bun test packages/server/src/http/server.test.ts --test-name-pattern 'listing worktrees|lists worktrees with'
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+222 |   }
+223 |
+224 |   it("returns 404 when listing worktrees for an unknown quest", async () => {
+225 |     const { app } = setup();
+226 |     const response = await app.request("/api/quests/nope/worktrees");
+227 |     expect(response.status).toBe(404);
+                                  ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-worktree-list-errors-c8f5f837/packages/server/src/http/server.test.ts:227:29)
+(fail) worktree switching > returns 404 when listing worktrees for an unknown quest [53.92ms]
+230 |
+231 |   it("returns 409 when listing worktrees for a quest without a repository", async () => {
+232 |     const { app, engine } = setup();
+233 |     const id = engine.life.createQuest(null, "work", "simple");
+234 |     const response = await app.request(`/api/quests/${id}/worktrees`);
+235 |     expect(response.status).toBe(409);
+                                  ^
+error: expect(received).toBe(expected)
+
+Expected: 409
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-worktree-list-errors-c8f5f837/packages/server/src/http/server.test.ts:235:29)
+(fail) worktree switching > returns 409 when listing worktrees for a quest without a repository [28.37ms]
+
+ 1 pass
+ 31 filtered out
+ 2 fail
+ 4 expect() calls
+Ran 3 tests across 1 file. [4.46s]
+Exit code: 1
