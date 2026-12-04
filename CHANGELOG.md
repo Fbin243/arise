@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-04
+
 ### Added
 
 - Quest workdir viewer with a compact right-hand explorer and resizable inline file pane alongside the quest, unified and split diffs, file and hunk restore with snapshot undo, saved-step comparisons, retained-branch inspection, line comments sent to the agent, patch download and editor links.
