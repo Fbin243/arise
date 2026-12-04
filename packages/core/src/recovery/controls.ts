@@ -17,10 +17,10 @@ export interface ControlDeps {
 export class QuestControls {
   constructor(private readonly d: ControlDeps) {}
 
-  private open(questId: string, stepId?: string): Step | undefined {
+  private open(questId: string, stepId?: string, preempt = false): Step | undefined {
     const q = this.d.store.quests.must(questId);
     if (q.terminated || q.completed) throw new Error("quest is already finished");
-    if (this.d.busy(questId)) throw new Error("quest is running a step; interrupt it first");
+    if (!preempt && this.d.busy(questId)) throw new Error("quest is running a step; interrupt it first");
     if (stepId === undefined) return undefined;
     const step = this.d.pipeline.definition(questId).steps.find((s) => s.id === stepId);
     if (step === undefined) throw new Error(`unknown step ${stepId}`);
@@ -54,8 +54,9 @@ export class QuestControls {
   }
 
   gotoStep(questId: string, stepId: string, text?: string): void {
-    this.open(questId, stepId);
+    this.open(questId, stepId, true);
     const def = this.d.pipeline.definition(questId);
+    this.d.pipeline.preempt(questId, `jumped to step ${stepId}`);
     this.release(questId, dependentsOf(def, stepId));
     this.d.life.event(questId, "goto", text === undefined || text.trim() === "" ? stepId : `${stepId}: ${text.trim()}`);
     this.d.resume(questId, { goto: stepId, ...(text === undefined ? {} : { text }) });
