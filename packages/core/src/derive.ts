@@ -7,6 +7,7 @@ export interface QuestFacts {
   completed: boolean;
   needsHuman: boolean;
   approvalWait?: boolean;
+  runningStep?: boolean;
   stepsComplete?: boolean;
   waiting?: boolean;
   activity: Activity;
@@ -41,7 +42,8 @@ export function deriveDisplay(f: QuestFacts): Display {
   if (f.needsHuman || f.activity === "waiting_input" || f.activity === "blocked") return { status: "needs_input", lane: "needs_you" };
   if (f.hint !== undefined) return f.hint;
   if (f.waiting) return { status: "waiting", lane: "waiting" };
-  return { status: f.activity === "active" ? "working" : "idle", lane: "working" };
+  if (f.activity === "active") return { status: "working", lane: "working" };
+  return { status: f.runningStep ? "running" : "idle", lane: "working" };
 }
 
 export function deriveStatus(f: QuestFacts): DisplayStatus {

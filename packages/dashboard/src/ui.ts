@@ -72,7 +72,7 @@ export const stepTone: Record<"done" | "current" | "todo", string> = {
 };
 
 const pillTones: [string[], string][] = [
-  [["working", "idle"], "border-accent/50 text-accent"],
+  [["working", "running", "idle"], "border-accent/50 text-accent"],
   [["pr_open", "review_pending", "draft", "waiting"], "border-line-2 text-fg"],
   [["done", "mergeable", "approved"], "border-ok/50 text-ok"],
   [["needs_input", "ci_failed", "merge_conflict", "changes_requested", "terminated"], "border-bad/50 text-bad"],

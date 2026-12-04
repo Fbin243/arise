@@ -6,8 +6,18 @@ test("derives approval, completion and waiting facts from step rows", () => {
     { id: "a", uses: "approval" },
     { id: "b", uses: "wait" },
   ];
-  expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false, waiting: false });
-  expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({ approvalWait: false, stepsComplete: false, waiting: true });
+  expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({
+    approvalWait: true,
+    runningStep: false,
+    stepsComplete: false,
+    waiting: false,
+  });
+  expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({
+    approvalWait: false,
+    runningStep: false,
+    stepsComplete: false,
+    waiting: true,
+  });
   expect(
     stepFactsOf(defs, [
       { step_id: "a", status: "success" },
@@ -15,4 +25,12 @@ test("derives approval, completion and waiting facts from step rows", () => {
     ]).stepsComplete,
   ).toBe(true);
   expect(stepFactsOf([], []).stepsComplete).toBe(false);
+});
+
+test("a persisted running step counts even when its definition is absent", () => {
+  const defs = [{ id: "task", uses: "script" }];
+  expect(stepFactsOf(defs, [{ step_id: "task", status: "running" }]).runningStep).toBe(true);
+  expect(stepFactsOf([], [{ step_id: "task", status: "running" }]).runningStep).toBe(true);
+  expect(stepFactsOf(defs, [{ step_id: "task", status: "pending" }]).runningStep).toBe(false);
+  expect(stepFactsOf([], []).runningStep).toBe(false);
 });

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeFakePorts } from "@arise/core";
+import { scenarioApi } from "../http/app.js";
 import { createEnv } from "./env.js";
 import { QuestService } from "./quest-service.js";
 import { pump } from "./automation-support.js";
@@ -212,3 +213,131 @@ await new Promise(() => undefined);
     undefined;
   }
 }, 30_000);
+
+function spawnScriptQuest(dir: string) {
+  const childSrc = join(dir, "child.ts");
+  writeFileSync(
+    childSrc,
+    `import { renameSync, writeFileSync } from "node:fs";
+import { makeFakePorts } from ${JSON.stringify(join(import.meta.dir, "../../../core/src/index.ts"))};
+import { scenarioApi } from ${JSON.stringify(join(import.meta.dir, "../http/app.ts"))};
+import { QuestService } from ${JSON.stringify(join(import.meta.dir, "quest-service.ts"))};
+import { createEnv } from ${JSON.stringify(join(import.meta.dir, "env.ts"))};
+const dir = ${JSON.stringify(dir)};
+const fake = makeFakePorts();
+const entered = Promise.withResolvers();
+fake.ports.script.run = () => {
+  entered.resolve();
+  return new Promise(() => {});
+};
+const engine = new QuestService({
+  dbPath: dir + "/arise.db", home: dir + "/home", stopFile: dir + "/STOP",
+  ports: fake.ports, env: createEnv({}), runtimes: () => fake.runtimeRegistry,
+});
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: scenarioApi(engine, dir) });
+const id = await engine.commands.start(null, "run a script", { pipeline: "script-only" });
+await entered.promise;
+writeFileSync(dir + "/starting", JSON.stringify({ id, url: server.url.href, token: engine.env("ARISE_API_TOKEN") }));
+renameSync(dir + "/starting", dir + "/ready");
+`,
+  );
+  return Bun.spawn([process.execPath, childSrc], { stdout: "ignore", stderr: Bun.file(join(dir, "child.err")) });
+}
+
+async function scriptQuestReady(dir: string, child: ReturnType<typeof spawnScriptQuest>) {
+  const marker = join(dir, "ready");
+  const deadline = performance.now() + 30_000;
+  while (!existsSync(marker) && child.exitCode === null && child.signalCode === null && performance.now() < deadline) {
+    await Bun.sleep(20);
+  }
+  if (!existsSync(marker)) throw new Error(`script runner did not enter: ${readFileSync(join(dir, "child.err"), "utf8")}`);
+  return JSON.parse(readFileSync(marker, "utf8")) as { id: string; url: string; token: string };
+}
+
+type QuestGet = (path: string) => Promise<Response> | Response;
+
+async function questJson(get: QuestGet, path: string) {
+  const response = await get(path);
+  expect(response.status).toBe(200);
+  return await response.json();
+}
+
+async function expectScriptRunning(get: QuestGet, id: string) {
+  const board = await questJson(get, "/api/quests");
+  const detail = await questJson(get, `/api/quests/${id}`);
+  const steps = (await questJson(get, `/api/quests/${id}/steps`)) as Array<{ id: string; status: string; attempts: number }>;
+  expect(steps).toEqual([expect.objectContaining({ id: "execute", kind: "script", status: "running" })]);
+  expect(detail).toMatchObject({ id, steps, sessionId: null, sessions: [] });
+  expect(board).toEqual([expect.objectContaining({ id, status: "running", lane: "working" })]);
+  expect(detail).toMatchObject({ status: "running", lane: "working" });
+  return steps[0]?.attempts ?? 0;
+}
+
+async function interruptScriptQuest(dir: string) {
+  const child = spawnScriptQuest(dir);
+  try {
+    const { id, url, token } = await scriptQuestReady(dir, child);
+    const attempts = await expectScriptRunning((path) => fetch(new URL(path, url), { headers: { authorization: `Bearer ${token}` } }), id);
+    expect(attempts).toBe(1);
+    return { id, attempts };
+  } finally {
+    child.kill("SIGKILL");
+    await child.exited;
+  }
+}
+
+async function recoverScriptQuest(dir: string, interrupted: Awaited<ReturnType<typeof interruptScriptQuest>>) {
+  const { id, attempts } = interrupted;
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const fake = makeFakePorts();
+  const runScript = fake.ports.script.run;
+  fake.ports.script.run = async (args) => {
+    entered.resolve();
+    await release.promise;
+    return await runScript(args);
+  };
+  const engine = new QuestService({
+    dbPath: join(dir, "arise.db"),
+    home: join(dir, "home"),
+    stopFile: join(dir, "STOP"),
+    ports: fake.ports,
+    env: createEnv({}),
+    runtimes: () => fake.runtimeRegistry,
+  });
+  const dispatcher = engine.config.base.dispatcher;
+  try {
+    const api = scenarioApi(engine, dir);
+    const get = (path: string) =>
+      api(
+        new Request(`http://localhost${path}`, {
+          headers: { authorization: `Bearer ${engine.env("ARISE_API_TOKEN")}` },
+        }),
+      );
+    await engine.recover();
+    const resumed = await Promise.race([entered.promise.then(() => true), Bun.sleep(10_000).then(() => false)]);
+    expect(resumed).toBe(true);
+    expect(await expectScriptRunning(get, id)).toBeGreaterThan(attempts);
+    release.resolve();
+    await dispatcher.idle();
+    return await questJson(get, `/api/quests/${id}`);
+  } finally {
+    release.resolve();
+    await dispatcher.idle();
+    engine.close();
+  }
+}
+
+test("a script-only quest shows Running during execution and after crash recovery", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arise-script-crash-"));
+  try {
+    const home = join(dir, "home");
+    mkdirSync(join(home, "pipelines"), { recursive: true });
+    writeFileSync(join(home, "config.yaml"), "configVersion: 1\n");
+    writeFileSync(join(home, "pipelines", "script-only.yaml"), "steps:\n  - { id: execute, uses: script, with: { run: hold.sh } }\n");
+    const detail = await recoverScriptQuest(dir, await interruptScriptQuest(dir));
+    expect(detail).toMatchObject({ status: "done", lane: "done", steps: [expect.objectContaining({ id: "execute", status: "success" })] });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
