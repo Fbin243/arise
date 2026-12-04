@@ -2,12 +2,41 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { act } from "react";
 import { setHttpClient, type QuestDetail, type TranscriptSession } from "../api";
+import { ToastProvider } from "../components/Toast";
 import { Detail } from "./QuestDetail";
+
+export const quest: QuestDetail = {
+  id: "q", repoId: "repo", title: "Quest", branch: null, slug: "quest",
+  stage: "implement", activity: "blocked", status: "needs_input", lane: "needs_you",
+  needsHumanReason: "Needs guidance", worktree: null, pause: null, progress: [], labels: {}, facts: {},
+  plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
+  sessions: ["session"], sessionId: "session", prompt: "Task", pipeline: "pipeline", route: null,
+  events: [], costs: [], steps: [],
+};
+
+export function runningStep(bot: string, enteredAt: number): QuestDetail["steps"][number] {
+  return {
+    id: "review", kind: "agent", stage: "review", bot, status: "running", enteredAt,
+    needs: [], on: {}, attempts: 2, detail: null, outputFile: null, updatedAt: enteredAt,
+    loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
+  };
+}
 
 export const session: TranscriptSession = {
   sessionId: "session", agent: "builder", title: "Work", created: 1, cost: 0,
   entries: Array.from({ length: 2000 }, (_, index) => ({ kind: "text", ts: index + 1, text: `Log ${index}`, truncated: false })),
 };
+
+export function decisionButton(host: HTMLElement, label: string) {
+  const control = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
+  if (!control) throw new Error(`Missing ${label}`);
+  return control;
+}
+
+export async function clickDecision(control: HTMLButtonElement) {
+  await act(async () => control.click());
+  await act(async () => { await Bun.sleep(30); });
+}
 
 export async function decisionView(data: QuestDetail, post: (request: Request) => Promise<Response>) {
   const { createRoot } = await import("react-dom/client");
@@ -28,7 +57,7 @@ export async function decisionView(data: QuestDetail, post: (request: Request) =
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(<QueryClientProvider client={client}><Detail id="q" onClose={() => undefined} /></QueryClientProvider>));
+  await act(async () => root.render(<QueryClientProvider client={client}><ToastProvider><Detail id="q" onClose={() => undefined} /></ToastProvider></QueryClientProvider>));
   return {
     host,
     refreshes: () => refreshes,

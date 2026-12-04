@@ -6,8 +6,7 @@ import { createApiClient } from "@arise/client";
 import { setHttpClient, type QuestDetail, type TranscriptSession } from "../api";
 import * as transcript from "../transcript";
 import { Detail } from "./QuestDetail";
-import { ToastProvider } from "../components/Toast";
-import { decisionView, session } from "./quest-detail-fixture";
+import { clickDecision, decisionButton, decisionView, quest, runningStep, session } from "./quest-detail-fixture";
 
 const window = new Window({ url: "http://quest.test" });
 const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -28,15 +27,6 @@ afterAll(async () => {
   }
   await window.happyDOM.close();
 });
-
-const quest: QuestDetail = {
-  id: "q", repoId: "repo", title: "Quest", branch: null, slug: "quest",
-  stage: "implement", activity: "blocked", status: "needs_input", lane: "needs_you",
-  needsHumanReason: "Needs guidance", worktree: null, pause: null, progress: [], labels: {}, facts: {},
-  plan: null, fixLoops: 0, costUsd: 0, createdAt: 0, startedAt: null, updatedAt: 0,
-  sessions: ["session"], sessionId: "session", prompt: "Task", pipeline: "pipeline", route: null,
-  events: [], costs: [], steps: [],
-};
 
 async function edit(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(async () => {
@@ -80,17 +70,6 @@ for (const [label, path, body] of [
       await view.close();
     }
   });
-}
-
-function decisionButton(host: HTMLElement, label: string) {
-  const control = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
-  if (!control) throw new Error(`Missing ${label}`);
-  return control;
-}
-
-async function clickDecision(control: HTMLButtonElement) {
-  await act(async () => control.click());
-  await act(async () => { await Bun.sleep(30); });
 }
 
 test("plan changes preserve a draft on failure and serialize all panel decisions", async () => {
@@ -336,14 +315,6 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
   }
 });
 
-function runningStep(bot: string, enteredAt: number): QuestDetail["steps"][number] {
-  return {
-    id: "review", kind: "agent", stage: "review", bot, status: "running", enteredAt,
-    needs: [], on: {}, attempts: 2, detail: null, outputFile: null, updatedAt: enteredAt,
-    loops: { fail: 0, revise: 0, timeout: 0 }, retries: 0, resumes: 0, timeoutMin: null, maxWaitMin: null,
-  };
-}
-
 function gate(id: string, enteredAt: number, updatedAt: number): QuestDetail["steps"][number] {
   return { ...runningStep("", enteredAt), id, kind: "approval", status: "wait", updatedAt };
 }
@@ -447,6 +418,11 @@ test("PR approval uses quest facts and does not appear outside the existing appr
     const missing = view.host.querySelector('[aria-label="Decision details"]');
     expect(missing?.textContent).toContain("PR #87 · Quest");
     expect(missing?.textContent).toContain("No additional details were supplied.");
+    await view.update({ ...data, facts: { ...facts, "pr.url": "file:///tmp/pull-request" } });
+    const blockedLink = decisionButton(view.host, "PR #87");
+    expect(blockedLink.closest('[aria-label="Decision details"]')).not.toBeNull();
+    await clickDecision(blockedLink);
+    expect(view.host.querySelector("[aria-live=polite]")?.textContent).toContain("local file links");
     await view.update({ ...data, lane: "waiting" });
     expect(view.host.querySelector("footer")).toBeNull();
     expect(view.host.querySelector('[title="Approve"]')).toBeNull();
@@ -465,40 +441,29 @@ function logSession(id: string, agent: string, started: number): TranscriptSessi
 }
 
 test("quest links share repository context while approval preserves its raw-text option", async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const text = "**Approval content** [spec](https://example.test/spec) #64";
   const pull = "https://github.com/team/project/pull/64";
-  client.setQueryData(["quest", "q"], {
+  const { host, close } = await decisionView({
     ...quest, stage: "review",
     facts: { "pr.repo": "team/project", "pr.number": 64, "pr.url": pull, "artifact.url": "file:///tmp/artifact" },
     plan: { state: "approval", text, pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
     steps: [{ ...runningStep("reviewer", 1), detail: "**Steps**: #64 and #65." }],
-  } satisfies QuestDetail);
-  client.setQueryData(["transcript", "q"], { sessions: [] });
-  client.setQueryData(["timeline", "q"], { transitions: [], costs: [] });
-  setHttpClient(createApiClient("http://quest.test", async () => Response.json({ forms: [] })));
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
+  }, async () => Response.json({ ok: true }));
   try {
-    await act(async () => root.render(<QueryClientProvider client={client}><ToastProvider><Detail id="q" onClose={() => undefined} /></ToastProvider></QueryClientProvider>));
     const plan = host.querySelector('[aria-label="Plan preview"]');
     expect(plan?.querySelector("strong")?.textContent).toBe("Approval content");
     expect(plan?.querySelector('a[href="https://example.test/spec"]')?.textContent).toBe("spec");
     expect(plan?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
-    const raw = [...host.querySelectorAll("button")].find((button) => button.textContent === "Raw text");
-    await act(async () => raw?.click());
+    await act(async () => decisionButton(host, "Raw text").click());
     expect(plan?.querySelector("pre")?.textContent).toBe(text);
     expect(plan?.querySelector("a")).toBeNull();
-    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Approve plan"))).toBe(true);
+    expect(decisionButton(host, "Approve").closest("footer")).not.toBeNull();
     const anchors = () => [...host.querySelectorAll<HTMLAnchorElement>("a")];
     expect(anchors().find((link) => link.textContent === "Open PR")?.href).toBe(pull);
     const step = host.querySelector('[aria-label="Step review"]');
     expect(step?.querySelector("strong")?.textContent).toBe("Steps");
     expect(step?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
     expect(step?.querySelector('a[href$="/issues/65"]')?.textContent).toBe("#65");
-    const details = [...host.querySelectorAll("button,summary")].find((element) => element.textContent?.trim() === "Details");
-    await act(async () => (details as HTMLElement | undefined)?.click());
     expect(anchors().some((link) => link.href.startsWith("file:") || link.href.startsWith("openchamber:"))).toBe(false);
     const blocked = () => [...host.querySelectorAll<HTMLButtonElement>("button[data-inline-link]")];
     await act(async () => blocked().find((button) => button.textContent?.includes("artifact"))?.click());
@@ -506,9 +471,7 @@ test("quest links share repository context while approval preserves its raw-text
     await act(async () => blocked().find((button) => button.textContent === "Open in OpenChamber")?.click());
     expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("OpenChamber links");
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    host.remove();
+    await close();
   }
 });
 
