@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-04
+
+### Fixed
+
+- The release checksums job allows 30 minutes instead of 15 for artifact download, inventory validation, signing and checksum generation. All validation and signing gates remain required. This retries publication after the unpublished v1.4.0 run exhausted its artifact-download time budget; the v1.4.0 tag is unchanged.
+
 ## [1.4.0] - 2026-12-04
 
 ### Added
