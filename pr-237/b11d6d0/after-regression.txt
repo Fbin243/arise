@@ -1,0 +1,8 @@
+$ bun test packages/dashboard/src/pages/ConfigPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 16 pass
+ 0 fail
+ 92 expect() calls
+Ran 16 tests across 1 file. [3.06s]
+Exit code: 0
