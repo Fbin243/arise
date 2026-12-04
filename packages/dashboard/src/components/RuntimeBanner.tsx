@@ -1,10 +1,9 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
-import { ActionLabel } from "./Icon";
 import { ExternalLink } from "./ExternalLink";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { runtimeNotice } from "../runtime-notice";
-import { ghostButton } from "../ui";
 import { Presence } from "./Presence";
 import { Collapse } from "./Motion";
 import { COLLAPSE_EXIT_MS } from "../motion";
@@ -32,9 +31,7 @@ export function RuntimeBanner() {
         </ExternalLink>
       </span>
       <code className="ml-auto break-all text-fg max-md:ml-0">{notice.command}</code>
-      <button type="button" className={`${ghostButton} min-h-7 px-2 py-0.5`} onClick={copy}>
-        <ActionLabel icon={copied ? "check" : "copy"} label={copied ? "Copied" : "Copy"} />
-      </button>
+      <IconButton icon={copied ? "check" : "copy"} label={copied ? "Copied" : "Copy"} className="size-7 min-h-7 min-w-7 p-0" onClick={copy} />
     </div>}
     </Collapse>
     </Presence>

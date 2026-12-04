@@ -1,4 +1,4 @@
-import { ActionLabel } from "./Icon";
+import { IconButton } from "./IconButton";
 import {
   type Dispatch,
   type PointerEvent,
@@ -13,7 +13,6 @@ import {
 } from "react";
 import { type DagEdge, type DagLayout, type DagNode, NODE_H, NODE_W } from "../dag";
 import { fitView, pathOf, revealView, ZOOM_STEP, zoomAt, type View } from "../zoom";
-import { button } from "../ui";
 import { edgeColor, edgeDash } from "../graph-style";
 import { useFrameState } from "../use-frame-state";
 
@@ -175,21 +174,13 @@ function ZoomControls({
 }) {
   return (
     <div className="absolute top-2 right-2 flex items-center gap-1 border border-edge bg-panel p-1">
-      <button type="button" aria-label="Zoom out" className={button} onClick={() => onZoom(1 / ZOOM_STEP)}>
-        <ActionLabel icon="zoomOut" label="Zoom out" />
-      </button>
+      <IconButton icon="zoomOut" label="Zoom out" onClick={() => onZoom(1 / ZOOM_STEP)} />
       <output aria-label="Zoom level" className="min-w-12 text-center font-mono text-xs">
         {percent}%
       </output>
-      <button type="button" aria-label="Zoom in" className={button} onClick={() => onZoom(ZOOM_STEP)}>
-        <ActionLabel icon="zoomIn" label="Zoom in" />
-      </button>
-      <button type="button" className={button} onClick={onFit}>
-        <ActionLabel icon="maximize" label="Fit" />
-      </button>
-      <button type="button" className={button} onClick={onActual}>
-        <ActionLabel icon="reset" label="100%" />
-      </button>
+      <IconButton icon="zoomIn" label="Zoom in" onClick={() => onZoom(ZOOM_STEP)} />
+      <IconButton icon="maximize" label="Fit" onClick={onFit} />
+      <IconButton icon="reset" label="100%" onClick={onActual} />
       {action}
     </div>
   );

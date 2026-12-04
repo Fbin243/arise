@@ -1,11 +1,11 @@
+import { IconButton } from "./IconButton";
 import { memo, useMemo, useState } from "react";
-import { ActionLabel } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import { parseFacts } from "../facts";
 import { useToast } from "./Toast";
 import { Collapsible } from "./Collapsible";
-import { field, ghostButton, hint, reason } from "../ui";
+import { field, hint, reason } from "../ui";
 import { useFindReveal } from "../page-find-state";
 import { draftResult } from "../editor-validation";
 import { EditorLayout } from "./EditorLayout";
@@ -34,17 +34,10 @@ export const FactsPanel = memo(function FactsPanel({ questId, facts }: { questId
     <Collapsible
       title="Facts"
       actions={
-        <button
-          type="button"
-          className={`${ghostButton} min-h-7 px-2 py-0.5`}
-          aria-expanded={open}
-          onClick={() => {
+        <IconButton icon={open ? "close" : "edit"} label={open ? "Close" : "Edit"} className="size-7 min-h-7 min-w-7 p-0" aria-expanded={open} onClick={() => {
             setText(serialized);
             setOpen(!open);
-          }}
-        >
-          <ActionLabel icon={open ? "close" : "edit"} label={open ? "Close" : "Edit"} />
-        </button>
+          }} />
       }
     >
       {!open && <p className={hint}>{Object.keys(facts).length} facts. Edit them as JSON to unstick a quest.</p>}

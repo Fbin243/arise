@@ -289,6 +289,9 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     const guidance = host.querySelector<HTMLTextAreaElement>('[aria-label="Guidance for the agent"]');
     const steer = host.querySelector<HTMLInputElement>('[aria-label="Steer the agent"]');
     if (!guidance || !steer) throw new Error("Missing quest forms");
+    const send = steer.closest("form")?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
+    if (!send) throw new Error("Missing Send button");
+    expect([send.type, send.title, send.classList.contains("icon-action")]).toEqual(["submit", "Send", true]);
     const calls = turns.mock.calls.length;
     for (const character of "keep draft") await edit(guidance, guidance.value + character);
     await edit(steer, "independent draft");
@@ -304,7 +307,7 @@ test("quest drafts survive data refresh and failed submits without rebuilding la
     await submit(guidance);
     expect(guidance.value).toBe("");
     expect(steer.value).toBe("independent draft");
-    await submit(steer);
+    await clickDecision(send);
     expect(steer.value).toBe("");
     expect(messages).toEqual([{ text: "keep draft" }, { text: "keep draft" }, { text: "independent draft" }]);
   } finally {

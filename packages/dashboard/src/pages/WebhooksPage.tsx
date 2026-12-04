@@ -1,3 +1,4 @@
+import { IconButton } from "../components/IconButton";
 import { useState } from "react";
 import { ActionLabel } from "../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import { matchesQuery } from "../filter";
 import { parseJson } from "../json";
 import type { Route } from "../router";
 import { formatSchedule } from "../time";
-import { button, field, ghostButton, num, surface, table, tableBox, td, th } from "../ui";
+import { button, field, num, surface, table, tableBox, td, th } from "../ui";
 import { webhooksConfig } from "./registry-configs";
 
 
@@ -127,9 +128,7 @@ function HookCard({ hook, find, triggers }: { hook: WebhookView; find: Record<st
           <Badge tone={hook.secretSet ? "ok" : "warn"}>{hook.secretSet ? `${hook.secretEnv} set` : `${hook.secretEnv} missing`}</Badge>
         )}
         <div className="ml-auto flex gap-2">
-          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <ActionLabel icon="list" label="Deliveries" />
-          </button>
+          <IconButton icon="list" label="Deliveries" aria-expanded={open} onClick={() => setOpen(!open)} />
           <EditButton config={webhooksConfig} id={hook.id} />
         </div>
       </div>

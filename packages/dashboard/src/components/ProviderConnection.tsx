@@ -1,9 +1,10 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
 import type { Provider, ProviderProfile } from "../api";
 import { type Method, answerError, defaultAnswer, methodKinds, visibleAnswer } from "../provider-form";
 import { type ConnectionMethod, connectionMethodKey } from "../provider-groups";
 import { useProviderConnection } from "../use-provider-connection";
-import { button, chip, chipOk, errorText, field, primaryButton } from "../ui";
+import { chip, chipOk, errorText, field, primaryButton } from "../ui";
 import { ProviderAttempt } from "./ProviderAttempt";
 import { ProviderFields } from "./ProviderFields";
 import { ProviderLogo } from "./ProviderLogo";
@@ -27,7 +28,7 @@ function MethodForm({ method, connection, label, provider }: {
       <p>Provide one of these environment variables to the Arise daemon. Values are never displayed here.</p>
       <div className="flex flex-wrap gap-2">{(method.names ?? []).map((name) => <code key={name} className={chip}>{name}</code>)}</div>
       <p>After changing the daemon environment, restart Arise and refresh the provider list. A terminal export does not change an already-running desktop app.</p>
-      <button type="button" className={button} onClick={connection.refresh}><ActionLabel icon="refresh" label="Refresh connection" /></button>
+      <IconButton icon="refresh" label="Refresh connection" onClick={connection.refresh} />
     </div>
   );
   return (
@@ -75,7 +76,7 @@ export function ProviderConnection({ provider, onBack, profile, onConnected }: {
   const busy = connection.connect.isPending || connection.attempt !== null;
   return (
     <section className="grid gap-5 py-4" aria-label={`Connect ${provider.name}`}>
-      <button type="button" className={`${button} justify-self-start`} onClick={onBack} disabled={busy}><ActionLabel icon="back" label="All providers" /></button>
+      <IconButton icon="back" label="All providers" className="justify-self-start" onClick={onBack} disabled={busy} />
       <div className="flex items-center gap-3">
         <ProviderLogo id={provider.id} name={provider.name} />
         <div className="min-w-0 flex-1"><h3 className="font-display text-xl font-semibold wrap-anywhere">{provider.name}</h3>

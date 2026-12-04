@@ -1,5 +1,5 @@
+import { IconButton } from "../components/IconButton";
 import { useState } from "react";
-import { ActionLabel } from "../components/Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
 import { useScope } from "../scope";
@@ -21,7 +21,7 @@ import { asRecord, asString } from "../json";
 import { timeAgo } from "../lanes";
 import { navigate, type Route } from "../router";
 import { formatSchedule } from "../time";
-import { button, ghostButton, num, primaryButton, surface, table, tableBox, td, th } from "../ui";
+import { num, surface, table, tableBox, td, th } from "../ui";
 import { OrphanInstances, TemplateInstances } from "../components/WatchInstances";
 import { WatchStartForm } from "../components/WatchStartForm";
 import { cronConfig } from "./registry-configs";
@@ -150,28 +150,18 @@ function JobButtons({
   return (
     <span className="ml-auto flex gap-2">
       {!temp && (
-        <button type="button" className={ghostButton} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-          <ActionLabel icon="power" label={job.enabled ? "Disable" : "Enable"} />
-        </button>
+        <IconButton icon="power" label={job.enabled ? "Disable" : "Enable"} disabled={toggle.isPending} onClick={() => toggle.mutate()} />
       )}
       {job.template ? (
-        <button type="button" className={button} aria-expanded={state.starting} onClick={() => state.setStarting(!state.starting)}>
-          <ActionLabel icon="play" label="Start watch" />
-        </button>
+        <IconButton icon="play" label="Start watch" aria-expanded={state.starting} onClick={() => state.setStarting(!state.starting)} />
       ) : (
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon="play" label="Run now" />
-        </button>
+        <IconButton icon="play" label="Run now" disabled={run.isPending} onClick={() => run.mutate()} />
       )}
       {!job.template && (
-        <button type="button" className={ghostButton} aria-expanded={state.open} onClick={() => state.setOpen(!state.open)}>
-          <ActionLabel icon="clock" label="History" />
-        </button>
+        <IconButton icon="clock" label="History" aria-expanded={state.open} onClick={() => state.setOpen(!state.open)} />
       )}
       {!temp && (
-        <button type="button" data-nav-open="" className={ghostButton} onClick={() => navigate("cron", job.id)}>
-          <ActionLabel icon="edit" label="Edit" />
-        </button>
+        <IconButton icon="edit" label="Edit" data-nav-open="" onClick={() => navigate("cron", job.id)} />
       )}
     </span>
   );
@@ -293,9 +283,7 @@ function Jobs() {
 
 function Back({ onBack }: { onBack: () => void }) {
   return (
-    <button type="button" data-back="" className={ghostButton} onClick={onBack}>
-      <ActionLabel icon="back" label="Back to jobs" />
-    </button>
+    <IconButton icon="back" label="Back to jobs" data-back="" onClick={onBack} />
   );
 }
 
@@ -334,9 +322,7 @@ function CronContent({ route }: { route: Route }) {
       <PageTitle
         title="Cron"
         actions={
-          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
-            <ActionLabel icon="plus" label="New job" />
-          </button>
+          <IconButton icon="plus" label="New job" tone="primary" onClick={() => setCreating(true)} />
         }
       />
       <Jobs />

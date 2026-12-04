@@ -1,9 +1,9 @@
+import { IconButton } from "./components/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { useDismissLayer } from "./use-dismiss-layer";
 import { usePresenceState } from "./components/Presence";
 import { Reveal } from "./components/Reveal";
 import { Swap } from "./components/Motion";
-import { ActionLabel } from "./components/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Provider, type ProviderProfile } from "./api";
 import { EmptyState, ErrorState, LoadingIndicator, Skeleton } from "./components/EmptyState";
@@ -15,7 +15,7 @@ import { ProviderConnection } from "./components/ProviderConnection";
 import { ProviderLogo } from "./components/ProviderLogo";
 import { ProviderProfiles } from "./components/ProviderProfiles";
 import { ModelPrices } from "./components/ModelPrices";
-import { button, chip, chipOk, panelHeader, panelTitle, tab, tabOff, tabOn } from "./ui";
+import { chip, chipOk, panelHeader, panelTitle, tab, tabOff, tabOn } from "./ui";
 import { providerSearchTerms } from "./provider-connections";
 import { groupProviders, providerFamily, type ProviderGroup } from "./provider-groups";
 
@@ -93,8 +93,7 @@ export function AccountsPanel({ onClose }: { onClose: () => void }) {
             {providers.isFetching && providers.data && <LoadingIndicator label="Refreshing providers…" />}
           </div></div>
         <div className="flex items-center gap-2">
-          <button type="button" className={button} aria-label="Refresh providers" disabled={providers.isFetching}
-            onClick={() => void providers.refetch()}><ActionLabel icon="refresh" label="Refresh providers" /></button>
+          <IconButton icon="refresh" label="Refresh providers" disabled={providers.isFetching} onClick={() => void providers.refetch()} />
           <CloseButton label="Close providers" onClick={onClose} />
         </div>
       </header>

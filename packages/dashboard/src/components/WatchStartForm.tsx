@@ -1,10 +1,11 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
 import { ActionLabel } from "./Icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { WatcherDefView } from "../api";
 import { asRecord, asString, isRecord } from "../json";
-import { button, field, fieldLabel, ghostButton } from "../ui";
+import { button, field, fieldLabel } from "../ui";
 import { useToast } from "./Toast";
 import { useLiveQuery, useProtectDraft } from "../refresh-guard";
 
@@ -122,9 +123,7 @@ export function WatchStartForm({ watcherId, onDone }: { watcherId: string; onDon
         <button type="button" className={button} disabled={start.isPending} onClick={() => start.mutate()}>
           <ActionLabel icon="play" label="Start watch" showLabel />
         </button>
-        <button type="button" className={ghostButton} onClick={onDone}>
-          <ActionLabel icon="close" label="Cancel" />
-        </button>
+        <IconButton icon="close" label="Cancel" onClick={onDone} />
       </div>
     </div>
   );

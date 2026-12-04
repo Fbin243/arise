@@ -1,8 +1,8 @@
+import { IconButton } from "./IconButton";
 import { useCallback, useMemo, useState } from "react";
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, sliceOf } from "../paging";
 import { ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
-import { Icon } from "./Icon";
 import { usePagingFind } from "../paging-find";
 
 const SIZE_KEY = "arise.pageSize";
@@ -85,16 +85,7 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
         />
         <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
           <li>
-            <button
-              type="button"
-              className={pageButton}
-              aria-label="Previous page"
-              data-shortcut-action="page.prev"
-              disabled={slice.page <= 1}
-              onClick={() => onPage(slice.page - 1)}
-            >
-              <Icon name="back" />
-            </button>
+            <IconButton icon="back" label="Previous page" shortcutAction="page.prev" disabled={slice.page <= 1} onClick={() => onPage(slice.page - 1)} />
           </li>
           {tokens.map((t) =>
             typeof t === "number" ? (
@@ -116,16 +107,7 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
             ),
           )}
           <li>
-            <button
-              type="button"
-              className={pageButton}
-              aria-label="Next page"
-              data-shortcut-action="page.next"
-              disabled={slice.page >= slice.pages}
-              onClick={() => onPage(slice.page + 1)}
-            >
-              <Icon name="forward" />
-            </button>
+            <IconButton icon="forward" label="Next page" shortcutAction="page.next" disabled={slice.page >= slice.pages} onClick={() => onPage(slice.page + 1)} />
           </li>
         </ul>
       </div>

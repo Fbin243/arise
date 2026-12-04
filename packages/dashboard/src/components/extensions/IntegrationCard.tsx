@@ -1,3 +1,4 @@
+import { IconButton } from "../IconButton";
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
@@ -10,7 +11,7 @@ import { parseJson } from "../../json";
 import { useFindReveal } from "../../page-find-state";
 import { navigate } from "../../router";
 import { useScope } from "../../scope";
-import { button, field, ghostButton, hint, surface } from "../../ui";
+import { field, ghostButton, hint, surface } from "../../ui";
 import { Badge } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
 import { ActionLabel } from "../Icon";
@@ -101,9 +102,7 @@ function BundledPack({ pack, view }: { pack: PackView; view: ModuleView }) {
         </span>
         <Badge tone={statusTone[pack.status] ?? "neutral"}>{pack.status}</Badge>
         <span className={hint}>{view.enabledBy === "module" ? "enabled by integration" : "enabled by pack setting"}</span>
-        <button type="button" className={`${ghostButton} ml-auto`} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <ActionLabel icon="settings" label="Pack config" />
-        </button>
+        <IconButton icon="settings" label="Pack config" className="ml-auto" aria-expanded={open} onClick={() => setOpen(!open)} />
       </div>
       <Provides pack={pack} />
       <WarningList warnings={pack.warnings} />
@@ -134,12 +133,8 @@ export function IntegrationCard({ ext, bundled }: { ext: ModuleView; bundled: Pa
         {ext.running && <Badge tone="ok">running</Badge>}
         {ext.runtimeError !== null && <Badge tone="bad">{ext.runtimeError}</Badge>}
         <span className="ml-auto flex gap-2">
-          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <ActionLabel icon="settings" label="Config" />
-          </button>
-          <button type="button" className={button} disabled={set.isPending} onClick={() => set.mutate(!ext.enabled)}>
-            <ActionLabel icon="power" label={ext.enabled ? "Disable" : "Enable"} />
-          </button>
+          <IconButton icon="settings" label="Config" aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon="power" label={ext.enabled ? "Disable" : "Enable"} disabled={set.isPending} onClick={() => set.mutate(!ext.enabled)} />
         </span>
       </div>
       {ext.description !== "" && <p className="text-sm text-muted">{ext.description}</p>}

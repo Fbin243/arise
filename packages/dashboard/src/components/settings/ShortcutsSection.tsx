@@ -1,9 +1,8 @@
+import { IconButton } from "../IconButton";
 import { useState } from "react";
-import { ActionLabel } from "../Icon";
 import { actionOf, ACTION_GROUPS, ACTIONS, conflictOf, effectiveBindings, type ShortcutAction } from "../../shortcuts";
 import { overriddenCount } from "../../settings";
 import { setShortcut, updateSettings, useSettings } from "../../settings-store";
-import { ghostButton } from "../../ui";
 import { Row, Section, Toggle } from "./controls";
 import { ShortcutRecorder } from "./ShortcutRecorder";
 
@@ -44,17 +43,10 @@ function ActionRow({ action }: { action: ShortcutAction }) {
       ) : (
         <ShortcutRecorder binding={current} name={action.label} onCommit={commit} />
       )}
-      <button
-        type="button"
-        className={ghostButton}
-        disabled={override === undefined}
-        onClick={() => {
+      <IconButton icon="reset" label="Reset" disabled={override === undefined} onClick={() => {
           setMessage(null);
           setShortcut(action.id, undefined);
-        }}
-      >
-        <ActionLabel icon="reset" label="Reset" />
-      </button>
+        }} />
       {message !== null && (
         <span role="alert" className="basis-full text-xs text-bad">
           {message}
@@ -74,14 +66,7 @@ export function ShortcutsSection() {
           checked={settings.shortcutsEnabled}
           onChange={(shortcutsEnabled) => updateSettings({ shortcutsEnabled })}
         />
-        <button
-          type="button"
-          className={ghostButton}
-          disabled={overriddenCount(settings) === 0}
-          onClick={() => updateSettings({ shortcuts: {} })}
-        >
-          <ActionLabel icon="reset" label="Reset all bindings" />
-        </button>
+        <IconButton icon="reset" label="Reset all bindings" disabled={overriddenCount(settings) === 0} onClick={() => updateSettings({ shortcuts: {} })} />
       </Row>
       {ACTION_GROUPS.map((group) => (
         <div key={group} className="mt-4">

@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import type { PipelineTest } from "../api";
 import type { DagNode } from "../dag";
 import { memo, useCallback, type ReactNode } from "react";
@@ -5,7 +6,6 @@ import { useDagLayout } from "../use-dag-layout";
 import { GraphView } from "./GraphView";
 import { GraphLegend } from "./GraphLegend";
 import { edgeKindsOf } from "../graph-style";
-import { ActionLabel } from "./Icon";
 
 interface Select {
   selected?: string | null;
@@ -14,19 +14,17 @@ interface Select {
   onDelete?: (id: string) => void;
 }
 
-const stepAction = "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center border bg-panel px-1 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55";
-
 function StepActions({ id, onEdit, onDelete }: Pick<Select, "onEdit" | "onDelete"> & { id: string }) {
   return (
     <div data-graph-node-action="" className="absolute top-full left-0 z-10 flex gap-1">
-      {onEdit && <button type="button" className={`${stepAction} border-edge text-fg hover:border-accent hover:text-accent`} onClick={(e) => {
+      {onEdit && <IconButton icon="edit" label={`Edit step ${id}`} className="size-6 min-h-6 min-w-6 p-0" onClick={(e) => {
         e.currentTarget.focus();
         onEdit(id);
-      }}><ActionLabel icon="edit" label={`Edit step ${id}`} /></button>}
-      {onDelete && <button type="button" className={`${stepAction} border-bad/50 text-bad hover:border-bad`} onClick={(e) => {
+      }} />}
+      {onDelete && <IconButton icon="delete" label={`Delete step ${id}`} tone="danger" className="size-6 min-h-6 min-w-6 p-0" onClick={(e) => {
         e.currentTarget.focus();
         onDelete(id);
-      }}><ActionLabel icon="delete" label={`Delete step ${id}`} /></button>}
+      }} />}
     </div>
   );
 }

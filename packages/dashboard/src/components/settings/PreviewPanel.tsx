@@ -1,4 +1,5 @@
-import { chip, field, ghostButton, laneText, num, pill, primaryButton, sysWindow, stepTone } from "../../ui";
+import { IconButton } from "../IconButton";
+import { chip, field, laneText, num, pill, primaryButton, sysWindow, stepTone } from "../../ui";
 import { Section } from "./controls";
 import { ExternalLink } from "../ExternalLink";
 import { ActionLabel } from "../Icon";
@@ -26,9 +27,7 @@ export function PreviewPanel() {
             <button type="button" className={primaryButton}>
               <ActionLabel icon="check" label="Primary" showLabel />
             </button>
-            <button type="button" className={ghostButton}>
-              <ActionLabel icon="settings" label="Ghost" />
-            </button>
+            <IconButton icon="settings" label="Ghost" />
           </div>
           <input className={`${field} w-full`} placeholder="Text field" aria-label="Preview field" />
           <p className="text-md">

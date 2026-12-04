@@ -345,9 +345,9 @@ test("navigating to a cold quest never carries over the previous quest's actions
   const { host, render, count } = setup();
   await act(async () => render(page("one")));
   await advance(1);
-  expect(Boolean(host.querySelector('button [title="Stop"]'))).toBe(true);
+  expect(host.querySelector('button[aria-label="Stop"]')).not.toBeNull();
   act(() => render(page("two")));
-  expect(Boolean(host.querySelector('button [title="Stop"]'))).toBe(false);
+  expect(host.querySelector('button[aria-label="Stop"]')).toBeNull();
   expect(host.textContent).not.toContain("Original quest");
   await act(async () => {});
   await advance(1);

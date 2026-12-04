@@ -1,3 +1,4 @@
+import { IconButton } from "./IconButton";
 import { useState, type ReactNode } from "react";
 import { ActionLabel } from "./Icon";
 import { useMutation } from "@tanstack/react-query";
@@ -69,9 +70,7 @@ export function AgentTestPanel({ entry }: { entry: EntryDetail }) {
           placeholder="Optional task prompt"
           aria-label="Task prompt"
         />
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon="eye" label="Render" />
-        </button>
+        <IconButton icon="eye" label="Render" disabled={run.isPending} onClick={() => run.mutate()} />
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
       {run.data && <AgentBadges data={run.data} />}
@@ -110,9 +109,7 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Running…" : "Run"} />
-        </button>
+        <IconButton icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Running…" : "Run"} disabled={run.isPending} onClick={() => run.mutate()} />
         {run.data && <Verdict ok={run.data.ok} label={exit} />}
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
@@ -129,9 +126,7 @@ export function McpTestPanel({ entry }: { entry: EntryDetail }) {
   return (
     <Panel title="Connection">
       <div className="flex items-center gap-3">
-        <button type="button" className={button} disabled={run.isPending} onClick={() => run.mutate()}>
-          <ActionLabel icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Connecting…" : "Test connection"} />
-        </button>
+        <IconButton icon={run.isPending ? "loader" : "play"} label={run.isPending ? "Connecting…" : "Test connection"} disabled={run.isPending} onClick={() => run.mutate()} />
         {run.data && <Verdict ok={run.data.ok} label={run.data.ok ? `${String(run.data.tools.length)} tools` : "failed"} />}
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}

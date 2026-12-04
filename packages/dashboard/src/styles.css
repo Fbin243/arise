@@ -162,21 +162,13 @@
     outline-offset: 2px;
     background-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
   }
+  &:is([aria-pressed="true"], [aria-expanded="true"]) {
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
+  }
   &:disabled {
     cursor: not-allowed;
     opacity: 0.55;
   }
-}
-
-@layer components {
-  button:has(> [data-icon-action]) {
-    @apply icon-action;
-  }
-}
-
-button:has(> [data-icon-action]):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }
 
 [data-keyboard-focus]:focus,

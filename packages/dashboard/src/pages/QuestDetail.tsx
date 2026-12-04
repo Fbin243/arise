@@ -1,3 +1,4 @@
+import { IconButton } from "../components/IconButton";
 import { memo, useMemo, useState } from "react";
 import { Presence } from "../components/Presence";
 import { Reveal } from "../components/Reveal";
@@ -26,8 +27,6 @@ import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
 import {
   actions,
-  button,
-  dangerButton,
   field,
   ghostButton,
   muted,
@@ -42,9 +41,7 @@ import {
 
 function PauseButton({ pending, onPause }: { pending: boolean; onPause: () => void }) {
   return (
-    <button type="button" className={ghostButton} disabled={pending} onClick={onPause}>
-      <ActionLabel icon="pause" label="Pause" />
-    </button>
+    <IconButton icon="pause" label="Pause" disabled={pending} onClick={onPause} />
   );
 }
 
@@ -116,24 +113,16 @@ function ActionBar({
     <>
     <div className={actions}>
       {(blocked || paused) && (
-        <button type="button" className={button} disabled={lock.pending} onClick={() => submit("retry")}>
-          <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
-        </button>
+        <IconButton icon="play" label={paused ? "Resume now" : "Re-arise"} disabled={lock.pending} onClick={() => submit("retry")} />
       )}
       {canPause && <PauseButton pending={pause.isPending} onPause={() => pause.mutate()} />}
       {(blocked || paused) && (
-        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => setConfirmRestart(true)}>
-          <ActionLabel icon="reset" label="Restart from beginning" />
-        </button>
+        <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={() => setConfirmRestart(true)} />
       )}
       {!hasDecision && (
-        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => submit("reject")}>
-          <ActionLabel icon="close" label="Reject" />
-        </button>
+        <IconButton icon="close" label="Reject" disabled={lock.pending} onClick={() => submit("reject")} />
       )}
-      <button type="button" className={dangerButton} disabled={lock.pending} onClick={() => submit("stop")}>
-        <ActionLabel icon="stop" label="Stop" />
-      </button>
+      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => submit("stop")} />
       {pr && (
         <ExternalLink href={pr.url}>
           Open PR
@@ -217,9 +206,7 @@ function SteerForm({ id }: { id: string }) {
         placeholder="Steer the agent"
         aria-label="Steer the agent"
       />
-      <button type="submit" className={primaryButton}>
-        <ActionLabel icon="send" label="Send" />
-      </button>
+      <IconButton icon="send" label="Send" tone="primary" type="submit" />
     </form>
   );
 }

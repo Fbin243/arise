@@ -1,3 +1,4 @@
+import { IconButton } from "../IconButton";
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api, problemsOf } from "../../api";
@@ -8,10 +9,9 @@ import { useFindReveal } from "../../page-find-state";
 import { useProtectDraft } from "../../refresh-guard";
 import { navigate } from "../../router";
 import { useScope } from "../../scope";
-import { button, dangerButton, ghostButton, hint, surface } from "../../ui";
+import { ghostButton, hint, surface } from "../../ui";
 import { Badge, type BadgeTone } from "../Badge";
 import { ProblemList, WarningList } from "../EmptyState";
-import { ActionLabel } from "../Icon";
 import { useToast } from "../Toast";
 import { PackConfigEditor } from "./PackConfig";
 import { useRefreshExtensions } from "./refresh";
@@ -85,23 +85,15 @@ export function PackCard({ pack, newer, integrations, onInspect, find }: CardPro
         <Badge tone="info">{pack.tier}</Badge>
         {newer && <Badge tone="warn">update available</Badge>}
         <span className="ml-auto flex flex-wrap gap-2">
-          <button type="button" className={ghostButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <ActionLabel icon="settings" label="Config" />
-          </button>
+          <IconButton icon="settings" label="Config" aria-expanded={open} onClick={() => setOpen(!open)} />
           {!builtin && newer && (
-            <button type="button" className={button} disabled={update.isPending} onClick={() => update.mutate()}>
-              <ActionLabel icon="refresh" label="Update" />
-            </button>
+            <IconButton icon="refresh" label="Update" disabled={update.isPending} onClick={() => update.mutate()} />
           )}
           {!builtin && (
-            <button type="button" className={button} disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-              <ActionLabel icon="power" label={pack.enabled ? "Disable" : "Enable"} />
-            </button>
+            <IconButton icon="power" label={pack.enabled ? "Disable" : "Enable"} disabled={toggle.isPending} onClick={() => toggle.mutate()} />
           )}
           {!builtin && (
-            <button type="button" className={dangerButton} disabled={remove.isPending} onClick={() => remove.mutate()}>
-              <ActionLabel icon="delete" label="Remove" />
-            </button>
+            <IconButton icon="delete" label="Remove" tone="danger" disabled={remove.isPending} onClick={() => remove.mutate()} />
           )}
         </span>
       </div>

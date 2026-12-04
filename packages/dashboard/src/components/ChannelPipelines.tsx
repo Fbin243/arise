@@ -1,8 +1,8 @@
+import { IconButton } from "./IconButton";
 import { useState } from "react";
 import type { RoutesView } from "../api";
 import { channelRouteSnippet } from "../routes-text";
-import { button, hint } from "../ui";
-import { ActionLabel } from "./Icon";
+import { hint } from "../ui";
 import { Pager, usePaging } from "./Pager";
 import { Badge } from "./Badge";
 
@@ -21,9 +21,7 @@ function CopyRoute({ channel }: { channel: ChannelPipeline }) {
     }
   };
   return (
-    <button type="button" className={button} onClick={() => void copy()}>
-      <ActionLabel icon={copied ? "check" : "clipboard"} label={copied ? "Route copied" : `Copy route for ${channel.id}`} />
-    </button>
+    <IconButton icon={copied ? "check" : "clipboard"} label={copied ? "Route copied" : `Copy route for ${channel.id}`} onClick={() => void copy()} />
   );
 }
 

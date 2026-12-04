@@ -1,3 +1,4 @@
+import { IconButton } from "../components/IconButton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
 import { useMemo, useState } from "react";
@@ -18,7 +19,7 @@ import { parseJson } from "../json";
 import { navigate, type Route } from "../router";
 import { useScope } from "../scope";
 import { useDebouncedValue } from "../use-debounced-value";
-import { button, dangerButton, field, ghostButton, hint, primaryButton, surface } from "../ui";
+import { button, dangerButton, field, ghostButton, hint, surface } from "../ui";
 
 const POINTS = ["beforeAgent", "afterAgent", "beforeStep", "afterStep"];
 
@@ -202,9 +203,7 @@ function GuardrailsContent({ route }: { route: Route }) {
         title="Guardrails"
         blurb="Scripts that can allow, block, modify or retry an agent step. They run when config, a pipeline or an agent lists their id under guardrails."
         actions={
-          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
-            <ActionLabel icon="plus" label="New guardrail" />
-          </button>
+          <IconButton icon="plus" label="New guardrail" tone="primary" onClick={() => setCreating(true)} />
         }
       />
       {list.error && <ErrorState message={list.error.message} onRetry={() => void list.refetch()} />}
