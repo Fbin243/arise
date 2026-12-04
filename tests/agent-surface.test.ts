@@ -90,6 +90,17 @@ describe("agent surface foundation", () => {
     }
   });
 
+  test("accounts for desktop upgrade handoffs only as daemon transport exceptions", () => {
+    const isDesktopHandoff = ({ path }: { path: string }) => path.startsWith("/api/upgrade/desktop/");
+    expect(Object.values(agentSurface).filter(isDesktopHandoff)).toEqual([]);
+    expect(routeKeys(surfaceTransportExceptions.filter((entry) => entry.listener === "daemon" && isDesktopHandoff(entry)))).toEqual([
+      "POST /api/upgrade/desktop/abort",
+      "POST /api/upgrade/desktop/cancel",
+      "POST /api/upgrade/desktop/prepare",
+      "POST /api/upgrade/desktop/seal",
+    ]);
+  });
+
   test("every catalog operation binds to the typed Hono client without runtime server access", () => {
     const bindings: [MissingBindings] extends [never] ? true : MissingBindings = true;
     const responseBindings = {} satisfies Record<MissingResponses, true>;
