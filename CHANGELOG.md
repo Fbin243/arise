@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.4.11] - 2026-12-05
+
+### Changed
+
+- fix(release): size macOS disk images from staged payload (#215)
+- #185 [CLI] Quest submit help advertises an invalid invocation (#195)
+- #181 [Dashboard] Stop all takes effect on a single click (#193)
+
 ## [1.4.8] - 2026-12-05
 
 ### Fixed

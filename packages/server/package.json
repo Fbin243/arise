@@ -1,6 +1,6 @@
 {
   "name": "@arise/server",
-  "version": "1.4.8",
+  "version": "1.4.11",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
