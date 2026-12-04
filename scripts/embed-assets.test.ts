@@ -78,6 +78,7 @@ describe("embed assets", () => {
       agentAssetsModule: "/r/bundle-assets.ts",
       mcpModule: "/r/mcp/index.ts",
       mcpCommandModule: "/r/mcp-command.ts",
+      startupProfileModule: "/r/startup-profile.ts",
       useCliRunner: true,
     });
     expect(text).toContain('import { registerAgentSkillFiles } from "/r/bundle-assets.ts";');
@@ -86,6 +87,11 @@ describe("embed assets", () => {
     expect(text).toContain('import { serveMcp } from "/r/mcp/index.ts";');
     expect(text).toContain("registerMcpRuntime(serveMcp);");
     expect(text.indexOf("registerMcpRuntime(serveMcp);")).toBeLessThan(text.indexOf("const { runCli }"));
+    expect(text).toContain('import { markStartup } from "/r/startup-profile.ts";');
+    expect(text).toContain(
+      'markStartup("cli-import-start");\nconst { runCli } = await import("/r/main.ts");\nmarkStartup("cli-import-end");',
+    );
+    expect(text.indexOf('markStartup("compiled-entry");')).toBeLessThan(text.indexOf("registerEmbeddedAssets({"));
     expect(text).toContain("await runCli();");
     expect(text).not.toContain("runMain");
   });

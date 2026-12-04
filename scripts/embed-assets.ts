@@ -51,6 +51,7 @@ export interface EntryInput {
   useCliRunner?: boolean;
   workerModule?: string;
   recoveryModule?: string;
+  startupProfileModule?: string;
 }
 
 function surfaceImports(input: EntryInput): string[] {
@@ -62,7 +63,14 @@ function surfaceImports(input: EntryInput): string[] {
     lines.push(`import { serveMcp } from ${JSON.stringify(input.mcpModule)};`);
     lines.push(`import { registerMcpRuntime } from ${JSON.stringify(input.mcpCommandModule)};`);
   }
+  if (input.startupProfileModule !== undefined) {
+    lines.push(`import { markStartup } from ${JSON.stringify(input.startupProfileModule)};`);
+  }
   return lines;
+}
+
+function profile(input: EntryInput, phase: string): string[] {
+  return input.startupProfileModule === undefined ? [] : [`markStartup(${JSON.stringify(phase)});`];
 }
 
 export function renderEntry(input: EntryInput): string {
@@ -77,6 +85,7 @@ export function renderEntry(input: EntryInput): string {
     ...surfaceImports(input),
     ...imports,
     "",
+    ...profile(input, "compiled-entry"),
     "registerEmbeddedAssets({",
     `  hash: ${JSON.stringify(input.hash)},`,
     "  files: {",
@@ -102,7 +111,12 @@ export function renderEntry(input: EntryInput): string {
           "}",
         ]),
     ...(input.useCliRunner === true
-      ? [`const { runCli } = await import(${JSON.stringify(input.mainModule)});`, "await runCli();"]
+      ? [
+          ...profile(input, "cli-import-start"),
+          `const { runCli } = await import(${JSON.stringify(input.mainModule)});`,
+          ...profile(input, "cli-import-end"),
+          "await runCli();",
+        ]
       : [`const { main } = await import(${JSON.stringify(input.mainModule)});`, "await runMain(main);"]),
     "",
   ].join("\n");

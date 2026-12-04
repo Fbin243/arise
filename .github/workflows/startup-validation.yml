@@ -1,0 +1,165 @@
+name: startup validation (non-publishing)
+on:
+  pull_request:
+    types: [opened, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Profile Linux startup, or verify a reviewed fix on all three artifact types
+        type: choice
+        options: [profile, validate]
+        default: profile
+permissions:
+  contents: read
+jobs:
+  linux-profile:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.label.name == 'startup-profile' || (github.event.action != 'labeled' && startsWith(github.head_ref, 'arise/fix-startup-budget-')))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'profile')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        trace: [true, false]
+        daemon-first: [true, false]
+        vanilla: [false]
+        include:
+          - trace: false
+            daemon-first: false
+            vanilla: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build:binary --target=linux-x64
+      - name: profile the native Linux release build
+        shell: bash
+        env:
+          TRACE: ${{ matrix.trace }}
+          DAEMON_FIRST: ${{ matrix.daemon-first }}
+          VANILLA: ${{ matrix.vanilla }}
+        run: |
+          mkdir startup-profile
+          git rev-parse HEAD > startup-profile/commit.txt
+          sha256sum dist/arise-linux-x64 > startup-profile/artifact-sha256.txt
+          if [[ $VANILLA == true ]]; then
+            bun run binary:smoke --no-build --binary=dist/arise-linux-x64 --idle=60
+            exit
+          fi
+          args=()
+          if [[ $TRACE == false ]]; then args+=(--profile-control); fi
+          if [[ $DAEMON_FIRST == true ]]; then args+=(--profile-daemon-first); fi
+          bun run binary:smoke --no-build --binary=dist/arise-linux-x64 --idle=60 \
+            --startup-profile=startup-profile "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: startup-profile-trace-${{ matrix.trace }}-daemon-first-${{ matrix.daemon-first }}-vanilla-${{ matrix.vanilla }}
+          path: |
+            startup-profile/*-parent.json
+            startup-profile/*-child.jsonl
+            startup-profile/commit.txt
+            startup-profile/artifact-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
+  artifact:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'validate') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'startup-validate')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: [linux-cli, linux-appimage, intel-dmg]
+        sample: [1, 2, 3, 4, 5]
+        include:
+          - artifact: linux-cli
+            os: ubuntu-latest
+            target: linux-x64
+          - artifact: linux-appimage
+            os: ubuntu-22.04
+            target: linux-x64
+            triple: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+          - artifact: intel-dmg
+            os: macos-15-intel
+            target: darwin-x64
+            triple: x86_64-apple-darwin
+            bundles: dmg
+    env:
+      ARTIFACT: ${{ matrix.artifact }}
+      TARGET: ${{ matrix.target }}
+      TRIPLE: ${{ matrix.triple }}
+      BUNDLES: ${{ matrix.bundles }}
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - name: require a first attempt
+        shell: bash
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Linux desktop dependencies
+        if: matrix.artifact == 'linux-appimage'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential file libxdo-dev libssl-dev python3
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        if: matrix.artifact != 'linux-cli'
+        with:
+          targets: ${{ matrix.triple }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: matrix.artifact != 'linux-cli'
+        with:
+          workspaces: packages/desktop/src-tauri
+          key: startup-validation-${{ matrix.triple }}
+      - run: bun run build:binary --target="$TARGET"
+      - name: build the desktop package
+        if: matrix.artifact != 'linux-cli'
+        run: |
+          bun run desktop:sidecar --target="$TARGET"
+          bun run --filter @arise/desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" -- --locked
+      - name: smoke the exact artifact
+        shell: bash
+        run: bash scripts/startup-validation.sh "$ARTIFACT" "$TRIPLE"
+  gates:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'validate') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'startup-validate')
+    runs-on: macos-15
+    timeout-minutes: 65
+    steps:
+      - name: require a first attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          components: clippy, rustfmt
+      - run: bun install --frozen-lockfile
+      - run: bun run forbidden-paths
+      - run: bun run check
+      - run: bun run desktop:check
+      - run: bun run test:native
+      - run: bun run audit

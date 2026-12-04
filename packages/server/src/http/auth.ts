@@ -1,10 +1,15 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createMiddleware } from "hono/factory";
+import { markStartup } from "../boot/startup-profile.js";
 import { isAllowedOrigin } from "./origin.js";
 
 export function apiAccess(d: { auth: ApiAuth; allowedOrigins: string[] }) {
   return createMiddleware(async (c, next) => {
-    if (c.req.path === "/api/health" && c.req.method === "GET") return c.json({ ok: true });
+    if (c.req.path === "/api/health" && c.req.method === "GET") {
+      const response = c.json({ ok: true });
+      markStartup("health-response");
+      return response;
+    }
     const bearer = d.auth.bearer(c.req.header("authorization"));
     const session = d.auth.session(c.req.header("cookie"));
     if (!bearer && !session) return c.json({ error: "API authentication required" }, 401);

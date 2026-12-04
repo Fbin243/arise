@@ -5,7 +5,10 @@ import { startDaemon } from "./daemon.js";
 import { stopWithin } from "./shutdown.js";
 import { bootConfig, readProcessEnv } from "./env.js";
 import { watchParent } from "./parent-watch.js";
+import { markStartup } from "./startup-profile.js";
 
+markStartup("daemon-import-start");
+markStartup("daemon-import-end");
 process.title = procName("daemon");
 
 const daemon = await startDaemon().catch((error: unknown) => {
