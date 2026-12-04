@@ -90,7 +90,7 @@ export const EventsTable = memo(function EventsTable({ events }: { events: Quest
           <EventHistory data={older} selected={selected !== null && selected < older.length ? selected : null} indexed={indexed} />
         </DeferredDetails>
       )}
-      <EventRows data={data.slice(-3)} indexed={indexed} />
+      <EventRows data={data.slice(-3)} indexed={indexed} label="Recent events" />
     </div>
   );
 });
@@ -103,15 +103,15 @@ function EventHistory({ data, selected, indexed }: { data: Row[]; selected: numb
   return (
     <>
       {hidden > 0 && <button type="button" className={ghostButton} onClick={() => setLimit((value) => value + 25)}>Show more events ({hidden})</button>}
-      <EventRows data={data.slice(start, end)} indexed={indexed} />
+      <EventRows data={data.slice(start, end)} indexed={indexed} label="Earlier events" />
     </>
   );
 }
 
-function EventRows({ data, indexed }: { data: Row[]; indexed: boolean }) {
+function EventRows({ data, indexed, label }: { data: Row[]; indexed: boolean; label: string }) {
   const instance = useTable({ features, data, columns, getRowId: (r) => String(r.event.id) });
   return (
-    <div className={tableBox}>
+    <div className={`${tableBox} [contain:inline-size]`} role="region" aria-label={label} tabIndex={0}>
       <table className={`${table} min-w-176 table-fixed`}>
         <caption className="sr-only">Quest events</caption>
         <colgroup>
