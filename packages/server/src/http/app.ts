@@ -37,6 +37,7 @@ import { systemRoutes } from "./routes-system.js";
 import { watchRoutes } from "./routes-watch.js";
 import { questPageRoutes } from "./routes-quest-pages.js";
 import { transcriptPageRoutes } from "./routes-transcript-pages.js";
+import { workdirRoutes } from "./routes-workdir.js";
 
 export interface HttpDeps {
   auth: ApiAuth;
@@ -162,6 +163,7 @@ export function createApi(d: HttpDeps) {
       }),
     )
     .route("/", questViewRoutes({ engine: d.engine, transcript: d.transcript, forms: d.forms }))
+    .route("/", workdirRoutes(d.engine))
     .route("/", accountRoutes(d.accounts))
     .route("/", modelPricesRoutes(d.engine.store.catalogs))
     .route(

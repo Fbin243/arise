@@ -6,9 +6,15 @@ import { recordResult } from "./output.js";
 import { requestInput } from "./request-input.js";
 import { questControlCommands } from "./control-command.js";
 import { questPageCommands } from "./page-command.js";
+import { questWorkdirCommands } from "./workdir-command.js";
 
 export function questDispatchCommands(client: AriseApi): SubCommandsDef {
-  return { ...questSurfaceCommands(client), ...questControlCommands(client), ...questPageCommands(client) };
+  return {
+    ...questSurfaceCommands(client),
+    ...questControlCommands(client),
+    ...questPageCommands(client),
+    ...questWorkdirCommands(client),
+  };
 }
 
 export function questSurfaceCommands(client: AriseApi): SubCommandsDef {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { id, object, queryRepo, register, repoShape, stringMap, type ToolContext } from "./tools.js";
 import { registerQuestWrites } from "./quest-writes.js";
 import { resolveQuestId } from "./quest-id.js";
+import { registerWorkdirTools } from "./workdir-tools.js";
 
 const requestShape = {
   text: id,
@@ -93,6 +94,7 @@ export function registerQuestTools(ctx: ToolContext): void {
     run: (a) => unwrap(c.agents.ask[":id"].$get({ param: a })),
   });
   registerQuestWrites(ctx);
+  registerWorkdirTools(ctx);
 }
 
 function registerQuestViews(ctx: ToolContext): void {

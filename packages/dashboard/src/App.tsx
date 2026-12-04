@@ -86,7 +86,7 @@ function AuthenticatedApp() {
       <ToastProvider>
         <QuestAlerts />
         <Shell route={route}>
-          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}`}>
+          <ErrorBoundary resetKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
             <Page route={route} />
           </ErrorBoundary>
         </Shell>

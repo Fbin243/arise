@@ -55,6 +55,13 @@ const writes = [
   ],
   ["arise_worktree_use", { id: "q", target: "branch", confirm: true }, "/quests/q/worktree", { target: "branch", confirm: true }],
   [
+    "arise_workdir_revert",
+    { id: "q", files: [{ path: "a.ts" }], to: "base", hunks: ["h"], context: 3, notify: true },
+    "/quests/q/workdir/revert",
+    { files: [{ path: "a.ts" }], to: "base", hunks: ["h"], context: 3, notify: true },
+  ],
+  ["arise_workdir_undo", { id: "q", snapshot: "s" }, "/quests/q/workdir/undo", { snapshot: "s" }],
+  [
     "arise_guardrail_test",
     { id: "g", repo: "r", point: "before", input: { x: 1 }, labels: { l: "v" } },
     "/guardrails/g/test",

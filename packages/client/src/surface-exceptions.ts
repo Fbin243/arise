@@ -2,6 +2,12 @@ export const surfaceTransportExceptions = [
   {
     listener: "daemon",
     method: "GET",
+    path: "/api/quests/:id/workdir/watch",
+    reason: "Browser filesystem invalidation stream; automation reads changes, tree and diff explicitly",
+  },
+  {
+    listener: "daemon",
+    method: "GET",
     path: "/api/upgrade/versions",
     reason: "Dashboard release picker; automation uses upgrade check and exact inspection",
   },
