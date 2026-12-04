@@ -42,7 +42,7 @@
     "packages/dashboard": {
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["tailwindcss"],
-      "entry": ["src/**/*.test.{ts,tsx}"]
+      "entry": ["src/**/*.test.{ts,tsx}", "browser/*.spec.ts"]
     },
     "packages/desktop": {
       "project": ["src/**/*.ts"],

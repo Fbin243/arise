@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:browser": "playwright test browser/quest-events.spec.ts --browser=chromium --output=reports/browser"
   },
   "dependencies": {
     "@arise/client": "workspace:*",
@@ -44,6 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "happy-dom": "^21.0.4",
+    "playwright": "1.65.2",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0"
   }
