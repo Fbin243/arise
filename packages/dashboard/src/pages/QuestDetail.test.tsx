@@ -440,16 +440,20 @@ function logSession(id: string, agent: string, started: number): TranscriptSessi
   };
 }
 
-test("quest links share repository context while approval preserves its raw-text option", async () => {
+test("quest links share repository context without offering an OpenChamber control for an existing session", async () => {
   const text = "**Approval content** [spec](https://example.test/spec) #64";
   const pull = "https://github.com/team/project/pull/64";
   const { host, close } = await decisionView({
-    ...quest, stage: "review",
+    ...quest, stage: "review", sessionId: "existing-session",
     facts: { "pr.repo": "team/project", "pr.number": 64, "pr.url": pull, "artifact.url": "file:///tmp/artifact" },
     plan: { state: "approval", text, pendingQuestions: null, questions: [], questionRounds: 0, revisionRounds: 1 },
     steps: [{ ...runningStep("reviewer", 1), detail: "**Steps**: #64 and #65." }],
   }, async () => Response.json({ ok: true }));
   try {
+    expect(host.querySelector('section[aria-label="Quest detail"] h2')?.textContent).toBe(quest.title);
+    expect(host.querySelector('[href^="openchamber://"]')).toBeNull();
+    const labels = [...host.querySelectorAll("button, a")].map((control) => control.textContent?.trim());
+    expect(labels).not.toContain("Open in OpenChamber");
     const plan = host.querySelector('[aria-label="Plan preview"]');
     expect(plan?.querySelector("strong")?.textContent).toBe("Approval content");
     expect(plan?.querySelector('a[href="https://example.test/spec"]')?.textContent).toBe("spec");
@@ -458,18 +462,16 @@ test("quest links share repository context while approval preserves its raw-text
     expect(plan?.querySelector("pre")?.textContent).toBe(text);
     expect(plan?.querySelector("a")).toBeNull();
     expect(decisionButton(host, "Approve").closest("footer")).not.toBeNull();
-    const anchors = () => [...host.querySelectorAll<HTMLAnchorElement>("a")];
-    expect(anchors().find((link) => link.textContent === "Open PR")?.href).toBe(pull);
+    const anchors = [...host.querySelectorAll<HTMLAnchorElement>("a")];
+    expect(anchors.find((link) => link.textContent === "Open PR")?.href).toBe(pull);
     const step = host.querySelector('[aria-label="Step review"]');
     expect(step?.querySelector("strong")?.textContent).toBe("Steps");
     expect(step?.querySelector('a[href$="/pull/64"]')?.textContent).toBe("#64");
     expect(step?.querySelector('a[href$="/issues/65"]')?.textContent).toBe("#65");
-    expect(anchors().some((link) => link.href.startsWith("file:") || link.href.startsWith("openchamber:"))).toBe(false);
-    const blocked = () => [...host.querySelectorAll<HTMLButtonElement>("button[data-inline-link]")];
-    await act(async () => blocked().find((button) => button.textContent?.includes("artifact"))?.click());
+    expect(anchors.some((link) => link.href.startsWith("file:"))).toBe(false);
+    const blocked = [...host.querySelectorAll<HTMLButtonElement>("button[data-inline-link]")];
+    await act(async () => blocked.find((button) => button.textContent?.includes("artifact"))?.click());
     expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("local file links");
-    await act(async () => blocked().find((button) => button.textContent === "Open in OpenChamber")?.click());
-    expect(host.querySelector("[aria-live=polite]")?.textContent).toContain("OpenChamber links");
   } finally {
     await close();
   }
