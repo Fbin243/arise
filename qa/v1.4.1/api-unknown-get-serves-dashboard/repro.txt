@@ -1,0 +1,24 @@
+$ bin/lab-api GET /api/no-such-route -o data/qa-141/api-response -w "HTTP=%{http_code} type=%{content_type}\n"
+HTTP=200 type=text/html; charset=utf-8
+exit=0
+<!doctype html>
+
+$ bin/lab-api GET /api/watchers/no-such-template -o data/qa-141/api-response -w "HTTP=%{http_code} type=%{content_type}\n"
+HTTP=200 type=text/html; charset=utf-8
+exit=0
+<!doctype html>
+
+$ bin/lab-api GET /api/no-such-route -o data/qa-141/api-response -w "HTTP=%{http_code} type=%{content_type}\n"
+HTTP=200 type=text/html; charset=utf-8
+exit=0
+<!doctype html>
+
+$ bin/lab-api GET /api/watchers/no-such-template -o data/qa-141/api-response -w "HTTP=%{http_code} type=%{content_type}\n"
+HTTP=200 type=text/html; charset=utf-8
+exit=0
+<!doctype html>
+
+$ bin/lab-api GET /api/health -o data/qa-141/api-response -w "HTTP=%{http_code} type=%{content_type}\n"
+HTTP=200 type=application/json
+exit=0
+{"ok":true}
