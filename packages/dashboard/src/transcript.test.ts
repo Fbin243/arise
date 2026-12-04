@@ -88,4 +88,16 @@ describe("transcript helpers", () => {
     expect([...activeTranscriptTurns(turns, [{ agent: "builder", startedAt: 2900 }, { agent: "reviewer", startedAt: 2000 }])]).toEqual(["s1:1", "review:0"]);
     expect([...activeTranscriptTurns([], undefined)]).toEqual([]);
   });
+
+  it("marks the review turn but not the earlier draft in the same reused session", () => {
+    const turns = transcriptTurns([{
+      ...session, agent: "reviewer", title: "quest:12345678",
+      entries: [
+        { kind: "prompt", ts: 1100, text: "Draft", truncated: false },
+        { kind: "prompt", ts: 3000, text: "Review", truncated: false },
+      ],
+    }]);
+    expect(turns.map((turn) => turn.id)).toEqual(["s1:0", "s1:1"]);
+    expect([...activeTranscriptTurns(turns, [{ agent: "reviewer", startedAt: 2900 }], "s1")]).toEqual(["s1:1"]);
+  });
 });

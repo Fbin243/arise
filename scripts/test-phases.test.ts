@@ -1,43 +1,51 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BENCHMARK = "packages/core/src/jobs/bench.test.ts";
-const OPENCODE_SERVER = "packages/adapters/src/runtime-opencode/server.test.ts";
+const SUBPROCESS_TESTS = [
+  "packages/adapters/src/runtime-opencode/server.test.ts",
+  "packages/server/src/app/quest-crash.test.ts",
+  "packages/server/src/upgrade/worker-ports.test.ts",
+  "tests/packs-research.test.ts",
+  "tests/packs-support-triage.test.ts",
+  "tests/packs-tooling.test.ts",
+];
 
-function fixture(cwd: string, file: string): void {
+function fixture(cwd: string, file: string): string {
   const path = join(cwd, file);
+  const name = `${basename(file, ".test.ts")}-fixture`;
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(join(dirname(path), "fixture.ts"), "export function value() { return true; }\n");
+  writeFileSync(join(dirname(path), `${name}.ts`), "export function value() { return true; }\n");
   writeFileSync(
     path,
-    'import { expect, test } from "bun:test"; import { value } from "./fixture"; test("fixture", () => expect(value()).toBe(true));\n',
+    `import { expect, test } from "bun:test"; import { value } from "./${name}"; test("fixture", () => expect(value()).toBe(true));\n`,
   );
+  return join(dirname(file), `${name}.ts`);
 }
 
-test("the benchmark and OpenCode server run in their isolated phases and contribute coverage", () => {
+test("benchmark and subprocess suites stay out of the parallel phase and contribute coverage", () => {
   const cwd = mkdtempSync(join(tmpdir(), "arise-test-phases-"));
   try {
-    fixture(cwd, BENCHMARK);
-    fixture(cwd, OPENCODE_SERVER);
-    fixture(cwd, "packages/server/src/app/quest-crash.test.ts");
-    fixture(cwd, "regular.test.ts");
+    const benchmark = fixture(cwd, BENCHMARK);
+    const subprocess = SUBPROCESS_TESTS.map((file) => fixture(cwd, file));
+    const regular = fixture(cwd, "regular.test.ts");
     const script = fileURLToPath(new URL("./test-phases.ts", import.meta.url));
     const result = Bun.spawnSync([process.execPath, script, "--ci", "--coverage", "--coverage-reporter=lcov"], { cwd });
     expect({ code: result.exitCode, stderr: result.stderr.toString() }).toMatchObject({ code: 0 });
-    const report = (phase: string) => readFileSync(join(cwd, "coverage", phase, "lcov.info"), "utf8");
-    const source = "packages/core/src/jobs/fixture.ts";
-    expect(report("benchmark")).toContain(source);
-    expect(report("subprocess")).not.toContain(source);
-    expect(report("parallel")).not.toContain(source);
-    expect(report("")).toContain(source);
-    const serverSource = "packages/adapters/src/runtime-opencode/fixture.ts";
-    expect(report("benchmark")).not.toContain(serverSource);
-    expect(report("subprocess")).toContain(serverSource);
-    expect(report("parallel")).not.toContain(serverSource);
-    expect(report("")).toContain(serverSource);
+    const reports = ["benchmark", "subprocess", "parallel"].map((phase) => readFileSync(join(cwd, "coverage", phase, "lcov.info"), "utf8"));
+    const combined = readFileSync(join(cwd, "coverage", "lcov.info"), "utf8");
+    for (const [phase, sources] of [[benchmark], subprocess, [regular]].entries()) {
+      for (const source of sources) {
+        expect(
+          reports.flatMap((report, index) => (report.includes(source) ? [index] : [])),
+          source,
+        ).toEqual([phase]);
+        expect(combined).toContain(source);
+      }
+    }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

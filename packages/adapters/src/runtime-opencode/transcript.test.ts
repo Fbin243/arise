@@ -255,4 +255,19 @@ describe("transcript discovery", () => {
     const [session] = await createOpenCodeTranscript(host).transcript(questId, []);
     expect(session?.agent).toBe("planner");
   });
+
+  it("exposes the current agent and both prompts after the same session is reused", async () => {
+    const writer = info("s", 1000, { questId, agent: "writer", step: "draft" }, "writer:12345678");
+    const reviewer = info("s", 1000, { questId, agent: "reviewer", step: "review" }, "quest:12345678");
+    const messages: RawMessage[] = [{ type: "user", text: "Draft", time: { created: 1100 } }];
+    const page = [writer];
+    const { host } = stubHost([page], {}, { s: [messages] });
+    const port = createOpenCodeTranscript(host);
+    expect(await port.transcript(questId, [])).toMatchObject([{ sessionId: "s", agent: "writer" }]);
+    page[0] = reviewer;
+    messages.push({ type: "user", text: "Review", time: { created: 3000 } });
+    const sessions = await port.transcript(questId, ["s"]);
+    expect(sessions).toMatchObject([{ sessionId: "s", agent: "reviewer", title: "quest:12345678" }]);
+    expect(sessions[0]?.entries.map((entry) => entry.ts)).toEqual([1100, 3000]);
+  });
 });

@@ -57,7 +57,9 @@ function fakeBinary(body: string): { dir: string; binary: string } {
 test("fails to start when the binary is missing or exits immediately", async () => {
   const { dir, binary } = fakeBinary("#!/bin/sh\nexit 3\n");
   try {
-    await expect(startOwnedServer({ root: join(dir, "a"), binary, env: process.env, warn: () => undefined })).rejects.toThrow("exited");
+    await expect(startOwnedServer({ root: join(dir, "a"), binary, env: process.env, warn: () => undefined })).rejects.toThrow(
+      "OpenCode version check exited unsuccessfully (3)",
+    );
     await expect(
       startOwnedServer({ root: join(dir, "b"), binary: join(dir, "missing"), env: process.env, warn: () => undefined }),
     ).rejects.toThrow();
