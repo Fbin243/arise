@@ -1,0 +1,30 @@
+Arise v1.4.1, isolated lab. Both exact IDs are nonexistent.
+
+$ bin/lab-api GET /api/quests/00000000-0000-0000-0000-000000000001/activity -w '\nHTTP %{http_code}\n'
+[]
+HTTP 200
+exit=0
+
+$ bin/lab-api GET /api/quests/00000000-0000-0000-0000-000000000001 -w '\nHTTP %{http_code}\n'
+{"error":"not found"}
+HTTP 404
+exit=0
+
+$ bin/arise-lab quest activity 00000000-0000-0000-0000-000000000001 --json
+{"data":[]}
+exit=0
+
+$ bin/lab-api GET /api/quests/00000000-0000-0000-0000-000000000002/activity -w '\nHTTP %{http_code}\n'
+[]
+HTTP 200
+exit=0
+
+$ bin/lab-api GET /api/quests/00000000-0000-0000-0000-000000000002 -w '\nHTTP %{http_code}\n'
+{"error":"not found"}
+HTTP 404
+exit=0
+
+$ bin/arise-lab quest activity 00000000-0000-0000-0000-000000000002 --json
+{"data":[]}
+exit=0
+
