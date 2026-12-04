@@ -271,7 +271,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
       <SteerForm id={data.id} />
-      {data.worktree !== null && <ChangesPanel questId={data.id} live={data.activity === "active"} />}
+      {(data.worktree !== null || data.branch !== null) && <ChangesPanel questId={data.id} live={data.activity === "active"} />}
       <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">

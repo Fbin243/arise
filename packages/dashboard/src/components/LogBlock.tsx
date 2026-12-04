@@ -1,24 +1,13 @@
-import { toJsxRuntime } from "hast-util-to-jsx-runtime";
-import { common, createLowlight } from "lowlight";
-import { type ReactNode, useMemo, useState } from "react";
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { useState } from "react";
 import { blockKey, type LogBlock as LogBlockValue } from "../log-format";
 import { useFindReveal } from "../page-find-state";
 import { transcriptIoLabel } from "../ui";
 import { useLinePreview, useLinePreviewTail } from "./line-preview";
 import { LinkedText } from "./LinkedText";
-
-const lowlight = createLowlight(common);
-export const HIGHLIGHT_LIMIT = 100_000;
-
-export function highlighted(text: string, language: string): ReactNode {
-  if (language === "plaintext" || text.length > HIGHLIGHT_LIMIT || !lowlight.registered(language)) return text;
-  return toJsxRuntime(lowlight.highlight(language, text), { Fragment, jsx, jsxs });
-}
+import { SyntaxCode } from "./syntax-highlight";
 
 function Segment({ text, block }: { text: string; block: LogBlockValue }) {
-  const node = useMemo(() => (block.kind === "text" ? null : highlighted(text, block.language)), [text, block.kind, block.language]);
-  return block.kind === "text" ? <LinkedText text={text} /> : <>{node}</>;
+  return block.kind === "text" ? <LinkedText text={text} /> : <SyntaxCode text={text} language={block.language} />;
 }
 
 function BlockText({ block }: { block: LogBlockValue }) {
@@ -56,7 +45,7 @@ interface CodeBlockProps {
 
 export function CodeBlock({ block, document, className = codeFrame, full = false }: CodeBlockProps) {
   return (
-    <pre data-find-document={document} data-log-format={block.kind} className={`log-block hljs font-mono leading-relaxed text-code ${className} ${blockStyle[block.kind]}`}>
+    <pre data-find-document={document} data-log-format={block.kind} className={`log-block font-mono leading-relaxed text-code ${className} ${blockStyle[block.kind]}`}>
       <code className={block.kind === "text" ? undefined : `language-${block.language}`}>
         {full ? <Segment text={block.text} block={block} /> : <BlockText block={block} />}
       </code>

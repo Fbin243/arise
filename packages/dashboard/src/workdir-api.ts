@@ -20,6 +20,7 @@ export interface DiffOptions {
   from: string | null;
   context: number;
   ignoreWhitespace: boolean;
+  range?: string | undefined;
 }
 
 export type RestoreResult =
@@ -63,7 +64,10 @@ async function settle(res: Promise<Settled>): Promise<RestoreResult> {
 }
 
 export const workdirApi = {
-  changes: (id: string) => unwrap(workdir().changes.$get({ param: { id } })),
+  changes: (id: string, range?: string) => unwrap(workdir().changes.$get({ param: { id }, query: { range } })),
+  ranges: (id: string) => unwrap(workdir().ranges.$get({ param: { id } })),
+  patch: (id: string, path?: string, range?: string) => unwrap(workdir().patch.$get({ param: { id }, query: { path, range } })),
+  editor: (id: string, path: string) => unwrap(workdir().editor.$post({ param: { id }, json: { path } })),
   tree: (id: string, path: string) => unwrap(workdir().tree.$get({ param: { id }, query: { path } })),
   diff: (id: string, path: string, options: DiffOptions) =>
     unwrap(
@@ -74,10 +78,11 @@ export const workdirApi = {
           ...(options.from === null ? {} : { from: options.from }),
           context: String(options.context),
           ws: options.ignoreWhitespace ? "1" : "0",
+          range: options.range,
         },
       }),
     ),
-  file: (id: string, path: string, rev: ContentRev) => unwrap(workdir().file.$get({ param: { id }, query: { path, rev } })),
+  file: (id: string, path: string, rev: ContentRev, range?: string) => unwrap(workdir().file.$get({ param: { id }, query: { path, rev, range } })),
   revert: (id: string, json: RevertBody) => settle(workdir().revert.$post({ param: { id }, json })),
   undo: (id: string, snapshot: string, notify: boolean) => settle(workdir().undo.$post({ param: { id }, json: { snapshot, notify } })),
 };

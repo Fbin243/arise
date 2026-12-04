@@ -4,9 +4,12 @@ import { errorText, field, hint, iconButton, meta, tab, tabOff, tabOn, tabs } fr
 import type { ContentRev, DiffHunk, FileChange, FileContent } from "../../workdir-api";
 import { ActionLabel } from "../Icon";
 import { DIFF_ROW_HEIGHT, DiffView, type DiffMode, VirtualRows } from "./DiffView";
-import { CodeText, languageFor } from "./highlight";
+import { CodeText, useCodeTokens } from "../syntax-highlight";
+import { languageFor } from "./highlight";
 import { KIND_MARK } from "./tree-model";
 import { useWorkdirDiff, useWorkdirFile } from "./use-workdir";
+import { FileTools } from "./FileTools";
+import { LineComment, type LineSelection } from "./LineComment";
 
 export type PaneView = "diff" | "file";
 
@@ -26,6 +29,8 @@ interface Props {
   change: FileChange | null;
   vcs: boolean;
   live: boolean;
+  range?: string | undefined;
+  readOnly?: boolean | undefined;
   settings: PaneSettings;
   onSettings: (next: PaneSettings) => void;
   onRevertFile?: (() => void) | undefined;
@@ -64,6 +69,8 @@ function DiffControls({ settings, onSettings }: { settings: PaneSettings; onSett
 function ContentView({ content }: { content: FileContent }) {
   const lines = useMemo(() => (content.text ?? "").split("\n"), [content.text]);
   const language = languageFor(content.path, lines.length);
+  const documents = useMemo(() => [content.text ?? ""], [content.text]);
+  const tokens = useCodeTokens(documents, language)[0];
   const numbered = useMemo(() => lines.map((text, index) => ({ text, number: index + 1 })), [lines]);
   if (!content.exists) return <p className={`${hint} p-3`}>The file does not exist in this version.</p>;
   if (content.binary) return <p className={`${hint} p-3`}>Binary file, {content.size} bytes.</p>;
@@ -78,8 +85,8 @@ function ContentView({ content }: { content: FileContent }) {
           width={width}
           render={(row) => (
             <div className="flex h-full items-center whitespace-pre" style={{ height: `${String(DIFF_ROW_HEIGHT)}px` }}>
-              <span className="w-12 shrink-0 select-none pr-2 text-right text-dim tabular-nums">{row.number}</span>
-              <CodeText text={row.text} language={language} />
+              <span data-page-find-ignore="" className="w-12 shrink-0 select-none pr-2 text-right text-dim tabular-nums">{row.number}</span>
+              <CodeText text={row.text} tokens={tokens?.[row.number - 1]} />
             </div>
           )}
         />
@@ -88,17 +95,19 @@ function ContentView({ content }: { content: FileContent }) {
   );
 }
 
-function DiffBody({ questId, path, change, live, settings, onRevertHunk }: Omit<Props, "vcs" | "onSettings" | "onRevertFile">) {
-  const options = { from: change?.from ?? null, context: settings.context, ignoreWhitespace: settings.ignoreWhitespace };
+function DiffBody({ questId, path, change, live, settings, onRevertHunk, range }: Omit<Props, "vcs" | "onSettings" | "onRevertFile">) {
+  const [comment, setComment] = useState<LineSelection | null>(null);
+  const options = { from: change?.from ?? null, context: settings.context, ignoreWhitespace: settings.ignoreWhitespace, range };
   const diff = useWorkdirDiff(questId, path, options, live);
   if (diff.isError) return <p className={`${errorText} p-3`}>{problemsOf(diff.error).join("\n")}</p>;
   if (!diff.data) return <p className={`${hint} p-3`}>Loading diff…</p>;
   const revertHunk = onRevertHunk && !settings.ignoreWhitespace ? (hunk: DiffHunk) => onRevertHunk(hunk, settings.context) : undefined;
-  return <DiffView patch={diff.data} mode={settings.mode} onRevertHunk={revertHunk} className="h-full" />;
+  return <><DiffView patch={diff.data} mode={settings.mode} onRevertHunk={revertHunk} onComment={setComment} className="h-full" />
+    {comment && <LineComment id={questId} path={path} selection={comment} range={range} onClose={() => setComment(null)} />}</>;
 }
 
-function FileBody({ questId, path, rev }: { questId: string; path: string; rev: ContentRev }) {
-  const file = useWorkdirFile(questId, path, rev);
+function FileBody({ questId, path, rev, range }: { questId: string; path: string; rev: ContentRev; range?: string | undefined }) {
+  const file = useWorkdirFile(questId, path, rev, range);
   if (file.isError) return <p className={`${errorText} p-3`}>{problemsOf(file.error).join("\n")}</p>;
   if (!file.data) return <p className={`${hint} p-3`}>Loading file…</p>;
   return <ContentView content={file.data} />;
@@ -133,9 +142,10 @@ export function FilePane(props: Props) {
           {change?.from ? `${change.from} → ${path}` : path}
         </span>
         <CopyPath path={path} />
+        <FileTools id={props.questId} path={path} range={props.range} readOnly={props.readOnly === true} vcs={vcs} />
         {onRevertFile && change && (
           <button type="button" className={iconButton} onClick={onRevertFile}>
-            <ActionLabel icon="reset" label="Revert file" showLabel />
+            <ActionLabel icon="reset" label="Revert file" />
           </button>
         )}
       </div>
@@ -144,7 +154,7 @@ export function FilePane(props: Props) {
         {view === "diff" ? <DiffControls settings={settings} onSettings={onSettings} /> : vcs && <Segmented label="Version" value={settings.rev} options={REVS} onChange={(rev) => onSettings({ ...settings, rev })} />}
       </div>
       <div className="min-h-0 flex-1 border-t border-line">
-        {view === "diff" ? <DiffBody {...props} /> : <FileBody questId={props.questId} path={path} rev={vcs ? settings.rev : "work"} />}
+        {view === "diff" ? <DiffBody key={props.range ?? "work"} {...props} /> : <FileBody questId={props.questId} path={path} rev={vcs ? settings.rev : "work"} range={props.range} />}
       </div>
     </div>
   );

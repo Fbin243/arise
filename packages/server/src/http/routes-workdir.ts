@@ -5,16 +5,23 @@ import type { QuestService } from "../app/quest-service.js";
 import { revertWorkdir, undoWorkdir, workdirSnapshots } from "../app/workdir-revert.js";
 import { workdirChanges, workdirDiff, workdirFile, workdirTree } from "../app/workdir-view.js";
 import { valid } from "./validate.js";
+import { workdirExtraRoutes } from "./routes-workdir-extra.js";
 
 const SNAPSHOT_ID = /^\d{14}-[0-9a-f]{8}$/;
 
 const pathQuery = z.object({ path: z.string().default("") });
-const fileQuery = z.object({ path: z.string().min(1), rev: z.enum(["work", "head", "base"]).default("work") });
+const rangeQuery = z.object({ range: z.string().min(1).optional() });
+const fileQuery = z.object({
+  path: z.string().min(1),
+  rev: z.enum(["work", "head", "base"]).default("work"),
+  range: z.string().min(1).optional(),
+});
 const diffQuery = z.object({
   path: z.string().min(1),
   from: z.string().min(1).optional(),
   context: z.coerce.number().int().min(0).max(50).default(3),
   ws: z.enum(["0", "1"]).default("0"),
+  range: z.string().min(1).optional(),
 });
 const revertBody = z.object({
   files: z
@@ -31,9 +38,10 @@ const undoBody = z.object({ snapshot: z.string().regex(SNAPSHOT_ID, "invalid sna
 
 export function workdirRoutes(engine: QuestService) {
   return new Hono()
-    .get("/quests/:id/workdir/changes", etag(), async (c) => {
+    .route("/", workdirExtraRoutes(engine))
+    .get("/quests/:id/workdir/changes", etag(), valid("query", rangeQuery), async (c) => {
       c.header("Cache-Control", "private, no-cache");
-      return c.json(await workdirChanges(engine, c.req.param("id")), 200);
+      return c.json(await workdirChanges(engine, c.req.param("id"), c.req.valid("query").range), 200);
     })
     .get("/quests/:id/workdir/tree", etag(), valid("query", pathQuery), async (c) => {
       c.header("Cache-Control", "private, no-cache");
@@ -47,13 +55,14 @@ export function workdirRoutes(engine: QuestService) {
         from: q.from ?? null,
         context: q.context,
         ignoreWhitespace: q.ws === "1",
+        range: q.range,
       });
       return c.json(patch, 200);
     })
     .get("/quests/:id/workdir/file", etag(), valid("query", fileQuery), async (c) => {
       const q = c.req.valid("query");
       c.header("Cache-Control", "private, no-cache");
-      return c.json(await workdirFile(engine, c.req.param("id"), q.path, q.rev), 200);
+      return c.json(await workdirFile(engine, c.req.param("id"), q.path, q), 200);
     })
     .get("/quests/:id/workdir/snapshots", async (c) => c.json({ snapshots: await workdirSnapshots(engine, c.req.param("id")) }, 200))
     .post("/quests/:id/workdir/revert", valid("json", revertBody), async (c) => {

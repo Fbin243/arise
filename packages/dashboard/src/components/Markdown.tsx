@@ -1,13 +1,11 @@
 import type { Components } from "react-markdown";
 import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
 import { useLinePreview } from "./line-preview";
-
-const highlight: [typeof rehypeHighlight, { detect: boolean; plainText: string[] }] = [rehypeHighlight, { detect: false, plainText: ["text", "txt", "plain", "console", "output", "log"] }];
+import { SyntaxCode } from "./syntax-highlight";
 
 const heading = "mt-4 mb-2 font-display font-semibold tracking-wide text-fg first:mt-0";
 
@@ -30,7 +28,7 @@ const components: Components = {
   ),
   code: ({ className, children }) => (
     <code className={`${className ?? ""} bg-panel-2 px-1 py-px font-mono text-[0.92em] text-code [pre_&]:bg-transparent [pre_&]:p-0`}>
-      {children}
+      {typeof children === "string" && className?.startsWith("language-") ? <SyntaxCode text={children} language={className.slice(9)} /> : children}
     </code>
   ),
   table: ({ children }) => (
@@ -46,7 +44,7 @@ const components: Components = {
 export const Markdown = memo(function Markdown({ text, clippedWord = false }: { text: string; clippedWord?: boolean }) {
   return (
     <div className="text-sm wrap-anywhere text-fg">
-      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks, highlight]} urlTransform={markdownUrl} components={components}>
+      <ReactMarkdown skipHtml unwrapDisallowed disallowedElements={clippedWord ? ["a", "img"] : undefined} remarkPlugins={[remarkGfm]} rehypePlugins={[markdownLinks]} urlTransform={markdownUrl} components={components}>
         {text}
       </ReactMarkdown>
     </div>

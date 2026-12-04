@@ -51,7 +51,7 @@ interface Entry {
   kind: ChangeKind;
 }
 
-function parseNameStatus(out: string): Entry[] {
+export function parseNameStatus(out: string): Entry[] {
   const list = tokens(out);
   const entries: Entry[] = [];
   for (let i = 0; i < list.length; ) {
@@ -72,7 +72,7 @@ interface Stat {
   binary: boolean;
 }
 
-function parseNumstat(out: string): Map<string, Stat> {
+export function parseNumstat(out: string): Map<string, Stat> {
   const list = out.split("\0");
   const stats = new Map<string, Stat>();
   for (let i = 0; i < list.length; ) {

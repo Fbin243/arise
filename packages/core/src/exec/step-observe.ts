@@ -14,6 +14,27 @@ function outcomeOf(result: StepResult): { outcome: string; problem: string | und
   return { outcome: result.kind, problem: undefined };
 }
 
+async function revisionAt(d: EngineDeps, questId: string): Promise<string | null> {
+  const dir = d.store.quests.get(questId)?.workdir;
+  if (!dir) return null;
+  try {
+    return await d.ports.repo.headSha(dir);
+  } catch (error) {
+    d.telemetry.log.warn({ error: String(error), quest_id: questId }, "workspace revision unavailable");
+    return null;
+  }
+}
+
+async function observedRun(d: EngineDeps, step: StepIdentity, run: () => Promise<StepResult>, runId: string): Promise<StepResult> {
+  const before = await revisionAt(d, step.questId);
+  try {
+    return await run();
+  } finally {
+    const after = await revisionAt(d, step.questId);
+    d.life.event(step.questId, "workspace.range", JSON.stringify({ stepId: step.stepId, runId, before, after }));
+  }
+}
+
 export function observeStep(d: EngineDeps, step: StepIdentity, run: () => Promise<StepResult>): Promise<StepResult> {
   const attempt = d.store.steps.attempts(step.questId, step.stepId);
   const runId = randomUUID();
@@ -32,7 +53,7 @@ export function observeStep(d: EngineDeps, step: StepIdentity, run: () => Promis
     async (span) => {
       const started = Date.now();
       d.telemetry.log.info({ uses: step.uses }, "step started");
-      const result = await run();
+      const result = await observedRun(d, step, run, runId);
       const { outcome, problem } = outcomeOf(result);
       span.set("step.outcome", outcome);
       const fields = { uses: step.uses, outcome, ms: Date.now() - started };

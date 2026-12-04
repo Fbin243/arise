@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setup } from "../app/test-support.js";
 
@@ -69,7 +69,11 @@ describe("workdir routes", () => {
     writeFileSync(join(plain, "x.txt"), "x");
     const scratch = ctx.engine.life.createQuest(null, "work", "simple");
     ctx.engine.life.setWorkspace(scratch, plain, {});
-    expect(await json(await ctx.app.request(`/api/quests/${scratch}/workdir/changes`))).toEqual({ available: true, vcs: false });
+    expect(await json(await ctx.app.request(`/api/quests/${scratch}/workdir/changes`))).toEqual({
+      available: true,
+      vcs: false,
+      readOnly: false,
+    });
     const tree = await json<{ vcs: boolean; entries: { name: string }[] }>(await ctx.app.request(`/api/quests/${scratch}/workdir/tree`));
     expect(tree.vcs).toBe(false);
     expect(tree.entries.map((e) => e.name)).toEqual(["x.txt"]);
@@ -183,5 +187,63 @@ describe("workdir routes", () => {
     expect(r.status).toBe(200);
     const kinds = ctx.engine.store.questEvents.list(id).map((e) => e.kind);
     expect(kinds).toContain("workdir.restored");
+  });
+
+  it("compares saved step ranges without leaking subsequent edits", async () => {
+    const ctx = setup();
+    const { id, wd } = gitQuest(ctx);
+    const before = sh(wd, ["rev-parse", "main"]).trim();
+    const after = sh(wd, ["rev-parse", "HEAD"]).trim();
+    ctx.engine.life.event(id, "workspace.range", JSON.stringify({ stepId: "build", before, after }));
+    const ranges = await json<{ ranges: { id: string }[] }>(await ctx.app.request(`/api/quests/${id}/workdir/ranges`));
+    const range = ranges.ranges[0]?.id;
+    expect(range).toBeString();
+    const view = await json<{ readOnly: boolean; files: { path: string }[] }>(
+      await ctx.app.request(`/api/quests/${id}/workdir/changes?range=${range}`),
+    );
+    expect(view.readOnly).toBe(true);
+    expect(view.files.map((file) => file.path)).toEqual(["saved.txt"]);
+    const diff = await json(await ctx.app.request(`/api/quests/${id}/workdir/diff?path=saved.txt&range=${range}`));
+    expect(JSON.stringify(diff)).toContain("saved");
+    const content = await json(await ctx.app.request(`/api/quests/${id}/workdir/file?path=a.txt&range=${range}`));
+    expect(content).toMatchObject({ text: "one\ntwo\nthree\n" });
+    expect((await ctx.app.request(`/api/quests/${id}/workdir/changes?range=missing`)).status).toBe(404);
+    ctx.engine.life.event(id, "workspace.range", JSON.stringify({ stepId: "gone", before: "a".repeat(40), after }));
+    const latest = await json<{ ranges: { id: string }[] }>(await ctx.app.request(`/api/quests/${id}/workdir/ranges`));
+    expect((await ctx.app.request(`/api/quests/${id}/workdir/changes?range=${latest.ranges.at(-1)?.id}`)).status).toBe(410);
+  });
+
+  it("reads a retained branch after workdir removal without reading another checkout's edits", async () => {
+    const ctx = setup();
+    const { id, wd } = gitQuest(ctx);
+    sh(ctx.repo, ["clone", "-q", wd, "."]);
+    ctx.engine.store.quests.patch(id, { repo_id: ctx.rt.id, ref: "quest" });
+    rmSync(wd, { recursive: true });
+    writeFileSync(join(ctx.repo, "saved.txt"), "unrelated\n");
+    const view = await json(await ctx.app.request(`/api/quests/${id}/workdir/changes`));
+    expect(view).toMatchObject({ available: true, vcs: true, readOnly: true });
+    const content = await json(await ctx.app.request(`/api/quests/${id}/workdir/file?path=saved.txt`));
+    expect(content).toMatchObject({ text: "saved\n" });
+    expect((await post(ctx, `/api/quests/${id}/workdir/editor`, { path: "saved.txt" })).status).toBe(404);
+    expect((await post(ctx, `/api/quests/${id}/workdir/revert`, { files: [{ path: "saved.txt" }], to: "head" })).status).toBe(404);
+  });
+
+  it("exports applicable patches and validates editor links without executing commands", async () => {
+    const ctx = setup();
+    const { id, wd } = gitQuest(ctx);
+    const patch = await json<{ text: string }>(await ctx.app.request(`/api/quests/${id}/workdir/patch?path=new.txt`));
+    expect(patch.text).toContain("+new\n");
+    expect(patch.text.endsWith("\n")).toBe(true);
+    const editor = await post(ctx, `/api/quests/${id}/workdir/editor`, { path: "a.txt" });
+    expect(await json(editor)).toEqual({ uri: `vscode://file${wd}/a.txt` });
+    expect((await post(ctx, `/api/quests/${id}/workdir/editor`, { path: "../outside" })).status).toBe(400);
+    expect((await post(ctx, `/api/quests/${id}/workdir/editor`, { path: "missing" })).status).toBe(404);
+    expect((await ctx.app.request(`/api/quests/${id}/workdir/watch?dirs=../outside`)).status).toBe(400);
+    expect(
+      (await ctx.app.request(`/api/quests/${id}/workdir/watch?dirs=${encodeURIComponent(Array.from({ length: 65 }, () => "").join("\n"))}`))
+        .status,
+    ).toBe(400);
+    writeFileSync(join(wd, "large.txt"), "a".repeat(1_000_001));
+    expect((await ctx.app.request(`/api/quests/${id}/workdir/patch?path=large.txt`)).status).toBe(413);
   });
 });

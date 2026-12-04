@@ -3,6 +3,7 @@ import { type SubCommandsDef, defineCommand } from "citty";
 import type { AriseApi } from "./api.js";
 import { readInput } from "./input.js";
 import { CliError, recordResult } from "./output.js";
+import { workdirExtraCommands } from "./workdir-extra-command.js";
 
 const id = { type: "positional", required: true, description: "Exact full quest id" } as const;
 const notify = { type: "boolean", description: "Tell the quest's agent what was restored" } as const;
@@ -56,9 +57,9 @@ export function questWorkdirCommands(client: AriseApi): SubCommandsDef {
   return {
     changes: defineCommand({
       meta: { name: "changes", description: "List files the quest changed against its base" },
-      args: { id },
+      args: { id, range: { type: "string", description: "Recorded step range id" } },
       async run({ args }) {
-        print(await unwrap(api.changes.$get({ param: { id: args.id } })));
+        print(await unwrap(api.changes.$get({ param: { id: args.id }, query: { range: args.range } })));
       },
     }),
     tree: defineCommand({
@@ -76,11 +77,13 @@ export function questWorkdirCommands(client: AriseApi): SubCommandsDef {
         from: { type: "string", description: "Previous path of a renamed file" },
         context: { type: "string", description: "Context lines 0..50" },
         ws: { type: "boolean", description: "Ignore whitespace changes" },
+        range: { type: "string", description: "Recorded step range id" },
       },
       async run({ args }) {
         const context = contextOf(args.context);
         const query = {
           path: args.path,
+          range: args.range,
           ws: args.ws === true ? ("1" as const) : ("0" as const),
           ...(args.from === undefined ? {} : { from: args.from }),
           ...(context === undefined ? {} : { context: String(context) }),
@@ -94,11 +97,12 @@ export function questWorkdirCommands(client: AriseApi): SubCommandsDef {
         id,
         path: { type: "string", required: true, description: "File relative to the workdir" },
         rev: { type: "string", default: "work", description: "work, head or base" },
+        range: { type: "string", description: "Recorded step range id" },
       },
       async run({ args }) {
         const rev = args.rev;
         if (rev !== "work" && rev !== "head" && rev !== "base") throw new CliError("INVALID_ARGUMENT", "Expected --rev work, head or base");
-        print(await unwrap(api.file.$get({ param: { id: args.id }, query: { path: args.path, rev } })));
+        print(await unwrap(api.file.$get({ param: { id: args.id }, query: { path: args.path, rev, range: args.range } })));
       },
     }),
     snapshots: defineCommand({
@@ -109,6 +113,7 @@ export function questWorkdirCommands(client: AriseApi): SubCommandsDef {
       },
     }),
     ...workdirWrites(client),
+    ...workdirExtraCommands(client),
   };
 }
 

@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Quest workdir viewer with a changed-file tree, unified and split diffs, file and hunk restore with snapshot undo, saved-step comparisons, retained-branch inspection, line comments sent to the agent, patch download and editor links.
+
 - Quest pull requests include a test evidence section: a verification table with the duration and a collapsible output tail of every command, the implementer's notes from `.arise-evidence/evidence.md`, and screenshots pushed to the `arise-evidence` branch. The `.arise-evidence` folder is never committed, and the pull request step parks the quest for a human when the notes are missing.
 - Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
 - Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
@@ -14,6 +16,8 @@ All notable changes to this project are documented in this file. The format is b
 - Dashboard keymap: an action can have several keys. Ctrl+O and Ctrl+I go back and forward alongside Shift+H and Shift+L, and Preferences > Keymap adds, removes and resets keys per action. Holding a movement key (j, k, h, l, Shift+H, Shift+L, Ctrl+O, Ctrl+I, Ctrl+D, Ctrl+U, Shift+Left, Shift+Right) repeats it; other keys fire once.
 
 ### Changed
+
+- Dashboard code blocks and workdir diffs use lazy Shiki highlighting with light and dark themes, bounded tokenization and searchable plain-text fallbacks.
 
 - The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
 - Quest lanes are `needs_you`, `working`, `waiting` and `done`. The `ready` lane is removed: an approved pull request with green CI shows as `mergeable` in Waiting. The `cleared` lane and status are renamed to `done`, and "Quest cleared" reads "Quest done" in the CLI, dashboard and channels. Status hints with lane `ready` or `cleared` are ignored.

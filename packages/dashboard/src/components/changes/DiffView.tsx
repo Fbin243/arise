@@ -3,8 +3,11 @@ import { hint, iconButton } from "../../ui";
 import type { DiffHunk, DiffLine, FilePatch } from "../../workdir-api";
 import { ActionLabel } from "../Icon";
 import { type SplitRow, splitRows, splitText, type UnifiedRow, unifiedRows, unifiedText } from "./diff-rows";
-import { CodeText, languageFor } from "./highlight";
+import type { CodeToken } from "../shiki-engine";
+import { CodeText, useCodeTokens } from "../syntax-highlight";
+import { diffDocuments, languageFor } from "./highlight";
 import { useVirtualRows } from "./virtual-find";
+import type { LineSelection } from "./LineComment";
 
 export const DIFF_ROW_HEIGHT = 20;
 
@@ -15,6 +18,7 @@ interface Props {
   mode: DiffMode;
   onRevertHunk?: ((hunk: DiffHunk) => void) | undefined;
   className?: string;
+  onComment?: ((selection: LineSelection) => void) | undefined;
 }
 
 const lineTone: Record<DiffLine["kind"], string> = {
@@ -38,44 +42,52 @@ function HunkHeader({ hunk, onRevert }: { hunk: DiffHunk; onRevert: Props["onRev
       <span className="min-w-0 flex-1 truncate">{hunk.header}</span>
       {onRevert && (
         <button type="button" data-page-find-ignore="" className={iconButton} onClick={() => onRevert(hunk)}>
-          <ActionLabel icon="reset" label="Revert hunk" showLabel />
+          <ActionLabel icon="reset" label="Revert hunk" />
         </button>
       )}
     </div>
   );
 }
 
-function UnifiedLine({ line, language }: { line: DiffLine; language: string }) {
+type Tokens = ReadonlyMap<DiffLine, CodeToken[]>;
+
+function CommentNumber({ line, side, onComment }: { line: DiffLine; side: "old" | "new"; onComment: Props["onComment"] }) {
+  const value = side === "old" ? line.old : line.new;
+  if (value === null || !onComment) return <span data-page-find-ignore="" className={gutter}>{lineNumber(value)}</span>;
+  return <button type="button" data-page-find-ignore="" className={`${gutter} hover:bg-accent/20 hover:text-accent`} aria-label={`Comment on ${side} line ${String(value)}`} onClick={() => onComment({ line, side })}>{value}</button>;
+}
+
+function UnifiedLine({ line, tokens, onComment }: { line: DiffLine; tokens: Tokens; onComment: Props["onComment"] }) {
   return (
     <div className={`flex h-full items-center whitespace-pre ${lineTone[line.kind]}`}>
-      <span data-page-find-ignore="" className={gutter}>{lineNumber(line.old)}</span>
-      <span data-page-find-ignore="" className={gutter}>{lineNumber(line.new)}</span>
+      <CommentNumber line={line} side="old" onComment={onComment} />
+      <CommentNumber line={line} side="new" onComment={onComment} />
       <span data-page-find-ignore="" className="w-4 shrink-0 select-none text-center text-dim">{sign[line.kind]}</span>
-      <span className="pr-4">{line.kind === "meta" ? line.text : <CodeText text={line.text} language={language} />}</span>
+      <span className="pr-4">{line.kind === "meta" ? line.text : <CodeText text={line.text} tokens={tokens.get(line)} />}</span>
     </div>
   );
 }
 
-function Half({ line, side, language }: { line: DiffLine | null; side: "old" | "new"; language: string }) {
+function Half({ line, side, tokens, onComment }: { line: DiffLine | null; side: "old" | "new"; tokens: Tokens; onComment: Props["onComment"] }) {
   if (!line) return <div className="h-full w-1/2 min-w-0 bg-panel-2/40" />;
   return (
     <div className={`flex h-full w-1/2 min-w-0 items-center overflow-hidden whitespace-pre ${lineTone[line.kind]}`}>
-      <span data-page-find-ignore="" className={gutter}>{lineNumber(side === "old" ? line.old : line.new)}</span>
-      <span className="min-w-0 pr-2">{line.kind === "meta" ? line.text : <CodeText text={line.text} language={language} />}</span>
+      <CommentNumber line={line} side={side} onComment={onComment} />
+      <span className="min-w-0 pr-2">{line.kind === "meta" ? line.text : <CodeText text={line.text} tokens={tokens.get(line)} />}</span>
     </div>
   );
 }
 
-function renderUnified(row: UnifiedRow, language: string, onRevert: Props["onRevertHunk"]) {
-  return row.kind === "hunk" ? <HunkHeader hunk={row.hunk} onRevert={onRevert} /> : <UnifiedLine line={row.line} language={language} />;
+function renderUnified(row: UnifiedRow, tokens: Tokens, onRevert: Props["onRevertHunk"], onComment: Props["onComment"]) {
+  return row.kind === "hunk" ? <HunkHeader hunk={row.hunk} onRevert={onRevert} /> : <UnifiedLine line={row.line} tokens={tokens} onComment={onComment} />;
 }
 
-function renderSplit(row: SplitRow, language: string, onRevert: Props["onRevertHunk"]) {
+function renderSplit(row: SplitRow, tokens: Tokens, onRevert: Props["onRevertHunk"], onComment: Props["onComment"]) {
   if (row.kind === "hunk") return <HunkHeader hunk={row.hunk} onRevert={onRevert} />;
   return (
     <div className="flex h-full divide-x divide-line">
-      <Half line={row.left} side="old" language={language} />
-      <Half line={row.right} side="new" language={language} />
+      <Half line={row.left} side="old" tokens={tokens} onComment={onComment} />
+      <Half line={row.right} side="new" tokens={tokens} onComment={onComment} />
     </div>
   );
 }
@@ -110,9 +122,22 @@ export function VirtualRows<T>({ rows, text, render, width }: { rows: readonly T
   );
 }
 
-export function DiffView({ patch, mode, onRevertHunk, className = "" }: Props) {
+export function DiffView({ patch, mode, onRevertHunk, onComment, className = "" }: Props) {
   const lines = useMemo(() => patch.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0), [patch]);
   const language = languageFor(patch.path, lines);
+  const documents = useMemo(() => diffDocuments(patch), [patch]);
+  const texts = useMemo(() => documents.map((document) => document.map((line) => line.text).join("\n")), [documents]);
+  const highlighted = useCodeTokens(texts, language);
+  const tokens = useMemo(() => {
+    const result = new Map<DiffLine, CodeToken[]>();
+    documents.forEach((document, index) => {
+      document.forEach((line, number) => {
+        const value = highlighted[index]?.[number];
+        if (value) result.set(line, value);
+      });
+    });
+    return result;
+  }, [documents, highlighted]);
   const unified = useMemo(() => (mode === "unified" ? unifiedRows(patch.hunks) : []), [patch, mode]);
   const split = useMemo(() => (mode === "split" ? splitRows(patch.hunks) : []), [patch, mode]);
   const width = mode === "unified" ? `calc(${String(widest(patch))}ch + 8rem)` : "100%";
@@ -123,9 +148,9 @@ export function DiffView({ patch, mode, onRevertHunk, className = "" }: Props) {
       {patch.truncated && <p className={`${hint} px-2 py-1`}>Diff truncated; showing the first lines only.</p>}
       <div className="min-h-0 flex-1">
         {mode === "unified" ? (
-          <VirtualRows key="unified" rows={unified} text={unifiedText} render={(row) => renderUnified(row, language, onRevertHunk)} width={width} />
+          <VirtualRows key="unified" rows={unified} text={unifiedText} render={(row) => renderUnified(row, tokens, onRevertHunk, onComment)} width={width} />
         ) : (
-          <VirtualRows key="split" rows={split} text={splitText} render={(row) => renderSplit(row, language, onRevertHunk)} width={width} />
+          <VirtualRows key="split" rows={split} text={splitText} render={(row) => renderSplit(row, tokens, onRevertHunk, onComment)} width={width} />
         )}
       </div>
     </div>

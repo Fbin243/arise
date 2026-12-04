@@ -186,72 +186,12 @@ nav[aria-label="Main"] a:focus {
   outline-offset: -2px;
 }
 
-.log-block .hljs-keyword,
-.log-block .hljs-selector-tag,
-.log-block .hljs-built_in,
-.log-block .hljs-literal,
-.log-block .hljs-type {
-  color: var(--color-accent);
+.syntax-token {
+  color: var(--syntax-dark);
 }
 
-.log-block .hljs-title,
-.log-block .hljs-section,
-.log-block .hljs-name {
-  color: var(--color-accent-hi);
-}
-
-.log-block .hljs-string,
-.log-block .hljs-regexp,
-.log-block .hljs-selector-attr,
-.log-block .hljs-template-tag {
-  color: var(--color-ok);
-}
-
-.log-block .hljs-number,
-.log-block .hljs-symbol,
-.log-block .hljs-bullet,
-.log-block .hljs-link {
-  color: var(--color-warn);
-}
-
-.log-block .hljs-attr,
-.log-block .hljs-attribute,
-.log-block .hljs-property,
-.log-block .hljs-selector-class,
-.log-block .hljs-selector-id {
-  color: var(--color-prompt);
-}
-
-.log-block .hljs-variable,
-.log-block .hljs-template-variable,
-.log-block .hljs-params,
-.log-block .hljs-subst {
-  color: var(--color-fg);
-}
-
-.log-block .hljs-comment,
-.log-block .hljs-quote,
-.log-block .hljs-meta {
-  color: var(--color-dim);
-  font-style: italic;
-}
-
-.log-block .hljs-addition {
-  color: var(--color-ok);
-  background-color: color-mix(in srgb, var(--color-ok) 10%, transparent);
-}
-
-.log-block .hljs-deletion {
-  color: var(--color-bad);
-  background-color: color-mix(in srgb, var(--color-bad) 10%, transparent);
-}
-
-.log-block .hljs-emphasis {
-  font-style: italic;
-}
-
-.log-block .hljs-strong {
-  font-weight: 600;
+[data-theme="light"] .syntax-token {
+  color: var(--syntax-light);
 }
 
 ::highlight(page-find) {

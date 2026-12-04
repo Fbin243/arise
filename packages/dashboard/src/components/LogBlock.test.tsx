@@ -3,8 +3,10 @@ import { Window } from "happy-dom";
 import { act, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { textFormat, toolBlocks, yamlBlock } from "../log-format";
-import { CodeBlock, HIGHLIGHT_LIMIT, LogBlocks } from "./LogBlock";
+import { CodeBlock, LogBlocks } from "./LogBlock";
 import { Markdown } from "./Markdown";
+import { tokenize } from "./shiki-engine";
+import { HIGHLIGHT_LIMIT } from "./syntax-highlight";
 
 const window = new Window({ url: "http://log-block.test/" });
 const previous = new Map<string, PropertyDescriptor | undefined>();
@@ -13,6 +15,15 @@ for (const [key, value] of Object.entries({ window, document: window.document, H
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
 }
 const { createRoot } = await import("react-dom/client");
+await Promise.all(["json", "typescript", "ts", "bash", "yaml"].map((language) => tokenize([""], language)));
+
+async function settle() {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 180)); });
+}
+
+function hasToken(element: Element | null | undefined, text: string): boolean {
+  return Array.from(element?.querySelectorAll(".syntax-token") ?? []).some((token) => token.textContent === text);
+}
 
 afterAll(async () => {
   for (const [key, descriptor] of previous) {
@@ -31,6 +42,7 @@ async function render(node: ReactNode) {
   const created = createRoot(host);
   root = created;
   await act(async () => created.render(node));
+  await settle();
   return host;
 }
 
@@ -48,13 +60,13 @@ describe("log blocks", () => {
     const json = view.querySelector<HTMLElement>("[data-find-document='0:input:0']");
     expect(json?.dataset["logFormat"]).toBe("json");
     expect(json?.textContent).toBe('{\n  "filePath": "a.ts"\n}');
-    expect(json?.querySelector(".hljs-attr")?.textContent).toBe('"filePath"');
+    expect(hasToken(json, '"filePath"')).toBe(true);
     const code = view.querySelector<HTMLElement>("[data-find-document='0:input:1']");
     expect(code?.dataset["logFormat"]).toBe("code");
     expect(code?.querySelector("code")?.className).toBe("language-typescript");
-    expect(code?.querySelector(".hljs-keyword")?.textContent).toBe("const");
+    expect(hasToken(code, "const")).toBe(true);
     expect(view.textContent).toContain("Input · content");
-    expect(view.querySelector("[data-find-document='0:output'] .hljs-literal")?.textContent).toBe("true");
+    expect(hasToken(view.querySelector("[data-find-document='0:output']"), "true")).toBe(true);
   });
 
   it("shows shell commands highlighted and plain text with links", async () => {
@@ -62,10 +74,10 @@ describe("log blocks", () => {
     const view = await render(<><LogBlocks blocks={blocks.input} label="Input" document="1:input" /><LogBlocks blocks={blocks.output} label="Output" document="1:output" /></>);
     const shell = view.querySelector<HTMLElement>("[data-find-document='1:input']");
     expect(shell?.dataset["logFormat"]).toBe("shell");
-    expect(shell?.querySelector("[class^='hljs-']")).not.toBeNull();
+    expect(shell?.querySelector(".syntax-token")).not.toBeNull();
     const text = view.querySelector<HTMLElement>("[data-find-document='1:output']");
     expect(text?.dataset["logFormat"]).toBe("text");
-    expect(text?.querySelector("[class^='hljs-']")).toBeNull();
+    expect(text?.querySelector(".syntax-token")).toBeNull();
     expect(text?.querySelector("a")?.getAttribute("href")).toBe("https://example.test/x");
   });
 
@@ -79,14 +91,15 @@ describe("log blocks", () => {
     expect(view.querySelector("[data-find-document='2:output']")?.textContent).toBe(blocks.output[0]?.text);
     const huge = "x".repeat(HIGHLIGHT_LIMIT + 1);
     await act(async () => root?.render(<LogBlocks blocks={[{ kind: "code", language: "typescript", label: "", text: huge }]} label="Output" document="3:output" />));
-    expect(view.querySelector("[data-find-document='3:output'] [class^='hljs-']")).toBeNull();
+    await settle();
+    expect(view.querySelector("[data-find-document='3:output'] .syntax-token")).toBeNull();
   });
 
   it("highlights fenced code in agent messages by its language", async () => {
     const view = await render(<Markdown text={"Run:\n\n```ts\nconst a = 1;\n```\n\n```text\nconst b\n```"} />);
     const blocks = view.querySelectorAll("pre code");
-    expect(blocks[0]?.querySelector(".hljs-keyword")?.textContent).toBe("const");
-    expect(blocks[1]?.querySelector("[class^='hljs-']")).toBeNull();
+    expect(hasToken(blocks[0], "const")).toBe(true);
+    expect(blocks[1]?.querySelector(".syntax-token")).toBeNull();
     expect(blocks[1]?.textContent).toBe("const b\n");
   });
 
@@ -95,8 +108,33 @@ describe("log blocks", () => {
     const view = await render(<><CodeBlock block={yamlBlock({ run: "deploy" })} document="yaml" /><CodeBlock block={textFormat(`[${lines}]`)} document="full" full /></>);
     const yaml = view.querySelector<HTMLElement>("[data-find-document='yaml']");
     expect(yaml?.querySelector("code")?.className).toBe("language-yaml");
-    expect(yaml?.querySelector(".hljs-attr")?.textContent).toBe("run:");
+    expect(hasToken(yaml, "run")).toBe(true);
     expect(view.querySelector("button[aria-label='Show full value']")).toBeNull();
     expect(view.querySelector("[data-find-document='full']")?.textContent).toBe(textFormat(`[${lines}]`).text);
+  });
+
+  it("debounces streaming updates, preserves CRLF and discards obsolete text", async () => {
+    const block = (text: string) => <CodeBlock block={{ kind: "code", language: "ts", label: "", text }} full />;
+    const view = await render(block("const initial = 0;"));
+    expect(hasToken(view, "const")).toBe(true);
+    await act(async () => root?.render(block("const obsolete = 1;")));
+    expect(view.querySelector(".syntax-token")).toBeNull();
+    const final = "/* start\r\nend */\r\nconst latest = '<unsafe>';\r\n";
+    await act(async () => root?.render(block(final)));
+    expect(view.textContent).toBe(final);
+    expect(view.querySelector(".syntax-token")).toBeNull();
+    await settle();
+    expect(view.textContent).toBe(final);
+    expect(view.innerHTML).not.toContain("<unsafe>");
+    expect(hasToken(view, "const")).toBe(true);
+    expect(view.querySelector(".syntax-token")?.getAttribute("style")).toContain("--syntax-dark");
+  });
+
+  it("keeps unsupported and excessive-line blocks as plain searchable text", async () => {
+    const text = "x\n".repeat(5001);
+    const view = await render(<><CodeBlock block={{ kind: "code", language: "ts", label: "", text }} full /><CodeBlock block={{ kind: "code", language: "not-a-language", label: "", text: "unknown" }} full /><CodeBlock block={{ kind: "code", language: "ts", label: "", text: `const long = '${"x".repeat(3000)}';` }} full /></>);
+    expect(view.querySelector(".syntax-token")).toBeNull();
+    expect(view.querySelector("code")?.textContent).toBe(text);
+    expect(view.textContent).toContain("unknown");
   });
 });

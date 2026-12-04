@@ -56,6 +56,21 @@ test("reads map onto the workdir routes", async () => {
   expect(log).toHaveBeenCalledTimes(5);
 });
 
+test("saved ranges, patch export and editor links preserve their arguments", async () => {
+  await runCommand(command, { rawArgs: ["changes", "q1", "--range", "r"] });
+  await runCommand(command, { rawArgs: ["diff", "q1", "--path", "a", "--range", "r"] });
+  await runCommand(command, { rawArgs: ["file", "q1", "--path", "a", "--range", "r"] });
+  await runCommand(command, { rawArgs: ["ranges", "q1"] });
+  await runCommand(command, { rawArgs: ["patch", "q1", "--path", "a", "--range", "r"] });
+  await runCommand(command, { rawArgs: ["editor", "q1", "--path", "a b.ts"] });
+  expect(calls.map((call) => new URL(call.url).pathname)).toEqual(
+    ["changes", "diff", "file", "ranges", "patch", "editor"].map((name) => `/api/quests/q1/workdir/${name}`),
+  );
+  expect(calls.slice(0, 3).every((call) => new URL(call.url).searchParams.get("range") === "r")).toBe(true);
+  expect(calls[4]?.url).toBe(`${base}/patch?path=a&range=r`);
+  expect(calls[5]?.body).toEqual({ path: "a b.ts" });
+});
+
 test("rejects invalid options before calling the daemon", async () => {
   await expect(runCommand(command, { rawArgs: ["diff", "q1", "--path", "a", "--context", "99"] })).rejects.toMatchObject({
     code: "INVALID_ARGUMENT",

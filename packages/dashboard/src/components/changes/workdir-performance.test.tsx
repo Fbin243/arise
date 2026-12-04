@@ -128,3 +128,25 @@ test("5,000-line diff mounts a bounded window and reveals find results", async (
     await view.close();
   }
 });
+
+test("line gutters in unified and split views send the selected side without polluting find", async () => {
+  const selected: { side: string; line: DiffLine }[] = [];
+  for (const mode of ["unified", "split"] as const) {
+    const patch = patchOf(3);
+    const first = patch.hunks[0]?.lines[0];
+    if (!first) throw new Error("missing line");
+    first.kind = "context";
+    first.old = 6;
+    const view = await mount(<DiffView patch={patch} mode={mode} onComment={(selection) => selected.push(selection)} onRevertHunk={() => undefined} />);
+    try {
+      const button = view.container.querySelector<HTMLButtonElement>('[aria-label="Comment on old line 6"]');
+      expect(button).not.toBeNull();
+      await act(async () => button?.click());
+      expect(selected.at(-1)).toEqual({ side: "old", line: first });
+      expect(await view.search("Comment on")).toHaveLength(0);
+      expect(view.container.querySelector('[title="Revert hunk"] .sr-only')?.textContent).toBe("Revert hunk");
+    } finally {
+      await view.close();
+    }
+  }
+});

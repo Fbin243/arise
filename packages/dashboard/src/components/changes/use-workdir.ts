@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { type ContentRev, type DiffOptions, type TreeEntry, type TreeView, workdirApi } from "../../workdir-api";
 
@@ -8,13 +8,12 @@ export function workdirKey(id: string): readonly unknown[] {
   return ["workdir", id];
 }
 
-export function useWorkdirChanges(id: string, live: boolean) {
+export function useWorkdirChanges(id: string, live: boolean, range?: string) {
   return useQuery({
-    queryKey: [...workdirKey(id), "changes"],
-    queryFn: () => workdirApi.changes(id),
+    queryKey: [...workdirKey(id), "changes", range],
+    queryFn: () => workdirApi.changes(id, range),
     refetchInterval: live ? LIVE_MS : false,
     refetchIntervalInBackground: false,
-    placeholderData: keepPreviousData,
   });
 }
 
@@ -54,19 +53,18 @@ export function useWorkdirListings(id: string, dirs: readonly string[], enabled:
 
 export function useWorkdirDiff(id: string, path: string | null, options: DiffOptions, live: boolean) {
   return useQuery({
-    queryKey: [...workdirKey(id), "diff", path, options.from, options.context, options.ignoreWhitespace],
+    queryKey: [...workdirKey(id), "diff", path, options.from, options.context, options.ignoreWhitespace, options.range],
     queryFn: () => workdirApi.diff(id, path ?? "", options),
     enabled: path !== null,
     refetchInterval: live ? LIVE_MS : false,
     refetchIntervalInBackground: false,
-    placeholderData: keepPreviousData,
   });
 }
 
-export function useWorkdirFile(id: string, path: string | null, rev: ContentRev) {
+export function useWorkdirFile(id: string, path: string | null, rev: ContentRev, range?: string) {
   return useQuery({
-    queryKey: [...workdirKey(id), "file", path, rev],
-    queryFn: () => workdirApi.file(id, path ?? "", rev),
+    queryKey: [...workdirKey(id), "file", path, rev, range],
+    queryFn: () => workdirApi.file(id, path ?? "", rev, range),
     enabled: path !== null,
   });
 }
