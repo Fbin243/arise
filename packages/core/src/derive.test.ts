@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { deriveDisplay, deriveStatus, parseHint } from "./derive.js";
-import { stepFactsOf } from "./step-facts.js";
+import { type QuestFacts, deriveDisplay, deriveStatus, parseHint } from "./derive.js";
 
 const base = { terminated: false, completed: false, needsHuman: false, activity: "active" as const };
 
@@ -53,23 +52,21 @@ describe("step derived status", () => {
   it("terminated beats complete", () => {
     expect(deriveStatus({ ...base, terminated: true, stepsComplete: true })).toBe("terminated");
   });
-  it("derives step facts from rows", () => {
-    const defs = [
-      { id: "a", uses: "approval" },
-      { id: "b", uses: "channel.send" },
-    ];
-    expect(stepFactsOf(defs, [{ step_id: "a", status: "wait" }])).toEqual({ approvalWait: true, stepsComplete: false, waiting: false });
-    expect(stepFactsOf(defs, [{ step_id: "b", status: "wait" }])).toEqual({ approvalWait: false, stepsComplete: false, waiting: true });
-    expect(
-      stepFactsOf(defs, [
-        { step_id: "a", status: "success" },
-        { step_id: "b", status: "success" },
-      ]),
-    ).toEqual({
-      approvalWait: false,
-      stepsComplete: true,
-      waiting: false,
-    });
-    expect(stepFactsOf([], [])).toEqual({ approvalWait: false, stepsComplete: false, waiting: false });
+  it("shows a running step in the working lane instead of idle", () => {
+    expect(deriveDisplay({ ...base, activity: "idle", runningStep: true })).toEqual({ status: "running", lane: "working" });
+    expect(deriveDisplay({ ...base, activity: "idle" })).toEqual({ status: "idle", lane: "working" });
+  });
+  it("keeps higher-priority statuses when a step is running", () => {
+    const running: QuestFacts = { ...base, activity: "idle", runningStep: true };
+    expect(deriveDisplay({ ...running, activity: "active" })).toEqual({ status: "working", lane: "working" });
+    expect(deriveDisplay({ ...running, waiting: true })).toEqual({ status: "waiting", lane: "waiting" });
+    expect(deriveDisplay({ ...running, approvalWait: true })).toEqual({ status: "awaiting_approval", lane: "needs_you" });
+    expect(deriveDisplay({ ...running, pause: "manual" })).toEqual({ status: "paused", lane: "waiting" });
+    expect(deriveDisplay({ ...running, pause: "retry" })).toEqual({ status: "retrying", lane: "waiting" });
+    expect(deriveDisplay({ ...running, terminated: true })).toEqual({ status: "terminated", lane: "done" });
+    expect(deriveDisplay({ ...running, completed: true })).toEqual({ status: "done", lane: "done" });
+    expect(deriveDisplay({ ...running, stepsComplete: true })).toEqual({ status: "done", lane: "done" });
+    expect(deriveDisplay({ ...running, needsHuman: true })).toEqual({ status: "needs_input", lane: "needs_you" });
+    expect(deriveDisplay({ ...running, hint: { status: "checking", lane: "waiting" } })).toEqual({ status: "checking", lane: "waiting" });
   });
 });
