@@ -1,0 +1,114 @@
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"reason":"no longer needed"}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/stop
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/pause
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/unpause
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"fromStart":false}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/restart
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/interrupt
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/steps/build/retry
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"text":"continue"}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/message
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"choice":"approve"}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/decide
+{"error":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"reason":"no longer needed"}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/stop
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/pause
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/unpause
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"fromStart":false}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/restart
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/interrupt
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/steps/build/retry
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"text":"continue"}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/message
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"choice":"approve"}' http://127.0.0.1:7950/api/quests/e3aaecca-4f17-44ea-aa21-523e1164d145/decide
+{"error":"unknown quest e3aaecca-4f17-44ea-aa21-523e1164d145"}
+HTTP 500
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"reason":false}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/stop
+{"error":"reason: Invalid input: expected string, received boolean"}
+HTTP 400
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"reason":false}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/pause
+{"error":"reason: Invalid input: expected string, received boolean"}
+HTTP 400
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"fromStart":"yes"}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/restart
+{"error":"fromStart: Invalid input: expected boolean, received string"}
+HTTP 400
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"reason":false}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/interrupt
+{"error":"reason: Invalid input: expected string, received boolean"}
+HTTP 400
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{"text":""}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/message
+{"error":"text required"}
+HTTP 400
+Exit code: 0
+
+$ curl --silent --show-error --write-out '\nHTTP %{http_code}\n' --request POST --header 'Authorization: Bearer <redacted>' --header 'Content-Type: application/json' --data '{}' http://127.0.0.1:7950/api/quests/12d3660e-8dbb-4a8e-996b-44e7ddd5ba82/decide
+{"error":"choice required"}
+HTTP 400
+Exit code: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli --json pause 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82
+{"error":{"code":"http_error","httpStatus":500,"message":"unknown quest 12d3660e-8dbb-4a8e-996b-44e7ddd5ba82","problems":[]}}
+Exit code: 1
+

@@ -1,0 +1,124 @@
+$ bun test packages/server/src/http/server.test.ts packages/server/src/app/recovery.test.ts --test-name-pattern 'missing quest|unknown step|skips, retries|finished quest'
+bun test v1.4.4 (38afee6c8)
+
+packages/server/src/http/server.test.ts:
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for stop on a missing quest [17.65ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for pause on a missing quest [22.05ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for unpause on a missing quest [19.50ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for restart on a missing quest [19.57ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for interrupt on a missing quest [18.29ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for steps/build/retry on a missing quest [21.67ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for message on a missing quest [21.09ms]
+126 |       const response = await app.request(`/api/quests/${id}/${control}`, {
+127 |         method: "POST",
+128 |         headers: { "content-type": "application/json" },
+129 |         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+130 |       });
+131 |       expect(response.status).toBe(404);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: 404
+Received: 500
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_missing-quest-controls-23c941c8/packages/server/src/http/server.test.ts:131:31)
+(fail) api > returns 404 for decide on a missing quest [19.43ms]
+
+ 8 pass
+ 46 filtered out
+ 8 fail
+ 29 expect() calls
+Ran 16 tests across 2 files. [1.58s]
+
+Exit code: 1

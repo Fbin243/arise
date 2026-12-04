@@ -1,0 +1,9 @@
+$ bun test packages/server/src/http/server.test.ts packages/server/src/app/recovery.test.ts packages/server/src/app/resume.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 74 pass
+ 0 fail
+ 225 expect() calls
+Ran 74 tests across 3 files. [3.15s]
+
+Exit code: 0
