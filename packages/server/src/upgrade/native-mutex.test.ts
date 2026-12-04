@@ -9,6 +9,7 @@ const fixtures = new NativeFixtures();
 type MutexChild = Bun.Subprocess<"ignore", "pipe", "pipe">;
 const children: MutexChild[] = [];
 const startupTimeoutMs = 35_000;
+const acquisitionTimeoutMs = 10_000;
 const Result = z.object({ ok: z.boolean(), owner: z.string().optional(), error: z.string().optional() });
 beforeAll(async () => {
   await fixtures.build();
@@ -33,10 +34,10 @@ function start(fixture: NativeCase, mode: string, name: string): MutexChild {
   return child;
 }
 
-async function wait(path: string, child?: MutexChild): Promise<void> {
-  const deadline = Date.now() + (child ? startupTimeoutMs : 10_000);
+async function wait(path: string, child: MutexChild, timeoutMs = startupTimeoutMs): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
   while (!existsSync(path)) {
-    if (child && (child.exitCode !== null || child.signalCode !== null)) {
+    if (child.exitCode !== null || child.signalCode !== null) {
       const stderr = await new Response(child.stderr).text();
       throw new Error(`mutex fixture exited (${String(child.signalCode ?? child.exitCode)}) before ${path}: ${stderr.trim()}`);
     }
@@ -45,9 +46,9 @@ async function wait(path: string, child?: MutexChild): Promise<void> {
   }
 }
 
-async function result(fixture: NativeCase, name: string) {
+async function result(fixture: NativeCase, name: string, child: MutexChild, timeoutMs = startupTimeoutMs) {
   const path = join(fixture.control, `${name}-result`);
-  await wait(path);
+  await wait(path, child, timeoutMs);
   return Result.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
@@ -58,19 +59,22 @@ async function compete(fixture: NativeCase, modes: string[]) {
   const owner = start(fixture, winner.mode, winner.name);
   await wait(join(fixture.control, `${winner.name}-ready`), owner);
   writeFileSync(join(fixture.control, `${winner.name}-go`), "go");
-  if (!(await result(fixture, winner.name)).ok) throw new Error("controlled mutex winner failed");
-  const losers = participants.filter((participant) => participant !== winner);
-  const contenders = losers.map((participant) => ({ ...participant, child: start(fixture, participant.mode, participant.name) }));
+  const ownerResult = await result(fixture, winner.name, owner, acquisitionTimeoutMs);
+  if (!ownerResult.ok) throw new Error(`controlled mutex winner failed: ${ownerResult.error ?? "unknown error"}`);
+  const processes = participants.map(({ name, mode }) => ({ name, child: name === winner.name ? owner : start(fixture, mode, name) }));
+  const contenders = processes.filter(({ child }) => child !== owner);
   await Promise.all(contenders.map(({ name, child }) => wait(join(fixture.control, `${name}-ready`), child)));
-  for (const participant of losers) writeFileSync(join(fixture.control, `${participant.name}-go`), "go");
-  const outcomes = await Promise.all(participants.map((participant) => result(fixture, participant.name)));
+  for (const { name } of contenders) writeFileSync(join(fixture.control, `${name}-go`), "go");
+  const outcomes = await Promise.all(
+    processes.map(({ name, child }) => (child === owner ? ownerResult : result(fixture, name, child, acquisitionTimeoutMs))),
+  );
   const winners = outcomes.filter((outcome) => outcome.ok);
   if (winners.length !== 1) throw new Error(`unexpected mutex competition outcomes: ${JSON.stringify(outcomes)}`);
   expect(winners).toHaveLength(1);
   expect(readFileSync(transactionLockPath(fixture.plan.home), "utf8")).toBe(winners[0]?.owner ?? "");
   expect(outcomes.filter((outcome) => !outcome.ok)).toHaveLength(modes.length - 1);
   writeFileSync(join(fixture.control, "mutex-release"), "release");
-  await Promise.all([owner.exited, ...contenders.map(({ child }) => child.exited)]);
+  await Promise.all(processes.map(({ child }) => child.exited));
   expect(existsSync(transactionLockPath(fixture.plan.home))).toBe(false);
   return outcomes;
 }
@@ -87,6 +91,15 @@ test("reports a compiled mutex fixture startup error before the ready barrier ti
   const fixture = fixtures.create();
   const child = start({ ...fixture, planPath: join(fixture.control, "missing-plan.json") }, "normal", "broken");
   await expect(wait(join(fixture.control, "broken-ready"), child)).rejects.toThrow(/mutex fixture exited.*before[\s\S]*ENOENT/);
+}, 90_000);
+
+test("reports a terminated mutex fixture after readiness without waiting for a result timeout", async () => {
+  const fixture = fixtures.create();
+  const child = start(fixture, "normal", "terminated");
+  await wait(join(fixture.control, "terminated-ready"), child);
+  child.kill("SIGKILL");
+  await child.exited;
+  await expect(result(fixture, "terminated", child)).rejects.toThrow(/mutex fixture exited \(SIGKILL\) before .*terminated-result/);
 }, 90_000);
 
 test("compiled legacy acquisition cannot race in-place promotion by competing recoverers", async () => {
@@ -118,7 +131,7 @@ test("compiled mutex fixture publishes a complete result without modifying the p
 
   const child = start(fixture, "before-marker", "holder");
   expect(await child.exited).toBe(0);
-  expect((await result(fixture, "holder")).ok).toBe(true);
+  expect((await result(fixture, "holder", child)).ok).toBe(true);
   expect(readFileSync(previous, "utf8")).toBe(priorResult);
 }, 60_000);
 
@@ -127,7 +140,7 @@ for (const mode of ["before-marker", "after-marker", "empty-marker", "legacy-mar
     const fixture = fixtures.create();
     const gate = `${transactionLockPath(fixture.plan.home)}.gate`;
     const child = start(fixture, mode, "holder");
-    expect((await result(fixture, "holder")).ok).toBe(true);
+    expect((await result(fixture, "holder", child)).ok).toBe(true);
     const inode = lstatSync(`${gate}.sqlite`).ino;
     if (mode === "close-after") {
       acquireTransaction(fixture.plan)();
@@ -160,11 +173,11 @@ test("compiled acquisitions from two homes sharing one installation cannot overl
   const owner = start(first, "normal", "first");
   await wait(join(first.control, "first-ready"), owner);
   writeFileSync(join(first.control, "first-go"), "go");
-  expect((await result(first, "first")).ok).toBe(true);
+  expect((await result(first, "first", owner, acquisitionTimeoutMs)).ok).toBe(true);
   const contender = start(second, "recover", "second");
   await wait(join(second.control, "second-ready"), contender);
   writeFileSync(join(second.control, "second-go"), "go");
-  expect((await result(second, "second")).ok).toBe(false);
+  expect((await result(second, "second", contender, acquisitionTimeoutMs)).ok).toBe(false);
   expect(existsSync(transactionLockPath(second.plan.home))).toBe(false);
   writeFileSync(join(first.control, "mutex-release"), "release");
   await Promise.all([owner.exited, contender.exited]);
@@ -178,7 +191,7 @@ test("simultaneous fail-fast acquirers admit at most one owner and all-busy roun
   const processes = participants.map(({ mode, name }) => ({ name, child: start(fixture, mode, name) }));
   await Promise.all(processes.map(({ name, child }) => wait(join(fixture.control, `${name}-ready`), child)));
   for (const participant of participants) writeFileSync(join(fixture.control, `${participant.name}-go`), "go");
-  const outcomes = await Promise.all(participants.map((participant) => result(fixture, participant.name)));
+  const outcomes = await Promise.all(processes.map(({ name, child }) => result(fixture, name, child, acquisitionTimeoutMs)));
   const winners = outcomes.filter((outcome) => outcome.ok);
   expect(winners.length <= 1).toBe(true);
   if (winners.length === 1) {
