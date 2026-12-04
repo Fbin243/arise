@@ -15,6 +15,7 @@ import { updateSettings, useSettings } from "./settings-store";
 import { useListMemory } from "./use-list-memory";
 import { go, runCommand, useKeymap } from "./use-keymap";
 import { CommandPalette } from "./components/CommandPalette";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { RestartButton } from "./components/RestartButton";
 import { RuntimeBanner } from "./components/RuntimeBanner";
 import { DaemonVersionButton } from "./components/upgrade/DaemonVersionButton";
@@ -170,9 +171,50 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+function GlobalStopButton({ stopped }: { stopped: boolean }) {
+  const qc = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const changeStop = useMutation({
+    mutationFn: (action: "stop" | "resume") => (action === "stop" ? api.stopAll() : api.resume()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
+  });
+  return (
+    <>
+      <IconButton
+        icon={stopped ? "play" : "stop"}
+        label={stopped ? "Resume" : "Stop all"}
+        disabled={changeStop.isPending}
+        tone={stopped ? "danger" : "neutral"}
+        onClick={() => {
+          if (stopped) changeStop.mutate("resume");
+          else setAsking(true);
+        }}
+      />
+      <Presence show={asking}>
+        <ConfirmDialog
+          title="Stop all projects?"
+          confirmLabel="Stop all"
+          confirmIcon="stop"
+          danger
+          disabled={changeStop.isPending}
+          onConfirm={() => {
+            setAsking(false);
+            changeStop.mutate("stop");
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="text-sm text-muted">
+            Global STOP affects work across every project on this daemon, regardless of the selected project.
+          </p>
+          <p className="text-sm text-muted">Resume clears global STOP.</p>
+        </ConfirmDialog>
+      </Presence>
+    </>
+  );
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const upgrade = useUpgradeActions();
-  const qc = useQueryClient();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const { sidebarCollapsed } = useSettings();
@@ -191,10 +233,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     runCommand(entry.target.command, { onHelp: toggleHelp, onModels: openModels });
   };
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 5000 });
-  const toggle = useMutation({
-    mutationFn: () => (health.data?.stop ? api.resume() : api.stopAll()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["health"] }),
-  });
   const stopped = health.data?.stop === true;
   return (
     <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
@@ -241,8 +279,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             />
             <ModelsButton onOpen={openModels} />
             <UsageStatus onOpen={openModels} />
-            <IconButton icon={stopped ? "play" : "stop"} label={stopped ? "Resume" : "Stop all"} disabled={toggle.isPending}
-              tone={stopped ? "danger" : "neutral"} onClick={() => toggle.mutate()} />
+            <GlobalStopButton stopped={stopped} />
             <RestartButton />
           </div>
         </header>

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { act } from "react";
+import { act, createElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
@@ -39,12 +39,12 @@ function required<T extends Element>(selector: string): T {
   return element;
 }
 
-async function render() {
+async function render(globalStop: (path: string) => Response | Promise<Response> = () => Response.json({ stop: false })) {
   document.documentElement.setAttribute("data-motion", "reduce");
   window.location.hash = "#/agents";
   setHttpClient(createApiClient("http://global-panels.test", async (input) => {
     const path = new URL(String(input)).pathname;
-    if (path === "/api/status") return Response.json({ stop: false });
+    if (path === "/api/status" || path === "/api/stop" || path === "/api/resume") return globalStop(path);
     if (path === "/api/health/doctor") return Response.json({ at: 1, status: "ok", checks: [] });
     if (path === "/api/provider-profiles") return Response.json([
       { id: "home", provider: "openai", label: "Home", method: "oauth", active: true, needsAuth: false,
@@ -58,9 +58,9 @@ async function render() {
   const root = createRoot(container);
   cleanup = () => { root.unmount(); client.clear(); container.remove(); };
   const draw = async () => {
-    await act(async () => root.render(<QueryClientProvider client={client}>
-      <Shell route={parseHash(window.location.hash)}><p>Current page {window.location.hash}</p></Shell>
-    </QueryClientProvider>));
+    const children = createElement("p", null, `Current page ${window.location.hash}`);
+    const shell = createElement(Shell, { route: parseHash(window.location.hash), children });
+    await act(async () => root.render(createElement(QueryClientProvider, { client }, shell)));
   };
   await draw();
   await act(async () => { await Bun.sleep(20); });
@@ -150,4 +150,44 @@ test("reopening Usage during its exit cannot be undone by the old transition tim
   await act(async () => { await Bun.sleep(240); });
   expect(required('[aria-label="Provider usage status"]').getAttribute("data-state")).toBe("open");
   expect(required('header [aria-label="Hide usage"]').getAttribute("aria-expanded")).toBe("true");
+});
+
+test("global STOP waits for confirmation and keeps the header disabled until status refreshes", async () => {
+  let stopped = false;
+  const actions: string[] = [];
+  const refresh = Promise.withResolvers<Response>();
+  await render((path) => {
+    if (path === "/api/status") {
+      if (stopped) return refresh.promise;
+      return Response.json({ stop: false });
+    }
+    actions.push(path);
+    stopped = path === "/api/stop";
+    return Response.json({ ok: true });
+  });
+  const stopAll = 'header button[aria-label="Stop all"]';
+  const resume = 'header button[aria-label="Resume"]';
+  await click(stopAll);
+  expect(actions).toEqual([]);
+  expect(required<HTMLDialogElement>("dialog").open).toBe(true);
+  await click('dialog button[type="button"]');
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(actions).toEqual([]);
+
+  await click(stopAll);
+  await act(async () => {
+    required<HTMLFormElement>("dialog form").requestSubmit();
+    await Bun.sleep(20);
+  });
+  expect(actions).toEqual(["/api/stop"]);
+  expect(required<HTMLButtonElement>(stopAll).disabled).toBe(true);
+  await act(async () => {
+    refresh.resolve(Response.json({ stop: true }));
+    await Bun.sleep(20);
+  });
+  expect(required<HTMLButtonElement>(resume).disabled).toBe(false);
+  await click(resume);
+  await act(async () => { await Bun.sleep(20); });
+  expect(actions).toEqual(["/api/stop", "/api/resume"]);
+  expect(required<HTMLButtonElement>(stopAll).disabled).toBe(false);
 });

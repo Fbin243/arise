@@ -49,7 +49,7 @@
       "entry": ["src/**/*.test.{ts,tsx}", "src/main.ts"]
     },
     "tests": {
-      "entry": ["**/*.test.ts"],
+      "entry": ["**/*.test.ts", "stop-all.browser.ts"],
       "project": ["**/*.ts"]
     }
   }
