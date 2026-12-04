@@ -72,6 +72,40 @@ test("visible text actions retain their framed presets, unlike compact actions",
   }
 });
 
+test("the audit checks direct Lucide glyphs, ellipses, and spread class overrides", () => {
+  const source = `import { X as Close } from "lucide-react";
+import * as Lucide from "lucide-react";
+const framed = { className: "border border-edge" };
+const controls = <>
+  <button className={ghostButton}><Close /></button>
+  <button className={ghostButton}><Lucide.X />Close</button>
+  <button aria-label="Show full value">...</button>
+  <button className="icon-action" aria-label="Show full value">…</button>
+  <IconButton {...{ className: "border border-edge" }} />
+  <ActionButton {...framed} />
+  <IconButton {...props} />
+  <IconButton {...props} className="ml-auto" />
+  <ActionButton {...framed} showLabel />
+  <button {...{ id: "close", ...framed }}><Lucide.X /></button>
+  <IconButton {...{ ...props, ["className"]: "ring-1" }} />
+  <IconButton className="ml-auto" {...props} />
+  <IconButton {...{ [key]: "border" }} />
+  <IconButton {...{ id: "close", className: "ml-auto" }} />
+  <button className={ghostButton}>Step 2 …</button>
+</>;`;
+  expect(auditButtonStyles(source, "direct.tsx")).toEqual([
+    "direct.tsx:5: framed icon-only button (ghostButton)",
+    "direct.tsx:7: icon-only button needs IconButton or icon-action",
+    "direct.tsx:9: framed icon-only button (border, border-edge)",
+    "direct.tsx:10: framed icon-only button (border, border-edge)",
+    "direct.tsx:11: icon-only button has an unchecked className spread",
+    "direct.tsx:14: framed icon-only button (border, border-edge)",
+    "direct.tsx:15: framed icon-only button (ring-1)",
+    "direct.tsx:16: icon-only button has an unchecked className spread",
+    "direct.tsx:17: icon-only button has an unchecked className spread",
+  ]);
+});
+
 test("explicit icon actions provide hover, keyboard focus, and persistent toggle tint without a frame", async () => {
   const css = await Bun.file(new URL("../styles.css", import.meta.url)).text();
   const rule = css.split("@utility icon-action {")[1]?.split("\n}\n")[0];

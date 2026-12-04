@@ -8,14 +8,45 @@ const presets = new Set(["button", "ghostButton", "dangerButton", "primaryButton
 const glyphs = new Set(["Icon", "svg"]);
 const transparent = new Set(["span", "div", "i", "b", "small", "strong", "em", "Spin"]);
 
-function attribute(tag: JSXOpeningElement, name: string): Node | null | undefined {
-  const prop = tag.attributes.find((item) => item.type === "JSXAttribute" && item.name.type === "JSXIdentifier" && item.name.name === name);
-  if (prop?.type !== "JSXAttribute") return undefined;
-  return prop.value?.type === "JSXExpressionContainer" ? prop.value.expression : prop.value;
+const unchecked = Symbol("unchecked spread");
+type Attribute = Node | null | undefined | typeof unchecked;
+
+function spreadAttribute(node: Node, name: string, bindings: Bindings): Attribute {
+  if (node.type === "Identifier") {
+    const target = bindings.get(node.name);
+    return target ? spreadAttribute(target, name, without(bindings, node.name)) : unchecked;
+  }
+  if (node.type !== "ObjectExpression") return unchecked;
+  for (const prop of [...node.properties].reverse()) {
+    if (prop.type === "SpreadElement") {
+      const value = spreadAttribute(prop.argument, name, bindings);
+      if (value !== undefined) return value;
+    } else if (prop.key.type === "StringLiteral" && prop.key.value === name) {
+      return prop.type === "ObjectProperty" ? prop.value : unchecked;
+    } else if (!prop.computed && prop.key.type === "Identifier" && prop.key.name === name) {
+      return prop.type === "ObjectProperty" ? prop.value : unchecked;
+    } else if (prop.computed && prop.key.type !== "StringLiteral") {
+      return unchecked;
+    }
+  }
+  return undefined;
 }
 
-function mayBeCompact(tag: JSXOpeningElement): boolean {
-  const show = attribute(tag, "showLabel");
+function attribute(tag: JSXOpeningElement, name: string, bindings: Bindings): Attribute {
+  for (const prop of [...tag.attributes].reverse()) {
+    if (prop.type === "JSXSpreadAttribute") {
+      const value = spreadAttribute(prop.argument, name, bindings);
+      if (value !== undefined) return value;
+    } else if (prop.name.type === "JSXIdentifier" && prop.name.name === name) {
+      return prop.value?.type === "JSXExpressionContainer" ? prop.value.expression : prop.value;
+    }
+  }
+  return undefined;
+}
+
+function mayBeCompact(tag: JSXOpeningElement, bindings: Bindings): boolean {
+  const show = attribute(tag, "showLabel", bindings);
+  if (show === unchecked) return true;
   return show !== null && !(show?.type === "BooleanLiteral" && show.value);
 }
 
@@ -36,16 +67,25 @@ function childrenOf(children: readonly Node[], bindings: Bindings): Content[] {
 
 function elementContent({ openingElement: tag, children }: JSXElement, bindings: Bindings): Content[] {
   const name = tagName(tag);
-  const classes = classTokens(attribute(tag, "className"), bindings, "always");
-  const hidden = attribute(tag, "hidden");
-  if (classes.includes("sr-only") || classes.includes("hidden") || hidden === null || (hidden?.type === "BooleanLiteral" && hidden.value)) return ["empty"];
+  const classes = classTokens(attribute(tag, "className", bindings), bindings, "always");
+  const hidden = attribute(tag, "hidden", bindings);
+  if (classes.includes("sr-only") || classes.includes("hidden") || hidden === null ||
+    (hidden !== unchecked && hidden?.type === "BooleanLiteral" && hidden.value)) return ["empty"];
   if (name === "ActionLabel" || name === "ActionButton") {
-    if (!mayBeCompact(tag)) return ["text"];
-    return attribute(tag, "showLabel") === undefined ? ["glyph"] : ["glyph", "text"];
+    if (!mayBeCompact(tag, bindings)) return ["text"];
+    return attribute(tag, "showLabel", bindings) === undefined ? ["glyph"] : ["glyph", "text"];
   }
-  if (glyphs.has(name)) return ["glyph"];
+  if (isGlyph(tag, bindings)) return ["glyph"];
   if (transparent.has(name)) return childrenOf(children, bindings);
   return ["text"];
+}
+
+function isGlyph(tag: JSXOpeningElement, bindings: Bindings): boolean {
+  const name = tagName(tag);
+  if (glyphs.has(name) || bindings.get(name)?.type === "ImportSpecifier") return true;
+  const member = tag.name;
+  return member.type === "JSXMemberExpression" && member.object.type === "JSXIdentifier" &&
+    bindings.get(member.object.name)?.type === "ImportNamespaceSpecifier";
 }
 
 function contentOf(node: Node | null | undefined, bindings: Bindings): Content[] {
@@ -62,7 +102,11 @@ function contentOf(node: Node | null | undefined, bindings: Bindings): Content[]
       return contentOf(bindings.get(node.name), without(bindings, node.name));
     }
     case "JSXText":
-    case "StringLiteral": return [node.value.trim() ? "text" : "empty"];
+    case "StringLiteral": {
+      const text = node.value.trim();
+      if (text === "..." || text === "…") return ["glyph"];
+      return [text ? "text" : "empty"];
+    }
     case "BooleanLiteral":
     case "NullLiteral":
     case "JSXEmptyExpression": return ["empty"];
@@ -78,7 +122,8 @@ function without(bindings: Bindings, name: string): Bindings {
 
 type ClassMode = "all" | "always";
 
-function classTokens(node: Node | null | undefined, bindings: Bindings, mode: ClassMode): string[] {
+function classTokens(node: Attribute, bindings: Bindings, mode: ClassMode): string[] {
+  if (node === unchecked) return [];
   switch (node?.type) {
     case "StringLiteral": return node.value.split(/\s+/);
     case "Identifier": {
@@ -108,9 +153,14 @@ function hasFrame(token: string): boolean {
   return /^(?:frame|notch|border(?:-|$)|(?:inset-)?ring(?:-|$)|(?:inset-)?shadow(?:-|$)|\[(?:border|box-shadow)[-:])/.test(utility);
 }
 
-function importedPreset(node: Node, bindings: Map<string, Node | null>): void {
-  if (node.type !== "ImportDeclaration" || !node.source.value.endsWith("/ui")) return;
+function importBindings(node: Node, bindings: Map<string, Node | null>): void {
+  if (node.type !== "ImportDeclaration") return;
   for (const item of node.specifiers) {
+    if (node.source.value === "lucide-react") {
+      bindings.set(item.local.name, item);
+      continue;
+    }
+    if (!node.source.value.endsWith("/ui")) continue;
     if (item.type !== "ImportSpecifier" || item.imported.type !== "Identifier" || item.local.name === item.imported.name) continue;
     bindings.set(item.local.name, item.imported);
   }
@@ -120,16 +170,17 @@ function buttonChildren(node: JSXElement, bindings: Bindings): boolean {
   const { openingElement: tag, children } = node;
   const name = tagName(tag);
   if (name === "IconButton") return true;
-  if (name === "ActionButton") return mayBeCompact(tag);
-  const role = attribute(tag, "role");
-  if (name !== "button" && !(role?.type === "StringLiteral" && role.value === "button")) return false;
+  if (name === "ActionButton") return mayBeCompact(tag, bindings);
+  const role = attribute(tag, "role", bindings);
+  if (name !== "button" && !(role !== unchecked && role?.type === "StringLiteral" && role.value === "button")) return false;
   return childrenOf(children, bindings).includes("glyph");
 }
 
 function violation(node: JSXElement, bindings: Bindings): string | undefined {
   if (!buttonChildren(node, bindings)) return undefined;
   const { openingElement: tag } = node;
-  const classes = attribute(tag, "className");
+  const classes = attribute(tag, "className", bindings);
+  if (classes === unchecked) return "icon-only button has an unchecked className spread";
   const frames = [...new Set(classTokens(classes, bindings, "all").filter(hasFrame))];
   if (frames.length > 0) return `framed icon-only button (${frames.join(", ")})`;
   if (["IconButton", "ActionButton"].includes(tagName(tag))) return undefined;
@@ -141,7 +192,7 @@ export function auditButtonStyles(source: string, file: string): string[] {
   const ast = parse(source, { sourceType: "module", plugins: ["typescript", "jsx"] });
   const bindings = new Map<string, Node | null>();
   traverseFast(ast, (node) => {
-    importedPreset(node, bindings);
+    importBindings(node, bindings);
     if (node.type === "VariableDeclarator" && node.id.type === "Identifier") {
       bindings.set(node.id.name, bindings.has(node.id.name) ? null : node.init ?? null);
     }

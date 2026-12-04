@@ -10,11 +10,13 @@ import { QuestTimeline } from "./components/QuestTimeline";
 import { EventsTable } from "./components/EventsTable";
 import { ExpandableText } from "./components/ExpandableText";
 import { ExpandableMarkdown } from "./components/Markdown";
+import { iconTarget } from "./tooltip";
 
 const window = new Window({ url: "http://quest.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+  Element: window.Element,
 })) {
   originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -39,8 +41,12 @@ for (const markdown of [false, true]) {
           return;
         }
         const button = container.querySelector("button");
+        const label = markdown ? "Show full message" : "Show full value";
         expect(button?.textContent).toBe("...");
-        expect(button?.getAttribute("aria-label")).toBe(markdown ? "Show full message" : "Show full value");
+        expect(button?.getAttribute("aria-label")).toBe(label);
+        expect(button?.classList.contains("icon-action")).toBe(true);
+        expect(button?.title).toBe(label);
+        expect(iconTarget(button)).toBe(button);
         const head = lines.slice(0, 50).join(newline);
         const tail = lines.slice(-50).join(newline);
         if (markdown) {

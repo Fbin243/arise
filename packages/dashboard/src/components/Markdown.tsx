@@ -68,6 +68,6 @@ export function ExpandableMarkdown({ text, selected }: { text: string; selected:
   if (!preview) return <Markdown text={text} />;
   return <>
     <Markdown text={preview.text} clippedWord={preview.clippedWord} />
-    <button type="button" className="cursor-pointer text-accent underline" aria-label="Show full message" onClick={() => setExpanded(true)}>...</button>
+    <button type="button" className="icon-action size-6 min-h-6 min-w-6 p-0 text-accent" aria-label="Show full message" title="Show full message" onClick={() => setExpanded(true)}>...</button>
   </>;
 }

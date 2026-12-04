@@ -15,7 +15,7 @@ export function ExpandableText({ text, links = false }: { text: string; links?: 
   return (
     <>
       {links ? <LinkedText text={head} /> : head}
-      <button type="button" className="mx-1 cursor-pointer text-accent underline" aria-label="Show full value" onClick={(event) => { event.preventDefault(); setExpanded(true); }}>...</button>
+      <button type="button" className="icon-action mx-1 size-6 min-h-6 min-w-6 p-0 text-accent" aria-label="Show full value" title="Show full value" onClick={(event) => { event.preventDefault(); setExpanded(true); }}>...</button>
       {links ? <LinkedText text={tail} /> : tail}
     </>
   );
