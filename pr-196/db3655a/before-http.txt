@@ -1,0 +1,19 @@
+Origin/main f52012fc, detached preview worktree.
+Fixture: evidence-script.yaml defines a single script step, execute, with timeout 5m. The executable hold.sh sleeps 180 seconds, then prints {"outcome":"success"}.
+HTTP output below is excerpted to the fields under test.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Script-only quest evidence","source":"http","pipeline":"evidence-script"}'
+{"id":"5df34780-553c-450f-a9bf-118c18a5158f","pipeline":"evidence-script","route":{"by":"explicit","rule":"evidence-script"}}
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests
+[{"id":"5df34780-553c-450f-a9bf-118c18a5158f","stage":"execute","activity":"idle","status":"idle","lane":"working","progress":[{"id":"execute","status":"running"}]}]
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/5df34780-553c-450f-a9bf-118c18a5158f
+{"id":"5df34780-553c-450f-a9bf-118c18a5158f","stage":"execute","activity":"idle","status":"idle","lane":"working","sessions":[],"sessionId":null,"steps":[{"id":"execute","kind":"script","status":"running","attempts":1}]}
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/5df34780-553c-450f-a9bf-118c18a5158f/steps
+[{"id":"execute","kind":"script","status":"running","attempts":1}]
+[exit 0]
