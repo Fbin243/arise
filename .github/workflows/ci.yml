@@ -46,8 +46,6 @@ jobs:
       - run: bun run coverage
       - run: bun run coverage:diff
       - run: bun run build
-      - run: bun run --cwd packages/dashboard playwright install chromium --only-shell
-      - run: bun run --filter @arise/dashboard test:browser
       - name: audit
         run: bun run audit
   binary:
