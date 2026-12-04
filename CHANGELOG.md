@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Claude Code account preparation waits for the runtime's Claude integration and external login method before registering the account, preventing cold-start HTTP 404 failures. Readiness has a deadline; unrelated errors and external registration mutations are not retried.
+- Time a quest spends blocked waiting for a human no longer counts toward its `maxMinutes` limit, so retrying a quest that waited a long time for an answer runs its step instead of being blocked again with "quest time limit reached". Running time still counts.
 
 ## [1.4.1] - 2026-12-04
 
