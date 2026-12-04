@@ -23,6 +23,7 @@ interface Props {
   layout: DagLayout;
   label: string;
   render: (node: DagNode) => ReactNode;
+  toolbarAction?: ReactNode;
 }
 
 function nodeOf(target: EventTarget): string | null {
@@ -92,7 +93,9 @@ function useNodeInteraction({ box, moved, nodes, setView, setHot }: Interaction)
       setView((v) => revealView(v, { x: n.x, y: n.y, w: NODE_W, h: NODE_H }, { w: el.clientWidth, h: el.clientHeight }));
     };
     const pick = (e: Event) => {
-      const id = nodeOf(e.target ?? el);
+      const target = e.target ?? el;
+      if (target instanceof Element && target.closest("[data-graph-node-action]") !== null) return;
+      const id = nodeOf(target);
       if (id !== null) {
         setHot((h) => (h === id ? null : id));
         return;
@@ -162,11 +165,13 @@ function ZoomControls({
   onZoom,
   onFit,
   onActual,
+  action,
 }: {
   percent: number;
   onZoom: (factor: number) => void;
   onFit: () => void;
   onActual: () => void;
+  action?: ReactNode;
 }) {
   return (
     <div className="absolute top-2 right-2 flex items-center gap-1 border border-edge bg-panel p-1">
@@ -185,11 +190,12 @@ function ZoomControls({
       <button type="button" className={button} onClick={onActual}>
         <ActionLabel icon="reset" label="100%" />
       </button>
+      {action}
     </div>
   );
 }
 
-export function GraphView({ layout, label, render }: Props) {
+export function GraphView({ layout, label, render, toolbarAction }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const moved = useRef(false);
@@ -252,6 +258,7 @@ export function GraphView({ layout, label, render }: Props) {
         percent={Math.round(view.k * 100)}
         onZoom={zoomBy}
         onFit={fitToBox}
+        action={toolbarAction}
         onActual={() => {
           const c = center();
           setView((v) => zoomAt(v, 1 / v.k, c.x, c.y));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ActionLabel, type IconName } from "./Icon";
 import { button, dangerButton, primaryButton } from "../ui";
 import { useDismissLayer } from "../use-dismiss-layer";
@@ -11,19 +11,21 @@ interface Props {
   confirmIcon?: IconName;
   danger?: boolean;
   disabled?: boolean;
+  initialFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, confirmIcon, danger = false, disabled = false, initialFocus, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const state = usePresenceState();
   useDismissLayer(state === "open", ref, onCancel);
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
+    initialFocus?.current?.focus();
     return () => el?.close();
-  }, []);
+  }, [initialFocus]);
   const tone = danger ? "border-bad/60 [--frame-color:var(--color-bad)]" : "border-accent/50";
   return (
     <dialog

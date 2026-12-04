@@ -286,7 +286,7 @@ test("saved pipeline validation joins an in-flight graph read and refreshes that
   }));
   const { kind, noun, fields, template } = pipelinesConfig;
   const container = await render(<RegistryEditor kind={kind} noun={noun} fields={fields} template={template}
-    entry={fixture("pipe", template.raw)} above={(entry, ctx) => <PipelineGraph entry={entry} onReveal={ctx.revealStep} />}
+    entry={fixture("pipe", template.raw)} above={(entry, yaml) => <PipelineGraph entry={entry} yaml={yaml} />}
     onSaved={() => undefined} onDeleted={() => undefined} />);
   const { validate, header } = editorActions(container, noun);
   await act(async () => validate?.click());

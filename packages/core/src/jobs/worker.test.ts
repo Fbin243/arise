@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { Store } from "../store/index.js";
 import { captureTelemetry } from "../telemetry/test-support.js";
 import { JOB_QUEST_RUN } from "./kinds.js";
@@ -63,24 +63,24 @@ test("exhausted retries keep a failed row instead of deleting it", async () => {
 
 test("a long handler keeps its lease so a second tick cannot run it again", async () => {
   const store = new Store();
-  let runs = 0;
-  const worker = new JobWorker(
-    store,
-    {
-      slow: async () => {
-        runs += 1;
-        await Bun.sleep(120);
-      },
-    },
-    { leaseMs: 30 },
-  );
+  const gate = Promise.withResolvers<void>();
+  const worker = new JobWorker(store, { slow: () => gate.promise }, { leaseMs: 30 });
+  const competitor = new JobWorker(store, { slow: async () => undefined }, { leaseMs: 30 });
   const id = worker.enqueue({ kind: "slow", payload: {}, runAt: 0 });
-  const first = worker.tick(Date.now());
-  await Bun.sleep(80);
-  expect(await worker.tick(Date.now())).toEqual([]);
-  expect(store.jobs.get(id ?? "")?.leaseOwner).not.toBeNull();
-  await first;
-  expect(runs).toBe(1);
+  jest.useFakeTimers();
+  const first = worker.tick();
+  try {
+    const original = store.jobs.get(id ?? "");
+    expect(original).toMatchObject({ attempts: 1, leaseUntil: Date.now() + 30 });
+    jest.advanceTimersByTime(80);
+    expect(await competitor.tick()).toEqual([]);
+    expect(store.jobs.get(id ?? "")).toMatchObject({ attempts: 1, leaseOwner: original?.leaseOwner });
+    expect(store.jobs.get(id ?? "")?.leaseUntil).toBeGreaterThan(Date.now());
+  } finally {
+    gate.resolve();
+    jest.useRealTimers();
+    await first;
+  }
   expect(store.jobs.get(id ?? "")).toBeUndefined();
 });
 
