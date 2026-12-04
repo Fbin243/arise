@@ -1,0 +1,14 @@
+Arise v1.4.1. Browser steps, twice: Quests > Project > second lab-repo entry > Pipeline > lab-ok > enter the prompt below > Issue Quest. The selected global project was the nested checkout.
+
+$ bin/lab-api GET /api/repos
+[{"id": "b8dd3909-16a0-40d3-8b17-b5f9672498a4", "name": "lab-repo", "path": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/lab-repo"}, {"id": "fe5f437a-d21b-483b-9f3c-b7018ac29418", "name": "lab-repo", "path": "/Users/lap15223/.arise-qa/runs/20261205-035823-v1.4.1/data/qa-secondary/lab-repo"}]
+exit=0
+
+$ bin/lab-api GET /api/quests/2063f8fb-753c-4ee3-b337-20bac337c7c6
+{"id": "2063f8fb-753c-4ee3-b337-20bac337c7c6", "title": "QA same-name second project A", "repoId": "b8dd3909-16a0-40d3-8b17-b5f9672498a4", "status": "done"}
+exit=0
+
+$ bin/lab-api GET /api/quests/f603bb77-111e-42e1-b0da-4981b99666e6
+{"id": "f603bb77-111e-42e1-b0da-4981b99666e6", "title": "QA same-name second project B", "repoId": "b8dd3909-16a0-40d3-8b17-b5f9672498a4", "status": "done"}
+exit=0
+
