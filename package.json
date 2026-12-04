@@ -16,6 +16,7 @@
     "test:fast": "bun test --ci ./packages/sdk/src ./packages/core/src/fsm ./packages/core/src/registry/schemas ./packages/core/src/derive.test.ts ./packages/core/src/budget.test.ts ./packages/adapters/src/runtime-opencode/policy.test.ts ./packages/dashboard/src/settings.test.ts ./packages/dashboard/src/time.test.ts ./packages/dashboard/src/model-options.test.ts ./packages/dashboard/src/rank.test.ts",
     "check:fast": "bun run lint && bun run format:check && bun run typecheck && bun run test:fast",
     "test:native": "bun scripts/test-phases.ts --native",
+    "test:browser": "bun run build && bun test ./tests/stop-all.browser.ts",
     "test:coverage": "bun scripts/test-phases.ts --ci --coverage --coverage-reporter=lcov",
     "coverage": "bun scripts/coverage.ts",
     "coverage:diff": "bun scripts/diff-coverage.ts",

@@ -7,6 +7,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
+  "devDependencies": {
+    "playwright": "^1.58.2"
+  },
   "dependencies": {
     "@arise/adapters": "workspace:*",
     "@arise/builtins": "workspace:*",

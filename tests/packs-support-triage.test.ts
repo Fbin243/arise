@@ -6,6 +6,7 @@ import { type Recorder, type Rig, E2E_TIMEOUT_MS, PYTHON, bootExample, sign, sta
 const SECRET = "hook-secret";
 const PIPELINE = "arise-examples/support-triage:ticket-triage";
 const HOOK = "/hooks/helpdesk";
+const INSTALLED_PACK = "packs/arise-examples/support-triage/1.0.2";
 
 interface Triage {
   category: string;
@@ -65,19 +66,27 @@ describe.skipIf(PYTHON === null)(
       for (const r of recorders.splice(0)) r.stop();
     });
 
-    async function start(): Promise<{ rig: Rig; slack: Recorder }> {
+    async function start(maskPii: "stub" | "real"): Promise<{ rig: Rig; slack: Recorder }> {
       const slack = startRecorder();
       recorders.push(slack);
       const rig = await boot(slack);
       rigs.push(rig);
+      const script = rig.engine.ports.script;
+      const run = script.run.bind(script);
+      const maskPath = join(rig.home, INSTALLED_PACK, "scripts/mask-pii.py");
+      script.run = async (args) => {
+        if (args.env["ARISE_KIND"] !== "guardrail" || args.path !== maskPath) return run(args);
+        if (maskPii === "real") return run({ ...args, timeoutSec: 30 });
+        return { exitCode: 0, stdout: JSON.stringify({ decision: "allow" }), stderr: "", timedOut: false, truncated: false };
+      };
       return { rig, slack };
     }
 
     test(
       "an installed agent's beforeAgent guardrail modifies the prompt before classification and automatic reply",
       async () => {
-        const { rig, slack } = await start();
-        const installed = join(rig.home, "packs/arise-examples/support-triage/1.0.2");
+        const { rig, slack } = await start("real");
+        const installed = join(rig.home, INSTALLED_PACK);
         expect(await (await rig.post("/api/packs/validate", { path: installed })).json()).toMatchObject({ ok: true, problems: [] });
         const guardrails: { path: string; input: string; stdout: string }[] = [];
         const run = rig.engine.ports.script.run.bind(rig.engine.ports.script);
@@ -127,7 +136,7 @@ describe.skipIf(PYTHON === null)(
     test(
       "a high priority ticket asks on Slack, and the Approve button becomes a decide signal",
       async () => {
-        const { rig, slack } = await start();
+        const { rig, slack } = await start("stub");
         expect((await deliver(rig, ticketBody("T-2", { subject: "Charged twice", body: "I want a refund" }))).status).toBe(202);
         await rig.until(() => slack.posts.length === 1, "the approval request on slack");
 
@@ -153,7 +162,7 @@ describe.skipIf(PYTHON === null)(
     test(
       "the trigger drops spam, dedupes a repeated ticket and the webhook rejects a bad signature",
       async () => {
-        const { rig } = await start();
+        const { rig } = await start("stub");
         const spam = ticketBody("T-3", { tags: ["spam"] });
         expect((await deliver(rig, spam)).status).toBe(202);
         expect((await deliver(rig, ticketBody("T-4"))).status).toBe(202);
@@ -171,7 +180,7 @@ describe.skipIf(PYTHON === null)(
     test(
       "rejecting the approval keeps the reply from being sent and holds the quest for a human",
       async () => {
-        const { rig, slack } = await start();
+        const { rig, slack } = await start("stub");
         expect((await deliver(rig, ticketBody("T-6", { body: "I want a refund" }))).status).toBe(202);
         await rig.until(() => slack.posts.length === 1, "the approval request on slack");
         const questId = quests(rig)[0]?.id ?? "";
