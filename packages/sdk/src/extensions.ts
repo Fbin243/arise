@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { EmittedEvent, ProbeContext } from "./integration.js";
+import type { EmittedEvent, ProbeContext, WebhookParseContext } from "./integration.js";
 import type { Signal } from "./signals.js";
 import type { NotifyEvent, Ports } from "./port-types.js";
 import type { AgentRuntime } from "./runtime.js";
@@ -50,6 +50,7 @@ export interface WatcherInput<O = unknown, C = unknown> {
   repoPath: string | undefined;
   quest: ProbeContext["quest"];
   now: number;
+  eventKeys?: WebhookParseContext["eventKeys"];
 }
 
 export type WatcherRunInput<O = unknown, C = unknown> = {
@@ -82,6 +83,7 @@ export function defineWatcher<O, C = unknown>(watcher: Watcher<O, C>): Watcher {
         repoPath: input.repoPath,
         quest: input.quest,
         now: input.now ?? Date.now(),
+        ...(input.eventKeys === undefined ? {} : { eventKeys: input.eventKeys }),
       });
     },
   };

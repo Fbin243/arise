@@ -9,7 +9,7 @@ import {
 } from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
 import { type GithubConfig, GithubConfigSchema } from "./config.js";
-import { eventsFromSnapshot } from "./events.js";
+import { observeSnapshots } from "./events.js";
 import type { ClientFactory } from "./types.js";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -67,7 +67,7 @@ function localPath(ctx: WebhookParseContext<GithubConfig>, full: string, slugs: 
   return slugs.get(full) ?? ctx.repos().find((r) => r.path === full)?.path;
 }
 
-export function githubHooks(clientOf: ClientFactory): WebhookParser {
+export function githubHooks(clientOf: ClientFactory, observe = observeSnapshots()): WebhookParser {
   const slugs = new Map<string, string>();
   async function refresh(ctx: WebhookParseContext<GithubConfig>): Promise<void> {
     const client = clientOf(ctx.env);
@@ -94,7 +94,12 @@ export function githubHooks(clientOf: ClientFactory): WebhookParser {
       const client = clientOf(ctx.env);
       for (const n of prNumbers(event, p)) {
         const snap = withEffectiveCi(await client.getPr(repoPath, n), ctx.config.merge.requiredChecks);
-        events.push(...eventsFromSnapshot(full, snap, ctx.config.merge.ciOptional));
+        events.push(
+          ...observe(full, snap, ctx.config.merge.ciOptional, {
+            eventKeys: ctx.eventKeys,
+            requiredChecks: ctx.config.merge.requiredChecks,
+          }).events,
+        );
       }
       return { ...base, events };
     },

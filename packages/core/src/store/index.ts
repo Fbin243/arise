@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { CatalogsRepo } from "./catalogs.js";
 import { AgentSessionsRepo } from "./agent-sessions.js";
 import { ChangesRepo } from "./changes.js";
@@ -90,6 +91,35 @@ export class Store implements StorePort {
 
   id(): string {
     return randomUUID();
+  }
+
+  addEvent(event: Parameters<EventsRepo["add"]>[0], label?: string) {
+    const { key, name } = event;
+    if (key === undefined || label === undefined) return this.events.add(event);
+    return withTx(this.db, () => {
+      const stored = this.events.add(event);
+      this.db.run(
+        this.db.qb
+          .updateTable("events")
+          .set({ key_label: label })
+          .where("name", "=", name)
+          .where("key", "=", key)
+          .where("key_label", "is", null),
+      );
+      return stored;
+    });
+  }
+
+  eventKeys(name: string, prefix: string, labels: readonly string[] = []): string[] {
+    const pattern = `${prefix.replaceAll("[", "[[]").replaceAll("?", "[?]").replaceAll("*", "[*]")}*`;
+    const query = this.db.qb
+      .selectFrom("events")
+      .select("key")
+      .where("name", "=", name)
+      .where("key", "is not", null)
+      .where(sql<boolean>`key GLOB ${pattern}`);
+    const rows = this.db.all(labels.length === 0 ? query : query.where("key_label", "in", labels));
+    return rows.flatMap(({ key }) => (key === null ? [] : [key]));
   }
 
   inTransaction(): boolean {

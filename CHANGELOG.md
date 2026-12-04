@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A new GitHub CI completion on the same pull request head wakes a waiting quest. Older completions of the currently required checks do not wake it, even after a daemon restart. Outcomes without a check-run identity still use the per-head fallback.
+
 ## [1.3.1] - 2026-12-03
 
 ### Fixed

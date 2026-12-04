@@ -158,6 +158,7 @@ async function runModuleWatcher(engine: QuestService, inst: WatchInstance): Prom
     inst.params,
     {
       source: `watch:${inst.id}`,
+      state: inst.state,
       ...(questId === null ? {} : { questId }),
       ...(repoPath === undefined ? {} : { repoPath }),
     },

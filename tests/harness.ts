@@ -57,6 +57,7 @@ export interface HarnessOptions extends FakeOptions {
   config?: string;
   prFiles?: ChangedFile[];
   stop?: boolean;
+  persistent?: boolean;
 }
 
 export const APPROVED = JSON.stringify({ approved: true, feedback: "looks good" });
@@ -72,24 +73,27 @@ export async function makeHarness(opts: HarnessOptions = {}) {
   mkdirSync(home, { recursive: true });
   writeFileSync(join(repo, ".arise", "config.yaml"), `model: test/default\n${opts.config ?? DIRECT}`);
   const gh = createFakeGithub(opts.prFiles);
-  const integrations = new ModuleHost({
-    builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),
-    env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
-  });
   const fake = makeFakePorts({ fallback: { reviewer: APPROVED, planner: "PLAN: planner done" }, ...opts });
   const stopFile = join(dir, "STOP");
   if (opts.stop === true) writeFileSync(stopFile, "1");
-  const engine = new QuestService({
-    dbPath: ":memory:",
-    ports: fake.ports,
-    channels: [fake.channel],
-    stopFile,
-    home,
-    modules: integrations,
-    env: createEnv(process.env),
-    runtimes: () => fake.runtimeRegistry,
-  });
-  const rt = engine.addRepo(repo);
+  const start = () => {
+    const integrations = new ModuleHost({
+      builtins: builtinModules(() => gh.client).filter((b) => b.def.id !== "telegram"),
+      env: (n) => (n === "GITHUB_TOKEN" ? "test" : undefined),
+    });
+    const engine = new QuestService({
+      dbPath: opts.persistent ? join(dir, "db.sqlite") : ":memory:",
+      ports: fake.ports,
+      channels: [fake.channel],
+      stopFile,
+      home,
+      modules: integrations,
+      env: createEnv(process.env),
+      runtimes: () => fake.runtimeRegistry,
+    });
+    return { engine, integrations, rt: engine.addRepo(repo) };
+  };
+  let { engine, integrations, rt } = start();
   let clock = Date.now();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const settle = async () => {
@@ -121,5 +125,31 @@ export async function makeHarness(opts: HarnessOptions = {}) {
     return id;
   };
   const status = (id: string) => Object.fromEntries(engine.store.steps.list(id).map((s) => [s.step_id, s.status]));
-  return { dir, home, repo, engine, rt, fake, gh, integrations, settle, pollNow, questId, status, sleep };
+  const restart = () => {
+    if (!opts.persistent) throw new Error("restart requires a persistent harness");
+    engine.close();
+    ({ engine, integrations, rt } = start());
+  };
+  return {
+    dir,
+    home,
+    repo,
+    get engine() {
+      return engine;
+    },
+    get rt() {
+      return rt;
+    },
+    get integrations() {
+      return integrations;
+    },
+    fake,
+    gh,
+    settle,
+    pollNow,
+    questId,
+    status,
+    sleep,
+    restart,
+  };
 }

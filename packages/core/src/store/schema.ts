@@ -146,6 +146,7 @@ export interface EventsTable {
   id: string;
   name: string;
   key: string | null;
+  key_label: Generated<string | null>;
   payload: string;
   source: string;
   created_at: number;

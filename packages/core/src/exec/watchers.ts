@@ -8,6 +8,7 @@ export interface WatcherScope {
   questId?: string;
   repoPath?: string;
   source: string;
+  state?: Record<string, unknown>;
 }
 
 export interface WatcherRun {
@@ -42,13 +43,14 @@ export async function runWatcher(
   const out = await entry.def.run({
     protocol: "watch",
     params,
-    state: {},
+    state: scope.state ?? {},
     config: entry.ext.config,
     ports: d.ports,
     env: d.env,
     repoPath: scope.repoPath,
     quest: scope.questId === undefined ? undefined : questOf(d, scope.questId),
     now: Date.now(),
+    eventKeys: (name, prefix, labels) => (Object.hasOwn(entry.ext.def?.events ?? {}, name) ? d.store.eventKeys(name, prefix, labels) : []),
   });
   let emitted = 0;
   for (const ev of out.events) {
@@ -56,6 +58,7 @@ export async function runWatcher(
       source: scope.source,
       ...repoScope(scope.questId === undefined ? undefined : d.store.quests.get(scope.questId)?.repo_id),
       ...(ev.key === undefined ? {} : { key: ev.key }),
+      ...(ev.keyLabel === undefined ? {} : { keyLabel: ev.keyLabel }),
     });
     if (done !== undefined) emitted++;
   }

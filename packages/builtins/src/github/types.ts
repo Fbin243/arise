@@ -10,6 +10,8 @@ export interface CheckInfo {
   name: string;
   state: CheckState;
   detail?: string;
+  id?: number;
+  completedAt?: string | null;
 }
 
 export interface PrSnapshot {

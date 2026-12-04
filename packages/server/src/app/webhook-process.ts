@@ -29,6 +29,7 @@ export function emitAll(engine: QuestService, hook: HookSource, events: EmittedE
         source: `hook:${hook.id}`,
         ...repoScope(hook.repoId),
         ...(ev.key === undefined ? {} : { key: ev.key }),
+        ...(ev.keyLabel === undefined ? {} : { keyLabel: ev.keyLabel }),
       });
       if (done !== undefined) n++;
     } catch (e) {
@@ -114,6 +115,8 @@ export async function parsed(engine: QuestService, input: DeliveryInput, view: H
         warn: (text) => {
           errors.push(text);
         },
+        eventKeys: (name, prefix, labels) =>
+          Object.hasOwn(provider.ext.def?.events ?? {}, name) ? engine.store.eventKeys(name, prefix, labels) : [],
       },
     );
     const next = { ...view, repo: res.repoPath ?? "" };

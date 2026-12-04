@@ -1,7 +1,7 @@
 import { defineWatcher, z } from "@arise/sdk";
 import { withEffectiveCi } from "./checks.js";
 import { GithubConfigSchema } from "./config.js";
-import { eventsFromSnapshot, hintOf } from "./events.js";
+import { hintOf, observeSnapshots } from "./events.js";
 import type { ClientFactory } from "./types.js";
 
 const OptionsSchema = z.object({
@@ -9,7 +9,7 @@ const OptionsSchema = z.object({
   pr: z.coerce.number().int().positive(),
 });
 
-export function prStatusWatcher(clientOf: ClientFactory) {
+export function prStatusWatcher(clientOf: ClientFactory, observe = observeSnapshots()) {
   return defineWatcher({
     id: "github.pr-status",
     options: OptionsSchema,
@@ -32,7 +32,12 @@ export function prStatusWatcher(clientOf: ClientFactory) {
         ctx.quest.facts.set("pr.approved", snap.approved);
         ctx.quest.hint(snap.merged ? null : hintOf(snap));
       }
-      return { events: eventsFromSnapshot(repo, snap, config.merge.ciOptional), state: ctx.state };
+      const { events, state } = observe(repo, snap, config.merge.ciOptional, {
+        saved: ctx.state["completion"],
+        eventKeys: ctx.eventKeys,
+        requiredChecks: config.merge.requiredChecks,
+      });
+      return { events, state: { ...ctx.state, completion: state } };
     },
   });
 }

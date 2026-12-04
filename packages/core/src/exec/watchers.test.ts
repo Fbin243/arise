@@ -53,3 +53,9 @@ test("a quest-bound watcher can set facts and a status hint", async () => {
   await runWatcher(t.deps, "fx.look", { id: "a" }, { source: "watch", questId: "q" });
   expect(t.store.facts.get("q", "fx.seen")).toBe(true);
 });
+
+test("passes saved state to a module watcher", async () => {
+  const t = rig();
+  const run = await runWatcher(t.deps, "fx.look", { id: "a" }, { source: "watch", state: { cursor: 12 } });
+  expect(run.state).toEqual({ cursor: 12 });
+});

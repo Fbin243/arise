@@ -198,7 +198,7 @@ describe("install.sh", () => {
     );
     chmodSync(join(bin, "curl"), 0o755);
     const result = install({ ARISE_RELEASE_BASE: `file://${base}`, PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}` });
-    expect(result.exitCode).toBe(0);
+    expect({ code: result.exitCode, stderr: result.stderr.toString() }).toMatchObject({ code: 0 });
     expect(result.stdout.toString()).toContain("installed arise fake");
   }, 30000);
 

@@ -8,6 +8,8 @@ export interface CheckRunLike {
   status: string;
   conclusion: string | null;
   title?: string | null;
+  id: number;
+  completed_at: string | null;
 }
 
 export interface CheckSuiteLike {
@@ -16,7 +18,7 @@ export interface CheckSuiteLike {
   app: string;
 }
 
-export function runState(run: CheckRunLike): CheckState {
+export function runState(run: Pick<CheckRunLike, "name" | "status" | "conclusion">): CheckState {
   if (run.status !== "completed") return "pending";
   const c = run.conclusion ?? "";
   if (PASSED_CONCLUSIONS.includes(c)) return "success";
@@ -67,6 +69,27 @@ export function withEffectiveCi(snap: PrSnapshot, required: string[]): PrSnapsho
   return { ...snap, ciState: effectiveCi(snap, required), checks };
 }
 
+export interface CheckCompletion {
+  id: number;
+  time: number;
+}
+
+export function compareCompletions(a: CheckCompletion, b: CheckCompletion): number {
+  return a.time - b.time || a.id - b.id;
+}
+
+export function latestCompletion(checks: CheckInfo[], state: "success" | "failure"): (CheckCompletion & { name: string }) | undefined {
+  let latest: (CheckCompletion & { name: string }) | undefined;
+  for (const { id, name, completedAt, state: checkState } of checks) {
+    if (checkState !== state || id === undefined || completedAt == null) continue;
+    const time = Date.parse(completedAt);
+    if (!Number.isFinite(time)) continue;
+    const completion = { id, time, name };
+    if (latest === undefined || compareCompletions(completion, latest) > 0) latest = completion;
+  }
+  return latest;
+}
+
 export function failedSummary(snap: Pick<PrSnapshot, "checks">): string {
   return snap.checks
     .filter((c) => c.state === "failure")
@@ -101,7 +124,7 @@ export function collectChecks(
   for (const r of runs) {
     if (r.name === reviewContext) continue;
     const state = runState(r);
-    checks.push(withDetail(r.name, state, detailOf(r.conclusion, r.title)));
+    checks.push({ ...withDetail(r.name, state, detailOf(r.conclusion, r.title)), id: r.id, completedAt: r.completed_at });
   }
   checks.push(...suiteFailures(suites));
   let reviewOk = false;

@@ -9,8 +9,13 @@ type RunVersion = (
 ) => Pick<Bun.SyncSubprocess<"pipe", "pipe">, "stdout" | "stderr" | "exitCode" | "signalCode" | "exitedDueToTimeout">;
 
 export function readSmokeVersion(binary: string, expectedVersion: string, run: RunVersion = Bun.spawnSync): string {
-  const timeout = 30_000;
-  const result = run([binary, "version"], { timeout, killSignal: "SIGKILL" });
+  const command = [binary, "version"];
+  let timeout = 10_000;
+  let result = run(command, { timeout, killSignal: "SIGKILL" });
+  if (result.exitedDueToTimeout === true) {
+    timeout = 30_000;
+    result = run(command, { timeout, killSignal: "SIGKILL" });
+  }
   const output = result.stdout.toString().trimEnd();
   if (!result.exitedDueToTimeout && result.exitCode === 0 && output.startsWith(`arise ${expectedVersion} (api `)) return output;
   const status = result.exitedDueToTimeout ? `timed out after ${String(timeout)}ms` : "failed";
