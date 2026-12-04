@@ -79,7 +79,7 @@ test("Skills preserves paging, State filtering and search beyond the truncated p
   if (!results) throw new Error("Missing Skills results");
   results.scrollTop = 600;
   expect(results.scrollTop).toBe(600);
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')?.click());
+  await act(async () => container.querySelector<HTMLElement>('[role="button"][aria-label="Next page"]')?.click());
   expect(container.querySelectorAll("[data-nav-item]")).toHaveLength(18);
   expect(results.querySelector("[data-nav-item]")?.getAttribute("data-nav-item")).toBe("skill-26");
   expect(results.scrollTop).toBe(0);

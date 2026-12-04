@@ -268,8 +268,8 @@ export function focusSearchResults(input: HTMLElement): void {
 }
 
 export function pageStep(label: "Next page" | "Previous page"): void {
-  const buttons = scoped(`button[aria-label='${label}']`);
-  buttons.find((b) => !b.matches(":disabled") && visible(b))?.click();
+  const buttons = scoped(`:is(button, [role='button'])[aria-label='${label}']`);
+  buttons.find((b) => !b.matches(":disabled, [aria-disabled='true']") && visible(b))?.click();
 }
 
 export function focusMain(): void {

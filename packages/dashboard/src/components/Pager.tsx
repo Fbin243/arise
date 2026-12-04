@@ -1,10 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
-import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, pageTokens, parsePage, sliceOf } from "../paging";
+import Pagination from "react-paginate";
+import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, pageItems, parsePage, sliceOf } from "../paging";
 import { field, ghostButton, hint } from "../ui";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./Icon";
 import { usePagingFind } from "../paging-find";
 
+function paginationComponent(component: typeof Pagination | { default: typeof Pagination }) {
+  return "default" in component ? component.default : component;
+}
+
+const ReactPaginate = paginationComponent(Pagination);
 const SIZE_KEY = "arise.pageSize";
 const pageMemory = new Map<string, number>();
 
@@ -64,8 +70,8 @@ export function usePaging<T>(items: readonly T[], label: string, resetKey = "", 
   return { rows, findRef: find.findRef, findProps: find.findProps, pager: { label, page: current, size, total: items.length, onPage: setPage, onSize } };
 }
 
-const pageButton = `${ghostButton} min-w-9 justify-center px-2 tabular-nums`;
-const activePage = "border-accent! bg-accent! font-semibold text-bg! enabled:hover:text-bg!";
+const pageButton = `${ghostButton} inline-flex min-w-9 items-center justify-center px-2 tabular-nums hover:border-fg hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:hover:border-edge aria-disabled:hover:text-muted`;
+const activePage = "border-accent! bg-accent! font-semibold text-accent-ink! hover:text-accent-ink!";
 
 function GoToPage({ pages, onPage }: { pages: number; onPage: (page: number) => void }) {
   const [value, setValue] = useState("");
@@ -80,7 +86,9 @@ function GoToPage({ pages, onPage }: { pages: number; onPage: (page: number) => 
         setValue("");
       }}
     >
-      <input
+      <label className="flex items-center gap-2">
+        <span className={hint}>Go to</span>
+        <input
         type="number"
         inputMode="numeric"
         aria-label="Go to page"
@@ -88,7 +96,8 @@ function GoToPage({ pages, onPage }: { pages: number; onPage: (page: number) => 
         className={`${field} w-20 tabular-nums`}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-      />
+        />
+      </label>
       <button type="submit" className={ghostButton} disabled={target === null}>Go</button>
     </form>
   );
@@ -97,9 +106,8 @@ function GoToPage({ pages, onPage }: { pages: number; onPage: (page: number) => 
 export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) {
   if (total <= DEFAULT_PAGE_SIZE) return null;
   const slice = sliceOf(page, total, size);
-  const tokens = pageTokens(slice.page, slice.pages);
   return (
-    <nav aria-label={`${label} pagination`} className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div role="group" aria-label={`${label} pagination`} className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <p role="status" className={hint}>
         {`${String(slice.from)}–${String(slice.to)} of ${String(slice.total)}`}
       </p>
@@ -111,53 +119,30 @@ export function Pager({ label, page, size, total, onPage, onSize }: PagerProps) 
           onChange={(v) => onSize(Number(v))}
           className="w-32"
         />
-        <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
-          <li>
-            <button
-              type="button"
-              className={pageButton}
-              aria-label="Previous page"
-              data-shortcut-action="page.prev"
-              disabled={slice.page <= 1}
-              onClick={() => onPage(slice.page - 1)}
-            >
-              <Icon name="back" />
-            </button>
-          </li>
-          {tokens.map((t) =>
-            typeof t === "number" ? (
-              <li key={t}>
-                <button
-                  type="button"
-                  className={`${pageButton} ${t === slice.page ? activePage : ""}`}
-                  aria-label={`Page ${String(t)}`}
-                  aria-current={t === slice.page ? "page" : undefined}
-                  onClick={() => onPage(t)}
-                >
-                  {t}
-                </button>
-              </li>
-            ) : (
-              <li key={t} aria-hidden="true" className="px-1 text-dim">
-                …
-              </li>
-            ),
-          )}
-          <li>
-            <button
-              type="button"
-              className={pageButton}
-              aria-label="Next page"
-              data-shortcut-action="page.next"
-              disabled={slice.page >= slice.pages}
-              onClick={() => onPage(slice.page + 1)}
-            >
-              <Icon name="forward" />
-            </button>
-          </li>
-        </ul>
+        <ReactPaginate
+          pageCount={slice.pages}
+          forcePage={slice.page - 1}
+          disableInitialCallback
+          onPageChange={({ selected }) => onPage(selected + 1)}
+          marginPagesDisplayed={2}
+          pageRangeDisplayed={slice.pages <= 5 ? slice.pages : 1}
+          breakLabel="…"
+          previousLabel={<Icon name="back" />}
+          nextLabel={<Icon name="forward" />}
+          previousAriaLabel="Previous page"
+          nextAriaLabel="Next page"
+          ariaLabelBuilder={(number) => `Page ${String(number)}`}
+          containerClassName="m-0 flex list-none flex-wrap items-center gap-1 p-0"
+          pageLinkClassName={pageButton}
+          previousLinkClassName={pageButton}
+          nextLinkClassName={pageButton}
+          breakLinkClassName={pageButton}
+          activeClassName=""
+          activeLinkClassName={activePage}
+          disabledClassName=""
+        />
         {slice.pages > 5 && <GoToPage pages={slice.pages} onPage={onPage} />}
       </div>
-    </nav>
+    </div>
   );
 }
