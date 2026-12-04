@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createIdentity } from "../packages/server/src/upgrade/identity.ts";
@@ -17,7 +17,7 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), "arise-signed-product-")));
 let product: Awaited<ReturnType<typeof buildSignedProductFixture>>;
 
 beforeAll(async () => {
-  product = await buildSignedProductFixture(root);
+  product = await buildSignedProductFixture(root, undefined, undefined, { useCliRunner: true });
 }, 180_000);
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -69,6 +69,41 @@ function fixture(manifest: Manifest = product.manifest) {
 
 const request = { target: undefined, channel: "stable", preview: false } as const;
 const digest = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+async function profileSettingsHelp(home: string, ...subcommands: string[]): Promise<string> {
+  const child = Bun.spawn([product.binary, "profile", "settings", ...subcommands, "--help"], {
+    cwd: home,
+    env: { HOME: home, ARISE_HOME: join(home, ".arise"), TMPDIR: root, PATH: "/usr/bin:/bin", NO_COLOR: "1" },
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 15_000,
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  const output = stdout + stderr;
+  expect(exitCode, output).toBe(0);
+  expect(output).not.toContain("undefined");
+  expect(output).not.toContain("/$bunfs/");
+  expect(output).not.toContain(product.binary);
+  return output;
+}
+
+test("compiled CLI shows profile settings help without a daemon", async () => {
+  const home = join(root, "help-home");
+  mkdirSync(home, { mode: 0o700 });
+  const group = await profileSettingsHelp(home);
+  expect(group).toContain("Manage provider profile settings");
+  expect(group).toMatch(/USAGE\s+.*\bprofile settings\b/i);
+  expect(group).toMatch(/^\s+get\s+Read provider profile settings/m);
+  expect(group).toMatch(/^\s+set\s+Change automatic profile switching/m);
+
+  const set = await profileSettingsHelp(home, "set");
+  expect(set).toMatch(/USAGE\s+settings set\b/i);
+  expect(set).toMatch(/^\s+--auto-switch\b[^\n]*\btrue\b[^\n]*\bfalse\b[^\n]*\brequired\b/im);
+}, 40_000);
 
 test("actual compiled daemon serves authenticated identity and embedded dashboard in an isolated no-provider home", async () => {
   const daemon = await startRunningProduct(product.binary, root);
