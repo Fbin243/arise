@@ -1,0 +1,11 @@
+$ bun run --filter @arise/dashboard test:browser
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser: Running 3 tests using 1 worker
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   ✓  1 [chromium] › browser/quest-events.spec.ts:138:3 › awaiting_approval: opening Events keeps overflow inside its tables (830ms)
+@arise/dashboard test:browser:   ✓  2 [chromium] › browser/quest-events.spec.ts:138:3 › done: opening Events keeps overflow inside its tables (697ms)
+@arise/dashboard test:browser:   ✓  3 [chromium] › browser/quest-events.spec.ts:173:1 › an open Events history leaves vertical scrolling in the quest workspace (277ms)
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   3 passed (2.7s)
+@arise/dashboard test:browser: Exited with code 0
+exit: 0

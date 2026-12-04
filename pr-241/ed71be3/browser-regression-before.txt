@@ -1,0 +1,101 @@
+$ bun x playwright test browser/health-checks.spec.ts --browser=chromium --output=reports/health-checks-before
+
+Running 3 tests using 1 worker
+
+  ✘  1 [chromium] › browser/health-checks.spec.ts:92:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape (5.2s)
+  ✘  2 [chromium] › browser/health-checks.spec.ts:107:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal (5.2s)
+  ✘  3 [chromium] › browser/health-checks.spec.ts:124:1 › desktop uses the same diagnostics and can re-check them (5.2s)
+
+
+  1) [chromium] › browser/health-checks.spec.ts:92:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator:  getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ })
+    Expected: visible
+    Received: hidden
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeVisible" getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ }) with timeout 5000ms
+      - waiting for getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ })
+        14 × locator resolved to <button type="button" data-tone="danger" data-icon-button="" aria-expanded="false" aria-haspopup="dialog" title="System Online · 2 checks need attention" aria-label="System Online · 2 checks need attention" class="icon-action text-muted enabled:hover:text-accent data-[tone=primary]:text-accent data-[tone=success]:text-ok data-[tone=success]:enabled:hover:text-ok data-[tone=warning]:text-warn data-[tone=warning]:enabled:hover:text-warn data-[tone=danger]:text-bad data-[tone=danger]:enabled:hover:text-b…>…</button>
+           - unexpected value "hidden"
+
+
+      55 | async function expectMobileTrigger(header: Locator) {
+      56 |   const trigger = header.locator("button[aria-label]").filter({ hasText: /^(Health checks|System )/ });
+    > 57 |   await expect(trigger).toBeVisible();
+         |                         ^
+      58 |   await expect(trigger).toHaveAccessibleName("Health checks");
+      59 |   const label = trigger.getByText("Health checks", { exact: true });
+      60 |   await expect(label).toBeVisible();
+        at expectMobileTrigger (/Users/lap15223/.arise/worktrees/arise/health-checks-199-before/packages/dashboard/browser/health-checks.spec.ts:57:25)
+        at /Users/lap15223/.arise/worktrees/arise/health-checks-199-before/packages/dashboard/browser/health-checks.spec.ts:94:11
+
+    Error Context: reports/health-checks-before/browser-health-checks-mobi-833ae-nd-restores-focus-on-Escape-chromium/error-context.md
+
+    Error Context: reports/health-checks-before/browser-health-checks-mobi-833ae-nd-restores-focus-on-Escape-chromium/error-context.md
+
+  2) [chromium] › browser/health-checks.spec.ts:107:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator:  getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ })
+    Expected: visible
+    Received: hidden
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeVisible" getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ }) with timeout 5000ms
+      - waiting for getByRole('banner').locator('button[aria-label]').filter({ hasText: /^(Health checks|System )/ })
+        14 × locator resolved to <button type="button" data-tone="danger" data-icon-button="" aria-expanded="false" aria-haspopup="dialog" title="System Online · 2 checks need attention" aria-label="System Online · 2 checks need attention" class="icon-action text-muted enabled:hover:text-accent data-[tone=primary]:text-accent data-[tone=success]:text-ok data-[tone=success]:enabled:hover:text-ok data-[tone=warning]:text-warn data-[tone=warning]:enabled:hover:text-warn data-[tone=danger]:text-bad data-[tone=danger]:enabled:hover:text-b…>…</button>
+           - unexpected value "hidden"
+
+
+      55 | async function expectMobileTrigger(header: Locator) {
+      56 |   const trigger = header.locator("button[aria-label]").filter({ hasText: /^(Health checks|System )/ });
+    > 57 |   await expect(trigger).toBeVisible();
+         |                         ^
+      58 |   await expect(trigger).toHaveAccessibleName("Health checks");
+      59 |   const label = trigger.getByText("Health checks", { exact: true });
+      60 |   await expect(label).toBeVisible();
+        at expectMobileTrigger (/Users/lap15223/.arise/worktrees/arise/health-checks-199-before/packages/dashboard/browser/health-checks.spec.ts:57:25)
+        at /Users/lap15223/.arise/worktrees/arise/health-checks-199-before/packages/dashboard/browser/health-checks.spec.ts:109:11
+
+    Error Context: reports/health-checks-before/browser-health-checks-mobi-95105-Close-and-outside-dismissal-chromium/error-context.md
+
+    Error Context: reports/health-checks-before/browser-health-checks-mobi-95105-Close-and-outside-dismissal-chromium/error-context.md
+
+  3) [chromium] › browser/health-checks.spec.ts:124:1 › desktop uses the same diagnostics and can re-check them 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('banner').getByRole('button', { name: 'Health checks', exact: true }) with timeout 5000ms
+      - waiting for getByRole('banner').getByRole('button', { name: 'Health checks', exact: true })
+
+
+      126 |   const header = await openPage(page, "config");
+      127 |   const trigger = healthButton(header);
+    > 128 |   await expect(trigger).toBeVisible();
+          |                         ^
+      129 |   await trigger.click();
+      130 |   const dialog = await expectDoctor(page);
+      131 |   const [response] = await Promise.all([
+        at /Users/lap15223/.arise/worktrees/arise/health-checks-199-before/packages/dashboard/browser/health-checks.spec.ts:128:25
+
+    Error Context: reports/health-checks-before/browser-health-checks-de[redacted]/error-context.md
+
+    Error Context: reports/health-checks-before/browser-health-checks-de[redacted]/error-context.md
+
+  3 failed
+    [chromium] › browser/health-checks.spec.ts:92:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape 
+    [chromium] › browser/health-checks.spec.ts:107:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal 
+    [chromium] › browser/health-checks.spec.ts:124:1 › desktop uses the same diagnostics and can re-check them 
+exit: 1

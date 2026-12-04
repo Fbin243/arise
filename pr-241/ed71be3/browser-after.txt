@@ -1,0 +1,14 @@
+$ bun run --filter @arise/dashboard test:browser
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser: Running 6 tests using 2 workers
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   ✓  2 [chromium] › browser/health-checks.spec.ts:92:3 › mobile health checks › Quests exposes diagnostics to Tab and Enter and restores focus on Escape (259ms)
+@arise/dashboard test:browser:   ✓  3 [chromium] › browser/health-checks.spec.ts:107:3 › mobile health checks › Config opens diagnostics by touch and supports Close and outside dismissal (367ms)
+@arise/dashboard test:browser:   ✓  1 [chromium] › browser/quest-events.spec.ts:138:3 › awaiting_approval: opening Events keeps overflow inside its tables (738ms)
+@arise/dashboard test:browser:   ✓  4 [chromium] › browser/health-checks.spec.ts:126:1 › desktop uses the same diagnostics and can re-check them (267ms)
+@arise/dashboard test:browser:   ✓  5 [chromium] › browser/quest-events.spec.ts:138:3 › done: opening Events keeps overflow inside its tables (696ms)
+@arise/dashboard test:browser:   ✓  6 [chromium] › browser/quest-events.spec.ts:173:1 › an open Events history leaves vertical scrolling in the quest workspace (276ms)
+@arise/dashboard test:browser: 
+@arise/dashboard test:browser:   6 passed (2.2s)
+@arise/dashboard test:browser: Exited with code 0
+exit: 0

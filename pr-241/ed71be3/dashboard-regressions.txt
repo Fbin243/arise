@@ -1,0 +1,8 @@
+$ bun test packages/dashboard/src/components/layout-ui.test.tsx packages/dashboard/src/components/global-panels.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 9 pass
+ 0 fail
+ 78 expect() calls
+Ran 9 tests across 2 files. [4.74s]
+exit: 0
