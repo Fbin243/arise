@@ -126,9 +126,9 @@ function dispatchDecision(control: HTMLButtonElement) {
 }
 
 for (const [first, second, path, body] of [
-  ["Approve", "Stop", "/api/quests/q/decide", { choice: "approve" }],
-  ["Reject", "Stop", "/api/quests/q/stop", { reason: "rejected by human" }],
-  ["Stop", "Approve", "/api/quests/q/stop", {}],
+  ["Approve", "Stop quest", "/api/quests/q/decide", { choice: "approve" }],
+  ["Reject", "Stop quest", "/api/quests/q/stop", { reason: "rejected by human" }],
+  ["Stop quest", "Approve", "/api/quests/q/stop", {}],
   ["Approve", "Re-arise", "/api/quests/q/decide", { choice: "approve" }],
   ["Re-arise", "Approve", "/api/quests/q/restart", {}],
   ["Approve", "Restart", "/api/quests/q/decide", { choice: "approve" }],
@@ -137,8 +137,8 @@ for (const [first, second, path, body] of [
   test(`${first} blocks a concurrent ${second} across the toolbar and panel`, async () => {
     const reply = Promise.withResolvers<Response>();
     const calls: unknown[] = [];
-    const confirmed = first === "Restart" || second === "Restart";
-    const blocked = confirmed || first === "Re-arise" || second === "Re-arise";
+    const confirmation = [first, second].find((label) => label === "Restart" || label === "Stop quest");
+    const blocked = confirmation === "Restart" || first === "Re-arise" || second === "Re-arise";
     const data = blocked ? {
       ...quest,
       facts: { "pr.number": 19, "pr.url": "https://example.org/pr/19" },
@@ -149,7 +149,7 @@ for (const [first, second, path, body] of [
       return reply.promise;
     });
     try {
-      if (confirmed) await clickDecision(decisionButton(view.host, "Restart from beginning"));
+      if (confirmation) await clickDecision(decisionButton(view.host, confirmation === "Restart" ? "Restart from beginning" : "Stop"));
       const start = decisionButton(view.host, first);
       const competing = decisionButton(view.host, second);
       expect(start.disabled || competing.disabled).toBe(false);
@@ -158,10 +158,10 @@ for (const [first, second, path, body] of [
       expect(calls).toEqual([[path, body]]);
       expect(competing.disabled).toBe(true);
       if (blocked) expect(decisionButton(view.host, "Restart from beginning").disabled).toBe(true);
-      const result = first === "Stop" || first === "Restart" ? Response.json({ ok: true }) : Response.json({ error: "Unavailable" }, { status: 503 });
+      const result = first === "Stop quest" || first === "Restart" ? Response.json({ ok: true }) : Response.json({ error: "Unavailable" }, { status: 503 });
       await act(async () => { reply.resolve(result); await Bun.sleep(30); });
       expect(competing.disabled).toBe(false);
-      if (first === "Restart") expect(view.host.querySelector('dialog[data-state="open"]')).toBeNull();
+      if (first === "Restart" || first === "Stop quest") expect(view.host.querySelector('dialog[data-state="open"]')).toBeNull();
     } finally {
       reply.resolve(Response.json({ ok: true }));
       await view.close();

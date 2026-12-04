@@ -76,12 +76,12 @@ function flagsOf(data: QuestDetail): Flags {
 const lockedActions = { stop: api.stop, reject: api.reject, retry: api.retry, restart: api.restartQuest };
 type LockedAction = keyof typeof lockedActions;
 
-function useLockedAction(id: string, lock: SubmissionLock, onRestart: () => void) {
+function useLockedAction(id: string, lock: SubmissionLock, onConfirmedSuccess: () => void) {
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: (action: LockedAction) => lockedActions[action](id),
     onSuccess: (_result, action) => {
-      if (action === "restart") onRestart();
+      if (action === "restart" || action === "stop") onConfirmedSuccess();
       return client.invalidateQueries();
     },
     onSettled: lock.release,
@@ -92,20 +92,20 @@ function useLockedAction(id: string, lock: SubmissionLock, onRestart: () => void
 }
 
 function ActionBar({
-  id,
+  quest: { id, title },
   flags,
   hasDecision,
   lock,
 }: {
-  id: string;
+  quest: Pick<QuestDetail, "id" | "title">;
   flags: Flags;
   hasDecision: boolean;
   lock: SubmissionLock;
 }) {
   const { pr, blocked, paused, canPause } = flags;
-  const [confirmRestart, setConfirmRestart] = useState(false);
-  const closeRestart = () => setConfirmRestart(false);
-  const submit = useLockedAction(id, lock, closeRestart);
+  const [confirmation, setConfirmation] = useState<"restart" | "stop" | null>(null);
+  const closeConfirmation = () => setConfirmation(null);
+  const submit = useLockedAction(id, lock, closeConfirmation);
   const client = useQueryClient();
   const pause = useMutation({ mutationFn: () => api.pause(id), onSuccess: () => client.invalidateQueries() });
   return (
@@ -116,28 +116,45 @@ function ActionBar({
       )}
       {canPause && <PauseButton pending={pause.isPending} onPause={() => pause.mutate()} />}
       {(blocked || paused) && (
-        <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={() => setConfirmRestart(true)} />
+        <IconButton icon="reset" label="Restart from beginning" disabled={lock.pending} onClick={() => setConfirmation("restart")} />
       )}
       {!hasDecision && (
         <IconButton icon="close" label="Reject" disabled={lock.pending} onClick={() => submit("reject")} />
       )}
-      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => submit("stop")} />
+      <IconButton icon="stop" label="Stop" tone="danger" disabled={lock.pending} onClick={() => setConfirmation("stop")} />
       {pr && (
         <ExternalLink href={pr.url}>
           Open PR
         </ExternalLink>
       )}
     </div>
-    <Presence show={confirmRestart}>
+    <Presence show={confirmation === "restart"}>
       <ConfirmDialog
         title="Restart from the beginning?"
         confirmLabel="Restart"
         danger
         disabled={lock.pending}
         onConfirm={() => submit("restart")}
-        onCancel={closeRestart}
+        onCancel={closeConfirmation}
       >
         <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+      </ConfirmDialog>
+    </Presence>
+    <Presence show={confirmation === "stop"}>
+      <ConfirmDialog
+        title="Stop quest?"
+        confirmLabel="Stop quest"
+        confirmIcon="stop"
+        danger
+        disabled={lock.pending}
+        onConfirm={() => submit("stop")}
+        onCancel={closeConfirmation}
+      >
+        <div className="text-sm wrap-anywhere">
+          <p className="font-medium">{title}</p>
+          <p className="font-mono text-xs text-muted">Quest ID: {id}</p>
+        </div>
+        <p className="text-sm text-muted">Stopping interrupts this quest’s work and marks it as terminated.</p>
       </ConfirmDialog>
     </Presence>
     </>
@@ -245,7 +262,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </p>
       {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
       <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
-        <ActionBar id={data.id} flags={flags} lock={lock} hasDecision={decision !== null} />
+        <ActionBar quest={data} flags={flags} lock={lock} hasDecision={decision !== null} />
       )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
