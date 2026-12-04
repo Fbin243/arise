@@ -1,0 +1,23 @@
+$ gh run list --repo Fbin243/arise --branch arise/script-quest-idle-status-d2973596
+completed	failure	#180 [Dashboard] Running script quests show Idle	ci	arise/script-quest-idle-status-d2973596	pull_request	47398983170	10m4s	2026-12-04T18:33:24Z
+[exit 0]
+
+$ gh run view 47398983170 --repo Fbin243/arise --log-failed
+Output excerpt (temporary path shortened):
+error: mutex fixture barrier timed out: …/case-0/control/participant-0-ready
+(fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10138.29ms]
+(fail) visible-directory watchers debounce changes and stop cleanly [60000.03ms]
+  ^ this test timed out after 60000ms.
+ 4110 pass
+ 33 skip
+ 2 fail
+error: script "test:coverage" exited with code 1
+[gh exit 0; CI test:coverage exit 1]
+
+$ bun test --coverage packages/server/src/app/workdir-watch.test.ts packages/server/src/upgrade/native-mutex.test.ts
+bun test v1.4.4 (38afee6c8)
+ 14 pass
+ 0 fail
+ 61 expect() calls
+Ran 14 tests across 2 files. [11.32s]
+[exit 0; coverage table omitted]

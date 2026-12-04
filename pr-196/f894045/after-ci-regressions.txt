@@ -1,0 +1,61 @@
+$ bun test packages/server/src/app/workdir-watch.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/core/src/step-facts.test.ts packages/core/src/derive.test.ts packages/server/src/app/quest-crash.test.ts packages/dashboard/src/pages/quest-running.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 35 pass
+ 0 fail
+ 153 expect() calls
+Ran 35 tests across 6 files. [16.33s]
+[exit 0]
+
+Recheck on PR #196 head 2e0bc197:
+
+$ bun test packages/server/src/app/workdir-watch.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/core/src/step-facts.test.ts packages/core/src/derive.test.ts packages/server/src/app/quest-crash.test.ts packages/dashboard/src/pages/quest-running.test.tsx
+35 pass
+0 fail
+151 expect() calls
+Ran 35 tests across 6 files. [37.98s]
+[exit 0]
+
+$ bun run check:fast
+263 pass
+0 fail
+1027 expect() calls
+Ran 263 tests across 47 files. [1062.00ms]
+[exit 0; output excerpt]
+
+$ bun run forbidden-paths
+forbidden-paths: tracked paths clean; no content or secret scan performed
+[exit 0]
+
+$ bun run check:fast
+$ bun run lint && bun run format:check && bun run typecheck && bun run test:fast
+$ biome lint . && bun scripts/rules.ts
+Checked 1560 files in 2s. No fixes applied.
+$ biome format .
+Checked 1556 files in 748ms. No fixes applied.
+$ bun scripts/typecheck.ts
+ 263 pass
+ 0 fail
+ 1027 expect() calls
+Ran 263 tests across 47 files. [538.00ms]
+[exit 0; smoke command omitted]
+
+After rebasing onto origin/main (85ebe259), local head f894045f:
+
+$ bun test packages/server/src/app/workdir-watch.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/server/src/http/server.test.ts packages/core/src/step-facts.test.ts packages/core/src/derive.test.ts packages/server/src/app/quest-crash.test.ts packages/dashboard/src/pages/quest-running.test.tsx
+71 pass
+0 fail
+254 expect() calls
+Ran 71 tests across 7 files. [19.96s]
+[exit 0]
+
+$ bun run check:fast
+263 pass
+0 fail
+1027 expect() calls
+[exit 0; output excerpt]
+
+$ bun run forbidden-paths
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
+[exit 0]

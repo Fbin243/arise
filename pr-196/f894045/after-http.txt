@@ -1,0 +1,23 @@
+Issue #180 branch fffe07ca, isolated branch preview.
+Fixture: evidence-script.yaml defines a single script step, execute, with timeout 5m. The executable hold.sh sleeps 60 seconds, then prints {"outcome":"success"}.
+HTTP output below is excerpted to the fields under test.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api POST /api/requests '{"text":"Script-only quest evidence","source":"http","pipeline":"evidence-script"}'
+{"id":"86998b48-98ed-4406-adb8-db84dff792e1","pipeline":"evidence-script","route":{"by":"explicit","rule":"evidence-script"}}
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests
+[{"id":"86998b48-98ed-4406-adb8-db84dff792e1","stage":"execute","activity":"idle","status":"running","lane":"working","progress":[{"id":"execute","status":"running"}]}]
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/86998b48-98ed-4406-adb8-db84dff792e1
+{"id":"86998b48-98ed-4406-adb8-db84dff792e1","stage":"execute","activity":"idle","status":"running","lane":"working","sessions":[],"sessionId":null,"steps":[{"id":"execute","kind":"script","status":"running","attempts":1}]}
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/86998b48-98ed-4406-adb8-db84dff792e1/steps
+[{"id":"execute","kind":"script","status":"running","attempts":1}]
+[exit 0]
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/86998b48-98ed-4406-adb8-db84dff792e1
+{"id":"86998b48-98ed-4406-adb8-db84dff792e1","stage":"done","activity":"exited","status":"done","lane":"done","sessions":[],"sessionId":null,"steps":[{"id":"execute","kind":"script","status":"success","attempts":1}]}
+[exit 0]
