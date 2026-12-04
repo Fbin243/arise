@@ -1,0 +1,47 @@
+$ git rebase origin/main
+CONFLICT (content): Merge conflict in scripts/test-phases.ts
+error: could not apply 1a4df1db... fix(test): stabilize compiled mutex coverage run
+Exit: 1
+
+Conflict resolution: retained both backup.test.ts and native-mutex.test.ts in subprocessFiles.
+
+$ git add scripts/test-phases.ts && git diff --cached --check && git commit -m 'fix(test): stabilize compiled mutex coverage run'
+[detached HEAD 438fe127] fix(test): stabilize compiled mutex coverage run
+Exit: 0
+
+$ git rebase --continue
+Successfully rebased and updated refs/heads/arise/fix-quest-submit-help-d3f67a89.
+Exit: 0
+
+$ bun test --ci --isolate --timeout 60000 --coverage --coverage-reporter=lcov packages/server/src/upgrade/backup.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/server/src/packs/resolve.test.ts scripts/install.test.ts tests/agent-binary.test.ts
+scripts/install.test.ts:298:57
+expect(statSync(join(dir, "arise")).mode & 0o777).toBe(0o751)
+Expected: 489
+Received: 448
+69 pass
+3 fail
+Ran 72 tests across 5 files. [42.70s]
+Exit: 1
+
+$ umask
+077
+Exit: 0
+
+After explicitly setting the fixture mode with chmodSync:
+
+$ bun test --ci --isolate --timeout 60000 --coverage --coverage-reporter=lcov packages/server/src/upgrade/backup.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/server/src/packs/resolve.test.ts scripts/install.test.ts tests/agent-binary.test.ts
+72 pass
+0 fail
+418 expect() calls
+Ran 72 tests across 5 files. [38.48s]
+Exit: 0
+
+$ bun run check:fast
+263 pass
+0 fail
+1027 expect() calls
+Exit: 0
+
+$ bun run forbidden-paths
+forbidden-paths: tracked paths clean; no content or secret scan performed
+Exit: 0

@@ -1,0 +1,19 @@
+AFTER — branch commit 204998b3, isolated daemon
+
+The isolated preview was configured with a route matching source "cli" and a provider-free setup-smoke pipeline with one facts.set step. The preview CLI wrapper invokes the branch source with the preview's environment. The packaged regression runs the exact displayed shell commands against the compiled binary, including the file name request.json.
+
+$ printf '%s\n' '{"text":"Verify local setup","source":"cli"}' | python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --input - --json
+{"data":{"id":"33694e12-0615-4842-9231-2d8c8461dd60","pipeline":"setup-smoke","route":{"by":"static","rule":"0"}}}
+Exit: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py cli quest submit --input .arise-evidence/request.json --json
+{"data":{"id":"49cbc86e-6ac1-40de-a3af-4788bfacabf3","pipeline":"setup-smoke","route":{"by":"static","rule":"0"}}}
+Exit: 0
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/33694e12-0615-4842-9231-2d8c8461dd60
+Exit: 0
+Output excerpt: "status":"done", "costUsd":0, "setup.verified":true, "sessions":[], "pipeline":"setup-smoke"
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api GET /api/quests/49cbc86e-6ac1-40de-a3af-4788bfacabf3
+Exit: 0
+Output excerpt: "status":"done", "costUsd":0, "setup.verified":true, "sessions":[], "pipeline":"setup-smoke"
