@@ -15,7 +15,7 @@ steps:
     resume: true
     with:
       agent: implementer
-      prompt: "Implement this plan in the worktree.\n\n{{ plan.text }}"
+      prompt: "Implement this plan in the worktree.\n\nRecord proof that your tests work in .arise-evidence/ at the worktree root: write evidence.md with the commands you ran, their result and the relevant output lines, plus any manual checks. For a visible UI change, save PNG screenshots of the result there too. The pull request shows this folder; it is never committed.\n\n{{ plan.text }}"
       checkpoint: "quest: {{ title }}"
 
   - id: verify

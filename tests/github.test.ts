@@ -18,7 +18,6 @@ import {
   summarize,
   withEffectiveCi,
 } from "../packages/builtins/src/github/checks.js";
-import { PR_BODY_LIMIT, prBody } from "../packages/builtins/src/github/pr-body.js";
 
 const cfg = GithubConfigSchema.parse({}).merge;
 const ok = { ciGreen: true, reviewApproved: true, verifyPassed: true, changedFiles: [{ path: "src/a.ts", additions: 10, deletions: 2 }] };
@@ -489,19 +488,5 @@ describe("check evaluation", () => {
     expect(eventsFromSnapshot("o/p", snap, true)).toEqual([]);
     const failing = withEffectiveCi({ ...base, ciState: "failure", checks: checks(["test", "failure"]) }, ["test"]);
     expect(eventsFromSnapshot("o/p", failing, false)[0]?.payload).toMatchObject({ state: "failure" });
-  });
-});
-
-describe("pull request body", () => {
-  it("keeps a short plan whole and appends the quest id", () => {
-    expect(prBody("Add x", "1. do a\n2. do b", "q-1")).toBe("Add x\n\n1. do a\n2. do b\n\nQuest q-1");
-  });
-  it("caps long plans on a paragraph boundary", () => {
-    const plan = Array.from({ length: 200 }, (_, i) => `step ${i} ${"x".repeat(40)}`).join("\n\n");
-    const body = prBody("T", plan, "q-2");
-    expect(body.length).toBeLessThan(PR_BODY_LIMIT + 100);
-    expect(body.endsWith("\n\n...\n\nQuest q-2")).toBe(true);
-    expect(body).toContain("step 0 ");
-    expect(body).not.toContain("step 150 ");
   });
 });

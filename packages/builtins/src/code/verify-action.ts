@@ -19,6 +19,7 @@ export const verifyAction = defineAction({
     const r = await ctx.use(caps.shell).run(commands);
     ctx.use(caps.facts).set("verify.ok", r.ok);
     ctx.use(caps.facts).set("verify.summary", r.summary);
+    ctx.use(caps.facts).set("verify.results", r.results);
     ctx.use(caps.events).record(r.ok ? "verify_pass" : "verify_fail", r.summary);
     return outcome(r.ok ? "success" : "fail", r.summary, { ok: r.ok, summary: r.summary });
   },

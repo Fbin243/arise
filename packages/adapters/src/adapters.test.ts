@@ -26,6 +26,26 @@ describe("shell runner", () => {
     const r = await createShellRunner().run(dir, [{ name: "a", run: "true", serial: false }]);
     expect(r).toMatchObject({ ok: true });
   });
+
+  it("keeps a bounded output tail and duration for every command", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "arise-v-"));
+    const r = await createShellRunner().run(dir, [
+      { name: "long", run: "for i in $(seq 1 100); do echo line$i; done", serial: false },
+      { name: "short", run: "echo done", serial: false },
+    ]);
+    const [long, short] = r.results;
+    expect(long?.output?.split("\n")).toHaveLength(40);
+    expect(long?.output?.startsWith("line61")).toBe(true);
+    expect(long?.output?.endsWith("line100")).toBe(true);
+    expect(short?.output).toBe("done");
+    expect(typeof short?.durationMs).toBe("number");
+  });
+
+  it("caps a command tail by characters", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "arise-v-"));
+    const r = await createShellRunner().run(dir, [{ name: "wide", run: "printf 'x%.0s' $(seq 1 9000)", serial: false }]);
+    expect(r.results[0]?.output).toHaveLength(4000);
+  });
 });
 
 describe("misc", () => {

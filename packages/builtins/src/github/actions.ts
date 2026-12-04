@@ -4,7 +4,9 @@ import { type GithubConfig, GithubConfigSchema } from "./config.js";
 import { REVIEW_CONTEXT } from "./client.js";
 import { hintOf } from "./events.js";
 import { decideMerge } from "./policy.js";
-import { prBody } from "./pr-body.js";
+import { EVIDENCE_DIR, EVIDENCE_NOTES } from "../evidence.js";
+import { readEvidence } from "./evidence.js";
+import { type PrEvidence, prBody } from "./pr-body.js";
 import type { ClientFactory, GithubClient, PrSnapshot } from "./types.js";
 
 type Ctx<O> = StepContext<O, GithubConfig>;
@@ -20,6 +22,23 @@ function num(v: unknown): number | undefined {
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" ? v : undefined;
+}
+
+const VerifyResultsSchema = z.array(
+  z.object({ name: z.string(), ok: z.boolean(), output: z.string().optional(), durationMs: z.number().optional() }),
+);
+
+async function collectEvidence(ctx: Ctx<unknown>, client: GithubClient): Promise<PrEvidence | undefined> {
+  const repo = ctx.use(caps.repo);
+  const found = await readEvidence(repo.dir());
+  if (found.notes === "") return undefined;
+  const parsed = VerifyResultsSchema.safeParse(ctx.facts.get("verify.results"));
+  const urls = await client.uploadEvidence(repo.path(), ctx.quest.id, found.images);
+  const images = found.images.flatMap((image, i) => {
+    const url = urls[i];
+    return url === undefined ? [] : [{ name: image.name, url }];
+  });
+  return { results: parsed.success ? parsed.data : [], notes: found.notes, images };
 }
 
 export function openPrAction(clientOf: ClientFactory) {
@@ -47,6 +66,11 @@ export function openPrAction(clientOf: ClientFactory) {
         const known = str(ctx.facts.get("pr.repo")) ?? "";
         return outcome("success", existing, { number: existingNumber, url: existing, repo: known });
       }
+      const evidence = await collectEvidence(ctx, client);
+      if (evidence === undefined) {
+        await human.block(`no test evidence in ${EVIDENCE_DIR}/${EVIDENCE_NOTES} on ${branch}; add it, then reply with guidance or /retry`);
+        return outcome("halt");
+      }
       const slug = await client.slugOf(repo.path());
       const plan = str(ctx.facts.get("plan.text")) ?? q.prompt;
       const pr = await client.openPr({
@@ -54,7 +78,7 @@ export function openPrAction(clientOf: ClientFactory) {
         branch,
         base: repo.base(),
         title: q.title,
-        body: prBody(q.title, plan, q.id),
+        body: prBody({ title: q.title, plan, questId: q.id, evidence }),
       });
       const sha = await repo.headSha();
       await client.setCheck(repo.path(), { sha, name: ctx.with.check, state: "success", summary: "review approved" });

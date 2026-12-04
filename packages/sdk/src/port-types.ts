@@ -125,10 +125,17 @@ export interface ShellCommand {
   serial: boolean;
 }
 
+export interface ShellCommandResult {
+  name: string;
+  ok: boolean;
+  output?: string;
+  durationMs?: number;
+}
+
 export interface ShellResult {
   ok: boolean;
   summary: string;
-  results: { name: string; ok: boolean }[];
+  results: ShellCommandResult[];
 }
 
 export interface ShellPort {

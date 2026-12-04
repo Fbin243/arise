@@ -45,6 +45,7 @@ export interface GithubClient {
   ): Promise<void>;
   openRevertPr(repoPath: string, number: number, reason: string): Promise<{ number: number; url: string }>;
   ensureWebhook(repoPath: string, publicUrl: string, secret: string): Promise<void>;
+  uploadEvidence(repoPath: string, prefix: string, images: { name: string; path: string }[]): Promise<string[]>;
 }
 
 export type ClientFactory = (env: (name: string) => string | undefined) => GithubClient;
