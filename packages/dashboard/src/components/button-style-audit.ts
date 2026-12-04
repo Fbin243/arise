@@ -67,7 +67,7 @@ function childrenOf(children: readonly Node[], bindings: Bindings): Content[] {
 
 function elementContent({ openingElement: tag, children }: JSXElement, bindings: Bindings): Content[] {
   const name = tagName(tag);
-  const classes = classTokens(attribute(tag, "className", bindings), bindings, "always");
+  const classes = classTokens(attribute(tag, "className", bindings), bindings, "always") ?? [];
   const hidden = attribute(tag, "hidden", bindings);
   if (classes.includes("sr-only") || classes.includes("hidden") || hidden === null ||
     (hidden !== unchecked && hidden?.type === "BooleanLiteral" && hidden.value)) return ["empty"];
@@ -122,27 +122,59 @@ function without(bindings: Bindings, name: string): Bindings {
 
 type ClassMode = "all" | "always";
 
-function classTokens(node: Attribute, bindings: Bindings, mode: ClassMode): string[] {
-  if (node === unchecked) return [];
+function joinedTokens(parts: readonly Node[], bindings: Bindings, mode: ClassMode): string[] | undefined {
+  const tokens: string[] = [];
+  for (const part of parts) {
+    const next = classTokens(part, bindings, mode);
+    if (!next) return undefined;
+    tokens.push(...next);
+  }
+  return tokens;
+}
+
+function templateTokens(node: Extract<Node, { type: "TemplateLiteral" }>, bindings: Bindings, mode: ClassMode): string[] | undefined {
+  if (node.expressions.some((_, index) => {
+    const before = node.quasis[index]?.value.cooked;
+    const after = node.quasis[index + 1]?.value.cooked;
+    return !(before === "" && index === 0) && !/\s$/.test(before ?? "") ||
+      !(after === "" && index === node.expressions.length - 1) && !/^\s/.test(after ?? "");
+  })) return undefined;
+  const dynamic = joinedTokens(node.expressions, bindings, mode);
+  return dynamic && [...node.quasis.flatMap((part) => (part.value.cooked ?? "").split(/\s+/)), ...dynamic];
+}
+
+function classTokens(node: Attribute, bindings: Bindings, mode: ClassMode): string[] | undefined {
+  if (node === unchecked) return undefined;
   switch (node?.type) {
     case "StringLiteral": return node.value.split(/\s+/);
     case "Identifier": {
       const target = bindings.get(node.name);
-      return target ? classTokens(target, without(bindings, node.name), mode) : [node.name];
+      if (target) return classTokens(target, without(bindings, node.name), mode);
+      if (node.name === "undefined") return [];
+      return node.name === "iconButton" || presets.has(node.name) ? [node.name] : undefined;
     }
-    case "TemplateLiteral": return [
-      ...node.quasis.flatMap((part) => part.value.raw.split(/\s+/)),
-      ...node.expressions.flatMap((part) => classTokens(part, bindings, mode)),
-    ];
-    case "BinaryExpression": return node.operator === "+" ? [node.left, node.right].flatMap((part) => classTokens(part, bindings, mode)) : [];
+    case "TemplateLiteral": return templateTokens(node, bindings, mode);
     case "ConditionalExpression": {
       const yes = classTokens(node.consequent, bindings, mode);
       const no = classTokens(node.alternate, bindings, mode);
+      if (!yes || !no) return undefined;
       if (mode === "all") return [...yes, ...no];
       return yes.filter((token) => no.includes(token));
     }
-    case "LogicalExpression": return mode === "all" ? [node.left, node.right].flatMap((part) => classTokens(part, bindings, mode)) : [];
-    default: return [];
+    case "LogicalExpression": {
+      if (node.operator === "&&") {
+        const right = classTokens(node.right, bindings, mode);
+        return mode === "all" || !right ? right : [];
+      }
+      const left = classTokens(node.left, bindings, mode);
+      const right = classTokens(node.right, bindings, mode);
+      if (!left || !right) return undefined;
+      return mode === "all" ? [...left, ...right] : left.filter((token) => right.includes(token));
+    }
+    case "NullLiteral":
+    case "BooleanLiteral":
+    case undefined: return [];
+    default: return undefined;
   }
 }
 
@@ -181,10 +213,12 @@ function violation(node: JSXElement, bindings: Bindings): string | undefined {
   const { openingElement: tag } = node;
   const classes = attribute(tag, "className", bindings);
   if (classes === unchecked) return "icon-only button has an unchecked className spread";
-  const frames = [...new Set(classTokens(classes, bindings, "all").filter(hasFrame))];
+  const tokens = classTokens(classes, bindings, "all");
+  if (!tokens) return "icon-only button has an unchecked className value";
+  const frames = [...new Set(tokens.filter(hasFrame))];
   if (frames.length > 0) return `framed icon-only button (${frames.join(", ")})`;
   if (["IconButton", "ActionButton"].includes(tagName(tag))) return undefined;
-  const shared = classTokens(classes, bindings, "always").some((token) => token === "iconButton" || token === "icon-action");
+  const shared = classTokens(classes, bindings, "always")?.some((token) => token === "iconButton" || token === "icon-action");
   return shared ? undefined : "icon-only button needs IconButton or icon-action";
 }
 
@@ -197,6 +231,9 @@ export function auditButtonStyles(source: string, file: string): string[] {
       bindings.set(node.id.name, bindings.has(node.id.name) ? null : node.init ?? null);
     }
   });
+  if (file === "components/ActionButton.tsx" || file === "components/IconButton.tsx") {
+    bindings.set("className", { type: "StringLiteral", value: "" });
+  }
   const failures: string[] = [];
   traverseFast(ast, (node) => {
     if (node.type !== "JSXElement") return;

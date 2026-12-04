@@ -115,3 +115,36 @@ test("explicit icon actions provide hover, keyboard focus, and persistent toggle
   expect(rule).toMatch(/&:focus-visible\s*\{\s*outline: 2px solid var\(--color-accent\);\s*outline-offset: 2px/);
   expect(rule).toMatch(/\[aria-pressed="true"\], \[aria-expanded="true"\]\)\s*\{\s*background-color: color-mix/);
 });
+
+test("icon-only overrides must resolve to inspectable classes, including inside spreads", () => {
+  const source = `const layout = "ml-auto size-6";
+const framed = { className: "border border-edge" };
+const controls = <>
+  <IconButton {...{ className: framed.className }} />
+  <IconButton {...{ className: props.className }} />
+  <ActionButton {...{ className: compact ? layout : props.className }} />
+  <IconButton className={forwarded} />
+  <button className={\`icon-action \${props.className}\`}><svg /></button>
+  <IconButton {...{ className: layout }} />
+  <IconButton className={compact && layout} />
+  <ActionButton {...{ className: compact ? layout : undefined }} />
+  <ActionButton showLabel {...{ className: props.className }} />
+</>;`;
+  expect(auditButtonStyles(source, "forwarded.tsx")).toEqual([
+    "forwarded.tsx:4: icon-only button has an unchecked className value",
+    "forwarded.tsx:5: icon-only button has an unchecked className value",
+    "forwarded.tsx:6: icon-only button has an unchecked className value",
+    "forwarded.tsx:7: icon-only button has an unchecked className value",
+    "forwarded.tsx:8: icon-only button has an unchecked className value",
+  ]);
+});
+
+test("shared wrapper implementations may forward audited caller classes but cannot add frames", () => {
+  const wrapper = '<button className={`icon-action ${className} border-edge`}><svg /></button>';
+  expect(auditButtonStyles(wrapper, "components/IconButton.tsx")).toEqual([
+    "components/IconButton.tsx:1: framed icon-only button (border-edge)",
+  ]);
+  expect(auditButtonStyles(wrapper, "components/LocalWrapper.tsx")).toEqual([
+    "components/LocalWrapper.tsx:1: icon-only button has an unchecked className value",
+  ]);
+});
