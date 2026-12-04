@@ -96,12 +96,12 @@ function useLockedAction(id: string, lock: SubmissionLock, onRestart: () => void
 }
 
 function ActionBar({
-  data,
+  id,
   flags,
   hasDecision,
   lock,
 }: {
-  data: QuestDetail;
+  id: string;
   flags: Flags;
   hasDecision: boolean;
   lock: SubmissionLock;
@@ -109,9 +109,9 @@ function ActionBar({
   const { pr, blocked, paused, canPause } = flags;
   const [confirmRestart, setConfirmRestart] = useState(false);
   const closeRestart = () => setConfirmRestart(false);
-  const submit = useLockedAction(data.id, lock, closeRestart);
+  const submit = useLockedAction(id, lock, closeRestart);
   const client = useQueryClient();
-  const pause = useMutation({ mutationFn: () => api.pause(data.id), onSuccess: () => client.invalidateQueries() });
+  const pause = useMutation({ mutationFn: () => api.pause(id), onSuccess: () => client.invalidateQueries() });
   return (
     <>
     <div className={actions}>
@@ -139,7 +139,6 @@ function ActionBar({
           Open PR
         </ExternalLink>
       )}
-      {data.sessionId && <ExternalLink href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</ExternalLink>}
     </div>
     <Presence show={confirmRestart}>
       <ConfirmDialog
@@ -273,7 +272,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </p>
       {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
       <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
-        <ActionBar data={data} flags={flags} lock={lock} hasDecision={decision !== null} />
+        <ActionBar id={data.id} flags={flags} lock={lock} hasDecision={decision !== null} />
       )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
