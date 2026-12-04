@@ -2,6 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act, createElement, type ReactNode } from "react";
 import { ExternalLink } from "./ExternalLink";
+import { ExpandableText } from "./ExpandableText";
 import { LinkedText, RepositoryLinks } from "./LinkedText";
 import { ExpandableMarkdown, Markdown } from "./Markdown";
 import { ToastProvider } from "./Toast";
@@ -50,6 +51,16 @@ function named<E extends HTMLElement>(selector: string, label: string): E {
   return element;
 }
 
+function multilinePreview(text: string): string {
+  return `${text}${"\nx".repeat(100)}`;
+}
+
+async function expandMessage() {
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Show full message"]');
+  expect(button?.textContent).toBe("...");
+  await act(async () => button?.click());
+}
+
 for (const runtime of ["web", "desktop"]) {
   test(`${runtime} sends external activation to a new browsing context and keeps hash navigation in place`, async () => {
     if (runtime === "desktop") Object.defineProperty(window, "__ARISE_DESKTOP__", { value: true, configurable: true });
@@ -95,7 +106,7 @@ for (const cut of ["url", "named link", "reference"]) {
     const intro = "[named](https://example.com/guide), #123, and https://example.com/bare. ";
     const longUrl = `https://example.com/${"path".repeat(100)}`;
     const valueAtCut = cut === "url" ? longUrl : cut === "reference" ? "#1234567890" : `[later](${longUrl})`;
-    const text = `${intro.padEnd(292, "x")} ${valueAtCut} ${"hidden tail ".repeat(40)}`;
+    const text = multilinePreview(`${intro.padEnd(292, "x")} ${valueAtCut} ${"hidden tail ".repeat(40)}`);
     await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
     const destinations = () => [...container.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(destinations()).toEqual([
@@ -104,7 +115,7 @@ for (const cut of ["url", "named link", "reference"]) {
       ["https://example.com/bare", "https://example.com/bare"],
     ]);
     expect(container.textContent).not.toContain("hidden tail");
-    await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+    await expandMessage();
     expect(destinations()).toHaveLength(4);
     expect(container.textContent).toContain("hidden tail");
   });
@@ -112,17 +123,17 @@ for (const cut of ["url", "named link", "reference"]) {
 
 test("assistant Markdown preview shows a clipped single word without a partial link", async () => {
   const text = `https://example.com/${"path".repeat(200)}`;
-  await render(<ExpandableMarkdown text={text} selected={0} />);
+  await render(<ExpandableMarkdown text={multilinePreview(text)} selected={0} />);
   expect(container.textContent).toContain(text.slice(0, 300));
   expect(container.querySelector("a")).toBeNull();
-  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  await expandMessage();
   expect(named<HTMLAnchorElement>("a", text).href).toBe(text);
 });
 
 test("assistant Markdown preview keeps links and references inside a code span crossing the cutoff inert", async () => {
   const value = repositoryContext({ "pr.repo": "tools/demo" });
   const snippet = "https://example.com/in-code #321";
-  const text = `[guide](https://example.com/guide) #123 and \`\` ${snippet} ${"code tail ".repeat(80)}\`inside \`\` hidden prose`;
+  const text = multilinePreview(`[guide](https://example.com/guide) #123 and \`\` ${snippet} ${"code tail ".repeat(80)}\`inside \`\` hidden prose`);
   await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
   const destinations = () => [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   const complete = ["https://example.com/guide", "https://github.com/tools/demo/issues/123"];
@@ -130,7 +141,7 @@ test("assistant Markdown preview keeps links and references inside a code span c
   expect(container.querySelector("code")?.textContent).toContain(snippet);
   expect(container.textContent).not.toContain("hidden prose");
   expect(container.querySelector("code")?.textContent?.length).toBeLessThan(300);
-  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  await expandMessage();
   expect(destinations()).toEqual(complete);
   expect(container.querySelector("code")?.textContent).toContain(snippet);
   expect(container.textContent).toContain("hidden prose");
@@ -138,23 +149,23 @@ test("assistant Markdown preview keeps links and references inside a code span c
 
 test("assistant Markdown preview does not treat unmatched or escaped backticks as code", async () => {
   const value = repositoryContext({ "pr.repo": "tools/demo" });
-  const text = `\\\` escaped and \`\` unmatched https://example.com/prose #321 ${"prose ".repeat(120)}`;
+  const text = multilinePreview(`\\\` escaped and \`\` unmatched https://example.com/prose #321 ${"prose ".repeat(120)}`);
   await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
-  expect(container.querySelector("code")).toBeNull();
+  expect(container.querySelectorAll("code")).toHaveLength(0);
   expect(named<HTMLAnchorElement>("a", "https://example.com/prose").href).toBe("https://example.com/prose");
   expect(named<HTMLAnchorElement>("a", "#321").href).toBe("https://github.com/tools/demo/issues/321");
 });
 
 test("assistant Markdown preview keeps links after an unmatched backtick in a finished paragraph", async () => {
   const value = repositoryContext({ "pr.repo": "tools/demo" });
-  const text = `An unmatched \` before https://example.com/prose and #321.\n\n${"hidden prose ".repeat(180)}\``;
+  const text = multilinePreview(`An unmatched \` before https://example.com/prose and #321.\n\n${"hidden prose ".repeat(180)}\``);
   await render(createElement(RepositoryLinks.Provider, { value }, createElement(ExpandableMarkdown, { text, selected: 0 })));
   const destinations = () => [...container.querySelectorAll("a")].map((a) => a.href);
   const links = ["https://example.com/prose", "https://github.com/tools/demo/issues/321"];
   expect(destinations()).toEqual(links);
   expect(container.querySelectorAll("code")).toHaveLength(0);
   expect(container.textContent).not.toContain("hidden prose");
-  await act(async () => named<HTMLButtonElement>("button", "Show full message").click());
+  await expandMessage();
   expect(destinations()).toEqual(links);
 });
 
@@ -164,8 +175,8 @@ test("assistant Markdown previews bound parsing even when a huge hidden tail con
   const snippet = "https://example.com/uncertain #321";
   const tail = "word **bold** https://example.com/hidden ".repeat(15000);
   const visible = " visible".repeat(40);
-  const closed = `${guide} \`closed\` ${snippet}${visible} ${tail}`;
-  const unresolved = `${guide} \` ${snippet}${visible} ${tail}\``;
+  const closed = multilinePreview(`${guide} \`closed\` ${snippet}${visible}\n${tail}`);
+  const unresolved = multilinePreview(`${guide} \` ${snippet}${visible}\n${tail}\``);
   const started = performance.now();
   await render(createElement(RepositoryLinks.Provider, { value },
     createElement(ExpandableMarkdown, { text: closed, selected: 0 }),
@@ -179,6 +190,18 @@ test("assistant Markdown previews bound parsing even when a huge hidden tail con
   ]);
   expect([...container.querySelectorAll("code")].map((node) => node.textContent?.slice(0, snippet.length))).toEqual(["closed", snippet]);
   expect(container.textContent?.length).toBeLessThan(650);
+});
+
+test("plain text retains complete links at both preview edges and restores omitted links", async () => {
+  const head = "https://example.com/head";
+  const hidden = "https://example.com/hidden";
+  const tail = "https://example.com/tail";
+  const text = `${"a\r\n".repeat(49)}${head}\r\n${hidden}\r\n${tail}${"\r\nz".repeat(49)}`;
+  await render(<ExpandableText text={text} links />);
+  const destinations = () => [...container.querySelectorAll("a")].map((anchor) => anchor.href);
+  expect(destinations()).toEqual([head, tail]);
+  await act(async () => named<HTMLButtonElement>("button", "...").click());
+  expect(destinations()).toEqual([head, hidden, tail]);
 });
 
 test("Markdown keeps punctuation outside email autolinks after decoding text", async () => {

@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownLinks, markdownPreview, markdownUrl } from "../markdown-content";
 import { ContentLink } from "./LinkedText";
+import { useLinePreview } from "./line-preview";
 
 const heading = "mt-4 mb-2 font-display font-semibold tracking-wide text-fg first:mt-0";
 
@@ -52,19 +53,21 @@ export const Markdown = memo(function Markdown({ text, clippedWord = false }: { 
 export function ExpandableMarkdown({ text, selected }: { text: string; selected: number }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => { if (selected > 0) setExpanded(true); }, [selected]);
-  const collapsed = text.length > 600 && !expanded && selected <= 0;
+  const lines = useLinePreview(text);
+  const collapsed = !expanded && selected <= 0;
   const preview = useMemo(() => {
-    if (!collapsed) return;
+    if (!collapsed || !lines) return;
     const limit = 300;
+    if (lines.headLimit <= limit) return { text: markdownPreview(text, lines.headLimit), clippedWord: false };
     const prefix = text.slice(0, limit + 1);
     const paragraphEnd = prefix.lastIndexOf("\n\n");
     const wordEnd = prefix.search(/\s\S*$/u);
     const end = paragraphEnd > 0 ? paragraphEnd : wordEnd;
     return { text: markdownPreview(text, end > 0 ? end : limit), clippedWord: end <= 0 };
-  }, [collapsed, text]);
+  }, [collapsed, lines, text]);
   if (!preview) return <Markdown text={text} />;
   return <>
     <Markdown text={preview.text} clippedWord={preview.clippedWord} />
-    <button type="button" className="cursor-pointer text-accent underline" onClick={() => setExpanded(true)}>Show full message</button>
+    <button type="button" className="cursor-pointer text-accent underline" aria-label="Show full message" onClick={() => setExpanded(true)}>...</button>
   </>;
 }
