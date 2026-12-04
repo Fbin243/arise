@@ -150,7 +150,7 @@ test("indexed log search counts unmounted history and only reveals the selected 
 
 test("find counts and highlights deferred assistant Markdown across formatting and blocked references", async () => {
   const phrase = "ready guide #33 today";
-  const message = `${"Earlier assistant notes. ".repeat(40)}\n\n**ready** [guide](https://example.test/secret) #33 *today*`;
+  const message = `${"Earlier assistant notes.\n".repeat(100)}\n**ready** [guide](https://example.test/secret) #33 *today*`;
   const session: TranscriptSession = {
     sessionId: "large-markdown", agent: "builder", title: "Large history", created: 1, cost: 0,
     entries: Array.from({ length: 2000 }, (_, index) => ({
@@ -181,11 +181,36 @@ test("find counts and highlights deferred assistant Markdown across formatting a
   expect(markdownSearchText(message)).not.toContain("example.test/secret");
 });
 
+test("indexed search opens a collapsed prompt and highlights its omitted middle without mounting history", async () => {
+  const marker = "hidden prompt instructions";
+  const session: TranscriptSession = {
+    sessionId: "prompt-history", agent: "builder", title: "Prompt history", created: 1, cost: 0,
+    entries: Array.from({ length: 700 }, (_, index) => index === 698
+      ? { kind: "prompt", ts: index + 1, text: `${"a\n".repeat(50)}${marker}${"\nz".repeat(50)}`, truncated: false }
+      : { kind: "reasoning", ts: index + 1, text: `Reasoning ${index}`, truncated: false }),
+  };
+  await render(<main id="main"><TranscriptSessionView session={session} active /></main>);
+  const prompt = required<HTMLDetailsElement>("[data-transcript-entry='698'] details");
+  expect(prompt.open).toBe(false);
+  expect(prompt.querySelector("pre")).toBeNull();
+  await key(document.body, "f", { metaKey: true });
+  await search(marker);
+  for (let attempt = 0; attempt < 10 && !document.querySelector("[data-find-document='698:text'][data-page-find-current]"); attempt++) {
+    await act(async () => { await Bun.sleep(80); });
+  }
+  expect(prompt.open).toBe(true);
+  const body = required<HTMLElement>("[data-find-document='698:text'][data-page-find-current]");
+  expect(findInPage(body, marker, true)[0]?.range?.toString()).toBe(marker);
+  expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 1");
+  expect(document.querySelectorAll("[data-transcript-entry]")).toHaveLength(3);
+});
+
 test("indexed event search reaches hidden rows without mounting the entire event table", async () => {
   const marker = "event #22 needle";
+  const longDetail = `${"a\n".repeat(50)}${marker}${"\nz".repeat(50)}`;
   const events = Array.from({ length: 1500 }, (_, index) => ({
     id: String(index), kind: "stage", ts: index + 1,
-    detail: index === 25 || index === 1200 ? marker : `Event ${index}`,
+    detail: index === 25 || index === 1200 ? longDetail : `Event ${index}`,
   }));
   await render(<main id="main"><EventsTable events={events} /></main>);
   expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
@@ -202,7 +227,7 @@ test("indexed event search reaches hidden rows without mounting the entire event
   }
   expect(required("[data-page-find] [role=status]").textContent).toBe("2 / 2");
   const detail = required<HTMLElement>("[data-find-document='1200:detail']");
-  expect(detail.textContent).toBe(marker);
+  expect(detail.textContent).toBe(longDetail);
   expect(findInPage(detail, marker, true)[0]?.range?.toString()).toBe(marker);
   expect(document.querySelectorAll("tbody tr").length).toBeLessThan(30);
   await key(required("[data-page-find] input"), "Escape");
@@ -211,7 +236,7 @@ test("indexed event search reaches hidden rows without mounting the entire event
   await key(document.body, "f", { metaKey: true });
   await search(marker);
   await act(async () => { await Bun.sleep(200); });
-  expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe(marker);
+  expect(document.querySelector("[data-find-document='25:detail']")?.textContent).toBe(longDetail);
   await key(required("[data-page-find] input"), "Escape");
   await act(async () => { [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Show more earlier events"))?.click(); });
   expect(document.querySelectorAll("tbody tr").length).toBeGreaterThan(40);
@@ -302,7 +327,9 @@ function HiddenContent() {
   const [open, setOpen] = useState(false);
   useFindReveal("unmounted config", () => setOpen(true), !open);
   return <>{open && <textarea readOnly value="unmounted config" />}
-    <ExpandableText text={`${"a".repeat(350)} hidden middle ${"z".repeat(350)}`} /></>;
+    <p id="full-value"><ExpandableText text={`${"visible line\n".repeat(99)}visible boundary`} /></p>
+    <p id="preview-value"><ExpandableText text={`${"a\n".repeat(50)}hidden middle${"\nz".repeat(50)}`} /></p>
+  </>;
 }
 
 const rowText = (text: string) => text;
@@ -318,9 +345,16 @@ test("search expands truncated and conditionally mounted content and searches al
   await render(<main id="main"><HiddenContent /><PagedContent /></main>);
   await act(async () => required<HTMLButtonElement>('[aria-label="Next page"]').click());
   expect(required("#main li").textContent).toBe("Loaded row 26");
+  expect(required("#full-value").textContent).toContain("visible boundary");
+  expect(document.querySelector("#full-value button")).toBeNull();
+  expect(required("#preview-value").textContent).not.toContain("hidden middle");
+  expect(required("#preview-value button").textContent).toBe("...");
   await key(required("#main"), "f", { ctrlKey: true });
+  await search("visible boundary");
+  expect(required("#full-value").hasAttribute("data-page-find-current")).toBe(true);
   await search("hidden middle");
-  expect(required("#main").textContent).toContain("hidden middle");
+  const value = required<HTMLElement>("#preview-value[data-page-find-current]");
+  expect(findInPage(value, "hidden middle", true)[0]?.range?.toString()).toBe("hidden middle");
   expect(required("[data-page-find] [role=status]").textContent).toBe("1 / 1");
   await search("unmounted config");
   expect(required<HTMLTextAreaElement>("#main textarea").value).toBe("unmounted config");

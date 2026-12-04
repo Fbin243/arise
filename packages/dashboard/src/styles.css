@@ -64,6 +64,7 @@
   --color-muted: #8499ad;
   --color-dim: #7289a0;
   --color-code: #a9bccd;
+  --color-prompt: #f0a9de;
   --color-accent: #5cc8f5;
   --color-accent-hi: #8fdcfb;
   --color-accent-ink: #03121b;
@@ -432,6 +433,7 @@ nav[aria-label="Main"] a:focus {
     --color-muted: #3e5062;
     --color-dim: #55687a;
     --color-code: #1c3347;
+    --color-prompt: #8a286d;
     --color-accent: #0a62a8;
     --color-accent-hi: #084a80;
     --color-accent-ink: #ffffff;

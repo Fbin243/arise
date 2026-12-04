@@ -118,7 +118,7 @@ const transcriptTones: Record<TranscriptPresentation, { border: string; label: s
   agent: { border: "border-fg/40", label: "text-fg", title: "text-fg" },
   reasoning: { border: "border-muted/40", label: "text-muted", title: "text-muted" },
   text: { border: "border-line", label: "text-dim", title: "text-fg" },
-  prompt: { border: "border-line", label: "text-dim", title: "text-muted" },
+  prompt: { border: "border-prompt", label: "text-prompt", title: "text-prompt" },
   error: { border: "border-line", label: "text-dim", title: "text-fg" },
 };
 

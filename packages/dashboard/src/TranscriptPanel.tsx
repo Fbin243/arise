@@ -85,7 +85,7 @@ function EntryContent({ entry, ...props }: EntryProps) {
   );
   if (entry.kind === "prompt") {
     return (
-      <DeferredDetails className={`${transcriptEntry} text-dim`} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={transcriptSummary}>{badge}</summary>}>
+      <DeferredDetails className={transcriptEntry} indexed={props.indexed} forceOpen={props.selected} text={entry.text} summary={<summary className={`${transcriptSummary} list-none [&::-webkit-details-marker]:hidden`}>{badge}</summary>}>
         {content}
       </DeferredDetails>
     );

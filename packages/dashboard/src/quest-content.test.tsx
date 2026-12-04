@@ -9,6 +9,7 @@ import { Detail } from "./pages/QuestDetail";
 import { QuestTimeline } from "./components/QuestTimeline";
 import { EventsTable } from "./components/EventsTable";
 import { ExpandableText } from "./components/ExpandableText";
+import { ExpandableMarkdown } from "./components/Markdown";
 
 const window = new Window({ url: "http://quest.test" });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -20,17 +21,68 @@ for (const [key, value] of Object.entries({
 }
 const { createRoot } = await import("react-dom/client");
 
-test("long values show both ends and expand the missing middle on demand", async () => {
+for (const markdown of [false, true]) {
+  for (const newline of ["\n", "\r\n"]) {
+    const cases = [[99, false], [100, false], [101, false], [100, true], [101, true]] as const;
+    test.each(cases)(`${markdown ? "Markdown" : "plain text"} with ${newline === "\n" ? "LF" : "CRLF"}, %i lines, final newline: %s`, async (count, terminated) => {
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      const lines = Array.from({ length: count }, (_, index) => count === 101 ? String(index + 1) : `Line ${index + 1}`);
+      const ending = terminated ? newline : "";
+      const text = lines.join(newline) + ending;
+      const full = markdown ? lines.join(newline) : text;
+      try {
+        await act(async () => root.render(markdown ? <ExpandableMarkdown text={text} selected={0} /> : <ExpandableText text={text} />));
+        if (count <= 100) {
+          expect(container.textContent).toBe(full);
+          expect(container.querySelector("button")).toBeNull();
+          return;
+        }
+        const button = container.querySelector("button");
+        expect(button?.textContent).toBe("...");
+        expect(button?.getAttribute("aria-label")).toBe(markdown ? "Show full message" : "Show full value");
+        const head = lines.slice(0, 50).join(newline);
+        const tail = lines.slice(-50).join(newline);
+        if (markdown) {
+          expect(container.querySelector("p")?.textContent).toBe(head);
+        } else {
+          expect(container.textContent).toBe(`${head}${newline}...${newline}${tail}${ending}`);
+        }
+        await act(async () => button?.click());
+        expect(container.textContent).toBe(full);
+        expect(container.querySelector("button")).toBeNull();
+      } finally {
+        await act(async () => root.unmount());
+      }
+    });
+  }
+}
+
+test("a prompt alone suppresses its marker and toggles its deferred, distinctly colored body", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
-  const text = "start" + "a".repeat(300) + "hidden-middle" + "b".repeat(300) + "end";
+  const session: TranscriptSession = { sessionId: "s", agent: "worker", title: "Work", created: 1, cost: 0, entries: [
+    { kind: "prompt", ts: 1, text: "Prompt body", truncated: false },
+    { kind: "reasoning", ts: 2, text: "Reasoning", truncated: false },
+    { kind: "tool", ts: 3, name: "shell", summary: "Run tests", input: "", output: "", status: "completed", truncated: false },
+  ] };
   try {
-    await act(async () => root.render(<ExpandableText text={text} />));
-    expect(container.textContent).toStartWith("start");
-    expect(container.textContent).toEndWith("end");
-    expect(container.textContent).not.toContain("hidden-middle");
-    await act(async () => container.querySelector("button")?.click());
-    expect(container.textContent).toBe(text);
+    await act(async () => root.render(<TranscriptSessionView session={session} active />));
+    const details = container.querySelector<HTMLDetailsElement>("[data-transcript-entry='0'] details");
+    const summary = details?.querySelector("summary");
+    expect(details?.open).toBe(false);
+    expect(container.textContent).not.toContain("Prompt body");
+    expect(summary?.classList.contains("list-none")).toBe(true);
+    expect(summary?.classList.contains("[&::-webkit-details-marker]:hidden")).toBe(true);
+    expect(container.querySelector("[data-transcript-entry='2'] summary")?.classList.contains("list-none")).toBe(false);
+    expect(summary?.querySelector(".text-prompt.border-prompt")?.textContent).toBe("prompt");
+    await act(async () => summary?.click());
+    expect(details?.open).toBe(true);
+    expect(details?.querySelector("pre.text-prompt")?.textContent).toBe("Prompt body");
+    expect(container.querySelectorAll("[data-transcript-entry]:not([data-transcript-entry='0']) .text-prompt")).toHaveLength(0);
+    await act(async () => summary?.click());
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector("pre")).toBeNull();
   } finally {
     await act(async () => root.unmount());
   }
@@ -113,6 +165,10 @@ test("unified logs keep tool input and output collapsed until explicitly expande
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const longValue = (middle: string) => `${"visible preview line\n".repeat(50)}${middle}${"\nlast preview line".repeat(50)}`;
+  const summary = longValue("Summary middle");
+  const input = longValue("bun test");
+  const output = longValue("Tests passed");
   const session: TranscriptSession = {
     sessionId: "s", agent: "very-long-agent-name", title: "Work", created: 1, cost: 0,
     entries: [
@@ -120,7 +176,7 @@ test("unified logs keep tool input and output collapsed until explicitly expande
       { kind: "reasoning", ts: 2, text: "Considered alternatives", truncated: false },
       { kind: "text", ts: 3, text: "first\nsecond", truncated: false },
       { kind: "text", ts: 4, text: "Latest message", truncated: false },
-      { kind: "tool", ts: 5, name: "shell", summary: "Run tests", input: "bun test", output: "Tests passed", status: "completed", truncated: false },
+      { kind: "tool", ts: 5, name: "shell", summary, input, output, status: "completed", truncated: false },
     ],
   };
   try {
@@ -147,16 +203,26 @@ test("unified logs keep tool input and output collapsed until explicitly expande
     expect(reasoning?.querySelector("span")?.textContent).toBe("reasoning");
     expect(reasoning?.querySelector("pre")?.textContent).toBe("Considered alternatives");
     expect(container.querySelectorAll("time")).toHaveLength(5);
-    const tool = [...container.querySelectorAll("details")].find((element) => element.querySelector(":scope > summary")?.textContent?.includes("Run tests"));
-    expect(tool?.open).toBe(false);
-    expect(tool?.querySelector("summary")?.textContent).toContain("Run tests");
+    const tool = container.querySelector<HTMLDetailsElement>("[data-transcript-entry='4'] details");
     if (!tool) throw new Error("Missing tool details");
+    expect(tool.open).toBe(false);
+    const toolSummary = tool.querySelector("[data-find-document='4:summary']");
+    expect(toolSummary?.textContent).not.toContain("Summary middle");
+    expect(toolSummary?.querySelector("button")?.textContent).toBe("...");
     expect(tool.textContent).not.toContain("bun test");
     expect(tool.textContent).not.toContain("Tests passed");
     await act(async () => tool.querySelector("summary")?.click());
     expect(tool.open).toBe(true);
-    expect(tool.textContent).toContain("bun test");
-    expect(tool.textContent).toContain("Tests passed");
+    const values = [...tool.querySelectorAll("pre")];
+    expect(values).toHaveLength(2);
+    for (const [body, full] of values.map((body, i) => [body, i === 0 ? input : output] as const)) {
+      expect(body.textContent).not.toBe(full);
+      expect(body.querySelector("button")?.textContent).toBe("...");
+      await act(async () => body.querySelector("button")?.click());
+      expect(body.textContent).toBe(full);
+    }
+    await act(async () => toolSummary?.querySelector("button")?.click());
+    expect(toolSummary?.textContent).toBe(summary);
   } finally {
     await act(async () => root.unmount());
     container.remove();

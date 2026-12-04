@@ -33,7 +33,7 @@ afterAll(async () => {
 test("reasoning renders between live rows, supports expansion and is not colored by neighboring errors", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
-  const thought = `${"a".repeat(310)}error considered${"b".repeat(310)}`;
+  const thought = `${"a\n".repeat(50)}error considered${"\nb".repeat(50)}`;
   const entries: TranscriptEntry[] = [
     { ...tool, status: "completed" },
     { kind: "reasoning", ts: 1200, text: thought, truncated: true },
