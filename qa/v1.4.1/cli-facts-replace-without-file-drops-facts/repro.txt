@@ -1,0 +1,56 @@
+$ bin/arise-lab version
+arise 1.4.1 (api 1, config 1)
+exit=0
+$ bin/arise-lab facts --help
+Show or edit the facts of a quest (arise facts v1.4.1)
+
+USAGE arise facts [OPTIONS] <ID>
+
+ARGUMENTS
+
+  ID    quest id (Required)
+
+OPTIONS
+
+    --set=<set>    KEY=JSON, repeatable; KEY=null removes a fact     
+  --file=<file>    JSON file with the facts to apply                 
+      --replace    with --file: remove facts that are not in the file
+
+
+exit=0
+$ bin/arise-lab facts adcf80d5-b27e-499d-97fa-616e917b8058 --set qa.keep=\"keep\ me\"
++qa.keep
+exit=0
+$ bin/arise-lab facts adcf80d5-b27e-499d-97fa-616e917b8058
+{
+  "qa.edit": 2,
+  "qa.keep": "keep me",
+  "qa.second": 102
+}
+exit=0
+$ bin/arise-lab facts adcf80d5-b27e-499d-97fa-616e917b8058 --replace --set qa.edit=3
+qa.edit, -qa.keep, -qa.second
+exit=0
+$ bin/arise-lab facts adcf80d5-b27e-499d-97fa-616e917b8058
+{
+  "qa.edit": 3
+}
+exit=0
+$ bin/arise-lab facts 25a1c381-9f0a-4c04-b6d1-1ea8032ee6bf --set qa.keep=\"keep\ me\"
++qa.keep
+exit=0
+$ bin/arise-lab facts 25a1c381-9f0a-4c04-b6d1-1ea8032ee6bf
+{
+  "qa.edit": 2,
+  "qa.keep": "keep me",
+  "qa.reverseFirst": 201
+}
+exit=0
+$ bin/arise-lab facts 25a1c381-9f0a-4c04-b6d1-1ea8032ee6bf --replace --set qa.edit=3
+qa.edit, -qa.keep, -qa.reverseFirst
+exit=0
+$ bin/arise-lab facts 25a1c381-9f0a-4c04-b6d1-1ea8032ee6bf
+{
+  "qa.edit": 3
+}
+exit=0
