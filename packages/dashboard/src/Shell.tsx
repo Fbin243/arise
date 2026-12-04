@@ -197,7 +197,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   });
   const stopped = health.data?.stop === true;
   return (
-    <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}`}>
+    <PageFindScope pageKey={`${route.tab}/${route.id ?? ""}/${route.view ?? ""}`}>
     <div
       className={`grid min-h-dvh max-md:grid-cols-1 max-md:grid-rows-[auto_1fr] ${sidebarCollapsed ? "grid-cols-1" : "grid-cols-[13.75rem_minmax(0,1fr)]"}`}
     >

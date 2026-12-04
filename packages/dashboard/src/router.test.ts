@@ -1,5 +1,22 @@
 import { describe, expect, it } from "bun:test";
-import { buildHash, DEFAULT_ROUTE, parseHash, routeEquals } from "./router";
+import { buildHash, DEFAULT_ROUTE, filesHash, hashParam, parseHash, routeEquals } from "./router";
+
+describe("quest files route", () => {
+  it("parses the files view and keeps the path in the query", () => {
+    const hash = filesHash("q1", "src/a b.ts");
+    expect(hash).toBe("#/quests/q1/files?path=src%2Fa+b.ts");
+    expect(parseHash(hash)).toEqual({ tab: "quests", id: "q1", view: "files" });
+    expect(hashParam(hash, "path")).toBe("src/a b.ts");
+    expect(filesHash("q1")).toBe("#/quests/q1/files");
+    expect(hashParam("#/quests/q1/files", "path")).toBeNull();
+  });
+
+  it("keeps other nested quest paths as ids and compares views", () => {
+    expect(parseHash("#/quests/q1/other")).toEqual({ tab: "quests", id: "q1/other" });
+    expect(parseHash("#/agents/a/files")).toEqual({ tab: "agents", id: "a/files" });
+    expect(routeEquals({ tab: "quests", id: "q" }, { tab: "quests", id: "q", view: "files" })).toBe(false);
+  });
+});
 
 describe("router", () => {
   it("opens quests for empty hashes and the error page for unknown paths", () => {

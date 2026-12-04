@@ -25,6 +25,7 @@ import { factLinks } from "../links";
 import { questDetailOptions, useQuestFallback } from "../quest-queries";
 import { routedBy } from "../routes-text";
 import { PromptArea } from "../components/PromptArea";
+import { ChangesPanel } from "../components/changes/ChangesPanel";
 import {
   actions,
   button,
@@ -270,6 +271,7 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
       <SteerForm id={data.id} />
+      {data.worktree !== null && <ChangesPanel questId={data.id} live={data.activity === "active"} />}
       <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
