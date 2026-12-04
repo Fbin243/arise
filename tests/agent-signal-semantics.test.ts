@@ -59,7 +59,7 @@ test("all four native signal discriminants obey lifecycle semantics and contradi
       }),
     ).toMatchObject({ ok: true });
     expect(await completedWorkflow(ctx.client, id)).toMatchObject({
-      status: "cleared",
+      status: "done",
       facts: { approved: true },
       sessions: [],
       costUsd: 0,

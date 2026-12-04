@@ -39,7 +39,7 @@ test("real authenticated daemon retains nested ingress facts and refuses contrad
     const id = accepted["id"];
     if (typeof id !== "string") throw new Error("Missing native quest identity");
     const detail = await completedWorkflow(mcp.client, id);
-    expect(detail).toMatchObject({ status: "cleared", costUsd: 0, sessions: [], facts: { ...request.facts, verified: true } });
+    expect(detail).toMatchObject({ status: "done", costUsd: 0, sessions: [], facts: { ...request.facts, verified: true } });
     expect(await workflowData(mcp.client, "arise_request_submit", request)).toMatchObject({ id });
     const before = { calls: mcp.calls.length };
     const rejected = await mcp.client.callTool({

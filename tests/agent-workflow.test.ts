@@ -51,7 +51,7 @@ test("shipped facts-only skill example runs end-to-end through real authenticate
     expect(await workflowData(mcp.client, "arise_request_submit", request)).toMatchObject({ id });
     expect(await completedWorkflow(mcp.client, id)).toMatchObject({
       id,
-      status: "cleared",
+      status: "done",
       costUsd: 0,
       sessions: [],
       facts: { result: "ready" },

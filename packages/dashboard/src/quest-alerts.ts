@@ -35,7 +35,7 @@ function stalled(quest: AlertSource, quiet: number): string | null {
 }
 
 export function alertOf(quest: AlertSource, now: number): QuestAlert | null {
-  if (quest.lane === "cleared") return null;
+  if (quest.lane === "done") return null;
   const base = { questId: quest.id, title: quest.title };
   if (quest.lane === "needs_you") {
     return { ...base, key: `${quest.id}:${quest.status}:${quest.needsHumanReason ?? ""}`, text: needsYou(quest) };

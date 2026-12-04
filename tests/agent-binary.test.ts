@@ -140,7 +140,7 @@ test("host binary embeds MCP and skills and completes onboarding without Bun or 
     expect(accepted.id).toMatch(/^[a-f0-9-]{36}$/);
     expect(await completedQuest(client, accepted.id)).toMatchObject({
       id: accepted.id,
-      status: "cleared",
+      status: "done",
       costUsd: 0,
       sessions: [],
       facts: { "setup.verified": true, "setup.message": "Local deterministic smoke completed." },

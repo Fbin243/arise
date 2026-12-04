@@ -98,7 +98,7 @@ export function openPrAction(clientOf: ClientFactory) {
 async function merged(ctx: Ctx<unknown>, snap: PrSnapshot | undefined, detail: string) {
   ctx.use(caps.facts).set("pr.merged", true);
   ctx.use(caps.human).hint(null);
-  await ctx.use(caps.channels).send({ kind: "quest.completed", text: "quest cleared" });
+  await ctx.use(caps.channels).send({ kind: "quest.completed", text: "quest done" });
   return outcome("success", snap?.merged === true ? "already merged" : detail, { merged: true });
 }
 

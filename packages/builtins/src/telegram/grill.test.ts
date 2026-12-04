@@ -93,7 +93,7 @@ describe("renderHead", () => {
 
 describe("eventCard", () => {
   it("starts with the quest prefix, adds an icon, a rule and the body", () => {
-    const card = eventCard({ questId: "abcd1234ffff", kind: "cleared", text: "done" }, "en");
-    expect(card).toBe("[abcd1234] 🟢 **Quest cleared**\n━━━━━━━━━━━━━━\ndone");
+    const card = eventCard({ questId: "abcd1234ffff", kind: "done", text: "done" }, "en");
+    expect(card).toBe("[abcd1234] 🟢 **Quest done**\n━━━━━━━━━━━━━━\ndone");
   });
 });

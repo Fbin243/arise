@@ -114,7 +114,7 @@ export function hintOf(snap: PrSnapshot): StatusHint {
   if (snap.changesRequested) return { status: "changes_requested", lane: "waiting" };
   if (snap.conflict) return { status: "merge_conflict", lane: "waiting" };
   if (snap.draft) return { status: "draft", lane: "waiting" };
-  if (snap.ciState === "success" && snap.approved) return { status: "mergeable", lane: "ready" };
+  if (snap.ciState === "success" && snap.approved) return { status: "mergeable", lane: "waiting" };
   if (snap.approved) return { status: "approved", lane: "waiting" };
   if (snap.reviewPending) return { status: "review_pending", lane: "waiting" };
   return { status: "pr_open", lane: "waiting" };

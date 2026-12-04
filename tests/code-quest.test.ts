@@ -16,7 +16,7 @@ describe("code-quest end to end", () => {
     expect(Object.keys(h.status(id))).toEqual(STEPS);
     expect(Object.values(h.status(id)).every((s) => s === "success")).toBe(true);
     expect(h.gh.calls).toContain("merge");
-    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("cleared");
+    expect(h.engine.queries.view(h.engine.store.quests.must(id)).status).toBe("done");
     expect(h.engine.automation.watches.records.list({ questId: id, status: "active" })).toEqual([]);
   });
 

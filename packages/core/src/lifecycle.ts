@@ -196,7 +196,7 @@ export class Lifecycle {
   complete(questId: string): void {
     this.store.withTx(() => {
       this.touch(questId, { completed: 1, stage: "done", activity: "exited" });
-      this.event(questId, "quest.completed", "quest cleared");
+      this.event(questId, "quest.completed", "quest done");
       const quest = this.store.quests.must(questId);
       this.store.events.add({
         name: "quest.completed",

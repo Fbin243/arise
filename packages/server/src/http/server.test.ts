@@ -72,11 +72,11 @@ describe("api", () => {
     await rt.dispatcher.idle();
     const detail = (await (await app.request(`/api/quests/${id}`)).json()) as { stage: string; events: unknown[]; lane: string };
     expect(detail.stage).toBe("done");
-    expect(detail.lane).toBe("cleared");
+    expect(detail.lane).toBe("done");
     expect(detail.events.length).toBeGreaterThan(3);
     const list = (await (await app.request("/api/quests")).json()) as unknown[];
     expect(list).toHaveLength(1);
-    expect(engine.queries.view(engine.store.quests.must(id)).lane).toBe("cleared");
+    expect(engine.queries.view(engine.store.quests.must(id)).lane).toBe("done");
   });
 
   it("steering a quest emits a steer event", async () => {

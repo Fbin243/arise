@@ -73,7 +73,7 @@ function flagsOf(data: QuestDetail): Flags {
     blocked,
     needsGuidance: blocked && pr === null,
     paused,
-    canPause: !paused && !blocked && data.lane !== "cleared" && data.stage !== "done",
+    canPause: !paused && !blocked && data.lane !== "done" && data.stage !== "done",
   };
 }
 
