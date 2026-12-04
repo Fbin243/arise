@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { RefreshNotice } from "../refresh-guard";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./Icon";
 import { iconButton, tab, tabOff, tabOn, tabs } from "../ui";
@@ -9,13 +10,16 @@ export function PageLayout({ children }: { children: ReactNode }) {
 
 export function PageTitle({ title, blurb, actions }: { title: string; blurb?: string; actions?: ReactNode }) {
   return (
-    <div data-page-title="" className="mb-5 flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-4">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <h1 className="font-display text-2xl leading-tight font-bold tracking-[0.04em] wrap-anywhere uppercase sm:text-3xl">{title}</h1>
-        {blurb && <p className="mt-2.5 max-w-[72ch] text-md wrap-anywhere text-muted">{blurb}</p>}
+    <>
+      <div data-page-title="" className="mb-5 flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-4">
+        <div className="min-w-0 flex-[1_1_16rem]">
+          <h1 className="font-display text-2xl leading-tight font-bold tracking-[0.04em] wrap-anywhere uppercase sm:text-3xl">{title}</h1>
+          {blurb && <p className="mt-2.5 max-w-[72ch] text-md wrap-anywhere text-muted">{blurb}</p>}
+        </div>
+        {actions && <div className="max-w-full min-w-0 max-sm:w-full">{actions}</div>}
       </div>
-      {actions && <div className="max-w-full min-w-0 max-sm:w-full">{actions}</div>}
-    </div>
+      <RefreshNotice />
+    </>
   );
 }
 

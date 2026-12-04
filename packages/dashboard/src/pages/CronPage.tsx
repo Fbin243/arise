@@ -1,7 +1,7 @@
 import { IconButton } from "../components/IconButton";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
+import { RefreshBoundary, useLiveQuery } from "../refresh-guard";
 import { useScope } from "../scope";
 import { api, problemsOf } from "../api";
 import type { CronRun, CronView } from "../api";
@@ -119,7 +119,6 @@ function useJobActions(job: CronView) {
     onSuccess: refresh,
     onError: (err) => toast.push("error", problemsOf(err).join("; ")),
   });
-  useProtectDraft(false, run.isPending || toggle.isPending, () => undefined);
   return { run, toggle };
 }
 

@@ -66,6 +66,16 @@ function savedConfig(raw: string) {
   return { ok: true, path: "/user/config.yaml", reloadProblems: [], config: config(raw) };
 }
 async function settle() { await act(async () => { await Bun.sleep(30); }); }
+function refreshRow(container: ParentNode) {
+  const layout = container.querySelector("[data-page-layout]");
+  const title = container.querySelector("[data-page-title]");
+  expect(title).not.toBeNull();
+  expect(layout?.firstElementChild).toBe(title);
+  const row = title?.nextElementSibling;
+  expect(row?.hasAttribute("data-refresh-notice")).toBe(true);
+  return row;
+}
+
 async function waitFor(ready: () => boolean, label: string) {
   const deadline = Date.now() + 2000;
   while (!ready()) {
@@ -399,6 +409,9 @@ test("an incoming read is held off after focusing the editor, until explicitly d
   const area = container.querySelector("textarea");
   if (!area) throw new Error("Missing YAML editor");
   try {
+    const row = refreshRow(container);
+    expect(row?.textContent).toBe("");
+    expect(row?.querySelector("button")).toBeNull();
     defer = true;
     await act(async () => scheduler.request((key) => key[0] === "config"));
     expect(calls).toHaveLength(2);
@@ -407,9 +420,11 @@ test("an incoming read is held off after focusing the editor, until explicitly d
     complete?.(config(raw));
     await settle();
     expect(area.value).toBe("model: first/default\n");
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("Updated");
+    expect(refreshRow(container)).toBe(row);
+    expect(row?.querySelector('[role="status"]')?.textContent).toBe("New data available");
+    const reload = row?.querySelector("button");
+    expect(reload?.textContent).toBe("Reload");
     await edit(container, "# local draft\n");
-    const reload = [...container.querySelectorAll("button")].find((button) => button.textContent === "Updated, reload");
     await act(async () => reload?.click());
     expect(container.querySelector("dialog")?.getAttribute("aria-label")).toBe("Discard unsaved changes?");
     expect(calls).toHaveLength(2);
@@ -421,6 +436,9 @@ test("an incoming read is held off after focusing the editor, until explicitly d
     expect(container.querySelector("textarea")).toBe(area);
     expect(area.value).toBe(raw);
     expect(saveButton(container)?.disabled).toBe(true);
+    expect(refreshRow(container)).toBe(row);
+    expect(row?.textContent).toBe("");
+    expect(row?.querySelector("button")).toBeNull();
   } finally {
     scheduler.stop();
   }
