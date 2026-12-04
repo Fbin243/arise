@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+created: /var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-macos-packaging-qLvq1O/bundle/dmg/Arise_1.2.0-rc.1_aarch64.dmg
+
+ 10 pass
+ 0 fail
+ 32 expect() calls
+Ran 10 tests across 1 file. [5.20s]
+
+Command: bun test scripts/desktop-macos.test.ts
+Exit: 0

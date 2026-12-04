@@ -1,0 +1,41 @@
+bun test v1.4.4 (38afee6c8)
+
+scripts/desktop-macos.test.ts:
+34 |     ["codesign", "--force", "--sign", "-", app],
+35 |     ["codesign", "--verify", "--deep", "--strict", app],
+36 |   ]);
+37 |   expect(commands[4]?.slice(0, 2)).toEqual(["ditto", app]);
+38 |   expect(commands[5]?.[0]).toBe("hdiutil");
+39 |   expect(commands[5]).toContain("-size");
+                           ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "-size"
+Received: [ "hdiutil", "create", "-volname", "Arise", "-srcfolder", "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-macos-packaging-HpIcSl/arise-dmg-stage-M5TcsD",
+  "-format", "UDZO", "/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-macos-packaging-HpIcSl/bundle/dmg/Arise_1.2.0-rc.1_aarch64.dmg"
+]
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_script-quest-idle-status-d2973596/scripts/desktop-macos.test.ts:39:23)
+(fail) seals sidecar, executable and app before creating either distribution artifact [14.11ms]
+could not access /Volumes/Arise/Arise.app/Contents/MacOS/arise - No space left on devicehdiutil: create failed - No space left on device
+
+17 | export function packageMacDesktop(options: Options, run: Run = execute): void {
+18 |   if (!isVersion(options.version)) throw new Error("invalid macOS desktop version");
+19 |   const { bundle, temporary, version } = options;
+20 |   const app = join(bundle, "macos", "Arise.app");
+21 |   const checked = (args: string[]): void => {
+22 |     if (run(args) !== 0) throw new Error(`macOS desktop packaging failed: ${args[0] ?? "command"}`);
+                                                                                                       ^
+error: macOS desktop packaging failed: hdiutil
+      at checked (/Users/lap15223/.arise/worktrees/arise/arise_script-quest-idle-status-d2973596/scripts/desktop-macos.ts:22:99)
+      at packageMacDesktop (/Users/lap15223/.arise/worktrees/arise/arise_script-quest-idle-status-d2973596/scripts/desktop-macos.ts:33:5)
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_script-quest-idle-status-d2973596/scripts/desktop-macos.test.ts:55:3)
+(fail) creates a disk image containing an app with a sparse executable [3055.94ms]
+
+ 8 pass
+ 2 fail
+ 28 expect() calls
+Ran 10 tests across 1 file. [3.23s]
+
+Command: bun test scripts/desktop-macos.test.ts
+Exit: 1

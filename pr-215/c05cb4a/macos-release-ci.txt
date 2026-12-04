@@ -1,0 +1,7 @@
+Command: gh run view 47411330550 --repo Fbin243/arise --log-failed
+Exit: 0
+Relevant output:
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	seal the macOS application and create its disk image	2026-12-04T19:54:51.8135750Z hdiutil: create failed - No space left on device
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	seal the macOS application and create its disk image	2026-12-04T19:54:51.8136530Z could not access /Volumes/Arise/Arise.app/Contents/MacOS/arise - No space left on device
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	seal the macOS application and create its disk image	2026-12-04T19:54:51.8214480Z error: macOS desktop packaging failed: hdiutil
+desktop (self-hosted, macOS, ARM64, arise, aarch64-apple-darwin, darwin-arm64, app)	seal the macOS application and create its disk image	2026-12-04T19:54:51.8244190Z ##[error]Process completed with exit code 1.
