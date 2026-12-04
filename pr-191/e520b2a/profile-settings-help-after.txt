@@ -1,0 +1,35 @@
+after (c6835200)
+
+$ (cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home/.arise' TMPDIR='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl' PATH='/usr/bin:/bin' NO_COLOR='1' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/package/arise-1.4.1-darwin-arm64/arise' profile settings --help)
+Exit code: 0
+stdout:
+Manage provider profile settings (profile settings)
+
+USAGE profile settings get|set
+
+COMMANDS
+
+  get    Read provider profile settings    
+  set    Change automatic profile switching
+
+Use profile settings <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ (cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/help-home/.arise' TMPDIR='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl' PATH='/usr/bin:/bin' NO_COLOR='1' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-2AMzrl/package/arise-1.4.1-darwin-arm64/arise' profile settings set --help)
+Exit code: 0
+stdout:
+Change automatic profile switching (settings set)
+
+USAGE settings set [OPTIONS] --auto-switch=<auto_switch>
+
+OPTIONS
+
+  --auto-switch=<auto_switch>    true or false (Required)
+
+
+
+stderr:
+(empty)
