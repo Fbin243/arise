@@ -1,0 +1,8 @@
+{
+  "head": "3dff87f0a680e8b7e98cfe0939ad5670944b4bd9",
+  "results": [
+    "Board: exactly 4 lanes, Quest done 10 newest then 20, mergeable in Waiting, no board pager",
+    "Pager: Go 12 updates rows to 111–120; Next -> 13; Go 999 clamps to 24 and disables Next",
+    "5 pages: all page numbers visible, page 3 active, no Go field"
+  ]
+}
