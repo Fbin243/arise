@@ -153,8 +153,7 @@ impl Transaction for Native {
         let stdout = self.log()?;
         let stderr = self.log()?;
         let (launch, child) = crate::update_launch::spawn(&mut self.plan, stdout, stderr)?;
-        let pid = child.id();
-        self.child = Some(child);
+        let child = self.child.insert(child);
         #[cfg(feature = "desktop-update-e2e")]
         if crate::config::test_crash_after_spawn()
             && !self.plan.work.join("spawn-crash-injected").exists()
@@ -165,20 +164,13 @@ impl Transaction for Native {
             )?;
             std::process::exit(86);
         }
-        let mut received = None;
-        if !wait_for(Duration::from_secs(30), || {
-            received = crate::update_launch::receipt(&self.plan, &launch)
-                .ok()
-                .flatten();
-            received.is_some()
-        }) {
-            return Err("candidate launch handshake did not complete".into());
-        }
-        let receipt = received.ok_or("candidate did not register")?;
-        if receipt.pid != pid || stamp(pid).as_deref() != Some(&receipt.stamp) {
-            return Err("candidate launch process identity changed".into());
-        }
-        self.plan.candidate_pid = Some(pid);
+        let receipt = crate::update_launch::wait_for_receipt(
+            &self.plan,
+            &launch,
+            child,
+            Duration::from_secs(30),
+        )?;
+        self.plan.candidate_pid = Some(receipt.pid);
         self.plan.candidate_stamp = Some(receipt.stamp);
         self.plan.persist(&self.plan.phase.clone())
     }

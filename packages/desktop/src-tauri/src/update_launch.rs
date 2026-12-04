@@ -3,7 +3,7 @@ use crate::update_transaction::{write_private, Plan};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 pub fn exited(pid: u32) -> bool {
@@ -112,7 +112,7 @@ pub fn spawn(
     plan: &mut Plan,
     stdout: fs::File,
     stderr: fs::File,
-) -> Result<(Launch, std::process::Child), String> {
+) -> Result<(Launch, Child), String> {
     let mut command = Command::new(plan.app.join("Contents/MacOS/arise-desktop"));
     command
         .arg("--desktop-update-candidate")
@@ -132,6 +132,50 @@ pub fn spawn(
             save(plan, &launch)?;
             Err(format!("candidate spawn failed without a child: {error}"))
         }
+    }
+}
+
+fn check_child(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), String> {
+    let Some(status) = child
+        .try_wait()
+        .map_err(|error| format!("cannot confirm candidate process status: {error}"))?
+    else {
+        return Ok(());
+    };
+    let mut current = load(plan)?;
+    if current.id != launch.id
+        || !current.issued
+        || plan.candidate_pid.is_some()
+        || plan.candidate_stamp.is_some()
+    {
+        return Err("exited candidate does not match the unacknowledged launch".into());
+    }
+    current.cancelled = true;
+    current.issued = false;
+    save(plan, &current)?;
+    Err(format!("candidate exited before registering ({status})"))
+}
+
+pub fn wait_for_receipt(
+    plan: &Plan,
+    launch: &Launch,
+    child: &mut Child,
+    timeout: Duration,
+) -> Result<Receipt, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        check_child(plan, launch, child)?;
+        if let Some(receipt) = receipt(plan, launch)? {
+            if receipt.pid != child.id() || stamp(receipt.pid).as_deref() != Some(&receipt.stamp) {
+                check_child(plan, launch, child)?;
+                return Err("candidate launch process identity changed".into());
+            }
+            return Ok(receipt);
+        }
+        if Instant::now() >= deadline {
+            return Err("candidate launch handshake did not complete".into());
+        }
+        std::thread::sleep(Duration::from_millis(25));
     }
 }
 
@@ -166,16 +210,13 @@ fn cancel_with_wait(plan: &mut Plan, timeout: Duration) -> Result<(), String> {
     let mut launch = load(plan)?;
     launch.cancelled = true;
     save(plan, &launch)?;
-    if plan.candidate_pid.is_none() {
+    if plan.candidate_pid.is_none() && launch.issued {
         let deadline = Instant::now() + timeout;
         loop {
             if let Some(receipt) = receipt(plan, &launch)? {
                 plan.candidate_pid = Some(receipt.pid);
                 plan.candidate_stamp = Some(receipt.stamp);
                 plan.persist(&plan.phase.clone())?;
-                break;
-            }
-            if !launch.issued {
                 break;
             }
             if Instant::now() >= deadline {
@@ -306,6 +347,51 @@ mod tests {
         assert!(load(&native.plan).is_ok_and(|launch| launch.cancelled && launch.issued));
         assert!(native.plan.candidate_pid.is_none());
         assert!(fs::remove_dir_all(root).is_ok());
+    }
+
+    #[test]
+    fn a_live_child_without_a_receipt_leaves_its_intent_issued() {
+        let mut native = crate::update_helper::tests::isolated();
+        let launch = prepare(&mut native.plan);
+        assert!(launch.is_ok());
+        let Ok(launch) = launch else { return };
+        let child = Command::new("/bin/sleep").arg("30").spawn();
+        assert!(child.is_ok());
+        let Ok(mut child) = child else { return };
+        let outcome = wait_for_receipt(&native.plan, &launch, &mut child, Duration::ZERO);
+        assert!(child.kill().is_ok());
+        assert!(child.wait().is_ok());
+        assert!(outcome.is_err_and(|error| error.contains("handshake did not complete")));
+        assert!(load(&native.plan).is_ok_and(|intent| intent.id == launch.id && intent.issued));
+        assert!(cancel_with_wait(&mut native.plan, Duration::ZERO).is_err());
+        assert!(native
+            .plan
+            .work
+            .parent()
+            .is_some_and(|root| fs::remove_dir_all(root).is_ok()));
+    }
+
+    #[test]
+    fn an_exited_child_cannot_disarm_a_different_intent() {
+        let mut native = crate::update_helper::tests::isolated();
+        let launch = prepare(&mut native.plan);
+        assert!(launch.is_ok());
+        let Ok(launch) = launch else { return };
+        let child = Command::new("/usr/bin/false").spawn();
+        assert!(child.is_ok());
+        let Ok(mut child) = child else { return };
+        assert!(child.wait().is_ok());
+        let replacement = prepare(&mut native.plan);
+        assert!(replacement.is_ok());
+        let Ok(replacement) = replacement else { return };
+        assert!(check_child(&native.plan, &launch, &mut child)
+            .is_err_and(|error| error.contains("does not match")));
+        assert!(load(&native.plan).is_ok_and(|intent| intent.id == replacement.id && intent.issued));
+        assert!(native
+            .plan
+            .work
+            .parent()
+            .is_some_and(|root| fs::remove_dir_all(root).is_ok()));
     }
 
     #[test]

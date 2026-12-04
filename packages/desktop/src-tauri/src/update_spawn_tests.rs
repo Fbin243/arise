@@ -62,7 +62,28 @@ fn definitive_spawn_errors_disarm_the_intent_across_recovery() {
 
 #[test]
 fn spawn_failure_allows_previous_application_restoration_and_relaunch() {
-    let mut native = failed_launch(false);
+    assert_restoration_and_relaunch(failed_launch(false));
+}
+
+#[test]
+fn early_candidate_exit_allows_previous_application_restoration_and_relaunch() {
+    let mut native = tests::isolated();
+    let macos = native.plan.app.join("Contents/MacOS");
+    assert!(fs::create_dir_all(&macos).is_ok());
+    assert!(fs::copy("/usr/bin/false", macos.join("arise-desktop")).is_ok());
+    assert!(native.plan.persist("checking").is_ok());
+    let started = std::time::Instant::now();
+    let launched = native.launch(false);
+    assert!(launched.is_err_and(|error| error.contains("exited before registering")));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(native.plan.candidate_pid.is_none());
+    let loaded = Plan::load(&native.plan.work.join("plan.json"));
+    assert!(loaded.is_ok());
+    let Ok(plan) = loaded else { return };
+    assert_restoration_and_relaunch(Native { plan, child: None });
+}
+
+fn assert_restoration_and_relaunch(mut native: Native) {
     let root = native
         .plan
         .work

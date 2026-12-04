@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { generateKeyPairSync, createHash, sign } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { computeBuildId } from "../packages/server/src/upgrade/build-id.ts";
 import { desktopE2eEnabled } from "./desktop-e2e-env.ts";
@@ -9,6 +9,45 @@ import { signTauriArtifact, tauriPublicKey } from "./tauri-signing.ts";
 
 const enabled = desktopE2eEnabled();
 
+function archiveApp(app: string, archive: string): Buffer {
+  const tar = Bun.spawnSync(["/usr/bin/tar", "--disable-copyfile", "-czf", archive, "-C", resolve(app, ".."), "Arise.app"]);
+  expect(tar.exitCode).toBe(0);
+  return readFileSync(archive);
+}
+
+function earlyExitArchive(root: string, candidate: string): Buffer {
+  const fixture = mkdtempSync(join(root, "early-exit-bundle-"));
+  const app = join(fixture, "Arise.app");
+  cpSync(candidate, app, { recursive: true });
+  const executable = join(app, "Contents/MacOS/arise-desktop");
+  cpSync("/usr/bin/false", executable);
+  for (const path of [executable, app]) {
+    const seal = Bun.spawnSync(["/usr/bin/codesign", "--force", "--sign", "-", path]);
+    expect(seal.exitCode).toBe(0);
+  }
+  return archiveApp(app, join(fixture, "candidate.tar.gz"));
+}
+
+async function outcome(home: string, scenario: string) {
+  const expected = scenario === "success" ? "committed" : "rolled-back";
+  const failure = Bun.file(join(home, "e2e-error.txt"));
+  if (await failure.exists()) throw new Error(await failure.text());
+  const file = Bun.file(join(home, "state/desktop-upgrade.json"));
+  if (!(await file.exists())) return;
+  const plan = record(await file.json());
+  const phase = plan["phase"];
+  if (phase === "recovery-required" || (phase === "rolled-back" && expected === "committed")) {
+    throw new Error(`Unexpected ${String(phase)}: ${String(plan["error"])}; ${String(plan["work"])}`);
+  }
+  if (phase !== expected || (scenario === "early-exit" && typeof plan["error"] !== "string")) return;
+  return { phase, work: text(plan["work"]), nonce: text(plan["nonce"]), error: plan["error"] };
+}
+
+function expectOutcome(scenario: string, journal: NonNullable<Awaited<ReturnType<typeof outcome>>>) {
+  expect(journal.phase).toBe(scenario === "success" ? "committed" : "rolled-back");
+  if (scenario === "early-exit") expect(journal.error).toContain("candidate exited before registering");
+}
+
 test.skipIf(!enabled)(
   "locally signed macOS upgrade, prompt preservation, rollback and tampering rejection",
   async () => {
@@ -16,16 +55,15 @@ test.skipIf(!enabled)(
     const apps = record(JSON.parse(readFileSync(join(root, "apps.json"), "utf8")));
     const first = testApp(apps["first"]);
     const second = testApp(apps["second"]);
-    const archive = join(root, "candidate.tar.gz");
-    const tar = Bun.spawnSync(["/usr/bin/tar", "--disable-copyfile", "-czf", archive, "-C", resolve(second.app, ".."), "Arise.app"]);
-    expect(tar.exitCode).toBe(0);
-    const bytes = readFileSync(archive);
+    const normal = archiveApp(second.app, join(root, "candidate.tar.gz"));
+    const earlyExit = earlyExitArchive(root, second.app);
     const keys = generateKeyPairSync("ed25519");
     const otherKey = generateKeyPairSync("ed25519").privateKey;
     const privateKey = keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
     const pin = tauriPublicKey(keys.publicKey.export({ format: "der", type: "spki" }).toString("base64"));
     let mode = "success";
     let base = "";
+    let bytes = normal;
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -66,8 +104,9 @@ test.skipIf(!enabled)(
     let metadataCache = Buffer.alloc(0);
     base = `http://127.0.0.1:${String(server.port)}/releases`;
     try {
-      for (const scenario of ["success", "rollback", "crash", "tamper", "wrong-key"]) {
+      for (const scenario of ["success", "early-exit", "rollback", "crash", "tamper", "wrong-key"]) {
         mode = scenario;
+        bytes = scenario === "early-exit" ? earlyExit : normal;
         const directory = mkdtempSync(join(root, `${scenario}-`));
         const run = await launch({ root: directory, app: first, release: base, pin, crash: scenario === "crash" });
         try {
@@ -107,25 +146,8 @@ test.skipIf(!enabled)(
             }, "helper crash before durable candidate acknowledgement");
             await restartRecovery(run);
           }
-          const expected = scenario === "success" ? "committed" : "rolled-back";
-          const journal = await until(
-            async () => {
-              const failure = Bun.file(join(run.home, "e2e-error.txt"));
-              if (await failure.exists()) throw new Error(await failure.text());
-              const file = Bun.file(join(run.home, "state/desktop-upgrade.json"));
-              if (!(await file.exists())) return;
-              const plan = record(await file.json());
-              if (plan["phase"] === "recovery-required" || (plan["phase"] === "rolled-back" && expected === "committed")) {
-                throw new Error(`Unexpected ${String(plan["phase"])}: ${String(plan["error"])}; ${String(plan["work"])}`);
-              }
-              return plan["phase"] === expected
-                ? { phase: text(plan["phase"]), work: text(plan["work"]), nonce: text(plan["nonce"]) }
-                : undefined;
-            },
-            `${scenario} durable outcome`,
-            180000,
-          );
-          expect(journal.phase).toBe(expected);
+          const journal = await until(() => outcome(run.home, scenario), `${scenario} durable outcome`, 180000);
+          expectOutcome(scenario, journal);
           const identity = record(await api(run, "version"));
           expect(identity).toMatchObject(
             scenario === "success"
