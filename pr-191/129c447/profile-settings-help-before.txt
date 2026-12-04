@@ -1,0 +1,35 @@
+before (f52012fc)
+
+$ (cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home/.arise' TMPDIR='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr' PATH='/usr/bin:/bin' NO_COLOR='1' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/package/arise-1.4.1-darwin-arm64/arise' profile settings --help)
+Exit code: 0
+stdout:
+undefined (profile /$bunfs/root/arise)
+
+USAGE profile /$bunfs/root/arise get|set
+
+COMMANDS
+
+  get    get
+  set       
+
+Use profile /$bunfs/root/arise <command> --help for more information about a command.
+
+
+stderr:
+(empty)
+
+$ (cd '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home' && env -i HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home' ARISE_HOME='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/help-home/.arise' TMPDIR='/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr' PATH='/usr/bin:/bin' NO_COLOR='1' '/private/var/folders/2f/fl21gyts7t1_4qf3p_b4221m0000gn/T/arise-help-evidence-E0LtJr/package/arise-1.4.1-darwin-arm64/arise' profile settings set --help)
+Exit code: 0
+stdout:
+undefined (/$bunfs/root/arise)
+
+USAGE /$bunfs/root/arise [OPTIONS] --auto-switch=<auto_switch>
+
+OPTIONS
+
+  --auto-switch=<auto_switch>    true or false (Required)
+
+
+
+stderr:
+(empty)
