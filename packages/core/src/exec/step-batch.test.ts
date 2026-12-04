@@ -7,6 +7,7 @@ import {
   isStopped,
   readySteps,
   resetSteps,
+  settleBatch,
   statesOf,
   skippedByWhen,
   waitExpired,
@@ -64,6 +65,41 @@ test("starting steps moves them through ready to running", () => {
   expect(statesOf(t.d, t.questId).get("build")).toBe("running");
   resetSteps(t.d, t.questId, ["build"], "rewind");
   expect(statesOf(t.d, t.questId).get("build")).toBe("pending");
+});
+
+test("termination during settlement preserves a cancelled batch sibling", async () => {
+  const t = rig();
+  await t.dispatcher.idle();
+  const batch = t.def.steps.filter((step) => step.id === "scout1" || step.id === "scout2");
+  t.life.machine.restart(
+    t.questId,
+    batch.map((step) => step.id),
+  );
+  beginSteps(t.d, t.questId, batch);
+  const notifying = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  t.fake.channel.send = () => {
+    notifying.resolve();
+    return release.promise;
+  };
+  const settled = settleBatch(
+    t.d,
+    { questId: t.questId, def: t.def },
+    {
+      batch,
+      outs: [
+        { kind: "fail", detail: "failed" },
+        { kind: "success", detail: "finished" },
+      ],
+    },
+    new Map(),
+  );
+  await notifying.promise;
+  t.life.terminate(t.questId, "stopped by human");
+  expect(statesOf(t.d, t.questId).get("scout2")).toBe("cancelled");
+  release.resolve();
+  expect(await settled).toBe(false);
+  expect(statesOf(t.d, t.questId).get("scout2")).toBe("cancelled");
 });
 
 test("assuming ancestors settles everything a step needs", () => {

@@ -104,7 +104,15 @@ function mockStop() {
   return {
     requests,
     complete: () => {
-      data = { ...data, status: "terminated", lane: "done", stage: "done" };
+      data = {
+        ...data,
+        status: "terminated",
+        activity: "exited",
+        lane: "done",
+        stage: "done",
+        progress: data.progress.map((step) => ({ ...step, status: "halted" })),
+        steps: data.steps.map((step) => ({ ...step, status: "halted" })),
+      };
       response.resolve(Response.json({ ok: true }));
     },
   };
@@ -158,6 +166,8 @@ test("Stop requires confirmation and refreshes only after submitting the selecte
   await act(async () => complete());
   expect(await waitFor(container, `${detailHeader} span[class~="text-bad"]`)).not.toBeNull();
   expect(container.querySelector(`${detailHeader} span`)?.textContent).toContain("terminated");
+  expect(await waitFor(container, 'button[aria-label="execute: halted"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Quest detail"] p.border-bad')).toBeNull();
   expect(container.querySelector(`${stopDialog}[data-state="open"]`)).toBeNull();
   expect(requests).toEqual([{ method: "POST", path: stopPath }]);
 }, 40_000);

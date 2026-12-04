@@ -27,6 +27,55 @@ const GATED = [
   "      message: shipped",
 ].join("\n");
 
+const RUNNING_SCRIPT = [
+  "id: running-script",
+  "steps:",
+  "  - id: execute",
+  "    uses: script",
+  "    with: { run: hold.sh }",
+  "  - id: after",
+  "    needs: [execute]",
+  "    uses: channel.send",
+  "    with: { message: finished }",
+].join("\n");
+
+it("stops an active script without blocking the terminated quest", async () => {
+  const { engine, rt, app, fake } = setup({}, undefined, { "pipelines/running-script.yaml": RUNNING_SCRIPT });
+  const running = Promise.withResolvers<AbortSignal>();
+  fake.ports.script.run = ({ signal }) => {
+    if (signal === undefined) throw new Error("missing script abort signal");
+    return new Promise((resolve) => {
+      signal.addEventListener("abort", () => resolve({ exitCode: null, stdout: "", stderr: "", timedOut: false, truncated: false }), {
+        once: true,
+      });
+      running.resolve(signal);
+    });
+  };
+  const id = await engine.commands.start(rt.name, "active script", { pipeline: "running-script" });
+  const activeSignal = await running.promise;
+  const path = `/api/quests/${id}`;
+  expect(await (await app.request(path)).json()).toMatchObject({
+    steps: [expect.objectContaining({ id: "execute", status: "running" }), expect.objectContaining({ id: "after", status: "pending" })],
+  });
+  expect((await app.request(`${path}/stop`, { method: "POST" })).status).toBe(200);
+  await rt.dispatcher.idle();
+  expect(activeSignal.aborted).toBe(true);
+  expect(engine.store.stepState.list(id)).toEqual(
+    expect.arrayContaining([expect.objectContaining({ stepId: "execute", state: "cancelled" })]),
+  );
+  const detail = await app.request(path);
+  expect(detail.status).toBe(200);
+  expect(await detail.json()).toMatchObject({
+    status: "terminated",
+    activity: "exited",
+    needsHumanReason: null,
+    steps: [expect.objectContaining({ id: "execute", status: "halted" }), expect.objectContaining({ id: "after", status: "pending" })],
+  });
+  expect(engine.store.questEvents.list(id)).not.toContainEqual(expect.objectContaining({ kind: "quest.blocked" }));
+  expect(engine.store.events.bus(["quest.blocked"], 0)).toEqual([]);
+  expect(fake.notes).not.toContainEqual(expect.objectContaining({ kind: "needs_human", questId: id }));
+});
+
 async function started() {
   const ctx = setup({}, undefined, { "pipelines/gated.yaml": GATED });
   const id = await ctx.engine.commands.start(ctx.rt.name, "ticket", { pipeline: "gated" });

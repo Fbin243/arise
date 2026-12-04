@@ -106,6 +106,7 @@ export async function settleBatch(
 ): Promise<boolean> {
   let go = true;
   for (const [i, step] of done.batch.entries()) {
+    if (d.store.quests.must(at.questId).terminated) return false;
     const result = required(done.outs[i], "outcome");
     if (go) go = await settle({ d, questId: at.questId, def: at.def, step, inputs }, result);
     else resetSteps(d, at.questId, [step.id], "rewind");

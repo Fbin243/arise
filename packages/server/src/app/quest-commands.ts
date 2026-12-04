@@ -84,7 +84,7 @@ export class QuestCommands {
     this.automation.watches.stopQuest(questId, "quest stopped");
     store.subscriptions.dropQuest(questId);
     life.terminate(questId, reason);
-    for (const rt of this.config.runtimes()) rt.pipeline.interrupt(questId, reason);
+    for (const rt of this.config.runtimes()) rt.pipeline.preempt(questId, reason);
     if (!this.config.runtimeFor(q)?.pipeline.compensates(questId)) await this.config.base.pipeline.dispose(questId);
   }
 
