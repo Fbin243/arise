@@ -53,7 +53,7 @@ fn definitive_spawn_errors_disarm_the_intent_across_recovery() {
             .to_path_buf();
         assert!(native.plan.candidate_pid.is_none());
         let started = std::time::Instant::now();
-        assert!(crate::update_launch::cancel(&mut native.plan).is_ok());
+        assert!(crate::update_launch::cancel(&mut native.plan, None).is_ok());
         assert!(started.elapsed() < Duration::from_secs(2));
         assert_eq!(native.plan.phase, "checking");
         assert!(fs::remove_dir_all(root).is_ok());
@@ -83,6 +83,44 @@ fn early_candidate_exit_allows_previous_application_restoration_and_relaunch() {
     assert_restoration_and_relaunch(Native { plan, child: None });
 }
 
+#[test]
+fn candidate_exit_during_cancellation_allows_restoration_and_relaunch() {
+    let mut native = tests::isolated();
+    let macos = native.plan.app.join("Contents/MacOS");
+    assert!(fs::create_dir_all(&macos).is_ok());
+    let executable = macos.join("arise-desktop");
+    assert!(fs::write(
+        &executable,
+        "#!/bin/sh\nfor i in $(/usr/bin/seq 1 200); do\n  if /usr/bin/grep -qs '\"cancelled\":true' \"${2%/*}/launch.json\"; then exit 1; fi\n  /bin/sleep 0.025\ndone\nexit 2\n",
+    )
+    .is_ok());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(fs::set_permissions(executable, fs::Permissions::from_mode(0o700)).is_ok());
+    }
+    assert!(native.plan.persist("checking").is_ok());
+    let (stdout, stderr) = (native.log(), native.log());
+    assert!(stdout.is_ok() && stderr.is_ok());
+    let (Ok(stdout), Ok(stderr)) = (stdout, stderr) else {
+        return;
+    };
+    let launched = crate::update_launch::spawn(&mut native.plan, stdout, stderr);
+    assert!(launched.is_ok());
+    let Ok((launch, mut child)) = launched else {
+        return;
+    };
+    assert!(crate::update_launch::wait_for_receipt(
+        &native.plan,
+        &launch,
+        &mut child,
+        Duration::ZERO
+    )
+    .is_err_and(|error| error.contains("handshake did not complete")));
+    native.child = Some((launch, child));
+    assert_restoration_and_relaunch(native);
+}
+
 fn assert_restoration_and_relaunch(mut native: Native) {
     let root = native
         .plan
@@ -106,6 +144,11 @@ fn assert_restoration_and_relaunch(mut native: Native) {
         .work
         .join("failed.app/failed-candidate")
         .is_file());
+    let reloaded = Plan::load(&native.plan.work.join("plan.json"));
+    assert!(reloaded.is_ok());
+    if let Ok(mut plan) = reloaded {
+        assert!(crate::update_launch::cancel(&mut plan, None).is_ok());
+    }
     let stdout = native.log();
     let stderr = native.log();
     assert!(stdout.is_ok() && stderr.is_ok());

@@ -2,6 +2,7 @@ use crate::config::Config;
 use crate::health::{port_in_use, wait_for};
 use crate::process;
 use crate::update_archive::checked;
+use crate::update_launch::Launch;
 use crate::update_rpc::call;
 use crate::update_transaction::{self, Identity, Plan, Transaction};
 use serde_json::{json, Value};
@@ -13,7 +14,7 @@ use std::time::Duration;
 
 pub struct Native {
     pub plan: Plan,
-    child: Option<std::process::Child>,
+    child: Option<(Launch, std::process::Child)>,
 }
 
 pub fn stamp(pid: u32) -> Option<String> {
@@ -45,7 +46,7 @@ impl Native {
     }
 
     fn stop_candidate(&mut self) -> Result<(), String> {
-        crate::update_launch::cancel(&mut self.plan)?;
+        crate::update_launch::cancel(&mut self.plan, self.child.as_mut())?;
         let Some(pid) = self.plan.candidate_pid else {
             return crate::update_home::run(&self.plan, "check");
         };
@@ -57,10 +58,9 @@ impl Native {
             checked(Command::new("/bin/kill").arg("-TERM").arg(pid.to_string()))?;
         }
         if !wait_for(Duration::from_secs(30), || {
-            let reaped = self
-                .child
-                .as_mut()
-                .is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_some()));
+            let reaped = self.child.as_mut().is_some_and(|(_, child)| {
+                child.id() == pid && child.try_wait().is_ok_and(|status| status.is_some())
+            });
             (reaped || crate::update_launch::exited(pid))
                 && !port_in_use(self.plan.port)
                 && process::read_pidfile(&self.config())
@@ -152,8 +152,9 @@ impl Transaction for Native {
     fn launch(&mut self, _restore: bool) -> Result<(), String> {
         let stdout = self.log()?;
         let stderr = self.log()?;
-        let (launch, child) = crate::update_launch::spawn(&mut self.plan, stdout, stderr)?;
-        let child = self.child.insert(child);
+        let (launch, child) =
+            self.child
+                .insert(crate::update_launch::spawn(&mut self.plan, stdout, stderr)?);
         #[cfg(feature = "desktop-update-e2e")]
         if crate::config::test_crash_after_spawn()
             && !self.plan.work.join("spawn-crash-injected").exists()
@@ -166,7 +167,7 @@ impl Transaction for Native {
         }
         let receipt = crate::update_launch::wait_for_receipt(
             &self.plan,
-            &launch,
+            launch,
             child,
             Duration::from_secs(30),
         )?;
@@ -364,13 +365,13 @@ pub(crate) mod tests {
         assert!(child.is_ok());
         let Ok(child) = child else { return };
         let pid = child.id();
-        native.child = Some(child);
         let receipt = json!({"id":launch.id,"pid":pid,"stamp":stamp(pid)});
         assert!(crate::update_transaction::write_private(
             &native.plan.work.join(format!("launch-{}.json", launch.id)),
             &serde_json::to_vec(&receipt).unwrap_or_default(),
         )
         .is_ok());
+        native.child = Some((launch, child));
         let recovered = Plan::load(&native.plan.work.join("plan.json"));
         assert!(recovered.is_ok_and(|plan| plan.candidate_pid.is_none()));
         assert!(native.stop_candidate().is_err());
@@ -378,7 +379,7 @@ pub(crate) mod tests {
         assert!(native
             .child
             .as_mut()
-            .is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_some())));
+            .is_some_and(|(_, child)| child.try_wait().is_ok_and(|status| status.is_some())));
         assert!(native.plan.home.is_dir());
         assert!(fs::remove_dir_all(root).is_ok());
     }

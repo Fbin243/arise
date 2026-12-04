@@ -3,7 +3,7 @@ use crate::update_transaction::{write_private, Plan};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
-use std::process::{Child, Command};
+use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
 pub fn exited(pid: u32) -> bool {
@@ -135,12 +135,16 @@ pub fn spawn(
     }
 }
 
-fn check_child(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), String> {
+fn disarm_exited(
+    plan: &Plan,
+    launch: &Launch,
+    child: &mut Child,
+) -> Result<Option<ExitStatus>, String> {
     let Some(status) = child
         .try_wait()
         .map_err(|error| format!("cannot confirm candidate process status: {error}"))?
     else {
-        return Ok(());
+        return Ok(None);
     };
     let mut current = load(plan)?;
     if current.id != launch.id
@@ -153,7 +157,14 @@ fn check_child(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), St
     current.cancelled = true;
     current.issued = false;
     save(plan, &current)?;
-    Err(format!("candidate exited before registering ({status})"))
+    Ok(Some(status))
+}
+
+fn check_child(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), String> {
+    if let Some(status) = disarm_exited(plan, launch, child)? {
+        return Err(format!("candidate exited before registering ({status})"));
+    }
+    Ok(())
 }
 
 pub fn wait_for_receipt(
@@ -195,11 +206,15 @@ pub fn receipt(plan: &Plan, launch: &Launch) -> Result<Option<Receipt>, String> 
     Ok(Some(receipt))
 }
 
-pub fn cancel(plan: &mut Plan) -> Result<(), String> {
-    cancel_with_wait(plan, Duration::from_secs(30))
+pub fn cancel(plan: &mut Plan, child: Option<&mut (Launch, Child)>) -> Result<(), String> {
+    cancel_with_wait(plan, child, Duration::from_secs(30))
 }
 
-fn cancel_with_wait(plan: &mut Plan, timeout: Duration) -> Result<(), String> {
+fn cancel_with_wait(
+    plan: &mut Plan,
+    tracked: Option<&mut (Launch, Child)>,
+    timeout: Duration,
+) -> Result<(), String> {
     if !plan.work.join("launch.json").exists() {
         return if plan.candidate_pid.is_some() {
             Ok(())
@@ -211,21 +226,47 @@ fn cancel_with_wait(plan: &mut Plan, timeout: Duration) -> Result<(), String> {
     launch.cancelled = true;
     save(plan, &launch)?;
     if plan.candidate_pid.is_none() && launch.issued {
-        let deadline = Instant::now() + timeout;
-        loop {
-            if let Some(receipt) = receipt(plan, &launch)? {
-                plan.candidate_pid = Some(receipt.pid);
-                plan.candidate_stamp = Some(receipt.stamp);
-                plan.persist(&plan.phase.clone())?;
-                break;
-            }
-            if Instant::now() >= deadline {
-                return Err("issued candidate has not registered; restoration refused".into());
-            }
-            std::thread::sleep(Duration::from_millis(25));
+        let child = tracked
+            .filter(|(issued, _)| issued.id == launch.id)
+            .map(|(_, child)| child);
+        if let Some(receipt) = cancellation_receipt(plan, &launch, child, timeout)? {
+            plan.candidate_pid = Some(receipt.pid);
+            plan.candidate_stamp = Some(receipt.stamp);
+            plan.persist(&plan.phase.clone())?;
         }
     }
     Ok(())
+}
+
+fn cancellation_receipt(
+    plan: &Plan,
+    launch: &Launch,
+    mut child: Option<&mut Child>,
+    timeout: Duration,
+) -> Result<Option<Receipt>, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let status = match child.as_deref_mut() {
+            Some(process) => disarm_exited(plan, launch, process)?,
+            None => None,
+        };
+        if status.is_some() {
+            return Ok(None);
+        }
+        if let Some(receipt) = receipt(plan, launch)? {
+            if child
+                .as_ref()
+                .is_some_and(|process| process.id() != receipt.pid)
+            {
+                return Err("candidate receipt does not match the retained child".into());
+            }
+            return Ok(Some(receipt));
+        }
+        if Instant::now() >= deadline {
+            return Err("issued candidate has not registered; restoration refused".into());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
 }
 
 pub fn enter(path: &Path, id: &str) -> Result<(), String> {
@@ -305,7 +346,7 @@ mod tests {
                 )
                 .is_ok());
             });
-            assert!(cancel(&mut native.plan).is_ok());
+            assert!(cancel(&mut native.plan, None).is_ok());
         });
         assert!(await_acknowledgement(&native.plan.work.join("plan.json"), &receipt).is_err());
         assert_eq!(native.plan.candidate_pid, Some(std::process::id()));
@@ -321,15 +362,15 @@ mod tests {
             .parent()
             .unwrap_or(Path::new(""))
             .to_path_buf();
-        assert!(cancel(&mut native.plan).is_err());
+        assert!(cancel(&mut native.plan, None).is_err());
         assert!(initialize(&native.plan).is_ok());
-        assert!(cancel(&mut native.plan).is_ok());
+        assert!(cancel(&mut native.plan, None).is_ok());
         let intent = load(&native.plan);
         assert!(intent.is_ok());
         let Ok(mut intent) = intent else { return };
         intent.nonce = "b".repeat(64);
         assert!(save(&native.plan, &intent).is_ok());
-        assert!(cancel(&mut native.plan).is_err());
+        assert!(cancel(&mut native.plan, None).is_err());
         assert!(fs::remove_dir_all(root).is_ok());
     }
 
@@ -343,7 +384,7 @@ mod tests {
             .unwrap_or(Path::new(""))
             .to_path_buf();
         assert!(prepare(&mut native.plan).is_ok());
-        assert!(cancel_with_wait(&mut native.plan, Duration::ZERO).is_err());
+        assert!(cancel_with_wait(&mut native.plan, None, Duration::ZERO).is_err());
         assert!(load(&native.plan).is_ok_and(|launch| launch.cancelled && launch.issued));
         assert!(native.plan.candidate_pid.is_none());
         assert!(fs::remove_dir_all(root).is_ok());
@@ -359,11 +400,14 @@ mod tests {
         assert!(child.is_ok());
         let Ok(mut child) = child else { return };
         let outcome = wait_for_receipt(&native.plan, &launch, &mut child, Duration::ZERO);
-        assert!(child.kill().is_ok());
-        assert!(child.wait().is_ok());
+        let id = launch.id.clone();
+        let mut tracked = (launch, child);
+        let cancellation = cancel_with_wait(&mut native.plan, Some(&mut tracked), Duration::ZERO);
+        assert!(tracked.1.kill().is_ok());
+        assert!(tracked.1.wait().is_ok());
         assert!(outcome.is_err_and(|error| error.contains("handshake did not complete")));
-        assert!(load(&native.plan).is_ok_and(|intent| intent.id == launch.id && intent.issued));
-        assert!(cancel_with_wait(&mut native.plan, Duration::ZERO).is_err());
+        assert!(cancellation.is_err_and(|error| error.contains("restoration refused")));
+        assert!(load(&native.plan).is_ok_and(|intent| intent.id == id && intent.issued));
         assert!(native
             .plan
             .work
@@ -386,6 +430,11 @@ mod tests {
         let Ok(replacement) = replacement else { return };
         assert!(check_child(&native.plan, &launch, &mut child)
             .is_err_and(|error| error.contains("does not match")));
+        let mut tracked = (launch, child);
+        assert!(
+            cancel_with_wait(&mut native.plan, Some(&mut tracked), Duration::ZERO)
+                .is_err_and(|error| error.contains("restoration refused"))
+        );
         assert!(load(&native.plan).is_ok_and(|intent| intent.id == replacement.id && intent.issued));
         assert!(native
             .plan
