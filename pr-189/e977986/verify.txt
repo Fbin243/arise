@@ -1,0 +1,24 @@
+$ bun run check:fast   # commit e9779863
+exit 0
+$ bun run lint && bun run format:check && bun run typecheck && bun run test:fast
+$ biome lint . && bun scripts/rules.ts
+Checked 1562 files in 26s. No fixes applied.
+$ biome format .
+Checked 1558 files in 398ms. No fixes applied.
+$ bun scripts/typecheck.ts
+$ bun test --ci ./packages/sdk/src ./packages/core/src/fsm ./packages/core/src/registry/schemas ./packages/core/src/derive.test.ts ./packages/core/src/budget.test.ts ./packages/adapters/src/runtime-opencode/policy.test.ts ./packages/dashboard/src/settings.test.ts ./packages/dashboard/src/time.test.ts ./packages/dashboard/src/model-options.test.ts ./packages/dashboard/src/rank.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 262 pass
+ 0 fail
+ 1019 expect() calls
+Ran 262 tests across 47 files. [4.92s]
+
+$ bun test packages/adapters/src/runtime-opencode/service-location.test.ts tests/opencode-steer.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8)
+
+ 7 pass
+ 0 fail
+ 37 expect() calls
+Ran 7 tests across 2 files. [12.50s]

@@ -1,0 +1,25 @@
+Pre-fix run: the quest regression and fake service were in place, but the adapter still called location.reload() directly. This is an excerpt of the original output; the temporary workspace prefix is shortened.
+
+$ bun test ./tests/opencode-steer.test.ts
+exit 1
+bun test v1.4.4 (38afee6c8)
+
+tests/opencode-steer.test.ts:
+105 |     await engine.commands.message(quest, "use the updated profile");
+106 |     await repo.dispatcher.idle();
+107 |     expect(engine.queries.view(engine.store.quests.must(quest))).toMatchObject({ status: "done", worktree });
+                                                                       ^
+error: expect(received).toMatchObject(expected)
+
+-   "status": "done",
++   "activity": "blocked",
++   "lane": "needs_you",
++   "needsHumanReason": "error: Reload failed: directory not found: [temp]/arise-steer-location-RLB3pl/home/workspaces/90e9501b-f305-4c09-8790-89b04bf67015",
++   "status": "needs_input",
+
+(fail) steering reloads the shared OpenCode server after scratch cleanup and reuses the repository session [200.12ms]
+
+ 0 pass
+ 1 fail
+ 5 expect() calls
+Ran 1 test across 1 file. [43.45s]

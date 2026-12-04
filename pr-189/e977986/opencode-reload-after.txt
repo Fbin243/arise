@@ -1,0 +1,21 @@
+Targeted rerun on commit e9779863:
+
+$ bun test --timeout 60000 ./tests/opencode-steer.test.ts ./packages/adapters/src/runtime-opencode/service-location.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8)
+
+ 7 pass
+ 0 fail
+ 37 expect() calls
+Ran 7 tests across 2 files. [13.67s]
+
+Broader adapter and related tests from the implementation run:
+
+$ bun test --parallel=4 --timeout 60000 ./packages/adapters/src ./tests/opencode-steer.test.ts ./packages/core/src/exec/agent-run.test.ts ./packages/server/src/app/quest-create.test.ts ./tests/repoless.test.ts
+exit 0
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 326 pass
+ 0 fail
+ 1481 expect() calls
+Ran 326 tests across 56 files. [92.95s]
