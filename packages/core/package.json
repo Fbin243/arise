@@ -1,6 +1,6 @@
 {
   "name": "@arise/core",
-  "version": "1.4.1",
+  "version": "1.4.8",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
