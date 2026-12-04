@@ -1,0 +1,57 @@
+Arise v1.4.1; cwd is the lab root; lab-repo is the registered fixture.
+$ sed -n 270,274p source/docs/api.md
+- `GET /api/config?scope=user|project&repo=...`: `{ scope, repo, path, exists, raw, value, effective }`; original YAML bytes, parsed file settings and effective merged/defaulted settings.
+- `PUT /api/config?scope=user|project&repo=...`: `{ value }` replaces general settings in the selected file, preserving existing `packs`. Alternatively, `{ raw }` validates and replaces the complete YAML file while retaining its formatting; this full-file form includes any `packs` content, so preserve unrelated settings explicitly.
+
+The CLI `arise config set --scope user --input config.json` and MCP `arise_config_set` accept exactly one of `raw` or `value`. Project scope requires a registered repository. Supplying both variants or embedding confirmation fields is rejected. Prefer pack settings endpoints for a pack-only change. Pack configuration's CLI inline, file and stdin JSON inputs reject overflowing numbers rather than silently transporting them as `null`.
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"raw": "configVersion: 1\npacks:\n  qa/local-fixture:\n    enabled: false\n"}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"value": {"configVersion": 1}}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ cat data/lab-repo/.arise/config.yaml
+configVersion: 1
+packs:
+  qa/local-fixture:
+    enabled: false
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"raw": "configVersion: 1\npacks:\n  qa/local-fixture:\n    enabled: false\n"}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ cat data/lab-repo/.arise/config.yaml
+configVersion: 1
+packs:
+  qa/local-fixture:
+    enabled: false
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"raw": "configVersion: 1\n# QA comparison 1\n", "value": {"configVersion": 1}}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ cat data/lab-repo/.arise/config.yaml
+configVersion: 1
+# QA comparison 1
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"raw": "configVersion: 1\npacks:\n  qa/local-fixture:\n    enabled: false\n"}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ cat data/lab-repo/.arise/config.yaml
+configVersion: 1
+packs:
+  qa/local-fixture:
+    enabled: false
+exit=0
+$ bin/lab-api PUT '/api/config?scope=project&repo=lab-repo' -d '{"raw": "configVersion: 1\n# QA comparison 2\n", "value": {"configVersion": 1}}' -o /dev/null -w 'HTTP %{http_code}
+'
+HTTP 200
+exit=0
+$ cat data/lab-repo/.arise/config.yaml
+configVersion: 1
+# QA comparison 2
+exit=0
