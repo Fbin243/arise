@@ -1,0 +1,25 @@
+Baseline: origin/main at 95ce6bd3, in the temporary issue-216-before-95ce6bd3 worktree.
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py start
+Exit code: 0. Preview healthy on port 7950.
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py url
+[one-time login URL redacted]
+Exit code: 0.
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py api PUT /api/pipelines/draft-preview '{"value":{"id":"draft-preview","steps":[{"id":"hold","uses":"approval","with":{"message":"Preview fixture"}}]}}'
+Exit code: 0. Output excerpt: {"ok":true,"id":"draft-preview","scope":"user"}; entry enabled, with no entry problems.
+
+In chrome-iso, open the login URL, reload Quests to load the fixture, select Pipeline → draft-preview. Emulate 1440x900 and then 390x844. For each run, wrap window.fetch so POST /api/requests records the JSON body and actual HTTP status, then holds the real response before returning it to the dashboard. Enter "First quest", click Issue quest, enter "Réparer la quête — 東京 🧭" while the button is disabled and reads Issuing…, then release the response.
+
+1440x900:
+POST /api/requests {"text":"First quest","source":"http","pipeline":"draft-preview"} → HTTP 201
+Pending: {"text":"Réparer la quête — 東京 🧭","button":"Issuing…","disabled":true,"requestCount":1}
+Completed: {"text":"","button":"Issue quest","disabled":false,"requestCount":1}
+
+390x844:
+POST /api/requests {"text":"First quest","source":"http","pipeline":"draft-preview"} → HTTP 201
+Pending: {"text":"Réparer la quête — 東京 🧭","button":"Issuing…","disabled":true,"requestCount":1}
+Completed: {"text":"","button":"Issue quest","disabled":false,"requestCount":1}
+
+$ python3 /Users/lap15223/.arise/scripts/arise-branch-preview.py stop
+stopped
+Exit code: 0.

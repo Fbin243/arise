@@ -1,0 +1,16 @@
+$ bun run test --test-name-pattern '^(a draft edited while issuing survives success until it is explicitly submitted|editing back to the submitted text still creates a new draft)$' --pass-with-no-tests
+$ bun scripts/test-phases.ts --test-name-pattern "^(a draft edited while issuing survives success until it is explicitly submitted|editing back to the submitted text still creates a new draft)\$" --pass-with-no-tests
+bun test v1.4.4 (38afee6c8)
+
+error: regex "^(a draft edited while issuing survives success until it is explicitly submitted|editing back to the submitted text still creates a new draft)$" matched 0 tests. Searched 1 file (skipping 1 test) [222.00ms]
+bun test v1.4.4 (38afee6c8)
+
+error: regex "^(a draft edited while issuing survives success until it is explicitly submitted|editing back to the submitted text still creates a new draft)$" matched 0 tests. Searched 22 files (skipping 156 tests) [1.69s]
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 0 pass
+ 11 skip
+ 0 fail
+Ran 11 tests across 665 files. [5.52s]
+
+Exit code: 0

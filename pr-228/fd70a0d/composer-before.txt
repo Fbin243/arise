@@ -1,0 +1,43 @@
+$ git rev-parse --short HEAD
+95ce6bd3
+Exit code: 0
+
+$ bun test packages/dashboard/src/pages/NewQuest.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/NewQuest.test.tsx:
+81 |     expect(view.prompt.disabled || view.prompt.readOnly).toBe(false);
+82 |     await view.edit(nextDraft);
+83 |     await view.finishFirst();
+84 |     expect(view.submit.textContent).toBe("Issue quest");
+85 |     expect(view.requests).toHaveLength(1);
+86 |     expect(view.prompt.value).toBe(nextDraft);
+                                   ^
+error: expect(received).toBe(expected)
+
+Expected: "  Réparer la quête — 東京 🧭  "
+Received: ""
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/issue-216-before-95ce6bd3/packages/dashboard/src/pages/NewQuest.test.tsx:86:31)
+(fail) a draft edited while issuing survives success until it is explicitly submitted [118.64ms]
+104 |     await view.edit("A different draft");
+105 |     await view.edit(originalPrompt);
+106 |     await view.finishFirst();
+107 |     expect(view.submit.textContent).toBe("Issue quest");
+108 |     expect(view.requests).toEqual([{ text: originalPrompt, source: "http" }]);
+109 |     expect(view.prompt.value).toBe(originalPrompt);
+                                    ^
+error: expect(received).toBe(expected)
+
+Expected: "First quest"
+Received: ""
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/issue-216-before-95ce6bd3/packages/dashboard/src/pages/NewQuest.test.tsx:109:31)
+(fail) editing back to the submitted text still creates a new draft [89.01ms]
+
+ 0 pass
+ 2 fail
+ 11 expect() calls
+Ran 2 tests across 1 file. [3.43s]
+
+Exit code: 1

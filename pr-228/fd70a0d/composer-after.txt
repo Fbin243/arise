@@ -1,0 +1,9 @@
+$ bun test packages/dashboard/src/pages/NewQuest.test.tsx packages/dashboard/src/pages/QuestsPage.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 3 pass
+ 0 fail
+ 22 expect() calls
+Ran 3 tests across 2 files. [2.57s]
+
+Exit code: 0
