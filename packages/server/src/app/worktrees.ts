@@ -2,6 +2,7 @@ import { type WorktreeListItem, type WorktreeSwitchPlan, planWorktreeSwitch } fr
 import { fallbackValue, ignoreFailure } from "@arise/sdk/ports";
 import { abortSession, type QuestRow } from "@arise/core";
 import type { QuestService } from "./quest-service.js";
+import { HttpError } from "./registry-store.js";
 
 function worktreesInUse(engine: QuestService, q: QuestRow): Map<string, string> {
   const used = new Map<string, string>();
@@ -13,7 +14,9 @@ function worktreesInUse(engine: QuestService, q: QuestRow): Map<string, string> 
 }
 
 export async function listWorktrees(engine: QuestService, questId: string): Promise<WorktreeListItem[]> {
-  const q = engine.store.quests.must(questId);
+  const q = engine.store.quests.get(questId);
+  if (!q) throw new HttpError(404, "not found");
+  if (q.repo_id === null) throw new HttpError(409, "quest has no repository");
   const used = worktreesInUse(engine, q);
   const list = await engine.ports.repo.workdirs(engine.config.repoRuntimeOf(questId).path);
   return list.map((w) => ({ dir: w.dir, branch: w.ref, head: w.head, current: w.dir === q.workdir, usedBy: used.get(w.dir) ?? null }));

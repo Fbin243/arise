@@ -221,18 +221,42 @@ describe("worktree switching", () => {
     return id;
   }
 
+  it("returns 404 when listing worktrees for an unknown quest", async () => {
+    const { app } = setup();
+    const response = await app.request("/api/quests/nope/worktrees");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not found" });
+  });
+
+  it("returns 409 when listing worktrees for a quest without a repository", async () => {
+    const { app, engine } = setup();
+    const id = engine.life.createQuest(null, "work", "simple");
+    const response = await app.request(`/api/quests/${id}/worktrees`);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "quest has no repository" });
+  });
+
   it("lists worktrees with current and usedBy markers", async () => {
     const ctx = setup({ workdirs: WT });
     const mine = questOn(ctx, "/wt/proj/arise_one");
     const other = questOn(ctx, "/wt/proj/arise_two");
-    const list = (await (await ctx.app.request(`/api/quests/${mine}/worktrees`)).json()) as {
-      dir: string;
-      current: boolean;
-      usedBy: string | null;
-    }[];
-    expect(list.find((w) => w.dir === "/wt/proj/arise_one")).toMatchObject({ current: true, usedBy: null });
-    expect(list.find((w) => w.dir === "/wt/proj/arise_two")).toMatchObject({ current: false, usedBy: other });
-    expect(list.find((w) => w.dir === "/wt/proj/arise_three")).toMatchObject({ current: false, usedBy: null });
+    const response = await ctx.app.request(`/api/quests/${mine}/worktrees`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      { dir: "/wt/proj/arise_one", branch: "arise/one", head: "1", current: true, usedBy: null },
+      { dir: "/wt/proj/arise_two", branch: "arise/two", head: "2", current: false, usedBy: other },
+      { dir: "/wt/proj/arise_three", branch: "arise/three", head: "3", current: false, usedBy: null },
+      { dir: "/wt/proj/arise_base", branch: "main", head: "4", current: false, usedBy: null },
+    ]);
+  });
+
+  it("returns 500 when the repository worktree listing fails", async () => {
+    const { app, engine, fake, rt } = setup();
+    const id = engine.life.createQuest(rt.id, "work", "simple");
+    fake.ports.repo.workdirs = () => Promise.reject(new Error("worktree listing failed"));
+    const response = await app.request(`/api/quests/${id}/worktrees`);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "worktree listing failed" });
   });
 
   it("ignores terminated quests when computing usedBy", async () => {

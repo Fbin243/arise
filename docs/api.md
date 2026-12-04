@@ -88,7 +88,10 @@ Create work with `POST /api/requests`, not `POST /api/quests`. The current ingre
 - `GET /api/quests/:id/timeline`: `{ transitions, costs }`.
 - `GET /api/quests/:id/transcript`: `{ sessions }`; unavailable transcripts return `503`, upstream errors `502`.
 - `GET /api/quests/:id/transcript-page?sessionId=...`: one explicit authorized session, with optional `limit` (1–50, default 20), `maxBytes` (1024–262144, default 65536), `deadlineMs` (100–5000, default 3000) and opaque `cursor`. Primary-session or indexed stored ownership is required; no session enumeration. Page includes text-only redacted messages, `nextCursor`, `truncated`, `completeness`, `consistency:"live"` and explicit evidence limits. The client and managed runtime contracts follow the exact dependency in `packages/adapters/package.json`; historical 2.3.x observations do not establish current compatibility, and upstream storage work remains unknown. Byte/count caps and cancellation do not prove upstream SQL boundedness. Errors preserve native codes: unsupported `501`, invalid cursor `400`, byte overflow `413`, deadline/cancellation `504`, upstream failure `502`; no fallback to the legacy transcript collection.
-- `GET /api/quests/:id/worktrees`: available worktrees.
+- `GET /api/quests/:id/worktrees`:
+  - `200 OK` for a repository-backed quest: an array of `{ dir, branch, head, current, usedBy }` worktree entries, which may be empty.
+  - `404 Not Found` for an unknown quest: `{"error":"not found"}`.
+  - `409 Conflict` for a quest without a repository: `{"error":"quest has no repository"}`.
 
 The dashboard embeds the workdir explorer on the right of the quest, with an independently scrolling, resizable file/diff pane. Selecting or closing files preserves the quest interaction draft. Both separators support pointer dragging and arrow keys; narrow screens stack the panes with vertical resizing. Existing `#/quests/:id/files?path=...` links open the same quest workspace with the file selected rather than navigating to a separate file-only page.
 
