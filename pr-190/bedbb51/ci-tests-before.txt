@@ -1,0 +1,20 @@
+$ gh run list --repo Fbin243/arise --branch arise/fix-worktree-list-errors-c8f5f837
+completed	failure	#184 [Daemon] Worktree list returns 500 for expected quest states	ci	arise/fix-worktree-list-errors-c8f5f837	pull_request	47397977930	6m10s	2026-12-04T18:27:49Z
+Exit code: 0
+
+$ gh run view 47397977930 --repo Fbin243/arise --log-failed | grep -E -B 16 -A 5 '\(fail\).*compiled normal acquisition' | head -25
+Relevant output:
+check	Run bun run test:coverage	2026-12-04T18:32:04.0873350Z error: mutex fixture barrier timed out: /private/var/folders/t3/_qgkw0ln1vl8_rrgh96799fm0000gn/T/arise-native-fixtures-uUdVG9/owned/case-0/control/participant-0-ready
+check	Run bun run test:coverage	2026-12-04T18:32:04.0903220Z (fail) compiled normal acquisition and two competing recoverers preserve the single held winner [10153.92ms]
+Exit code: 0
+
+$ gh run view 47397977930 --repo Fbin243/arise --log-failed | tail -180
+Relevant output:
+check	Run bun run test:coverage	2026-12-04T18:33:46.0610880Z (fail) visible-directory watchers debounce changes and stop cleanly [60000.00ms]
+check	Run bun run test:coverage	2026-12-04T18:33:46.0611930Z   ^ this test timed out after 60000ms.
+check	Run bun run test:coverage	2026-12-04T18:33:46.2063360Z  4111 pass
+check	Run bun run test:coverage	2026-12-04T18:33:46.2063500Z  33 skip
+check	Run bun run test:coverage	2026-12-04T18:33:46.2063640Z  2 fail
+check	Run bun run test:coverage	2026-12-04T18:33:46.2064210Z error: script "test:coverage" exited with code 1
+check	Run bun run test:coverage	2026-12-04T18:33:46.2067330Z ##[error]Process completed with exit code 1.
+Exit code: 0 (log retrieval; CI exited 1)

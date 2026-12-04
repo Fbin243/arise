@@ -1,0 +1,29 @@
+$ bun test --ci --parallel=4 --timeout 60000 packages/server/src/app/workdir-watch.test.ts packages/server/src/upgrade/native-mutex.test.ts packages/server/src/http/server.test.ts packages/cli/src/cli.test.ts
+bun test v1.4.4 (38afee6c8) 4x PARALLEL
+
+ 63 pass
+ 0 fail
+ 185 expect() calls
+Ran 63 tests across 4 files. [23.81s]
+Exit code: 0
+
+$ bun run check:fast
+$ bun run lint && bun run format:check && bun run typecheck && bun run test:fast
+$ biome lint . && bun scripts/rules.ts
+Checked 1560 files in 2s. No fixes applied.
+$ biome format .
+Checked 1556 files in 311ms. No fixes applied.
+$ bun scripts/typecheck.ts
+$ bun test --ci ./packages/sdk/src ./packages/core/src/fsm ./packages/core/src/registry/schemas ./packages/core/src/derive.test.ts ./packages/core/src/budget.test.ts ./packages/adapters/src/runtime-opencode/policy.test.ts ./packages/dashboard/src/settings.test.ts ./packages/dashboard/src/time.test.ts ./packages/dashboard/src/model-options.test.ts ./packages/dashboard/src/rank.test.ts
+bun test v1.4.4 (38afee6c8)
+
+ 262 pass
+ 0 fail
+ 1019 expect() calls
+Ran 262 tests across 47 files. [672.00ms]
+Exit code: 0
+
+$ bun run forbidden-paths
+$ bun scripts/forbidden-paths.ts
+forbidden-paths: tracked paths clean; no content or secret scan performed
+Exit code: 0
