@@ -1,0 +1,174 @@
+$ bun test packages/server/src/app/signal.test.ts packages/core/src/exec/step-batch.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/core/src/exec/step-batch.test.ts:
+88 |   await notifying.promise;
+89 |   t.life.terminate(t.questId, "stopped by human");
+90 |   expect(statesOf(t.d, t.questId).get("scout2")).toBe("cancelled");
+91 |   release.resolve();
+92 |   expect(await settled).toBe(false);
+93 |   expect(statesOf(t.d, t.questId).get("scout2")).toBe("cancelled");
+                                                      ^
+error: expect(received).toBe(expected)
+
+Expected: "cancelled"
+Received: "pending"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-quest-stop-state-470b549d/packages/core/src/exec/step-batch.test.ts:93:50)
+(fail) termination during settlement preserves a cancelled batch sibling [29.32ms]
+
+packages/server/src/app/signal.test.ts:
+63 |   expect(engine.store.stepState.list(id)).toEqual(
+64 |     expect.arrayContaining([expect.objectContaining({ stepId: "execute", state: "cancelled" })]),
+65 |   );
+66 |   const detail = await app.request(path);
+67 |   expect(detail.status).toBe(200);
+68 |   expect(await detail.json()).toMatchObject({
+                                   ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "activity": "exited",
+-   "needsHumanReason": null,
++   "activity": "blocked",
++   "branch": "arise/c6ee4492",
++   "costUsd": 0,
++   "costs": [],
++   "createdAt": 1796423802141,
++   "events": [
++     {
++       "detail": "active script",
++       "id": "5990f4dd-8935-4b8b-b0e1-35d8040404ab",
++       "kind": "queued",
++       "ts": 1796423802141,
++     },
++     {
++       "detail": "execute",
++       "id": "1e874fe3-b8f8-485b-b72e-4e566125cb8b",
++       "kind": "stage",
++       "ts": 1796423802141,
++     },
++     {
++       "detail": "execute",
++       "id": "b194a7dd-5b19-4f5e-9568-05aae63b3bf4",
++       "kind": "stage",
++       "ts": 1796423802142,
++     },
++     {
++       "detail": "stopped by human",
++       "id": "ebe983f1-c4dc-4b09-ab65-4f8cd9650242",
++       "kind": "terminated",
++       "ts": 1796423802148,
++     },
++     {
++       "detail": "{"stepId":"execute","runId":"fb5abd18-5e92-4751-bdda-8c8b71ef7527","before":"sha1","after":"sha1"}",
++       "id": "76af24e8-e5ce-4a70-8789-7d3dc0cf824d",
++       "kind": "workspace.range",
++       "ts": 1796423802149,
++     },
++     {
++       "detail": "error: step execute: timeout is not allowed while a step is cancelled",
++       "id": "cabf987e-d6c0-4ec9-9f50-bfd514bdb6ae",
++       "kind": "quest.blocked",
++       "ts": 1796423802149,
++     },
++   ],
++   "facts": {},
++   "fixLoops": 0,
++   "id": "c6ee4492-48fb-46ab-b2aa-73bc2ee218da",
++   "labels": {
++     "repo": "proj",
++   },
++   "lane": "done",
++   "needsHumanReason": "error: step execute: timeout is not allowed while a step is cancelled",
++   "pause": null,
++   "pipeline": "running-script",
++   "plan": null,
++   "progress": [
++     {
++       "id": "execute",
++       "status": "halted",
++     },
++     {
++       "id": "after",
++       "status": "pending",
++     },
++   ],
++   "prompt": "active script",
++   "repoId": "bb6fc024-f7c1-41aa-b361-c64710ecf9c9",
++   "route": null,
++   "sessionId": null,
++   "sessions": [],
++   "slug": null,
++   "stage": "failed",
++   "startedAt": 1796423802141,
+    "status": "terminated",
+    "steps": [
+-     ObjectContaining {
++     {
++       "attempts": 1,
++       "bot": null,
++       "detail": "stopped by human",
++       "enteredAt": 1796423802143,
+        "id": "execute",
++       "kind": "script",
++       "loops": {
++         "fail": 0,
++         "revise": 0,
++         "timeout": 0,
++       },
++       "maxWaitMin": null,
++       "needs": [],
++       "on": {},
++       "outputFile": null,
++       "resumes": 0,
++       "retries": 0,
++       "stage": "execute",
+        "status": "halted",
++       "timeoutMin": 90,
++       "updatedAt": 1796423802148,
+      },
+-     ObjectContaining {
++     {
++       "attempts": 0,
++       "bot": null,
++       "detail": null,
++       "enteredAt": null,
+        "id": "after",
++       "kind": "channel.send",
++       "loops": {
++         "fail": 0,
++         "revise": 0,
++         "timeout": 0,
++       },
++       "maxWaitMin": null,
++       "needs": [
++         "execute",
++       ],
++       "on": {},
++       "outputFile": null,
++       "resumes": 0,
++       "retries": 0,
++       "stage": "after",
+        "status": "pending",
++       "timeoutMin": 90,
++       "updatedAt": 1796423802142,
+      },
+    ],
++   "title": "active script",
++   "updatedAt": 1796423802149,
++   "worktree": "/tmp/fake-worktree",
+  }
+
+- Expected  - 4
++ Received  + 117
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise/arise_fix-quest-stop-state-470b549d/packages/server/src/app/signal.test.ts:68:31)
+(fail) stops an active script without blocking the terminated quest [35.62ms]
+
+ 14 pass
+ 2 fail
+ 47 expect() calls
+Ran 16 tests across 2 files. [2.84s]
+
+Exit code: 1

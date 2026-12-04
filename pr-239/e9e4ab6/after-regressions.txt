@@ -1,0 +1,9 @@
+$ bun test packages/server/src/app/signal.test.ts packages/core/src/exec/step-batch.test.ts packages/core/src/recovery/recovery.test.ts packages/dashboard/src/pages/quest-running.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+ 43 pass
+ 0 fail
+ 179 expect() calls
+Ran 43 tests across 4 files. [3.51s]
+
+Exit code: 0
