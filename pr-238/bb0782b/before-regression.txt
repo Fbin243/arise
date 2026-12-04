@@ -1,0 +1,47 @@
+$ git rev-parse HEAD
+bf9df6dff1f67b0a569fa9714af1cd0d4ef44e05
+$ bun test packages/dashboard/src/pages/quest-repository.test.tsx
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/quest-repository.test.tsx:
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+125 |     await issueQuest(view.host, selection);
+126 |     await waitFor(() => responses[0], "POST /api/requests");
+127 |     expect(responses).toEqual([201]);
+128 |     const quest = s.engine.store.quests.all()[0];
+129 |     if (!quest) throw new Error("The accepted request did not persist a quest");
+130 |     expect(quest.repo_id).toBe(second.id);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: "bf1b762c-ce06-4eb1-ae8f-2568acac6480"
+Received: "74e21144-e29f-4b27-9d1b-43128fe0a57e"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-234-before/packages/dashboard/src/pages/quest-repository.test.tsx:130:27)
+(fail) Project default issues to the second checkout and survives a board refresh [255.00ms]
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+Encountered two children with the same key, `proj`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+125 |     await issueQuest(view.host, selection);
+126 |     await waitFor(() => responses[0], "POST /api/requests");
+127 |     expect(responses).toEqual([201]);
+128 |     const quest = s.engine.store.quests.all()[0];
+129 |     if (!quest) throw new Error("The accepted request did not persist a quest");
+130 |     expect(quest.repo_id).toBe(second.id);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: "d3e8f746-24f6-4e3c-a24f-4b30adf2a624"
+Received: "54c8da27-3cc8-438e-81d1-5ad0790ecf6c"
+
+      at <anonymous> (/Users/lap15223/.arise/worktrees/arise-234-before/packages/dashboard/src/pages/quest-repository.test.tsx:130:27)
+(fail) explicit Repository choice issues to the second checkout and survives a board refresh [265.48ms]
+
+ 0 pass
+ 2 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [3.10s]
+Exit: 1

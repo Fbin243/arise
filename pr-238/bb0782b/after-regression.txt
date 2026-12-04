@@ -1,0 +1,11 @@
+$ bun test packages/dashboard/src/repository-options.test.ts packages/dashboard/src/pages/NewQuest.test.tsx packages/dashboard/src/pages/quest-repository.test.tsx packages/dashboard/src/pages/QuestsPage.test.tsx packages/dashboard/src/pages/ConfigPage.test.tsx packages/server/src/app/requests.test.ts packages/server/src/app/quest-create.test.ts
+bun test v1.4.4 (38afee6c8)
+
+packages/dashboard/src/pages/quest-repository.test.tsx:
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+ 53 pass
+ 0 fail
+ 228 expect() calls
+Ran 53 tests across 7 files. [5.22s]
+Exit: 0
