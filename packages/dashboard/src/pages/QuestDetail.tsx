@@ -8,7 +8,8 @@ import { api, prOf, type QuestDetail } from "../api";
 import { formatDuration } from "../lanes";
 import { shortTitle } from "../title";
 import { TranscriptPanel } from "../TranscriptPanel";
-import { PlanPanel } from "../PlanPanel";
+import { DecisionPanel, type SubmissionLock } from "../DecisionPanel";
+import { decisionOf } from "../decision-context";
 import { useNow } from "./QuestBoard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FactsPanel } from "../components/FactsPanel";
@@ -55,12 +56,10 @@ function elapsedEnd(data: { stage: string; updatedAt: number; pause?: { reason: 
 
 interface Flags {
   pr: ReturnType<typeof prOf>;
-  planState: string | undefined;
   blocked: boolean;
   needsGuidance: boolean;
   paused: boolean;
   canPause: boolean;
-  canApprove: boolean;
 }
 
 function flagsOf(data: QuestDetail): Flags {
@@ -71,66 +70,68 @@ function flagsOf(data: QuestDetail): Flags {
   const paused = data.pause !== null && data.pause !== undefined;
   return {
     pr,
-    planState,
     blocked,
     needsGuidance: blocked && pr === null,
     paused,
     canPause: !paused && !blocked && data.lane !== "cleared" && data.stage !== "done",
-    canApprove: data.lane === "needs_you" && (pr !== null || planState === "approval" || awaitingApproval),
   };
 }
 
-function useQuestActions(id: string, onRestart: () => void) {
-  const qc = useQueryClient();
-  const refresh = () => void qc.invalidateQueries();
-  const act = useMutation({ mutationFn: (a: "approve" | "reject" | "stop" | "retry") => api.act(id, a), onSuccess: refresh });
-  const restart = useMutation({
-    mutationFn: () => api.restartQuest(id),
-    onSuccess: () => {
-      onRestart();
-      refresh();
-    },
-  });
-  const pauseQuest = useMutation({ mutationFn: () => api.pause(id), onSuccess: refresh });
-  return { act, restart, pauseQuest };
-}
+const lockedActions = { stop: api.stop, reject: api.reject, retry: api.retry, restart: api.restartQuest };
+type LockedAction = keyof typeof lockedActions;
 
-type QuestActions = ReturnType<typeof useQuestActions>;
+function useLockedAction(id: string, lock: SubmissionLock, onRestart: () => void) {
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (action: LockedAction) => lockedActions[action](id),
+    onSuccess: (_result, action) => {
+      if (action === "restart") onRestart();
+      return client.invalidateQueries();
+    },
+    onSettled: lock.release,
+  });
+  return (action: LockedAction) => {
+    if (lock.acquire()) mutation.mutate(action);
+  };
+}
 
 function ActionBar({
   data,
   flags,
-  actions: m,
-  onRestart,
+  hasDecision,
+  lock,
 }: {
   data: QuestDetail;
   flags: Flags;
-  actions: QuestActions;
-  onRestart: () => void;
+  hasDecision: boolean;
+  lock: SubmissionLock;
 }) {
-  const { pr, planState, blocked, paused, canPause, canApprove } = flags;
+  const { pr, blocked, paused, canPause } = flags;
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const closeRestart = () => setConfirmRestart(false);
+  const submit = useLockedAction(data.id, lock, closeRestart);
+  const client = useQueryClient();
+  const pause = useMutation({ mutationFn: () => api.pause(data.id), onSuccess: () => client.invalidateQueries() });
   return (
+    <>
     <div className={actions}>
-      {canApprove && (
-        <button type="button" className={primaryButton} onClick={() => m.act.mutate("approve")}>
-          <ActionLabel icon="approve" label={planState === "approval" ? "Approve plan" : "Approve"} showLabel />
-        </button>
-      )}
       {(blocked || paused) && (
-        <button type="button" className={button} onClick={() => m.act.mutate("retry")}>
+        <button type="button" className={button} disabled={lock.pending} onClick={() => submit("retry")}>
           <ActionLabel icon="play" label={paused ? "Resume now" : "Re-arise"} />
         </button>
       )}
-      {canPause && <PauseButton pending={m.pauseQuest.isPending} onPause={() => m.pauseQuest.mutate()} />}
+      {canPause && <PauseButton pending={pause.isPending} onPause={() => pause.mutate()} />}
       {(blocked || paused) && (
-        <button type="button" className={ghostButton} onClick={onRestart}>
+        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => setConfirmRestart(true)}>
           <ActionLabel icon="reset" label="Restart from beginning" />
         </button>
       )}
-      <button type="button" className={ghostButton} onClick={() => m.act.mutate("reject")}>
-        <ActionLabel icon="close" label="Reject" />
-      </button>
-      <button type="button" className={dangerButton} onClick={() => m.act.mutate("stop")}>
+      {!hasDecision && (
+        <button type="button" className={ghostButton} disabled={lock.pending} onClick={() => submit("reject")}>
+          <ActionLabel icon="close" label="Reject" />
+        </button>
+      )}
+      <button type="button" className={dangerButton} disabled={lock.pending} onClick={() => submit("stop")}>
         <ActionLabel icon="stop" label="Stop" />
       </button>
       {pr && (
@@ -140,6 +141,19 @@ function ActionBar({
       )}
       {data.sessionId && <ExternalLink href={`openchamber://session/${encodeURIComponent(data.sessionId)}`}>Open in OpenChamber</ExternalLink>}
     </div>
+    <Presence show={confirmRestart}>
+      <ConfirmDialog
+        title="Restart from the beginning?"
+        confirmLabel="Restart"
+        danger
+        disabled={lock.pending}
+        onConfirm={() => submit("restart")}
+        onCancel={closeRestart}
+      >
+        <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
+      </ConfirmDialog>
+    </Presence>
+    </>
   );
 }
 
@@ -239,10 +253,9 @@ function SessionIds({ data }: { data: QuestDetail }) {
 }
 
 const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
-  const [confirmRestart, setConfirmRestart] = useState(false);
-  const m = useQuestActions(data.id, () => setConfirmRestart(false));
   const flags = flagsOf(data);
   const repository = useMemo(() => repositoryContext(data.facts), [data.facts]);
+  const decision = useMemo(() => decisionOf(data), [data]);
   const activeAgents = useMemo(() => data.steps.flatMap((step) =>
     step.kind === "agent" && step.status === "running" && step.bot !== null
       ? [{ agent: step.bot, startedAt: step.enteredAt }]
@@ -258,8 +271,10 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
         <SessionIds data={data} />
         <Elapsed data={data} />
       </p>
-      {data.needsHumanReason && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
-      <ActionBar data={data} flags={flags} actions={m} onRestart={() => setConfirmRestart(true)} />
+      {data.needsHumanReason && decision?.kind !== "pr" && <p className={`${reason} mb-3`}>{data.needsHumanReason}</p>}
+      <DecisionPanel id={data.id} decision={decision} toolbar={(lock) => (
+        <ActionBar data={data} flags={flags} lock={lock} hasDecision={decision !== null} />
+      )} />
       {flags.needsGuidance && <GuidanceForm id={data.id} />}
       <Collapsible title="Details">
         <DetailLinks facts={data.facts} />
@@ -269,24 +284,11 @@ const DetailBody = memo(function DetailBody({ data }: { data: QuestDetail }) {
       </Collapsible>
       <TranscriptPanel key={`logs-${data.id}`} questId={data.id} running={data.activity === "active"} activeAgents={activeAgents} />
       <SteerForm id={data.id} />
-      <PlanPanel data={data} />
       <TimelineClock id={data.id} live={data.activity === "active"} />
       <FactsPanel questId={data.id} facts={data.facts} />
       <Collapsible title="Events">
         <EventsTable events={data.events} />
       </Collapsible>
-      <Presence show={confirmRestart}>
-        <ConfirmDialog
-          title="Restart from the beginning?"
-          confirmLabel="Restart"
-          danger
-          disabled={m.restart.isPending}
-          onConfirm={() => m.restart.mutate()}
-          onCancel={() => setConfirmRestart(false)}
-        >
-          <p className="text-sm text-muted">Every step runs again. Re-arise continues from the step that failed instead.</p>
-        </ConfirmDialog>
-      </Presence>
     </RepositoryLinks.Provider>
   );
 });

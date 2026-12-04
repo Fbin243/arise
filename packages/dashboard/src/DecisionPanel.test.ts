@@ -4,7 +4,8 @@ import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import type { QuestDetail } from "./api";
 import * as markdown from "./markdown-content";
-import { PlanPanel } from "./PlanPanel";
+import { decisionOf } from "./decision-context";
+import { DecisionPanel } from "./DecisionPanel";
 
 const window = new Window({ url: "http://quest.test" });
 const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -42,9 +43,11 @@ function harness() {
   const client = new QueryClient();
   return {
     host,
-    render: (data = quest) => act(async () => root.render(
-      createElement(QueryClientProvider, { client }, createElement(PlanPanel, { data })),
-    )),
+    render: (data = quest) => act(async () => {
+      const decision = decisionOf(data);
+      if (!decision) throw new Error("Missing approval fixture");
+      root.render(createElement(QueryClientProvider, { client }, createElement(DecisionPanel, { id: data.id, decision })));
+    }),
     close: async () => {
       await act(async () => root.unmount());
       client.clear();
@@ -115,9 +118,21 @@ test("both modes share a focusable scroll area; a new revision resets the view b
     expect(host.querySelector("button[aria-pressed]")?.getAttribute("aria-pressed")).toBe("false");
     expect(host.querySelector('[aria-label="Plan preview"] strong')?.textContent).toBe("backups");
     expect(host.textContent).toContain("Plan · revision 2");
-    expect(host.querySelector("textarea")).toBe(feedback);
-    expect(feedback.value).toBe("Keep this draft");
+    expect(host.querySelector("textarea")?.value).toBe("Keep this draft");
     expect(host.querySelector<HTMLButtonElement>("textarea + div button")?.disabled).toBe(false);
+  } finally {
+    await close();
+  }
+});
+
+test("empty plan approval identifies the revision and has an explicit fallback", async () => {
+  const { host, render, close } = harness();
+  try {
+    if (!quest.plan) throw new Error("Missing plan fixture");
+    await render({ ...quest, plan: { ...quest.plan, text: " \n " } });
+    expect(host.querySelector("section > div > h3")?.textContent).toBe("Plan · revision 1");
+    expect(host.querySelector('[aria-label="Plan preview"]')?.textContent).toBe("No additional details were supplied.");
+    expect(host.querySelector("footer")?.textContent).toContain("Approve");
   } finally {
     await close();
   }
