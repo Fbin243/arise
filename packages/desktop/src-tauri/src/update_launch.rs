@@ -135,6 +135,18 @@ pub fn spawn(
     }
 }
 
+fn unacknowledged(plan: &Plan, launch: &Launch) -> Result<Launch, String> {
+    let current = load(plan)?;
+    if current.id != launch.id
+        || !current.issued
+        || plan.candidate_pid.is_some()
+        || plan.candidate_stamp.is_some()
+    {
+        return Err("candidate does not match the unacknowledged launch".into());
+    }
+    Ok(current)
+}
+
 fn disarm_exited(
     plan: &Plan,
     launch: &Launch,
@@ -146,18 +158,33 @@ fn disarm_exited(
     else {
         return Ok(None);
     };
-    let mut current = load(plan)?;
-    if current.id != launch.id
-        || !current.issued
-        || plan.candidate_pid.is_some()
-        || plan.candidate_stamp.is_some()
-    {
-        return Err("exited candidate does not match the unacknowledged launch".into());
-    }
+    let mut current = unacknowledged(plan, launch)?;
     current.cancelled = true;
     current.issued = false;
     save(plan, &current)?;
     Ok(Some(status))
+}
+
+fn stop_unregistered(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), String> {
+    if !unacknowledged(plan, launch)?.cancelled {
+        return Err("candidate cancellation was not persisted; restoration refused".into());
+    }
+    let stopped = child.kill();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if disarm_exited(plan, launch, child)?.is_some() {
+            return Ok(());
+        }
+        if let Err(error) = stopped {
+            return Err(format!("cannot stop unregistered candidate: {error}"));
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                "cannot confirm unregistered candidate shutdown; restoration refused".into(),
+            );
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
 }
 
 fn check_child(plan: &Plan, launch: &Launch, child: &mut Child) -> Result<(), String> {
@@ -263,6 +290,10 @@ fn cancellation_receipt(
             return Ok(Some(receipt));
         }
         if Instant::now() >= deadline {
+            if let Some(process) = child {
+                stop_unregistered(plan, launch, process)?;
+                return Ok(None);
+            }
             return Err("issued candidate has not registered; restoration refused".into());
         }
         std::thread::sleep(Duration::from_millis(25));
@@ -391,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn a_live_child_without_a_receipt_leaves_its_intent_issued() {
+    fn a_live_child_from_a_different_launch_is_not_stopped() {
         let mut native = crate::update_helper::tests::isolated();
         let launch = prepare(&mut native.plan);
         assert!(launch.is_ok());
@@ -400,14 +431,18 @@ mod tests {
         assert!(child.is_ok());
         let Ok(mut child) = child else { return };
         let outcome = wait_for_receipt(&native.plan, &launch, &mut child, Duration::ZERO);
-        let id = launch.id.clone();
+        let replacement = prepare(&mut native.plan);
+        assert!(replacement.is_ok());
+        let Ok(replacement) = replacement else { return };
         let mut tracked = (launch, child);
         let cancellation = cancel_with_wait(&mut native.plan, Some(&mut tracked), Duration::ZERO);
+        let status = tracked.1.try_wait();
         assert!(tracked.1.kill().is_ok());
         assert!(tracked.1.wait().is_ok());
+        assert!(matches!(status, Ok(None)));
         assert!(outcome.is_err_and(|error| error.contains("handshake did not complete")));
         assert!(cancellation.is_err_and(|error| error.contains("restoration refused")));
-        assert!(load(&native.plan).is_ok_and(|intent| intent.id == id && intent.issued));
+        assert!(load(&native.plan).is_ok_and(|intent| intent.id == replacement.id && intent.issued));
         assert!(native
             .plan
             .work

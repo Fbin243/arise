@@ -121,6 +121,40 @@ fn candidate_exit_during_cancellation_allows_restoration_and_relaunch() {
     assert_restoration_and_relaunch(native);
 }
 
+#[test]
+fn hung_unregistered_candidate_is_stopped_before_restoring_and_relaunching() {
+    let mut native = tests::isolated();
+    let macos = native.plan.app.join("Contents/MacOS");
+    assert!(fs::create_dir_all(&macos).is_ok());
+    let executable = macos.join("arise-desktop");
+    assert!(fs::write(&executable, "#!/bin/sh\nexec /bin/sleep 120\n").is_ok());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(fs::set_permissions(executable, fs::Permissions::from_mode(0o700)).is_ok());
+    }
+    assert!(native.plan.persist("checking").is_ok());
+    let (stdout, stderr) = (native.log(), native.log());
+    assert!(stdout.is_ok() && stderr.is_ok());
+    let (Ok(stdout), Ok(stderr)) = (stdout, stderr) else {
+        return;
+    };
+    let launched = crate::update_launch::spawn(&mut native.plan, stdout, stderr);
+    assert!(launched.is_ok());
+    let Ok((launch, mut child)) = launched else {
+        return;
+    };
+    assert!(crate::update_launch::wait_for_receipt(
+        &native.plan,
+        &launch,
+        &mut child,
+        Duration::ZERO
+    )
+    .is_err_and(|error| error.contains("handshake did not complete")));
+    native.child = Some((launch, child));
+    assert_restoration_and_relaunch(native);
+}
+
 fn assert_restoration_and_relaunch(mut native: Native) {
     let root = native
         .plan
@@ -133,7 +167,19 @@ fn assert_restoration_and_relaunch(mut native: Native) {
     assert!(fs::copy("/usr/bin/true", previous.join("arise-desktop")).is_ok());
     assert!(fs::copy("/usr/bin/true", native.plan.work.join("home-worker")).is_ok());
     assert!(fs::write(native.plan.app.join("failed-candidate"), "retained").is_ok());
-    assert!(native.restore().is_ok());
+    let restored = native.restore();
+    if let Some((_, child)) = &mut native.child {
+        let status = child.try_wait();
+        if matches!(status, Ok(None)) {
+            assert!(child.kill().is_ok());
+            assert!(child.wait().is_ok());
+        }
+        assert!(
+            status.is_ok_and(|status| status.is_some_and(|exit| !exit.success())),
+            "candidate must be reaped before restoration: {restored:?}"
+        );
+    }
+    assert!(restored.is_ok(), "{restored:?}");
     assert!(native
         .plan
         .app
