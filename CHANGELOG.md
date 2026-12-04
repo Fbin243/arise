@@ -17,7 +17,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - The quest board has no pagination: each column shows its 10 newest quests and a Show more button under the column adds 10 at a time. Page find still reveals a hidden quest.
 - Quest lanes are `needs_you`, `working`, `waiting` and `done`. The `ready` lane is removed: an approved pull request with green CI shows as `mergeable` in Waiting. The `cleared` lane and status are renamed to `done`, and "Quest cleared" reads "Quest done" in the CLI, dashboard and channels. Status hints with lane `ready` or `cleared` are ignored.
-- Paginated lists show the first two and last two pages around the highlighted current page, with `…` between, and a Go to page field when there are more than five pages.
+- Paginated lists use `react-paginate` with Arise's theme, focus indicators and keyboard shortcuts. They show the first two and last two pages around the highlighted current page, with `…` between, and a Go to page field when there are more than five pages.
 - Dashboard keyboard shortcuts are now called the keymap. Saved shortcut overrides move to the keymap automatically; Cmd+K and Cmd+F are extra keys of the palette and page find actions instead of separate actions.
 
 ### Fixed
