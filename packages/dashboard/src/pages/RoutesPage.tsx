@@ -5,6 +5,8 @@ import { useLiveQuery } from "../refresh-guard";
 import { api, problemsOf } from "../api";
 import type { RoutePreview } from "../api";
 import { Badge } from "../components/Badge";
+import { CodeBlock } from "../components/LogBlock";
+import { yamlBlock } from "../log-format";
 import { ChannelPipelines } from "../components/ChannelPipelines";
 import { EmptyState, ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
@@ -60,7 +62,7 @@ function Resolution({ data }: { data: RoutePreview }) {
         <span className="font-mono text-md">{data.pipeline}</span>
       </div>
       <p className="text-sm text-muted">{data.reason}</p>
-      {Object.keys(data.with).length > 0 && <pre className="font-mono text-xs wrap-anywhere">{JSON.stringify(data.with, null, 2)}</pre>}
+      {Object.keys(data.with).length > 0 && <CodeBlock block={yamlBlock(data.with)} />}
       {data.router !== null && <p className="text-sm">Would ask the router to pick from: {data.router.pipelines.join(", ")}</p>}
       <ProblemList problems={data.problems} />
     </div>

@@ -4,6 +4,7 @@ import { Dropdown } from "../components/Dropdown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, problemsOf } from "../api";
 import type { EntryDetail } from "../api";
+import { CodeEditor } from "../components/CodeEditor";
 import { DagView } from "../components/DagView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
@@ -22,15 +23,15 @@ type StepAction = { kind: "edit" | "delete"; step: StepSource; update: typeof up
 function StepEditor({ step, apply, close }: {
   step: StepSource; apply: (replacement: string) => string | null; close: () => void;
 }) {
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = useRef<HTMLElement>(null);
   const [text, setText] = useState(step.text);
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <ConfirmDialog title={`Edit step ${step.id}`} confirmLabel="Apply" initialFocus={area} onCancel={close} onConfirm={() => setProblem(apply(text))}>
       <label className="flex min-w-0 flex-col gap-1.5">
         <span className={fieldLabel}>Step YAML</span>
-        <textarea ref={area} spellCheck={false} rows={10} className={`${field} w-full resize-y font-mono`}
-          value={text} onChange={(event) => { setText(event.target.value); setProblem(null); }} />
+        <CodeEditor focusRef={area} language="yaml" ariaLabel="Step YAML" minHeight="12rem"
+          value={text} onChange={(next) => { setText(next); setProblem(null); }} />
       </label>
       {problem !== null && <div role="alert"><ProblemList problems={[problem]} /></div>}
     </ConfirmDialog>

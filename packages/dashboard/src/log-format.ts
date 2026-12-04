@@ -1,3 +1,5 @@
+import { stringify } from "yaml";
+
 export type LogBlockKind = "json" | "code" | "shell" | "diff" | "text";
 
 export interface LogBlock {
@@ -81,7 +83,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function jsonBlock(value: unknown, label = ""): LogBlock {
+export function jsonBlock(value: unknown, label = ""): LogBlock {
   return { kind: "json", language: "json", label, text: JSON.stringify(value, null, 2) };
 }
 
@@ -151,6 +153,36 @@ export function toolOutputBlocks(name: string, input: string, output: string): L
   const language = path === undefined ? undefined : languageOfPath(path);
   if (language !== undefined && /^read/i.test(name)) return [{ kind: "code", language, label: "", text: output }];
   return [textBlock(output)];
+}
+
+export function shellBlock(text: string, label = ""): LogBlock {
+  return { kind: "shell", language: "bash", label, text };
+}
+
+export function yamlBlock(value: unknown, label = ""): LogBlock {
+  return { kind: "code", language: "yaml", label, text: stringify(value).trimEnd() };
+}
+
+export function codeBlock(text: string, language: string, label = ""): LogBlock {
+  return { kind: "code", language, label, text };
+}
+
+export function diffBlock(text: string, label = ""): LogBlock {
+  return { kind: "diff", language: "diff", label, text };
+}
+
+const textCache = new Map<string, LogBlock>();
+
+export function textFormat(text: string): LogBlock {
+  const cached = textCache.get(text);
+  if (cached) return cached;
+  const value = parseJson(text);
+  let block = textBlock(text);
+  if (value !== undefined) block = jsonBlock(value);
+  else if (looksLikeDiff(text)) block = diffBlock(text);
+  if (textCache.size > 500) textCache.clear();
+  textCache.set(text, block);
+  return block;
 }
 
 export interface ToolLog {

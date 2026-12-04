@@ -246,7 +246,7 @@ test("freeform answers preserve their draft when approval fails and refresh the 
     if (!answers) throw new Error("Missing freeform answers");
     const send = decisionButton(view.host, "Send answers");
     expect(send.disabled).toBe(true);
-    expect(view.host.querySelector('[aria-label="Decision details"] pre')?.textContent).toBe("Describe the rollout.");
+    expect(view.host.querySelector('[aria-label="Decision details"] [aria-label="Open questions"]')?.textContent).toBe("Describe the rollout.");
     await edit(answers, "Use a canary");
     await act(async () => { decisionButton(view.host, "Approve").click(); send.click(); });
     await act(async () => { await Bun.sleep(10); });

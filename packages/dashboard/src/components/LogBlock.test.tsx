@@ -2,8 +2,8 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
-import { toolBlocks } from "../log-format";
-import { HIGHLIGHT_LIMIT, LogBlocks } from "./LogBlock";
+import { textFormat, toolBlocks, yamlBlock } from "../log-format";
+import { CodeBlock, HIGHLIGHT_LIMIT, LogBlocks } from "./LogBlock";
 import { Markdown } from "./Markdown";
 
 const window = new Window({ url: "http://log-block.test/" });
@@ -88,5 +88,15 @@ describe("log blocks", () => {
     expect(blocks[0]?.querySelector(".hljs-keyword")?.textContent).toBe("const");
     expect(blocks[1]?.querySelector("[class^='hljs-']")).toBeNull();
     expect(blocks[1]?.textContent).toBe("const b\n");
+  });
+
+  it("renders standalone yaml and json blocks with the full text when asked", async () => {
+    const lines = Array.from({ length: 200 }, (_, index) => `{"n":${String(index)}}`).join(",");
+    const view = await render(<><CodeBlock block={yamlBlock({ run: "deploy" })} document="yaml" /><CodeBlock block={textFormat(`[${lines}]`)} document="full" full /></>);
+    const yaml = view.querySelector<HTMLElement>("[data-find-document='yaml']");
+    expect(yaml?.querySelector("code")?.className).toBe("language-yaml");
+    expect(yaml?.querySelector(".hljs-attr")?.textContent).toBe("run:");
+    expect(view.querySelector("button[aria-label='Show full value']")).toBeNull();
+    expect(view.querySelector("[data-find-document='full']")?.textContent).toBe(textFormat(`[${lines}]`).text);
   });
 });

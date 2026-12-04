@@ -9,6 +9,8 @@ All notable changes to this project are documented in this file. The format is b
 - Quest pull requests include a test evidence section: a verification table with the duration and a collapsible output tail of every command, the implementer's notes from `.arise-evidence/evidence.md`, and screenshots pushed to the `arise-evidence` branch. The `.arise-evidence` folder is never committed, and the pull request step parks the quest for a human when the notes are missing.
 - Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.
 - Live log tool input and output render as formatted blocks: JSON is pretty-printed, code and shell commands get syntax highlighting by language, diffs are colored and plain text stays plain. Code fences in agent messages are highlighted too.
+- The same formatting applies across the dashboard: step output, event details, trigger actions and route inputs (YAML), extension trust diffs, provider commands, test panel output and guardrail decisions.
+- Dashboard YAML, JSON and Markdown editors (config, registry, step YAML, guardrails, facts, integrations, packs, JSON fields, webhook payloads and data import) use CodeMirror with line numbers and syntax highlighting, loaded only on pages that show an editor.
 
 ### Fixed
 

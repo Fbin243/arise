@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { blockKey, languageOfPath, toolBlocks, toolInputBlocks, toolOutputBlocks } from "./log-format";
+import { blockKey, codeBlock, diffBlock, jsonBlock, languageOfPath, shellBlock, textFormat, toolBlocks, toolInputBlocks, toolOutputBlocks, yamlBlock } from "./log-format";
 
 describe("log format", () => {
   it("maps file paths to highlight languages", () => {
@@ -62,5 +62,22 @@ describe("log format", () => {
     expect(blockKey("0:input", [{ kind: "text", language: "plaintext", label: "", text: "a" }], 0)).toBe("0:input");
     const two = toolInputBlocks("bash", '{"command":"ls","workdir":"/tmp"}');
     expect(blockKey("0:input", two, 1)).toBe("0:input:1");
+  });
+
+  it("formats free text by what it contains and caches the result", () => {
+    const json = textFormat('{"a":[1,2]}');
+    expect(json).toEqual({ kind: "json", language: "json", label: "", text: '{\n  "a": [\n    1,\n    2\n  ]\n}' });
+    expect(textFormat('{"a":[1,2]}')).toBe(json);
+    expect(textFormat("--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b").kind).toBe("diff");
+    expect(textFormat("{not json").kind).toBe("text");
+    expect(textFormat("plain words")).toEqual({ kind: "text", language: "plaintext", label: "", text: "plain words" });
+  });
+
+  it("builds yaml, shell, diff, json and code blocks", () => {
+    expect(yamlBlock({ run: "echo", with: { a: 1 } })).toEqual({ kind: "code", language: "yaml", label: "", text: "run: echo\nwith:\n  a: 1" });
+    expect(shellBlock("ls -la", "cmd")).toEqual({ kind: "shell", language: "bash", label: "cmd", text: "ls -la" });
+    expect(diffBlock("+a").kind).toBe("diff");
+    expect(jsonBlock({ ok: true }).text).toBe('{\n  "ok": true\n}');
+    expect(codeBlock("# Title", "markdown")).toEqual({ kind: "code", language: "markdown", label: "", text: "# Title" });
   });
 });

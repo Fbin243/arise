@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemsOf, type ConfigView } from "../api";
+import { CodeEditor } from "../components/CodeEditor";
 import { EditorLayout } from "../components/EditorLayout";
 import { ErrorState, ProblemList, Skeleton } from "../components/EmptyState";
 import { Reveal } from "../components/Reveal";
@@ -8,7 +9,7 @@ import { PageLayout, PageTitle } from "../components/Page";
 import { useToast } from "../components/Toast";
 import { useScope } from "../scope";
 import { validateSavedFile, validateYamlDraft } from "../editor-validation";
-import { field, fieldLabel, hint, meta } from "../ui";
+import { fieldLabel, hint, meta } from "../ui";
 import { useEditorDraft } from "../editor-draft";
 import { RefreshBoundary, useLiveQuery, useProtectDraft } from "../refresh-guard";
 
@@ -46,16 +47,13 @@ function Editor({ view, queryKey }: { view: ConfigView; queryKey: QueryKey }) {
       <ProblemList problems={view.problems ?? []} />
       <label className="flex min-w-0 flex-col gap-2">
         <span className={fieldLabel}>Config YAML</span>
-        <textarea
-          className={`${field} min-h-96 w-full resize-y font-mono text-sm leading-relaxed`}
-          rows={24}
-          wrap="off"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
+        <CodeEditor
+          language="yaml"
+          ariaLabel="Config YAML"
+          minHeight="24rem"
           value={draft}
           disabled={save.isPending}
-          onChange={(event) => { setDraft(event.target.value); setProblems([]); }}
+          onChange={(next) => { setDraft(next); setProblems([]); }}
           onKeyDown={(event) => {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
               event.preventDefault();

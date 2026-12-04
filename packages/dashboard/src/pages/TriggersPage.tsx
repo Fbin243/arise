@@ -2,6 +2,8 @@ import { useLiveQuery } from "../refresh-guard";
 import { useMemo, useState } from "react";
 import { api, type CompiledTrigger } from "../api";
 import { Badge } from "../components/Badge";
+import { CodeBlock } from "../components/LogBlock";
+import { yamlBlock } from "../log-format";
 import { EmptyState, ErrorState, Skeleton } from "../components/EmptyState";
 import { FilterBar } from "../components/FilterBar";
 import { Pager, usePaging } from "../components/Pager";
@@ -42,7 +44,7 @@ function DerivedDetail({ row }: { row: CompiledTrigger }) {
         {row.concurrency !== null && <dt className="text-dim">concurrency</dt>}
         {row.concurrency !== null && <dd>{String(row.concurrency)}</dd>}
       </dl>
-      <pre className="max-h-64 overflow-auto font-mono text-xs">{JSON.stringify(row.action, null, 2)}</pre>
+      <CodeBlock block={yamlBlock(row.action)} className="m-0 max-h-64 overflow-auto border border-line bg-panel px-2 py-1.5 text-xs" />
     </div>
   );
 }

@@ -136,5 +136,4 @@ export const toolStatusTone: Record<Extract<TranscriptEntry, { kind: "tool" }>["
 export const option = `my-1.5 block min-h-9 w-full cursor-pointer border border-edge bg-panel-2 px-3 py-1.5 text-left text-md ${motion} enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-55`;
 export const planBox = "frame my-4 border border-warn/40 bg-panel p-4 [--frame-color:var(--color-warn)]";
 export const planTitle = "font-display text-xs font-semibold tracking-[0.16em] text-warn uppercase";
-export const planPre = "border border-line bg-bg p-2.5 text-sm whitespace-pre-wrap";
 export const questionSet = "mb-2.5 border border-line bg-bg-2 px-3 py-2.5";

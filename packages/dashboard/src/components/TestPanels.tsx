@@ -8,6 +8,8 @@ import { useScope } from "../scope";
 import { button, field, label, terminal } from "../ui";
 import { Badge, RankBadge } from "./Badge";
 import { ProblemList } from "./EmptyState";
+import { CodeBlock } from "./LogBlock";
+import { codeBlock, type LogBlock, shellBlock, textFormat } from "../log-format";
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -21,8 +23,8 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-function Out({ children }: { children: ReactNode }) {
-  return <pre className={`${terminal} max-h-72 whitespace-pre-wrap wrap-anywhere text-code`}>{children}</pre>;
+function Out({ block }: { block: LogBlock }) {
+  return <CodeBlock block={block} className={`${terminal} max-h-72`} />;
 }
 
 function Verdict({ ok, label: text }: { ok: boolean; label: string }) {
@@ -76,7 +78,7 @@ export function AgentTestPanel({ entry }: { entry: EntryDetail }) {
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
       {run.data && <AgentBadges data={run.data} />}
       {run.data?.error && <ProblemList problems={[run.data.error]} />}
-      {run.data?.rendered && <Out>{run.data.rendered}</Out>}
+      {run.data?.rendered && <Out block={codeBlock(run.data.rendered, "markdown")} />}
     </Panel>
   );
 }
@@ -116,9 +118,9 @@ export function ToolTestPanel({ entry }: { entry: EntryDetail }) {
         {run.data && <Verdict ok={run.data.ok} label={exit} />}
       </div>
       {run.error && <ProblemList problems={problemsOf(run.error)} />}
-      {run.data && <p className="font-mono text-xs break-all text-dim">{run.data.argv.join(" ")}</p>}
-      {run.data && run.data.stdout !== "" && <Out>{run.data.stdout}</Out>}
-      {run.data && run.data.stderr !== "" && <Out>{run.data.stderr}</Out>}
+      {run.data && <CodeBlock block={shellBlock(run.data.argv.join(" "))} className="m-0 text-xs" />}
+      {run.data && run.data.stdout !== "" && <Out block={textFormat(run.data.stdout)} />}
+      {run.data && run.data.stderr !== "" && <Out block={textFormat(run.data.stderr)} />}
     </Panel>
   );
 }

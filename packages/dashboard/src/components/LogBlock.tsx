@@ -45,17 +45,32 @@ const blockStyle: Record<LogBlockValue["kind"], string> = {
   text: "whitespace-pre-wrap wrap-anywhere",
 };
 
+export const codeFrame = "my-1 border border-line bg-panel px-2 py-1.5 text-xs";
+
+interface CodeBlockProps {
+  block: LogBlockValue;
+  document?: string;
+  className?: string;
+  full?: boolean;
+}
+
+export function CodeBlock({ block, document, className = codeFrame, full = false }: CodeBlockProps) {
+  return (
+    <pre data-find-document={document} data-log-format={block.kind} className={`log-block hljs font-mono leading-relaxed text-code ${className} ${blockStyle[block.kind]}`}>
+      <code className={block.kind === "text" ? undefined : `language-${block.language}`}>
+        {full ? <Segment text={block.text} block={block} /> : <BlockText block={block} />}
+      </code>
+    </pre>
+  );
+}
+
 export function LogBlocks({ blocks, label, document }: { blocks: readonly LogBlockValue[]; label: string; document: string }) {
   return (
     <>
       {blocks.map((block, index) => (
         <div key={`${block.label}:${String(index)}`}>
           <div className={transcriptIoLabel}>{[label, block.label].filter((part) => part !== "").join(" · ")}<span className="ml-2 font-normal normal-case text-dim">{block.kind === "text" ? "" : block.language}</span></div>
-          <pre data-find-document={blockKey(document, blocks, index)} data-log-format={block.kind} className={`log-block hljs my-1 border border-line bg-panel px-2 py-1.5 font-mono text-xs leading-relaxed text-code ${blockStyle[block.kind]}`}>
-            <code className={block.kind === "text" ? undefined : `language-${block.language}`}>
-              <BlockText block={block} />
-            </code>
-          </pre>
+          <CodeBlock block={block} document={blockKey(document, blocks, index)} />
         </div>
       ))}
     </>
