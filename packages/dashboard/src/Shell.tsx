@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Dropdown } from "./components/Dropdown";
 import { ExternalLink } from "./components/ExternalLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { KeymapHelp } from "./components/KeymapHelp";
 import { scopeLabel } from "./components/RegistryEditor";
 import { enterPage, stepSidebar } from "./list-nav";
 import { NAV, navTabOf } from "./nav";
+import { repositoryOptions } from "./repository-options";
 import { buildHash, type Route } from "./router";
 import { useScope } from "./scope";
 import { updateSettings, useSettings } from "./settings-store";
@@ -112,6 +113,7 @@ export function sidebarIntent(key: string, horizontal: boolean): 1 | -1 | "first
 function ScopeBar() {
   const { scope, setRepo, setScope } = useScope();
   const repos = useQuery({ queryKey: ["repos"], queryFn: api.repos });
+  const repoOptions = useMemo(() => repositoryOptions("All projects", repos.data), [repos.data]);
   const name = repos.data?.find((r) => r.id === scope.repo || r.name === scope.repo)?.name ?? scope.repo;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -119,7 +121,7 @@ function ScopeBar() {
         className="max-w-60"
         label="Project"
         value={scope.repo ?? ""}
-        options={[{ value: "", label: "All projects" }, ...(repos.data ?? []).map((r) => ({ value: r.id, label: r.name }))]}
+        options={repoOptions}
         onChange={(v) => setRepo(v === "" ? null : v)}
       />
       {scope.repo !== null && (

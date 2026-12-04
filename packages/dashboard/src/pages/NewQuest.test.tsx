@@ -4,6 +4,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "@arise/client";
 import { setHttpClient } from "../api";
+import { ScopeProvider } from "../scope";
 import { NewQuest } from "./NewQuest";
 
 const window = new Window({ url: "http://new-quest.test" });
@@ -24,7 +25,7 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
-async function render() {
+async function render(project: string | null = null) {
   const requests: unknown[] = [];
   const first = Promise.withResolvers<Response>();
   setHttpClient(createApiClient("http://new-quest.test", async (input, init) => {
@@ -34,13 +35,17 @@ async function render() {
       requests.push(await request.json());
       return requests.length === 1 ? first.promise : Response.json({ ok: true });
     }
-    return pathname === "/api/repos" ? Response.json([]) : Response.json({ items: [] });
+    if (pathname === "/api/repos") {
+      return Response.json(project === null ? [] : [{ id: project, name: "checkout", path: "/tmp/checkout" }]);
+    }
+    return Response.json({ items: [] });
   }));
+  window.localStorage.setItem("arise.scope", JSON.stringify({ scope: "project", repo: project }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(<QueryClientProvider client={client}><NewQuest /></QueryClientProvider>));
+  await act(async () => root.render(<QueryClientProvider client={client}><ScopeProvider><NewQuest /></ScopeProvider></QueryClientProvider>));
   const prompt = host.querySelector<HTMLInputElement>('[aria-label="Quest prompt"]');
   const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!prompt || !submit) throw new Error("Missing composer controls");
@@ -48,6 +53,7 @@ async function render() {
     prompt,
     submit,
     requests,
+    host,
     edit: (text: string) => act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(prompt, text);
       prompt.dispatchEvent(new Event("input", { bubbles: true }));
@@ -64,6 +70,7 @@ async function render() {
       await act(async () => root.unmount());
       client.clear();
       host.remove();
+      window.localStorage.clear();
     },
   };
 }
@@ -107,6 +114,23 @@ test("editing back to the submitted text still creates a new draft", async () =>
     expect(view.submit.textContent).toBe("Issue quest");
     expect(view.requests).toEqual([{ text: originalPrompt, source: "http" }]);
     expect(view.prompt.value).toBe(originalPrompt);
+  } finally {
+    await view.close();
+  }
+});
+
+test("pipeline-defined omits repo even with a Project selected", async () => {
+  const view = await render("project-id");
+  try {
+    const trigger = view.host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Repository"]');
+    await act(async () => trigger?.click());
+    const option = view.host.querySelector<HTMLElement>('[role="listbox"][aria-label="Repository"] [role="option"]');
+    expect(option?.textContent).toContain("pipeline-defined");
+    await act(async () => option?.click());
+    await view.edit("Let the pipeline decide");
+    await view.clickSubmit();
+    expect(view.requests).toEqual([{ text: "Let the pipeline decide", source: "http" }]);
+    await view.finishFirst();
   } finally {
     await view.close();
   }
