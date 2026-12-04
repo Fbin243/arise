@@ -260,13 +260,7 @@ jobs:
         run: bun scripts/release-signing.ts release "$TAG"
       - name: checksums
         id: checksums
-        run: |
-          ls -l release
-          (cd release && shasum -a 256 -- * > ../SHA256SUMS)
-          mv SHA256SUMS release/SHA256SUMS
-          cat release/SHA256SUMS
-          digest=$(shasum -a 256 release/SHA256SUMS)
-          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+        run: bun scripts/release-checksums.ts create release
       - name: private repository provenance limitation
         if: github.event.repository.private
         run: echo "Provenance attestations are disabled for private repositories. SHA256SUMS provides integrity only; no cosign signatures or SBOM are produced." >> "$GITHUB_STEP_SUMMARY"
@@ -321,7 +315,7 @@ jobs:
       - name: verify final release bytes
         env:
           CHECKSUM_DIGEST: ${{ needs.checksums.outputs.checksum_digest }}
-        run: bun scripts/release-checksums.ts release "$CHECKSUM_DIGEST"
+        run: bun scripts/release-checksums.ts verify release "$CHECKSUM_DIGEST"
       - name: publish
         run: |
           bun scripts/release-notes.ts "$TAG" > notes.md

@@ -1,17 +1,22 @@
 import { createHash } from "node:crypto";
-import { createReadStream, lstatSync, readdirSync } from "node:fs";
+import { appendFileSync, createReadStream, lstatSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const CHECKSUMS = "SHA256SUMS";
 const DIGEST = /^[0-9a-f]{64}$/;
-const ENTRY = /^([0-9a-f]{64}) {2}([A-Za-z0-9][A-Za-z0-9._-]*)$/;
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function isAssetName(name: string): boolean {
+  return name !== CHECKSUMS && NAME.exec(name)?.[0] === name;
+}
 
 function checksumEntries(text: string): Map<string, string> {
   if (!text.endsWith("\n")) throw new Error("release checksum list is incomplete");
   const entries = new Map<string, string>();
   for (const line of text.slice(0, -1).split("\n")) {
-    const [match, digest, name] = ENTRY.exec(line) ?? [];
-    if (match !== line || digest === undefined || name === undefined || name === CHECKSUMS || entries.has(name)) {
+    const digest = line.slice(0, 64);
+    const name = line.slice(66);
+    if (!DIGEST.test(digest) || line.slice(64, 66) !== "  " || !isAssetName(name) || entries.has(name)) {
       throw new Error("release checksum list has an invalid or duplicate entry");
     }
     entries.set(name, digest);
@@ -23,6 +28,20 @@ async function digestFile(path: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
+}
+
+async function writeReleaseChecksums(dir: string, output: string): Promise<void> {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  if (entries.length === 0 || entries.some((entry) => !entry.isFile() || !isAssetName(entry.name))) {
+    throw new Error("release checksum creation requires a clean directory of release assets");
+  }
+  const lines: string[] = [];
+  for (const name of entries.map((entry) => entry.name).sort()) {
+    lines.push(`${await digestFile(join(dir, name))}  ${name}\n`);
+  }
+  const text = lines.join("");
+  writeFileSync(join(dir, CHECKSUMS), text, { flag: "wx" });
+  appendFileSync(output, `digest=${createHash("sha256").update(text).digest("hex")}\n`);
 }
 
 export async function verifyReleaseChecksums(dir: string, expected: string): Promise<void> {
@@ -42,9 +61,14 @@ export async function verifyReleaseChecksums(dir: string, expected: string): Pro
 }
 
 if (import.meta.main) {
-  const [dir, digest] = process.argv.slice(2);
-  if (dir === undefined || digest === undefined || process.argv.length !== 4) {
-    throw new Error("usage: bun scripts/release-checksums.ts <release-dir> <checksum-list-digest>");
+  const [command, dir, digest, ...extra] = process.argv.slice(2);
+  if (command === "create" && dir !== undefined && digest === undefined) {
+    const output = Bun.env["GITHUB_OUTPUT"];
+    if (!output) throw new Error("GITHUB_OUTPUT is required");
+    await writeReleaseChecksums(dir, output);
+  } else if (command === "verify" && dir !== undefined && digest !== undefined && extra.length === 0) {
+    await verifyReleaseChecksums(dir, digest);
+  } else {
+    throw new Error("usage: bun scripts/release-checksums.ts create <release-dir> | verify <release-dir> <checksum-list-digest>");
   }
-  await verifyReleaseChecksums(dir, digest);
 }

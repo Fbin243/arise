@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyReleaseChecksums } from "./release-checksums.ts";
@@ -72,10 +72,32 @@ test("rejects missing, extra, duplicate and traversing checksum entries", async 
   });
 });
 
+test("signing job command writes the sorted checksum list and exports its exact digest", async () => {
+  const output = mkdtempSync(join(tmpdir(), "arise-release-outputs-"));
+  try {
+    await withRelease(async (dir) => {
+      const list = join(dir, "SHA256SUMS");
+      const githubOutput = join(output, "github-output");
+      const create = ["bun", join(import.meta.dir, "release-checksums.ts"), "create", dir];
+      rmSync(list);
+      expect(Bun.spawnSync(create, { env: { ...Bun.env, GITHUB_OUTPUT: undefined } }).exitCode).toBe(1);
+      expect(existsSync(list)).toBe(false);
+      expect(Bun.spawnSync(create, { env: { ...Bun.env, GITHUB_OUTPUT: githubOutput } }).exitCode).toBe(0);
+      expect(readFileSync(list, "utf8")).toBe(LIST);
+      expect(readFileSync(githubOutput, "utf8")).toBe(`digest=${sha256(LIST)}\n`);
+      await expect(verifyReleaseChecksums(dir, sha256(LIST))).resolves.toBeUndefined();
+      expect(Bun.spawnSync(create, { env: { ...Bun.env, GITHUB_OUTPUT: githubOutput } }).exitCode).toBe(1);
+    });
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+});
+
 test("publication verifies final bytes after downloading and before uploading to GitHub", async () => {
   const workflow = await Bun.file(new URL("../.github/workflows/release.yml", import.meta.url)).text();
   expect(workflow).toContain(`checksum_digest: \${{ steps.checksums.outputs.digest }}`);
+  expect(workflow).toMatch(/\n {6}- name: checksums\n {8}id: checksums\n {8}run: bun scripts\/release-checksums\.ts create release\n/);
   expect(workflow).toMatch(
-    /name: release-assets\n\s+path: release\n\s+- name: verify final release bytes\n\s+env:\n\s+CHECKSUM_DIGEST: \$\{\{ needs\.checksums\.outputs\.checksum_digest \}\}\n\s+run: bun scripts\/release-checksums\.ts release "\$CHECKSUM_DIGEST"\n\s+- name: publish\n/,
+    /name: release-assets\n\s+path: release\n\s+- name: verify final release bytes\n\s+env:\n\s+CHECKSUM_DIGEST: \$\{\{ needs\.checksums\.outputs\.checksum_digest \}\}\n\s+run: bun scripts\/release-checksums\.ts verify release "\$CHECKSUM_DIGEST"\n\s+- name: publish\n/,
   );
 });
