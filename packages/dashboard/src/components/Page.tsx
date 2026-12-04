@@ -11,7 +11,7 @@ export function PageLayout({ children }: { children: ReactNode }) {
 export function PageTitle({ title, blurb, actions }: { title: string; blurb?: string; actions?: ReactNode }) {
   return (
     <>
-      <div data-page-title="" className="mb-5 flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-4">
+      <div data-page-title="" className="flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-4 [&:not(:has(+[data-refresh-notice]))]:mb-5">
         <div className="min-w-0 flex-[1_1_16rem]">
           <h1 className="font-display text-2xl leading-tight font-bold tracking-[0.04em] wrap-anywhere uppercase sm:text-3xl">{title}</h1>
           {blurb && <p className="mt-2.5 max-w-[72ch] text-md wrap-anywhere text-muted">{blurb}</p>}

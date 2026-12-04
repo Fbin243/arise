@@ -410,6 +410,7 @@ test("an incoming read is held off after focusing the editor, until explicitly d
   if (!area) throw new Error("Missing YAML editor");
   try {
     const row = refreshRow(container);
+    expect(row?.className).not.toContain("-mt-");
     expect(row?.textContent).toBe("");
     expect(row?.querySelector("button")).toBeNull();
     defer = true;

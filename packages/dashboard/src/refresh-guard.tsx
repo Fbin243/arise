@@ -22,7 +22,7 @@ function GuardedRefreshNotice({ guard }: { guard: RefreshGuard }) {
   useSyncExternalStore(guard.subscribe, guard.snapshot);
   const [confirm, setConfirm] = useState(false);
   return (
-    <div data-refresh-notice="" className="-mt-5 min-h-12 min-w-0">
+    <div data-refresh-notice="" className="min-h-12 min-w-0">
       {guard.pending && (
         <div className="flex min-h-12 items-center justify-between gap-2 border border-accent/40 bg-panel px-3 py-0.5">
           <span role="status" className="text-sm text-fg">New data available</span>
