@@ -59,6 +59,7 @@ async function route(s: Settling, effect: RouteEffect): Promise<boolean> {
   });
   if (!ok) return false;
   const prompt = await renderTemplate(d, questId, rule.prompt, { detail: effect.detail });
+  if (d.store.quests.must(questId).terminated) return false;
   for (const sid of dependentsOf(def, rule.goto)) d.life.machine.step(questId, sid, { type: "reset", cause: "loop" });
   inputs.set(rule.goto, rule.checkpoint === undefined ? { prompt } : { prompt, checkpoint: rule.checkpoint });
   return true;

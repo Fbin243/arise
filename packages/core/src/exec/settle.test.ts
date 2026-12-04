@@ -192,6 +192,23 @@ describe("settle", () => {
     expect(t.store.stepState.loopCount(t.questId, "check", "fail")).toBe(1);
   });
 
+  it("preserves a cancelled sibling when stopped during a failure route", async () => {
+    const { t, run } = await rig(PIPELINE.replace("      - check", "      - build"));
+    t.reopen();
+    t.seed("ship", "running");
+    const inputs: Inputs = new Map();
+    const routed = run("check", outcome("fail", "lint failed"), inputs);
+    await Promise.resolve();
+    expect(t.store.stepState.loopCount(t.questId, "check", "fail")).toBe(1);
+    t.life.terminate(t.questId, "stopped by human");
+    expect(t.life.machine.state(t.questId, "ship")).toBe("cancelled");
+    const continued = await routed;
+    expect(t.life.machine.state(t.questId, "ship")).toBe("cancelled");
+    expect(t.status()["ship"]).toBe("halted");
+    expect(inputs.size).toBe(0);
+    expect(continued).toBe(false);
+  });
+
   it("stops following the rule when its loop budget is exhausted", async () => {
     const { t, run } = await rig();
     const inputs: Inputs = new Map();

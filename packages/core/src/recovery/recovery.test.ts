@@ -193,6 +193,32 @@ describe("step timeout", () => {
     await t.dispatcher.idle();
     expect(t.status()["job"]).toBe("timeout");
   });
+
+  it("settles a watchdog timeout on an active script and notifies the operator", async () => {
+    const t = setup({
+      pipelineYaml: "steps:\n  - id: job\n    uses: script\n    with:\n      run: slow.sh\n    timeout: 1s\n",
+    });
+    const running = Promise.withResolvers<AbortSignal>();
+    t.fake.ports.script.run = ({ signal }) => {
+      if (signal === undefined) throw new Error("missing script abort signal");
+      return new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve({ exitCode: null, stdout: "", stderr: "", timedOut: false, truncated: false }), {
+          once: true,
+        });
+        running.resolve(signal);
+      });
+    };
+    const activeSignal = await running.promise;
+    expect(t.status()["job"]).toBe("running");
+    await t.dispatcher.idle();
+    expect(activeSignal.aborted).toBe(true);
+    const detail = "step job exceeded its 1s timeout";
+    expect(t.store.steps.list(t.questId)).toEqual([expect.objectContaining({ step_id: "job", status: "timeout", detail })]);
+    expect(t.store.questEvents.list(t.questId)).toContainEqual(expect.objectContaining({ kind: "timeout", detail: `job: ${detail}` }));
+    expect(t.fake.notes).toContainEqual(
+      expect.objectContaining({ kind: "needs_human", questId: t.questId, text: `job timed out: ${detail}`, actions: ["retry", "stop"] }),
+    );
+  });
 });
 
 describe("transient errors", () => {
