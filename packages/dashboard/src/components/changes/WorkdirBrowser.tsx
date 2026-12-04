@@ -11,16 +11,16 @@ import { browseRows, changedRows, type TreeRow } from "./tree-model";
 import { UndoBanner, type Restored } from "./UndoBanner";
 import { useRefreshWorkdir, useWorkdirChanges, useWorkdirListings } from "./use-workdir";
 import { useWorkdirWatch, watchDirectories } from "./workdir-live";
+import { WorkspaceLayout } from "./WorkspaceLayout";
+import "./workspace.css";
 
 export type TreeMode = "changed" | "all";
 
 interface Props {
   questId: string;
   live: boolean;
-  path: string | null;
-  onPath: (path: string | null) => void;
-  layout: "panel" | "page";
-  actions?: ReactNode;
+  initialPath?: string | null | undefined;
+  children: ReactNode;
 }
 
 const EMPTY: readonly FileChange[] = [];
@@ -48,7 +48,7 @@ function useTree(questId: string, files: readonly FileChange[], mode: TreeMode) 
   return { rows, toggle, truncated: listings.truncated, dirs };
 }
 
-export function summaryOf(changes: ChangesView | undefined): { files: number; added: number; deleted: number } | null {
+function summaryOf(changes: ChangesView | undefined): { files: number; added: number; deleted: number } | null {
   if (!changes?.available || !changes.vcs) return null;
   return changes.files.reduce((sum, file) => ({ files: sum.files + 1, added: sum.added + file.added, deleted: sum.deleted + file.deleted }), { files: 0, added: 0, deleted: 0 });
 }
@@ -69,7 +69,8 @@ function Summary({ changes }: { changes: ChangesView }) {
   );
 }
 
-export function WorkdirBrowser({ questId, live, path, onPath, layout, actions }: Props) {
+function useBrowser(questId: string, live: boolean, initialPath: string | null) {
+  const [path, onPath] = useState<string | null>(initialPath || null);
   const [range, setRange] = useState("");
   const ranges = useQuery({ queryKey: ["workdir", questId, "ranges"], queryFn: () => workdirApi.ranges(questId) });
   const changes = useWorkdirChanges(questId, live, range || undefined);
@@ -92,71 +93,74 @@ export function WorkdirBrowser({ questId, live, path, onPath, layout, actions }:
     if (!change) return;
     setRevert({ title: "Revert hunk", files: [{ path: change.path, from: change.from }], hunks: [hunk.id], context });
   }, [change]);
-  if (changes.isError) return <div><p className={errorText}>{problemsOf(changes.error).join("\n")}</p>{range && <button type="button" className={iconButton} onClick={() => setRange("")}>Back to whole quest</button>}</div>;
-  if (!changes.data) return <p className={hint}>Loading worktree…</p>;
-  if (!changes.data.available) return <p className={hint}>This quest has no worktree on disk.</p>;
-  const height = layout === "panel" ? "h-[32rem]" : "h-[calc(100vh-12rem)] min-h-96";
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {vcs && !readOnly && (
+  return { questId, live, path, onPath, range, setRange, ranges, changes, vcs, files, mode, setMode, readOnly, tree, settings, setSettings, revert, setRevert, restored, setRestored, refresh, change, select, revertHunk };
+}
+
+type Browser = ReturnType<typeof useBrowser>;
+
+function Explorer({ browser: b }: { browser: Browser }) {
+  const [search, setSearch] = useState("");
+  const rows = useMemo(() => {
+    if (!search.trim()) return b.tree.rows;
+    const query = search.trim().toLocaleLowerCase();
+    const candidates = b.mode === "changed" ? changedRows(b.files, new Set()) : b.tree.rows;
+    return candidates.filter((row) => row.path.toLocaleLowerCase().includes(query));
+  }, [b.tree.rows, b.mode, b.files, search]);
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex flex-col gap-2 border-b border-line p-2">
+      <input className={`${field} w-full min-w-0`} aria-label="Search files" placeholder="Search files…" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+      <div className="flex flex-wrap items-center gap-1">
+        {b.vcs && !b.readOnly && (
           <div className={tabs} role="group" aria-label="Tree">
             {([["changed", "Changed"], ["all", "All files"]] as const).map(([key, text]) => (
-              <button key={key} type="button" aria-pressed={mode === key} className={`${tab} ${mode === key ? tabOn : tabOff}`} onClick={() => setMode(key)}>{text}</button>
+              <button key={key} type="button" aria-pressed={b.mode === key} className={`${tab} ${b.mode === key ? tabOn : tabOff}`} onClick={() => b.setMode(key)}>{text}</button>
             ))}
           </div>
         )}
-        <Summary changes={changes.data} />
-        {vcs && <select aria-label="Compare changes" className={`${field} w-auto`} value={range} onChange={(event) => { setRange(event.currentTarget.value); onPath(null); }}>
+        <button type="button" className={iconButton} onClick={() => void b.refresh()}><ActionLabel icon="refresh" label="Refresh files" busy={b.changes.isFetching} /></button>
+      </div>
+      {b.vcs && <select aria-label="Compare changes" className={`${field} w-full min-w-0`} value={b.range} onChange={(event) => { b.setRange(event.currentTarget.value); b.onPath(null); }}>
           <option value="">Whole quest</option>
-          {ranges.data?.ranges.map((item) => <option key={item.id} value={item.id}>{item.stepId} · {new Date(item.at).toLocaleTimeString()} (saved)</option>)}
-        </select>}
-        {readOnly && <span className={hint}>Read-only saved changes{range ? " · excludes unsaved edits" : " · worktree unavailable"}</span>}
-        {changes.data.available && changes.data.vcs && changes.data.truncated && <span className={hint}>List truncated.</span>}
-        <span className="flex-1" />
-        <button type="button" className={iconButton} onClick={() => void refresh()}>
-          <ActionLabel icon="refresh" label="Refresh files" busy={changes.isFetching} />
-        </button>
-        {actions}
-      </div>
-      {restored && !readOnly && <UndoBanner questId={questId} restored={restored} onDismiss={() => setRestored(null)} />}
-      <div className={`grid min-h-0 grid-cols-1 border border-line md:grid-cols-[minmax(14rem,20rem)_1fr] ${height}`}>
-        <div className="min-h-0 border-b border-line md:border-r md:border-b-0">
-          {tree.rows.length === 0 ? (
-            <p className={`${hint} p-3`}>{mode === "changed" ? "No changes yet." : "Empty folder."}</p>
-          ) : (
-            <FileTree rows={tree.rows} selected={path} onSelect={select} onRevert={vcs && !readOnly ? (row) => setRevert(revertOf(row, files)) : undefined} className="h-full" />
-          )}
-        </div>
-        <div className="min-h-0 min-w-0">
-          {path === null ? (
-            <p className={`${hint} p-3`}>Select a file to see its changes.</p>
-          ) : (
-            <FilePane
-              key={path}
-              questId={questId}
-              path={path}
-              change={change}
-              vcs={vcs}
-              live={live}
-              range={range || undefined}
-              readOnly={readOnly}
-              settings={settings}
-              onSettings={setSettings}
-              onRevertFile={change && !readOnly ? () => setRevert({ title: `Revert ${path}`, files: [{ path: change.path, from: change.from }] }) : undefined}
-              onRevertHunk={change && !readOnly ? revertHunk : undefined}
-            />
-          )}
-        </div>
-      </div>
-      {revert && (
-        <RevertDialog
-          questId={questId}
-          request={revert}
-          onClose={() => setRevert(null)}
-          onDone={(result) => { setRevert(null); setRestored({ snapshot: result.snapshot, paths: result.paths }); }}
-        />
-      )}
+          {b.ranges.data?.ranges.map((item) => <option key={item.id} value={item.id}>{item.stepId} · {new Date(item.at).toLocaleTimeString()} (saved)</option>)}
+      </select>}
+      {b.changes.data && <Summary changes={b.changes.data} />}
+      {b.readOnly && <span className={hint}>Read-only saved changes{b.range ? " · excludes unsaved edits" : " · worktree unavailable"}</span>}
     </div>
-  );
+    <ExplorerBody browser={b} rows={rows} />
+  </div>;
+}
+
+function ExplorerBody({ browser: b, rows }: { browser: Browser; rows: readonly TreeRow[] }) {
+  if (b.changes.isError) return <div className="p-2"><p className={errorText}>{problemsOf(b.changes.error).join("\n")}</p>{b.range && <button type="button" className={iconButton} onClick={() => b.setRange("")}>Back to whole quest</button>}</div>;
+  if (!b.changes.data) return <p className={`${hint} p-2`}>Loading worktree…</p>;
+  if (!b.changes.data.available) return <p className={`${hint} p-2`}>This quest has no worktree on disk.</p>;
+  return <>
+    {b.changes.data.vcs && b.changes.data.truncated && <p className={`${hint} p-2`}>List truncated.</p>}
+    {rows.length === 0 ? <p className={`${hint} p-3`}>No matching files.</p> :
+      <FileTree rows={rows} selected={b.path} onSelect={b.select} onRevert={b.vcs && !b.readOnly ? (row) => b.setRevert(revertOf(row, b.files)) : undefined} className="min-h-0 flex-1" />}
+  </>;
+}
+
+function Preview({ browser: b }: { browser: Browser }) {
+  if (b.path === null || b.changes.isError || !b.changes.data?.available) return null;
+  return <FilePane key={`${b.path}/${b.range}`} questId={b.questId} path={b.path} change={b.change} vcs={b.vcs} live={b.live}
+    range={b.range || undefined} readOnly={b.readOnly} settings={b.settings} onSettings={b.setSettings}
+    onRevertFile={b.change && !b.readOnly ? () => { if (b.change) b.setRevert({ title: `Revert ${b.path}`, files: [{ path: b.change.path, from: b.change.from }] }); } : undefined}
+    onRevertHunk={b.change && !b.readOnly ? b.revertHunk : undefined} />;
+}
+
+export function WorkdirBrowser({ questId, live, initialPath = null, children }: Props) {
+  const b = useBrowser(questId, live, initialPath);
+  const [open, setOpen] = useState(true);
+  return <div className="min-w-0">
+    <div className="mb-2 flex items-center justify-end gap-2">
+      {b.restored && !b.readOnly && <UndoBanner questId={questId} restored={b.restored} onDismiss={() => b.setRestored(null)} />}
+      <button type="button" className={iconButton} aria-pressed={open} onClick={() => setOpen(!open)}><ActionLabel icon="folder" label={open ? "Hide file explorer" : "Show file explorer"} /></button>
+    </div>
+    <WorkspaceLayout viewer={b.path !== null && <Preview browser={b} />} explorer={open && <Explorer browser={b} />} onCloseViewer={() => b.onPath(null)}>
+      {children}
+    </WorkspaceLayout>
+    {b.revert && <RevertDialog questId={questId} request={b.revert} onClose={() => b.setRevert(null)}
+      onDone={(result) => { b.setRevert(null); b.setRestored({ snapshot: result.snapshot, paths: result.paths }); }} />}
+  </div>;
 }

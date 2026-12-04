@@ -1,0 +1,73 @@
+.quest-workspace {
+  display: flex;
+  min-width: 0;
+  height: max(32rem, calc(100dvh - 15rem));
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+}
+
+.workspace-quest {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0.75rem;
+}
+
+.workspace-file,
+.workspace-explorer {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.workspace-file {
+  flex: 0 0 clamp(14rem, var(--file-width), calc(100% - var(--explorer-space) - 21rem));
+}
+
+.workspace-explorer {
+  flex: 0 0 min(var(--explorer-width), 30%);
+}
+
+.workspace-resizer {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--color-line);
+}
+
+.workspace-resizer:hover,
+.workspace-resizer:focus-visible {
+  background: var(--color-accent);
+  outline: none;
+}
+
+@media (max-width: 1099px) {
+  .quest-workspace {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+
+  .workspace-quest {
+    flex: none;
+    max-height: 65dvh;
+    min-height: 16rem;
+  }
+
+  .workspace-file {
+    flex: none;
+    height: var(--file-height, 30rem);
+  }
+
+  .workspace-explorer {
+    flex: none;
+    height: var(--explorer-height, 18rem);
+  }
+
+  .workspace-resizer {
+    cursor: row-resize;
+    min-height: 6px;
+  }
+}

@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Quest workdir viewer with a changed-file tree, unified and split diffs, file and hunk restore with snapshot undo, saved-step comparisons, retained-branch inspection, line comments sent to the agent, patch download and editor links.
+- Quest workdir viewer with a compact right-hand explorer and resizable inline file pane alongside the quest, unified and split diffs, file and hunk restore with snapshot undo, saved-step comparisons, retained-branch inspection, line comments sent to the agent, patch download and editor links.
 
 - Quest pull requests include a test evidence section: a verification table with the duration and a collapsible output tail of every command, the implementer's notes from `.arise-evidence/evidence.md`, and screenshots pushed to the `arise-evidence` branch. The `.arise-evidence` folder is never committed, and the pull request step parks the quest for a human when the notes are missing.
 - Dashboard shows a 30 second toast with a link to the quest when a quest waits for approval or action, or makes no progress for 10 minutes.

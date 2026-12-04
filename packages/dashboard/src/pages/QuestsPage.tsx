@@ -16,7 +16,6 @@ import { Board } from "./QuestBoard";
 import { SessionList } from "./SessionsPage";
 import { Detail } from "./QuestDetail";
 import { NewQuest } from "./NewQuest";
-import { QuestFilesPage } from "./QuestFilesPage";
 
 type LaneFilter = Lane | "all";
 const LANE_FILTERS: readonly LaneFilter[] = ["all", ...LANES.map((l) => l.id)];
@@ -154,7 +153,6 @@ function QuestList({ view, onView }: ViewProps) {
 }
 
 export function QuestsPage({ route }: { route: Route }) {
-  if (route.id !== null && route.view === "files") return <PageLayout><QuestFilesPage key={route.id} id={route.id} /></PageLayout>;
-  if (route.id !== null) return <PageLayout><Detail key={route.id} id={route.id} onClose={() => navigate("quests")} /></PageLayout>;
+  if (route.id !== null) return <PageLayout><Detail key={`${route.id}/${route.view ?? ""}`} id={route.id} initialPath={route.view === "files" ? new URLSearchParams(window.location.hash.split("?")[1]).get("path") : null} onClose={() => navigate("quests")} /></PageLayout>;
   return <QuestsHome />;
 }

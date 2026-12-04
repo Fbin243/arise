@@ -7,6 +7,7 @@ import type { DiffLine, FileChange, FilePatch } from "../../workdir-api";
 import { DiffView } from "./DiffView";
 import { FileTree } from "./FileTree";
 import { changedRows } from "./tree-model";
+import { resizeValue, WorkspaceLayout } from "./WorkspaceLayout";
 
 const window = new Window({ url: "http://workdir.test" });
 const frames = new Map<number, FrameRequestCallback>();
@@ -19,7 +20,7 @@ class ResizeMock {
 }
 for (const [key, value] of Object.entries({
   window, document: window.document, Node: window.Node, NodeFilter: window.NodeFilter, Text: window.Text,
-  HTMLElement: window.HTMLElement, Event: window.Event, getComputedStyle: window.getComputedStyle.bind(window), IS_REACT_ACT_ENVIRONMENT: true,
+  HTMLElement: window.HTMLElement, Event: window.Event, KeyboardEvent: window.KeyboardEvent, getComputedStyle: window.getComputedStyle.bind(window), IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -148,5 +149,32 @@ test("line gutters in unified and split views send the selected side without pol
     } finally {
       await view.close();
     }
+  }
+});
+
+test("quest workspace preserves interaction alongside independent file and explorer panes", async () => {
+  let sent = 0;
+  let closed = 0;
+  const view = await mount(<WorkspaceLayout viewer={<p>Selected diff</p>} explorer={<p>File tree</p>} onCloseViewer={() => { closed += 1; }}>
+    <button type="button" onClick={() => { sent += 1; }}>Steer quest</button>
+  </WorkspaceLayout>);
+  try {
+    const steer = view.container.querySelector<HTMLButtonElement>("[data-workspace-quest] button");
+    await act(async () => steer?.click());
+    expect(sent).toBe(1);
+    expect(view.container.querySelector("[data-workspace-file]")?.textContent).toContain("Selected diff");
+    expect(view.container.querySelector("[data-workspace-explorer]")?.textContent).toContain("File tree");
+    const handles = view.container.querySelectorAll<HTMLElement>("[role=separator]");
+    expect(handles).toHaveLength(2);
+    const handle = handles[0];
+    await act(async () => handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+    expect(view.container.querySelector<HTMLElement>(".quest-workspace")?.style.getPropertyValue("--file-width")).not.toBe("");
+    const close = view.container.querySelector<HTMLButtonElement>('[data-workspace-file] button');
+    await act(async () => close?.click());
+    expect(closed).toBe(1);
+    expect(resizeValue(-10, 180, 600)).toBe(180);
+    expect(resizeValue(1000, 180, 600)).toBe(600);
+  } finally {
+    await view.close();
   }
 });
