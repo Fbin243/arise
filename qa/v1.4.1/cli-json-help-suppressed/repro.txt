@@ -1,0 +1,25 @@
+Arise v1.4.1, macOS arm64, isolated lab port 7850. Commands run from lab root.
+
+$ bin/arise-lab --help
+exit=0
+stdout excerpt: Autonomous quest runner (arise v1.4.1)
+
+$ bin/arise-lab --json --help
+exit=0
+stdout: empty
+
+$ bin/arise-lab version --help
+exit=0
+stdout excerpt: Print the arise CLI version (arise version v1.4.1)
+
+$ bin/arise-lab version --json --help
+exit=0
+stdout: empty
+
+$ bin/arise-lab registry get --help
+exit=0
+stdout excerpt: Read full editor document (registry get)
+
+$ bin/arise-lab registry get --json --help
+exit=0
+stdout: empty
